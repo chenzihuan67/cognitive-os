@@ -22,13 +22,14 @@ from .ollama_adapter import status as llm_status
 from .services import ServiceManager, log_tail
 from .model_lab import render_lab, read_result
 from .chat_page import render_chat, valid_id
+from .worker import BrowserWorker
 
 
 STAGES = [
     ("实例与 Git 架构", "已实现"),
     ("统一运行入口", "已实现"),
     ("硬件资源发现", "已实现"),
-    ("持久任务队列", "手动执行"),
+    ("持久任务队列", "网页后台执行"),
     ("本地浏览器控制台", "可操作"),
     ("后台服务管理", "Ollama 初步接入"),
     ("GPU 自动调度", "待开发"),
@@ -128,7 +129,7 @@ def render(data, token=None, diagnostics=False):
         '<div><strong>' + esc(counts.get(key, 0)) + '</strong><span>' + label + '</span></div>'
         for key, label in (("pending", "等待"), ("running", "运行"), ("succeeded", "成功"),
                            ("failed", "失败"), ("cancelled", "取消"), ("interrupted", "中断"))
-    ) + '</div><p class="muted">队列状态不等于进程存活状态；尚无自动 Worker。</p>'
+    ) + '</div><p class="muted">网页新提交的对话和模型实验自动按 FIFO 执行；旧任务仍需手动启动。</p>'
     queue += table(["任务 ID", "项目", "状态", "登记时间 (UTC)", "退出码"],
                    [[j["id"][:12], j["project"], j["state"], j["created_at"], j["exit_code"] if j["exit_code"] is not None else "—"]
                     for j in data["queue"]["recent"]], "尚无任务。可在下方提交自检任务。")
@@ -138,7 +139,7 @@ def render(data, token=None, diagnostics=False):
         if diagnostics:
             queue += '<button name="action" value="register">登记测试项目</button><button name="action" value="enqueue">提交基础执行自检（非 AI）</button>'
         queue += '<button name="action" value="work">执行下一项</button></div></form>'
-        queue += '<p class="muted">基础自检移至开发诊断页；执行下一项会运行队列中最早的等待任务（包括 CLI 登记的可信命令）。自检产物保存在 projects/smoke_test/smoke-*.txt。执行时等待完成，不自动启动其他任务。</p>'
+        queue += '<p class="muted">基础自检移至开发诊断页；执行下一项会运行队列中最早的等待任务（包括 CLI 登记的可信命令）。自检产物保存在 projects/smoke_test/smoke-*.txt。执行请求立即返回，后台串行运行；不会自动执行未经批准的旧任务。</p>'
     models = data["models"]
     model_ui = "<p>Stable Diffusion API（127.0.0.1:7860）：" + esc(models["api"]) + "</p>"
     model_ui += table(["已有模型文件", "容量 (GiB)"],
@@ -185,7 +186,7 @@ def render(data, token=None, diagnostics=False):
     body += '<div class="status"><strong>本地服务已连接</strong> · 采样时间 ' + esc(data["observed_at"]) + ' · 每 10 秒刷新</div>'
     body += '<main class="grid">' + panel("GPU", gpu) + panel("主机", '<div class="metric">' + esc(host["logical_cpus"]) + ' 逻辑核心</div><p>' + esc(host["system"]) + ' / ' + esc(host["machine"]) + '</p><p>Python ' + esc(host["python_version"]) + '</p>') + panel("磁盘", disk or '<p class="muted">未指定磁盘</p>') + '</main>'
     body += '<main class="grid secondary">' + panel("后台服务管理", service_ui) + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("语言模型中心", llm_ui) + panel("模型中心 · Stable Diffusion", model_ui) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
-    body += '<footer>仅本机 · 手动任务操作 · SD 推理需手动启动和执行；无自动 Worker 或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
+    body += '<footer>仅本机 · 手动任务操作 · SD 推理需手动启动和执行；无无人值守全量队列执行或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
     return """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="10"><title>Cognitive OS 控制台</title>
@@ -211,6 +212,7 @@ def make_server(instance, root=None, disks=(), port=8765):
     token = secrets.token_urlsafe(32)
     action_lock = Lock()
     services = ServiceManager(instance, root)
+    worker = BrowserWorker(queue, action_lock)
     closing = False
 
     class Handler(BaseHTTPRequestHandler):
@@ -331,27 +333,28 @@ def make_server(instance, root=None, disks=(), port=8765):
             except (OSError, ValueError):
                 self.reply(400, "Invalid request")
                 return
-            if not action_lock.acquire(blocking=False):
-                self.reply(409, "Another browser action is in progress. Return to the dashboard.")
+            if not action_lock.acquire(timeout=3):
+                self.reply(409, "控制操作暂时繁忙，本次请求未执行。请返回页面查看状态。")
                 return
             try:
                 if closing:
                     raise ValueError("dashboard is shutting down")
                 if action in ("stop_ollama", "shutdown"):
-                    if any(job["state"] == "running" for job in queue.jobs()):
+                    if worker.active() or any(job["state"] == "running" for job in queue.jobs()):
                         raise ValueError("a queue job is running")
                     services.stop()
                     if action == "shutdown":
                         closing = True
+                        worker.closing = True
                         self.reply(200, "Cognitive OS stopped. You can close this browser tab.")
                         Thread(target=self.server.shutdown, daemon=True).start()
                         return
                 elif action == "chat_run":
                     job_id = enqueue_chat(instance, queue, fields["model"][0], fields["prompt"][0])
-                    queue.work_once(expected_id=job_id)
+                    worker.submit(job_id)
                 elif action == "model_run":
                     job_id = enqueue_model_test(instance, queue, fields["model"][0], fields["kind"][0])
-                    queue.work_once(expected_id=job_id)
+                    worker.submit(job_id)
                 elif action == "start_ollama":
                     services.start()
                 elif action == "register":
@@ -368,7 +371,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                         raise ValueError("local language model not ready")
                     enqueue_llm_sample(instance, queue)
                 else:
-                    queue.work_once()
+                    worker.kick(manual=True)
             except (OSError, ValueError, RuntimeError, sqlite3.Error, TimeoutExpired, HTTPException):
                 self.reply(409, "Action failed. Check instance configuration or task state.")
                 return
@@ -386,6 +389,7 @@ def make_server(instance, root=None, disks=(), port=8765):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.services = services
     server.action_lock = action_lock
+    server.worker = worker
     return server
 
 
@@ -401,5 +405,10 @@ def serve(instance, root=None, disks=(), port=8765, open_browser=False):
         except KeyboardInterrupt:
             pass
         finally:
+            with server.action_lock:
+                server.worker.closing = True
+                thread = server.worker.thread
+            if thread is not None:
+                thread.join()
             with server.action_lock:
                 server.services.stop()

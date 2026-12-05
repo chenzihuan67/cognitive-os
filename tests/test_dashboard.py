@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from time import monotonic, sleep
 import unittest
 from unittest.mock import patch
 
@@ -80,7 +81,12 @@ class DashboardTests(unittest.TestCase):
                         data = json.loads(request("/api/status")[1])
                         self.assertEqual(data["queue"]["counts"]["pending"], 1)
                         self.assertEqual(post("work"), 303)
-                        data = json.loads(request("/api/status")[1])
+                        deadline = monotonic() + 5
+                        while monotonic() < deadline:
+                            data = json.loads(request("/api/status")[1])
+                            if data["queue"]["counts"].get("succeeded") == 1:
+                                break
+                            sleep(0.05)
                         self.assertEqual(data["queue"]["counts"]["succeeded"], 1)
                         artifacts = list((root / "projects/smoke_test").glob("smoke-*.txt"))
                         self.assertEqual(len(artifacts), 1)

@@ -102,7 +102,7 @@ def render_chat(instance, status, token, jobs, identifier=None):
         form = ('<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '">'
                 '<label>本地模型 <select name="model">' + opts + '</select></label>'
                 '<label>问题（最多 2000 字符）<textarea name="prompt" maxlength="2000" rows="7" required></textarea></label>'
-                '<button name="action" value="chat_run">发送并执行</button></form>')
+                '<button name="action" value="chat_run">发送到后台队列</button></form>')
     record = ""
     refresh = ""
     if identifier is not None:
@@ -118,12 +118,15 @@ def render_chat(instance, status, token, jobs, identifier=None):
             if "tokens_per_second" in answer:
                 record += '<p>生成速度：' + esc(answer["tokens_per_second"]) + ' tokens/s</p>'
         elif job["state"] == "pending":
-            record += '<p>等待队列执行。<a href="/">返回控制台执行下一项</a></p>'
+            record += '<p>等待队列执行。若有旧任务阻塞，请<a href="/">返回控制台执行下一项</a>。</p>'
+            refresh = '<meta http-equiv="refresh" content="3">'
         elif job["state"] == "running":
             refresh = '<meta http-equiv="refresh" content="3">'
         else:
             record += '<p>任务未成功，请检查日志。不会自动重试。</p>'
         record += '</section>'
+        if job["state"] in ("pending", "running"):
+            form = '<p>计算在后台继续。<a href="/chat">提交其他问题</a>，或留在此页查看结果。</p>'
     return ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
             refresh + '<title>本地 AI 对话</title><style>body{background:#10141c;color:#e6eaf1;font:16px/1.7 system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 20px}a{color:#bbdcff}label,button,textarea{display:block;margin:12px 0}textarea{width:100%;box-sizing:border-box;resize:vertical}select,button,textarea{padding:9px;color:#e6eaf1;background:#25374d;border:1px solid #52657d;border-radius:6px;font:inherit}section{background:#191f2b;padding:20px;border-radius:9px;margin:16px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}</style></head><body>'
             '<nav><a href="/">控制台</a> · <a href="/chat">新问题</a> · <a href="/model-lab">模型实验室</a></nav><h1>本地 AI 对话</h1>' +

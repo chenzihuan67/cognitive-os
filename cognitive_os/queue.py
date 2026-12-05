@@ -111,6 +111,10 @@ class JobQueue:
         job = self.claim(expected_id)
         if job is None:
             return None
+        return self.execute_claimed(job)
+
+    def execute_claimed(self, job):
+        """Execute a job already atomically claimed by this worker."""
         identifier = job["id"]
         try:
             plan = plan_project(self.instance, job["project"])
