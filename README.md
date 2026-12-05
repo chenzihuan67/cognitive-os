@@ -152,3 +152,27 @@ hub_model = "qwen3.5:9b"
 `python -m cognitive_os.cli task-review INSTANCE JOB_ID [input.json]` 读取复核历史或追加对已结束任务的人工复核。例如 `{"expected_revision":0,"outcome":"partial","constraints":["须提供两份结果"],"evidence":"仅收到第一份结果"}`。可用结论为 completed、partial、failed、refused。执行状态、退出码和错误独立保留。复核通过任务 ID 关联原任务；没有人工复核的任务不会获得推测的业务结论。
 
 [本轮迁移基线、验证与回退](docs/migration-2026-12-06.md)
+
+### 实例所有者控制的枢纽
+
+在私人实例的 instance.toml 旁创建 owner.toml，控制对话枢纽和执行模型的授权。外部模型只能提交候选建议。以下模型名均为占位符，请用实际本机名称。
+
+```toml
+subject = "local-owner"
+goal = "按我的任务目标和明确约束分配文本工作"
+hubs = ["hub-a", "hub-b"]
+executors = ["writer-a", "writer-b"]
+```
+
+hubs 支持增删、重排和清空。单成员固定枢纽，多成员默认按顺序选可用成员。executors 独立授权，手选执行模型同样受它约束。启用 owner.toml 后它优先于旧 routing 配置。每个新对话保存提交时的策略快照；排队后策略被编辑或删除会使该请求在执行检查时停止。变更不能中断已发出的推理请求。暂时停用时将列表清空；移走策略文件会让新请求恢复旧模式。
+
+可选的评测模式读取所有者认可的同一评测集的结果，按分数降序选择，平分时保留所有者顺序。只接受与当前本机模型摘要一致的记录。此版本消费已完成的评测，不会自动生成成绩。分数用于常规任务的结构化路由质量与资源成本。以下为合成数据。
+
+```toml
+[evaluation]
+suite = "routing-zh-ja-v1"
+members.hub-a = {digest="example-digest-a", score=85}
+members.hub-b = {digest="example-digest-b", score=90}
+```
+
+`python -m cognitive_os.cli hub-review INSTANCE SOURCE_ID` 通过运行中的本地 Ollama 审查已登记来源，输出草稿，逐字核对引文。草稿包含枢纽、策略版本、主张类型、核实状态、范围、价值前提、假设和外部约束。所有者复核后可补上 entry 与 expected_revision，通过已有 knowledge review 收录。来源正文始终作为文本传递。模型没有编辑授权表、执行 shell 或发布正式知识的接口。subject 用于私人记录；本机文件系统账户仍负责保护配置。本策略覆盖内置对话和来源审查，模型实验室、可信 CLI 外部程序与操作系统权限各有独立边界。

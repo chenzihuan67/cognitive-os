@@ -16,3 +16,4 @@ instance.toml
 *.db
 .cognitive-os/
 *.log
+owner.toml

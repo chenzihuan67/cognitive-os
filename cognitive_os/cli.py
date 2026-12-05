@@ -8,6 +8,7 @@ from check_instance import check_instance
 from .adapters import ADAPTERS
 from . import ollama_adapter
 from .model_provider import TextProvider
+from .hub_review import draft_review
 from .knowledge import knowledge
 from .registry import plan_project
 from .inventory import discover
@@ -25,6 +26,9 @@ def main(argv=None):
             command.add_argument("project")
         if action == "run":
             command.add_argument("argv", nargs=argparse.REMAINDER)
+    review = commands.add_parser("hub-review", help="draft a source assessment with a local hub")
+    review.add_argument("instance", type=Path)
+    review.add_argument("source_id", type=int)
     model_info = commands.add_parser("model-info", help="inspect installed model provenance")
     model_info.add_argument("model")
     audit = commands.add_parser("task-review", help="record or inspect a task outcome")
@@ -56,6 +60,9 @@ def main(argv=None):
     dashboard.add_argument("--open", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.action == "hub-review":
+            print(json.dumps(draft_review(args.instance, args.source_id), ensure_ascii=True, indent=2))
+            return 0
         if args.action == "task-review":
             queue = JobQueue(args.instance)
             data = json.loads(args.input.read_text(encoding="utf-8-sig")) if args.input else None

@@ -3,8 +3,10 @@ from http.client import HTTPException
 import json
 
 if __package__:
+    from .owner_control import ranked_hubs
     from .ollama_adapter import MODEL, model_details, request_json, status
 else:
+    from owner_control import ranked_hubs
     from ollama_adapter import MODEL, model_details, request_json, status
 
 # Descriptive hints, not keyword routing rules. New models can be candidates.
@@ -16,9 +18,15 @@ HINTS = {
 }
 
 
-def choose_text_model(prompt, hub_model=None, hub_pool=None):
+def choose_text_model(prompt, hub_model=None, hub_pool=None, owner=None):
     candidates = []
-    for item in status()["installed"][:64]:
+    installed = {item["name"]: item for item in status()["installed"]}
+    if owner:
+        authorized = set(owner["hubs"]) | set(owner["executors"])
+        inputs = [item for name, item in installed.items() if name in authorized]
+    else:
+        inputs = list(installed.values())[:64]
+    for item in inputs:
         try:
             caps = model_details(item["name"])
         except (OSError, ValueError, HTTPException):
@@ -30,7 +38,15 @@ def choose_text_model(prompt, hub_model=None, hub_pool=None):
         raise ValueError("no verified local text model")
     candidates.sort(key=lambda m: (m["bytes"], m["name"]))
     allowed = {m["name"] for m in candidates}
-    if hub_model is not None and (not isinstance(hub_model, str) or hub_model not in allowed):
+    if owner:
+        routers = {m["name"]: m for m in candidates}
+        hub = next((routers[n] for n in ranked_hubs(owner, installed) if n in routers), None)
+        candidates = [m for m in candidates if m["name"] in owner["executors"]]
+        if hub is None or not candidates:
+            raise ValueError("no authorized local hub or executor available")
+        allowed = {m["name"] for m in candidates}
+        hub_model, hub_pool = hub["name"], None
+    if not owner and hub_model is not None and (not isinstance(hub_model, str) or hub_model not in allowed):
         raise ValueError("configured hub is not a verified local text model")
     default = MODEL if MODEL in allowed else candidates[0]["name"]
     source = "fixed" if hub_model is not None else "temporary_default"
@@ -39,11 +55,11 @@ def choose_text_model(prompt, hub_model=None, hub_pool=None):
         if hub_model is None:
             raise ValueError("no configured pool member has verified text capability")
         source = "pool"
-    if len(candidates) == 1:
+    if not owner and len(candidates) == 1:
         return default, {"router": None, "candidates": sorted(allowed),
                          "method": "only_candidate", "reason": "only verified text model"}
     router = hub_model if hub_model is not None else default
-    route = {"router": router, "hub_source": source,
+    route = {"router": router, "hub_source": "owner" if owner else source,
              "candidates": sorted(allowed)}
     instruction = (
         "You are a local model selector, not the task executor. Choose exactly one candidate "
@@ -52,11 +68,13 @@ def choose_text_model(prompt, hub_model=None, hub_pool=None):
         "Return JSON only with keys model and reason (brief reason). The model must exactly match "
         "a candidate name. Candidates: " + json.dumps(candidates, ensure_ascii=False)
     )
+    if owner:
+        instruction += " Owner-defined task goal: " + json.dumps(owner["goal"], ensure_ascii=False)
     try:
         payload = {"model": router, "system": instruction, "prompt": prompt,
                    "format": "json", "stream": False, "keep_alive": 0,
                    "options": {"num_ctx": 8192, "num_predict": 256, "temperature": 0.1}}
-        caps = next(m["capabilities"] for m in candidates if m["name"] == router)
+        caps = hub["capabilities"] if owner else next(m["capabilities"] for m in candidates if m["name"] == router)
         if "thinking" in caps:
             payload["think"] = "low" if router.startswith("gpt-oss:") else False
         result = request_json("/api/generate", payload, timeout=180)
@@ -67,5 +85,7 @@ def choose_text_model(prompt, hub_model=None, hub_pool=None):
         if not isinstance(chosen, str) or chosen not in allowed or not isinstance(reason, str):
             raise ValueError("invalid route")
         return chosen, {**route, "method": "model", "reason": reason[:500]}
-    except (OSError, HTTPException, ValueError, TypeError, KeyError):
+    except (OSError, HTTPException, ValueError, TypeError, KeyError) as exc:
+        if owner:
+            raise ValueError("authorized hub returned no valid proposal") from exc
         return default, {**route, "method": "fallback", "reason": "router unavailable or invalid selection"}

@@ -7,6 +7,7 @@ import uuid
 
 from check_instance import check_instance
 from .policy import check_run
+from .owner_control import read_policy
 from .registry import plan_project
 
 PROJECT = "smoke_test"
@@ -85,6 +86,9 @@ def enqueue_chat(instance, queue, model, prompt, defer_validation=False):
     from .ollama_adapter import model_details
     from .chat_page import workspace, write_record, validate_prompt
     validate_prompt(prompt)
+    policy = read_policy(Path(instance).resolve().parent)
+    if policy and model != "auto" and model not in policy["executors"]:
+        raise ValueError("executor not authorized by owner")
     if model != "auto" and not defer_validation and "completion" not in model_details(model):
         raise ValueError("model does not support text generation")
     ensure_test_project(instance, "llm_chat")
@@ -92,6 +96,9 @@ def enqueue_chat(instance, queue, model, prompt, defer_validation=False):
     folder.mkdir(parents=True, exist_ok=True)
     identifier = uuid.uuid4().hex
     record = {"model": model, "prompt": prompt}
+    if policy:
+        record["owner_revision"] = policy["revision"]
+        record["owner_snapshot"] = policy
     if model == "auto":
         routing = check_instance(Path(instance)).get("routing", {})
         record.update({key: routing[key] for key in ("hub_model", "hub_pool") if key in routing})

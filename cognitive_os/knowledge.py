@@ -35,6 +35,11 @@ def knowledge(instance, action, data):
             cursor = db.execute("INSERT INTO sources(origin, original) VALUES(?,?)",
                                 (field(data, "origin"), field(data, "original")))
             return {"source": cursor.lastrowid}
+        if action == "get-source":
+            row = db.execute("SELECT * FROM sources WHERE id=?", (data.get("source"),)).fetchone()
+            if row is None:
+                raise ValueError("unknown source")
+            return dict(row)
         if action == "sources":
             return [dict(row) for row in db.execute("SELECT * FROM sources ORDER BY id")]
         entry = field(data, "entry")
@@ -64,6 +69,9 @@ def knowledge(instance, action, data):
             row = db.execute("SELECT original FROM sources WHERE id=?", (source,)).fetchone()
             body = {key: field(data, key) for key in
                     ("claim", "evidence", "scope", "value_premise", "kind", "status")}
+            for key in ("assumptions", "external_constraints", "review_hub", "owner_revision"):
+                if key in data:
+                    body[key] = field(data, key)
             if row is None or body["evidence"] not in row["original"]:
                 raise ValueError("evidence must quote the registered original")
         else:

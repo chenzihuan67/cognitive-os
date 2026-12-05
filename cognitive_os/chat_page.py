@@ -12,10 +12,12 @@ import os
 if __package__:
     from .ollama_adapter import generate_text
     from .model_router import choose_text_model
+    from .owner_control import current_policy, read_policy
     from .policy import check_run
 else:
     from ollama_adapter import generate_text
     from model_router import choose_text_model
+    from owner_control import current_policy, read_policy
     from policy import check_run
 
 ID = re.compile(r"[0-9a-f]{32}\Z")
@@ -85,12 +87,23 @@ def run_request(identifier):
     data = load_record(folder, identifier, "request")
     prompt = validate_prompt(data["prompt"])
     model = data["model"]
+    policy = current_policy(folder, data.get("owner_revision"))
+    route = None
     if model == "auto":
-        model, route = choose_text_model(prompt, **{key: data[key] for key in ("hub_model", "hub_pool") if key in data})
-        result = generate_text(model, prompt)
+        options = {key: data[key] for key in ("hub_model", "hub_pool") if key in data}
+        if policy:
+            options["owner"] = policy
+        model, route = choose_text_model(prompt, **options)
+    latest = current_policy(folder, policy["revision"] if policy else None)
+    if latest != policy:
+        raise ValueError("owner policy changed during routing")
+    if policy and model not in policy["executors"]:
+        raise ValueError("executor not authorized by owner")
+    result = generate_text(model, prompt)
+    if route is not None:
         result["routing"] = route
-    else:
-        result = generate_text(model, prompt)
+    if policy:
+        result["owner_revision"] = policy["revision"]
     result["created_at"] = datetime.now(timezone.utc).isoformat()
     write_record(folder, identifier, "answer", result)
 
@@ -104,9 +117,10 @@ def render_chat(instance, status, token, jobs, identifier=None):
     history = "".join('<li><a href="/chat/' + esc(j["id"]) + '">' +
                       esc(j["created_at"]) + " · " + esc(j["state"]) + "</a></li>"
                       for j in reversed(chat_jobs[-30:]))
+    policy = read_policy(Path(instance).resolve().parent)
     opts = "".join('<option value="' + esc(m["name"]) + '">' + esc(m["name"]) + '</option>'
-                   for m in status["installed"])
-    if status.get("auto_available") or opts:
+                   for m in status["installed"] if not policy or m["name"] in policy["executors"])
+    if (status.get("auto_available") or opts) and (not policy or (policy["hubs"] and policy["executors"])):
         opts = '<option value="auto">智能选择模型（推荐）</option>' + opts
     form = '<p>未发现本地 Ollama 引擎。</p>'
     if opts:
@@ -129,7 +143,7 @@ def render_chat(instance, status, token, jobs, identifier=None):
             if "routing" in answer:
                 route = answer["routing"]
                 if route.get("router"):
-                    source = {"fixed": "固定", "pool": "枢纽池", "temporary_default": "临时默认"}.get(route.get("hub_source"))
+                    source = {"fixed": "固定", "pool": "枢纽池", "owner": "所有者授权", "temporary_default": "临时默认"}.get(route.get("hub_source"))
                     label = f'（{source}）' if source else ""
                     record += '<p>路由枢纽：' + esc(route["router"] + label) + '</p>'
                 record += '<p>路由方式：' + esc(route.get("method")) + ' · ' + esc(route.get("reason")) + '</p>'
