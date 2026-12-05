@@ -48,3 +48,11 @@ py -3 -m cognitive_os.cli run "..\..\Instances\personal\instance.toml" smoke_tes
 ```
 
 结果保存在私人实例的 projects/smoke_test/result.txt。外部程序以当前用户权限执行；只能运行可信命令。资料授权与资源需求目前只是登记和计划，不是操作系统访问控制或 GPU 锁。命令行、计划输出可能包含本地路径，不应发布。GPU 协调、任务队列、个人记忆数据库和 API/UI 仍是后续扩展。
+
+## 本机资源发现
+
+```bat
+py -3 -m cognitive_os.cli inventory --root "..\.." --disk C:/ --disk D:/ --disk E:/
+```
+
+只读输出 JSON，包括 CPU 逻辑核心数、Python、NVIDIA 显卡型号及实时显存、驱动版本、指定磁盘容量和候选软件路径。未发现的软件或设备不代表一定没有安装；CUDA 编译器仅检查 PATH，驱动存在不等于模型可运行。不会递归扫描文件、写入实例或上传报告。输出含本机路径，应保留在私人范围。

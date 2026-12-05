@@ -6,6 +6,7 @@ from pathlib import Path
 from check_instance import check_instance
 from .adapters import ADAPTERS
 from .registry import plan_project
+from .inventory import discover
 
 
 def main(argv=None):
@@ -18,8 +19,14 @@ def main(argv=None):
             command.add_argument("project")
         if action == "run":
             command.add_argument("argv", nargs=argparse.REMAINDER)
+    inventory = commands.add_parser("inventory", help="inspect local resources without writing files")
+    inventory.add_argument("--root", type=Path)
+    inventory.add_argument("--disk", type=Path, action="append", default=[])
     args = parser.parse_args(argv)
     try:
+        if args.action == "inventory":
+            print(json.dumps(discover(args.root, args.disk), ensure_ascii=True, indent=2))
+            return 0
         if args.action == "check":
             check_instance(args.instance)
             print("Instance OK")
