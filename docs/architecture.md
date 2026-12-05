@@ -52,3 +52,7 @@ CLI 的 enqueue / jobs / work-once / cancel / mark-interrupted 调用 queue.py�
 ## 首个模型适配器
 
 sd_adapter.py 只访问固定 loopback HTTP 地址，复用既有外部程序队列和独立私人项目 sd_sample。文件目录发现、引擎 API 可达性、推理任务状态相互独立；不把检查点路径视为运行时模型 ID。首个适配器不改变现有资源声明或模型文件，后续可增添独立 LLM 适配器。GPU 遥测仅用于观测，不能当作调度保证。
+
+## 语言模型适配器
+
+ollama_adapter.py 通过固定本机 HTTP 地址读取安装目录清单及执行文本推理；模型引擎与 Python 依赖隔离。首个测试模型是可替换的 qwen3.5:9b，结果保存在私人 llm_sample 项目，使用既有队列。模型文件、推理运行状态、个人知识和任务结果均保持独立，不把对话内容自动写入长期记忆。

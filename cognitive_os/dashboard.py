@@ -14,8 +14,9 @@ import webbrowser
 from check_instance import check_instance
 from .inventory import discover
 from .queue import JobQueue
-from .dashboard_actions import ensure_smoke_project, enqueue_smoke, enqueue_sd_sample
+from .dashboard_actions import ensure_smoke_project, enqueue_smoke, enqueue_sd_sample, enqueue_llm_sample
 from .sd_adapter import catalog
+from .ollama_adapter import status as llm_status
 
 
 STAGES = [
@@ -25,7 +26,7 @@ STAGES = [
     ("持久任务队列", "手动执行"),
     ("本地浏览器控制台", "可操作"),
     ("GPU 自动调度", "待开发"),
-    ("模型与工具接口", "SD API 初步接入"),
+    ("模型与工具接口", "SD / Ollama API"),
     ("个人记忆与心智建模", "待开发"),
     ("自动实验与持续学习", "待开发"),
 ]
@@ -54,6 +55,7 @@ def snapshot(instance, queue, root=None, disks=()):
         },
         "inventory": inventory,
         "models": models,
+        "llm": llm_status(),
         "queue": {"counts": dict(Counter(job["state"] for job in jobs)),
                   "recent": safe_jobs[-30:][::-1]},
         "stages": STAGES,
@@ -136,6 +138,15 @@ def render(data, token=None):
     if token and models["api"] == "ready":
         model_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><button name="action" value="sd_sample">提交 SD 样图推理</button></form>'
     model_ui += '<p class="muted">使用已启动且启用 API 的可信本机 WebUI。提交后仍需点击执行下一项；生成一张 512×512 样图，保存于私人 projects/sd_sample。不会加载指定模型、启动 WebUI 或自动调度 GPU。</p>'
+    llm = data["llm"]
+    llm_ui = "<p>Ollama（127.0.0.1:11434）：" + esc(llm["api"]) + "</p>"
+    llm_ui += "<p>当前测试模型：" + esc(llm["selected"]) + (" · 已安装" if llm["model_ready"] else " · 待导入") + "</p>"
+    llm_ui += table(["本地模型", "容量 (GiB)"],
+                    [[m["name"], f'{m["bytes"]/1024**3:.2f}'] for m in llm["installed"]],
+                    "尚未发现本地模型。")
+    if token and llm["model_ready"]:
+        llm_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><button name="action" value="llm_sample">提交语言模型自检</button></form>'
+    llm_ui += '<p class="muted">8192 tokens 上下文 · 固定中文测试问题 · 完成后请求卸载模型 · 结果保存至 projects/llm_sample/sample-*.json。尚无自动 GPU 调度。</p>'
     software = table(["组件", "发现位置（不代表正在运行）"],
                      [[key, value or "未发现"] for key, value in inv["software"].items()])
     project = table(["项目 ID", "运行类型"], [[p["id"], p["runtime"]] for p in registry["projects"]], "还没有登记项目。")
@@ -144,7 +155,7 @@ def render(data, token=None):
     body = '<header><div><div class="eyebrow">LOCAL CONTROL PLANE</div><h1>Cognitive OS <span>控制台</span></h1><p>私人实例 · ' + esc(data["instance"]) + '</p></div><div class="actions"><a href="/">刷新</a><a href="/api/status">JSON 状态</a></div></header>'
     body += '<div class="status"><strong>本地服务已连接</strong> · 采样时间 ' + esc(data["observed_at"]) + ' · 每 10 秒刷新</div>'
     body += '<main class="grid">' + panel("GPU", gpu) + panel("主机", '<div class="metric">' + esc(host["logical_cpus"]) + ' 逻辑核心</div><p>' + esc(host["system"]) + ' / ' + esc(host["machine"]) + '</p><p>Python ' + esc(host["python_version"]) + '</p>') + panel("磁盘", disk or '<p class="muted">未指定磁盘</p>') + '</main>'
-    body += '<main class="grid secondary">' + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("模型中心 · Stable Diffusion", model_ui) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
+    body += '<main class="grid secondary">' + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("语言模型中心", llm_ui) + panel("模型中心 · Stable Diffusion", model_ui) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
     body += '<footer>仅本机 · 手动任务操作 · SD 推理需手动启动和执行；无自动 Worker 或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
     return """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -228,7 +239,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                     self.reply(403, "Invalid action token. Refresh the dashboard.")
                     return
                 action = fields["action"][0]
-                if action not in ("register", "enqueue", "work", "sd_sample"):
+                if action not in ("register", "enqueue", "work", "sd_sample", "llm_sample"):
                     raise ValueError("unknown action")
             except (OSError, ValueError):
                 self.reply(400, "Invalid request")
@@ -246,6 +257,10 @@ def make_server(instance, root=None, disks=(), port=8765):
                     if catalog(inventory["software"].get("stable_diffusion_webui"))["api"] != "ready":
                         raise ValueError("local SD API not ready")
                     enqueue_sd_sample(instance, queue)
+                elif action == "llm_sample":
+                    if not llm_status()["model_ready"]:
+                        raise ValueError("local language model not ready")
+                    enqueue_llm_sample(instance, queue)
                 else:
                     queue.work_once()
             except (OSError, ValueError, RuntimeError, sqlite3.Error):

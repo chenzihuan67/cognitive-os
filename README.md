@@ -91,3 +91,9 @@ py -3 -m cognitive_os.cli dashboard "..\..\Instances\personal\instance.toml" --r
 控制台新增 GPU 利用率、温度和功耗（不支持的读数显示未知）及默认 Stable Diffusion 检查点目录的文件名、容量。发现文件不等于加载或验证模型；不扫描其他目录，不读取模型内容。
 
 在可信的本机 AUTOMATIC1111 WebUI 中启用 --api（保留原启动参数），使用默认 127.0.0.1:7860，不添加 --listen 或 --share。启动后控制台显示 API ready；点击“提交 SD 样图推理”，再点击“执行下一项”。使用当前加载模型生成一张 512×512、12 步的固定蓝色陶瓷杯样图，保存到私人 projects/sd_sample/sample-*.png。WebUI 输出格式须为 PNG。不发送任何私人资料，不更改模型选项，不自动安装或启动 WebUI。API 调用超时不代表服务端推理已停止；失败后先检查 WebUI 再重试。GPU 使用由 WebUI 自身决定，尚无 GPU 预留、抢占或自动后台执行。仅使用本机可信 WebUI。
+
+## 本地语言模型：Ollama
+
+独立运行引擎放在 Software/Ollama，模型放在 Resources/Models/Ollama。Windows NVIDIA 独立 CLI 可从官方发布页下载 ollama-windows-amd64.zip，解压到 Software/Ollama（ollama.exe 应直接位于该目录）。运行仓库 start-ollama.cmd，保留该 CMD 服务窗口。启动脚本限制 loopback、关闭云端功能、单模型并行及 8192 tokens 上下文。
+
+另开 CMD，用该目录下 ollama.exe 执行 pull qwen3.5:9b。模型下载需联网；推理接口仅访问 127.0.0.1:11434。若端口已有服务，不要继续下载或提交任务，先确认服务归属。控制台语言模型中心发现已安装模型后，提交固定中文自检，再执行下一项，结果保存于私人 projects/llm_sample/sample-*.json。请求完成后 keep_alive=0，要求 Ollama 卸载模型；不代表 GPU 调度已实现。模型、软件和私人结果均不进入公开仓库。CLI 可直接运行 ollama run qwen3.5:9b 体验多轮对话。暂未实现网页自由聊天、长期记忆、资料导入或后台 Worker。

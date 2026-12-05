@@ -19,7 +19,7 @@ def ensure_smoke_project(instance):
 
 
 def ensure_test_project(instance, project):
-    if project not in ("smoke_test", "sd_sample"):
+    if project not in ("smoke_test", "sd_sample", "llm_sample"):
         raise ValueError("unknown built-in project")
     workspace_name = "projects/" + project
     declaration = DECLARATION.replace(b"smoke_test", project.encode("ascii"))
@@ -63,3 +63,9 @@ def enqueue_sd_sample(instance, queue):
     ensure_test_project(instance, "sd_sample")
     script = Path(__file__).resolve().with_name("sd_adapter.py")
     return queue.enqueue("sd_sample", [sys.executable, str(script)])
+
+
+def enqueue_llm_sample(instance, queue):
+    ensure_test_project(instance, "llm_sample")
+    script = Path(__file__).resolve().with_name("ollama_adapter.py")
+    return queue.enqueue("llm_sample", [sys.executable, str(script)])
