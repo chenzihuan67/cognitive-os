@@ -44,6 +44,7 @@ def check_instance(filename):
                     for ref in refs:
                         if not isinstance(ref, str) or ref not in config.get(targets, {}):
                             raise ValueError(f"{label}.{key}: unknown reference {ref!r}")
+    return config
 
 
 if __name__ == "__main__":

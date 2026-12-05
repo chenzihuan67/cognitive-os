@@ -25,3 +25,26 @@ py -3 check_instance.py "..\..\Instances\personal\instance.toml"
 在仓库目录运行 `python -m unittest discover -s tests` 验证改动。公开示例统一放在 examples 下。新增运行适配器时将命令行、网页或桌面端共同需要的逻辑放在核心模块中。
 
 [架构图与扩展边界](docs/architecture.md)
+
+## 统一运行入口（第一阶段）
+
+```bat
+py -3 -m cognitive_os.cli check examples\demo\instance.toml
+py -3 -m cognitive_os.cli plan examples\demo\instance.toml assistant
+```
+
+plan 只解析登记信息，不执行程序或创建目录。run 只允许在仓库之外的私人实例中运行已登记项目。首次运行前可在私人 instance.toml 中添加一个无资料授权的测试项目（保留已有配置，不重复添加同名表）：
+
+```toml
+[projects.smoke_test]
+runtime = "external"
+workspace = "projects/smoke_test"
+read_collections = []
+resources = []
+```
+
+```bat
+py -3 -m cognitive_os.cli run "..\..\Instances\personal\instance.toml" smoke_test -- py -3 -c "from pathlib import Path; Path('result.txt').write_text('ok')"
+```
+
+结果保存在私人实例的 projects/smoke_test/result.txt。外部程序以当前用户权限执行；只能运行可信命令。资料授权与资源需求目前只是登记和计划，不是操作系统访问控制或 GPU 锁。命令行、计划输出可能包含本地路径，不应发布。GPU 协调、任务队列、个人记忆数据库和 API/UI 仍是后续扩展。
