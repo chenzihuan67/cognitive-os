@@ -1,4 +1,4 @@
-"""Local read-only browser dashboard. No remote requests or command execution."""
+"""Local browser dashboard with explicit, limited task actions."""
 from collections import Counter
 from datetime import datetime, timezone
 from html import escape
@@ -6,11 +6,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
+import secrets
+from threading import Lock
+from urllib.parse import parse_qs
 import webbrowser
 
 from check_instance import check_instance
 from .inventory import discover
 from .queue import JobQueue
+from .dashboard_actions import ensure_smoke_project, enqueue_smoke
 
 
 STAGES = [
@@ -18,7 +22,7 @@ STAGES = [
     ("统一运行入口", "已实现"),
     ("硬件资源发现", "已实现"),
     ("持久任务队列", "手动执行"),
-    ("本地浏览器控制台", "已实现"),
+    ("本地浏览器控制台", "可操作"),
     ("GPU 自动调度", "待开发"),
     ("模型与工具接口", "待开发"),
     ("个人记忆与心智建模", "待开发"),
@@ -76,7 +80,7 @@ def panel(title, body):
     return '<section><h2>' + esc(title) + '</h2>' + body + '</section>'
 
 
-def render(data):
+def render(data, token=None):
     inv = data["inventory"]
     host = inv["host"]
     gpu = ""
@@ -108,7 +112,11 @@ def render(data):
     ) + '</div><p class="muted">队列状态不等于进程存活状态；尚无自动 Worker。</p>'
     queue += table(["任务 ID", "项目", "状态", "登记时间 (UTC)", "退出码"],
                    [[j["id"][:12], j["project"], j["state"], j["created_at"], j["exit_code"] if j["exit_code"] is not None else "—"]
-                    for j in data["queue"]["recent"]], "尚无任务。请通过 CLI 登记；本页不会自动执行任务。")
+                    for j in data["queue"]["recent"]], "尚无任务。可在下方提交自检任务。")
+    if token:
+        queue += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '">'
+        queue += '<div class="actions"><button name="action" value="register">登记测试项目</button><button name="action" value="enqueue">提交自检任务</button><button name="action" value="work">执行下一项</button></div></form>'
+        queue += '<p class="muted">提交自检任务会自动登记 smoke_test；执行下一项会运行队列中最早的等待任务（包括 CLI 登记的可信命令）。自检产物保存在 projects/smoke_test/smoke-*.txt。执行时等待完成，不自动启动其他任务。</p>'
     software = table(["组件", "发现位置（不代表正在运行）"],
                      [[key, value or "未发现"] for key, value in inv["software"].items()])
     project = table(["项目 ID", "运行类型"], [[p["id"], p["runtime"]] for p in registry["projects"]], "还没有登记项目。")
@@ -118,7 +126,7 @@ def render(data):
     body += '<div class="status"><strong>本地服务已连接</strong> · 采样时间 ' + esc(data["observed_at"]) + ' · 每 10 秒刷新</div>'
     body += '<main class="grid">' + panel("GPU", gpu) + panel("主机", '<div class="metric">' + esc(host["logical_cpus"]) + ' 逻辑核心</div><p>' + esc(host["system"]) + ' / ' + esc(host["machine"]) + '</p><p>Python ' + esc(host["python_version"]) + '</p>') + panel("磁盘", disk or '<p class="muted">未指定磁盘</p>') + '</main>'
     body += '<main class="grid secondary">' + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
-    body += '<footer>仅本机 · 只读监视 · 无模型推理、任务自动执行或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
+    body += '<footer>仅本机 · 手动任务操作 · 无模型推理、任务自动执行或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
     return """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="10"><title>Cognitive OS 控制台</title>
@@ -127,7 +135,7 @@ def render(data):
 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h1{font-size:30px;margin:0;letter-spacing:-1px}h1 span{font-weight:400;font-size:20px;color:#aab9ce}
 h2{font-size:17px;margin:0 0 15px}h3{font-size:15px;margin:13px 0 4px}p{margin:4px 0;overflow-wrap:anywhere}
 .eyebrow{letter-spacing:2px;font-size:11px;color:#91a9c7}.muted,header p,footer{color:#aab9ce;font-size:13px}
-.actions{display:flex;gap:8px}a{color:#bbdcff;text-decoration:none;border:1px solid #3c5069;border-radius:7px;padding:7px 13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}a,button{color:#bbdcff;text-decoration:none;border:1px solid #3c5069;border-radius:7px;padding:7px 13px}button{background:#25374d;font:inherit;cursor:pointer}form{margin-top:12px}
 .status{margin:22px 0 16px;padding:10px 13px;border:1px solid #304655;border-radius:8px;color:#a8c7bf;font-size:13px}.status strong{color:#89dfba}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:15px}.secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
 section{background:#191f2b;border:1px solid #2b374a;border-radius:10px;padding:18px;min-width:0}.metric{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
@@ -141,6 +149,8 @@ section{background:#191f2b;border:1px solid #2b374a;border-radius:10px;padding:1
 def make_server(instance, root=None, disks=(), port=8765):
     instance = Path(instance).resolve()
     queue = JobQueue(instance)
+    token = secrets.token_urlsafe(32)
+    action_lock = Lock()
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, content, content_type="text/plain; charset=utf-8"):
@@ -150,7 +160,7 @@ def make_server(instance, root=None, disks=(), port=8765):
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(payload)
@@ -171,9 +181,57 @@ def make_server(instance, root=None, disks=(), port=8765):
                 if self.path == "/api/status":
                     self.reply(200, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
                 else:
-                    self.reply(200, render(data), "text/html; charset=utf-8")
+                    self.reply(200, render(data, token), "text/html; charset=utf-8")
             except (OSError, ValueError, RuntimeError, sqlite3.Error):
                 self.reply(503, "Unable to read local instance. Check instance.toml and queue database.")
+
+        def do_POST(self):
+            if self.path != "/actions":
+                self.reply(404, "Not found")
+                return
+            host = f"127.0.0.1:{self.server.server_port}"
+            if (self.headers.get("Host") != host
+                    or self.headers.get("Origin") != "http://" + host
+                    or self.headers.get("Sec-Fetch-Site") == "cross-site"):
+                self.reply(403, "Local same-origin requests only.")
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 4096 or self.headers.get_content_type() != "application/x-www-form-urlencoded":
+                    raise ValueError("invalid form")
+                self.connection.settimeout(5)
+                fields = parse_qs(self.rfile.read(size).decode("utf-8"), strict_parsing=True, max_num_fields=4)
+                if set(fields) != {"token", "action"} or any(len(v) != 1 for v in fields.values()):
+                    raise ValueError("invalid fields")
+                if not secrets.compare_digest(fields["token"][0].encode("utf-8"), token.encode("utf-8")):
+                    self.reply(403, "Invalid action token. Refresh the dashboard.")
+                    return
+                action = fields["action"][0]
+                if action not in ("register", "enqueue", "work"):
+                    raise ValueError("unknown action")
+            except (OSError, ValueError):
+                self.reply(400, "Invalid request")
+                return
+            if not action_lock.acquire(blocking=False):
+                self.reply(409, "Another browser action is in progress. Return to the dashboard.")
+                return
+            try:
+                if action == "register":
+                    ensure_smoke_project(instance)
+                elif action == "enqueue":
+                    enqueue_smoke(instance, queue)
+                else:
+                    queue.work_once()
+            except (OSError, ValueError, RuntimeError, sqlite3.Error):
+                self.reply(409, "Action failed. Check instance configuration or task state.")
+                return
+            finally:
+                action_lock.release()
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def log_message(self, format, *args):
             pass

@@ -3,7 +3,7 @@
 ```mermaid
 flowchart TD
     CLI["本地 CLI"] --> Core["实例控制面"]
-    UI["Chrome / 本地只读控制台"] --> Status["状态快照 API"]
+    UI["Chrome / 本地操作控制台"] --> Status["状态快照 API"]
     Status --> Core
     Core --> Registry["项目、资源与资料授权登记"]
     Core --> Queue["私人持久任务队列"]
@@ -45,4 +45,6 @@ CLI 的 enqueue / jobs / work-once / cancel / mark-interrupted 调用 queue.py�
 
 ## 浏览器优先
 
-初期采用 Chrome 作为显示终端，标准库 HTTP 服务与静态服务端渲染 HTML 构成可替换的监视界面。dashboard.py 聚合实际资源观测、私人实例登记、任务队列与代码建设状态，GET /api/status 暴露版本化状态快照。仅监听 127.0.0.1，不开放任务写入接口，不引入专用桌面 GUI 或前端框架。未来可接入成熟 Web UI，不需要迁移私人数据。完整业务 API、GPU 自动调度和个人建模仍未实现。
+初期采用 Chrome 作为显示终端，标准库 HTTP 服务与静态服务端渲染 HTML 构成可替换的监视界面。dashboard.py 聚合实际资源观测、私人实例登记、任务队列与代码建设状态，GET /api/status 暴露版本化状态快照。仅监听 127.0.0.1，只提供有限的同源表单操作（登记自检项目、提交固定自检任务、显式执行下一项），不引入专用桌面 GUI 或前端框架。未来可接入成熟 Web UI，不需要迁移私人数据。完整业务 API、GPU 自动调度和个人建模仍未实现。
+
+浏览器操作复用 JobQueue 和现有实例校验；私有配置保留原始内容，新增测试项目时校验临时文件再替换。浏览器操作在单个服务进程内串行；不支持同时手工编辑配置。任务状态与执行层仍独立于浏览器，不接受网页任意命令。

@@ -72,7 +72,7 @@ enqueue 只登记，不启动程序。work-once 前台执行一个任务；同�
 
 队列尚不控制 GPU、手动 run 或其他外部程序；不是沙箱。没有后台服务、自动启动、超时终止或日志持久化。当前阶段使用标准库 SQLite，未来可替换存储实现。
 
-## 浏览器控制台（初期只读 UI）
+## 浏览器控制台（初期操作 UI）
 
 Windows 默认目录布局下双击 start-dashboard.cmd，或从仓库根目录执行：
 
@@ -80,4 +80,8 @@ Windows 默认目录布局下双击 start-dashboard.cmd，或从仓库根目录�
 py -3 -m cognitive_os.cli dashboard "..\..\Instances\personal\instance.toml" --root "..\.." --disk C:/ --disk D:/ --disk E:/
 ```
 
-在 Chrome 打开 http://127.0.0.1:8765/ 。启动时若队列数据库不存在，会按现有队列逻辑初始化它；页面只读取状态，不创建任务、不启动模型或 Worker。每 10 秒自动刷新。/api/status 提供同一状态的 JSON。只监听 IPv4 loopback，拒绝其他 Host 和显式跨站请求，无外部静态资源。该服务没有用户认证，不是可部署到公网的 Web 服务。关闭 CMD 或 Ctrl+C 停止。可通过 --port 指定空闲端口，通过 --open 打开系统默认浏览器。
+在 Chrome 打开 http://127.0.0.1:8765/ 。启动时若队列数据库不存在，会按现有队列逻辑初始化它；页面默认读取状态；显式点击按钮才登记项目、提交或执行任务。不启动模型或自动 Worker。每 10 秒自动刷新。/api/status 提供同一状态的 JSON。只监听 IPv4 loopback，拒绝其他 Host 和显式跨站请求；操作要求同源 Origin 与随机表单令牌，无外部静态资源。该服务没有用户认证，不是可部署到公网的 Web 服务。关闭 CMD 或 Ctrl+C 停止。可通过 --port 指定空闲端口，通过 --open 打开系统默认浏览器。
+
+### 首次网页自检
+
+点击“提交自检任务”，自动登记私人实例 smoke_test 项目并提交固定的 Python 自检任务；点击“执行下一项”，前台执行队列最早的等待任务。刷新后可查看状态；成功产物位于私人实例 projects/smoke_test/smoke-*.txt。也可先点击“登记测试项目”。重复登记不会覆盖原配置；不要同时手工编辑 instance.toml。页面不接受任意命令文本，但执行下一项也可能执行已由 CLI 登记的可信程序。仅在确认队列内容后执行。关闭服务前等待正在执行的任务完成。此阶段没有后台自动 Worker、GPU 调度或模型推理。

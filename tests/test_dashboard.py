@@ -1,5 +1,7 @@
 import http.client
 import json
+import re
+from urllib.parse import urlencode
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -24,10 +26,10 @@ class DashboardTests(unittest.TestCase):
                     thread.start()
                     try:
                         port = server.server_port
-                        def request(path, headers=None, method="GET"):
+                        def request(path, headers=None, method="GET", body=None):
                             connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
                             try:
-                                connection.request(method, path, headers=headers or {})
+                                connection.request(method, path, body=body, headers=headers or {})
                                 response = connection.getresponse()
                                 return response.status, response.read().decode("utf-8")
                             finally:
@@ -46,7 +48,25 @@ class DashboardTests(unittest.TestCase):
                         self.assertEqual(request("/", {"Host": "example.com"})[0], 403)
                         self.assertEqual(request("/", {"Sec-Fetch-Site": "cross-site"})[0], 403)
                         self.assertEqual(request("/missing")[0], 404)
-                        self.assertEqual(request("/", method="POST")[0], 501)
+                        self.assertEqual(request("/", method="POST")[0], 404)
+                        token = re.search(r'name="token" value="([^"]+)"', html).group(1)
+                        headers = {"Origin": f"http://127.0.0.1:{port}", "Content-Type": "application/x-www-form-urlencoded"}
+                        def post(action, csrf=token, origin=headers):
+                            return request("/actions", origin, "POST", urlencode({"action": action, "token": csrf}))[0]
+                        self.assertEqual(post("enqueue", "bad"), 403)
+                        self.assertEqual(post("enqueue", origin={"Content-Type": headers["Content-Type"]}), 403)
+                        self.assertEqual(post("register"), 303)
+                        self.assertEqual(post("register"), 303)
+                        self.assertEqual(post("enqueue"), 303)
+                        data = json.loads(request("/api/status")[1])
+                        self.assertEqual(data["queue"]["counts"]["pending"], 1)
+                        self.assertEqual(post("work"), 303)
+                        data = json.loads(request("/api/status")[1])
+                        self.assertEqual(data["queue"]["counts"]["succeeded"], 1)
+                        artifacts = list((root / "projects/smoke_test").glob("smoke-*.txt"))
+                        self.assertEqual(len(artifacts), 1)
+                        self.assertEqual(artifacts[0].read_text(encoding="utf-8").strip(), "Cognitive OS smoke test OK")
+                        self.assertIn('[projects."<script>"]', instance.read_text(encoding="utf-8"))
                     finally:
                         server.shutdown()
                         thread.join(timeout=5)

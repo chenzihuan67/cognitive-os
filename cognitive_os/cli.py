@@ -35,7 +35,7 @@ def main(argv=None):
             command.add_argument("job_id")
         if action == "mark-interrupted":
             command.add_argument("--confirm-worker-stopped", action="store_true", required=True)
-    dashboard = commands.add_parser("dashboard", help="show local read-only browser console")
+    dashboard = commands.add_parser("dashboard", help="show local browser console")
     dashboard.add_argument("instance", type=Path)
     dashboard.add_argument("--root", type=Path)
     dashboard.add_argument("--disk", type=Path, action="append", default=[])
