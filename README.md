@@ -47,7 +47,7 @@ resources = []
 py -3 -m cognitive_os.cli run "..\..\Instances\personal\instance.toml" smoke_test -- py -3 -c "from pathlib import Path; Path('result.txt').write_text('ok')"
 ```
 
-结果保存在私人实例的 projects/smoke_test/result.txt。外部程序以当前用户权限执行；只能运行可信命令。资料授权与资源需求目前只是登记和计划，不是操作系统访问控制或 GPU 锁。命令行、计划输出可能包含本地路径，不应发布。GPU 协调、任务队列、个人记忆数据库和 API/UI 仍是后续扩展。
+结果保存在私人实例的 projects/smoke_test/result.txt。外部程序以当前用户权限执行；只能运行可信命令。资料授权与资源需求目前只是登记和计划，不是操作系统访问控制或 GPU 锁。命令行、计划输出可能包含本地路径，不应发布。GPU 协调、个人记忆数据库和 API/UI 仍是后续扩展。
 
 ## 本机资源发现
 
@@ -56,3 +56,18 @@ py -3 -m cognitive_os.cli inventory --root "..\.." --disk C:/ --disk D:/ --disk 
 ```
 
 只读输出 JSON，包括 CPU 逻辑核心数、Python、NVIDIA 显卡型号及实时显存、驱动版本、指定磁盘容量和候选软件路径。未发现的软件或设备不代表一定没有安装；CUDA 编译器仅检查 PATH，驱动存在不等于模型可运行。不会递归扫描文件、写入实例或上传报告。输出含本机路径，应保留在私人范围。
+
+## 私人持久任务队列（手动执行）
+
+在已有私人实例中登记 smoke_test（见上文），然后在 CMD 中执行：
+
+```bat
+py -3 -m cognitive_os.cli enqueue "..\..\Instances\personal\instance.toml" smoke_test -- py -3 -c "from pathlib import Path; Path('queued.txt').write_text('ok')"
+py -3 -m cognitive_os.cli jobs "..\..\Instances\personal\instance.toml"
+py -3 -m cognitive_os.cli work-once "..\..\Instances\personal\instance.toml"
+py -3 -m cognitive_os.cli jobs "..\..\Instances\personal\instance.toml"
+```
+
+enqueue 只登记，不启动程序。work-once 前台执行一个任务；同一私人实例只允许一个队列任务处于 running。任务状态及命令保存在实例 .cognitive-os/jobs.sqlite3（不在 Git 仓库），子进程输出仍在终端。cancel INSTANCE JOB_ID 只取消 pending；异常退出可能留下 running，必须确认原 worker 及子进程全部结束后才可执行 mark-interrupted INSTANCE JOB_ID --confirm-worker-stopped。不会自动重试。jobs 返回状态而不返回命令参数；数据库仍可能含私人命令，不应上传。不要把密钥放在命令参数中。
+
+队列尚不控制 GPU、手动 run 或其他外部程序；不是沙箱。没有后台服务、自动启动、超时终止或日志持久化。当前阶段使用标准库 SQLite，未来可替换存储实现。

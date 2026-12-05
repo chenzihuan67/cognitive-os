@@ -1,12 +1,14 @@
 """Common command-line entry point for local applications."""
 import argparse
 import json
+import sqlite3
 from pathlib import Path
 
 from check_instance import check_instance
 from .adapters import ADAPTERS
 from .registry import plan_project
 from .inventory import discover
+from .queue import JobQueue
 
 
 def main(argv=None):
@@ -22,10 +24,38 @@ def main(argv=None):
     inventory = commands.add_parser("inventory", help="inspect local resources without writing files")
     inventory.add_argument("--root", type=Path)
     inventory.add_argument("--disk", type=Path, action="append", default=[])
+    for action in ("enqueue", "jobs", "work-once", "cancel", "mark-interrupted"):
+        command = commands.add_parser(action)
+        command.add_argument("instance", type=Path)
+        if action == "enqueue":
+            command.add_argument("project")
+            command.add_argument("argv", nargs=argparse.REMAINDER)
+        if action in ("cancel", "mark-interrupted"):
+            command.add_argument("job_id")
+        if action == "mark-interrupted":
+            command.add_argument("--confirm-worker-stopped", action="store_true", required=True)
     args = parser.parse_args(argv)
     try:
         if args.action == "inventory":
             print(json.dumps(discover(args.root, args.disk), ensure_ascii=True, indent=2))
+            return 0
+        if args.action in ("enqueue", "jobs", "work-once", "cancel", "mark-interrupted"):
+            queue = JobQueue(args.instance)
+            if args.action == "enqueue":
+                command = args.argv
+                if command and command[0] == "--":
+                    command = command[1:]
+                print(queue.enqueue(args.project, command))
+            elif args.action == "jobs":
+                print(json.dumps(queue.jobs(), ensure_ascii=True, indent=2))
+            elif args.action == "work-once":
+                job = queue.work_once()
+                print(json.dumps(job, ensure_ascii=True, indent=2))
+                return 1 if job and job["state"] == "failed" else 0
+            elif args.action == "cancel":
+                queue.cancel(args.job_id)
+            else:
+                queue.finish(args.job_id, "interrupted")
             return 0
         if args.action == "check":
             check_instance(args.instance)
@@ -42,7 +72,7 @@ def main(argv=None):
         if adapter is None:
             raise ValueError("no adapter for this runtime")
         return adapter(plan, command)
-    except (OSError, ValueError, RuntimeError) as exc:
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
         parser.exit(1, f"{exc}\n")
 
 

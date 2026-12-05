@@ -5,11 +5,13 @@ flowchart TD
     CLI["本地 CLI"] --> Core["实例控制面"]
     UI["未来的图形界面"] -.-> Core
     Core --> Registry["项目、资源与资料授权登记"]
+    Core --> Queue["私人持久任务队列"]
+    Queue --> Plan
     Core --> Plan["统一运行计划"]
     Plan --> Policy["部署边界检查"]
     Policy --> Runner["外部程序适配器"]
     Runner --> App["可信本地程序 / 私人工作区"]
-    Plan -.-> Resources["未来资源协调与队列"]
+    Plan -.-> Resources["未来资源协调"]
     Runner -.-> Personal["个人建模应用"]
     Runner -.-> Lab["独立实验应用"]
     Personal -.-> Data["原始证据 / 推导结果 / 人工确认"]
@@ -28,10 +30,14 @@ Python 3.11+ 可从仓库根目录运行 `python check_instance.py examples/demo
 - policy.py 检查仓库外实例和项目工作区边界；不是安全沙箱。
 - adapters/ 约定 (plan, argv) -> exit code，首个适配器手动启动可信外部程序，不经过 shell。
 - cli.py 提供 check / plan / run，未来 UI 应调用同一控制面而非复制运行逻辑。
-- 资源协调、后台任务、隔离执行、数据授权强制执行、个人建模和持久化均尚未实现。新增运行类型需要显式扩展登记 schema 与适配器。
+- 资源协调、后台任务、隔离执行、数据授权强制执行和个人建模均尚未实现。新增运行类型需要显式扩展登记 schema 与适配器。
 
 暂不指定 LLM 引擎、向量库、消息队列或 UI 技术；这些组件不拥有私人原始资料。
 
 ## 资源发现（只读）
 
 inventory.py 将本机观测转换为独立的版本化 JSON 报告。它与实例声明分离：声明代表需求，观测代表当前设备状态。未来调度器可消费观测，但显存读数不是预留或锁；不得直接假设显存可用。软件发现仅检查 PATH 和用户提供的工作区中的候选位置。报告默认仅输出到终端，不进入公开仓库。
+
+## 持久化任务控制面
+
+CLI 的 enqueue / jobs / work-once / cancel / mark-interrupted 调用 queue.py。任务状态在私人实例的独立 SQLite 数据库中持久化。FIFO claim 使用事务，同一实例最多一个队列任务 running；任务执行复用既有 registry、policy 和 adapter，运行前重新验证项目。异常退出保留 running 以防重复运行，用户确认进程停止后可显式标为 interrupted。不自动重试，不自动启动 worker。该约束不涵盖手动 run 或其他实例，不代表 GPU 资源锁。个人记忆与任务状态是独立存储域。
