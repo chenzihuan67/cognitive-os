@@ -1,0 +1,19 @@
+schema_version = 1
+
+[resources.gpu]
+kind = "gpu"
+
+[collections.sample]
+path = "collections/sample"
+
+[projects.assistant]
+runtime = "external"
+workspace = "projects/assistant"
+read_collections = ["sample"]
+resources = ["gpu"]
+
+[projects.image_lab]
+runtime = "external"
+workspace = "projects/image_lab"
+read_collections = []
+resources = ["gpu"]
