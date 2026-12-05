@@ -8,6 +8,13 @@ import sys
 from pathlib import Path
 
 
+def number(value):
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
 def probe_nvidia():
     executable = shutil.which("nvidia-smi")
     if not executable and os.name == "nt":
@@ -20,7 +27,7 @@ def probe_nvidia():
         return {"status": "not_found", "devices": []}
     try:
         result = subprocess.run(
-            [executable, "--query-gpu=index,name,memory.total,memory.free,driver_version",
+            [executable, "--query-gpu=index,name,memory.total,memory.free,driver_version,utilization.gpu,temperature.gpu,power.draw",
              "--format=csv,noheader,nounits"],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=10, check=False, shell=False,
@@ -29,14 +36,17 @@ def probe_nvidia():
             return {"status": "probe_failed", "devices": []}
         devices = []
         for row in csv.reader(result.stdout.splitlines(), skipinitialspace=True):
-            if len(row) != 5:
+            if len(row) != 8:
                 raise ValueError("unexpected NVIDIA response")
-            index, name, total, free, driver = (v.strip() for v in row)
+            index, name, total, free, driver, util, temp, power = (v.strip() for v in row)
             devices.append({
                 "index": int(index), "name": name,
                 "memory_total_mib": int(total) if total.isdecimal() else None,
                 "memory_free_mib": int(free) if free.isdecimal() else None,
                 "driver_version": driver,
+                "utilization_percent": number(util),
+                "temperature_c": number(temp),
+                "power_w": number(power),
             })
         return {"status": "ok", "devices": devices}
     except (OSError, subprocess.TimeoutExpired, ValueError):

@@ -15,26 +15,34 @@ DECLARATION = b'\n[projects.smoke_test]\nruntime = "external"\nworkspace = "proj
 
 
 def ensure_smoke_project(instance):
+    ensure_test_project(instance, PROJECT)
+
+
+def ensure_test_project(instance, project):
+    if project not in ("smoke_test", "sd_sample"):
+        raise ValueError("unknown built-in project")
+    workspace_name = "projects/" + project
+    declaration = DECLARATION.replace(b"smoke_test", project.encode("ascii"))
     instance = Path(instance).resolve()
     config = check_instance(instance)
     root = instance.parent
-    workspace = root / WORKSPACE
+    workspace = root / workspace_name
     check_run({"instance_root": str(root), "workspace": str(workspace)})
     if workspace.resolve() != workspace:
         raise ValueError("smoke workspace must not redirect")
-    if PROJECT in config.get("projects", {}):
-        entry = config["projects"][PROJECT]
-        plan = plan_project(instance, PROJECT)
-        if (plan["workspace"] != str((root / WORKSPACE).resolve())
+    if project in config.get("projects", {}):
+        entry = config["projects"][project]
+        plan = plan_project(instance, project)
+        if (plan["workspace"] != str(workspace.resolve())
                 or entry.get("read_collections") or entry.get("resources")):
-            raise ValueError("existing smoke_test is not the expected isolated test project")
+            raise ValueError(f"existing {project} is not the expected isolated test project")
         return
     original = instance.read_bytes()
     pending = None
     try:
         with NamedTemporaryFile(dir=root, suffix=".toml", delete=False) as stream:
             pending = Path(stream.name)
-            stream.write(original + DECLARATION)
+            stream.write(original + declaration)
         check_instance(pending)
         if instance.read_bytes() != original:
             raise ValueError("configuration changed; retry after closing other editors")
@@ -49,3 +57,9 @@ def enqueue_smoke(instance, queue):
     filename = "smoke-" + uuid.uuid4().hex + ".txt"
     code = "from pathlib import Path; Path(" + repr(filename) + ").open('x', encoding='utf-8').write('Cognitive OS smoke test OK\\n')"
     return queue.enqueue(PROJECT, [sys.executable, "-c", code])
+
+
+def enqueue_sd_sample(instance, queue):
+    ensure_test_project(instance, "sd_sample")
+    script = Path(__file__).resolve().with_name("sd_adapter.py")
+    return queue.enqueue("sd_sample", [sys.executable, str(script)])

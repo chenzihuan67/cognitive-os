@@ -12,11 +12,13 @@ class InventoryTests(unittest.TestCase):
     @patch("cognitive_os.inventory.subprocess.run")
     def test_gpu_csv(self, run, which):
         run.return_value = subprocess.CompletedProcess(
-            [], 0, "0, NVIDIA RTX Test, 24576, 18000, 999.1\n1, Test GPU, 8192, [N/A], 999.1\n", "")
+            [], 0, "0, NVIDIA RTX Test, 24576, 18000, 999.1, 12, 40, 55.5\n1, Test GPU, 8192, [N/A], 999.1, [N/A], 35, [N/A]\n", "")
         report = probe_nvidia()
         self.assertEqual(report["status"], "ok")
         self.assertEqual(report["devices"][0]["memory_total_mib"], 24576)
         self.assertIsNone(report["devices"][1]["memory_free_mib"])
+        self.assertEqual(report["devices"][0]["power_w"], 55.5)
+        self.assertIsNone(report["devices"][1]["utilization_percent"])
         self.assertFalse(run.call_args.kwargs["shell"])
 
     @patch("cognitive_os.inventory.shutil.which", return_value="nvidia-smi")

@@ -14,7 +14,8 @@ import webbrowser
 from check_instance import check_instance
 from .inventory import discover
 from .queue import JobQueue
-from .dashboard_actions import ensure_smoke_project, enqueue_smoke
+from .dashboard_actions import ensure_smoke_project, enqueue_smoke, enqueue_sd_sample
+from .sd_adapter import catalog
 
 
 STAGES = [
@@ -24,7 +25,7 @@ STAGES = [
     ("持久任务队列", "手动执行"),
     ("本地浏览器控制台", "可操作"),
     ("GPU 自动调度", "待开发"),
-    ("模型与工具接口", "待开发"),
+    ("模型与工具接口", "SD API 初步接入"),
     ("个人记忆与心智建模", "待开发"),
     ("自动实验与持续学习", "待开发"),
 ]
@@ -38,6 +39,8 @@ def snapshot(instance, queue, root=None, disks=()):
         {key: job[key] for key in ("id", "project", "state", "created_at", "exit_code")}
         for job in jobs
     ]
+    inventory = discover(root, disks)
+    models = catalog(inventory["software"].get("stable_diffusion_webui"))
     return {
         "schema_version": 1,
         "observed_at": datetime.now(timezone.utc).isoformat(),
@@ -49,7 +52,8 @@ def snapshot(instance, queue, root=None, disks=()):
             "resources": [{"id": name, "kind": entry["kind"]}
                           for name, entry in config.get("resources", {}).items()],
         },
-        "inventory": discover(root, disks),
+        "inventory": inventory,
+        "models": models,
         "queue": {"counts": dict(Counter(job["state"] for job in jobs)),
                   "recent": safe_jobs[-30:][::-1]},
         "stages": STAGES,
@@ -93,6 +97,11 @@ def render(data, token=None):
         else:
             gpu += '<p class="muted">显存读数不可用</p>'
         gpu += "<p>驱动 " + esc(device["driver_version"]) + "</p>"
+        readings = [(device.get("utilization_percent"), "% 利用率"),
+                    (device.get("temperature_c"), " °C"),
+                    (device.get("power_w"), " W")]
+        gpu += "<p>" + " · ".join(esc(f"{v:g}{unit}" if v is not None else "未知" + unit)
+                                  for v, unit in readings) + "</p>"
     if not gpu:
         gpu = "<p>设备检测状态：" + esc(inv["nvidia"]["status"]) + "</p>"
     disk = ""
@@ -117,6 +126,16 @@ def render(data, token=None):
         queue += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '">'
         queue += '<div class="actions"><button name="action" value="register">登记测试项目</button><button name="action" value="enqueue">提交自检任务</button><button name="action" value="work">执行下一项</button></div></form>'
         queue += '<p class="muted">提交自检任务会自动登记 smoke_test；执行下一项会运行队列中最早的等待任务（包括 CLI 登记的可信命令）。自检产物保存在 projects/smoke_test/smoke-*.txt。执行时等待完成，不自动启动其他任务。</p>'
+    models = data["models"]
+    model_ui = "<p>Stable Diffusion API（127.0.0.1:7860）：" + esc(models["api"]) + "</p>"
+    model_ui += table(["已有模型文件", "容量 (GiB)"],
+                      [[m["name"], f'{m["bytes"]/1024**3:.2f}'] for m in models["checkpoints"]],
+                      "未在默认模型目录发现检查点。")
+    if models.get("truncated"):
+        model_ui += '<p class="muted">达到扫描上限，仅显示部分结果。</p>'
+    if token and models["api"] == "ready":
+        model_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><button name="action" value="sd_sample">提交 SD 样图推理</button></form>'
+    model_ui += '<p class="muted">使用已启动且启用 API 的可信本机 WebUI。提交后仍需点击执行下一项；生成一张 512×512 样图，保存于私人 projects/sd_sample。不会加载指定模型、启动 WebUI 或自动调度 GPU。</p>'
     software = table(["组件", "发现位置（不代表正在运行）"],
                      [[key, value or "未发现"] for key, value in inv["software"].items()])
     project = table(["项目 ID", "运行类型"], [[p["id"], p["runtime"]] for p in registry["projects"]], "还没有登记项目。")
@@ -125,8 +144,8 @@ def render(data, token=None):
     body = '<header><div><div class="eyebrow">LOCAL CONTROL PLANE</div><h1>Cognitive OS <span>控制台</span></h1><p>私人实例 · ' + esc(data["instance"]) + '</p></div><div class="actions"><a href="/">刷新</a><a href="/api/status">JSON 状态</a></div></header>'
     body += '<div class="status"><strong>本地服务已连接</strong> · 采样时间 ' + esc(data["observed_at"]) + ' · 每 10 秒刷新</div>'
     body += '<main class="grid">' + panel("GPU", gpu) + panel("主机", '<div class="metric">' + esc(host["logical_cpus"]) + ' 逻辑核心</div><p>' + esc(host["system"]) + ' / ' + esc(host["machine"]) + '</p><p>Python ' + esc(host["python_version"]) + '</p>') + panel("磁盘", disk or '<p class="muted">未指定磁盘</p>') + '</main>'
-    body += '<main class="grid secondary">' + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
-    body += '<footer>仅本机 · 手动任务操作 · 无模型推理、任务自动执行或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
+    body += '<main class="grid secondary">' + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("模型中心 · Stable Diffusion", model_ui) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
+    body += '<footer>仅本机 · 手动任务操作 · SD 推理需手动启动和执行；无自动 Worker 或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
     return """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="10"><title>Cognitive OS 控制台</title>
@@ -209,7 +228,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                     self.reply(403, "Invalid action token. Refresh the dashboard.")
                     return
                 action = fields["action"][0]
-                if action not in ("register", "enqueue", "work"):
+                if action not in ("register", "enqueue", "work", "sd_sample"):
                     raise ValueError("unknown action")
             except (OSError, ValueError):
                 self.reply(400, "Invalid request")
@@ -222,6 +241,11 @@ def make_server(instance, root=None, disks=(), port=8765):
                     ensure_smoke_project(instance)
                 elif action == "enqueue":
                     enqueue_smoke(instance, queue)
+                elif action == "sd_sample":
+                    inventory = discover(root, disks)
+                    if catalog(inventory["software"].get("stable_diffusion_webui"))["api"] != "ready":
+                        raise ValueError("local SD API not ready")
+                    enqueue_sd_sample(instance, queue)
                 else:
                     queue.work_once()
             except (OSError, ValueError, RuntimeError, sqlite3.Error):
