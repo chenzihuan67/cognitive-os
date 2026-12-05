@@ -218,21 +218,43 @@ def make_server(instance, root=None, disks=(), port=8765):
                 self.reply(503, "Unable to read local instance. Check instance.toml and queue database.")
 
         def do_POST(self):
+            # Consume small, framed POST bodies before rejecting the request.
+            # Closing a Windows socket with unread incoming data can reset it,
+            # preventing the client from receiving the intended HTTP error.
+            # Never parse or execute an unauthorized action.
+            host = f"127.0.0.1:{self.server.server_port}"
+            same_origin = (
+                self.headers.get("Host") == host
+                and self.headers.get("Origin") == "http://" + host
+                and self.headers.get("Sec-Fetch-Site") != "cross-site"
+            )
+            try:
+                self.connection.settimeout(5)
+                if self.headers.get("Transfer-Encoding") is not None:
+                    raise ValueError("unsupported transfer encoding")
+                lengths = self.headers.get_all("Content-Length", [])
+                if len(lengths) > 1:
+                    raise ValueError("ambiguous content length")
+                size = int(lengths[0]) if lengths else 0
+                if not 0 <= size <= 4096:
+                    raise ValueError("invalid body size")
+                body = self.rfile.read(size)
+                if len(body) != size:
+                    raise ValueError("incomplete body")
+            except (OSError, ValueError):
+                self.close_connection = True
+                self.reply(400, "Invalid request")
+                return
             if self.path != "/actions":
                 self.reply(404, "Not found")
                 return
-            host = f"127.0.0.1:{self.server.server_port}"
-            if (self.headers.get("Host") != host
-                    or self.headers.get("Origin") != "http://" + host
-                    or self.headers.get("Sec-Fetch-Site") == "cross-site"):
+            if not same_origin:
                 self.reply(403, "Local same-origin requests only.")
                 return
             try:
-                size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 4096 or self.headers.get_content_type() != "application/x-www-form-urlencoded":
+                if not size or self.headers.get_content_type() != "application/x-www-form-urlencoded":
                     raise ValueError("invalid form")
-                self.connection.settimeout(5)
-                fields = parse_qs(self.rfile.read(size).decode("utf-8"), strict_parsing=True, max_num_fields=4)
+                fields = parse_qs(body.decode("utf-8"), strict_parsing=True, max_num_fields=4)
                 if set(fields) != {"token", "action"} or any(len(v) != 1 for v in fields.values()):
                     raise ValueError("invalid fields")
                 if not secrets.compare_digest(fields["token"][0].encode("utf-8"), token.encode("utf-8")):

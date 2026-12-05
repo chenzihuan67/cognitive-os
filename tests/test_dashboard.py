@@ -20,7 +20,8 @@ class DashboardTests(unittest.TestCase):
             inventory = {"host": {"system": "Test", "machine": "test", "logical_cpus": 4, "python_version": "3.11"},
                          "nvidia": {"status": "ok", "devices": [{"name": "Test GPU", "memory_total_mib": 24576, "memory_free_mib": 20480, "driver_version": "test"}]},
                          "disks": [], "software": {}}
-            with patch("cognitive_os.dashboard.discover", return_value=inventory):
+            with patch("cognitive_os.dashboard.discover", return_value=inventory), \
+                 patch("cognitive_os.dashboard.llm_status", return_value={"api": "unavailable", "installed": [], "selected": "qwen3.5:9b", "model_ready": False}):
                 with make_server(instance, port=0) as server:
                     thread = Thread(target=server.serve_forever, daemon=True)
                     thread.start()
@@ -60,6 +61,8 @@ class DashboardTests(unittest.TestCase):
                         self.assertEqual(post("enqueue", origin={**headers, "Origin": "https://example.com"}), 403)
                         self.assertEqual(post("enqueue", origin={**headers, "Sec-Fetch-Site": "cross-site"}), 403)
                         self.assertEqual(post("enqueue", origin={"Content-Type": headers["Content-Type"]}), 403)
+                        self.assertEqual(json.loads(request("/api/status")[1])["queue"]["recent"], [])
+                        self.assertEqual(request("/actions", headers, "POST", "")[0], 400)
                         self.assertEqual(post("register"), 303)
                         self.assertEqual(post("register"), 303)
                         self.assertEqual(post("enqueue"), 303)
