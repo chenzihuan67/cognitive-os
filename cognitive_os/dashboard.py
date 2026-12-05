@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sqlite3
 from subprocess import TimeoutExpired
+from http.client import HTTPException
 import secrets
 from threading import Lock, Thread
 from urllib.parse import parse_qs
@@ -15,10 +16,11 @@ import webbrowser
 from check_instance import check_instance
 from .inventory import discover
 from .queue import JobQueue
-from .dashboard_actions import ensure_smoke_project, enqueue_smoke, enqueue_sd_sample, enqueue_llm_sample
+from .dashboard_actions import ensure_smoke_project, enqueue_smoke, enqueue_sd_sample, enqueue_llm_sample, enqueue_model_test
 from .sd_adapter import catalog
 from .ollama_adapter import status as llm_status
 from .services import ServiceManager, log_tail
+from .model_lab import render_lab, read_result
 
 
 STAGES = [
@@ -151,6 +153,7 @@ def render(data, token=None):
                     "尚未发现本地模型。")
     if token and llm["model_ready"]:
         llm_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><button name="action" value="llm_sample">提交语言模型自检</button></form>'
+    llm_ui += '<div class="actions"><a href="/model-lab">打开多模型实验室与结果</a></div>'
     llm_ui += '<p class="muted">8192 tokens 上下文 · 固定中文测试问题 · 完成后请求卸载模型 · 结果保存至 projects/llm_sample/sample-*.json。尚无自动 GPU 调度。</p>'
     service = data.get("services")
     service_ui = "<p>Ollama 后台管理状态：" + esc(service["state"] if service else "unavailable") + "</p>"
@@ -235,6 +238,19 @@ def make_server(instance, root=None, disks=(), port=8765):
                 except (OSError, ValueError):
                     self.reply(503, "Log unavailable")
                 return
+            if self.path == "/model-lab":
+                try:
+                    self.reply(200, render_lab(instance, llm_status(), token, queue.jobs()),
+                               "text/html; charset=utf-8")
+                except (OSError, ValueError, sqlite3.Error):
+                    self.reply(503, "Model lab unavailable")
+                return
+            if self.path.startswith("/model-results/"):
+                try:
+                    self.reply(200, read_result(instance, self.path.removeprefix("/model-results/")))
+                except (OSError, ValueError):
+                    self.reply(404, "Result unavailable")
+                return
             if self.path not in ("/", "/api/status"):
                 self.reply(404, "Not found")
                 return
@@ -286,13 +302,16 @@ def make_server(instance, root=None, disks=(), port=8765):
                 if not size or self.headers.get_content_type() != "application/x-www-form-urlencoded":
                     raise ValueError("invalid form")
                 fields = parse_qs(body.decode("utf-8"), strict_parsing=True, max_num_fields=4)
-                if set(fields) != {"token", "action"} or any(len(v) != 1 for v in fields.values()):
+                if not {"token", "action"} <= set(fields) or any(len(v) != 1 for v in fields.values()):
                     raise ValueError("invalid fields")
                 if not secrets.compare_digest(fields["token"][0].encode("utf-8"), token.encode("utf-8")):
                     self.reply(403, "Invalid action token. Refresh the dashboard.")
                     return
                 action = fields["action"][0]
-                if action not in ("register", "enqueue", "work", "sd_sample", "llm_sample", "start_ollama", "stop_ollama", "shutdown"):
+                expected = {"token", "action", "model", "kind"} if action == "model_run" else {"token", "action"}
+                if set(fields) != expected:
+                    raise ValueError("invalid fields")
+                if action not in ("model_run", "register", "enqueue", "work", "sd_sample", "llm_sample", "start_ollama", "stop_ollama", "shutdown"):
                     raise ValueError("unknown action")
             except (OSError, ValueError):
                 self.reply(400, "Invalid request")
@@ -312,6 +331,9 @@ def make_server(instance, root=None, disks=(), port=8765):
                         self.reply(200, "Cognitive OS stopped. You can close this browser tab.")
                         Thread(target=self.server.shutdown, daemon=True).start()
                         return
+                elif action == "model_run":
+                    job_id = enqueue_model_test(instance, queue, fields["model"][0], fields["kind"][0])
+                    queue.work_once(expected_id=job_id)
                 elif action == "start_ollama":
                     services.start()
                 elif action == "register":
@@ -329,13 +351,13 @@ def make_server(instance, root=None, disks=(), port=8765):
                     enqueue_llm_sample(instance, queue)
                 else:
                     queue.work_once()
-            except (OSError, ValueError, RuntimeError, sqlite3.Error, TimeoutExpired):
+            except (OSError, ValueError, RuntimeError, sqlite3.Error, TimeoutExpired, HTTPException):
                 self.reply(409, "Action failed. Check instance configuration or task state.")
                 return
             finally:
                 action_lock.release()
             self.send_response(303)
-            self.send_header("Location", "/")
+            self.send_header("Location", "/model-lab" if action == "model_run" else "/")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", "0")
             self.end_headers()

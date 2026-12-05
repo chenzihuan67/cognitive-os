@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from cognitive_os.ollama_adapter import MODEL, generate, run_sample, status
+from cognitive_os.ollama_adapter import MODEL, generate, run_sample, status, run_model_test
 
 
 class OllamaTests(unittest.TestCase):
@@ -42,3 +42,24 @@ class OllamaTests(unittest.TestCase):
     def test_missing_model(self, report):
         with self.assertRaises(ValueError):
             generate("test")
+
+
+    @patch("cognitive_os.ollama_adapter.model_details", return_value=["embedding"])
+    @patch("cognitive_os.ollama_adapter.request_json")
+    def test_embedding(self, request, details):
+        request.return_value = {"embeddings": [[1, 0], [1, 0], [0, 1]]}
+        with TemporaryDirectory() as temp:
+            previous = Path.cwd()
+            try:
+                os.chdir(temp)
+                result = json.loads(run_model_test("test:4b", "embedding").read_text(encoding="utf-8"))
+                self.assertEqual(result["dimensions"], 2)
+                self.assertEqual(result["related_similarity"], 1)
+                self.assertEqual(result["unrelated_similarity"], 0)
+            finally:
+                os.chdir(previous)
+
+    @patch("cognitive_os.ollama_adapter.model_details", return_value=["embedding"])
+    def test_wrong_kind(self, details):
+        with self.assertRaises(ValueError):
+            run_model_test("test:4b", "text")

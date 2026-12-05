@@ -69,3 +69,14 @@ def enqueue_llm_sample(instance, queue):
     ensure_test_project(instance, "llm_sample")
     script = Path(__file__).resolve().with_name("ollama_adapter.py")
     return queue.enqueue("llm_sample", [sys.executable, str(script)])
+
+
+def enqueue_model_test(instance, queue, model, kind):
+    from .ollama_adapter import model_details
+    caps = model_details(model)
+    required = {"text": "completion", "embedding": "embedding"}.get(kind)
+    if required is None or required not in caps:
+        raise ValueError("model does not support test")
+    ensure_test_project(instance, "llm_sample")
+    script = Path(__file__).resolve().with_name("ollama_adapter.py")
+    return queue.enqueue("llm_sample", [sys.executable, str(script), model, kind])

@@ -75,13 +75,13 @@ class JobQueue:
                 "SELECT id, project, state, created_at, started_at, finished_at, exit_code, error "
                 "FROM jobs ORDER BY rowid")]
 
-    def claim(self):
+    def claim(self, expected_id=None):
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM jobs WHERE state='running'").fetchone():
                 return None
             row = db.execute("SELECT * FROM jobs WHERE state='pending' ORDER BY rowid LIMIT 1").fetchone()
-            if row is None:
+            if row is None or (expected_id is not None and row["id"] != expected_id):
                 return None
             db.execute("UPDATE jobs SET state='running', started_at=? WHERE id=?", (now(), row["id"]))
             return dict(row)
@@ -104,8 +104,8 @@ class JobQueue:
             if result.rowcount != 1:
                 raise ValueError("only pending jobs can be cancelled")
 
-    def work_once(self):
-        job = self.claim()
+    def work_once(self, expected_id=None):
+        job = self.claim(expected_id)
         if job is None:
             return None
         identifier = job["id"]
