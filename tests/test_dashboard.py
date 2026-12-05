@@ -31,6 +31,8 @@ class DashboardTests(unittest.TestCase):
                             try:
                                 connection.request(method, path, body=body, headers=headers or {})
                                 response = connection.getresponse()
+                                if path == "/" and response.status == 200:
+                                    self.assertEqual(response.getheader("Referrer-Policy"), "same-origin")
                                 return response.status, response.read().decode("utf-8")
                             finally:
                                 connection.close()
@@ -54,6 +56,9 @@ class DashboardTests(unittest.TestCase):
                         def post(action, csrf=token, origin=headers):
                             return request("/actions", origin, "POST", urlencode({"action": action, "token": csrf}))[0]
                         self.assertEqual(post("enqueue", "bad"), 403)
+                        self.assertEqual(post("enqueue", origin={**headers, "Origin": "null"}), 403)
+                        self.assertEqual(post("enqueue", origin={**headers, "Origin": "https://example.com"}), 403)
+                        self.assertEqual(post("enqueue", origin={**headers, "Sec-Fetch-Site": "cross-site"}), 403)
                         self.assertEqual(post("enqueue", origin={"Content-Type": headers["Content-Type"]}), 403)
                         self.assertEqual(post("register"), 303)
                         self.assertEqual(post("register"), 303)

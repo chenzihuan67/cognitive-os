@@ -161,7 +161,9 @@ def make_server(instance, root=None, disks=(), port=8765):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-            self.send_header("Referrer-Policy", "no-referrer")
+            # Native HTML form POSTs can send Origin: null under no-referrer.
+            # same-origin preserves the local origin but sends no cross-origin referrer.
+            self.send_header("Referrer-Policy", "same-origin")
             self.end_headers()
             self.wfile.write(payload)
 
