@@ -16,6 +16,14 @@ def check_instance(filename):
         hub = routing["hub_model"]
         if not isinstance(hub, str) or not hub or hub != hub.strip():
             raise ValueError("routing.hub_model: expected an exact local model name")
+    if "hub_pool" in routing:
+        members = routing["hub_pool"]
+        if (not isinstance(members, list) or not members
+                or any(not isinstance(m, str) or not m or m != m.strip() for m in members)
+                or len(set(members)) != len(members)):
+            raise ValueError("routing.hub_pool: expected distinct local model names")
+        if "hub_model" in routing:
+            raise ValueError("choose either hub_model or hub_pool")
     root = filename.resolve().parent
     paths = {}
     for group in ("resources", "collections", "projects"):

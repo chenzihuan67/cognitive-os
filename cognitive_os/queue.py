@@ -7,7 +7,7 @@ import shutil
 import sqlite3
 import uuid
 
-from check_instance import check_instance
+from .private_state import state_database
 from .adapters import ADAPTERS
 from .policy import check_run
 from .registry import plan_project
@@ -20,21 +20,7 @@ def now():
 class JobQueue:
     def __init__(self, instance):
         self.instance = Path(instance).resolve()
-        config = check_instance(self.instance)
-        root = self.instance.parent
-        state = root / ".cognitive-os"
-        check_run({"instance_root": str(root), "workspace": str(state)})
-        if state.resolve() != state:
-            raise ValueError("queue state directory must not redirect")
-        for group, field in (("collections", "path"), ("projects", "workspace")):
-            for entry in config.get(group, {}).values():
-                path = (root / entry[field].replace(chr(92), "/")).resolve()
-                if path == state or state in path.parents or path in state.parents:
-                    raise ValueError("queue state overlaps registered data")
-        state.mkdir(exist_ok=True)
-        self.database = state / "jobs.sqlite3"
-        if self.database.is_symlink() or self.database.resolve() != self.database:
-            raise ValueError("queue database must not redirect")
+        self.database = state_database(self.instance, "jobs.sqlite3")
         with closing(self.connect()) as db, db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, 1):
@@ -77,6 +63,40 @@ class JobQueue:
             return [dict(row) for row in db.execute(
                 "SELECT id, project, state, created_at, started_at, finished_at, exit_code, error "
                 "FROM jobs ORDER BY rowid")]
+
+    def review(self, identifier, data=None):
+        """Keep operator assessments separate from process exit status."""
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            job = db.execute("SELECT state, exit_code, error FROM jobs WHERE id=?", (identifier,)).fetchone()
+            if job is None:
+                raise ValueError("unknown job")
+            db.execute("""CREATE TABLE IF NOT EXISTS task_reviews (
+                job TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
+                PRIMARY KEY(job, revision))""")
+            history = [json.loads(row[0]) for row in db.execute(
+                "SELECT body FROM task_reviews WHERE job=? ORDER BY revision", (identifier,))]
+            if data is None:
+                return history
+            if job["state"] in ("pending", "running"):
+                raise ValueError("task is still active")
+            if not isinstance(data, dict) or data.get("outcome") not in (
+                    "completed", "partial", "failed", "refused"):
+                raise ValueError("invalid reviewed outcome")
+            if type(data.get("expected_revision")) is not int or data["expected_revision"] != len(history):
+                raise ValueError("review revision conflict")
+            constraints = data.get("constraints")
+            if not isinstance(constraints, list) or not all(isinstance(v, str) for v in constraints):
+                raise ValueError("expected explicit constraints as a list")
+            evidence = data.get("evidence")
+            if not isinstance(evidence, str) or not evidence.strip():
+                raise ValueError("expected review evidence")
+            record = {"revision": len(history) + 1, "outcome": data["outcome"],
+                      "evidence": evidence, "constraints": constraints, "job": identifier,
+                      "execution": dict(job), "reviewed_at": now(), "author": "operator"}
+            db.execute("INSERT INTO task_reviews VALUES(?,?,?)",
+                       (identifier, record["revision"], json.dumps(record)))
+            return record
 
     def claim(self, expected_id=None):
         with closing(self.connect()) as db, db:

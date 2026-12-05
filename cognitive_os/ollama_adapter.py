@@ -38,7 +38,7 @@ def status():
         models = data.get("models")
         if not isinstance(models, list):
             raise ValueError("invalid model catalog")
-        installed = [{"name": m["name"], "bytes": m.get("size")}
+        installed = [{"name": m["name"], "bytes": m.get("size"), **({"digest": m["digest"]} if m.get("digest") else {})}
                      for m in models if isinstance(m, dict)
                      and isinstance(m.get("name"), str) and m.get("size", 0) > 0
                      and not m.get("remote_model") and not m["name"].endswith((":cloud", "-cloud"))]
@@ -87,6 +87,21 @@ def model_details(model):
     if not isinstance(caps, list):
         raise ValueError("model capabilities unavailable")
     return caps
+
+
+def describe(model):
+    installed = status()["installed"]
+    item = next((item for item in installed if item["name"] == model), None)
+    if item is None:
+        raise ValueError("selected local model is not installed")
+    details = request_json("/api/show", {"model": model}, timeout=15)
+    caps = details.get("capabilities")
+    if not isinstance(caps, list) or not all(isinstance(cap, str) for cap in caps):
+        raise ValueError("model capabilities unavailable")
+    license_text = details.get("license")
+    return {"provider": "ollama", "name": model, "version": item.get("digest"),
+            "source": None, "license": license_text if isinstance(license_text, str) else None,
+            "capabilities": caps}
 
 
 def cosine(a, b):

@@ -6,6 +6,9 @@ from pathlib import Path
 
 from check_instance import check_instance
 from .adapters import ADAPTERS
+from . import ollama_adapter
+from .model_provider import TextProvider
+from .knowledge import knowledge
 from .registry import plan_project
 from .inventory import discover
 from .queue import JobQueue
@@ -22,6 +25,16 @@ def main(argv=None):
             command.add_argument("project")
         if action == "run":
             command.add_argument("argv", nargs=argparse.REMAINDER)
+    model_info = commands.add_parser("model-info", help="inspect installed model provenance")
+    model_info.add_argument("model")
+    audit = commands.add_parser("task-review", help="record or inspect a task outcome")
+    audit.add_argument("instance", type=Path)
+    audit.add_argument("job_id")
+    audit.add_argument("input", type=Path, nargs="?", help="UTF-8 JSON review; omit to read history")
+    records = commands.add_parser("knowledge", help="review evidence in a private instance")
+    records.add_argument("instance", type=Path)
+    records.add_argument("operation", choices=("source", "sources", "review", "history", "restore"))
+    records.add_argument("input", type=Path, nargs="?", help="UTF-8 JSON object")
     inventory = commands.add_parser("inventory", help="inspect local resources without writing files")
     inventory.add_argument("--root", type=Path)
     inventory.add_argument("--disk", type=Path, action="append", default=[])
@@ -43,6 +56,19 @@ def main(argv=None):
     dashboard.add_argument("--open", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.action == "task-review":
+            queue = JobQueue(args.instance)
+            data = json.loads(args.input.read_text(encoding="utf-8-sig")) if args.input else None
+            print(json.dumps(queue.review(args.job_id, data), ensure_ascii=True, indent=2))
+            return 0
+        if args.action == "model-info":
+            provider: TextProvider = ollama_adapter
+            print(json.dumps(provider.describe(args.model), ensure_ascii=True, indent=2))
+            return 0
+        if args.action == "knowledge":
+            data = json.loads(args.input.read_text(encoding="utf-8-sig")) if args.input else {}
+            print(json.dumps(knowledge(args.instance, args.operation, data), ensure_ascii=True, indent=2))
+            return 0
         if args.action == "dashboard":
             serve(args.instance, args.root, args.disk, args.port, args.open)
             return 0

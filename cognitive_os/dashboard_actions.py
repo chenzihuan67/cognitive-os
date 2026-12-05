@@ -93,9 +93,8 @@ def enqueue_chat(instance, queue, model, prompt, defer_validation=False):
     identifier = uuid.uuid4().hex
     record = {"model": model, "prompt": prompt}
     if model == "auto":
-        hub_model = check_instance(Path(instance)).get("routing", {}).get("hub_model")
-        if hub_model is not None:
-            record["hub_model"] = hub_model
+        routing = check_instance(Path(instance)).get("routing", {})
+        record.update({key: routing[key] for key in ("hub_model", "hub_pool") if key in routing})
     write_record(folder, identifier, "request", record)
     script = Path(__file__).resolve().with_name("chat_page.py")
     return queue.enqueue("llm_chat", [sys.executable, str(script), identifier], identifier=identifier)

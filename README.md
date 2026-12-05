@@ -130,3 +130,25 @@ hub_model = "qwen3.5:9b"
 配置只影响提交时选择“智能选择模型”的新对话。手动指定执行模型时直接调用该模型。
 删除 `hub_model` 会恢复临时默认策略。指定的枢纽缺失或缺少文本能力时，自动路由任务会报错。
 当只有一个经过验证的文本模型时，任务直接交给它。
+
+## 枢纽池、任务复核与知识修订
+
+私人实例的 `[routing]` 可配置 `hub_pool = ["local-a", "local-b"]`。顺序表示实例所有者的优先级。每次自动路由只使用第一个通过本地文本能力验证的成员；提交时保存成员列表。旧 `hub_model`、无配置的默认策略、手选执行模型与旧任务继续可用。两个配置键互斥。
+
+`python -m cognitive_os.cli model-info MODEL` 查询本地模型的提供方、摘要版本、能力和许可证。未知来源或许可证显示为 null。
+
+知识操作使用 `python -m cognitive_os.cli knowledge INSTANCE OPERATION [input.json]`。输入文件使用 UTF-8。以下各行是独立操作的输入示例，编号需使用上一条操作的实际返回值。
+
+| 操作 | 输入 |
+|---|---|
+| source | `{"origin":"合成观察笔记","original":"样品灯为蓝色。"}` |
+| sources | 无参数，列出原始资料 |
+| review | `{"entry":"lamp","expected_revision":0,"source":1,"claim":"样品灯为蓝色","evidence":"灯为蓝色","kind":"fact","status":"self_reported","scope":"该样品","value_premise":"无"}` |
+| history | `{"entry":"lamp"}` |
+| restore | `{"entry":"lamp","expected_revision":2,"target":1}` |
+
+正式知识需显式 review。evidence 必须能在对应原文中逐字找到，文字匹配无法验证主张的真实性。kind 支持 fact、inference、opinion、hypothesis、service_constraint。status 支持 verified、self_reported、inferred、unknown。修订和恢复均追加版本，expected_revision 防止覆盖别人的编辑。输入文件、来源正文和审查记录应放在私人实例。
+
+`python -m cognitive_os.cli task-review INSTANCE JOB_ID [input.json]` 读取复核历史或追加对已结束任务的人工复核。例如 `{"expected_revision":0,"outcome":"partial","constraints":["须提供两份结果"],"evidence":"仅收到第一份结果"}`。可用结论为 completed、partial、failed、refused。执行状态、退出码和错误独立保留。复核通过任务 ID 关联原任务；没有人工复核的任务不会获得推测的业务结论。
+
+[本轮迁移基线、验证与回退](docs/migration-2026-12-06.md)

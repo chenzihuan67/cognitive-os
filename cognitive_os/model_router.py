@@ -16,7 +16,7 @@ HINTS = {
 }
 
 
-def choose_text_model(prompt, hub_model=None):
+def choose_text_model(prompt, hub_model=None, hub_pool=None):
     candidates = []
     for item in status()["installed"][:64]:
         try:
@@ -33,11 +33,17 @@ def choose_text_model(prompt, hub_model=None):
     if hub_model is not None and (not isinstance(hub_model, str) or hub_model not in allowed):
         raise ValueError("configured hub is not a verified local text model")
     default = MODEL if MODEL in allowed else candidates[0]["name"]
+    source = "fixed" if hub_model is not None else "temporary_default"
+    if hub_pool is not None:
+        hub_model = next((member for member in hub_pool if member in allowed), None)
+        if hub_model is None:
+            raise ValueError("no configured pool member has verified text capability")
+        source = "pool"
     if len(candidates) == 1:
         return default, {"router": None, "candidates": sorted(allowed),
                          "method": "only_candidate", "reason": "only verified text model"}
     router = hub_model if hub_model is not None else default
-    route = {"router": router, "hub_source": "fixed" if hub_model is not None else "temporary_default",
+    route = {"router": router, "hub_source": source,
              "candidates": sorted(allowed)}
     instruction = (
         "You are a local model selector, not the task executor. Choose exactly one candidate "
