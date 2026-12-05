@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+/Instances/
+/private-instance/
+/Software/
+/Resources/
+instance.toml
+!examples/**/instance.toml
+*.safetensors
+*.gguf
+*.sqlite*
+*.db
