@@ -11,9 +11,11 @@ import os
 
 if __package__:
     from .ollama_adapter import generate_text
+    from .model_router import choose_text_model
     from .policy import check_run
 else:
     from ollama_adapter import generate_text
+    from model_router import choose_text_model
     from policy import check_run
 
 ID = re.compile(r"[0-9a-f]{32}\Z")
@@ -81,7 +83,14 @@ def validate_prompt(prompt):
 def run_request(identifier):
     folder = Path.cwd().resolve()
     data = load_record(folder, identifier, "request")
-    result = generate_text(data["model"], validate_prompt(data["prompt"]))
+    prompt = validate_prompt(data["prompt"])
+    model = data["model"]
+    if model == "auto":
+        model, route = choose_text_model(prompt)
+        result = generate_text(model, prompt)
+        result["routing"] = route
+    else:
+        result = generate_text(model, prompt)
     result["created_at"] = datetime.now(timezone.utc).isoformat()
     write_record(folder, identifier, "answer", result)
 
@@ -97,7 +106,9 @@ def render_chat(instance, status, token, jobs, identifier=None):
                       for j in reversed(chat_jobs[-30:]))
     opts = "".join('<option value="' + esc(m["name"]) + '">' + esc(m["name"]) + '</option>'
                    for m in status["installed"])
-    form = '<p>请先在控制台启动 Ollama。</p>'
+    if status.get("auto_available") or opts:
+        opts = '<option value="auto">智能选择模型（推荐）</option>' + opts
+    form = '<p>未发现本地 Ollama 引擎。</p>'
     if opts:
         form = ('<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '">'
                 '<label>本地模型 <select name="model">' + opts + '</select></label>'
@@ -114,6 +125,10 @@ def render_chat(instance, status, token, jobs, identifier=None):
         record = '<section><h2>本次对话 · ' + esc(job["state"]) + '</h2><p>' + esc(data["model"]) + '</p><h3>你的问题</h3><pre>' + esc(data["prompt"]) + '</pre>'
         if job["state"] == "succeeded":
             answer = load_record(folder, identifier, "answer")
+            record += '<p>实际执行模型：' + esc(answer.get("model", data["model"])) + '</p>'
+            if "routing" in answer:
+                route = answer["routing"]
+                record += '<p>路由方式：' + esc(route.get("method")) + ' · ' + esc(route.get("reason")) + '</p>'
             record += '<h3>模型回答</h3><pre>' + esc(answer["response"]) + '</pre>'
             if "tokens_per_second" in answer:
                 record += '<p>生成速度：' + esc(answer["tokens_per_second"]) + ' tokens/s</p>'
@@ -131,7 +146,7 @@ def render_chat(instance, status, token, jobs, identifier=None):
             refresh + '<title>本地 AI 对话</title><style>body{background:#10141c;color:#e6eaf1;font:16px/1.7 system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 20px}a{color:#bbdcff}label,button,textarea{display:block;margin:12px 0}textarea{width:100%;box-sizing:border-box;resize:vertical}select,button,textarea{padding:9px;color:#e6eaf1;background:#25374d;border:1px solid #52657d;border-radius:6px;font:inherit}section{background:#191f2b;padding:20px;border-radius:9px;margin:16px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}</style></head><body>'
             '<nav><a href="/">控制台</a> · <a href="/chat">新问题</a> · <a href="/model-lab">模型实验室</a></nav><h1>本地 AI 对话</h1>' +
             record + '<section><p>Ollama：' + esc(status["api"]) + '</p>' + form +
-            '<p>单轮问答；只接受支持文本生成的已安装本地模型。8192 上下文、最多1024输出 token，完成后请求释放模型。记录保留在私人实例，不自动写入长期记忆。若队列繁忙，等待 FIFO 执行。</p></section>'
+            '<p>单轮问答；默认由本地模型判断执行模型，也可手动指定。引擎按需启动。8192 上下文、最多1024输出 token，完成后请求释放模型。记录保留在私人实例，不自动写入长期记忆。若队列繁忙，等待 FIFO 执行。</p></section>'
             '<section><h2>最近对话</h2><ul>' + (history or '<li>暂无</li>') + '</ul></section></body></html>')
 
 

@@ -71,22 +71,21 @@ def enqueue_llm_sample(instance, queue):
     return queue.enqueue("llm_sample", [sys.executable, str(script)])
 
 
-def enqueue_model_test(instance, queue, model, kind):
+def enqueue_model_test(instance, queue, model, kind, defer_validation=False):
     from .ollama_adapter import model_details
-    caps = model_details(model)
     required = {"text": "completion", "embedding": "embedding"}.get(kind)
-    if required is None or required not in caps:
+    if required is None or (not defer_validation and required not in model_details(model)):
         raise ValueError("model does not support test")
     ensure_test_project(instance, "llm_sample")
     script = Path(__file__).resolve().with_name("ollama_adapter.py")
     return queue.enqueue("llm_sample", [sys.executable, str(script), model, kind])
 
 
-def enqueue_chat(instance, queue, model, prompt):
+def enqueue_chat(instance, queue, model, prompt, defer_validation=False):
     from .ollama_adapter import model_details
     from .chat_page import workspace, write_record, validate_prompt
     validate_prompt(prompt)
-    if "completion" not in model_details(model):
+    if model != "auto" and not defer_validation and "completion" not in model_details(model):
         raise ValueError("model does not support text generation")
     ensure_test_project(instance, "llm_chat")
     folder = workspace(instance)

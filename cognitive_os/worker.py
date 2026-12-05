@@ -9,12 +9,13 @@ class BrowserWorker:
     Automatic continuation is limited to IDs explicitly approved in this
     dashboard session. Older/manual CLI jobs still require manual execution.
     """
-    def __init__(self, queue, lock):
+    def __init__(self, queue, lock, runtime=None):
         self.queue = queue
         self.lock = lock
         self.approved = set()
         self.thread = None
         self.closing = False
+        self.runtime = runtime
 
     def active(self):
         return self.thread is not None
@@ -58,7 +59,17 @@ class BrowserWorker:
     def run(self, job):
         try:
             while job is not None:
-                self.queue.execute_claimed(job)
+                if self.runtime is not None:
+                    try:
+                        self.runtime.prepare(job)
+                    except Exception as exc:
+                        self.queue.finish(job["id"], "failed", error=str(exc))
+                    else:
+                        self.queue.execute_claimed(job)
+                    finally:
+                        self.runtime.completed()
+                else:
+                    self.queue.execute_claimed(job)
                 with self.lock:
                     job = self.claim_next()
                     if job is None:

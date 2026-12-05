@@ -23,6 +23,7 @@ from .services import ServiceManager, log_tail
 from .model_lab import render_lab, read_result
 from .chat_page import render_chat, valid_id
 from .worker import BrowserWorker
+from .demand_runtime import DemandRuntime
 
 
 STAGES = [
@@ -31,15 +32,16 @@ STAGES = [
     ("硬件资源发现", "已实现"),
     ("持久任务队列", "网页后台执行"),
     ("本地浏览器控制台", "可操作"),
-    ("后台服务管理", "Ollama 初步接入"),
+    ("后台服务管理", "Ollama 按需启停"),
     ("GPU 自动调度", "待开发"),
     ("模型与工具接口", "SD / Ollama API"),
+    ("智能模型路由", "文本模型初步接入"),
     ("个人记忆与心智建模", "待开发"),
     ("自动实验与持续学习", "待开发"),
 ]
 
 
-def snapshot(instance, queue, root=None, disks=(), services=None):
+def snapshot(instance, queue, root=None, disks=(), services=None, runtime=None):
     config = check_instance(instance)
     jobs = queue.jobs()
     # Do not expose argv or error text through HTTP.
@@ -50,6 +52,8 @@ def snapshot(instance, queue, root=None, disks=(), services=None):
     inventory = discover(root, disks)
     models = catalog(inventory["software"].get("stable_diffusion_webui"))
     llm = llm_status()
+    if runtime is not None:
+        llm = runtime.report(llm)
     return {
         "schema_version": 1,
         "observed_at": datetime.now(timezone.utc).isoformat(),
@@ -65,6 +69,7 @@ def snapshot(instance, queue, root=None, disks=(), services=None):
         "models": models,
         "llm": llm,
         "services": services.status(llm["api"] == "ready") if services else None,
+        "runtime": runtime.state() if runtime else None,
         "queue": {"counts": dict(Counter(job["state"] for job in jobs)),
                   "recent": safe_jobs[-30:][::-1]},
         "stages": STAGES,
@@ -156,10 +161,12 @@ def render(data, token=None, diagnostics=False):
     llm_ui += table(["本地模型", "容量 (GiB)"],
                     [[m["name"], f'{m["bytes"]/1024**3:.2f}'] for m in llm["installed"]],
                     "尚未发现本地模型。")
-    if token and llm["model_ready"]:
+    if token and (llm["model_ready"] or llm.get("auto_available")):
         llm_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><button name="action" value="llm_sample">提交语言模型自检</button></form>'
     llm_ui += '<div class="actions"><a href="/chat">本地 AI 对话</a><a href="/model-lab">打开多模型实验室与结果</a></div>'
     llm_ui += '<p class="muted">8192 tokens 上下文 · 固定中文测试问题 · 完成后请求卸载模型 · 结果保存至 projects/llm_sample/sample-*.json。尚无自动 GPU 调度。</p>'
+    if llm.get("catalog_source") == "offline":
+        llm_ui += '<p class="muted">离线清单仅供选择；实际安装及能力在引擎启动后验证。</p>'
     service = data.get("services")
     service_ui = "<p>Ollama 后台管理状态：" + esc(service["state"] if service else "unavailable") + "</p>"
     if service and service["owned"]:
@@ -168,13 +175,16 @@ def render(data, token=None, diagnostics=False):
         service_ui += '<p class="muted">外部启动，不能从此控制台停止；请在原窗口退出一次后再由这里启动。</p>'
     if service and service["exit_code"] is not None:
         service_ui += "<p>退出码：" + esc(service["exit_code"]) + "</p>"
+    runtime_state = data.get("runtime")
+    if runtime_state:
+        service_ui += "<p>策略：" + esc(runtime_state["mode"]) + " · 空闲 " + esc(runtime_state["idle_seconds"]) + " 秒自动关闭</p>"
     if token:
         service_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><div class="actions">'
         if service and service["owned"]:
             service_ui += '<button name="action" value="stop_ollama">停止 Ollama（强制停止）</button>'
         elif service and service["installed"] and not service["port_busy"]:
-            service_ui += '<button name="action" value="start_ollama">后台启动 Ollama</button>'
-        service_ui += '<button name="action" value="shutdown">关闭控制台及其管理的 Ollama</button></div></form>'
+            service_ui += '<button name="action" value="start_ollama">手动启动并保持 Ollama</button>'
+        service_ui += '<button name="action" value="auto_ollama">恢复按需管理</button><button name="action" value="shutdown">关闭控制台及其管理的 Ollama</button></div></form>'
     service_ui += '<div class="actions"><a href="/logs/ollama">Ollama 日志</a><a href="/logs/dashboard">控制台日志</a></div>'
     service_ui += '<p class="muted">停止前请确认所有外部推理已结束。运行中的队列任务禁止停止；不接管外部进程，不自动重启。日志仅保存在私人实例。</p>'
     software = table(["组件", "发现位置（不代表正在运行）"],
@@ -212,7 +222,8 @@ def make_server(instance, root=None, disks=(), port=8765):
     token = secrets.token_urlsafe(32)
     action_lock = Lock()
     services = ServiceManager(instance, root)
-    worker = BrowserWorker(queue, action_lock)
+    runtime = DemandRuntime(services, queue, action_lock)
+    worker = BrowserWorker(queue, action_lock, runtime)
     closing = False
 
     class Handler(BaseHTTPRequestHandler):
@@ -247,14 +258,14 @@ def make_server(instance, root=None, disks=(), port=8765):
             if self.path == "/chat" or self.path.startswith("/chat/"):
                 try:
                     identifier = None if self.path == "/chat" else valid_id(self.path.removeprefix("/chat/"))
-                    self.reply(200, render_chat(instance, llm_status(), token, queue.jobs(), identifier),
+                    self.reply(200, render_chat(instance, runtime.report(llm_status()), token, queue.jobs(), identifier),
                                "text/html; charset=utf-8")
                 except (OSError, ValueError, KeyError, sqlite3.Error):
                     self.reply(404, "Dialogue unavailable")
                 return
             if self.path == "/model-lab":
                 try:
-                    self.reply(200, render_lab(instance, llm_status(), token, queue.jobs()),
+                    self.reply(200, render_lab(instance, runtime.report(llm_status()), token, queue.jobs()),
                                "text/html; charset=utf-8")
                 except (OSError, ValueError, sqlite3.Error):
                     self.reply(503, "Model lab unavailable")
@@ -269,7 +280,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                 self.reply(404, "Not found")
                 return
             try:
-                data = snapshot(instance, queue, root, disks, services)
+                data = snapshot(instance, queue, root, disks, services, runtime)
                 if self.path == "/api/status":
                     self.reply(200, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
                 else:
@@ -328,7 +339,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                     raise ValueError("invalid body size")
                 if set(fields) != expected:
                     raise ValueError("invalid fields")
-                if action not in ("chat_run", "model_run", "register", "enqueue", "work", "sd_sample", "llm_sample", "start_ollama", "stop_ollama", "shutdown"):
+                if action not in ("chat_run", "model_run", "register", "enqueue", "work", "sd_sample", "llm_sample", "start_ollama", "auto_ollama", "stop_ollama", "shutdown"):
                     raise ValueError("unknown action")
             except (OSError, ValueError):
                 self.reply(400, "Invalid request")
@@ -342,21 +353,30 @@ def make_server(instance, root=None, disks=(), port=8765):
                 if action in ("stop_ollama", "shutdown"):
                     if worker.active() or any(job["state"] == "running" for job in queue.jobs()):
                         raise ValueError("a queue job is running")
-                    services.stop()
+                    runtime.manual_stop()
                     if action == "shutdown":
+                        runtime.close()
                         closing = True
                         worker.closing = True
                         self.reply(200, "Cognitive OS stopped. You can close this browser tab.")
                         Thread(target=self.server.shutdown, daemon=True).start()
                         return
                 elif action == "chat_run":
-                    job_id = enqueue_chat(instance, queue, fields["model"][0], fields["prompt"][0])
+                    model = fields["model"][0]
+                    if model != "auto" and model not in {m["name"] for m in runtime.report(llm_status())["installed"]}:
+                        raise ValueError("unknown local model")
+                    job_id = enqueue_chat(instance, queue, model, fields["prompt"][0], defer_validation=True)
                     worker.submit(job_id)
                 elif action == "model_run":
-                    job_id = enqueue_model_test(instance, queue, fields["model"][0], fields["kind"][0])
+                    model = fields["model"][0]
+                    if model not in {m["name"] for m in runtime.report(llm_status())["installed"]}:
+                        raise ValueError("unknown local model")
+                    job_id = enqueue_model_test(instance, queue, model, fields["kind"][0], defer_validation=True)
                     worker.submit(job_id)
                 elif action == "start_ollama":
-                    services.start()
+                    runtime.manual_start()
+                elif action == "auto_ollama":
+                    runtime.resume_auto()
                 elif action == "register":
                     ensure_smoke_project(instance)
                 elif action == "enqueue":
@@ -367,9 +387,10 @@ def make_server(instance, root=None, disks=(), port=8765):
                         raise ValueError("local SD API not ready")
                     enqueue_sd_sample(instance, queue)
                 elif action == "llm_sample":
-                    if not llm_status()["model_ready"]:
-                        raise ValueError("local language model not ready")
-                    enqueue_llm_sample(instance, queue)
+                    report = runtime.report(llm_status())
+                    if not (report["model_ready"] or report.get("auto_available")):
+                        raise ValueError("local language model not available")
+                    worker.submit(enqueue_llm_sample(instance, queue))
                 else:
                     worker.kick(manual=True)
             except (OSError, ValueError, RuntimeError, sqlite3.Error, TimeoutExpired, HTTPException):
@@ -390,6 +411,7 @@ def make_server(instance, root=None, disks=(), port=8765):
     server.services = services
     server.action_lock = action_lock
     server.worker = worker
+    server.runtime = runtime
     return server
 
 
@@ -407,6 +429,7 @@ def serve(instance, root=None, disks=(), port=8765, open_browser=False):
         finally:
             with server.action_lock:
                 server.worker.closing = True
+                server.runtime.close()
                 thread = server.worker.thread
             if thread is not None:
                 thread.join()
