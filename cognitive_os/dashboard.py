@@ -157,7 +157,7 @@ def render(data, token=None, diagnostics=False):
     model_ui += '<p class="muted">使用已启动且启用 API 的可信本机 WebUI。提交后仍需点击执行下一项；生成一张 512×512 样图，保存于私人 projects/sd_sample。不会加载指定模型、启动 WebUI 或自动调度 GPU。</p>'
     llm = data["llm"]
     llm_ui = "<p>Ollama（127.0.0.1:11434）：" + esc(llm["api"]) + "</p>"
-    llm_ui += "<p>当前测试模型：" + esc(llm["selected"]) + (" · 已安装" if llm["model_ready"] else " · 待导入") + "</p>"
+    llm_ui += "<p>当前测试模型：" + esc(llm["selected"]) + (" · 已安装" if llm["model_ready"] else " · 离线待核验" if any(m["name"] == llm["selected"] for m in llm["installed"]) else " · 未确认") + "</p>"
     llm_ui += table(["本地模型", "容量 (GiB)"],
                     [[m["name"], f'{m["bytes"]/1024**3:.2f}'] for m in llm["installed"]],
                     "尚未发现本地模型。")

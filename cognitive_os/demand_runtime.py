@@ -46,6 +46,7 @@ class DemandRuntime:
         self.lock = lock
         self.idle_seconds = idle_seconds
         self.timer = None
+        self.generation = 0
         self.pinned = False
         self.closed = False
         self.cached = []
@@ -56,17 +57,21 @@ class DemandRuntime:
         if live["api"] == "ready":
             self.cached = live["installed"]
             return {**live, "catalog_source": "api", "auto_available": True}
-        installed = self.cached or offline_models(self.services.root)
+        try:
+            installed = self.cached or offline_models(self.services.root)
+        except OSError:
+            installed = self.cached
         executable = self.services.executable()
         return {**live, "installed": installed, "catalog_source": "offline",
                 "auto_available": bool(executable and executable.is_file()),
-                "model_ready": any(m["name"] == MODEL for m in installed)}
+                "model_ready": False}
 
     def state(self):
         return {"mode": "manual_keep_alive" if self.pinned else "on_demand",
                 "idle_seconds": self.idle_seconds, "auto_owned": self.automatic}
 
     def cancel_timer(self):
+        self.generation += 1
         if self.timer is not None:
             self.timer.cancel()
             self.timer = None
@@ -127,13 +132,15 @@ class DemandRuntime:
         self.cancel_timer()
         if self.closed or self.pinned or not self.automatic:
             return
-        timer = Timer(self.idle_seconds, self.idle_check)
+        timer = Timer(self.idle_seconds, self.idle_check, args=(self.generation,))
         timer.daemon = True
         self.timer = timer
         timer.start()
 
-    def idle_check(self):
+    def idle_check(self, generation=None):
         with self.lock:
+            if generation is not None and generation != self.generation:
+                return
             if self.closed or self.pinned or not self.automatic:
                 return
             try:
