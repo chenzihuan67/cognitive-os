@@ -31,6 +31,7 @@ def probe_nvidia():
              "--format=csv,noheader,nounits"],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=10, check=False, shell=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         if result.returncode != 0:
             return {"status": "probe_failed", "devices": []}
@@ -71,11 +72,12 @@ def discover(root=None, disks=()):
         candidates = {
             "git": root / "Software/Git/Git/cmd/git.exe",
             "conda": root / "Software/Miniconda/Scripts/conda.exe",
+            "ollama": root / "Software/Ollama/ollama.exe",
             "stable_diffusion_webui": root / "Software/StableDiffusion/stable-diffusion-webui",
             "shared_resources": root / "Resources",
         }
         for name, path in candidates.items():
-            exists = path.is_file() if name in ("git", "conda") else path.is_dir()
+            exists = path.is_file() if name in ("git", "conda", "ollama") else path.is_dir()
             if exists:
                 software[name] = str(path)
             elif name not in software:

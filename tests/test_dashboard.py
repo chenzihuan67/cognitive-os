@@ -41,6 +41,8 @@ class DashboardTests(unittest.TestCase):
                         code, html = request("/")
                         self.assertEqual(code, 200)
                         self.assertIn("Test GPU", html)
+                        self.assertIn("后台服务管理", html)
+                        self.assertEqual(request("/logs/ollama")[0], 200)
                         self.assertIn("&lt;script&gt;", html)
                         self.assertNotIn("<script>", html)
                         code, content = request("/api/status")
@@ -57,6 +59,7 @@ class DashboardTests(unittest.TestCase):
                         def post(action, csrf=token, origin=headers):
                             return request("/actions", origin, "POST", urlencode({"action": action, "token": csrf}))[0]
                         self.assertEqual(post("enqueue", "bad"), 403)
+                        self.assertEqual(post("shutdown", "bad"), 403)
                         self.assertEqual(post("enqueue", origin={**headers, "Origin": "null"}), 403)
                         self.assertEqual(post("enqueue", origin={**headers, "Origin": "https://example.com"}), 403)
                         self.assertEqual(post("enqueue", origin={**headers, "Sec-Fetch-Site": "cross-site"}), 403)

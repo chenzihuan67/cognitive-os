@@ -6,8 +6,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
+from subprocess import TimeoutExpired
 import secrets
-from threading import Lock
+from threading import Lock, Thread
 from urllib.parse import parse_qs
 import webbrowser
 
@@ -17,6 +18,7 @@ from .queue import JobQueue
 from .dashboard_actions import ensure_smoke_project, enqueue_smoke, enqueue_sd_sample, enqueue_llm_sample
 from .sd_adapter import catalog
 from .ollama_adapter import status as llm_status
+from .services import ServiceManager, log_tail
 
 
 STAGES = [
@@ -25,6 +27,7 @@ STAGES = [
     ("硬件资源发现", "已实现"),
     ("持久任务队列", "手动执行"),
     ("本地浏览器控制台", "可操作"),
+    ("后台服务管理", "Ollama 初步接入"),
     ("GPU 自动调度", "待开发"),
     ("模型与工具接口", "SD / Ollama API"),
     ("个人记忆与心智建模", "待开发"),
@@ -32,7 +35,7 @@ STAGES = [
 ]
 
 
-def snapshot(instance, queue, root=None, disks=()):
+def snapshot(instance, queue, root=None, disks=(), services=None):
     config = check_instance(instance)
     jobs = queue.jobs()
     # Do not expose argv or error text through HTTP.
@@ -42,6 +45,7 @@ def snapshot(instance, queue, root=None, disks=()):
     ]
     inventory = discover(root, disks)
     models = catalog(inventory["software"].get("stable_diffusion_webui"))
+    llm = llm_status()
     return {
         "schema_version": 1,
         "observed_at": datetime.now(timezone.utc).isoformat(),
@@ -55,7 +59,8 @@ def snapshot(instance, queue, root=None, disks=()):
         },
         "inventory": inventory,
         "models": models,
-        "llm": llm_status(),
+        "llm": llm,
+        "services": services.status(llm["api"] == "ready") if services else None,
         "queue": {"counts": dict(Counter(job["state"] for job in jobs)),
                   "recent": safe_jobs[-30:][::-1]},
         "stages": STAGES,
@@ -126,7 +131,7 @@ def render(data, token=None):
                     for j in data["queue"]["recent"]], "尚无任务。可在下方提交自检任务。")
     if token:
         queue += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '">'
-        queue += '<div class="actions"><button name="action" value="register">登记测试项目</button><button name="action" value="enqueue">提交自检任务</button><button name="action" value="work">执行下一项</button></div></form>'
+        queue += '<div class="actions"><button name="action" value="register">登记测试项目</button><button name="action" value="enqueue">提交基础执行自检（非 AI）</button><button name="action" value="work">执行下一项</button></div></form>'
         queue += '<p class="muted">提交自检任务会自动登记 smoke_test；执行下一项会运行队列中最早的等待任务（包括 CLI 登记的可信命令）。自检产物保存在 projects/smoke_test/smoke-*.txt。执行时等待完成，不自动启动其他任务。</p>'
     models = data["models"]
     model_ui = "<p>Stable Diffusion API（127.0.0.1:7860）：" + esc(models["api"]) + "</p>"
@@ -147,6 +152,23 @@ def render(data, token=None):
     if token and llm["model_ready"]:
         llm_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><button name="action" value="llm_sample">提交语言模型自检</button></form>'
     llm_ui += '<p class="muted">8192 tokens 上下文 · 固定中文测试问题 · 完成后请求卸载模型 · 结果保存至 projects/llm_sample/sample-*.json。尚无自动 GPU 调度。</p>'
+    service = data.get("services")
+    service_ui = "<p>Ollama 后台管理状态：" + esc(service["state"] if service else "unavailable") + "</p>"
+    if service and service["owned"]:
+        service_ui += "<p>本控制台启动 · PID " + esc(service["pid"]) + "</p>"
+    elif service and service["state"] == "external":
+        service_ui += '<p class="muted">外部启动，不能从此控制台停止；请在原窗口退出一次后再由这里启动。</p>'
+    if service and service["exit_code"] is not None:
+        service_ui += "<p>退出码：" + esc(service["exit_code"]) + "</p>"
+    if token:
+        service_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><div class="actions">'
+        if service and service["owned"]:
+            service_ui += '<button name="action" value="stop_ollama">停止 Ollama（强制停止）</button>'
+        elif service and service["installed"] and not service["port_busy"]:
+            service_ui += '<button name="action" value="start_ollama">后台启动 Ollama</button>'
+        service_ui += '<button name="action" value="shutdown">关闭控制台及其管理的 Ollama</button></div></form>'
+    service_ui += '<div class="actions"><a href="/logs/ollama">Ollama 日志</a><a href="/logs/dashboard">控制台日志</a></div>'
+    service_ui += '<p class="muted">停止前请确认所有外部推理已结束。运行中的队列任务禁止停止；不接管外部进程，不自动重启。日志仅保存在私人实例。</p>'
     software = table(["组件", "发现位置（不代表正在运行）"],
                      [[key, value or "未发现"] for key, value in inv["software"].items()])
     project = table(["项目 ID", "运行类型"], [[p["id"], p["runtime"]] for p in registry["projects"]], "还没有登记项目。")
@@ -155,7 +177,7 @@ def render(data, token=None):
     body = '<header><div><div class="eyebrow">LOCAL CONTROL PLANE</div><h1>Cognitive OS <span>控制台</span></h1><p>私人实例 · ' + esc(data["instance"]) + '</p></div><div class="actions"><a href="/">刷新</a><a href="/api/status">JSON 状态</a></div></header>'
     body += '<div class="status"><strong>本地服务已连接</strong> · 采样时间 ' + esc(data["observed_at"]) + ' · 每 10 秒刷新</div>'
     body += '<main class="grid">' + panel("GPU", gpu) + panel("主机", '<div class="metric">' + esc(host["logical_cpus"]) + ' 逻辑核心</div><p>' + esc(host["system"]) + ' / ' + esc(host["machine"]) + '</p><p>Python ' + esc(host["python_version"]) + '</p>') + panel("磁盘", disk or '<p class="muted">未指定磁盘</p>') + '</main>'
-    body += '<main class="grid secondary">' + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("语言模型中心", llm_ui) + panel("模型中心 · Stable Diffusion", model_ui) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
+    body += '<main class="grid secondary">' + panel("后台服务管理", service_ui) + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("语言模型中心", llm_ui) + panel("模型中心 · Stable Diffusion", model_ui) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
     body += '<footer>仅本机 · 手动任务操作 · SD 推理需手动启动和执行；无自动 Worker 或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
     return """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -181,6 +203,8 @@ def make_server(instance, root=None, disks=(), port=8765):
     queue = JobQueue(instance)
     token = secrets.token_urlsafe(32)
     action_lock = Lock()
+    services = ServiceManager(instance, root)
+    closing = False
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, content, content_type="text/plain; charset=utf-8"):
@@ -205,11 +229,17 @@ def make_server(instance, root=None, disks=(), port=8765):
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self.reply(403, "Cross-site request denied.")
                 return
+            if self.path in ("/logs/ollama", "/logs/dashboard"):
+                try:
+                    self.reply(200, log_tail(instance, self.path.rsplit("/", 1)[1]))
+                except (OSError, ValueError):
+                    self.reply(503, "Log unavailable")
+                return
             if self.path not in ("/", "/api/status"):
                 self.reply(404, "Not found")
                 return
             try:
-                data = snapshot(instance, queue, root, disks)
+                data = snapshot(instance, queue, root, disks, services)
                 if self.path == "/api/status":
                     self.reply(200, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
                 else:
@@ -218,6 +248,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                 self.reply(503, "Unable to read local instance. Check instance.toml and queue database.")
 
         def do_POST(self):
+            nonlocal closing
             # Consume small, framed POST bodies before rejecting the request.
             # Closing a Windows socket with unread incoming data can reset it,
             # preventing the client from receiving the intended HTTP error.
@@ -261,7 +292,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                     self.reply(403, "Invalid action token. Refresh the dashboard.")
                     return
                 action = fields["action"][0]
-                if action not in ("register", "enqueue", "work", "sd_sample", "llm_sample"):
+                if action not in ("register", "enqueue", "work", "sd_sample", "llm_sample", "start_ollama", "stop_ollama", "shutdown"):
                     raise ValueError("unknown action")
             except (OSError, ValueError):
                 self.reply(400, "Invalid request")
@@ -270,7 +301,20 @@ def make_server(instance, root=None, disks=(), port=8765):
                 self.reply(409, "Another browser action is in progress. Return to the dashboard.")
                 return
             try:
-                if action == "register":
+                if closing:
+                    raise ValueError("dashboard is shutting down")
+                if action in ("stop_ollama", "shutdown"):
+                    if any(job["state"] == "running" for job in queue.jobs()):
+                        raise ValueError("a queue job is running")
+                    services.stop()
+                    if action == "shutdown":
+                        closing = True
+                        self.reply(200, "Cognitive OS stopped. You can close this browser tab.")
+                        Thread(target=self.server.shutdown, daemon=True).start()
+                        return
+                elif action == "start_ollama":
+                    services.start()
+                elif action == "register":
                     ensure_smoke_project(instance)
                 elif action == "enqueue":
                     enqueue_smoke(instance, queue)
@@ -285,7 +329,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                     enqueue_llm_sample(instance, queue)
                 else:
                     queue.work_once()
-            except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            except (OSError, ValueError, RuntimeError, sqlite3.Error, TimeoutExpired):
                 self.reply(409, "Action failed. Check instance configuration or task state.")
                 return
             finally:
@@ -299,7 +343,10 @@ def make_server(instance, root=None, disks=(), port=8765):
         def log_message(self, format, *args):
             pass
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.services = services
+    server.action_lock = action_lock
+    return server
 
 
 def serve(instance, root=None, disks=(), port=8765, open_browser=False):
@@ -313,3 +360,6 @@ def serve(instance, root=None, disks=(), port=8765, open_browser=False):
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            with server.action_lock:
+                server.services.stop()

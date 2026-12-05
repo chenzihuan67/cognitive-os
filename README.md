@@ -97,3 +97,7 @@ py -3 -m cognitive_os.cli dashboard "..\..\Instances\personal\instance.toml" --r
 独立运行引擎放在 Software/Ollama，模型放在 Resources/Models/Ollama。Windows NVIDIA 独立 CLI 可从官方发布页下载 ollama-windows-amd64.zip，解压到 Software/Ollama（ollama.exe 应直接位于该目录）。运行仓库 start-ollama.cmd，保留该 CMD 服务窗口。启动脚本限制 loopback、关闭云端功能、单模型并行及 8192 tokens 上下文。
 
 另开 CMD，用该目录下 ollama.exe 执行 pull qwen3.5:9b。模型下载需联网；推理接口仅访问 127.0.0.1:11434。若端口已有服务，不要继续下载或提交任务，先确认服务归属。控制台语言模型中心发现已安装模型后，提交固定中文自检，再执行下一项，结果保存于私人 projects/llm_sample/sample-*.json。请求完成后 keep_alive=0，要求 Ollama 卸载模型；不代表 GPU 调度已实现。模型、软件和私人结果均不进入公开仓库。CLI 可直接运行 ollama run qwen3.5:9b 体验多轮对话。暂未实现网页自由聊天、长期记忆、资料导入或后台 Worker。
+
+## 无窗口启动与服务管理（第一阶段）
+
+先停止旧版前台控制台和手动启动的 Ollama（等待所有推理完成）。从仓库双击 start-local.cmd：启动隐藏控制台并打开浏览器，启动器退出。旧 start-dashboard.cmd、start-ollama.cmd 仍可用于排障。网页“后台服务管理”可启动本机 Ollama，保留原模型目录和本地限制，显示由本控制台启动或外部启动。只允许停止本进程实际启动、仍存活的 Ollama 进程树，不接管外部服务，不按进程名杀进程。停止是强制停止，必须确认外部 API/CLI 推理已结束；浏览器操作与队列执行互斥，队列 running 时拒绝停止。关闭控制台按钮同时停止其管理的 Ollama；关闭浏览器不停止后台。控制台异常崩溃或被强制结束可能遗留 Ollama，需要人工核对。尚无自动重启、开机自启、Stable Diffusion 后台启停、GPU 调度或独立 Worker。服务与控制台日志保存在私人 .cognitive-os/logs 下；网页只读显示最近 32 KiB，不自动轮转，勿公开。现有 CMD 启动的外部服务仍需在原窗口停止。更新仓库前使用网页关闭控制台，不要在任务执行时更新。
