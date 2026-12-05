@@ -19,7 +19,7 @@ def ensure_smoke_project(instance):
 
 
 def ensure_test_project(instance, project):
-    if project not in ("smoke_test", "sd_sample", "llm_sample"):
+    if project not in ("smoke_test", "sd_sample", "llm_sample", "llm_chat"):
         raise ValueError("unknown built-in project")
     workspace_name = "projects/" + project
     declaration = DECLARATION.replace(b"smoke_test", project.encode("ascii"))
@@ -80,3 +80,18 @@ def enqueue_model_test(instance, queue, model, kind):
     ensure_test_project(instance, "llm_sample")
     script = Path(__file__).resolve().with_name("ollama_adapter.py")
     return queue.enqueue("llm_sample", [sys.executable, str(script), model, kind])
+
+
+def enqueue_chat(instance, queue, model, prompt):
+    from .ollama_adapter import model_details
+    from .chat_page import workspace, write_record, validate_prompt
+    validate_prompt(prompt)
+    if "completion" not in model_details(model):
+        raise ValueError("model does not support text generation")
+    ensure_test_project(instance, "llm_chat")
+    folder = workspace(instance)
+    folder.mkdir(parents=True, exist_ok=True)
+    identifier = uuid.uuid4().hex
+    write_record(folder, identifier, "request", {"model": model, "prompt": prompt})
+    script = Path(__file__).resolve().with_name("chat_page.py")
+    return queue.enqueue("llm_chat", [sys.executable, str(script), identifier], identifier=identifier)

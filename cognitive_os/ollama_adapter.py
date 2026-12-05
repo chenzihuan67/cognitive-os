@@ -101,23 +101,34 @@ def cosine(a, b):
     return sum(x*y for x, y in zip(a, b)) / (na*nb)
 
 
+def generate_text(model, prompt, caps=None):
+    if caps is None:
+        caps = model_details(model)
+    if "completion" not in caps:
+        raise ValueError("model does not support text generation")
+    payload = {"model": model, "prompt": prompt, "stream": False,
+               "keep_alive": 0, "options": {"num_ctx": 8192, "num_predict": 1024, "temperature": 0.2}}
+    if "thinking" in caps:
+        payload["think"] = "low" if model.startswith("gpt-oss:") else False
+    raw = request_json("/api/generate", payload, timeout=600)
+    answer = raw.get("response")
+    if raw.get("done") is not True or not isinstance(answer, str) or not answer.strip():
+        raise ValueError("empty or incomplete response")
+    data = {"prompt": prompt, "response": answer, "settings": payload,
+            "eval_count": raw.get("eval_count"), "eval_duration": raw.get("eval_duration"),
+            "done_reason": raw.get("done_reason")}
+    n, duration = data["eval_count"], data["eval_duration"]
+    if isinstance(n, int) and isinstance(duration, (int, float)) and duration > 0:
+        data["tokens_per_second"] = round(n * 1e9 / duration, 2)
+    data.update(model=model, kind="text", capabilities=caps,
+                total_duration=raw.get("total_duration"), load_duration=raw.get("load_duration"))
+    return data
+
+
 def run_model_test(model, kind):
     caps = model_details(model)
     if kind == "text" and "completion" in caps:
-        payload = {"model": model, "prompt": SAMPLE_PROMPT, "stream": False,
-                   "keep_alive": 0, "options": {"num_ctx": 8192, "num_predict": 1024, "temperature": 0.2}}
-        if "thinking" in caps:
-            payload["think"] = "low" if model.startswith("gpt-oss:") else False
-        raw = request_json("/api/generate", payload, timeout=600)
-        answer = raw.get("response")
-        if raw.get("done") is not True or not isinstance(answer, str) or not answer.strip():
-            raise ValueError("empty or incomplete response")
-        data = {"prompt": SAMPLE_PROMPT, "response": answer, "settings": payload,
-                "eval_count": raw.get("eval_count"), "eval_duration": raw.get("eval_duration"),
-                "done_reason": raw.get("done_reason")}
-        n, duration = data["eval_count"], data["eval_duration"]
-        if isinstance(n, int) and isinstance(duration, (int, float)) and duration > 0:
-            data["tokens_per_second"] = round(n * 1e9 / duration, 2)
+        data = generate_text(model, SAMPLE_PROMPT, caps)
     elif kind == "embedding" and "embedding" in caps:
         raw = request_json("/api/embed", {"model": model, "input": EMBED_INPUTS,
                            "truncate": False, "keep_alive": 0,
@@ -130,8 +141,9 @@ def run_model_test(model, kind):
                 "unrelated_similarity": cosine(vectors[0], vectors[2])}
     else:
         raise ValueError("model does not support the requested test")
-    data.update(model=model, kind=kind, capabilities=caps,
-                total_duration=raw.get("total_duration"), load_duration=raw.get("load_duration"))
+    if kind == "embedding":
+        data.update(model=model, kind=kind, capabilities=caps,
+                    total_duration=raw.get("total_duration"), load_duration=raw.get("load_duration"))
     target = Path("sample-" + uuid.uuid4().hex + ".json")
     with target.open("x", encoding="utf-8") as out:
         json.dump(data, out, ensure_ascii=False, indent=2)

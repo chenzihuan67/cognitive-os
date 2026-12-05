@@ -54,7 +54,7 @@ class JobQueue:
         db.row_factory = sqlite3.Row
         return db
 
-    def enqueue(self, project, argv):
+    def enqueue(self, project, argv, identifier=None):
         plan = plan_project(self.instance, project)
         check_run(plan)
         if not argv or any(not isinstance(v, str) for v in argv) or not argv[0]:
@@ -63,7 +63,10 @@ class JobQueue:
         if not executable:
             raise ValueError("executable not found; use an absolute path or PATH")
         argv = [str(Path(executable).resolve()), *argv[1:]]
-        identifier = uuid.uuid4().hex
+        if identifier is None:
+            identifier = uuid.uuid4().hex
+        elif not isinstance(identifier, str) or len(identifier) != 32 or any(c not in "0123456789abcdef" for c in identifier):
+            raise ValueError("invalid job identifier")
         with closing(self.connect()) as db, db:
             db.execute("INSERT INTO jobs(id, project, argv, state, created_at) VALUES(?,?,?,'pending',?)",
                        (identifier, project, json.dumps(argv), now()))

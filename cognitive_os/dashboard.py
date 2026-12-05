@@ -16,11 +16,12 @@ import webbrowser
 from check_instance import check_instance
 from .inventory import discover
 from .queue import JobQueue
-from .dashboard_actions import ensure_smoke_project, enqueue_smoke, enqueue_sd_sample, enqueue_llm_sample, enqueue_model_test
+from .dashboard_actions import ensure_smoke_project, enqueue_smoke, enqueue_sd_sample, enqueue_llm_sample, enqueue_model_test, enqueue_chat
 from .sd_adapter import catalog
 from .ollama_adapter import status as llm_status
 from .services import ServiceManager, log_tail
 from .model_lab import render_lab, read_result
+from .chat_page import render_chat, valid_id
 
 
 STAGES = [
@@ -93,7 +94,7 @@ def panel(title, body):
     return '<section><h2>' + esc(title) + '</h2>' + body + '</section>'
 
 
-def render(data, token=None):
+def render(data, token=None, diagnostics=False):
     inv = data["inventory"]
     host = inv["host"]
     gpu = ""
@@ -133,8 +134,11 @@ def render(data, token=None):
                     for j in data["queue"]["recent"]], "尚无任务。可在下方提交自检任务。")
     if token:
         queue += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '">'
-        queue += '<div class="actions"><button name="action" value="register">登记测试项目</button><button name="action" value="enqueue">提交基础执行自检（非 AI）</button><button name="action" value="work">执行下一项</button></div></form>'
-        queue += '<p class="muted">提交自检任务会自动登记 smoke_test；执行下一项会运行队列中最早的等待任务（包括 CLI 登记的可信命令）。自检产物保存在 projects/smoke_test/smoke-*.txt。执行时等待完成，不自动启动其他任务。</p>'
+        queue += '<div class="actions">'
+        if diagnostics:
+            queue += '<button name="action" value="register">登记测试项目</button><button name="action" value="enqueue">提交基础执行自检（非 AI）</button>'
+        queue += '<button name="action" value="work">执行下一项</button></div></form>'
+        queue += '<p class="muted">基础自检移至开发诊断页；执行下一项会运行队列中最早的等待任务（包括 CLI 登记的可信命令）。自检产物保存在 projects/smoke_test/smoke-*.txt。执行时等待完成，不自动启动其他任务。</p>'
     models = data["models"]
     model_ui = "<p>Stable Diffusion API（127.0.0.1:7860）：" + esc(models["api"]) + "</p>"
     model_ui += table(["已有模型文件", "容量 (GiB)"],
@@ -153,7 +157,7 @@ def render(data, token=None):
                     "尚未发现本地模型。")
     if token and llm["model_ready"]:
         llm_ui += '<form method="post" action="/actions"><input type="hidden" name="token" value="' + esc(token) + '"><button name="action" value="llm_sample">提交语言模型自检</button></form>'
-    llm_ui += '<div class="actions"><a href="/model-lab">打开多模型实验室与结果</a></div>'
+    llm_ui += '<div class="actions"><a href="/chat">本地 AI 对话</a><a href="/model-lab">打开多模型实验室与结果</a></div>'
     llm_ui += '<p class="muted">8192 tokens 上下文 · 固定中文测试问题 · 完成后请求卸载模型 · 结果保存至 projects/llm_sample/sample-*.json。尚无自动 GPU 调度。</p>'
     service = data.get("services")
     service_ui = "<p>Ollama 后台管理状态：" + esc(service["state"] if service else "unavailable") + "</p>"
@@ -177,7 +181,7 @@ def render(data, token=None):
     project = table(["项目 ID", "运行类型"], [[p["id"], p["runtime"]] for p in registry["projects"]], "还没有登记项目。")
     project += "<h3>资料集</h3>" + table(["资料 ID"], [[p] for p in registry["collections"]], "还没有登记资料集。")
     project += "<h3>声明资源</h3>" + table(["资源 ID", "类型"], [[p["id"], p["kind"]] for p in registry["resources"]], "还没有登记资源。")
-    body = '<header><div><div class="eyebrow">LOCAL CONTROL PLANE</div><h1>Cognitive OS <span>控制台</span></h1><p>私人实例 · ' + esc(data["instance"]) + '</p></div><div class="actions"><a href="/">刷新</a><a href="/api/status">JSON 状态</a></div></header>'
+    body = '<header><div><div class="eyebrow">LOCAL CONTROL PLANE</div><h1>Cognitive OS <span>控制台</span></h1><p>私人实例 · ' + esc(data["instance"]) + '</p></div><div class="actions"><a href="/">刷新</a><a href="/chat">AI 对话</a><a href="/model-lab">模型实验室</a><a href="/diagnostics">开发诊断</a><a href="/api/status">JSON 状态</a></div></header>'
     body += '<div class="status"><strong>本地服务已连接</strong> · 采样时间 ' + esc(data["observed_at"]) + ' · 每 10 秒刷新</div>'
     body += '<main class="grid">' + panel("GPU", gpu) + panel("主机", '<div class="metric">' + esc(host["logical_cpus"]) + ' 逻辑核心</div><p>' + esc(host["system"]) + ' / ' + esc(host["machine"]) + '</p><p>Python ' + esc(host["python_version"]) + '</p>') + panel("磁盘", disk or '<p class="muted">未指定磁盘</p>') + '</main>'
     body += '<main class="grid secondary">' + panel("后台服务管理", service_ui) + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("语言模型中心", llm_ui) + panel("模型中心 · Stable Diffusion", model_ui) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
@@ -238,6 +242,14 @@ def make_server(instance, root=None, disks=(), port=8765):
                 except (OSError, ValueError):
                     self.reply(503, "Log unavailable")
                 return
+            if self.path == "/chat" or self.path.startswith("/chat/"):
+                try:
+                    identifier = None if self.path == "/chat" else valid_id(self.path.removeprefix("/chat/"))
+                    self.reply(200, render_chat(instance, llm_status(), token, queue.jobs(), identifier),
+                               "text/html; charset=utf-8")
+                except (OSError, ValueError, KeyError, sqlite3.Error):
+                    self.reply(404, "Dialogue unavailable")
+                return
             if self.path == "/model-lab":
                 try:
                     self.reply(200, render_lab(instance, llm_status(), token, queue.jobs()),
@@ -251,7 +263,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                 except (OSError, ValueError):
                     self.reply(404, "Result unavailable")
                 return
-            if self.path not in ("/", "/api/status"):
+            if self.path not in ("/", "/api/status", "/diagnostics"):
                 self.reply(404, "Not found")
                 return
             try:
@@ -259,7 +271,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                 if self.path == "/api/status":
                     self.reply(200, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
                 else:
-                    self.reply(200, render(data, token), "text/html; charset=utf-8")
+                    self.reply(200, render(data, token, diagnostics=self.path == "/diagnostics"), "text/html; charset=utf-8")
             except (OSError, ValueError, RuntimeError, sqlite3.Error):
                 self.reply(503, "Unable to read local instance. Check instance.toml and queue database.")
 
@@ -283,7 +295,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                 if len(lengths) > 1:
                     raise ValueError("ambiguous content length")
                 size = int(lengths[0]) if lengths else 0
-                if not 0 <= size <= 4096:
+                if not 0 <= size <= 32768:
                     raise ValueError("invalid body size")
                 body = self.rfile.read(size)
                 if len(body) != size:
@@ -308,10 +320,13 @@ def make_server(instance, root=None, disks=(), port=8765):
                     self.reply(403, "Invalid action token. Refresh the dashboard.")
                     return
                 action = fields["action"][0]
-                expected = {"token", "action", "model", "kind"} if action == "model_run" else {"token", "action"}
+                expected = ({"token", "action", "model", "prompt"} if action == "chat_run" else
+                            {"token", "action", "model", "kind"} if action == "model_run" else {"token", "action"})
+                if action != "chat_run" and size > 4096:
+                    raise ValueError("invalid body size")
                 if set(fields) != expected:
                     raise ValueError("invalid fields")
-                if action not in ("model_run", "register", "enqueue", "work", "sd_sample", "llm_sample", "start_ollama", "stop_ollama", "shutdown"):
+                if action not in ("chat_run", "model_run", "register", "enqueue", "work", "sd_sample", "llm_sample", "start_ollama", "stop_ollama", "shutdown"):
                     raise ValueError("unknown action")
             except (OSError, ValueError):
                 self.reply(400, "Invalid request")
@@ -331,6 +346,9 @@ def make_server(instance, root=None, disks=(), port=8765):
                         self.reply(200, "Cognitive OS stopped. You can close this browser tab.")
                         Thread(target=self.server.shutdown, daemon=True).start()
                         return
+                elif action == "chat_run":
+                    job_id = enqueue_chat(instance, queue, fields["model"][0], fields["prompt"][0])
+                    queue.work_once(expected_id=job_id)
                 elif action == "model_run":
                     job_id = enqueue_model_test(instance, queue, fields["model"][0], fields["kind"][0])
                     queue.work_once(expected_id=job_id)
@@ -357,7 +375,7 @@ def make_server(instance, root=None, disks=(), port=8765):
             finally:
                 action_lock.release()
             self.send_response(303)
-            self.send_header("Location", "/model-lab" if action == "model_run" else "/")
+            self.send_header("Location", "/chat/" + job_id if action == "chat_run" else "/model-lab" if action == "model_run" else "/")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", "0")
             self.end_headers()
