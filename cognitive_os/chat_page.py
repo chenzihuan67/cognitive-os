@@ -86,7 +86,7 @@ def run_request(identifier):
     prompt = validate_prompt(data["prompt"])
     model = data["model"]
     if model == "auto":
-        model, route = choose_text_model(prompt)
+        model, route = choose_text_model(prompt, hub_model=data.get("hub_model"))
         result = generate_text(model, prompt)
         result["routing"] = route
     else:
@@ -128,6 +128,10 @@ def render_chat(instance, status, token, jobs, identifier=None):
             record += '<p>实际执行模型：' + esc(answer.get("model", data["model"])) + '</p>'
             if "routing" in answer:
                 route = answer["routing"]
+                if route.get("router"):
+                    source = {"fixed": "固定", "temporary_default": "临时默认"}.get(route.get("hub_source"))
+                    label = f'（{source}）' if source else ""
+                    record += '<p>路由枢纽：' + esc(route["router"] + label) + '</p>'
                 record += '<p>路由方式：' + esc(route.get("method")) + ' · ' + esc(route.get("reason")) + '</p>'
             record += '<h3>模型回答</h3><pre>' + esc(answer["response"]) + '</pre>'
             if "tokens_per_second" in answer:

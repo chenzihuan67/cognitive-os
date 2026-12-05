@@ -9,6 +9,13 @@ def check_instance(filename):
         config = tomllib.load(stream)
     if type(config.get("schema_version")) is not int or config["schema_version"] != 1:
         raise ValueError("unsupported schema_version")
+    routing = config.get("routing", {})
+    if not isinstance(routing, dict):
+        raise ValueError("routing: expected table")
+    if "hub_model" in routing:
+        hub = routing["hub_model"]
+        if not isinstance(hub, str) or not hub or hub != hub.strip():
+            raise ValueError("routing.hub_model: expected an exact local model name")
     root = filename.resolve().parent
     paths = {}
     for group in ("resources", "collections", "projects"):

@@ -24,6 +24,21 @@ class RoutingTests(TestCase):
         self.assertEqual(choose_text_model("test")[0], "qwen3.5:9b")
 
 
+    @patch("cognitive_os.model_router.status")
+    @patch("cognitive_os.model_router.model_details", return_value=["completion"])
+    @patch("cognitive_os.model_router.request_json")
+    def test_fixed_hub_routes_to_a_separate_execution_model(self, request, details, status):
+        status.return_value = {"installed": [{"name": "qwen3.5:9b", "bytes": 6},
+                                              {"name": "custom:7b", "bytes": 4}]}
+        request.return_value = {"done": True, "response": '{"model":"qwen3.5:9b","reason":"fit"}'}
+        model, route = choose_text_model("task", hub_model="custom:7b")
+        self.assertEqual(model, "qwen3.5:9b")
+        self.assertEqual(route["hub_source"], "fixed")
+        self.assertEqual(request.call_args.args[1]["model"], "custom:7b")
+        with self.assertRaisesRegex(ValueError, "configured hub"):
+            choose_text_model("task", hub_model="missing:7b")
+        request.assert_called_once()
+
 class DemandTests(TestCase):
     @patch("cognitive_os.demand_runtime.request_json", return_value={"models": []})
     def test_idle_only_stops_auto_owned_idle(self, request):
