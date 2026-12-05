@@ -91,6 +91,11 @@ def enqueue_chat(instance, queue, model, prompt, defer_validation=False):
     folder = workspace(instance)
     folder.mkdir(parents=True, exist_ok=True)
     identifier = uuid.uuid4().hex
-    write_record(folder, identifier, "request", {"model": model, "prompt": prompt})
+    record = {"model": model, "prompt": prompt}
+    if model == "auto":
+        hub_model = check_instance(Path(instance)).get("routing", {}).get("hub_model")
+        if hub_model is not None:
+            record["hub_model"] = hub_model
+    write_record(folder, identifier, "request", record)
     script = Path(__file__).resolve().with_name("chat_page.py")
     return queue.enqueue("llm_chat", [sys.executable, str(script), identifier], identifier=identifier)

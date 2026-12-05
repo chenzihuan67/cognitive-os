@@ -16,7 +16,7 @@ HINTS = {
 }
 
 
-def choose_text_model(prompt):
+def choose_text_model(prompt, hub_model=None):
     candidates = []
     for item in status()["installed"][:64]:
         try:
@@ -30,10 +30,15 @@ def choose_text_model(prompt):
         raise ValueError("no verified local text model")
     candidates.sort(key=lambda m: (m["bytes"], m["name"]))
     allowed = {m["name"] for m in candidates}
-    router = MODEL if MODEL in allowed else candidates[0]["name"]
-    route = {"router": router, "candidates": sorted(allowed)}
+    if hub_model is not None and (not isinstance(hub_model, str) or hub_model not in allowed):
+        raise ValueError("configured hub is not a verified local text model")
+    default = MODEL if MODEL in allowed else candidates[0]["name"]
     if len(candidates) == 1:
-        return router, {**route, "method": "only_candidate", "reason": "only verified text model"}
+        return default, {"router": None, "candidates": sorted(allowed),
+                         "method": "only_candidate", "reason": "only verified text model"}
+    router = hub_model if hub_model is not None else default
+    route = {"router": router, "hub_source": "fixed" if hub_model is not None else "temporary_default",
+             "candidates": sorted(allowed)}
     instruction = (
         "You are a local model selector, not the task executor. Choose exactly one candidate "
         "that best fits the user's request. Balance task difficulty, language, model capabilities "
@@ -57,4 +62,4 @@ def choose_text_model(prompt):
             raise ValueError("invalid route")
         return chosen, {**route, "method": "model", "reason": reason[:500]}
     except (OSError, HTTPException, ValueError, TypeError, KeyError):
-        return router, {**route, "method": "fallback", "reason": "router unavailable or invalid selection"}
+        return default, {**route, "method": "fallback", "reason": "router unavailable or invalid selection"}
