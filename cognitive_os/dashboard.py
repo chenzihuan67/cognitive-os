@@ -1,0 +1,194 @@
+"""Local read-only browser dashboard. No remote requests or command execution."""
+from collections import Counter
+from datetime import datetime, timezone
+from html import escape
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import sqlite3
+import webbrowser
+
+from check_instance import check_instance
+from .inventory import discover
+from .queue import JobQueue
+
+
+STAGES = [
+    ("实例与 Git 架构", "已实现"),
+    ("统一运行入口", "已实现"),
+    ("硬件资源发现", "已实现"),
+    ("持久任务队列", "手动执行"),
+    ("本地浏览器控制台", "已实现"),
+    ("GPU 自动调度", "待开发"),
+    ("模型与工具接口", "待开发"),
+    ("个人记忆与心智建模", "待开发"),
+    ("自动实验与持续学习", "待开发"),
+]
+
+
+def snapshot(instance, queue, root=None, disks=()):
+    config = check_instance(instance)
+    jobs = queue.jobs()
+    # Do not expose argv or error text through HTTP.
+    safe_jobs = [
+        {key: job[key] for key in ("id", "project", "state", "created_at", "exit_code")}
+        for job in jobs
+    ]
+    return {
+        "schema_version": 1,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "instance": str(instance.parent),
+        "registry": {
+            "projects": [{"id": name, "runtime": entry["runtime"]}
+                         for name, entry in config.get("projects", {}).items()],
+            "collections": list(config.get("collections", {})),
+            "resources": [{"id": name, "kind": entry["kind"]}
+                          for name, entry in config.get("resources", {}).items()],
+        },
+        "inventory": discover(root, disks),
+        "queue": {"counts": dict(Counter(job["state"] for job in jobs)),
+                  "recent": safe_jobs[-30:][::-1]},
+        "stages": STAGES,
+    }
+
+
+def esc(value):
+    return escape(str(value), quote=True)
+
+
+def table(headers, rows, empty="暂无记录"):
+    if not rows:
+        return '<p class="muted">' + esc(empty) + '</p>'
+    head = "".join("<th>" + esc(value) + "</th>" for value in headers)
+    body = "".join("<tr>" + "".join("<td>" + esc(value) + "</td>" for value in row)
+                   + "</tr>" for row in rows)
+    return '<div class="scroll"><table><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table></div>"
+
+
+def meter(used, total):
+    if not isinstance(used, (int, float)) or not isinstance(total, (int, float)) or total <= 0:
+        return '<p class="muted">未知</p>'
+    ratio = max(0, min(100, 100 * used / total))
+    return f'<div class="meter"><span style="width:{ratio:.1f}%"></span></div>'
+
+
+def panel(title, body):
+    return '<section><h2>' + esc(title) + '</h2>' + body + '</section>'
+
+
+def render(data):
+    inv = data["inventory"]
+    host = inv["host"]
+    gpu = ""
+    for device in inv["nvidia"]["devices"]:
+        total, free = device["memory_total_mib"], device["memory_free_mib"]
+        gpu += "<h3>" + esc(device["name"]) + "</h3>"
+        if total is not None and free is not None:
+            gpu += f'<div class="metric">{free/1024:.2f} / {total/1024:.2f} GiB</div><p class="muted">空闲显存 / 总显存</p>'
+            gpu += meter(total-free, total)
+        else:
+            gpu += '<p class="muted">显存读数不可用</p>'
+        gpu += "<p>驱动 " + esc(device["driver_version"]) + "</p>"
+    if not gpu:
+        gpu = "<p>设备检测状态：" + esc(inv["nvidia"]["status"]) + "</p>"
+    disk = ""
+    for item in inv["disks"]:
+        disk += "<h3>" + esc(item["path"]) + "</h3>"
+        if item["status"] == "ok":
+            total, free = item["total_bytes"], item["free_bytes"]
+            disk += f"<p>{free/1e9:.1f} GB 空闲 / {total/1e9:.1f} GB</p>" + meter(total-free, total)
+        else:
+            disk += '<p class="muted">不可用</p>'
+    registry = data["registry"]
+    counts = data["queue"]["counts"]
+    queue = '<div class="counts">' + "".join(
+        '<div><strong>' + esc(counts.get(key, 0)) + '</strong><span>' + label + '</span></div>'
+        for key, label in (("pending", "等待"), ("running", "运行"), ("succeeded", "成功"),
+                           ("failed", "失败"), ("cancelled", "取消"), ("interrupted", "中断"))
+    ) + '</div><p class="muted">队列状态不等于进程存活状态；尚无自动 Worker。</p>'
+    queue += table(["任务 ID", "项目", "状态", "登记时间 (UTC)", "退出码"],
+                   [[j["id"][:12], j["project"], j["state"], j["created_at"], j["exit_code"] if j["exit_code"] is not None else "—"]
+                    for j in data["queue"]["recent"]], "尚无任务。请通过 CLI 登记；本页不会自动执行任务。")
+    software = table(["组件", "发现位置（不代表正在运行）"],
+                     [[key, value or "未发现"] for key, value in inv["software"].items()])
+    project = table(["项目 ID", "运行类型"], [[p["id"], p["runtime"]] for p in registry["projects"]], "还没有登记项目。")
+    project += "<h3>资料集</h3>" + table(["资料 ID"], [[p] for p in registry["collections"]], "还没有登记资料集。")
+    project += "<h3>声明资源</h3>" + table(["资源 ID", "类型"], [[p["id"], p["kind"]] for p in registry["resources"]], "还没有登记资源。")
+    body = '<header><div><div class="eyebrow">LOCAL CONTROL PLANE</div><h1>Cognitive OS <span>控制台</span></h1><p>私人实例 · ' + esc(data["instance"]) + '</p></div><div class="actions"><a href="/">刷新</a><a href="/api/status">JSON 状态</a></div></header>'
+    body += '<div class="status"><strong>本地服务已连接</strong> · 采样时间 ' + esc(data["observed_at"]) + ' · 每 10 秒刷新</div>'
+    body += '<main class="grid">' + panel("GPU", gpu) + panel("主机", '<div class="metric">' + esc(host["logical_cpus"]) + ' 逻辑核心</div><p>' + esc(host["system"]) + ' / ' + esc(host["machine"]) + '</p><p>Python ' + esc(host["python_version"]) + '</p>') + panel("磁盘", disk or '<p class="muted">未指定磁盘</p>') + '</main>'
+    body += '<main class="grid secondary">' + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
+    body += '<footer>仅本机 · 只读监视 · 无模型推理、任务自动执行或云端上传。代码状态不代表本机所有功能均已验证。</footer>'
+    return """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="10"><title>Cognitive OS 控制台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10141c;color:#e6eaf1;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;padding:28px max(20px,calc((100vw - 1250px)/2))}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h1{font-size:30px;margin:0;letter-spacing:-1px}h1 span{font-weight:400;font-size:20px;color:#aab9ce}
+h2{font-size:17px;margin:0 0 15px}h3{font-size:15px;margin:13px 0 4px}p{margin:4px 0;overflow-wrap:anywhere}
+.eyebrow{letter-spacing:2px;font-size:11px;color:#91a9c7}.muted,header p,footer{color:#aab9ce;font-size:13px}
+.actions{display:flex;gap:8px}a{color:#bbdcff;text-decoration:none;border:1px solid #3c5069;border-radius:7px;padding:7px 13px}
+.status{margin:22px 0 16px;padding:10px 13px;border:1px solid #304655;border-radius:8px;color:#a8c7bf;font-size:13px}.status strong{color:#89dfba}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:15px}.secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
+section{background:#191f2b;border:1px solid #2b374a;border-radius:10px;padding:18px;min-width:0}.metric{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.meter{height:8px;background:#303e51;border-radius:6px;overflow:hidden;margin:9px 0}.meter span{display:block;height:100%;background:#699cd8;border-radius:6px}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.counts div{padding:8px;background:#242e3d;border-radius:6px}.counts strong,.counts span{display:block}.counts strong{font-size:22px}.counts span{font-size:12px;color:#aab9ce}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #303b4c;overflow-wrap:anywhere}th{color:#aab9ce;font-weight:500}footer{margin:12px 0}
+@media(max-width:850px){.grid,.secondary{grid-template-columns:1fr}body{padding:18px}}
+</style></head><body>""" + body + "</body></html>"
+
+
+def make_server(instance, root=None, disks=(), port=8765):
+    instance = Path(instance).resolve()
+    queue = JobQueue(instance)
+
+    class Handler(BaseHTTPRequestHandler):
+        def reply(self, status, content, content_type="text/plain; charset=utf-8"):
+            payload = content.encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self):
+            port = self.server.server_port
+            if self.headers.get("Host") != f"127.0.0.1:{port}":
+                self.reply(403, "Use the exact local address printed by the server.")
+                return
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.reply(403, "Cross-site request denied.")
+                return
+            if self.path not in ("/", "/api/status"):
+                self.reply(404, "Not found")
+                return
+            try:
+                data = snapshot(instance, queue, root, disks)
+                if self.path == "/api/status":
+                    self.reply(200, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
+                else:
+                    self.reply(200, render(data), "text/html; charset=utf-8")
+            except (OSError, ValueError, RuntimeError, sqlite3.Error):
+                self.reply(503, "Unable to read local instance. Check instance.toml and queue database.")
+
+        def log_message(self, format, *args):
+            pass
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def serve(instance, root=None, disks=(), port=8765, open_browser=False):
+    with make_server(instance, root, disks, port) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"Cognitive OS dashboard: {url}", flush=True)
+        print("Press Ctrl+C to stop.", flush=True)
+        if open_browser:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

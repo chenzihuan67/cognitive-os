@@ -47,7 +47,7 @@ resources = []
 py -3 -m cognitive_os.cli run "..\..\Instances\personal\instance.toml" smoke_test -- py -3 -c "from pathlib import Path; Path('result.txt').write_text('ok')"
 ```
 
-结果保存在私人实例的 projects/smoke_test/result.txt。外部程序以当前用户权限执行；只能运行可信命令。资料授权与资源需求目前只是登记和计划，不是操作系统访问控制或 GPU 锁。命令行、计划输出可能包含本地路径，不应发布。GPU 协调、个人记忆数据库和 API/UI 仍是后续扩展。
+结果保存在私人实例的 projects/smoke_test/result.txt。外部程序以当前用户权限执行；只能运行可信命令。资料授权与资源需求目前只是登记和计划，不是操作系统访问控制或 GPU 锁。命令行、计划输出可能包含本地路径，不应发布。GPU 协调、个人记忆数据库和完整应用 API 仍是后续扩展。
 
 ## 本机资源发现
 
@@ -71,3 +71,13 @@ py -3 -m cognitive_os.cli jobs "..\..\Instances\personal\instance.toml"
 enqueue 只登记，不启动程序。work-once 前台执行一个任务；同一私人实例只允许一个队列任务处于 running。任务状态及命令保存在实例 .cognitive-os/jobs.sqlite3（不在 Git 仓库），子进程输出仍在终端。cancel INSTANCE JOB_ID 只取消 pending；异常退出可能留下 running，必须确认原 worker 及子进程全部结束后才可执行 mark-interrupted INSTANCE JOB_ID --confirm-worker-stopped。不会自动重试。jobs 返回状态而不返回命令参数；数据库仍可能含私人命令，不应上传。不要把密钥放在命令参数中。
 
 队列尚不控制 GPU、手动 run 或其他外部程序；不是沙箱。没有后台服务、自动启动、超时终止或日志持久化。当前阶段使用标准库 SQLite，未来可替换存储实现。
+
+## 浏览器控制台（初期只读 UI）
+
+Windows 默认目录布局下双击 start-dashboard.cmd，或从仓库根目录执行：
+
+```bat
+py -3 -m cognitive_os.cli dashboard "..\..\Instances\personal\instance.toml" --root "..\.." --disk C:/ --disk D:/ --disk E:/
+```
+
+在 Chrome 打开 http://127.0.0.1:8765/ 。启动时若队列数据库不存在，会按现有队列逻辑初始化它；页面只读取状态，不创建任务、不启动模型或 Worker。每 10 秒自动刷新。/api/status 提供同一状态的 JSON。只监听 IPv4 loopback，拒绝其他 Host 和显式跨站请求，无外部静态资源。该服务没有用户认证，不是可部署到公网的 Web 服务。关闭 CMD 或 Ctrl+C 停止。可通过 --port 指定空闲端口，通过 --open 打开系统默认浏览器。

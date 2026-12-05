@@ -9,6 +9,7 @@ from .adapters import ADAPTERS
 from .registry import plan_project
 from .inventory import discover
 from .queue import JobQueue
+from .dashboard import serve
 
 
 def main(argv=None):
@@ -34,8 +35,17 @@ def main(argv=None):
             command.add_argument("job_id")
         if action == "mark-interrupted":
             command.add_argument("--confirm-worker-stopped", action="store_true", required=True)
+    dashboard = commands.add_parser("dashboard", help="show local read-only browser console")
+    dashboard.add_argument("instance", type=Path)
+    dashboard.add_argument("--root", type=Path)
+    dashboard.add_argument("--disk", type=Path, action="append", default=[])
+    dashboard.add_argument("--port", type=int, default=8765)
+    dashboard.add_argument("--open", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.action == "dashboard":
+            serve(args.instance, args.root, args.disk, args.port, args.open)
+            return 0
         if args.action == "inventory":
             print(json.dumps(discover(args.root, args.disk), ensure_ascii=True, indent=2))
             return 0

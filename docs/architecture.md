@@ -3,7 +3,8 @@
 ```mermaid
 flowchart TD
     CLI["本地 CLI"] --> Core["实例控制面"]
-    UI["未来的图形界面"] -.-> Core
+    UI["Chrome / 本地只读控制台"] --> Status["状态快照 API"]
+    Status --> Core
     Core --> Registry["项目、资源与资料授权登记"]
     Core --> Queue["私人持久任务队列"]
     Queue --> Plan
@@ -29,7 +30,7 @@ Python 3.11+ 可从仓库根目录运行 `python check_instance.py examples/demo
 - registry.py 将现有 v1 实例解析为运行计划，旧配置和检查脚本兼容。
 - policy.py 检查仓库外实例和项目工作区边界；不是安全沙箱。
 - adapters/ 约定 (plan, argv) -> exit code，首个适配器手动启动可信外部程序，不经过 shell。
-- cli.py 提供 check / plan / run，未来 UI 应调用同一控制面而非复制运行逻辑。
+- cli.py 提供 check / plan / run，浏览器控制台复用登记、资源发现与队列读取逻辑，不复制运行层。
 - 资源协调、后台任务、隔离执行、数据授权强制执行和个人建模均尚未实现。新增运行类型需要显式扩展登记 schema 与适配器。
 
 暂不指定 LLM 引擎、向量库、消息队列或 UI 技术；这些组件不拥有私人原始资料。
@@ -41,3 +42,7 @@ inventory.py 将本机观测转换为独立的版本化 JSON 报告。它与实�
 ## 持久化任务控制面
 
 CLI 的 enqueue / jobs / work-once / cancel / mark-interrupted 调用 queue.py。任务状态在私人实例的独立 SQLite 数据库中持久化。FIFO claim 使用事务，同一实例最多一个队列任务 running；任务执行复用既有 registry、policy 和 adapter，运行前重新验证项目。异常退出保留 running 以防重复运行，用户确认进程停止后可显式标为 interrupted。不自动重试，不自动启动 worker。该约束不涵盖手动 run 或其他实例，不代表 GPU 资源锁。个人记忆与任务状态是独立存储域。
+
+## 浏览器优先
+
+初期采用 Chrome 作为显示终端，标准库 HTTP 服务与静态服务端渲染 HTML 构成可替换的监视界面。dashboard.py 聚合实际资源观测、私人实例登记、任务队列与代码建设状态，GET /api/status 暴露版本化状态快照。仅监听 127.0.0.1，不开放任务写入接口，不引入专用桌面 GUI 或前端框架。未来可接入成熟 Web UI，不需要迁移私人数据。完整业务 API、GPU 自动调度和个人建模仍未实现。
