@@ -25,6 +25,7 @@ function reset(){
 function form(){
   const k=$("kind").value, local=["video","report"].includes(k);
   $("models").hidden=local;
+  $("textHint").hidden=k!=="text";
   $("existing").hidden=$("budget").hidden=k==="import";
   $("importBox").hidden=k!=="import";
   $("pin").value="";
@@ -91,12 +92,31 @@ function draw(){
       try{await api("run",{ident:t.id});tell("执行已返回，请核对任务状态")}
       finally{clearInterval(poll);await refresh()}
     });
+    if(t.state==="failed"){
+      const event=state.events.find(e=>e.task===t.id&&e.action==="failed");
+      if(event)box.append(document.createTextNode(event.note));
+    }
+    if(spec.kind==="text"&&["abandoned","failed"].includes(t.state)&&!state.projects.find(p=>p.id===pid).closed)
+      add("恢复为文本草稿",async()=>{
+        if(!confirm("将原输入填入表单并替换当前草稿。不会自动发送，需重新授权。"))return;
+        const draft=await api("draft",{ident:t.id,project:pid});
+        const current=await api("diagnostics");
+        if($("project").value!==pid)return;
+        if(!current.models?.some(m=>m.name===spec.name&&m.digest===spec.pin))
+          throw Error("原模型未发现或版本已变化，未恢复草稿");
+        device=current;
+        $("devices").textContent=JSON.stringify(device,null,2);
+        $("kind").value="text";form();$("model").value=spec.name;
+        $("input").value=draft;$("source").value=spec.source;$("license").value=spec.license_note;
+        $("minimum").value=spec.minimum;$("input").focus();
+        tell("草稿已恢复。核对后重新授权并执行，旧任务保持原状。");
+      });
     if(t.state==="review")add("预览并验收",()=>show(t,true));
     if(t.state==="accepted")add("下载成果",()=>show(t,false));
     if(!t.revoked&&["queued","running","review","unknown"].includes(t.state))
       add("撤权",()=>{if(confirm("禁止发布并丢弃待验成果。已发出的请求可能继续运行，确认撤权？"))return decide(t,"revoke")});
     if(t.state==="unknown")add("登记停止依据",()=>{
-      const note=prompt("独立核实引擎与进程确已停止后，填写依据（至少 8 字）。未核实时请取消。");
+      const note=prompt("独立核实本次请求已结束或相关进程已停止后，填写依据（至少 8 字）。未核实时请取消。");
       if(note)return decide(t,"stopped",note);
     });
   }
@@ -112,11 +132,16 @@ bind($("close"),async()=>{
   }
 });
 bind($("scan"),async()=>{
-  tell("检测中…");device=await api("diagnostics");$("devices").textContent=JSON.stringify(device,null,2);
+  tell("检测中…");const next=await api("diagnostics");
+  const before=($("kind").value==="image"?device.images:device.models)?.find(m=>m.name===$("model").value);
+  device=next;$("devices").textContent=JSON.stringify(device,null,2);
   $("hardware").open=true;
   const k=$("kind").value;
   $("model").replaceChildren(...((k==="image"?device.images:device.models)||[]).map(m=>new Option(m.name,m.name)));
-  clearMeta();tell("检测完成。null 表示未知，空列表表示没有确认可用的模型。");
+  if(before&&(k==="image"?device.images:device.models)?.some(m=>m.name===before.name&&m.digest===before.digest))
+    $("model").value=before.name;
+  else if(["load","unload","text","image"].includes(k))clearMeta();
+  tell("检测完成。null 表示未知，空列表表示没有确认可用的模型。");
 });
 bind($("inspect"),async()=>{
   $("meta").textContent=JSON.stringify(await api("describe",{kind:$("kind").value,name:$("model").value}),null,2);

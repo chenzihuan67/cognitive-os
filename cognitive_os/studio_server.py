@@ -28,7 +28,7 @@ def dispatch(app, action, args):
         suffix, raw = app.result(**args)
         return dict(suffix=suffix,data=base64.b64encode(raw).decode())
     methods = dict(project=app.project, submit=app.submit, run=app.run, decide=app.decide,
-                   close=app.close_project, snapshot=app.snapshot, describe=tools.describe)
+                   close=app.close_project, draft=app.draft, snapshot=app.snapshot, describe=tools.describe)
     return methods[action](**args)
 
 
@@ -79,7 +79,7 @@ def server(app):
                 result = dispatch(app,request["action"],request["args"])
                 body = json.dumps(result,ensure_ascii=False).encode()
             except Exception as exc:
-                msg = str(exc)[:180] if type(exc) is ValueError else type(exc).__name__
+                msg = str(exc)[:180] if type(exc) in (ValueError, tools.FinishedTextError) else type(exc).__name__
                 return self.send(400,json.dumps({"error":msg}).encode())
             self.send(200,body)
     http = ThreadingHTTPServer(("127.0.0.1",0), Handler)

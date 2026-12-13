@@ -129,6 +129,10 @@ class Studio:
             require(kind == "unload" or (source.strip() and license_note.strip()), "请先核实来源和许可")
             spec["model"] = tools.describe(kind,name)
             require(pin and spec["model"]["digest"] == pin, "模型摘要变化，请重新核实")
+        if kind == "text":
+            spec["max_tokens"] = 4096
+            if name.split(":")[0] == "qwen3.5":
+                spec["think"] = False
         if kind == "video":
             spec["binary"] = digest(Path(tools.ffmpeg()).read_bytes())
         data = canonical(spec)
@@ -187,10 +191,11 @@ class Studio:
                                (output,checksum,ident))
                     record(db,ident,"review",checksum)
         except Exception as exc:
-            state = "unknown" if sent and spec["lane"] == "gpu" else "failed"
+            ended = spec["kind"] == "text" and isinstance(exc,tools.FinishedTextError)
+            state = "unknown" if sent and spec["lane"] == "gpu" and not ended else "failed"
             with self.transaction() as db:
                 db.execute("UPDATE tasks SET state=? WHERE id=? AND state='running'",(state,ident))
-                record(db,ident,state,type(exc).__name__)
+                record(db,ident,state,str(exc) if ended else type(exc).__name__)
             raise
 
     def recover(self):
@@ -228,6 +233,17 @@ class Studio:
             db.execute("UPDATE tasks SET input=NULL WHERE project=?",(project,))
             for row in db.execute("SELECT id FROM tasks WHERE project=?",(project,)):
                 record(db,row[0],"closed")
+
+    def draft(self, ident, project):
+        """Owner reads an existing input. This never grants execution or replays a job."""
+        with self.transaction(False) as db:
+            task = fetch(db,ident)
+            require(task["project"] == project and task["state"] in ("failed","abandoned")
+                    and task["input"] is not None, "任务不可恢复为草稿")
+            spec = check(task)
+            require(spec["kind"] == "text" and self.policy("text",spec["name"]) == spec["owner"],
+                    "授权已变更或非文本任务")
+            return task["input"].decode()
 
     def result(self, ident, preview=False):
         with self.transaction(False) as db:

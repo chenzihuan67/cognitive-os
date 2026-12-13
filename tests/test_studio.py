@@ -291,3 +291,41 @@ Studio(sys.argv[1]).run(sys.argv[2])"""
             studio_server.main()
             studio_server.main()
         self.assertTrue((self.base/"CognitiveOS-Studio-v1/.cognitive-os/studio.sqlite3").exists())
+
+    def test_finished_text_and_old_attempts(self):
+        name = "qwen3.5:9b"
+        model = dict(name=name,digest=PIN)
+        def submit():
+            return self.app.submit(self.pid,uuid.uuid4().hex,"text",b"hello",name,10,"fixture","test",PIN)
+        with patch.object(tools,"describe",return_value=model),patch.object(tools,"preflight"),patch.object(tools,"api") as api:
+            for reason,body,msg in [("length","partial","长度"),("stop"," ","正文"),(None,"answer","原因")]:
+                api.return_value=dict(model=name,done=True,done_reason=reason,response=body,eval_count=1024)
+                t=submit()
+                with self.assertRaisesRegex(tools.FinishedTextError,msg):
+                    self.app.run(t)
+                self.assertEqual(self.state(),"failed")
+                self.assertIs(api.call_args.args[1]["think"],False)
+                self.assertEqual(api.call_args.args[1]["options"]["num_predict"],4096)
+                self.assertEqual(self.app.draft(t,self.pid),"hello")
+                with self.assertRaises(ValueError):
+                    self.app.result(t,True)
+                with self.assertRaises(ValueError):
+                    self.app.draft(t,"other")
+            for failure in [TimeoutError(),dict(model=name,done=False,done_reason="length")]:
+                api.side_effect=[failure]
+                t=submit()
+                with self.assertRaises((TimeoutError,ValueError)):
+                    self.app.run(t)
+                self.assertEqual(self.state(),"unknown")
+                with self.assertRaises(ValueError):
+                    self.app.draft(t,self.pid)
+                self.app.decide(t,"stopped","fixture terminated")
+                self.assertEqual(Studio(self.config).draft(t,self.pid),"hello")
+            api.side_effect=None
+            api.return_value=dict(model=name,done=True,done_reason="stop",response="answer")
+            self.assertEqual(tools.execute(dict(kind="text",name=name,model=model),b"old"),b"answer")
+            self.assertEqual(api.call_args.args[1]["options"],dict(num_predict=1024))
+            self.assertNotIn("think",api.call_args.args[1])
+            self.app.close_project(self.pid)
+            with self.assertRaises(ValueError):
+                self.app.draft(t,self.pid)

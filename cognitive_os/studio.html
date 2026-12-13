@@ -16,7 +16,7 @@
 <div class="row" id="grant"><input id="source" placeholder="核实后的来源"><input id="license" placeholder="许可名称与允许用途">
 <label id="budget">最低空闲显存 MiB <input id="minimum" type="number" min="1"></label></div></div>
 <div id="files"><input id="file" type="file" aria-label="选择副本"><small id="hint"></small></div>
-<textarea id="input" rows="5" aria-label="输入内容"></textarea>
+<small id="textHint" hidden>文本修订版 · 新任务最多请求 4096 个新 token。Qwen 3.5 默认关闭思考输出。</small><textarea id="input" rows="5" aria-label="输入内容"></textarea>
 <p>仅授权本次任务。输入暂存至结项，保留已验收成果和操作记录。无自动学习或对外交付。</p>
 <button class="primary" id="submit">授权并加入队列</button></section>
 <section><div class="row"><h2>项目任务</h2><button id="refresh">刷新</button></div>

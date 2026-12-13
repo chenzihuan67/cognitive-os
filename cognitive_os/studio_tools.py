@@ -185,6 +185,25 @@ def preflight(spec):
                 (gpu["devices"][0]["memory_free_mib"] or 0) >= spec["minimum"], "单卡可用显存未知或不足")
 
 
+class FinishedTextError(ValueError):
+    """The named synchronous call ended, but its result cannot be released."""
+
+
+def text_result(result):
+    # Caller has already validated done=True and the exact requested model.
+    reason = result.get("done_reason")
+    value = result.get("response")
+    count = result.get("eval_count")
+    stats = f"（生成 {count} token）" if type(count) is int and count >= 0 else ""
+    if reason == "length":
+        raise FinishedTextError("生成已结束，达到长度限制，未收取截断文本"+stats)
+    if reason != "stop":
+        raise FinishedTextError("生成已结束，结束原因缺失或不支持，未收取文本"+stats)
+    if not isinstance(value, str) or not value.strip():
+        raise FinishedTextError("生成已结束，未返回有效正文"+stats)
+    return value.encode()
+
+
 def execute(spec, raw):
     kind, name = spec["kind"], spec["name"]
     if kind == "report":
@@ -205,12 +224,13 @@ def execute(spec, raw):
     else:
         payload = dict(model=name, stream=False, keep_alive=0 if kind == "unload" else "5m")
         if kind == "text":
-            payload.update(prompt=raw.decode(), options={"num_predict":1024})
+            payload.update(prompt=raw.decode(), options={"num_predict":spec.get("max_tokens",1024)})
+            if "think" in spec:
+                payload["think"] = spec["think"]
         result = api("/api/generate", payload)
         require(result["done"] is True and result["model"] == name, "模型不符或响应不完整")
         if kind == "text":
-            require(result.get("done_reason") == "stop" and result["response"].strip(), "文本为空或截断")
-            output = result["response"].encode()
+            output = text_result(result)
         else:
             live = resident()
             require((name not in live) if kind == "unload" else
