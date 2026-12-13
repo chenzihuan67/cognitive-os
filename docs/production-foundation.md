@@ -20,3 +20,7 @@
 - 家用机待测顺序为 Windows 标准账户、重复启动、退出恢复、独立介质备份、实际驱动和单卡空闲量、模型来源与许可、GGUF 导入前后摘要、加载与卸载驻留、换模、峰值、首次推理和中断复核。随后验证可信服务的离线性、受限执行者、进程树回收和跨项目拒绝访问。完成前仅可用本人可信合成副本。
 
 接口参考 [Ollama 导入](https://docs.ollama.com/import)、[Create](https://docs.ollama.com/api/create)、[Blob API](https://github.com/ollama/ollama/blob/main/docs/api.md)、[驻留](https://docs.ollama.com/api/ps)、[本地模式](https://docs.ollama.com/faq)。
+
+## 浏览器异步复核
+
+[cb173c3 的回归](https://github.com/chenzihuan67/cognitive-os/actions/runs/49116395541) 在 Ubuntu 出现点击后立即读取空预览的间歇性失败。改为等待实际预览节点，分别检查已知合计 12 与缺失 1。两个平台各连续执行三次，任何一次未通过均判失败。应用源码与 9f621aa 相同。

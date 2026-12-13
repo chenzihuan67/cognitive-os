@@ -2,7 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from init_instance import initialize
 from cognitive_os.studio_server import Studio,server
 
@@ -24,7 +24,8 @@ with TemporaryDirectory() as tmp, sync_playwright() as p:
         page.click('#submit')
         page.get_by_role("button",name="执行").click()
         page.get_by_text("预览并验收").click()
-        assert 'known_sum' in page.inner_text('#preview')
+        expect(page.locator("#preview pre")).to_contain_text('"known_sum": 12')
+        expect(page.locator("#preview pre")).to_contain_text('"missing": 1')
         for w in [375,768,1280]:
             page.set_viewport_size(dict(width=w,height=800))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),w
