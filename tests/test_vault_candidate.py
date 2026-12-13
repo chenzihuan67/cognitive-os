@@ -73,7 +73,7 @@ class Checks(unittest.TestCase):
         self.v.close()
         with closing(sqlite3.connect(self.root/'vault/vault.db')) as c, c:c.execute('PRAGMA user_version=99')
         with self.assertRaises(ValueError):Vault(self.root/'vault')
-        with closing(sqlite3.connect(self.root/'vault/vault.db')) as c, c:c.execute('PRAGMA user_version=1')
+        with closing(sqlite3.connect(self.root/'vault/vault.db')) as c, c:c.execute('PRAGMA user_version=2')
         self.v=Vault(self.root/'vault')
     def test_bulk(self):
         b=self.root/'bulk';b.mkdir()

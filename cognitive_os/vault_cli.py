@@ -17,6 +17,7 @@ def configure(parser):
     ingest = operations.add_parser('ingest')
     ingest.add_argument('batch')
     ingest.add_argument('source', type=Path)
+    ingest.add_argument('--previous', help='Explicit predecessor batch in the same scope')
     search = operations.add_parser('search')
     search.add_argument('path')
     verify = operations.add_parser('verify')
@@ -24,6 +25,7 @@ def configure(parser):
     backup = operations.add_parser('backup')
     backup.add_argument('destination', type=Path)
     operations.add_parser('status')
+    operations.add_parser('history')
 
 
 def disjoint(a, b):
@@ -60,7 +62,7 @@ def run(args):
     with opened(args.instance) as v:
         operation = args.vault_operation
         if operation == 'ingest':
-            copied = v.ingest(args.batch, 'private', args.source)
+            copied = v.ingest(args.batch, 'private', args.source, previous=args.previous)
             manifest = v.verify(args.batch)
             return dict(batch=args.batch, state='verified', copied_objects=copied,
                         manifest_sha256=manifest, backup_verified=False)
@@ -74,6 +76,8 @@ def run(args):
             if not disjoint(target, args.instance.resolve().parent) or not disjoint(target, Path(__file__).resolve().parents[1]):
                 raise ValueError('backup overlaps instance or checkout')
             return dict(state='isolated-review-only', manifest_sha256=v.backup(target), independent_medium_verified=False)
+        if operation == 'history':
+            return dict(state='candidate-history', **v.history())
         if operation == 'status':
             counts = dict(v.c.execute('SELECT state,COUNT(*) FROM requests GROUP BY state'))
             return dict(state='candidate-only', requests=counts, active_restore_supported=False)

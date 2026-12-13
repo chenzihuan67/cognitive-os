@@ -4,6 +4,7 @@ Single owner, serialized calls, trusted local paths. No AI dependencies.
 import hashlib, json, os, re, shutil, sqlite3, uuid
 from pathlib import Path
 from contextlib import closing
+from . import vault_history
 
 
 def raw(v):
@@ -70,26 +71,34 @@ class Vault:
         self.c=sqlite3.connect(db)
         self.c.execute('PRAGMA synchronous=FULL')
         version=self.c.execute('PRAGMA user_version').fetchone()[0]
-        if version not in (0,1):self.c.close();raise ValueError('unknown schema')
+        if version not in (0,1,2):self.c.close();raise ValueError('unknown schema')
         if version==0 and self.c.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone():self.c.close();raise ValueError('unknown unversioned database')
-        self.c.executescript('''CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,scope TEXT,plan TEXT,state TEXT,manifest TEXT);
+        if version==0:self.c.executescript('''CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,scope TEXT,plan TEXT,state TEXT,manifest TEXT);
         CREATE TABLE IF NOT EXISTS staged(id TEXT,ordinal INTEGER,PRIMARY KEY(id,ordinal));
         CREATE TABLE IF NOT EXISTS occurrences(id TEXT PRIMARY KEY,batch TEXT,scope TEXT,path TEXT,sha TEXT,size INTEGER,kind TEXT);
         CREATE INDEX IF NOT EXISTS lookup ON occurrences(scope,path,id);
         CREATE TABLE IF NOT EXISTS withdrawn(id TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS notes(kind TEXT,id TEXT,version INTEGER,body TEXT,PRIMARY KEY(kind,id,version));
         PRAGMA user_version=1;''')
+        try:
+            if version in (0,1):vault_history.migrate(self.c)
+            else:vault_history.head(self.c)  # Missing history is not silently recreated.
+        except BaseException:
+            self.c.close();raise
     def close(self): self.c.close()
-    def ingest(self,id,scope,source,stop=None):
-        key(id);key(scope);sp=Path(source).resolve();rp=self.root.resolve()
+    def ingest(self,id,scope,source,stop=None,previous=None):
+        key(id);key(scope)
+        if previous is not None:key(previous)
+        sp=Path(source).resolve();rp=self.root.resolve()
         if sp==rp or sp in rp.parents or rp in sp.parents:raise ValueError('source overlap')
         source,entries=plan(source)
         body=raw([source,entries]).decode()
         with self.c:
             if self.c.execute('SELECT 1 FROM withdrawn WHERE id=?',(id,)).fetchone():raise ValueError('withdrawn')
-            self.c.execute("INSERT OR IGNORE INTO requests VALUES(?,?,?,'pending',NULL)",(id,scope,body))
-            r=self.c.execute('SELECT scope,plan,state FROM requests WHERE id=?',(id,)).fetchone()
-            if r[:2]!=(scope,body):raise ValueError('request conflict')
+            self.c.execute("INSERT OR IGNORE INTO requests(id,scope,plan,state,manifest,predecessor) VALUES(?,?,?,'pending',NULL,?)",(id,scope,body,previous))
+            r=self.c.execute('SELECT scope,plan,state,predecessor FROM requests WHERE id=?',(id,)).fetchone()
+            if r[:2]!=(scope,body) or r[3]!=previous:raise ValueError('request conflict')
+            if r[2]!='published' and previous is not None:self.check_predecessor(id,scope,previous)
         if r[2]=='published':self.verify(id);return 0
         d=self.root/'objects'/scope;d.mkdir(exist_ok=True);plain(d);syncdir(d.parent)
         copied=0
@@ -113,20 +122,30 @@ class Vault:
         else:put(p,b)
         with self.c:
             if self.c.execute('SELECT 1 FROM withdrawn WHERE id=?',(id,)).fetchone():raise ValueError('withdrawn')
+            if previous is not None:self.check_predecessor(id,scope,previous)
             for e in m['entries']:
                 self.c.execute('INSERT INTO occurrences VALUES(?,?,?,?,?,?,?)',(e['occurrence'],id,scope,e['path'],e.get('sha'),e.get('size'),e['kind']))
             self.c.execute("UPDATE requests SET state='published',manifest=? WHERE id=?",(h,id))
+            vault_history.append(self.c,'publish',[id,scope,h,previous])
         return copied
+    def check_predecessor(self,id,scope,previous):
+        r=self.c.execute("SELECT scope FROM requests WHERE id=? AND state='published' AND id NOT IN (SELECT id FROM withdrawn)",(previous,)).fetchone()
+        if id==previous or r!=(scope,):raise ValueError('invalid predecessor')
+        self.manifest(previous)
+    def history(self):
+        state,anchor=vault_history.verify(self.c)
+        return {'head':list(anchor),'batches':len(state['batches']),'notes':len(state['notes']),'withdrawn':len(state['withdrawn'])}
     def manifest(self,id):
-        r=self.c.execute("SELECT scope,manifest FROM requests WHERE id=? AND state='published' AND id NOT IN (SELECT id FROM withdrawn)",(id,)).fetchone()
+        r=self.c.execute("SELECT scope,manifest,plan FROM requests WHERE id=? AND state='published' AND id NOT IN (SELECT id FROM withdrawn)",(id,)).fetchone()
         if not r:raise ValueError('not visible')
-        scope,h=r;key(scope)
+        scope,h,body=r;key(scope)
         if not isinstance(h,str) or not re.fullmatch('[0-9a-f]{64}',h):raise ValueError('bad manifest reference')
         p=self.root/'manifests'/h
         b=plain(p).read_bytes()
         if hashlib.sha256(b).hexdigest()!=h:raise ValueError('bad manifest')
         m=json.loads(b)
         if (m['version'],m['batch'],m['scope'])!=(1,id,scope):raise ValueError('manifest identity')
+        if raw([m['source'],[{k:v for k,v in e.items() if k!='occurrence'} for e in m['entries']]]).decode()!=body:raise ValueError('manifest plan mismatch')
         expected=sorted((e['occurrence'],id,scope,e['path'],e.get('sha'),e.get('size'),e['kind']) for e in m['entries'])
         actual=self.c.execute('SELECT * FROM occurrences WHERE batch=? ORDER BY id',(id,)).fetchall()
         if expected!=actual:raise ValueError('projection mismatch')
@@ -141,18 +160,24 @@ class Vault:
     def search(self,scope,path):
         # Metadata lookup, not a byte-integrity claim.
         return self.c.execute("SELECT id,batch,path FROM occurrences WHERE scope=? AND path=? AND batch IN (SELECT id FROM requests WHERE state='published') AND batch NOT IN (SELECT id FROM withdrawn) ORDER BY id",(key(scope),path)).fetchall()
-    def note(self,kind,id,value):
+    def note(self,kind,id,value,expected_version=None):
         if kind not in ('method','correction','grant'):raise ValueError('unsupported kind')
         with self.c:
             v=self.c.execute('SELECT COALESCE(MAX(version),0)+1 FROM notes WHERE kind=? AND id=?',(kind,key(id))).fetchone()[0]
-            self.c.execute('INSERT INTO notes VALUES(?,?,?,?)',(kind,id,v,raw(value).decode()))
+            if expected_version is not None and (type(expected_version) is not int or expected_version!=v-1):raise ValueError('note revision conflict')
+            self.c.execute('INSERT INTO notes VALUES(?,?,?,?)',(kind,id,v,vault_history.encode(value).decode()))
+            vault_history.append(self.c,'note',[kind,id,v,value])
         return v
     def withdraw(self,id):
-        with self.c:self.c.execute('INSERT OR IGNORE INTO withdrawn VALUES(?)',(key(id),))
+        with self.c:
+            if self.c.execute('INSERT OR IGNORE INTO withdrawn VALUES(?)',(key(id),)).rowcount:
+                vault_history.append(self.c,'withdraw',id)
     def backup(self,dst):
         # Caller serializes all operations; no concurrent writer/cleanup supported.
         dst=Path(os.path.abspath(dst));a=dst.resolve();b=self.root.resolve()
         if a==b or a in b.parents or b in a.parents:raise ValueError('backup overlap')
+        plain(dst.parent)
+        state,anchor=vault_history.verify(self.c)
         dst.mkdir();put(dst/'INCOMPLETE',b'not verified')
         files={};batches=[]
         for id, in self.c.execute("SELECT id FROM requests WHERE state='published' AND id NOT IN (SELECT id FROM withdrawn) ORDER BY id"):
@@ -165,7 +190,7 @@ class Vault:
         # Snapshot is historical evidence, never activated. Includes private metadata.
         with closing(sqlite3.connect(dst/'state.db')) as out:self.c.backup(out)
         files['state.db']=hashfile(dst/'state.db')
-        m=dict(version=1,mode='isolated-review-only',batches=batches,files=files,withdrawn=[x for x, in self.c.execute('SELECT id FROM withdrawn ORDER BY id')])
+        m=dict(version=1,mode='isolated-review-only',history=list(anchor),batches=batches,files=files,withdrawn=[x for x, in self.c.execute('SELECT id FROM withdrawn ORDER BY id')])
         body=raw(m);put(dst/'manifest.json',body);h=hashlib.sha256(body).hexdigest()
         inspect(dst,h,allow_incomplete=True);(dst/'INCOMPLETE').unlink();syncdir(dst);syncdir(dst.parent)
         return h
@@ -198,13 +223,18 @@ def inspect(dst,anchor,allow_incomplete=False):
     if actual!=set(expected)|{'manifest.json'}|({'INCOMPLETE'} if allow_incomplete else set()):raise ValueError('unexpected backup file')
     with closing(sqlite3.connect((dst/'state.db').resolve().as_uri()+'?mode=ro',uri=True)) as c:
         if c.execute('PRAGMA integrity_check').fetchone()!=('ok',):raise ValueError('bad database')
-        if c.execute('PRAGMA user_version').fetchone()!=(1,):raise ValueError('unknown state schema')
+        schema=c.execute('PRAGMA user_version').fetchone()[0]
+        if schema not in (1,2):raise ValueError('unknown state schema')
         if [x for x, in c.execute('SELECT id FROM withdrawn ORDER BY id')]!=m['withdrawn']:raise ValueError('withdrawal mismatch')
         for b in m['batches']:
             expected_rows=sorted((e['occurrence'],b['batch'],b['scope'],e['path'],e.get('sha'),e.get('size'),e['kind']) for e in b['entries'])
             if expected_rows!=c.execute('SELECT * FROM occurrences WHERE batch=? ORDER BY id',(b['batch'],)).fetchall():raise ValueError('snapshot mismatch')
             if c.execute('SELECT scope,manifest FROM requests WHERE id=?',(b['batch'],)).fetchone()!=(b['scope'],hashlib.sha256(raw(b)).hexdigest()):raise ValueError('snapshot manifest mismatch')
         if ids!={x for x, in c.execute("SELECT id FROM requests WHERE state='published' AND id NOT IN (SELECT id FROM withdrawn)")}:raise ValueError('snapshot membership mismatch')
+        if schema==2:
+            _,anchor=vault_history.verify(c)
+            if m.get('history')!=list(anchor):raise ValueError('snapshot history head mismatch')
+        elif 'history' in m:raise ValueError('unexpected legacy history')
     return m
 
 
@@ -213,7 +243,7 @@ def restore(src,dst,anchor,latest_withdrawn):
     if latest_withdrawn is None:raise ValueError('unknown latest restrictions')
     m=inspect(src,anchor)
     if set(latest_withdrawn)&{b['batch'] for b in m['batches']}:raise ValueError('stale backup restriction')
-    src=Path(src).resolve();dst=Path(dst).resolve()
+    src=Path(src).resolve();dst=Path(os.path.abspath(dst));plain(dst.parent)
     if src==dst or src in dst.parents or dst in src.parents:raise ValueError('restore overlap')
     dst.mkdir();put(dst/'INCOMPLETE',b'not verified')
     for rel,d in m['files'].items():
