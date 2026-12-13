@@ -25,6 +25,9 @@ function reset(){
 function form(){
   const k=$("kind").value, local=["video","report"].includes(k);
   $("models").hidden=local;
+  $("existing").hidden=$("budget").hidden=k==="import";
+  $("importBox").hidden=k!=="import";
+  $("pin").value="";
   $("grant").hidden=k==="unload";
   $("files").hidden=!local;
   $("file").value="";
@@ -122,8 +125,8 @@ bind($("submit"),async()=>{
   if(!project)throw Error("请先新建项目");
   const name=local?"":$("model").value, file=$("file").files[0];
   const chosen=((kind==="image"?device.images:device.models)||[]).find(m=>m.name===name);
-  if(!local&&!chosen)throw Error("请先检测并选择模型");
-  const args={project,request:crypto.randomUUID().replaceAll("-",""),kind,name,pin:chosen?.digest||"",
+  if(!local&&kind!=="import"&&!chosen)throw Error("请先检测并选择模型");
+  const args={project,request:crypto.randomUUID().replaceAll("-",""),kind,name,pin:kind==="import"?$("pin").value.trim():chosen?.digest||"",
     source:$("source").value,license_note:$("license").value,minimum:Number($("minimum").value)};
   if(file&&file.size>8388608)throw Error("副本超过 8 MiB");
   if(kind==="video"&&!file)throw Error("请选择 PNG");

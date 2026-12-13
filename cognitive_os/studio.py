@@ -6,7 +6,7 @@ import re
 import sqlite3
 import uuid
 
-from . import studio_tools as tools
+from . import studio_tools as tools, studio_import
 from .owner_control import read_policy
 from .private_state import state_database
 from .queue import now
@@ -98,12 +98,16 @@ class Studio:
         require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
         if kind in ("text","image"):
             require(len(raw) <= 65536 and raw.decode().strip(), "请输入不超过 64 KiB 的文本")
-        if kind in ("load","unload"):
+        if kind in ("load","unload","import"):
             require(not raw, "驻留操作不接收内容")
+        if kind == "import":
+            require(source.strip() and license_note.strip() and re.fullmatch("[0-9a-f]{64}",pin),
+                    "请输入已核对的来源、许可和 64 位小写 SHA-256")
+            name = "studio-"+request+":latest"
         gpu = kind in tools.GPU
         spec = dict(project=project,request=request,kind=kind,input_hash=digest(raw),name=name,
                     owner=self.policy(kind,name), source=source,license_note=license_note,
-                    minimum=minimum,lane="gpu" if gpu else "cpu", adapter=1)
+                    minimum=minimum,lane="gpu" if gpu or kind=="import" else "cpu", adapter=1,pin=pin)
         if gpu:
             require(type(minimum) is int and (minimum > 0 or kind == "unload"), "请设置最低空闲显存 MiB")
             require(kind == "unload" or (source.strip() and license_note.strip()), "请先核实来源和许可")
@@ -141,7 +145,16 @@ class Studio:
             db.execute("UPDATE tasks SET state='running' WHERE id=?",(ident,))
             record(db,ident,"running")
         try:
-            output = tools.execute(spec,task["input"])
+            def authorized():
+                with self.transaction(False) as db:
+                    row = fetch(db,ident)
+                    require(row["state"] == "running" and not row["revoked"] and
+                            self.policy(spec["kind"],spec["name"]) == spec["owner"], "授权已变化")
+            authorized()
+            if spec["kind"] == "import":
+                output = studio_import.install(spec,authorized)
+            else:
+                output = tools.execute(spec,task["input"])
             require(isinstance(output,bytes) and 0 < len(output) <= tools.LIMIT, "成果为空或超限")
             checksum = digest(output)
             with self.transaction() as db:

@@ -17,6 +17,7 @@ from . import inventory, ollama_adapter, sd_adapter
 LIMIT = 16 << 20
 SUFFIX = dict(report="json", video="mp4", text="txt", image="png",
               load="json", unload="json")
+SUFFIX["import"] = "json"
 GPU = {"text", "image", "load", "unload"}
 
 
@@ -66,7 +67,9 @@ def catalog(image=False):
         return [dict(name=m["title"], digest=m["sha256"]) for m in api("/sdapi/v1/sd-models")
                 if m["title"] == current and re.fullmatch("[a-fA-F0-9]{64}", m.get("sha256") or "")
                 and m.get("filename", "").lower().endswith(".safetensors")]
-    return [m for m in ollama_adapter.status()["installed"]
+    status = ollama_adapter.status()
+    require(status["api"] == "ready", "Ollama 不可用")
+    return [m for m in status["installed"]
             if re.fullmatch("(sha256:)?[a-fA-F0-9]{64}", m.get("digest") or "")
             and "cloud" not in m["name"].lower()]
 

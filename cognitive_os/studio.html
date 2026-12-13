@@ -8,13 +8,13 @@
 <div class="row"><select id="kind" aria-label="工具">
 <option value="report">表格合计 · CSV → JSON</option><option value="video">静帧短片 · PNG → MP4</option>
 <option value="text">Ollama · 文本</option><option value="image">WebUI · 图片</option>
-<option value="load">Ollama · 加载</option><option value="unload">Ollama · 卸载</option></select>
+<option value="import">Ollama · 导入单文件 GGUF</option><option value="load">Ollama · 加载</option><option value="unload">Ollama · 卸载</option></select>
 <button id="scan">检测模型和设备</button></div>
 <details id="hardware"><summary>本机资源和驻留状态</summary><pre id="devices">尚未检测</pre></details>
 <div id="models" hidden><p>只连接本人信任的本机服务。请关闭云端功能，确认没有其他客户端占用。切换前请先卸载原模型。</p>
-<select id="model" aria-label="选择模型"></select><button id="inspect">查看摘要和许可</button><pre id="meta"></pre>
+<div id="importBox" hidden>执行时在本机弹窗选择文件。将写入 Ollama 模型库，撤权或结项不会删除模型。<input id="pin" placeholder="发布方 SHA-256 小写" size="64"></div><div id="existing"><select id="model" aria-label="选择模型"></select><button id="inspect">查看摘要和许可</button><pre id="meta"></pre></div>
 <div class="row" id="grant"><input id="source" placeholder="核实后的来源"><input id="license" placeholder="许可名称与允许用途">
-<label>最低空闲显存 MiB <input id="minimum" type="number" min="1"></label></div></div>
+<label id="budget">最低空闲显存 MiB <input id="minimum" type="number" min="1"></label></div></div>
 <div id="files"><input id="file" type="file" aria-label="选择副本"><small id="hint"></small></div>
 <textarea id="input" rows="5" aria-label="输入内容"></textarea>
 <p>仅授权本次任务。输入暂存至结项，保留已验收成果和操作记录。无自动学习或对外交付。</p>
