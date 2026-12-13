@@ -116,3 +116,41 @@ class VaultPageTests(unittest.TestCase):
         second=self.request('/vault?batch=sample&offset=50')[1]
         self.assertIn('f54.txt',second)
         self.assertIn('上一页',second)
+
+    def test_background_concurrency(self):
+        import json
+        import time
+        from threading import Event
+        from unittest.mock import patch
+        from cognitive_os.vault_candidate import Vault
+        token = self.token()
+        auth = {'X-Token': token}
+        upload = dict(auth, **{'X-Batch': 'background', 'X-File': 'test.txt'})
+        self.assertEqual(self.request('/vault/status')[0], 403)
+        self.assertEqual(self.request('/vault/intake', {}, {'X-Token':'wrong'})[0], 403)
+        for name in ('../test', 'CON', 'C%3Afile', '%2Ftest'):
+            self.assertEqual(self.request('/vault/intake', {}, upload | {'X-File':name})[0], 409)
+        start, release = Event(), Event()
+        original = Vault.ingest
+        def delayed(v, *args, **kwargs):
+            kwargs['progress']('归档文件', 1, 2)
+            start.set()
+            release.wait(8)
+            return original(v, *args, **kwargs)
+        def status():
+            return json.loads(self.request('/vault/status', headers=auth)[1])
+        with patch.object(Vault, 'ingest', delayed):
+            try:
+                self.assertEqual(self.request('/vault/intake', {'text':'ok'}, upload)[0], 202)
+                self.assertTrue(start.wait(3))
+                self.assertEqual(status()['done'], 1)
+                self.assertEqual(self.request('/vault/intake', {}, upload)[0], 409)
+                self.assertTrue(self.server.action_lock.acquire(blocking=False))
+                self.server.action_lock.release()
+            finally:
+                release.set()
+            deadline = time.monotonic() + 5
+            while status()['running'] and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertIn('sha256', status())
+        self.assertIn('test.txt', self.request('/vault?batch=background')[1])

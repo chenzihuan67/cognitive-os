@@ -32,7 +32,7 @@ def location(path):
     return p
 
 
-def inventory(root):
+def inventory(root, *, quarantine=False):
     """Include empty directories. Never use untrusted manifest paths for writes."""
     plain(root)
     files = {}
@@ -46,7 +46,7 @@ def inventory(root):
                 files[rel] = None
                 visit(p)
             elif stat.S_ISREG(s.st_mode) and s.st_nlink == 1:
-                if rel.endswith(('-wal', '-shm', '-journal')):
+                if not quarantine and rel.lower().endswith(('-wal', '-shm', '-journal')):
                     raise ValueError('require clean shutdown and checkpoint')
                 files[rel] = [s.st_size, hashfile(p)]
             else:
@@ -56,7 +56,11 @@ def inventory(root):
 
 
 def validate(root, files):
-    check_instance(root / 'instance.toml')
+    config = check_instance(root / 'instance.toml')
+    for group, field in (('collections', 'path'), ('projects', 'workspace')):
+        for item in config.get(group, {}).values():
+            if not disjoint(root / item[field].replace(chr(92), '/'), root / STATE):
+                raise ValueError('registered workspace overlaps private state')
     read_policy(root)
     if STATE + 'vault-candidate' in files and VAULT not in files:
         raise ValueError('missing vault database')
@@ -144,7 +148,7 @@ def build(src, destination, anchor=None, upgrade=False):
         with closing(Vault((data / VAULT).parent)) as vault:
             vault.history()
         after = inventory(data)
-        if {k for k in files.keys() | after.keys() if files.get(k) != after.get(k)} - {VAULT}:
+        if files.keys() != after.keys() or any(after[k] != files[k] for k in files if k != VAULT):
             raise ValueError('unexpected migration changes')
         files = after
         validate(data, files)
@@ -155,17 +159,38 @@ def build(src, destination, anchor=None, upgrade=False):
     return digest(files)
 
 
-def rollback(current, old, anchor, rescue, target):
+def quarantine_copy(src, dest):
+    """Keep bytes after a failed migration. Never claim a usable SQLite snapshot."""
+    files = inventory(src, quarantine=True)
+    dest.mkdir(mode=0o700)
+    marker = dest / 'INCOMPLETE'
+    put(marker, b'Preserving unverified bytes')
+    data = dest / 'unverified'
+    data.mkdir(mode=0o700)
+    copy_tree(src, data, files)
+    if inventory(data, quarantine=True) != files or inventory(src, quarantine=True) != files:
+        raise ValueError('quarantine mismatch')
+    put(dest / 'QUARANTINE.json', raw({'database_verified':False, 'entries':files}))
+    marker.unlink()
+    syncdir(dest)
+    syncdir(dest.parent)
+    return digest(files)
+
+
+def rollback(current, old, anchor, rescue, target, *, damaged=False):
     paths = list(map(location, (current, old, rescue, target)))
     for i, p in enumerate(paths):
         if any(not disjoint(p, other) for other in paths[:i]):
             raise ValueError('overlapping rollback paths')
     checked(old, anchor)
-    saved = build(current, rescue)
-    checked(rescue, saved)
-    if digest(inventory(paths[0])) != saved:
+    if damaged:
+        saved = quarantine_copy(paths[0], paths[2])
+    else:
+        saved = build(current, rescue)
+        checked(rescue, saved)
+    if digest(inventory(paths[0], quarantine=damaged)) != saved:
         raise ValueError('current instance changed')
-    return {'rescue': saved, 'previous': build(old, target, anchor)}
+    return {'rescue': saved, 'quarantined': damaged, 'previous': build(old, target, anchor)}
 
 
 def main():
@@ -178,11 +203,13 @@ def main():
         'rollback': 'current old anchor rescue target'
     }.items():
         sub = commands.add_parser(name)
+        if name == 'rollback':
+            sub.add_argument('--damaged', action='store_true', help='quarantine raw bytes only')
         for field in fields.split():
             sub.add_argument(field)
     args = parser.parse_args()
     if args.op == 'rollback':
-        result = rollback(args.current, args.old, args.anchor, args.rescue, args.target)
+        result = rollback(args.current, args.old, args.anchor, args.rescue, args.target, damaged=args.damaged)
     elif args.op == 'verify':
         result = {'entries': len(checked(args.source, args.anchor))}
     else:

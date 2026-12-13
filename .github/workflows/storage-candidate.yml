@@ -61,6 +61,37 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           if ((Get-Content "$target/projects/sentinel.txt") -ne 'retained') { exit 1 }
           python check_instance.py "$target/instance.toml"
+      - name: Fetch the exact previous release candidate for update rehearsal
+        uses: actions/checkout@v4
+        with:
+          ref: b8a99fb431ece1148ae19585c360ff7bd6843f8f
+          path: prior
+          persist-credentials: false
+      - name: Exercise old instance with new code and recover with old code
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'upgrade 資料'
+          New-Item -ItemType Directory "$root/source" -Force | Out-Null
+          Set-Content "$root/source/test.txt" "synthetic data"
+          Push-Location prior
+          python init_instance.py "$root/live"
+          if ($LASTEXITCODE) { exit 1 }
+          python -m cognitive_os.vault_cli "$root/live/instance.toml" --research-copy ingest old "$root/source"
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          $tool = @('-m','cognitive_os.instance_archive','--offline-research-copy')
+          $hash = (python @tool backup "$root/live" "$root/before" | ConvertFrom-Json).sha256
+          if (!$hash) { exit 1 }
+          python @tool upgrade "$root/before" "$root/candidate" $hash
+          if ($LASTEXITCODE) { exit 1 }
+          Set-Content "$root/candidate/data/projects/after.txt" "new"
+          python @tool rollback "$root/candidate/data" "$root/before" $hash "$root/rescue" "$root/recovered"
+          if ($LASTEXITCODE) { exit 1 }
+          if ((Get-Content "$root/rescue/data/projects/after.txt") -ne 'new') { exit 1 }
+          Push-Location prior
+          python -m cognitive_os.vault_cli "$root/recovered/data/instance.toml" --research-copy verify old
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
       - name: Full regression including migration and rollback
         run: python -m unittest discover -s tests -v
       - name: Browser dependencies

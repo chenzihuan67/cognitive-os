@@ -105,3 +105,33 @@ class Archive(unittest.TestCase):
         self.dest.mkdir()
         with self.assertRaises(FileExistsError):
             build(self.live, self.dest)
+
+    def test_damaged_upgrade_quarantine(self):
+        h = build(self.live, self.package)
+        (self.live / VAULT).write_bytes(b'broken')
+        (self.live / (VAULT+'-wal')).write_bytes(b'pending')
+        self.file.write_bytes(b'new after upgrade')
+        saved = self.base/'quarantine'
+        result = rollback(self.live, self.package, h, saved, self.dest, damaged=True)
+        self.assertTrue(result['quarantined'])
+        self.assertEqual(inventory(saved/'unverified', quarantine=True),
+                         inventory(self.live, quarantine=True))
+        with self.assertRaises(ValueError):
+            checked(saved, result['rescue'])
+        self.assertEqual(checked(self.dest, h), checked(self.package, h))
+
+    def test_rescue_failure_prevents_rollback(self):
+        h = build(self.live, self.package)
+        with patch('cognitive_os.instance_archive.copy_tree', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                rollback(self.live, self.package, h, self.base/'save', self.dest)
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(checked(self.package, h), inventory(self.live))
+
+    def test_registration_and_owner(self):
+        (self.live/'owner.toml').write_text('subject="owner"\ngoal="goal"\nhubs=[]\nexecutors=[]\n')
+        h = build(self.live, self.package)
+        self.assertIn('owner.toml', checked(self.package, h))
+        self.config.write_text('schema_version=1\n[collections.c]\npath=".cognitive-os"\n')
+        with self.assertRaises(ValueError):
+            build(self.live, self.dest)
