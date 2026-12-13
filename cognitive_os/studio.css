@@ -193,3 +193,9 @@ aside small{color:#a7b4ce}
 #assetRows code{word-break:break-all}
 #assetRows .destroy{color:#ac2836}
 #assetPane progress{display:block;width:100%;margin:8px 0}
+#xlOptions{margin-block:12px;padding:14px;background:var(--paper);border-radius:12px;overflow-wrap:anywhere}
+#xlOptions .row{margin-bottom:8px}
+#xlLora{flex:1 1 200px}
+#xlStrength{width:88px}
+#xlNegative{min-height:56px;margin-top:5px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+#xlLicense:not(:empty){display:block;margin-bottom:10px;color:var(--muted)}

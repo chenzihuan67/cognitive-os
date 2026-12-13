@@ -56,6 +56,8 @@ def request(path, payload=None, *, png=False, timeout=8):
         ensure(res.status==200,f"ComfyUI 返回 HTTP {res.status}")
         size=res.getheader("Content-Length")
         raw=res.read(LIMIT+1)
+        if path=="/free" and payload and not raw and size in (None,"0"):
+            return {}
         ensure(0<len(raw)<=LIMIT and (size is None or size==str(len(raw))),"响应截断或过大")
         if png:
             ensure(res.getheader("Content-Type","").split(";")[0]=="image/png","回传格式非 PNG")
@@ -67,7 +69,7 @@ def request(path, payload=None, *, png=False, timeout=8):
         conn.close()
 
 
-def profile(verify_weights=True):
+def engine_version():
     system=request("/system_stats",timeout=3)["system"]
     args=system.get("argv") or []
     ensure("--base-directory" in args and all(flag in args for flag in FLAGS),
@@ -75,6 +77,11 @@ def profile(verify_weights=True):
     ensure(Path(args[args.index("--base-directory")+1])==BASE,"ComfyUI 模型目录不匹配")
     version=system.get("comfyui_version")
     ensure(isinstance(version,str) and version,"无法核对 ComfyUI 版本")
+    return version
+
+
+def profile(verify_weights=True):
+    version = engine_version()
     for name,sha in FILES.items():
         path=BASE/"models"/name
         if verify_weights:
@@ -121,7 +128,11 @@ def graph(text,seed):
 
 
 def generate(spec,raw,record_id):
-    flow=graph(raw.decode(),spec["seed"])
+    from . import studio_xl
+    if spec.get("model",{}).get("workflow")==studio_xl.WORKFLOW:
+        flow=studio_xl.graph(spec,raw)
+    else:
+        flow=graph(raw.decode(),spec["seed"])
     reply=request("/prompt",dict(prompt=flow),timeout=30)
     uid=reply["prompt_id"]
     ensure(str(UUID(uid))==uid and not reply.get("node_errors"),"未取得有效图片任务编号")

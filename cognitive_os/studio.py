@@ -6,7 +6,7 @@ import re
 import sqlite3
 import uuid
 
-from . import studio_tools as tools, studio_import
+from . import studio_tools as tools, studio_import, studio_xl as xl
 from .owner_control import read_policy
 from .private_state import state_database
 from .queue import now
@@ -108,7 +108,8 @@ class Studio:
             db.execute("INSERT INTO projects(id,title) VALUES(?,?)", (ident,title.strip()))
         return ident
 
-    def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin="", asset=""):
+    def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin="", asset="",
+               lora="", lora_pin="", strength=1, negative=""):
         require(re.fullmatch("[0-9a-f]{32}",request) and kind in tools.SUFFIX, "任务参数错误")
         require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
         require(all(isinstance(v,str) and len(v)<=1024 for v in (name,source,license_note,pin)), "登记字段过长")
@@ -120,6 +121,14 @@ class Studio:
             require(source.strip() and license_note.strip() and re.fullmatch("[0-9a-f]{64}",pin),
                     "请输入已核对的来源、许可和 64 位小写 SHA-256")
             name = "studio-"+request+":latest"
+        is_xl = kind=="comfy" and name!=tools.comfy.NAME
+        if is_xl:
+            require(isinstance(negative,str) and len(negative.encode())<=16384, "负面提示词过长")
+            require(isinstance(lora,str) and isinstance(lora_pin,str) and
+                    type(strength) in (int,float) and 0 < strength <= 2,"LoRA 参数异常")
+            raw = canonical(dict(positive=raw.decode(),negative=negative)).encode()
+        else:
+            require(not lora and not lora_pin and not negative and strength==1,"此流程不支持 SDXL 参数")
         gpu = kind in tools.GPU
         spec = dict(project=project,request=request,kind=kind,input_hash=digest(raw),name=name,
                     owner=self.policy(kind,name), source=source,license_note=license_note,
@@ -131,7 +140,12 @@ class Studio:
         if gpu:
             require(type(minimum) is int and (minimum > 0 or kind == "unload"), "请设置最低空闲显存 MiB")
             require(kind == "unload" or (source.strip() and license_note.strip()), "请先核实来源和许可")
-            spec["model"] = tools.describe(kind,name)
+            if is_xl:
+                spec["model"] = xl.profile(self.assets,name,lora)
+                require((spec["model"]["lora"] or {}).get("digest","")==lora_pin,"LoRA 摘要变化")
+                spec["strength"] = strength
+            else:
+                spec["model"] = tools.describe(kind,name)
             require(pin and spec["model"]["digest"] == pin, "模型摘要变化，请重新核实")
         if kind == "comfy":
             spec["seed"] = int(request[:13],16)
@@ -144,6 +158,9 @@ class Studio:
         data = canonical(spec)
         fingerprint = digest(data.encode())
         with self.transaction() as db:
+            if is_xl:
+                with self.assets.db() as library:
+                    xl.bound(library,spec["model"])
             if asset:
                 self.assets.gguf(asset,pin)
             previous = db.execute("SELECT fingerprint FROM tasks WHERE id=?", (request,)).fetchone()
@@ -162,7 +179,13 @@ class Studio:
             task = fetch(db,ident)
             require(task["state"] == "queued", "只能执行待运行任务")
             spec = check(task)
-        tools.preflight(spec)
+        is_xl = spec.get("model",{}).get("workflow")==xl.WORKFLOW
+        if is_xl:
+            def current_xl():
+                return xl.profile(self.assets,spec["name"],(spec["model"]["lora"] or {}).get("name",""))
+            tools.preflight(spec,current_xl())
+        else:
+            tools.preflight(spec)
         with self.transaction() as db:
             current = fetch(db,ident)
             require(current["state"] == "queued" and check(current) == spec and
@@ -189,7 +212,7 @@ class Studio:
                 authorized()
                 output=tools.comfy.generate(spec,task["input"],track)
                 require(tools.png_size(output)==(1024,1024),"图片尺寸不符")
-                require(tools.comfy.profile()==spec["model"],"执行后模型或引擎变化")
+                require((current_xl() if is_xl else tools.comfy.profile())==spec["model"],"执行后模型或引擎变化")
             elif spec["kind"] == "import":
                 if spec.get("asset"):
                     path = self.assets.gguf(spec["asset"],spec["pin"])

@@ -14,6 +14,7 @@ from threading import Event, Lock, Thread
 from uuid import uuid4
 
 from .studio_comfy import FILES
+from . import studio_xl as xl
 from .studio_tools import require
 from .vault_candidate import plain, syncdir
 
@@ -49,7 +50,7 @@ def unique(pairs):
     return result
 
 
-def inspect_model(path, name, sha):
+def inspect_model(path, name, sha, roles=None):
     """Bounded static hints, never a runtime or publisher attestation."""
     ext = Path(name).suffix.lower()
     size = path.stat().st_size
@@ -86,6 +87,11 @@ def inspect_model(path, name, sha):
                 require(end+n+8 == size, '内容不完整')
                 if sha in FILES.values():
                     return 'SafeTensors', '匹配 Z-Image 固定组件，需另核对引擎安装'
+                detected = xl.classify(data,meta)
+                if detected:
+                    if roles is not None:
+                        roles.append(detected)
+                    return 'SafeTensors', ('SDXL 完整检查点候选' if detected=='xl' else 'SDXL LoRA 候选')+' · 待实际推理验证'
                 role = '权重'
                 if any('lora_' in k.lower() or '.lora.' in k.lower() for k in data):
                     role = 'LoRA · 需匹配底模'
@@ -144,6 +150,8 @@ class Assets:
             PRAGMA user_version=1;
             COMMIT;
             """)
+            xl.setup(db)
+            db.execute("CREATE TABLE IF NOT EXISTS image_roles(sha TEXT PRIMARY KEY, role TEXT NOT NULL)")
             if db.execute("UPDATE operations SET state='interrupted' WHERE state='busy'").rowcount:
                 self.job = dict(state='interrupted')
             try:
@@ -173,6 +181,7 @@ class Assets:
                 path.unlink(missing_ok=True)
                 require(not os.path.lexists(path), '清理未完成')
                 db.execute('DELETE FROM verification WHERE sha=?',(sha,))
+                db.execute('DELETE FROM image_roles WHERE sha=?',(sha,))
                 self.verified.pop(sha,None)
                 syncdir(self.root)
             db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
@@ -201,6 +210,10 @@ class Assets:
             for r in items:
                 r['versions'] = db.execute('SELECT count(DISTINCT sha) FROM assets WHERE name=? AND source=?',
                                            (r['name'],r['source'])).fetchone()[0]
+                binding = db.execute('SELECT ready FROM image_bindings WHERE id=?',(r['id'],)).fetchone()
+                role = db.execute('SELECT role FROM image_roles WHERE sha=?',(r['sha'],)).fetchone()
+                r['binding'] = binding[0] if binding else None
+                r['role'] = role[0] if role else None
                 checked = db.execute('SELECT * FROM verification WHERE sha=?',(r['sha'],)).fetchone()
                 r['verification'] = dict(checked) if checked else None
                 r['missing'] = db.execute("""SELECT count(*) FROM dependencies d WHERE parent=? AND NOT EXISTS
@@ -234,7 +247,7 @@ class Assets:
 
     def start(self, action, token='', source='', license='', ident='', confirm=''):
         with self.lock:
-            require(action in ('files','folder','import','trash','restore','purge','verify','cleanup'), '操作错误')
+            require(action in ('files','folder','import','trash','restore','purge','verify','cleanup','detect','deploy','detach'), '操作错误')
             require(self.job.get('state')!='busy', '已有资产任务')
             if action=='import':
                 require(self.job.get('state')=='ready' and token==self.job['token'], '请重新选择')
@@ -243,7 +256,7 @@ class Assets:
                 require(not self.pending, '请先导入或取消所选文件')
             if action=='purge':
                 require(ident and confirm==ident, '需要确认永久删除')
-            if action in ('trash','restore','verify','purge'):
+            if action in ('trash','restore','verify','purge','detect','deploy','detach'):
                 ids = ident if isinstance(ident,list) else [ident]
                 require(1<=len(ids)<=40 and all(isinstance(i,str) and re.fullmatch('[0-9a-f]{32}',i)
                         for i in ids) and len(set(ids))==len(ids),'选择无效')
@@ -389,7 +402,8 @@ class Assets:
                 sha = self.transfer(path,identity,out)
                 out.flush()
                 os.fsync(out.fileno())
-            fmt,note = inspect_model(temp,name,sha)
+            roles = []
+            fmt,note = inspect_model(temp,name,sha,roles)
             shards = []
             if name.lower().endswith('.index.json') and identity[2] <= 4 << 20:
                 try:
@@ -425,6 +439,8 @@ class Assets:
                 row = db.execute('INSERT OR IGNORE INTO assets(id,name,sha,size,format,note,source,license) '
                                  'VALUES(?,?,?,?,?,?,?,?)',
                                  (ident,name,sha,identity[2],fmt,note,source,license))
+                if fmt=='SafeTensors':
+                    db.execute("INSERT OR REPLACE INTO image_roles VALUES(?,?)",(sha,roles[0] if roles else 'other'))
                 if row.rowcount:
                     db.executemany('INSERT INTO dependencies VALUES(?,?)',[(ident,x) for x in shards])
                 db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
@@ -441,6 +457,22 @@ class Assets:
             row = db.execute('SELECT * FROM assets WHERE id=?',(ident,)).fetchone()
             require(row is not None, '记录不存在')
             self.check()
+            if action=='detach':
+                return xl.detach(self,db,row)
+            if action in ('detect','deploy'):
+                require(row['format']=='SafeTensors' and not row['trash'],'请选择在库 SafeTensors')
+                roles = []
+                fmt,note = inspect_model(plain(self.blob(row['sha'])),row['name'],row['sha'],roles)
+                require(fmt=='SafeTensors','无法确认权重结构')
+                role = roles[0] if roles else 'other'
+                db.execute('INSERT OR REPLACE INTO image_roles VALUES(?,?)',(row['sha'],role))
+                db.execute('UPDATE assets SET note=? WHERE id=?',(note,ident))
+                if action=='deploy':
+                    return xl.deploy(self,db,row,role)
+                return
+            if action in ('purge','trash'):
+                require(not db.execute('SELECT 1 FROM image_bindings WHERE id=?',(ident,)).fetchone(),
+                        '请先移除 ComfyUI 部署，再删除资产')
             if action in ('purge','trash') and self.studio:
                 with self.studio.transaction() as studio:
                     self.update_reference(db,action,ident,row,studio)
@@ -453,7 +485,8 @@ class Assets:
             for task in studio.execute("SELECT spec FROM tasks WHERE state IN ('queued','running','unknown')"):
                 spec = json.loads(task['spec'])
                 require(spec.get('pin')!=row['sha'] and
-                        not (spec.get('kind')=='comfy' and row['sha'] in FILES.values()),
+                        not (spec.get('kind')=='comfy' and (row['sha'] in FILES.values() or
+                             (spec.get('model',{}).get('lora') or {}).get('digest')==row['sha'])),
                         '存在排队、运行或待核实的相关任务')
         if action in ('purge','trash'):
             require(not db.execute("""SELECT 1 FROM dependencies d JOIN assets p ON d.parent=p.id

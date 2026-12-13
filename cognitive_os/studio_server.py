@@ -13,6 +13,7 @@ import webbrowser
 from init_instance import initialize
 from .studio import Studio
 from .model_assets import Assets
+from . import studio_xl as xl
 from . import studio_tools as tools
 from .vault_candidate import plain
 from .private_state import state_database
@@ -44,7 +45,21 @@ def dispatch(app, action, args):
     if action == "snapshot":
         return {**app.snapshot(),"build":BUILD}
     if action == "diagnostics":
-        return tools.diagnostics(legacy=True) if args.get("legacy") is True else tools.diagnostics()
+        data = tools.diagnostics(legacy=True) if args.get("legacy") is True else tools.diagnostics()
+        with app.assets.db() as db:
+            models,loras = xl.options(db)
+        if models or loras:
+            try:
+                tools.require(tools.comfy.engine_version()=="0.48.0","图片引擎版本不符")
+                data["comfy"] = list(data.get("comfy") or []) + models
+                data["loras"] = loras
+            except Exception:
+                data["comfy_note"] = "已部署权重，请启动 start-image-local.cmd 后刷新设备。"
+        return data
+    if action=="freeComfy":
+        return xl.release(app)
+    if action=="describe" and args.get("kind")=="comfy" and args.get("name")!=tools.comfy.NAME:
+        return xl.profile(app.assets,args["name"],args.get("lora",""))
     if action == "submit" and args.get("kind") == "import":
         # Local desktop picker only. Reject any attempt to pass a client path.
         tools.require(not args.get("data"), "导入不得附带文件内容")

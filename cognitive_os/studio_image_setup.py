@@ -71,16 +71,22 @@ def fetch(url,target,sha):
     partial.rename(target)
 
 
-def install():
+def install(local_only=False):
     missing=[name for name in comfy.FILES if not (comfy.BASE/"models"/name).is_file()]
+    if local_only:
+        missing=[]
     need_engine=not HOME.exists()
     if not (missing or need_engine):
         return
-    print("独立图片环境 · ComfyUI",VERSION,"NVIDIA · Z-Image-Turbo BF16")
-    print("目标",HOME,comfy.BASE,sep="\n")
-    print("三个模型文件合计约 20.7 GB。首次安装另需下载并解压引擎，需预留约 50 GiB。")
-    print("来源",ARCHIVE,comfy.SOURCE,sep="\n")
-    print("模型仓库许可 Apache-2.0。将启动本机服务，未确认前不下载。")
+    if local_only:
+        print("只安装独立 ComfyUI",VERSION,"不下载模型。目标",HOME)
+        print("发行包",ARCHIVE)
+    else:
+        print("独立图片环境 · ComfyUI",VERSION,"NVIDIA · Z-Image-Turbo BF16")
+        print("目标",HOME,comfy.BASE,sep="\n")
+        print("三个模型文件合计约 20.7 GB。首次安装另需下载并解压引擎，需预留约 50 GiB。")
+        print("来源",ARCHIVE,comfy.SOURCE,sep="\n")
+        print("模型仓库许可 Apache-2.0。将启动本机服务，未确认前不下载。")
     if input("确认安装并启动？输入 Y 回车，其他键取消：").strip().lower()!="y":
         raise SystemExit(0)
     if need_engine:
@@ -111,12 +117,14 @@ def main():
     if port_open(comfy.PORT):
         print("8188 已在使用，不重复启动。请在工作台刷新设备。")
         return
-    install()
+    local_only = "--local-models" in sys.argv
+    install(local_only)
     plain(ENGINE/"python_embeded/python.exe")
     plain(ENGINE/"ComfyUI/main.py")
-    print("核对模型文件，请稍候…",flush=True)
-    for name,sha in comfy.FILES.items():
-        comfy.verify(comfy.BASE/"models"/name,sha)
+    if not local_only:
+        print("核对模型文件，请稍候…",flush=True)
+        for name,sha in comfy.FILES.items():
+            comfy.verify(comfy.BASE/"models"/name,sha)
     print("请保持此窗口打开。出现 127.0.0.1:8188 后在工作台刷新设备。",flush=True)
     subprocess.run([str(ENGINE/"python_embeded/python.exe"),"-s","ComfyUI/main.py",
                     "--listen","127.0.0.1","--port",str(comfy.PORT),"--base-directory",str(comfy.BASE),
