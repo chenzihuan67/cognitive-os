@@ -42,3 +42,5 @@ Append numbered review folders or Markdown documents. Record rationale, alternat
 [Reviews 61–65: actual local subprocess integration and verification](review-61-65.md). Includes Python/FFmpeg experimental source, 18 tests and recorded results; no production code change.
 
 [Reviews 66–70: HTTP fixture integration, logical resource leases, real process interruption and legacy history migration](review-66-70.md). Includes standalone probe, 9 test groups and recorded results; no production code change.
+
+[Reviews 71–75: storage ingestion, publication, faults and portable recovery](review-71-75.md). Independent synthetic probe, 21 tests and recorded results; no production code change.
