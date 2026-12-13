@@ -66,3 +66,7 @@ python @tool rollback D:\Lab\trial\data D:\Lab\before $h D:\Lab\rescue D:\Lab\pr
 - 在目标硬盘上用同规模脱敏副本长时间运行，记录 I/O、峰值内存、界面延迟和备份窗口，再决定是否上线。
 
 仍需工程验证的事项包括在线一致性、权限与外部资源迁移、自动切换和冲突合并、百万级历史及多日压力。云端 Windows Server 2022 的 Python 源码安装与升级演练不覆盖 Windows 11 安装器。
+
+## 本轮代码冻结记录
+
+[066f9fe 验收流水线](https://github.com/chenzihuan67/cognitive-os/actions/runs/49112517540) 在 Windows Server 2022 和 Ubuntu 24.04 各通过 136 项测试，分别用 Chromium 验证 1440×900、768×1024、390×844。Windows 通过重复初始化、以 b8a99fb 创建实例、用新代码升级并写入新文件、救援回滚及旧代码回读。另有 [1 GiB 文件及 10 万次学习修订演练](storage-evidence/scale.md)。这份记录只覆盖隔离副本。
