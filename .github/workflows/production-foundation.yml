@@ -2,6 +2,8 @@ name: Production foundation
 on:
   push:
     branches: [work/production-foundation]
+  pull_request:
+    branches: [work/production-foundation]
   workflow_dispatch:
 permissions:
   contents: read
