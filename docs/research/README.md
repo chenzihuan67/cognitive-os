@@ -54,3 +54,5 @@ Append numbered review folders or Markdown documents. Record rationale, alternat
 CI follow-up: [81-test Linux regression and common CLI smoke](review86-90/ci-evidence.txt), run 49108215560, passed. Remaining storage gates are not waived.
 
 [Reviews 91–95: version lineage and transactional management history](review-91-95.md). Candidate 03c98d7, [101-test CI evidence](review91-95/ci-evidence.txt). No production release.
+
+[Reviews 96–100: initial live storage workbench](review-96-100.md). Actual 108-test regression evidence and browser CI status; candidate only.
