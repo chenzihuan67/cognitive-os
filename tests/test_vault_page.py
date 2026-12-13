@@ -144,6 +144,7 @@ class VaultPageTests(unittest.TestCase):
                 self.assertEqual(self.request('/vault/intake', {'text':'ok'}, upload)[0], 202)
                 self.assertTrue(start.wait(3))
                 self.assertEqual(status()['done'], 1)
+                self.assertIn('正在后台导入', self.request()[1])
                 self.assertEqual(self.request('/vault/intake', {}, upload)[0], 409)
                 self.assertTrue(self.server.action_lock.acquire(blocking=False))
                 self.server.action_lock.release()
@@ -154,3 +155,21 @@ class VaultPageTests(unittest.TestCase):
                 time.sleep(0.02)
             self.assertIn('sha256', status())
         self.assertIn('test.txt', self.request('/vault?batch=background')[1])
+
+    def test_filtered_preview_boundary_and_corrupt_tail(self):
+        t=self.token()
+        content=b'x'*65535+'中文'.encode()
+        (self.source/'a.txt').write_bytes(content)
+        (self.source/'b.png').write_bytes(b'image')
+        self.assertEqual(self.ingest(t)[0],200)
+        path='/vault?'+urlencode(dict(batch='sample',category='文本',entry=1))
+        code, html, _=self.request(path)
+        self.assertEqual(code,200)
+        self.assertIn('仅显示开头',html)
+        self.assertNotIn('b.png',html)
+        self.assertNotIn('�',html)
+        with opened(self.instance) as v:
+            import hashlib
+            obj=v.root/'objects/private'/hashlib.sha256(content).hexdigest()
+            obj.write_bytes(content[:-1]+b'x')
+        self.assertEqual(self.request(path)[0],409)

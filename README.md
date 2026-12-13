@@ -176,3 +176,7 @@ members.hub-b = {digest="example-digest-b", score=90}
 ```
 
 `python -m cognitive_os.cli hub-review INSTANCE SOURCE_ID` 通过运行中的本地 Ollama 审查已登记来源，输出草稿，逐字核对引文。草稿包含枢纽、策略版本、主张类型、核实状态、范围、价值前提、假设和外部约束。所有者复核后可补上 entry 与 expected_revision，通过已有 knowledge review 收录。来源正文始终作为文本传递。模型没有编辑授权表、执行 shell 或发布正式知识的接口。subject 用于私人记录；本机文件系统账户仍负责保护配置。本策略覆盖内置对话和来源审查，模型实验室、可信 CLI 外部程序与操作系统权限各有独立边界。
+
+## 储物间候选版
+
+[离线备份、升级回滚、工作台及验收记录](docs/storage-rc.md) · 仅在合成副本启用。

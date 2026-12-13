@@ -268,6 +268,9 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
             if target.path == '/vault':
                 if not vault_research_copy:
                     self.reply(404,'Not found');return
+                if intake.status()['running']:
+                    self.reply(200, vault_page.busy(token), 'text/html; charset=utf-8')
+                    return
                 try:
                     self.reply(200,vault_page.render(instance,token,target.query),'text/html; charset=utf-8')
                 except (OSError,ValueError,KeyError,sqlite3.Error):

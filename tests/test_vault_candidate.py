@@ -80,4 +80,25 @@ class Checks(unittest.TestCase):
         for i in range(1000):(b/f'{i:04}.data').write_bytes(str(i%100).encode())
         self.assertEqual(self.v.ingest('bulk','private',b),100);self.assertEqual(len(self.v.manifest('bulk')[0]['entries']),1001);self.v.verify('bulk');self.assertEqual(len(self.v.search('private','0999.data')),1);h=self.v.backup(self.root/'bulkbackup');self.assertEqual(len(inspect(self.root/'bulkbackup',h)['files']),101)
 
+
+class CheckpointWindow(unittest.TestCase):
+    def test_resume_between_group_commits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            src=root/'src'
+            src.mkdir()
+            for i in range(145):
+                (src/str(i)).write_bytes(str(i).encode())
+            def pause(phase,done,total):
+                if done==137:
+                    raise InterruptedError('synthetic interruption')
+            with closing(Vault(root/'store')) as v:
+                with self.assertRaises(InterruptedError):
+                    v.ingest('batch','private',src,progress=pause)
+                self.assertEqual(v.c.execute('SELECT count(*) FROM staged').fetchone(),(128,))
+                self.assertFalse(v.search('private','0'))
+            with closing(Vault(root/'store')) as v:
+                self.assertEqual(v.ingest('batch','private',src),8)
+                self.assertEqual(v.history()['batches'],1)
+                v.verify('batch')
 if __name__=='__main__':unittest.main(verbosity=2)

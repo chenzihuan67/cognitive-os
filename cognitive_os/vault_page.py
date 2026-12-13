@@ -4,6 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs,urlencode
 import hashlib
+import codecs
+from collections import Counter
 import re
 import sqlite3
 from .vault_cli import opened,run,disjoint
@@ -20,8 +22,8 @@ def link(**fields):
 
 def fields(query):
     if len(query)>4096:raise ValueError('query too long')
-    f=parse_qs(query,keep_blank_values=True,strict_parsing=True,max_num_fields=4)
-    if set(f)-{'q','batch','offset','entry'} or any(len(v)!=1 for v in f.values()):
+    f=parse_qs(query,keep_blank_values=True,strict_parsing=True,max_num_fields=5)
+    if set(f)-{'q','batch','offset','entry','category'} or any(len(v)!=1 for v in f.values()):
         raise ValueError('invalid query')
     result={k:v[0] for k,v in f.items()}
     if len(result.get('q',''))>300:raise ValueError('query too long')
@@ -69,17 +71,40 @@ def category(e):
     return '其他文件'
 
 def preview(v,b,e):
-    if e['kind']!='file' or type(e.get('size')) is not int or not 0<=e['size']<=PREVIEW:
-        return '<p>仅支持 64 KiB 以内的 UTF-8 文本预览。其他文件不在浏览器中直接打开。</p>'
+    if e['kind']!='file' or type(e.get('size')) is not int or not 0<=e['size']<=8*1024*1024:
+        return '<p>支持 8 MiB 以内的 UTF-8 文本，最多显示开头 64 KiB。其他文件不在浏览器中直接打开。</p>'
     d=e.get('sha')
     if not isinstance(d,str) or not re.fullmatch('[0-9a-f]{64}',d):raise ValueError('invalid digest')
     p=plain(v.root/'objects'/b['scope']/d)
-    with p.open('rb') as f:data=f.read(PREVIEW+1)
-    if len(data)!=e['size'] or hashlib.sha256(data).hexdigest()!=d:raise ValueError('damaged object')
-    try:s=data.decode('utf-8')
-    except UnicodeDecodeError:return '<p>此文件不是 UTF-8 文本。</p>'
-    if any(ord(c)<32 and c not in '\r\n\t' for c in s):return '<p>此文件包含二进制内容。</p>'
-    return '<pre>'+esc(s)+'</pre>'
+    digest=hashlib.sha256()
+    decoder=codecs.getincrementaldecoder('utf-8')()
+    prefix=''
+    error=''
+    with p.open('rb') as f:
+        remaining=e['size']
+        while remaining:
+            chunk=f.read(min(remaining,PREVIEW))
+            if not chunk:raise ValueError('short object')
+            digest.update(chunk)
+            remaining-=len(chunk)
+            if not error:
+                try:
+                    part=decoder.decode(chunk,final=not remaining)
+                    if remaining+len(chunk)==e['size']:prefix=part
+                    if any(ord(c)<32 and c not in '\r\n\t' for c in part):
+                        error='此文件包含二进制内容。'
+                except UnicodeDecodeError:
+                    error='此文件不是 UTF-8 文本。'
+        if f.read(1) or digest.hexdigest()!=d:raise ValueError('damaged object')
+    if error:return '<p>'+error+'</p>'
+    notice='<p>全文摘要一致，仅显示开头 64 KiB。</p>' if e['size']>PREVIEW else ''
+    return notice+'<pre>'+esc(prefix)+'</pre>'
+
+def busy(token):
+    return shell('<section><h2>正在后台导入</h2><p>导入结束后可返回储物间查看批次。</p>'
+                 '<input id="busy-token" type="hidden" value="'+esc(token)+'">'
+                 '<p role="status" id="status"></p><progress aria-label="归档进度" id="progress"></progress>'
+                 '<p><a href="/vault">刷新储物间</a></p></section><script src="/vault/ui.js" defer></script>')
 
 def render(instance,token,query=''):
     params=fields(query);q=params.get('q','');batch=params.get('batch');offset=params['offset']
@@ -106,14 +131,26 @@ def render(instance,token,query=''):
                 body+='<p class="muted">清单及索引一致，未在本次页面读取中校验全部内容。</p>'
                 body+=form(token,'verify','<input type="hidden" name="batch" value="'+esc(batch)+'">','校验整个批次')
                 rows=[]
-                for i,e in enumerate(m['entries'][offset:offset+PAGE],offset):
+                chosen=params.get('category','')
+                totals=Counter(category(e) for e in m['entries'])
+                if chosen and chosen not in totals:raise ValueError('unknown category')
+                body+='<nav class="nav" aria-label="文件分类"><a href="'+esc(link(batch=batch))+'">全部</a>'
+                for label,n in sorted(totals.items()):
+                    body+='<a href="'+esc(link(batch=batch,category=label))+'">'+label+' ('+str(n)+')</a>'
+                body+='</nav>'
+                matched=0
+                for i,e in enumerate(m['entries']):
+                    if chosen and category(e)!=chosen:continue
+                    matched+=1
+                    if matched<=offset:continue
+                    if matched>offset+PAGE:break
                     a=esc(e['path'])
                     if e['kind']=='file':
-                        a='<a href="'+esc(link(batch=batch,entry=i,offset=offset))+'">'+a+'</a>'
+                        a='<a href="'+esc(link(batch=batch,entry=i,offset=offset,category=chosen))+'">'+a+'</a>'
                     rows.append([a,category(e),esc(e.get('size','—'))])
                 body+=table(['相对路径','类型','字节'],rows)
-                if offset>=PAGE:body+='<a href="'+esc(link(batch=batch,offset=offset-PAGE))+'">上一页</a> '
-                if offset+PAGE<len(m['entries']):body+='<a href="'+esc(link(batch=batch,offset=offset+PAGE))+'">下一页</a>'
+                if offset>=PAGE:body+='<a href="'+esc(link(batch=batch,category=chosen,offset=offset-PAGE))+'">上一页</a> '
+                if offset+PAGE<matched:body+='<a href="'+esc(link(batch=batch,category=chosen,offset=offset+PAGE))+'">下一页</a>'
                 if 'entry' in params:
                     i=int(params['entry'])
                     if i>=len(m['entries']):raise ValueError('entry unavailable')

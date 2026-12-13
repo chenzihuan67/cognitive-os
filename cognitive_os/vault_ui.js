@@ -1,13 +1,14 @@
 "use strict";
 const form = document.querySelector("#intake");
-if (form) {
-  const fields = form.elements;
+const busyToken = document.querySelector("#busy-token");
+if (form || busyToken) {
+  const fields = form?.elements;
   const statusLine = document.querySelector("#status");
   const meter = document.querySelector("#progress");
   const picker = document.querySelector("#pick");
   const drop = document.querySelector("#drop");
   const submit = document.querySelector("#background");
-  const headers = {"X-Token": fields.token.value};
+  const headers = {"X-Token": busyToken?.value || fields.token.value};
   let file;
   function choose(value) {
     file = value;
@@ -15,6 +16,7 @@ if (form) {
     document.querySelector("#chosen").textContent = file ? file.name : "未选择文件";
     form.querySelector("button[type=submit]").disabled = !!file;
   }
+  if (form) {
   fields.source.oninput = () => {picker.value = ""; choose(null);};
   picker.onchange = () => choose(picker.files[0]);
   drop.ondragover = e => e.preventDefault();
@@ -29,6 +31,7 @@ if (form) {
     }
     choose(dt.files[0]);
   };
+  }
   let timer;
   async function poll() {
     clearTimeout(timer);
@@ -36,7 +39,7 @@ if (form) {
       const response = await fetch("/vault/status", {headers});
       if (!response.ok) throw Error();
       const s = await response.json();
-      submit.disabled = s.running;
+      if (submit) submit.disabled = s.running;
       meter.hidden = !s.running;
       if (s.total) {meter.max = s.total; meter.value = s.done;}
       else meter.removeAttribute("value");
@@ -48,8 +51,9 @@ if (form) {
         statusLine.append(a);
       }
       if (s.running) timer = setTimeout(poll, 400);
-    } catch {submit.disabled = false; statusLine.textContent = "无法读取进度，请核对批次。";}
+    } catch {if (submit) submit.disabled = false; statusLine.textContent = "无法读取进度，请核对批次。";}
   }
+  if (form) {
   submit.onclick = async () => {
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(fields.batch.value) ||
         (fields.previous.value && !/^[a-zA-Z0-9_-]{1,80}$/.test(fields.previous.value)) ||
@@ -66,8 +70,9 @@ if (form) {
         body:file || fields.source.value});
       if (!r.ok) throw Error();
       await poll();
-    } catch {submit.disabled = false; statusLine.textContent = "提交未确认，请先核对当前任务和来源。";}
+    } catch {if (submit) submit.disabled = false; statusLine.textContent = "提交未确认，请先核对当前任务和来源。";}
   };
   document.querySelector("#check").onclick = poll;
+  }
   poll();
 }
