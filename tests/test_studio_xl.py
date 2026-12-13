@@ -214,3 +214,53 @@ class XLTest(unittest.TestCase):
         self.assertIsNone(xl.classify({'lora_unet_x.lora_down.weight':{'shape':[1,768]},
                                        'lora_unet_x.lora_up.weight':{}},{'ss_base_model_version':'sd_v1'}))
         self.assertIsNone(xl.classify({'conditioner.embedders.1.model.test':{}},{}))
+
+    def test_incomplete_copy_recovery(self):
+        self.job('detach',ident=self.base['id'])
+        with patch.object(self.a,'transfer',side_effect=InterruptedError):
+            self.job('deploy','cancelled',ident=self.base['id'])
+        self.a=self.app.assets=Assets(self.app.path.parent,self.app)
+        self.assertTrue(self.path('xl').with_suffix('.part').exists())
+        with self.a.db() as db:
+            self.assertFalse(xl.options(db)[0])
+        self.job('detach',ident=self.base['id'])
+        self.assertFalse(self.path('xl').with_suffix('.part').exists())
+        self.job('deploy',ident=self.base['id'])
+
+    def test_duplicate_deployment(self):
+        other=self.app.root.parent/'alias.safetensors'
+        fixture(other)
+        with patch('cognitive_os.model_assets.pick',return_value=[other]):
+            token=self.job('files','ready')['token']
+        self.job('import',token=token)
+        alias=self.a.page(query='alias')['items'][0]
+        self.job('deploy','failed',ident=alias['id'])
+        self.assertEqual(alias['refs'],2)
+        self.assertEqual(len(list(self.path('xl').parent.glob('*.safetensors'))),1)
+
+    def test_engine_boundary(self):
+        for flag in ['--models-directory','--extra-model-paths-config','--whitelist-custom-nodes']:
+            args=['--base-directory',str(comfy.BASE),*comfy.FLAGS,flag,'elsewhere']
+            with patch.object(comfy,'request',return_value={'system':{'argv':args,'comfyui_version':'0.48.0'}}):
+                with self.assertRaises(ValueError):
+                    comfy.engine_version()
+
+    def test_refuse_running_release(self):
+        with self.app.transaction() as db:
+            db.execute("INSERT INTO tasks(id,fingerprint,spec,lane,state,created) VALUES('x','x','{}','gpu','unknown','')")
+        with patch.object(comfy,'request') as req:
+            with self.assertRaises(ValueError):
+                xl.release(self.app)
+            self.job('detach','failed',ident=self.base['id'])
+            req.assert_not_called()
+
+    def test_missing_engine_directory(self):
+        self.job('detach',ident=self.base['id'])
+        with patch.object(comfy,'BASE',comfy.BASE/'missing'):
+            job=self.job('deploy','failed',ident=self.base['id'])
+            self.assertIn('start-image-local.cmd',job['errors'][0])
+
+    def test_excludes_known_other_families(self):
+        data={'lora_te2_test.lora_down.weight':{},'lora_te2_test.lora_up.weight':{}}
+        for family in ('flux','sd3','sdxl_refiner','sd_v1'):
+            self.assertIsNone(xl.classify(data,{'ss_base_model_version':family}))

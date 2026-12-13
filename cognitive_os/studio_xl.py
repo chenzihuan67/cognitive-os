@@ -30,9 +30,11 @@ def classify(data, meta):
             prefix("conditioner.embedders.1.model.") and prefix("first_stage_model.decoder.")):
         return "xl"
     family = (meta.get("ss_base_model_version","")+" "+meta.get("modelspec.architecture","")).lower()
+    if any(marker in family for marker in ("refiner","flux","sd_v1","sd_v2","sd3","stable-diffusion-v1")):
+        return None
     if any(key.startswith("lora_") and key.endswith(".lora_down.weight") and
            key.removesuffix(".lora_down.weight")+".lora_up.weight" in data for key in data):
-        if "refiner" not in family and ("sdxl" in family or "stable-diffusion-xl" in family or
+        if ("sdxl" in family or "stable-diffusion-xl" in family or
                                         prefix("lora_te2_") or prefix("lora_unet_") and
                                         any(k.endswith("attn2_to_k.lora_down.weight") and
                                             t["shape"][-1:] == [2048] for k,t in data.items())):
@@ -88,7 +90,8 @@ def bound(db, model):
 
 def supports(node, field, value):
     schema = comfy.request("/object_info/"+node)
-    choices = schema.get(node,{}).get("input",{}).get("required",{}).get(field,[None])[0]
+    field_info = schema.get(node,{}).get("input",{}).get("required",{}).get(field)
+    choices = field_info[0] if isinstance(field_info,list) and field_info else None
     ensure(isinstance(choices,list) and value in choices,"ComfyUI 未发现所选文件或节点，请刷新图片引擎")
 
 
@@ -127,6 +130,9 @@ def deploy(manager, db, row, role):
     target = path_for(ident,sha,role)
     ensure(not db.execute("SELECT 1 FROM image_bindings WHERE id=?",(ident,)).fetchone(),
            "已有部署记录，请先移除部署")
+    ensure(not db.execute("SELECT 1 FROM image_bindings WHERE sha=?",(sha,)).fetchone(),
+           "相同内容已有部署，请使用已有版本或先移除其部署")
+    ensure(comfy.BASE.is_dir(),"请先双击 start-image-local.cmd 初始化独立引擎")
     plain(comfy.BASE)
     for folder in (comfy.BASE/"models",target.parent):
         folder.mkdir(exist_ok=True)
@@ -144,10 +150,15 @@ def deploy(manager, db, row, role):
         os.fsync(out.fileno())
     manager.check()
     # Same-directory atomic publication, without replacing an existing pathname.
-    os.link(tmp,target)
-    tmp.unlink()
+    if os.name=="nt":
+        tmp.rename(target)
+    else:
+        os.link(tmp,target)
+        tmp.unlink()
     syncdir(target.parent)
+    manager.check()
     comfy.verify(target,sha)
+    manager.check()
     db.execute("UPDATE image_bindings SET ready=1 WHERE id=?",(ident,))
 
 
@@ -157,6 +168,11 @@ def detach(manager, db, row):
     ensure(binding and binding["sha"]==row["sha"],"没有对应部署记录")
     target = path_for(ident,binding["sha"],binding["role"])
     tmp = target.with_suffix(".part")
+    # Hash large cold copies before locking the project database.
+    key = None
+    if os.path.lexists(target) and not os.path.lexists(tmp):
+        key = comfy.identity(target)
+        comfy.verify(target,binding["sha"])
     with manager.studio.transaction() as studio:
         check_idle(studio)
         for task in studio.execute("SELECT spec FROM tasks WHERE state='queued' AND lane='gpu'"):
@@ -170,7 +186,10 @@ def detach(manager, db, row):
             ensure(not binding["ready"] and plain(tmp).is_file(),"临时路径异常")
             tmp.unlink()
         if os.path.lexists(target):
-            comfy.verify(target,binding["sha"])
+            if key is None:
+                comfy.verify(target,binding["sha"])
+            else:
+                ensure(key==comfy.identity(target),"部署文件变化，未删除")
             target.unlink()
             syncdir(target.parent)
         db.execute("DELETE FROM image_bindings WHERE id=?",(ident,))

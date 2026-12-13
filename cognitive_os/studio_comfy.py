@@ -74,6 +74,10 @@ def engine_version():
     args=system.get("argv") or []
     ensure("--base-directory" in args and all(flag in args for flag in FLAGS),
            "8188 服务不匹配，请使用 start-image.cmd")
+    ensure(args.count("--base-directory")==1 and args.index("--base-directory")+1<len(args) and
+           not any(a.split("=",1)[0] in ("--models-directory","--extra-model-paths-config",
+                                         "--whitelist-custom-nodes","--enable-manager") for a in args),
+           "独立引擎的模型路径或插件参数异常")
     ensure(Path(args[args.index("--base-directory")+1])==BASE,"ComfyUI 模型目录不匹配")
     version=system.get("comfyui_version")
     ensure(isinstance(version,str) and version,"无法核对 ComfyUI 版本")

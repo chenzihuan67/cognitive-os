@@ -119,6 +119,7 @@ def main():
         return
     local_only = "--local-models" in sys.argv
     install(local_only)
+    mkdir(comfy.BASE)
     plain(ENGINE/"python_embeded/python.exe")
     plain(ENGINE/"ComfyUI/main.py")
     if not local_only:

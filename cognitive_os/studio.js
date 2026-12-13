@@ -186,7 +186,13 @@ $("xlLora").onchange=()=>{change++;updateLora()};
 $("xlNegative").oninput=$("xlStrength").oninput=()=>{change++};
 bind($("freeComfy"),async()=>{
   if(!confirm("请求独立 ComfyUI 释放全部驻留模型？不会删除权重。"))return;
-  const reply=await api("freeComfy");tell(reply);await scan();
+  const before=device.gpu?.devices?.[0]?.memory_free_mib;
+  const reply=await api("freeComfy");tell(reply);
+  await new Promise(resolve=>setTimeout(resolve,1200));
+  await scan();
+  const after=device.gpu?.devices?.[0]?.memory_free_mib;
+  tell(Number.isFinite(before)&&Number.isFinite(after)?
+    "已发送卸载请求 · 本机可用显存 "+memory(before)+" → "+memory(after)+"，以设备读数为准":reply);
 });
 function choose(m,keep=false){
   selected=m;
@@ -647,6 +653,7 @@ function assetProgress(j){
     empty:"未选择可导入文件",cancelled:"已取消，已提交的副本保留",interrupted:"上次中断，请核对已登记项"}[j.state];
   box.append(el("strong",[assetLabels[j.action],label].filter(Boolean).join(" · ")));
   if(j.count)box.append(el("p",j.count+" 个文件 · "+assetBytes(j.total)));
+  if(j.action==="deploy"&&j.state==="done")box.append(el("p","在创作台的图片页选择已部署的检查点。LoRA 需搭配 SDXL 底模。"));
   if(ready&&j.space<j.total)box.append(el("p","可用空间 "+assetBytes(j.space)+"，可能无法复制全部文件。"));
   if(ready)box.append(el("p",j.preview.join("、")+(j.count>10?" 等，仅显示前 10 项":"")));
   if(ready&&j.count>10)box.append(button("查看完整清单",()=>assetPreview(j.token)));
