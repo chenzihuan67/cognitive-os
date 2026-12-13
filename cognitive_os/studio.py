@@ -176,9 +176,10 @@ class Studio:
                             self.policy(spec["kind"],spec["name"]) == spec["owner"], "授权已变化")
                 sent = True
             if spec["kind"] == "comfy":
-                def track(uid):
+                def track(uid,graph_sha256):
                     with self.transaction() as db:
                         record(db,ident,"comfy_prompt",uid)
+                        record(db,ident,"comfy_workflow_sha256",graph_sha256)
                 authorized()
                 output=tools.comfy.generate(spec,task["input"],track)
                 require(tools.png_size(output)==(1024,1024),"图片尺寸不符")
@@ -269,5 +270,8 @@ class Studio:
         with self.transaction(False) as db:
             return {key:[dict(r) for r in db.execute(sql)] for key,sql in (
                 ("projects","SELECT * FROM projects ORDER BY rowid DESC"),
-                ("tasks","SELECT id,project,state,created,revoked,hash,spec FROM tasks ORDER BY rowid DESC"),
+                ("tasks","""SELECT id,project,state,created,revoked,hash,spec,
+                    (SELECT note FROM events WHERE task=tasks.id AND action=\'comfy_prompt\' ORDER BY seq DESC LIMIT 1) AS comfy_prompt_id,
+                    (SELECT note FROM events WHERE task=tasks.id AND action=\'comfy_workflow_sha256\' ORDER BY seq DESC LIMIT 1) AS comfy_workflow_sha256
+                    FROM tasks ORDER BY rowid DESC"""),
                 ("events","SELECT * FROM events ORDER BY seq DESC LIMIT 100"))}
