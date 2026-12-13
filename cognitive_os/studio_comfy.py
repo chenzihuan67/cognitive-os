@@ -125,7 +125,9 @@ def generate(spec,raw,record_id):
     reply=request("/prompt",dict(prompt=flow),timeout=30)
     uid=reply["prompt_id"]
     ensure(str(UUID(uid))==uid and not reply.get("node_errors"),"未取得有效图片任务编号")
-    record_id(uid)
+    graph_sha256=hashlib.sha256(json.dumps(flow,sort_keys=True,ensure_ascii=False,
+                                        separators=(",",":")).encode("utf-8")).hexdigest()
+    record_id(uid,graph_sha256)
     deadline=time.monotonic()+600
     while time.monotonic()<deadline:
         item=request("/history/"+uid).get(uid)

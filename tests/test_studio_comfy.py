@@ -64,7 +64,7 @@ class ImageTest(unittest.TestCase):
         responses = [dict(prompt_id=uid),{uid:dict(prompt=[1,uid,{}])}]
         with patch.object(c,"request",side_effect=responses):
             with self.assertRaisesRegex(ValueError,"工作流"):
-                c.generate(dict(seed=1),b"test",lambda x: None)
+                c.generate(dict(seed=1),b"test",lambda *args: None)
 
     def test_loopback(self):
         uid = str(uuid.uuid4())
@@ -118,7 +118,20 @@ class ImageTest(unittest.TestCase):
         def submit():
             return app.submit(project,uuid.uuid4().hex,"comfy","蓝天".encode(),c.NAME,16384,c.SOURCE,"test",model["digest"])
         task = submit()
+        before=app.snapshot()["tasks"][0]
+        self.assertIsNone(before["comfy_prompt_id"])
+        self.assertIsNone(before["comfy_workflow_sha256"])
         app.run(task)
+        receipt=app.snapshot()["tasks"][0]
+        expected=hashlib.sha256(json.dumps(flows[0],sort_keys=True,ensure_ascii=False,
+                                           separators=(",",":")).encode("utf-8")).hexdigest()
+        self.assertEqual(receipt["comfy_prompt_id"],uid)
+        self.assertEqual(receipt["comfy_workflow_sha256"],expected)
+        with app.transaction() as db:
+            for _ in range(101):
+                db.execute("INSERT INTO events(task,stamp,action,note) VALUES(?,?,?,?)",
+                           (task,"test","test",None))
+        self.assertEqual(app.snapshot()["tasks"][0]["comfy_workflow_sha256"],expected)
         self.assertEqual(app.result(task,preview=True),("png",image))
         self.assertEqual(flows,[c.graph("蓝天",int(task[:13],16))])
         task = submit()
