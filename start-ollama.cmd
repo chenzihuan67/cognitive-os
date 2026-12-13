@@ -1,5 +1,6 @@
 @echo off
 setlocal
+title Cognitive OS - Ollama (127.0.0.1:11434)
 set "AIROOT=%~dp0..\.."
 for %%I in ("%AIROOT%") do set "AIROOT=%%~fI"
 set "OLLAMA_MODELS=%AIROOT%\Resources\Models\Ollama"

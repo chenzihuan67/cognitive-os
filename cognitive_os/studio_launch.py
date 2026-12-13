@@ -1,0 +1,49 @@
+"""Start only the owner's existing local installation. No downloads or process adoption."""
+import os
+from pathlib import Path
+import subprocess
+import time
+
+from . import ollama_adapter, services
+from .vault_candidate import plain
+
+
+def installed(checkout):
+    if checkout.parent.name.casefold() != "projects":
+        return False
+    root = checkout.parent.parent
+    exe = root / "Software/Ollama/ollama.exe"
+    models = root / "Resources/Models/Ollama"
+    if not exe.is_file() or not models.is_dir():
+        return False
+    for item in (checkout/"start-ollama.cmd",exe,models):
+        plain(item)
+    return True
+
+
+def launch(checkout):
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = 7  # SW_SHOWMINNOACTIVE
+    cmd = Path(os.environ["SystemRoot"]) / "System32/cmd.exe"
+    return subprocess.Popen([str(cmd),"/d","/c","start-ollama.cmd"], cwd=checkout,
+                            startupinfo=startup,creationflags=subprocess.CREATE_NEW_CONSOLE)
+
+
+def prepare(checkout):
+    if services.port_open(11434):
+        if ollama_adapter.status()["api"] == "ready":
+            return "已检测到现有 Ollama，不重复启动。请核对服务来源和离线配置。"
+        return "端口 11434 已占用，无法识别 Ollama。未结束或替换任何进程。"
+    if not installed(checkout):
+        return "未发现原有独立 Ollama 或模型目录，仅打开工作台。"
+    proc = launch(checkout)
+    for _ in range(24):
+        if proc.poll() is not None:
+            return "Ollama 启动失败，请单独运行 start-ollama.cmd 查看原因。"
+        if services.port_open(11434):
+            if ollama_adapter.status()["api"] == "ready":
+                return "Ollama 已就绪，窗口标题为 Cognitive OS - Ollama。"
+            break
+        time.sleep(.25)
+    return "Ollama 尚未就绪，稍后可在工作台刷新设备。"

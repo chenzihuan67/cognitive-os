@@ -1,7 +1,7 @@
 :root{
   --ink:#192235;--muted:#5f6b80;--line:#e2e6ee;--accent:#4055cc;--tint:#edf0ff;
   --nav:#171e30;--side:250px;--paper:#f5f7fb;--good:#087957;--warn:#904b0d;
-  font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;
+  font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",system-ui,sans-serif;
   color:var(--ink);background:var(--paper);color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -63,7 +63,7 @@ header strong{color:var(--ink)}
 #close{font-size:12px;border:1px solid var(--line);padding:2px 9px}
 #connection{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:13px}
 #connection .on{background:#15a780;box-shadow:0 0 0 4px #e2f6ef}
-main{margin:0 auto;padding:32px clamp(20px,4.4vw,70px) 70px;max-width:1170px}
+main{margin:0 auto;padding:28px clamp(20px,4.4vw,70px) 70px;max-width:1170px}
 h1{font-size:27px;letter-spacing:-.6px;line-height:1.35}
 h2{font-size:17px;letter-spacing:-.2px}
 h3{font-size:15px}
@@ -93,7 +93,7 @@ nav.row button[aria-pressed=true]{color:#3447b6;background:#e4e9ff;border-color:
 .orange{background:#fff0d6;color:#864808}
 .red{background:#ffebeb;color:#ab3030}
 #editor{padding:18px 0 13px}
-textarea{display:block;width:100%;border:0;resize:vertical;line-height:1.8;min-height:125px;font-size:16px;padding:3px 0;field-sizing:content;max-height:48vh}
+textarea{display:block;width:100%;border:0;resize:vertical;line-height:1.8;min-height:142px;font-size:16px;padding:3px 0;field-sizing:content;max-height:48vh}
 textarea:focus{outline:0}
 textarea:focus-visible{box-shadow:-3px 0 0 #9aaaff;padding-left:10px}
 textarea::placeholder,input::placeholder{color:#748098}
@@ -171,3 +171,5 @@ th{background:var(--paper)}
   .kind{width:36px;height:36px}.item small{font-size:11px}.modalHead,.modalFoot,#preview{padding:13px}
   #preview p{font-size:15px}#preview td,#preview th{padding:6px}
 }
+
+#fileNotice{color:var(--warn);padding:0 0 16px;font-size:14px}

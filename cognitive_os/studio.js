@@ -40,7 +40,7 @@ const colors={queued:"blue",running:"blue",review:"orange",accepted:"green",fail
 const views={studio:"创作台",tasks:"任务中心",library:"成果库",models:"模型管理"};
 const calls={text:"生成文本",image:"生成图片",report:"计算合计",video:"制作短片",load:"加载",unload:"卸载",import:"导入"};
 let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text";
-let limit=30, currentURL, toast, scanning, active=false, sending=false, showing="", lastScan="", selected=null;
+let limit=30, currentURL, toast, scanning, sending=false, showing="", lastScan="", selected=null;
 let revision=0, change=0, syncSeq=0;
 const drafts=new Map(), edits=new Map(), running=new Set();
 const project=()=>state.projects.find(p=>p.id===pid);
@@ -114,7 +114,7 @@ function fill(f={}){
 }
 function remember(){
   if(!pid||project()?.closed||$("compose").hidden)return;
-  drafts.set(pid+kind,{text:$("input").value,pin:$("pin").value,file:$("file").files[0]});
+  drafts.set(pid+kind,{selected,text:$("input").value,pin:$("pin").value,file:$("file").files[0]});
 }
 function updateCounter(){
   $("counter").textContent=$("input").value.length.toLocaleString()+" 字符";
@@ -144,13 +144,14 @@ function form(k){
   $("file").accept=k==="report"?".csv,text/csv":".png,image/png";
   $("sample").hidden=k!=="report";useFile(draft?.file);
   $("runLabel").textContent="授权并"+calls[k];selected=null;
-  populate();
+  populate(draft?.selected);
 }
 function choices(){
   const list=(kind==="image"?device.images:device.models)||[];
   return kind==="unload"?list.filter(m=>device.loaded?.[m.name]?.digest===m.digest):list;
 }
 function populate(preferred=selected){
+  const previous=selected;
   const items=needsModel(kind)?choices():[];
   const prior=own().find(t=>["accepted","review"].includes(t.state)&&
     (kind==="image"?t.spec.kind==="image":["text","load"].includes(t.spec.kind))&&
@@ -161,7 +162,7 @@ function populate(preferred=selected){
   select.replaceChildren(new Option(items.length?"选择模型":"暂无可选模型",""),
     ...items.map(m=>new Option(m.name+(m.bytes?"  ·  "+memory(m.bytes/1048576):""),m.name)));
   select.value=chosen?.name||"";
-  choose(chosen,Boolean(keep));
+  choose(chosen,Boolean(keep&&previous));
 }
 function choose(m,keep=false){
   selected=m;
@@ -196,7 +197,10 @@ function controls(){
   if(other)$("availability").append(button("查看驻留模型",()=>navigate("models","unload")));
   if(missing&&lastScan)$("availability").append(button("重新检测",()=>scan(true)));
   $("inspect").disabled=!selected;
-  const blocked=sending||!project()||project().closed||missing;
+  const noEncoder=kind==="video"&&device.ffmpeg===false;
+  $("fileNotice").hidden=!noEncoder;
+  $("fileNotice").textContent=noEncoder?"当前未找到 FFmpeg，需将可信的 FFmpeg 加入 PATH 后重启工作台。":"";
+  const blocked=sending||!project()||project().closed||missing||noEncoder;
   $("submit").disabled=Boolean(blocked||block||other);
   $("queue").disabled=Boolean(blocked);
   const box=$("blocker");box.hidden=!block||$("compose").hidden;
@@ -224,7 +228,9 @@ function deviceInfo(){
   $("resident").textContent=device.loaded?Object.keys(device.loaded).join("、")||"暂无驻留模型":"驻留状态未知";
   $("resident").title=$("resident").textContent;
 }
-async function scan(notify=false){
+async function scan(notify=false,fresh=true){
+  // An earlier probe may predate a newly started service or a completed job.
+  if(fresh&&scanning)await scanning.catch(()=>{});
   if(!scanning){
     scanning=api("diagnostics").then(data=>{
       device=data;lastScan=new Date().toLocaleTimeString();deviceInfo();
@@ -268,6 +274,7 @@ function navigate(next,k,switching=false){
   $("cancelCreate").hidden=!project();
   $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
   if(!$("compose").hidden)form(k||(view==="models"?"load":"text"));
+  else {revision++;change++}
   $("filters").hidden=!["tasks","library"].includes(view);
   $("filter").hidden=view==="library";$("all").hidden=!$("filters").hidden;
   draw();window.scrollTo(0,0);
@@ -438,6 +445,7 @@ function draw(){
   $("projectName").textContent=project()?.title||"未选择项目";
   $("close").hidden=!project()||project().closed;
   $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
+  $("version").textContent=state.build?"Git · "+state.build:"Studio 02";
   $("taskPanel").hidden=!project();
   const list=own(), filter=$("filter").value,term=$("search").value.toLowerCase().trim();
   const pending=list.filter(t=>["unknown","review","running","queued"].includes(t.state)).length;
@@ -479,6 +487,7 @@ async function run(id,projectId){
     scan().catch(problem);
   }
   const t=state.tasks.find(t=>t.id===id);
+  tell();
   if(t?.state==="review"&&scope===revision&&projectId===pid&&!$("panel").open)await show(t);
   else if(t?.state==="review")tell("任务已完成，可在原项目验收");
 }
@@ -500,6 +509,7 @@ async function submit(now){
     source:"",license_note:"",minimum:0};
   if(!$("grant").hidden)Object.assign(args,fields(),{minimum:k==="import"?0:Number($("minimum").value)});
   const prompt=$("editor").hidden?"":$("input").value;
+  if(now&&["import","unload"].includes(k)&&!confirm(k==="import"?"确认导入到本机 Ollama 模型库？结项不会移除模型。":"确认卸载 "+m.name+"？请先核实其他程序不在使用。"))return;
   sending=true;controls();tell("正在登记"+labels[k]+"…");
   try{
     const raw=file?new Uint8Array(await file.arrayBuffer()):new TextEncoder().encode(prompt);
@@ -507,9 +517,16 @@ async function submit(now){
     for(let i=0;i<raw.length;i+=16384)binary+=String.fromCharCode(...raw.subarray(i,i+16384));
     args.data=btoa(binary);
     const task=await api("submit",args);
-    if(now)await run(task,id);
+    if(now){
+      try{await run(task,id)}
+      catch(e){
+        if(state.tasks.find(t=>t.id===task)?.state==="queued")
+          throw Error(e.message+"。任务已排队，处理后直接点击该任务的「执行」，无需重新提交。");
+        throw e;
+      }
+    }
     else{await refresh();tell("已排队，点击任务旁的执行按钮即可开始。")}
   }finally{sending=false;controls()}
 }
 bind($("queue"),()=>submit(false));bind($("submit"),()=>submit(true));
-refresh().then(()=>scan()).catch(problem);
+refresh().then(()=>scan(false,false)).catch(problem);

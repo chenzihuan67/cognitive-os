@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import re
 import sqlite3
 import webbrowser
 
@@ -16,7 +17,27 @@ from .vault_candidate import plain
 from .private_state import state_database
 
 
+def build_label():
+    """Expose only a short checkout revision, never a repository or user path."""
+    git = Path(__file__).resolve().parents[1] / ".git"
+    try:
+        head = (git/"HEAD").read_text(encoding="ascii").strip()
+        if head == "ref: refs/heads/work/production-foundation":
+            head = (git/"refs/heads/work/production-foundation").read_text(encoding="ascii").strip()
+        if re.fullmatch(r"[0-9a-f]{40}",head):
+            return head[:7]
+    except (OSError,UnicodeError):
+        pass
+    return None
+
+
+# Freeze the revision at process start. Pulling files cannot update a running backend.
+BUILD = build_label()
+
+
 def dispatch(app, action, args):
+    if action == "snapshot":
+        return {**app.snapshot(),"build":BUILD}
     if action == "diagnostics":
         return tools.diagnostics()
     if action == "submit" and args.get("kind") == "import":
@@ -28,7 +49,7 @@ def dispatch(app, action, args):
         suffix, raw = app.result(**args)
         return dict(suffix=suffix,data=base64.b64encode(raw).decode())
     methods = dict(project=app.project, submit=app.submit, run=app.run, decide=app.decide,
-                   close=app.close_project, draft=app.draft, snapshot=app.snapshot, describe=tools.describe)
+                   close=app.close_project, draft=app.draft, describe=tools.describe)
     return methods[action](**args)
 
 
@@ -101,8 +122,19 @@ def main():
     app = Studio(config)
     lock = state_database(config,"studio-session.sqlite3")
     with closing(sqlite3.connect(lock,timeout=0)) as lease:
-        lease.execute("BEGIN IMMEDIATE")
+        try:
+            lease.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as exc:
+            if getattr(exc,"sqlite_errorcode",None) != sqlite3.SQLITE_BUSY:
+                raise
+            raise SystemExit("工作台已在运行。请查看已打开的 Studio 窗口。更新后请先退出旧工作台。") from None
         app.recover()
+        if os.name == "nt" and os.environ.get("COGNITIVE_START_LOCAL") == "1":
+            from .studio_launch import prepare
+            try:
+                print(prepare(Path(__file__).resolve().parents[1]),flush=True)
+            except (OSError, ValueError) as exc:
+                print("无法自动启动 Ollama，仅打开工作台。",type(exc).__name__,flush=True)
         http,url = server(app)
         with http:
             print("仅限本人和可信副本。关闭窗口会中断服务。请勿分享会话链接。",root,flush=True)

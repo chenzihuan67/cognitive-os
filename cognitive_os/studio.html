@@ -29,7 +29,7 @@
       <progress id="vram" max="1" value="0" aria-label="可用显存比例"></progress>
       <span id="resident">等待本机状态</span>
     </button>
-    <div class="row spread"><small>本地工作台　02</small><button id="scan" data-icon="refresh">刷新设备</button></div>
+    <div class="row spread"><small id="version">Studio 02</small><button id="scan" data-icon="refresh">刷新设备</button></div>
   </div>
 </aside>
 <button id="shade" aria-label="关闭菜单" hidden></button>
@@ -80,6 +80,7 @@
           <textarea id="input" aria-label="创作内容" rows="6" maxlength="65536"></textarea>
           <div class="row spread micro"><span id="textHint"></span><span id="counter"></span></div>
         </div>
+        <div id="fileNotice" hidden></div>
         <div id="operation" hidden></div>
         <details id="grant">
           <summary><span>来源、许可与显存</span><span id="reuse"></span></summary>

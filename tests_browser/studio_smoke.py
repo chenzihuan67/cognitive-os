@@ -138,7 +138,9 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
         browser=pw.chromium.launch()
         page=browser.new_page()
         page.goto(url)
-        test(page,app)
+        # No dependency on the runner's own local services or TCP refusal latency.
+        with patch.object(tools,"diagnostics",return_value=dict(models=[],images=None,loaded={},ffmpeg=False)):
+            test(page,app)
         browser.close()
     finally:
         http.shutdown()
