@@ -81,8 +81,13 @@ class Vault:
         CREATE TABLE IF NOT EXISTS notes(kind TEXT,id TEXT,version INTEGER,body TEXT,PRIMARY KEY(kind,id,version));
         PRAGMA user_version=1;''')
         try:
-            if version in (0,1):vault_history.migrate(self.c)
-            else:vault_history.head(self.c)  # Missing history is not silently recreated.
+            if version in (0,1):
+                # Validate the visible v1 manifest/projection before recording its baseline.
+                for bid, in self.c.execute("SELECT id FROM requests WHERE state='published' AND id NOT IN (SELECT id FROM withdrawn)"):
+                    self.manifest(bid)
+                vault_history.migrate(self.c)
+            else:
+                vault_history.verify(self.c)  # Missing/corrupt history fails closed on open.
         except BaseException:
             self.c.close();raise
     def close(self): self.c.close()
@@ -230,6 +235,8 @@ def inspect(dst,anchor,allow_incomplete=False):
             expected_rows=sorted((e['occurrence'],b['batch'],b['scope'],e['path'],e.get('sha'),e.get('size'),e['kind']) for e in b['entries'])
             if expected_rows!=c.execute('SELECT * FROM occurrences WHERE batch=? ORDER BY id',(b['batch'],)).fetchall():raise ValueError('snapshot mismatch')
             if c.execute('SELECT scope,manifest FROM requests WHERE id=?',(b['batch'],)).fetchone()!=(b['scope'],hashlib.sha256(raw(b)).hexdigest()):raise ValueError('snapshot manifest mismatch')
+            expected_plan=raw([b['source'],[{k:v for k,v in e.items() if k!='occurrence'} for e in b['entries']]]).decode()
+            if c.execute('SELECT plan FROM requests WHERE id=?',(b['batch'],)).fetchone()!=(expected_plan,):raise ValueError('snapshot plan mismatch')
         if ids!={x for x, in c.execute("SELECT id FROM requests WHERE state='published' AND id NOT IN (SELECT id FROM withdrawn)")}:raise ValueError('snapshot membership mismatch')
         if schema==2:
             _,anchor=vault_history.verify(c)
@@ -240,9 +247,11 @@ def inspect(dst,anchor,allow_incomplete=False):
 
 def restore(src,dst,anchor,latest_withdrawn):
     # Independent trustworthy latest restrictions required; never activate snapshot.
-    if latest_withdrawn is None:raise ValueError('unknown latest restrictions')
+    if not isinstance(latest_withdrawn,(list,tuple,set,frozenset)):raise ValueError('unknown latest restrictions')
+    latest={key(i) for i in latest_withdrawn}
     m=inspect(src,anchor)
-    if set(latest_withdrawn)&{b['batch'] for b in m['batches']}:raise ValueError('stale backup restriction')
+    if not set(m['withdrawn'])<=latest:raise ValueError('incomplete latest restrictions')
+    if latest&{b['batch'] for b in m['batches']}:raise ValueError('stale backup restriction')
     src=Path(src).resolve();dst=Path(os.path.abspath(dst));plain(dst.parent)
     if src==dst or src in dst.parents or dst in src.parents:raise ValueError('restore overlap')
     dst.mkdir();put(dst/'INCOMPLETE',b'not verified')

@@ -89,6 +89,16 @@ class Integration(unittest.TestCase):
         self.ok('backup', self.root / 'backup')
         self.assertEqual(db.read_bytes(), before)
 
+    def test_history_and_predecessor(self):
+        self.ok('ingest', 'first', self.source)
+        (self.source/'資料.txt').write_bytes(b'changed synthetic')
+        self.ok('ingest', 'second', self.source, '--previous', 'first')
+        result=self.ok('history')
+        self.assertEqual(result['state'],'candidate-history')
+        self.assertEqual(result['batches'],2)
+        self.assertEqual(result['head'][0],3)
+        self.assertNotEqual(self.cli('ingest','second',self.source).returncode,0)
+
     def test_redirected_instance(self):
         p = self.root / 'alias.toml'
         try:

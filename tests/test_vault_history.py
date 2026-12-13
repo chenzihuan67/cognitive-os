@@ -138,3 +138,62 @@ class HistoryTests(unittest.TestCase):
         except OSError:self.skipTest('symlink unavailable')
         with self.assertRaises(ValueError):restore(dst,alias/'new',anchor,[])
         self.assertFalse((actual/'new').exists())
+
+    def test_corrupt_history_reopen(self):
+        self.first()
+        with self.v.c:self.v.c.execute("UPDATE history SET hash=? WHERE seq=2",('0'*64,))
+        self.v.close()
+        with self.assertRaisesRegex(ValueError,'broken management history'):
+            Vault(self.root/'vault')
+
+    def test_bad_v1_migration_does_not_advance(self):
+        self.first()
+        self.v.close()
+        with closing(sqlite3.connect(self.root/'vault/vault.db')) as c,c:
+            c.execute('DROP TABLE history')
+            c.execute('ALTER TABLE requests DROP COLUMN predecessor')
+            c.execute('PRAGMA user_version=1')
+            c.execute("UPDATE requests SET plan='[]'")
+        with self.assertRaisesRegex(ValueError,'manifest plan mismatch'):
+            Vault(self.root/'vault')
+        with closing(sqlite3.connect(self.root/'vault/vault.db')) as c:
+            self.assertEqual(c.execute('PRAGMA user_version').fetchone(),(1,))
+            self.assertIsNone(c.execute("SELECT name FROM sqlite_master WHERE name='history'").fetchone())
+
+    def test_snapshot_plan_mismatch(self):
+        self.first()
+        dst=self.root/'backup'
+        h=self.v.backup(dst)
+        m=inspect(dst,h)
+        with closing(sqlite3.connect(dst/'state.db')) as c,c:
+            c.execute("UPDATE requests SET plan='[]'")
+        m['files']['state.db']=hashfile(dst/'state.db')
+        (dst/'manifest.json').write_bytes(raw(m))
+        with self.assertRaisesRegex(ValueError,'snapshot plan mismatch'):
+            inspect(dst,hashfile(dst/'manifest.json'))
+
+    def test_legacy_package_readable(self):
+        self.first()
+        dst=self.root/'backup'
+        h=self.v.backup(dst)
+        m=inspect(dst,h)
+        with closing(sqlite3.connect(dst/'state.db')) as c,c:
+            c.execute('DROP TABLE history')
+            c.execute('ALTER TABLE requests DROP COLUMN predecessor')
+            c.execute('PRAGMA user_version=1')
+        del m['history']
+        m['files']['state.db']=hashfile(dst/'state.db')
+        (dst/'manifest.json').write_bytes(raw(m))
+        h=hashfile(dst/'manifest.json')
+        self.assertEqual(inspect(dst,h),m)
+        self.assertEqual(restore(dst,self.root/'restored',h,[]),m)
+
+    def test_latest_restriction_missing_or_invalid(self):
+        self.first()
+        self.v.withdraw('unrelated')
+        dst=self.root/'backup'
+        h=self.v.backup(dst)
+        for latest in ([], 'unrelated', [None]):
+            with self.assertRaises(ValueError):
+                restore(dst,self.root/'restored',h,latest)
+            self.assertFalse((self.root/'restored').exists())
