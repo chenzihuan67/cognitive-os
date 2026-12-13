@@ -1,0 +1,34 @@
+name: Storage candidate regression
+on:
+  push:
+    branches:
+      - work/storage-ab-candidate
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Complete product and candidate suite
+        run: python -m unittest discover -s tests -v
+      - name: Common CLI smoke test with disposable instance
+        shell: bash
+        run: |
+          set -eu
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -p "$tmp/instance" "$tmp/source"
+          printf 'schema_version = 1\n' > "$tmp/instance/instance.toml"
+          printf 'synthetic\n' > "$tmp/source/sample.txt"
+          python -m cognitive_os.cli check "$tmp/instance/instance.toml"
+          python -m cognitive_os.cli vault "$tmp/instance/instance.toml" --research-copy ingest example "$tmp/source"
+          python -m cognitive_os.cli vault "$tmp/instance/instance.toml" --research-copy verify example
+          python -m cognitive_os.cli vault "$tmp/instance/instance.toml" --research-copy backup "$tmp/backup"
