@@ -21,6 +21,7 @@ EXT = {'.safetensors', '.gguf', '.onnx', '.bin', '.ckpt', '.pt', '.pth', '.ggml'
        '.tflite', '.engine', '.pkl', '.h5', '.model', '.pb', '.mlmodel', '.sft',
        '.xml', '.json', '.txt', '.vocab', '.data', '.onnx_data', '.msgpack', '.npz'}
 CHUNK = 4 << 20
+ZERO_BLOCK = bytes(CHUNK)
 LIMIT = 10000
 
 
@@ -119,7 +120,9 @@ class Assets:
         self.verified = {}
         self.pending = []
         with self.db() as db:
+            require(db.execute("PRAGMA user_version").fetchone()[0] in (0,1), '不支持此资产库版本')
             db.executescript("""
+            BEGIN IMMEDIATE;
             CREATE TABLE IF NOT EXISTS assets(
                 id TEXT PRIMARY KEY, name TEXT, sha TEXT, size INTEGER, format TEXT,
                 note TEXT, source TEXT, license TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -130,6 +133,16 @@ class Assets:
                 token TEXT PRIMARY KEY, action TEXT, state TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP,
                 done INTEGER DEFAULT 0, failed INTEGER DEFAULT 0);
             CREATE TABLE IF NOT EXISTS cleanup(sha TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS tombstones(
+                id TEXT PRIMARY KEY, operation TEXT, removed TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS verification(
+                sha TEXT PRIMARY KEY, valid INTEGER, checked TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS dependencies(
+                parent TEXT, required TEXT, PRIMARY KEY(parent,required));
+            CREATE INDEX IF NOT EXISTS required_name ON dependencies(required);
+            CREATE INDEX IF NOT EXISTS logical_name ON assets(name,source);
+            PRAGMA user_version=1;
+            COMMIT;
             """)
             if db.execute("UPDATE operations SET state='interrupted' WHERE state='busy'").rowcount:
                 self.job = dict(state='interrupted')
@@ -156,7 +169,11 @@ class Assets:
         (self.root/'copy.part').unlink(missing_ok=True)
         for sha, in db.execute('SELECT sha FROM cleanup').fetchall():
             if not db.execute('SELECT 1 FROM assets WHERE sha=?',(sha,)).fetchone():
-                self.blob(sha).unlink(missing_ok=True)
+                path = self.blob(sha)
+                path.unlink(missing_ok=True)
+                require(not os.path.lexists(path), '清理未完成')
+                db.execute('DELETE FROM verification WHERE sha=?',(sha,))
+                self.verified.pop(sha,None)
                 syncdir(self.root)
             db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
 
@@ -171,19 +188,37 @@ class Assets:
         require(type(trash) is bool and type(offset) is int and offset>=0 and
                 isinstance(query,str) and len(query)<=200, '筛选参数错误')
         with self.db() as db:
-            where = ' FROM assets a WHERE trash=? AND instr(lower(name||format||sha),lower(?))'
-            args = (trash,query)
+            where = ' FROM assets a WHERE trash=?'
+            args = (trash,)
+            if query:
+                where += ' AND instr(lower(name||format||sha),lower(?))'
+                args += (query,)
             db.execute('BEGIN')
             total = db.execute('SELECT count(*)'+where,args).fetchone()[0]
             rows = db.execute('SELECT a.*, (SELECT count(*) FROM assets b WHERE b.sha=a.sha) refs'
                               +where+' ORDER BY created DESC,rowid DESC LIMIT 40 OFFSET ?', (*args,offset))
             items = [dict(r) for r in rows]
+            for r in items:
+                r['versions'] = db.execute('SELECT count(DISTINCT sha) FROM assets WHERE name=? AND source=?',
+                                           (r['name'],r['source'])).fetchone()[0]
+                checked = db.execute('SELECT * FROM verification WHERE sha=?',(r['sha'],)).fetchone()
+                r['verification'] = dict(checked) if checked else None
+                r['missing'] = db.execute("""SELECT count(*) FROM dependencies d WHERE parent=? AND NOT EXISTS
+                    (SELECT 1 FROM assets WHERE name=d.required AND source=? AND trash=0)""",
+                    (r['id'],r['source'])).fetchone()[0]
             cleanup = db.execute('SELECT count(*) FROM cleanup').fetchone()[0]
             history = [dict(r) for r in db.execute(
                 'SELECT action,state,started,done,failed FROM operations ORDER BY rowid DESC LIMIT 10')]
             size = db.execute('SELECT coalesce(sum(size),0) FROM (SELECT size FROM assets GROUP BY sha)').fetchone()[0]
         with self.lock:
             return dict(items=items,total=total,size=size,cleanup=cleanup,job=dict(self.job),history=history)
+
+    def preview(self,token,offset=0):
+        with self.lock:
+            require(self.job.get('state')=='ready' and token==self.job['token'], '选择已变化')
+            require(type(offset) is int and 0<=offset<len(self.pending), '页码错误')
+            return dict(count=len(self.pending), files=[
+                dict(name=name,size=identity[2]) for _,name,identity in self.pending[offset:offset+40]])
 
     def status(self):
         with self.lock:
@@ -335,9 +370,14 @@ class Assets:
                 self.check()
                 h.update(data)
                 if target:
-                    target.write(data)
+                    if os.name == 'posix' and len(data) == CHUNK and data == ZERO_BLOCK:
+                        target.seek(len(data), os.SEEK_CUR)
+                    else:
+                        target.write(data)
                 if count:
                     self.job["bytes"] += len(data)
+            if target:
+                target.truncate()
             require(stamp(os.fstat(f.fileno()))==stamp(opened) and identity==stamp(plain(path).stat()), '读取期间文件变化')
         return h.hexdigest()
 
@@ -350,6 +390,20 @@ class Assets:
                 out.flush()
                 os.fsync(out.fileno())
             fmt,note = inspect_model(temp,name,sha)
+            shards = []
+            if name.lower().endswith('.index.json') and identity[2] <= 4 << 20:
+                try:
+                    weights = json.loads(temp.read_bytes(),object_pairs_hook=unique)['weight_map']
+                    require(isinstance(weights,dict) and weights, '索引异常')
+                    for child in set(weights.values()):
+                        require(isinstance(child,str) and child not in ('','.','..') and
+                                not any(c in child for c in ('/',chr(92),':',chr(0))) and
+                                len(child.encode())<=512, '不支持子路径')
+                        shards.append((Path(name).parent/child).as_posix())
+                    fmt,note = 'HF Index', f'分片索引 · {len(shards)} 个依赖，仅核对同来源文件名'
+                except (ValueError,TypeError,KeyError,RecursionError):
+                    shards = []
+                    note = '未识别分片清单，仅登记'
             dest = self.blob(sha)
             self.check()
             with self.db() as db:
@@ -367,9 +421,12 @@ class Assets:
                     temp.replace(dest)
                     syncdir(self.root)
                 self.verified[sha] = stamp(dest.stat())
+                ident = uuid4().hex
                 row = db.execute('INSERT OR IGNORE INTO assets(id,name,sha,size,format,note,source,license) '
                                  'VALUES(?,?,?,?,?,?,?,?)',
-                                 (uuid4().hex,name,sha,identity[2],fmt,note,source,license))
+                                 (ident,name,sha,identity[2],fmt,note,source,license))
+                if row.rowcount:
+                    db.executemany('INSERT INTO dependencies VALUES(?,?)',[(ident,x) for x in shards])
                 db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
             committed = True
             self.job['added' if row.rowcount else 'duplicates'] += 1
@@ -396,10 +453,16 @@ class Assets:
             for task in studio.execute("SELECT spec FROM tasks WHERE state IN ('queued','running','unknown')"):
                 spec = json.loads(task['spec'])
                 require(spec.get('pin')!=row['sha'] and
-                            not (spec.get('kind')=='comfy' and row['sha'] in FILES.values()),
-                            '存在排队、运行或待核实的相关任务')
+                        not (spec.get('kind')=='comfy' and row['sha'] in FILES.values()),
+                        '存在排队、运行或待核实的相关任务')
+        if action in ('purge','trash'):
+            require(not db.execute("""SELECT 1 FROM dependencies d JOIN assets p ON d.parent=p.id
+                WHERE d.required=? AND p.source=? AND p.trash=0 AND p.id<>? LIMIT 1""",
+                (row['name'],row['source'],ident)).fetchone(), '在库分片索引仍引用此文件，请先移除索引')
         if action=='purge':
             require(row['trash'], '请先移入回收站')
+            db.execute('INSERT INTO tombstones(id,operation) VALUES(?,?)',(ident,self.job['token']))
+            db.execute('DELETE FROM dependencies WHERE parent=?',(ident,))
             db.execute('DELETE FROM assets WHERE id=?',(ident,))
             db.execute('INSERT INTO cleanup VALUES(?)',(row['sha'],))
             db.commit()
@@ -410,6 +473,9 @@ class Assets:
         else:
             require(plain(path).is_file(), '副本缺失')
             self.job.update(total=row['size'],bytes=0,current=row['name'])
-            require(self.transfer(path,stamp(path.stat()))==row['sha'], '副本损坏，未恢复')
+            valid = self.transfer(path,stamp(path.stat()))==row['sha']
+            db.execute('INSERT OR REPLACE INTO verification(sha,valid) VALUES(?,?)',(row['sha'],valid))
+            db.commit()
+            require(valid, '副本损坏，未恢复')
             if action=='restore':
                 db.execute('UPDATE assets SET trash=0 WHERE id=?',(ident,))

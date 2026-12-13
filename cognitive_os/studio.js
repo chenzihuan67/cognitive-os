@@ -588,6 +588,14 @@ const assetBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":
   n<1073741824?(n/1048576).toFixed(1)+" MiB":(n/1073741824).toFixed(2)+" GiB";
 const assetLabels={cleanup:"重试清理",files:"选择文件",folder:"扫描目录",import:"批量导入",trash:"移入回收站",
   restore:"校验并恢复",verify:"校验副本",purge:"永久删除"};
+async function assetPreview(token,offset=0){
+  const page=await api("assetPreview",{token,offset});
+  const list=el("div","","assetRow");
+  if(offset)list.append(button("上一页",()=>assetPreview(token,offset-40)));
+  if(offset+40<page.count)list.append(button("下一页",()=>assetPreview(token,offset+40)));
+  modal("待导入清单 · "+(offset+1)+"–"+(offset+page.files.length)+" / "+page.count,
+    ...page.files.map(f=>el("p",f.name+" · "+assetBytes(f.size))),list);
+}
 function assetProgress(j){
   const box=$("assetJob"), busy=j.state==="busy", ready=j.state==="ready";
   assetToken=j.token;
@@ -602,6 +610,7 @@ function assetProgress(j){
   if(j.count)box.append(el("p",j.count+" 个文件 · "+assetBytes(j.total)));
   if(ready&&j.space<j.total)box.append(el("p","可用空间 "+assetBytes(j.space)+"，可能无法复制全部文件。"));
   if(ready)box.append(el("p",j.preview.join("、")+(j.count>10?" 等，仅显示前 10 项":"")));
+  if(ready&&j.count>10)box.append(button("查看完整清单",()=>assetPreview(j.token)));
   if(j.action==="import")box.append(el("p","已处理 "+j.done+" · 新增 "+j.added+" · 已登记 "+j.duplicates));
   if(busy&&j.current)box.append(el("p",j.current));
   if(busy&&j.total){
@@ -678,7 +687,11 @@ async function assetList(poll=false){
         $("grant").open=true;$("pin").focus();
       }));
     }
-    card.append(head,el("p",r.note),details,actions);rows.append(card);
+    card.append(head,el("p",r.note));
+    if(r.missing)card.append(el("p","缺少 "+r.missing+" 个分片","error"));
+    if(r.versions>1)card.append(el("small","同名同来源共 "+r.versions+" 个版本（含回收站） · "+r.sha.slice(0,12)));
+    if(r.verification)card.append(el("p",(r.verification.valid?"上次校验一致":"上次校验失败")+" · "+r.verification.checked+" UTC"));
+    card.append(details,actions);rows.append(card);
   }
   const pages=$("assetPages");pages.replaceChildren();
   if(assetOffset)pages.append(button("上一页",()=>{assetOffset-=40;return assetList()}));
@@ -696,8 +709,8 @@ async function assetStart(args){
   }
   await assetList();
 }
-bind($("assetFiles"),()=>assetStart({action:"files"}));
-bind($("assetFolder"),()=>assetStart({action:"folder"}));
+$("assetFiles").onclick=()=>assetStart({action:"files"}).catch(problem);
+$("assetFolder").onclick=()=>assetStart({action:"folder"}).catch(problem);
 bind($("assetCommit"),()=>assetStart({action:"import",token:assetToken,source:$("assetSource").value,license:$("assetLicense").value}));
 bind($("assetStop"),async()=>{await api("assetCancel",{token:assetToken});await assetList()});
 bind($("assetTrash"),()=>{assetBin=!assetBin;assetOffset=0;return assetList()});

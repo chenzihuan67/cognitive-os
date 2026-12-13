@@ -37,10 +37,10 @@ BUILD = build_label()
 
 
 def dispatch(app, action, args):
-    if action in ("assetPage","assetStart","assetCancel","assetStatus"):
+    if action in ("assetPage","assetStart","assetCancel","assetStatus","assetPreview"):
         manager = app.assets
         return {"assetPage":manager.page, "assetStart":manager.start,
-                "assetCancel":manager.cancel, "assetStatus":manager.status}[action](**args)
+                "assetPreview":manager.preview,"assetCancel":manager.cancel, "assetStatus":manager.status}[action](**args)
     if action == "snapshot":
         return {**app.snapshot(),"build":BUILD}
     if action == "diagnostics":

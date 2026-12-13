@@ -184,3 +184,55 @@ class ModelAssets(unittest.TestCase):
         self.runjob('trash',ident=x['id'])
         self.runjob('import','failed',token=self.select(self.file))
         self.assertEqual(self.a.page(True)['total'],1)
+
+    def test_hf_dependency_and_verification(self):
+        index = self.root/'model.safetensors.index.json'
+        index.write_text(json.dumps({'weight_map':{'a':self.file.name}}))
+        parent = self.add(index)
+        self.assertEqual(parent['missing'],1)
+        x = self.add()
+        self.assertEqual(self.a.page(query='index.json')['items'][0]['missing'],0)
+        self.runjob('trash','failed',ident=x['id'])
+        self.runjob('verify',ident=x['id'])
+        self.assertEqual(self.a.page(query='.gguf')['items'][0]['verification']['valid'],1)
+        self.runjob('trash',ident=parent['id'])
+        self.runjob('trash',ident=x['id'])
+        self.runjob('purge',ident=x['id'],confirm=x['id'])
+        with self.a.db() as db:
+            self.assertEqual(db.execute("SELECT id FROM tombstones").fetchone()[0],x['id'])
+            self.assertFalse(db.execute("SELECT * FROM verification").fetchone())
+
+    def test_zero_and_trailing_hole(self):
+        self.file.write_bytes(bytes(ma.CHUNK*2))
+        x = self.add()
+        self.assertEqual(self.a.blob(x['sha']).stat().st_size,ma.CHUNK*2)
+        self.runjob('verify',ident=x['id'])
+
+    def test_version_reopen(self):
+        x = self.add()
+        self.file.write_bytes(b'second')
+        self.add()
+        fresh = ma.Assets(self.app.path.parent)
+        self.assertEqual(fresh.page()['items'][0]['versions'],2)
+        self.assertTrue(fresh.blob(x['sha']).exists())
+        with self.a.db() as db:
+            db.execute("PRAGMA user_version=999")
+        with self.assertRaises(ValueError):
+            ma.Assets(self.app.path.parent)
+
+    def test_review_pagination(self):
+        token = self.select(*([self.file]*41))
+        self.assertEqual(len(self.a.preview(token)['files']),40)
+        self.assertEqual(self.a.preview(token,40)['files'],[dict(name=self.file.name,size=35)])
+        self.a.cancel(token)
+        with self.assertRaises(ValueError):
+            self.a.preview(token)
+
+    def test_symlink_exclusion(self):
+        link = self.root/'pointer.gguf'
+        try:
+            link.symlink_to(self.file)
+        except OSError:
+            self.skipTest('OS does not grant symbolic link creation')
+        with patch.object(ma,'pick',return_value=[link]):
+            self.assertEqual(self.runjob('files','empty')['failed'],1)
