@@ -194,10 +194,13 @@ class Vault:
                         p=dst/rel;p.parent.mkdir(parents=True,exist_ok=True);copy(self.root/rel,p,e['sha']);files[rel]=e['sha']
         # Snapshot is historical evidence, never activated. Includes private metadata.
         with closing(sqlite3.connect(dst/'state.db')) as out:self.c.backup(out)
+        with (dst/'state.db').open('rb') as saved:os.fsync(saved.fileno())
         files['state.db']=hashfile(dst/'state.db')
         m=dict(version=1,mode='isolated-review-only',history=list(anchor),batches=batches,files=files,withdrawn=[x for x, in self.c.execute('SELECT id FROM withdrawn ORDER BY id')])
         body=raw(m);put(dst/'manifest.json',body);h=hashlib.sha256(body).hexdigest()
-        inspect(dst,h,allow_incomplete=True);(dst/'INCOMPLETE').unlink();syncdir(dst);syncdir(dst.parent)
+        inspect(dst,h,allow_incomplete=True)
+        for directory,_,_ in os.walk(dst,topdown=False):syncdir(Path(directory))
+        (dst/'INCOMPLETE').unlink();syncdir(dst);syncdir(dst.parent)
         return h
 
 
@@ -257,5 +260,7 @@ def restore(src,dst,anchor,latest_withdrawn):
     dst.mkdir();put(dst/'INCOMPLETE',b'not verified')
     for rel,d in m['files'].items():
         p=dst/rel;p.parent.mkdir(parents=True,exist_ok=True);copy(src/rel,p,d)
-    put(dst/'manifest.json',raw(m));inspect(dst,anchor,allow_incomplete=True);(dst/'INCOMPLETE').unlink();syncdir(dst)
+    put(dst/'manifest.json',raw(m));inspect(dst,anchor,allow_incomplete=True)
+    for directory,_,_ in os.walk(dst,topdown=False):syncdir(Path(directory))
+    (dst/'INCOMPLETE').unlink();syncdir(dst);syncdir(dst.parent)
     return inspect(dst,anchor)
