@@ -1,6 +1,8 @@
 import hashlib
 import json
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -112,3 +114,41 @@ class IncrementalTests(unittest.TestCase):
         m['snapshot_sha256']=hashlib.sha256(raw(m['snapshot'])).hexdigest()
         p.write_bytes(raw(m))
         with self.assertRaises(ValueError):load_chain([(self.base,hashfile(p))])
+
+    def test_scope_separation(self):
+        self.v.ingest('project','project',self.source)
+        s=self.root/'both';h=self.v.backup(s)
+        d=self.root/'delta';r=pack(s,h,d,self.chain)
+        self.assertEqual(r['new_blobs'],3)
+        self.assertEqual(len(list((d/'blobs').glob('object-project-*'))),2)
+        out=materialize([*self.chain,(d,r['layer_sha256'])],self.root/'out',self.v.history()['head'],[])
+        self.assertEqual({b['scope'] for b in out['batches']},{'private','project'})
+
+    def test_failed_final_validation_keeps_marker(self):
+        self.v.note('method','m',1)
+        s=self.root/'snap2';h=self.v.backup(s)
+        d=self.root/'broken'
+        original=load_chain
+        def fail(parents,**kw):
+            if kw.get('_pending_final'):raise ValueError('injected final validation failure')
+            return original(parents,**kw)
+        with patch('cognitive_os.vault_incremental.load_chain',side_effect=fail):
+            with self.assertRaises(ValueError):pack(s,h,d,self.chain)
+        self.assertTrue((d/'INCOMPLETE').is_file())
+        with self.assertRaises(ValueError):load_chain([*self.chain,(d,hashfile(d/'index.json'))])
+
+    def test_cli_materialize(self):
+        chain=self.root/'chain.json'
+        chain.write_bytes(raw([{'path':str(p),'sha256':h} for p,h in self.chain]))
+        latest=self.root/'latest.json'
+        latest.write_bytes(raw({'head':self.v.history()['head'],'withdrawn':[]}))
+        out=self.root/'out'
+        base=[sys.executable,'-m','cognitive_os.vault_incremental']
+        args=['materialize',str(chain),str(out),str(latest)]
+        p=subprocess.run(base+args,capture_output=True,text=True,timeout=10)
+        self.assertNotEqual(p.returncode,0)
+        self.assertFalse(out.exists())
+        p=subprocess.run(base+['--research-copy']+args,capture_output=True,text=True,timeout=10)
+        self.assertEqual(p.returncode,0,p.stderr)
+        self.assertEqual(json.loads(p.stdout)['mode'],'isolated-review-only')
+        self.assertEqual(inspect(out,self.anchor),inspect(self.snap,self.anchor))

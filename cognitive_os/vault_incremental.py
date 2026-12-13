@@ -4,6 +4,7 @@ Caller supplies ordered parent paths and independently recorded manifest hashes.
 The caller must use one trusted archive lineage and serialized, offline packages.
 No hardlinks, automatic pruning, activation, or external action replay.
 """
+import argparse
 from contextlib import closing
 from pathlib import Path
 import hashlib
@@ -41,6 +42,11 @@ def sync_tree(root):
         syncdir(Path(directory))
 
 
+def blob_id(rel,d):
+    # Preserve physical scope separation even in a backup chain.
+    return 'state-'+d if rel=='state.db' else 'object-'+rel.split('/')[1]+'-'+d
+
+
 def manifest_refs(m):
     if not isinstance(m,dict) or m.get('version')!=1 or m.get('mode')!='isolated-review-only':
         raise ValueError('unsupported snapshot')
@@ -54,7 +60,7 @@ def manifest_refs(m):
         digest(d)
         if rel!='state.db' and (not OBJECT.fullmatch(rel) or rel.rsplit('/',1)[1]!=d):
             raise ValueError('invalid payload reference')
-    return set(m['files'].values())
+    return {blob_id(rel,d):d for rel,d in m['files'].items()}
 
 
 def verified_state(m,p,previous=None):
@@ -75,16 +81,20 @@ def verified_state(m,p,previous=None):
                 raise ValueError('snapshot history is not a continuation')
 
 
-def load_chain(parents):
+def load_chain(parents,*,_pending_final=False):
     """Validate every layer, and return verified payload locations and last index."""
     known={}
     previous=None
     seen=set()
-    for directory,anchor in parents:
+    parents=list(parents)
+    for position,(directory,anchor) in enumerate(parents):
         p=plain(Path(os.path.abspath(directory)))
         digest(anchor)
-        if anchor in seen or (p/'INCOMPLETE').exists():
+        pending=(p/'INCOMPLETE').exists() or (p/'INCOMPLETE').is_symlink()
+        permitted=_pending_final and position==len(parents)-1
+        if anchor in seen or pending!=permitted:
             raise ValueError('invalid or incomplete layer')
+        if pending:plain(p/'INCOMPLETE')
         seen.add(anchor)
         content=plain(p/'index.json').read_bytes()
         if hashlib.sha256(content).hexdigest()!=anchor:
@@ -98,20 +108,20 @@ def load_chain(parents):
         refs=manifest_refs(m)
         if hashlib.sha256(raw(m)).hexdigest()!=index.get('snapshot_sha256'):
             raise ValueError('snapshot anchor mismatch')
-        added=sorted(refs-set(known))
+        added=sorted(set(refs)-set(known))
         if index.get('added')!=added:
             raise ValueError('layer membership mismatch')
         folder=plain(p/'blobs')
-        if not folder.is_dir() or {x.name for x in p.iterdir()}!={'index.json','blobs'}:
+        if not folder.is_dir() or {x.name for x in p.iterdir()}!=({'index.json','blobs','INCOMPLETE'} if pending else {'index.json','blobs'}):
             raise ValueError('unexpected layer files')
         if {x.name for x in folder.iterdir()}!=set(added):
             raise ValueError('unexpected layer blobs')
         for d in added:
             f=plain(folder/d)
-            if not f.is_file() or hashfile(f)!=d:
+            if not f.is_file() or hashfile(f)!=refs[d]:
                 raise ValueError('damaged layer blob')
             known[d]=f
-        verified_state(m,known[m['files']['state.db']],previous['snapshot']['history'] if previous else None)
+        verified_state(m,known[blob_id('state.db',m['files']['state.db'])],previous['snapshot']['history'] if previous else None)
         previous=dict(index,anchor=anchor)
     return known,previous
 
@@ -126,28 +136,26 @@ def pack(snapshot,anchor,destination,parents=()):
     refs=manifest_refs(m)
     known,last=load_chain(parents)
     verified_state(m,snapshot/'state.db',last['snapshot']['history'] if last else None)
-    added=sorted(refs-set(known))
+    added=sorted(set(refs)-set(known))
     index=dict(version=1,mode='vault-delta-review-only',parent=last['anchor'] if last else None,
                snapshot_sha256=anchor,snapshot=m,added=added)
-    sources={d:snapshot/rel for rel,d in m['files'].items()}
+    sources={blob_id(rel,d):snapshot/rel for rel,d in m['files'].items()}
     dst.mkdir()
     put(dst/'INCOMPLETE',b'not verified')
     (dst/'blobs').mkdir()
     for d in added:
-        copy(sources[d],dst/'blobs'/d,d)
+        copy(sources[d],dst/'blobs'/d,refs[d])
     # Recheck source after packing; no changes to source or older layers.
     inspect(snapshot,anchor)
     body=raw(index)
     put(dst/'index.json',body)
     layer=hashlib.sha256(body).hexdigest()
     sync_tree(dst)
-    # Validate while still marked incomplete by checking copied bytes and metadata.
-    for d in added:
-        if hashfile(dst/'blobs'/d)!=d:raise ValueError('layer copy mismatch')
+    # A failed full-chain validation must leave the incomplete marker intact.
+    load_chain([*parents,(dst,layer)],_pending_final=True)
     (dst/'INCOMPLETE').unlink()
     syncdir(dst)
     syncdir(dst.parent)
-    load_chain([*parents,(dst,layer)])
     return {'layer_sha256':layer,'snapshot_sha256':anchor,'new_blobs':len(added),
             'new_blob_bytes':sum((dst/'blobs'/d).stat().st_size for d in added),
             'mode':'vault-delta-review-only'}
@@ -172,7 +180,7 @@ def materialize(parents,destination,latest_head,latest_withdrawn):
     for rel,d in m['files'].items():
         p=dst/rel
         p.parent.mkdir(parents=True,exist_ok=True)
-        copy(known[d],p,d)
+        copy(known[blob_id(rel,d)],p,d)
     put(dst/'manifest.json',raw(m))
     anchor=last['snapshot_sha256']
     inspect(dst,anchor,allow_incomplete=True)
@@ -181,3 +189,49 @@ def materialize(parents,destination,latest_head,latest_withdrawn):
     syncdir(dst)
     syncdir(dst.parent)
     return inspect(dst,anchor)
+
+
+def read_chain(path):
+    if path is None:return []
+    data=json.loads(plain(Path(os.path.abspath(path))).read_bytes())
+    if not isinstance(data,list):raise ValueError('chain must be a list')
+    result=[]
+    for item in data:
+        if not isinstance(item,dict) or set(item)!= {'path','sha256'} or not isinstance(item['path'],str):
+            raise ValueError('bad chain entry')
+        p=Path(item['path'])
+        if not p.is_absolute():raise ValueError('absolute layer path required')
+        result.append((p,digest(item['sha256'])))
+    return result
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(prog='vault-incremental')
+    parser.add_argument('--research-copy',action='store_true',required=True)
+    commands=parser.add_subparsers(dest='action',required=True)
+    p=commands.add_parser('pack')
+    p.add_argument('snapshot',type=Path)
+    p.add_argument('anchor')
+    p.add_argument('destination',type=Path)
+    p.add_argument('--chain',type=Path)
+    p=commands.add_parser('materialize')
+    p.add_argument('chain',type=Path)
+    p.add_argument('destination',type=Path)
+    p.add_argument('latest',type=Path,help='Independently trusted JSON with head and withdrawn fields')
+    args=parser.parse_args(argv)
+    try:
+        if args.action=='pack':
+            result=pack(args.snapshot,args.anchor,args.destination,read_chain(args.chain))
+        else:
+            latest=json.loads(plain(args.latest.absolute()).read_bytes())
+            if not isinstance(latest,dict) or set(latest)!= {'head','withdrawn'}:raise ValueError('invalid latest record')
+            result=materialize(read_chain(args.chain),args.destination,latest['head'],latest['withdrawn'])
+            result={'mode':result['mode'],'history':result['history'],'batches':len(result['batches']),'files':len(result['files'])}
+        print(json.dumps(result,ensure_ascii=True))
+    except (OSError,ValueError,KeyError,TypeError,sqlite3.Error) as exc:
+        parser.exit(1,f'{exc}\n')
+    return 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())
