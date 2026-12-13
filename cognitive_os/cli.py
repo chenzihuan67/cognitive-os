@@ -14,6 +14,7 @@ from .registry import plan_project
 from .inventory import discover
 from .queue import JobQueue
 from .dashboard import serve
+from . import vault_cli
 
 
 def main(argv=None):
@@ -58,8 +59,12 @@ def main(argv=None):
     dashboard.add_argument("--disk", type=Path, action="append", default=[])
     dashboard.add_argument("--port", type=int, default=8765)
     dashboard.add_argument("--open", action="store_true")
+    vault_cli.configure(commands.add_parser("vault", help="copy-only storage candidate"))
     args = parser.parse_args(argv)
     try:
+        if args.action == "vault":
+            print(json.dumps(vault_cli.run(args), ensure_ascii=True, indent=2))
+            return 0
         if args.action == "hub-review":
             print(json.dumps(draft_review(args.instance, args.source_id), ensure_ascii=True, indent=2))
             return 0
