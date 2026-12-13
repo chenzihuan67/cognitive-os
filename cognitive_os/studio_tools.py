@@ -1,0 +1,216 @@
+"""Fixed, trusted local adapters. No arbitrary commands, URLs or output paths."""
+import base64
+import csv
+from hashlib import sha256
+from http.client import HTTPConnection
+import io
+import json
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import zlib
+
+from . import inventory, ollama_adapter, sd_adapter
+
+LIMIT = 16 << 20
+SUFFIX = dict(report="json", video="mp4", text="txt", image="png",
+              load="json", unload="json")
+GPU = {"text", "image", "load", "unload"}
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def api(path, data=None):
+    engine = sd_adapter if path.startswith('/sdapi/') else ollama_adapter
+    conn = HTTPConnection("127.0.0.1", engine.PORT, timeout=300 if data else 8)
+    try:
+        body = json.dumps(data).encode() if data is not None else None
+        conn.request("POST" if body else "GET", path, body, {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        length = response.getheader("Content-Length")
+        require(response.status == 200 and (length is None or
+                (length.isdecimal() and int(length) <= LIMIT)), "服务拒绝请求或响应过大")
+        raw = response.read(LIMIT + 1)
+        require(len(raw) <= LIMIT and (length is None or len(raw) == int(length)), "响应截断或超限")
+        value = json.loads(raw)
+        require(not isinstance(value, dict) or not value.get("error"), "服务报告错误")
+        return value
+    finally:
+        conn.close()
+
+
+def resident():
+    rows = api("/api/ps")["models"]
+    require(isinstance(rows, list), "驻留状态未知")
+    result = {}
+    for row in rows:
+        name, size = row["name"], row["size_vram"]
+        require(isinstance(name, str) and name and name not in result and
+                type(size) is int and size >= 0 and row["digest"], "驻留状态未知")
+        result[name] = dict(bytes=size, digest=row["digest"])
+    return result
+
+
+def catalog(image=False):
+    if image:
+        current = api("/sdapi/v1/options")["sd_model_checkpoint"]
+        return [dict(name=m["title"], digest=m["sha256"]) for m in api("/sdapi/v1/sd-models")
+                if m["title"] == current and re.fullmatch("[a-fA-F0-9]{64}", m.get("sha256") or "")
+                and m.get("filename", "").lower().endswith(".safetensors")]
+    return [m for m in ollama_adapter.status()["installed"]
+            if re.fullmatch("(sha256:)?[a-fA-F0-9]{64}", m.get("digest") or "")
+            and "cloud" not in m["name"].lower()]
+
+
+def describe(kind, name):
+    matches = [m for m in catalog(kind == "image") if m["name"] == name]
+    require(len(matches) == 1, "模型缺失、未激活或摘要不明")
+    model = matches[0]
+    if kind != "image":
+        meta = api("/api/show", {"model": name})
+        require(not meta.get("remote_host") and not meta.get("remote_model") and
+                "completion" in meta.get("capabilities", []), "不支持远程模型或能力未知")
+        model = dict(model, license=meta.get("license"), version=api("/api/version")["version"])
+    return model
+
+
+def diagnostics():
+    result = {"gpu": inventory.probe_nvidia(), "ffmpeg": bool(shutil.which("ffmpeg"))}
+    for label, func in (("models", catalog), ("images", lambda: catalog(True)), ("loaded", resident)):
+        try:
+            result[label] = func()
+        except Exception:
+            result[label] = None
+    return result
+
+
+def report(raw):
+    rows = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+    require(next(rows, None) == ["id", "amount"], "需要 id,amount 两列")
+    totals = {}
+    for key, amount in rows:
+        require(key.strip() and (not amount or re.fullmatch("-?[0-9]{1,18}", amount)), "ID 或整数金额无效")
+        item = totals.setdefault(key, dict(known_sum=None, missing=0, rows=0))
+        item["rows"] += 1
+        if amount:
+            item["known_sum"] = (item["known_sum"] or 0) + int(amount)
+        else:
+            item["missing"] += 1
+    require(totals, "没有数据")
+    return json.dumps(totals, ensure_ascii=False, indent=2, sort_keys=True).encode()
+
+
+def png_size(raw):
+    require(raw.startswith(b"\x89PNG\r\n\x1a\n"), "仅支持 PNG")
+    pos, body, size = 8, [], None
+    while pos < len(raw):
+        n, name = struct.unpack(">I4s", raw[pos:pos+8])
+        chunk = raw[pos+8:pos+8+n]
+        pos += n + 12
+        require(pos <= len(raw) and zlib.crc32(name+chunk) ==
+                int.from_bytes(raw[pos-4:pos], "big"), "PNG 校验失败")
+        if size is None:
+            require(name == b"IHDR" and n == 13, "PNG 头错误")
+            w, h, depth, color, comp, filt, inter = struct.unpack(">IIBBBBB", chunk)
+            require(0 < w <= 4096 and 0 < h <= 4096 and depth == 8 and color in (2,6)
+                    and not (comp or filt or inter), "需要非交错 8 位 RGB/RGBA PNG，最大 4096")
+            size = (w,h)
+        elif name == b"IDAT":
+            body.append(chunk)
+        elif name == b"IEND":
+            require(n == 0 and pos == len(raw), "PNG 尾部错误")
+            stride = w * (3 if color == 2 else 4) + 1
+            decoder = zlib.decompressobj()
+            pixels = decoder.decompress(b"".join(body), stride*h+1)
+            require(decoder.eof and not decoder.unused_data and len(pixels) == stride*h
+                    and max(pixels[::stride]) <= 4, "PNG 像素无效")
+            return size
+        else:
+            require(name[:1].islower() and name != b"acTL", "不支持该 PNG 块")
+    raise ValueError("PNG 不完整")
+
+
+def ffmpeg():
+    path = shutil.which("ffmpeg")
+    require(path, "请安装 FFmpeg 并加入 PATH")
+    return str(Path(path).resolve())
+
+
+def clip(raw, tool):
+    png_size(raw)
+    def run(data, *args):
+        proc = subprocess.run([tool, "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist",
+                               "pipe", *args], input=data, capture_output=True, timeout=60, check=True)
+        require(0 < len(proc.stdout) <= LIMIT, "媒体结果为空或过大")
+        return proc.stdout
+    media = run(raw, "-framerate", "24", "-f", "png_pipe", "-i", "pipe:0", "-vf",
+                "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,tpad=stop_mode=clone:stop=47",
+                "-r", "24", "-frames:v", "48", "-pix_fmt", "yuv420p", "-c:v", "libx264",
+                "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1")
+    frames = run(media, "-f", "mov", "-i", "pipe:0", "-map", "0:v:0", "-f", "framemd5", "pipe:1")
+    require(len([x for x in frames.splitlines() if not x.startswith(b"#")]) == 48, "视频回读帧数异常")
+    return media
+
+
+def preflight(spec):
+    kind = spec["kind"]
+    if kind == "video":
+        require(spec["binary"] == digest(Path(ffmpeg()).read_bytes()), "FFmpeg 已更换")
+    if kind not in GPU:
+        return
+    require(describe(kind, spec["name"]) == spec["model"], "模型或引擎变化")
+    if kind != "image":
+        live = resident()
+        if kind == "unload":
+            require(live.get(spec["name"], {}).get("digest") == spec["model"]["digest"], "未确认目标驻留")
+        else:
+            require(not live or (list(live) == [spec["name"]] and
+                    live[spec["name"]]["digest"] == spec["model"]["digest"]), "请先核对并卸载其他模型")
+    if kind != "unload":
+        gpu = inventory.probe_nvidia()
+        require(gpu["status"] == "ok" and len(gpu["devices"]) == 1 and
+                (gpu["devices"][0]["memory_free_mib"] or 0) >= spec["minimum"], "单卡可用显存未知或不足")
+
+
+def execute(spec, raw):
+    kind, name = spec["kind"], spec["name"]
+    if kind == "report":
+        return report(raw)
+    if kind == "video":
+        return clip(raw, ffmpeg())
+    if kind == "image":
+        result = api("/sdapi/v1/txt2img", dict(prompt=raw.decode(), width=512, height=512,
+                     steps=16, batch_size=1, n_iter=1, save_images=False, do_not_save_samples=True,
+                     do_not_save_grid=True, send_images=True))
+        image, = result["images"]
+        output = base64.b64decode(image.removeprefix("data:image/png;base64,"), validate=True)
+        require(png_size(output) == (512,512), "图像尺寸有误")
+        info = json.loads(result["info"])
+        reported = info.get("sd_model_hash")
+        require(isinstance(reported,str) and len(reported)>=10 and spec["model"]["digest"].startswith(reported),
+                "无法核实实际出图模型")
+    else:
+        payload = dict(model=name, stream=False, keep_alive=0 if kind == "unload" else "5m")
+        if kind == "text":
+            payload.update(prompt=raw.decode(), options={"num_predict":1024})
+        result = api("/api/generate", payload)
+        require(result["done"] is True and result["model"] == name, "模型不符或响应不完整")
+        if kind == "text":
+            require(result.get("done_reason") == "stop" and result["response"].strip(), "文本为空或截断")
+            output = result["response"].encode()
+        else:
+            live = resident()
+            require((name not in live) if kind == "unload" else
+                    live.get(name,{}).get("digest") == spec["model"]["digest"], "驻留变化尚未确认")
+            output = json.dumps({"action":kind,"model":name,"resident":live}).encode()
+    require(describe(kind, name) == spec["model"], "执行后模型变化")
+    return output

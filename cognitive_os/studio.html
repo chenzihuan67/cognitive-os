@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cognitive OS · 本地制作</title><link rel="stylesheet" href="/studio.css">
+<header><strong>Cognitive OS　/　本地制作</strong><span>本人试用　·　仅限非敏感副本</span></header>
+<main><p role="status" id="status">连接本机会话…</p>
+<section><h2>项目</h2><div class="row"><select id="project" aria-label="选择项目"></select>
+<input id="title" placeholder="新项目名称" maxlength="80"><button id="create">新建</button><button id="close">结项</button></div></section>
+<section><h2>制作任务</h2>
+<div class="row"><select id="kind" aria-label="工具">
+<option value="report">表格合计 · CSV → JSON</option><option value="video">静帧短片 · PNG → MP4</option>
+<option value="text">Ollama · 文本</option><option value="image">WebUI · 图片</option>
+<option value="load">Ollama · 加载</option><option value="unload">Ollama · 卸载</option></select>
+<button id="scan">检测模型和设备</button></div>
+<details id="hardware"><summary>本机资源和驻留状态</summary><pre id="devices">尚未检测</pre></details>
+<div id="models" hidden><p>只连接本人信任的本机服务。请关闭云端功能，确认没有其他客户端占用。切换前请先卸载原模型。</p>
+<select id="model" aria-label="选择模型"></select><button id="inspect">查看摘要和许可</button><pre id="meta"></pre>
+<div class="row" id="grant"><input id="source" placeholder="核实后的来源"><input id="license" placeholder="许可名称与允许用途">
+<label>最低空闲显存 MiB <input id="minimum" type="number" min="1"></label></div></div>
+<div id="files"><input id="file" type="file" aria-label="选择副本"><small id="hint"></small></div>
+<textarea id="input" rows="5" aria-label="输入内容"></textarea>
+<p>仅授权本次任务。输入暂存至结项，保留已验收成果和操作记录。无自动学习或对外交付。</p>
+<button class="primary" id="submit">授权并加入队列</button></section>
+<section><div class="row"><h2>项目任务</h2><button id="refresh">刷新</button></div>
+<div id="tasks"></div><div id="preview"></div></section>
+<details><summary>本项目最近操作</summary><pre id="history"></pre></details>
+</main><script src="/studio.js"></script></html>

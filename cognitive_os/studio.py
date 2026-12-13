@@ -1,0 +1,211 @@
+"""Owner-only bounded project copies. No vault writes, automatic retries or learning."""
+from contextlib import closing, contextmanager
+import json
+from pathlib import Path
+import re
+import sqlite3
+import uuid
+
+from . import studio_tools as tools
+from .owner_control import read_policy
+from .private_state import state_database
+from .queue import now
+from .studio_tools import digest, require
+from .vault_candidate import plain
+
+SCHEMA = """
+CREATE TABLE projects(id TEXT PRIMARY KEY, title TEXT NOT NULL, closed INTEGER DEFAULT 0);
+CREATE TABLE tasks(
+ id TEXT PRIMARY KEY, project TEXT REFERENCES projects(id), fingerprint TEXT NOT NULL,
+ spec TEXT NOT NULL, input BLOB, lane TEXT NOT NULL, state TEXT NOT NULL,
+ revoked INTEGER DEFAULT 0, output BLOB, hash TEXT, created TEXT NOT NULL);
+CREATE UNIQUE INDEX occupied ON tasks(lane) WHERE state IN ('running','unknown');
+CREATE TABLE events(seq INTEGER PRIMARY KEY, task TEXT REFERENCES tasks(id),
+ stamp TEXT NOT NULL, action TEXT NOT NULL, note TEXT);
+PRAGMA user_version=1;
+"""
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def record(db, task, action, note=None):
+    db.execute("INSERT INTO events(task,stamp,action,note) VALUES(?,?,?,?)", (task,now(),action,note))
+
+
+def fetch(db, ident):
+    task = db.execute("SELECT * FROM tasks WHERE id=?", (ident,)).fetchone()
+    require(task, "任务不存在")
+    return task
+
+
+def check(task):
+    spec = json.loads(task["spec"])
+    require(digest(task["spec"].encode()) == task["fingerprint"] and
+            spec["project"] == task["project"] and spec["request"] == task["id"] and
+            spec["lane"] == task["lane"], "任务登记受损")
+    if task["input"] is not None:
+        require(digest(task["input"]) == spec["input_hash"], "输入摘要不符")
+    if task["state"] in ("review","accepted"):
+        require(task["output"] and digest(task["output"]) == task["hash"], "成果摘要不符")
+    return spec
+
+
+class Studio:
+    def __init__(self, instance):
+        self.root = plain(Path(instance).absolute()).parent
+        self.path = state_database(instance, "studio.sqlite3")
+        plain(self.path.parent)
+        with closing(sqlite3.connect(self.path)) as db:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if not version:
+                require(not db.execute("SELECT 1 FROM sqlite_master").fetchone(), "未知工作台格式")
+                db.executescript("BEGIN IMMEDIATE;"+SCHEMA+"COMMIT;")
+            require(version in (0,1), "不支持此工作台版本")
+            require(db.execute("PRAGMA quick_check").fetchone() == ("ok",) and
+                    not db.execute("PRAGMA foreign_key_check").fetchone(), "数据库损坏")
+            db.row_factory = sqlite3.Row
+            for task in db.execute("SELECT * FROM tasks"):
+                check(task)
+
+    @contextmanager
+    def transaction(self, write=True):
+        plain(self.path)
+        require(self.path.stat().st_nlink == 1, "数据库存在硬链接")
+        with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            yield db
+
+    def policy(self, kind, name):
+        policy = read_policy(self.root)
+        if kind in ("text","load") and policy is not None:
+            require(name in policy["executors"], "owner.toml 未授权该执行模型")
+        return policy["revision"] if policy else None
+
+    def project(self, title):
+        require(0 < len(title.strip()) <= 80, "请输入项目名称")
+        ident = uuid.uuid4().hex
+        with self.transaction() as db:
+            db.execute("INSERT INTO projects(id,title) VALUES(?,?)", (ident,title.strip()))
+        return ident
+
+    def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin=""):
+        require(re.fullmatch("[0-9a-f]{32}",request) and kind in tools.SUFFIX, "任务参数错误")
+        require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
+        if kind in ("text","image"):
+            require(len(raw) <= 65536 and raw.decode().strip(), "请输入不超过 64 KiB 的文本")
+        if kind in ("load","unload"):
+            require(not raw, "驻留操作不接收内容")
+        gpu = kind in tools.GPU
+        spec = dict(project=project,request=request,kind=kind,input_hash=digest(raw),name=name,
+                    owner=self.policy(kind,name), source=source,license_note=license_note,
+                    minimum=minimum,lane="gpu" if gpu else "cpu", adapter=1)
+        if gpu:
+            require(type(minimum) is int and (minimum > 0 or kind == "unload"), "请设置最低空闲显存 MiB")
+            require(kind == "unload" or (source.strip() and license_note.strip()), "请先核实来源和许可")
+            spec["model"] = tools.describe(kind,name)
+            require(pin and spec["model"]["digest"] == pin, "模型摘要变化，请重新核实")
+        if kind == "video":
+            spec["binary"] = digest(Path(tools.ffmpeg()).read_bytes())
+        data = canonical(spec)
+        fingerprint = digest(data.encode())
+        with self.transaction() as db:
+            previous = db.execute("SELECT fingerprint FROM tasks WHERE id=?", (request,)).fetchone()
+            if previous:
+                require(previous[0] == fingerprint, "重复编号内容冲突")
+                return request
+            require(db.execute("SELECT 1 FROM projects WHERE id=? AND closed=0",(project,)).fetchone(),
+                    "项目不存在或已关闭")
+            db.execute("""INSERT INTO tasks(id,project,fingerprint,spec,input,lane,state,created)
+                       VALUES(?,?,?,?,?,?,'queued',?)""", (request,project,fingerprint,data,raw,spec["lane"],now()))
+            record(db,request,"queued",fingerprint)
+        return request
+
+    def run(self, ident):
+        with self.transaction(False) as db:
+            task = fetch(db,ident)
+            require(task["state"] == "queued", "只能执行待运行任务")
+            spec = check(task)
+        tools.preflight(spec)
+        with self.transaction() as db:
+            current = fetch(db,ident)
+            require(current["state"] == "queued" and check(current) == spec and
+                    current["input"] is not None and not current["revoked"], "授权或输入变化")
+            require(self.policy(spec["kind"],spec["name"]) == spec["owner"], "所有者策略变化")
+            require(not db.execute("SELECT 1 FROM tasks WHERE lane=? AND state IN ('running','unknown')",
+                                   (spec["lane"],)).fetchone(), "通道正在执行或等待停机核实")
+            db.execute("UPDATE tasks SET state='running' WHERE id=?",(ident,))
+            record(db,ident,"running")
+        try:
+            output = tools.execute(spec,task["input"])
+            require(isinstance(output,bytes) and 0 < len(output) <= tools.LIMIT, "成果为空或超限")
+            checksum = digest(output)
+            with self.transaction() as db:
+                current = fetch(db,ident)
+                require(current["state"] == "running" and check(current) == spec, "任务状态变化")
+                if current["revoked"] or self.policy(spec["kind"],spec["name"]) != spec["owner"]:
+                    db.execute("UPDATE tasks SET state='cancelled',revoked=1 WHERE id=?",(ident,))
+                    record(db,ident,"discarded")
+                else:
+                    db.execute("UPDATE tasks SET state='review',output=?,hash=? WHERE id=?",
+                               (output,checksum,ident))
+                    record(db,ident,"review",checksum)
+        except Exception as exc:
+            state = "unknown" if spec["lane"] == "gpu" else "failed"
+            with self.transaction() as db:
+                db.execute("UPDATE tasks SET state=? WHERE id=? AND state='running'",(state,ident))
+                record(db,ident,state,type(exc).__name__)
+            raise
+
+    def recover(self):
+        # Called only after acquiring the exclusive server lock.
+        with self.transaction() as db:
+            for row in db.execute("SELECT id FROM tasks WHERE state='running'").fetchall():
+                db.execute("UPDATE tasks SET state='unknown' WHERE id=?",tuple(row))
+                record(db,row[0],"unknown","interrupted")
+
+    def decide(self, ident, action, note=""):
+        with self.transaction() as db:
+            task = fetch(db,ident)
+            state = task["state"]
+            if action == "accept":
+                require(state == "review" and not task["revoked"] and note == task["hash"],"请核对成果摘要")
+                check(task)
+                db.execute("UPDATE tasks SET state='accepted' WHERE id=?",(ident,))
+            elif action == "revoke":
+                require(state in ("queued","running","unknown","review"),"不可撤销此任务")
+                db.execute("""UPDATE tasks SET revoked=1,output=NULL,
+                    state=CASE WHEN state IN ('running','unknown') THEN state ELSE 'cancelled' END
+                    WHERE id=?""",(ident,))
+            elif action == "stopped":
+                require(state == "unknown" and 8 <= len(note.strip()) <= 500, "请记录已独立确认停止的依据")
+                db.execute("UPDATE tasks SET state='abandoned',revoked=1 WHERE id=?",(ident,))
+            else:
+                raise ValueError("无效操作")
+            record(db,ident,action,note)
+
+    def close_project(self, project):
+        with self.transaction() as db:
+            require(not db.execute("""SELECT 1 FROM tasks WHERE project=? AND
+                  state IN ('running','unknown','queued','review')""",(project,)).fetchone(),"请先处理在途和待验任务")
+            require(db.execute("UPDATE projects SET closed=1 WHERE id=? AND closed=0",(project,)).rowcount,"项目已关闭")
+            db.execute("UPDATE tasks SET input=NULL WHERE project=?",(project,))
+            for row in db.execute("SELECT id FROM tasks WHERE project=?",(project,)):
+                record(db,row[0],"closed")
+
+    def result(self, ident, preview=False):
+        with self.transaction(False) as db:
+            task = fetch(db,ident)
+            require(task["state"] == "accepted" or (preview and task["state"] == "review"),"成果未放行")
+            return tools.SUFFIX[check(task)["kind"]],task["output"]
+
+    def snapshot(self):
+        with self.transaction(False) as db:
+            return {key:[dict(r) for r in db.execute(sql)] for key,sql in (
+                ("projects","SELECT * FROM projects ORDER BY rowid DESC"),
+                ("tasks","SELECT id,project,state,created,revoked,hash,spec FROM tasks ORDER BY rowid DESC"),
+                ("events","SELECT * FROM events ORDER BY seq DESC LIMIT 100"))}
