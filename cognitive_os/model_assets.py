@@ -1,0 +1,388 @@
+"""Owner-only local model copies. No imports of model code or deserialization."""
+from contextlib import closing, contextmanager
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+from threading import Event, Lock, Thread
+from uuid import uuid4
+
+from .studio_comfy import FILES
+from .studio_tools import require
+from .vault_candidate import plain, syncdir
+
+EXT = {'.safetensors', '.gguf', '.onnx', '.bin', '.ckpt', '.pt', '.pth', '.ggml',
+       '.tflite', '.engine', '.pkl', '.h5', '.model', '.pb', '.mlmodel', '.sft',
+       '.xml', '.json', '.txt', '.vocab', '.data', '.onnx_data', '.msgpack', '.npz'}
+CHUNK = 4 << 20
+LIMIT = 10000
+
+
+def pick(folder):
+    script = """import json,tkinter as tk,sys
+from tkinter import filedialog
+root=tk.Tk()
+root.withdraw()
+root.attributes('-topmost',True)
+if sys.argv[1]=='folder':
+    p=filedialog.askdirectory(parent=root,mustexist=True,title='选择模型目录')
+    result=[p] if p else []
+else:
+    result=filedialog.askopenfilenames(parent=root,title='选择一个或多个模型文件')
+print(json.dumps(result))
+"""
+    proc = subprocess.run([sys.executable, '-I', '-c', script, 'folder' if folder else 'files'],
+                          timeout=300, check=True, capture_output=True)
+    return [Path(p) for p in json.loads(proc.stdout)]
+
+
+def unique(pairs):
+    result = dict(pairs)
+    require(len(result) == len(pairs), '重复字段')
+    return result
+
+
+def inspect_model(path, name, sha):
+    """Bounded static hints, never a runtime or publisher attestation."""
+    ext = Path(name).suffix.lower()
+    size = path.stat().st_size
+    with path.open('rb') as f:
+        prefix = f.read(24)
+        if prefix.startswith(b'GGUF'):
+            version = int.from_bytes(prefix[4:8], 'little')
+            valid = len(prefix) == 24 and version in (2, 3) and size > 24
+            return 'GGUF', f'v{version} · 可尝试 Ollama 单独导入，架构未验证' if valid else '头部异常或版本未知'
+        if ext == '.gguf':
+            return 'GGUF?', '签名不符，禁止加载'
+        if prefix[8:9] == b'{' or ext in ('.sft', '.safetensors'):
+            try:
+                n = int.from_bytes(prefix[:8], 'little')
+                require(2 <= n <= min(8 << 20, size-8), '头部异常或超过限制')
+                f.seek(8)
+                data = json.loads(f.read(n).decode(), object_pairs_hook=unique)
+                meta = data.pop('__metadata__', {})
+                require(data and isinstance(meta, dict) and
+                        all(isinstance(v,str) for v in meta.values()), '缺少张量或元数据异常')
+                end = 0
+                for t in sorted(data.values(), key=lambda v: v['data_offsets']):
+                    a,b = t['data_offsets']
+                    require(type(a) is type(b) is int and a == end <= b, '偏移异常')
+                    shape = t['shape']
+                    require(isinstance(shape,list) and len(shape) <= 64 and
+                            all(type(x) is int and 0 <= x <= size for x in shape), '维度异常')
+                    dtype = t['dtype']
+                    width = {'BOOL':1,'BF16':2,'F8_E4M3':1,'F8_E5M2':1}.get(dtype)
+                    if re.fullmatch('[FIU](8|16|32|64)',dtype):
+                        width = int(dtype[1:])//8
+                    require(width and math.prod(shape)*width == b-a, '类型未知或长度异常')
+                    end = b
+                require(end+n+8 == size, '内容不完整')
+                if sha in FILES.values():
+                    return 'SafeTensors', '匹配 Z-Image 固定组件，需另核对引擎安装'
+                role = '权重'
+                if any('lora_' in k.lower() or '.lora.' in k.lower() for k in data):
+                    role = 'LoRA · 需匹配底模'
+                elif any('conditioner.embedders.1.' in k for k in data):
+                    role = '疑似 SDXL 检查点'
+                elif any('model.diffusion_model.' in k for k in data):
+                    role = '扩散模型'
+                return 'SafeTensors', role+' · 当前固定工作流不支持直接加载'
+            except (ValueError, TypeError, AttributeError, KeyError, RecursionError, IndexError):
+                if ext in ('.sft','.safetensors'):
+                    return 'SafeTensors?', '结构异常或超出解析范围，仅保存'
+    if prefix.startswith((b'PK\x03\x04', b'\x80')) or ext in ('.pt','.pth','.bin','.ckpt','.pkl'):
+        return '归档或二进制', '可能含可执行序列化内容，仅保存'
+    if prefix[4:8] == b'TFL3':
+        return 'TFLite', '签名匹配，无适配器'
+    return (ext[1:].upper() or '未知')+'?', '仅按文件名登记，未验证兼容性'
+
+
+def stamp(s):
+    return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
+
+
+class Assets:
+    def __init__(self, state, studio=None):
+        self.studio = studio
+        self.root = plain(state)/'model-assets'
+        self.root.mkdir(exist_ok=True, mode=0o700)
+        self.path = plain(self.root)/'index.sqlite3'
+        self.lock = Lock()
+        self.stop = Event()
+        self.job = {}
+        self.verified = {}
+        self.pending = []
+        with self.db() as db:
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS assets(
+                id TEXT PRIMARY KEY, name TEXT, sha TEXT, size INTEGER, format TEXT,
+                note TEXT, source TEXT, license TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP,
+                trash INTEGER DEFAULT 0, UNIQUE(name,sha,source,license));
+            CREATE INDEX IF NOT EXISTS by_hash ON assets(sha);
+            CREATE INDEX IF NOT EXISTS by_state ON assets(trash,created);
+            CREATE TABLE IF NOT EXISTS operations(
+                token TEXT PRIMARY KEY, action TEXT, state TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP,
+                done INTEGER DEFAULT 0, failed INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS cleanup(sha TEXT PRIMARY KEY);
+            """)
+            if db.execute("UPDATE operations SET state='interrupted' WHERE state='busy'").rowcount:
+                self.job = dict(state='interrupted')
+            self.sweep(db)
+
+    @contextmanager
+    def db(self):
+        plain(self.root)
+        if os.path.lexists(self.path):
+            require(plain(self.path).stat().st_nlink == 1, '索引链接异常')
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute('PRAGMA secure_delete=ON')
+            yield db
+
+    def blob(self, sha):
+        require(re.fullmatch('[a-f0-9]{64}',sha), '摘要异常')
+        return plain(self.root)/sha
+
+    def sweep(self, db):
+        (self.root/'copy.part').unlink(missing_ok=True)
+        for sha, in db.execute('SELECT sha FROM cleanup').fetchall():
+            if not db.execute('SELECT 1 FROM assets WHERE sha=?',(sha,)).fetchone():
+                self.blob(sha).unlink(missing_ok=True)
+                syncdir(self.root)
+            db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
+
+    def page(self, trash=False, offset=0, query=''):
+        require(type(trash) is bool and type(offset) is int and offset>=0 and
+                isinstance(query,str) and len(query)<=200, '筛选参数错误')
+        with self.db() as db:
+            where = ' FROM assets a WHERE trash=? AND instr(lower(name||format||sha),lower(?))'
+            args = (trash,query)
+            db.execute('BEGIN')
+            total = db.execute('SELECT count(*)'+where,args).fetchone()[0]
+            rows = db.execute('SELECT a.*, (SELECT count(*) FROM assets b WHERE b.sha=a.sha) refs'
+                              +where+' ORDER BY created DESC,rowid DESC LIMIT 40 OFFSET ?', (*args,offset))
+            items = [dict(r) for r in rows]
+            history = [dict(r) for r in db.execute(
+                'SELECT action,state,started,done,failed FROM operations ORDER BY rowid DESC LIMIT 10')]
+            size = db.execute('SELECT coalesce(sum(size),0) FROM (SELECT size FROM assets GROUP BY sha)').fetchone()[0]
+        with self.lock:
+            return dict(items=items,total=total,size=size,job=dict(self.job),history=history)
+
+    def status(self):
+        with self.lock:
+            return dict(self.job)
+
+    def cancel(self, token):
+        with self.lock:
+            require(self.job.get('token') == token, '任务已改变')
+            self.stop.set()
+            if self.job['state']=='ready':
+                self.pending = []
+                self.job = dict(state='cancelled')
+
+    def start(self, action, token='', source='', license='', ident='', confirm=''):
+        with self.lock:
+            require(action in ('files','folder','import','trash','restore','purge','verify'), '操作错误')
+            require(self.job.get('state')!='busy', '已有资产任务')
+            if action=='import':
+                require(self.job.get('state')=='ready' and token==self.job['token'], '请重新选择')
+                require(all(isinstance(x,str) and len(x)<=256 for x in (source,license)), '登记信息过长')
+            else:
+                require(not self.pending, '请先导入或取消所选文件')
+            if action=='purge':
+                require(ident and confirm==ident, '需要确认永久删除')
+            if action in ('trash','restore','verify','purge'):
+                ids = ident if isinstance(ident,list) else [ident]
+                require(1<=len(ids)<=40 and all(isinstance(i,str) and re.fullmatch('[0-9a-f]{32}',i)
+                        for i in ids) and len(set(ids))==len(ids),'选择无效')
+                ident = ids
+            self.stop.clear()
+            self.job = dict(state='busy',token=uuid4().hex,action=action,done=0,errors=[],failed=0,
+                            skipped=0,bytes=0,total=0,added=0,duplicates=0)
+            if action=='import':
+                self.job.update(count=len(self.pending), total=sum(i[2] for _,_,i in self.pending))
+            Thread(target=self.run,args=(action,source,license,ident),daemon=True).start()
+            return dict(self.job)
+
+    def check(self):
+        if self.stop.is_set():
+            raise InterruptedError
+
+    def run(self, action, source, license, ident):
+        job = self.job
+        state = 'done'
+        recorded = False
+        try:
+            with self.db() as db:
+                self.sweep(db)
+                db.execute("INSERT INTO operations(token,action,state) VALUES(?,?,'busy')",(job['token'],action))
+            recorded = True
+            if action in ('files','folder'):
+                self.scan(action=='folder')
+                state = 'ready' if self.pending else 'empty'
+            elif action=='import':
+                for path,name,identity in self.pending:
+                    self.check()
+                    job['current'] = name
+                    try:
+                        self.ingest(path,name,identity,source.strip(),license.strip())
+                    except InterruptedError:
+                        raise
+                    except (OSError,ValueError,sqlite3.Error) as exc:
+                        self.error(name,exc)
+                    job['done'] += 1
+                if job['failed']:
+                    state = 'partial' if job['added'] or job['duplicates'] else 'failed'
+            else:
+                for item in ident:
+                    self.check()
+                    try:
+                        self.change(action,item)
+                        job['done'] += 1
+                    except InterruptedError:
+                        raise
+                    except (OSError,ValueError,sqlite3.Error) as exc:
+                        self.error(item[:8],exc)
+                if job['failed']:
+                    state = 'partial' if job['done'] else 'failed'
+        except InterruptedError:
+            state = 'cancelled'
+        except Exception as exc:
+            self.error('操作',exc)
+            state = 'failed'
+        finally:
+            with self.lock:
+                if state!='ready' or self.stop.is_set():
+                    self.pending = []
+                    if state=='ready':
+                        state = 'cancelled'
+                if recorded:
+                    try:
+                        with self.db() as db:
+                            db.execute("UPDATE operations SET state=?,done=?,failed=? WHERE token=?",
+                                       (state,job['done'],job['failed'],job['token']))
+                    except (OSError,ValueError,sqlite3.Error) as exc:
+                        self.error('写入日志失败',exc)
+                        state = 'failed'
+                job['state'] = state
+
+    def error(self, name, exc):
+        self.job['failed'] += 1
+        if len(self.job['errors'])<20:
+            message = str(exc) if type(exc) is ValueError else type(exc).__name__
+            self.job['errors'] = self.job['errors']+[name+' · '+message]
+
+    def scan(self, folder):
+        paths = pick(folder)
+        job = self.job
+        def visit(p, base):
+            self.check()
+            require(p.is_absolute() and not str(p).startswith(('//',chr(92)*2)), '仅支持本地路径')
+            try:
+                plain(p)
+                if p==self.root.parent or self.root.parent in p.parents:
+                    raise ValueError('不接受内部目录')
+                if folder and p.is_dir():
+                    for child in p.iterdir():
+                        visit(child,base)
+                    return
+                if not p.is_file() or (folder and p.suffix.lower() not in EXT):
+                    job['skipped'] += 1
+                    return
+                identity = stamp(p.stat())
+                name = p.relative_to(base).as_posix()
+                name.encode()
+            except InterruptedError:
+                raise
+            except (OSError,ValueError) as exc:
+                self.error(p.name.encode(errors='replace').decode(),exc)
+                return
+            require(len(self.pending)<LIMIT, '单批上限 10000，请缩小目录')
+            self.pending.append((p,name,identity))
+            job['total'] += identity[2]
+            job['count'] = len(self.pending)
+        for p in paths:
+            visit(p,p.parent)
+        job['preview'] = [name for _,name,_ in self.pending[:10]]
+
+    def transfer(self, path, identity, target=None, count=True):
+        h = hashlib.sha256()
+        with plain(path).open('rb') as f:
+            require(stamp(os.fstat(f.fileno()))==identity, '文件已改变')
+            while data := f.read(CHUNK):
+                self.check()
+                h.update(data)
+                if target:
+                    target.write(data)
+                if count:
+                    self.job["bytes"] += len(data)
+            require(stamp(os.fstat(f.fileno()))==identity==stamp(plain(path).stat()), '读取期间文件变化')
+        return h.hexdigest()
+
+    def ingest(self,path,name,identity,source,license):
+        committed = False
+        temp = self.root/'copy.part'
+        try:
+            with temp.open('xb') as out:
+                sha = self.transfer(path,identity,out)
+                out.flush()
+                os.fsync(out.fileno())
+            fmt,note = inspect_model(temp,name,sha)
+            dest = self.blob(sha)
+            self.check()
+            with self.db() as db:
+                if os.path.lexists(dest):
+                    require(plain(dest).is_file() and dest.stat().st_nlink==1, '对象类型异常')
+                    current = stamp(dest.stat())
+                    if self.verified.get(sha)!=current:
+                        require(self.transfer(dest,current,count=False)==sha, '已有副本损坏')
+                else:
+                    db.execute('INSERT INTO cleanup VALUES(?)',(sha,))
+                    db.commit()
+                    temp.replace(dest)
+                    syncdir(self.root)
+                self.verified[sha] = stamp(dest.stat())
+                row = db.execute('INSERT OR IGNORE INTO assets(id,name,sha,size,format,note,source,license) '
+                                 'VALUES(?,?,?,?,?,?,?,?)',
+                                 (uuid4().hex,name,sha,identity[2],fmt,note,source,license))
+                db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
+            committed = True
+            self.job['added' if row.rowcount else 'duplicates'] += 1
+        finally:
+            temp.unlink(missing_ok=True)
+            if not committed:
+                with self.db() as db:
+                    self.sweep(db)
+
+    def change(self,action,ident):
+        with self.db() as db:
+            row = db.execute('SELECT * FROM assets WHERE id=?',(ident,)).fetchone()
+            require(row is not None, '记录不存在')
+            path = self.blob(row['sha'])
+            self.check()
+            if action in ('purge','trash') and self.studio:
+                with self.studio.transaction() as studio:
+                    for task in studio.execute("SELECT spec FROM tasks WHERE state IN ('queued','running','unknown')"):
+                        spec = json.loads(task['spec'])
+                        require(spec.get('pin')!=row['sha'] and
+                                not (spec.get('kind')=='comfy' and row['sha'] in FILES.values()),
+                                '存在排队、运行或待核实的相关任务')
+            if action=='purge':
+                require(row['trash'], '请先移入回收站')
+                db.execute('DELETE FROM assets WHERE id=?',(ident,))
+                db.execute('INSERT INTO cleanup VALUES(?)',(row['sha'],))
+                db.commit()
+                self.sweep(db)
+            elif action=='trash':
+                db.execute('UPDATE assets SET trash=1 WHERE id=?',(ident,))
+            else:
+                require(plain(path).is_file(), '副本缺失')
+                self.job.update(total=row['size'],bytes=0,current=row['name'])
+                require(self.transfer(path,stamp(path.stat()))==row['sha'], '副本损坏，未恢复')
+                if action=='restore':
+                    db.execute('UPDATE assets SET trash=0 WHERE id=?',(ident,))

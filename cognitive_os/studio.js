@@ -302,7 +302,9 @@ function navigate(next,k,switching=false){
   $("heading").textContent=$("breadcrumb").textContent=views[view];
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
   $("filter").value="";$("search").value="";
-  $("welcome").hidden=Boolean(project());
+  $("assetPane").hidden=view!=="models";
+  if(view==="models")assetList().catch(problem);
+  $("welcome").hidden=Boolean(project())||view==="models";
   $("cancelCreate").hidden=!project();
   $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
   if(!$("compose").hidden)form(k||(view==="models"?"load":"text"));
@@ -577,3 +579,114 @@ async function submit(now){
 }
 bind($("queue"),()=>submit(false));bind($("submit"),()=>submit(true));
 refresh().then(()=>scan(false,false)).catch(problem);
+
+let assetOffset=0, assetBin=false, assetSeq=0, assetTimer, assetToken, assetSearch;
+const assetBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":
+  n<1073741824?(n/1048576).toFixed(1)+" MiB":(n/1073741824).toFixed(2)+" GiB";
+const assetLabels={files:"选择文件",folder:"扫描目录",import:"批量导入",trash:"移入回收站",
+  restore:"校验并恢复",verify:"校验副本",purge:"永久删除"};
+function assetProgress(j){
+  const box=$("assetJob"), busy=j.state==="busy", ready=j.state==="ready";
+  assetToken=j.token;
+  box.replaceChildren();
+  $("assetStop").hidden=!ready&&!(busy&&["import","folder","verify","restore"].includes(j.action));
+  $("assetReview").hidden=!ready;
+  $("assetFiles").disabled=$("assetFolder").disabled=busy||ready;
+  if(!j.state)return;
+  const label={busy:"进行中",ready:"待确认",done:"完成",partial:"部分完成",failed:"失败",
+    empty:"未选择可导入文件",cancelled:"已取消，已提交的副本保留",interrupted:"上次中断，请核对已登记项"}[j.state];
+  box.append(el("strong",[assetLabels[j.action],label].filter(Boolean).join(" · ")));
+  if(j.count)box.append(el("p",j.count+" 个文件 · "+assetBytes(j.total)));
+  if(ready)box.append(el("p",j.preview.join("、")+(j.count>10?" 等，仅显示前 10 项":"")));
+  if(j.action==="import")box.append(el("p","已处理 "+j.done+" · 新增 "+j.added+" · 已登记 "+j.duplicates));
+  if(busy&&j.current)box.append(el("p",j.current));
+  if(busy&&j.total){
+    const bar=el("progress");bar.max=j.total;bar.value=j.bytes;
+    box.append(bar,el("small",assetBytes(j.bytes)+" / "+assetBytes(j.total)));
+  }
+  if(j.skipped||j.failed)box.append(el("p","跳过 "+j.skipped+" · 失败 "+j.failed));
+  for(const msg of j.errors||[])box.append(el("div",msg,"error"));
+}
+async function assetList(poll=false){
+  clearTimeout(assetTimer);
+  const seq=++assetSeq;
+  if(poll){
+    const job=await api("assetStatus");
+    if(seq!==assetSeq)return;
+    if(job.state==="busy"){
+      assetProgress(job);scheduleAsset();return;
+    }
+  }
+  const d=await api("assetPage",{trash:assetBin,offset:assetOffset,query:$("assetQuery").value});
+  if(seq!==assetSeq)return;
+  if(assetOffset&&assetOffset>=d.total){assetOffset=0;return assetList()}
+  assetProgress(d.job);
+  if(d.job.state==="busy")scheduleAsset();
+  $("assetSize").textContent="去重后 "+assetBytes(d.size)+"（含回收站）";
+  $("assetCount").textContent=(assetBin?"回收站":"在库")+" · "+d.total+" 项";
+  $("assetTrash").textContent=assetBin?"返回资产库":"回收站";
+  const rows=$("assetRows");rows.replaceChildren();
+  if(d.items.length){
+    const batch=el("div","","assetRow"), all=el("input");
+    all.type="checkbox";all.setAttribute("aria-label","全选本页");
+    const checks=()=>[...rows.querySelectorAll("article input")];
+    all.onchange=()=>checks().forEach(c=>c.checked=all.checked);
+    batch.append(all,el("small","本页"));
+    for(const action of assetBin?["restore","purge"]:["trash"]){
+      batch.append(button("批量"+assetLabels[action],async()=>{
+        const ident=checks().filter(c=>c.checked).map(c=>c.value);
+        if(!ident.length)throw Error("请先勾选资产");
+        if(!confirm(assetLabels[action]+" "+ident.length+" 项？"+(action==="purge"?"将清除最后引用的托管副本，无法撤销。原件、引擎缓存及备份不受影响。":"")))return;
+        await assetStart({action,ident,confirm:action==="purge"?ident:""});
+      }));
+    }
+    rows.append(batch);
+  }
+  const log=$("assetHistory");log.replaceChildren(el("summary","最近操作（本机时间以 UTC 记录）"));
+  for(const h of d.history)log.append(el("p",h.started+" · "+assetLabels[h.action]+" · "+({
+    ready:"扫描完成",done:"完成",partial:"部分完成",failed:"失败",empty:"空",busy:"进行中",cancelled:"取消",interrupted:"中断"
+  }[h.state]||h.state)+" · 处理 "+h.done+" / 失败 "+h.failed));
+  if(!d.total)rows.append(el("p",$("assetQuery").value?"没有匹配项":assetBin?"回收站为空":"尚未登记模型，可多选文件或导入整个模型目录。"));
+  for(const r of d.items){
+    const card=el("article"), head=el("div","","assetRow"), details=el("details");
+    const check=el("input");check.type="checkbox";check.value=r.id;check.setAttribute("aria-label",r.name);
+    head.append(check,el("strong",r.name),el("span",r.format,"tag"),el("small",assetBytes(r.size)+" · "+r.refs+" 条引用"));
+    details.append(el("summary","来源和 SHA-256"),el("p",(r.source||"来源未填")+" · "+(r.license||"许可未核实")+" · "+r.created+" UTC"),el("code",r.sha));
+    const actions=el("div","","assetRow");
+    for(const action of assetBin?["restore","purge"]:["verify","trash"]){
+      actions.append(button(assetLabels[action],async()=>{
+        const args={action,ident:r.id};
+        if(action==="purge"){
+          if(!confirm("永久删除「"+r.name+"」？最后一条引用移除后将清除托管副本，无法撤销。原件、引擎缓存及备份不受影响。"))return;
+          args.confirm=r.id;
+        }
+        await assetStart(args);
+      },action==="purge"?"destroy":""));
+    }
+    card.append(head,el("p",r.note),details,actions);rows.append(card);
+  }
+  const pages=$("assetPages");pages.replaceChildren();
+  if(assetOffset)pages.append(button("上一页",()=>{assetOffset-=40;return assetList()}));
+  if(d.total>40)pages.append(el("small",1+assetOffset/40+" / "+Math.ceil(d.total/40)));
+  if(assetOffset+40<d.total)pages.append(button("下一页",()=>{assetOffset+=40;return assetList()}));
+}
+function scheduleAsset(){
+  if(view==="models")assetTimer=setTimeout(()=>assetList(true).catch(problem),450);
+}
+async function assetStart(args){
+  await api("assetStart",args);
+  if(args.action==="import"){
+    assetBin=false;assetOffset=0;
+    $("assetSource").value=$("assetLicense").value=$("assetQuery").value="";
+  }
+  await assetList();
+}
+bind($("assetFiles"),()=>assetStart({action:"files"}));
+bind($("assetFolder"),()=>assetStart({action:"folder"}));
+bind($("assetCommit"),()=>assetStart({action:"import",token:assetToken,source:$("assetSource").value,license:$("assetLicense").value}));
+bind($("assetStop"),async()=>{await api("assetCancel",{token:assetToken});await assetList()});
+bind($("assetTrash"),()=>{assetBin=!assetBin;assetOffset=0;return assetList()});
+$("assetQuery").oninput=()=>{
+  clearTimeout(assetSearch);
+  assetSearch=setTimeout(()=>{assetOffset=0;assetList().catch(problem)},200);
+};
