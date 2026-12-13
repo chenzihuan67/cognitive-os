@@ -251,7 +251,9 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self.reply(403, "Cross-site request denied.")
                 return
-            target=urlsplit(self.path)
+            try:target=urlsplit(self.path)
+            except ValueError:
+                self.reply(400,'Invalid request');return
             if target.path == '/vault':
                 if not vault_research_copy:
                     self.reply(404,'Not found');return

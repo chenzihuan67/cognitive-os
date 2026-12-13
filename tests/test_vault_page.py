@@ -96,3 +96,23 @@ class VaultPageTests(unittest.TestCase):
                 try:c.request('GET','/vault');r=c.getresponse();self.assertEqual(r.status,404);r.read()
                 finally:c.close()
             finally:server.shutdown();t.join(5)
+
+    def test_private_scope_and_backup_disclosure(self):
+        t=self.token()
+        with opened(self.instance) as v:v.ingest('project-only','project',self.source)
+        self.assertNotIn('project-only',self.request()[1])
+        self.assertEqual(self.request('/vault?batch=project-only')[0],409)
+        self.assertEqual(self.request('/vault/actions',dict(token=t,action='verify',batch='project-only'))[0],409)
+        self.assertIn('所有范围',self.request()[1])
+        self.assertEqual(self.request('/vault/actions',dict(token=t,action='backup',destination=str(self.root/'backup')))[0],200)
+
+    def test_pagination(self):
+        t=self.token()
+        for i in range(55):(self.source/f'f{i:02}.txt').write_text(str(i))
+        self.assertEqual(self.ingest(t)[0],200)
+        first=self.request('/vault?batch=sample')[1]
+        self.assertIn('下一页',first)
+        self.assertNotIn('f54.txt',first)
+        second=self.request('/vault?batch=sample&offset=50')[1]
+        self.assertIn('f54.txt',second)
+        self.assertIn('上一页',second)

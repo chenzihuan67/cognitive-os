@@ -80,7 +80,7 @@ def render(instance,token,query=''):
         body='<section><p class="notice">研究候选 · 仅使用副本。文件已接收、已校验、独立备份及恢复验收是不同状态。当前不支持正式恢复或物理删除。</p><p>已发布 '+esc(counts.get('published',0))+' · 待完成 '+esc(counts.get('pending',0))+' · 已撤销 '+esc(counts.get('withdrawn',0))+'</p></section>'
         body+='<div class="grid"><section><h2>导入本机资料</h2><p class="muted">输入服务器所在电脑的绝对路径。可以是文件或文件夹。不会移动来源。使用原批次编号重试同一来源。</p>'
         body+=form(token,'ingest',input_field('batch','批次编号（英文、数字、下划线或连字符）')+input_field('source','来源绝对路径')+input_field('previous','前序批次（可选）',required=False),'导入或继续')
-        body+='</section><section><h2>独立备份</h2><p class="muted">指定实例和程序目录之外尚不存在的目录。回执不代表独立物理介质已验收。</p>'
+        body+='</section><section><h2>整个候选库的备份</h2><p class="muted">包含所有范围的已发布资料及管理记录（含历史元数据），不只是当前搜索结果。仅指定实例和程序目录之外、尚不存在的可信本机目录。回执不代表独立物理介质已验收。</p>'
         body+=form(token,'backup',input_field('destination','备份绝对路径'),'生成并核对备份')+'</section></div>'
         if batch:
             row=v.c.execute("SELECT state,predecessor FROM requests WHERE id=? AND scope='private' AND id NOT IN (SELECT id FROM withdrawn)",(batch,)).fetchone()
@@ -126,7 +126,7 @@ def action(instance,fields):
     op=fields['action']
     expected={'ingest':{'token','action','batch','source','previous'},'backup':{'token','action','destination'},'verify':{'token','action','batch'}}
     if op not in expected or set(fields)!=expected[op]:raise ValueError('invalid vault action')
-    args=SimpleNamespace(instance=instance,research_copy=True,vault_operation=op)
+    args=SimpleNamespace(instance=instance,research_copy=True,vault_operation=op,private_only=True)
     if op in ('ingest','verify'):args.batch=key(fields['batch'])
     if op=='ingest':
         args.source=Path(fields['source'])
@@ -139,4 +139,10 @@ def action(instance,fields):
         if not args.destination.is_absolute():raise ValueError('absolute destination required')
     result=run(args)
     # Receipt is derived from actual result, never from a caller-provided query string.
-    return shell('<section><h2>本次操作回执</h2><p class="muted">仅表示本次操作已通过相应校验。不代表可删除来源。</p>'+table(['项目','结果'],[[esc(k),esc(v)] for k,v in result.items()])+'<p><a href="/vault">返回储物间</a></p></section>')
+    labels={'batch':'批次（batch）','state':'状态（state）','copied_objects':'本次新增内容对象','manifest_sha256':'清单摘要（manifest_sha256）','backup_verified':'备份已验证（backup_verified）','independent_medium_verified':'独立介质已验收（independent_medium_verified）'}
+    values={'verified':'本次校验通过','isolated-review-only':'仅供隔离检查'}
+    def display(v):
+        if isinstance(v,bool):return '是' if v else '否'
+        return values.get(v,v) if isinstance(v,str) else v
+    extra='<p><a href="'+esc(link(batch=args.batch))+'">查看本次批次</a></p>' if op in ('ingest','verify') else ''
+    return shell('<section><h2>本次操作回执</h2><p class="muted">仅表示本次操作已通过相应校验。不代表可删除来源。</p>'+table(['项目','结果'],[[esc(labels.get(k,k)),esc(display(v))] for k,v in result.items()])+extra+'<p><a href="/vault">返回储物间</a></p></section>')

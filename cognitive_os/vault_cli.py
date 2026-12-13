@@ -69,6 +69,8 @@ def run(args):
         if operation == 'search':
             return dict(state='metadata-only', matches=v.search('private', args.path))
         if operation == 'verify':
+            if getattr(args,'private_only',False) and v.c.execute("SELECT scope FROM requests WHERE id=?",(args.batch,)).fetchone()!=('private',):
+                raise ValueError('batch unavailable')
             return dict(batch=args.batch, state='verified', manifest_sha256=v.verify(args.batch))
         if operation == 'backup':
             target = args.destination.absolute()

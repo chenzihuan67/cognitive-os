@@ -32,3 +32,9 @@ jobs:
           python -m cognitive_os.cli vault "$tmp/instance/instance.toml" --research-copy ingest example "$tmp/source"
           python -m cognitive_os.cli vault "$tmp/instance/instance.toml" --research-copy verify example
           python -m cognitive_os.cli vault "$tmp/instance/instance.toml" --research-copy backup "$tmp/backup"
+      - name: Install browser test dependencies (CI only)
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Live browser workbench smoke
+        run: python -m tests_browser.vault_workbench
