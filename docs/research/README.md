@@ -38,3 +38,5 @@ Append numbered review folders or Markdown documents. Record rationale, alternat
 [Reviews 51–55: workbench, model registry, task lifecycle and resource scheduling](review-51-55.md). Includes a synthetic scheduler counterexample experiment and its output. No product implementation change.
 
 [Reviews 56–60: interaction prototype, resource integration, routing and recovery](review-56-60.md). Includes offline demo, tests and recorded synthetic results. No production release.
+
+[Reviews 61–65: actual local subprocess integration and verification](review-61-65.md). Includes Python/FFmpeg experimental source, 18 tests and recorded results; no production code change.
