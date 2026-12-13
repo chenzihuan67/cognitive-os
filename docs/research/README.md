@@ -48,3 +48,5 @@ Append numbered review folders or Markdown documents. Record rationale, alternat
 [Reviews 76–80: metadata scaling, resumable intake and management history recovery](review-76-80.md). Synthetic 100,000-row benchmark, 12 tests and recorded results; no product change.
 
 [Reviews 81–85: integrated A/B storage candidate](review-81-85.md). Independent candidate, 20 tests, recorded results and explicit integration/acceptance gaps; no product change.
+
+[Reviews 86–90 (partial): candidate CLI integration](review-86-90.md). 28 locally passing candidate checks; [test log](review86-90/results.txt). Development candidate [4b40963](https://github.com/chenzihuan67/cognitive-os/commit/4b40963f03c8005570cd1bbf01a0a80fb79601cd); separate CI commit [725cb22](https://github.com/chenzihuan67/cognitive-os/commit/725cb224805e8c990d7498100b225c9045a0f549). No confirmed full product regression yet. No merge.
