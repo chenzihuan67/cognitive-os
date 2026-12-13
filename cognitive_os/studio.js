@@ -33,12 +33,12 @@ document.querySelectorAll("[data-icon]").forEach(el=>el.prepend(icon(el.dataset.
 function el(tag,text="",cls=""){
   const node=document.createElement(tag);node.textContent=text;node.className=cls;return node;
 }
-const labels={text:"文本生成",image:"图片生成",video:"静帧短片",report:"表格合计",load:"加载模型",unload:"卸载模型",import:"导入 GGUF"};
-const icons={text:"type",image:"image",report:"grid",video:"video",load:"box",unload:"box",import:"box"};
+const labels={comfy:"图片生成",text:"文本生成",image:"图片生成",video:"静帧短片",report:"表格合计",load:"加载模型",unload:"卸载模型",import:"导入 GGUF"};
+const icons={comfy:"image",text:"type",image:"image",report:"grid",video:"video",load:"box",unload:"box",import:"box"};
 const names={queued:"已排队",running:"运行中",unknown:"待核实",review:"待验收",accepted:"已保留",abandoned:"已核实停止",failed:"失败",cancelled:"已撤销"};
 const colors={queued:"blue",running:"blue",review:"orange",accepted:"green",failed:"red",unknown:"red"};
 const views={studio:"创作台",tasks:"任务中心",library:"成果库",models:"模型管理"};
-const calls={text:"生成文本",image:"生成图片",report:"计算合计",video:"制作短片",load:"加载",unload:"卸载",import:"导入"};
+const calls={comfy:"生成图片",text:"生成文本",image:"生成图片",report:"计算合计",video:"制作短片",load:"加载",unload:"卸载",import:"导入"};
 let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text";
 let limit=30, currentURL, toast, scanning, sending=false, showing="", lastScan="", selected=null;
 let revision=0, change=0, syncSeq=0;
@@ -46,7 +46,7 @@ const drafts=new Map(), edits=new Map(), running=new Set();
 const project=()=>state.projects.find(p=>p.id===pid);
 const own=()=>state.tasks.filter(t=>t.project===pid);
 const managed=k=>["import","load","unload"].includes(k);
-const needsModel=k=>["text","image","load","unload"].includes(k);
+const needsModel=k=>["comfy","text","image","load","unload"].includes(k);
 const memory=n=>Number.isFinite(n)?(n/1024).toFixed(1)+" GiB":"未知";
 const localTime=stamp=>new Date(stamp).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
 function tell(text="",error=false){
@@ -130,17 +130,19 @@ function form(k){
   revision++;change++;kind=k;
   const draft=drafts.get(pid+k);
   $("tools").hidden=managed(k);$("manage").hidden=!managed(k);
-  document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.kind===k));
+  document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.kind===(k==="image"?"comfy":k)));
   $("files").hidden=!["report","video"].includes(k);
-  $("editor").hidden=!["report","image","text"].includes(k);
+  $("editor").hidden=!["comfy","report","image","text"].includes(k);
   $("models").hidden=!needsModel(k)&&k!=="import";
   $("existing").hidden=!needsModel(k);$("importBox").hidden=k!=="import";
   $("operation").hidden=!["load","unload"].includes(k);
   $("operation").textContent=k==="load"?"预热模型，保留约 5 分钟。直接生成文本时也会自动加载。":"卸载已驻留的模型，不删除文件。请确认其他程序未在使用。";
-  $("engine").textContent=k==="image"?"WebUI":"Ollama";
+  $("pictureMode").hidden=!["comfy","image"].includes(k);
+  if(!$("pictureMode").hidden)$("renderer").value=k;
+  $("engine").textContent=k==="comfy"?"ComfyUI":k==="image"?"WebUI":"Ollama";
   $("pin").value=draft?.pin||"";$("input").value=draft?.text||"";
-  $("input").placeholder=({text:"想让模型完成什么？写下问题、背景或要求…",image:"描述画面、光线与构图…",report:"粘贴 UTF-8 CSV，第一行为 id,amount，或选择上方文件。"})[k]||"";
-  $("textHint").textContent=({text:"单次推理 · 最多 4,096 个新 token",image:"WebUI · 512 × 512 PNG",report:"空白金额单独计数，不补零"})[k]||"";
+  $("input").placeholder=({comfy:"用中文或英文描述想创作的画面、光线与构图…",text:"想让模型完成什么？写下问题、背景或要求…",image:"描述画面、光线与构图…",report:"粘贴 UTF-8 CSV，第一行为 id,amount，或选择上方文件。"})[k]||"";
+  $("textHint").textContent=({comfy:"Z-Image-Turbo · 1024 × 1024 PNG · 8 步 · 引擎会暂存图片与历史",text:"单次推理 · 最多 4,096 个新 token",image:"WebUI · 512 × 512 PNG",report:"空白金额单独计数，不补零"})[k]||"";
   $("hint").textContent=k==="report"?"UTF-8 CSV · 以文件内容为准 · 最大 8 MiB":"单张 RGB / RGBA PNG · 最大 8 MiB · 生成 2 秒 MP4";
   $("file").accept=k==="report"?".csv,text/csv":".png,image/png";
   $("sample").hidden=k!=="report";useFile(draft?.file);
@@ -148,17 +150,17 @@ function form(k){
   populate(draft?.selected);
 }
 function choices(){
-  const list=(kind==="image"?device.images:device.models)||[];
+  const list=(kind==="comfy"?device.comfy:kind==="image"?device.images:device.models)||[];
   return kind==="unload"?list.filter(m=>device.loaded?.[m.name]?.digest===m.digest):list;
 }
 function populate(preferred=selected){
   const previous=selected;
   const items=needsModel(kind)?choices():[];
   const prior=own().find(t=>["accepted","review"].includes(t.state)&&
-    (kind==="image"?t.spec.kind==="image":["text","load"].includes(t.spec.kind))&&
+    (["comfy","image"].includes(kind)?t.spec.kind===kind:["text","load"].includes(t.spec.kind))&&
     items.some(m=>m.name===t.spec.name&&m.digest===t.spec.pin));
   const keep=items.find(m=>m.name===preferred?.name&&m.digest===preferred?.digest);
-  const chosen=keep||(!preferred&&prior&&items.find(m=>m.name===prior.spec.name))||null;
+  const chosen=keep||(kind==="comfy"&&!preferred&&items.length===1&&items[0])||(!preferred&&prior&&items.find(m=>m.name===prior.spec.name))||null;
   const select=$("model");
   select.replaceChildren(new Option(items.length?"选择模型":"暂无可选模型",""),
     ...items.map(m=>new Option(m.name+(m.bytes?"  ·  "+memory(m.bytes/1048576):""),m.name)));
@@ -173,14 +175,15 @@ function choose(m,keep=false){
     const edited=edits.get(profilesKey());
     const recent=m&&own().find(t=>["review","accepted"].includes(t.state)&&!t.revoked&&
       t.spec.name===m.name&&t.spec.pin===m.digest&&
-      (k==="image"?t.spec.kind==="image":["text","load"].includes(t.spec.kind)));
-    const info=edited||recent?.spec||{};
-    fill(info);$("grant").open=!ready(fields())||k==="import";
-    $("reuse").textContent=edited?"本次编辑":recent?"沿用本项目登记 · 请核对用途":"首次使用请填写";
+      (["comfy","image"].includes(k)?t.spec.kind===k:["text","load"].includes(t.spec.kind)));
+    const preset=k==="comfy"&&m?{source:m.source,license_note:"Apache-2.0 · 个人本机试用",minimum:16384}:null;
+    const info=edited||recent?.spec||preset||{};
+    fill(info);$("grant").open=!ready(fields())||k==="import"||Boolean(preset&&!edited&&!recent);
+    $("reuse").textContent=edited?"本次编辑":recent?"沿用本项目登记 · 请核对用途":preset?"官方预设 · 请核对许可和用途":"首次使用请填写";
   }
   const live=m&&device.loaded?.[m.name];
-  $("loaded").textContent=!m?"":k==="image"?"当前检查点":live?.digest===m.digest?"已加载":device.loaded?"未加载":"状态未知";
-  $("loaded").className="tag "+(m&&(live?.digest===m.digest||k==="image")?"green":"");
+  $("loaded").textContent=!m?"":k==="comfy"?"已连接":k==="image"?"当前检查点":live?.digest===m.digest?"已加载":device.loaded?"未加载":"状态未知";
+  $("loaded").className="tag "+(m&&(live?.digest===m.digest||k==="image"||k==="comfy")?"green":"");
   controls();
 }
 function modelCards(){
@@ -211,7 +214,7 @@ function controls(){
   const missing=modelRequired&&!choices().length;
   const other=["text","load"].includes(kind)&&selected&&Object.keys(device.loaded||{}).some(n=>n!==selected.name);
   let hint="";
-  if(missing) hint=!lastScan?"正在检测本机服务…":kind==="image"?"没有可用的图片模型。请检查本机 WebUI 的 API 和当前 safetensors 模型。":
+  if(missing) hint=!lastScan?"正在检测本机服务…":kind==="comfy"?(device.comfy_note||"请双击 start-image.cmd，启动后刷新设备。"):kind==="image"?"没有可用的图片模型。请检查本机 WebUI 的 API 和当前 safetensors 模型。":
     !device.models?"未连接到本机 Ollama。请启动服务后刷新设备。":kind==="unload"?"没有确认可卸载的驻留模型。":"未发现文本模型。请检查模型目录或导入 GGUF。";
   if(other)hint="已有其他模型驻留。切换前请先核对并卸载。";
   const gpu=device.gpu?.devices?.[0];
@@ -236,6 +239,7 @@ function controls(){
     box.replaceChildren("「"+p.title+"」的"+labels[block.spec.kind]+(block.state==="unknown"?"尚未确认停止":"正在执行")+"，可先排队。",button("查看任务",()=>switchTo(block.project,"tasks")));
   }
 }
+$("renderer").onchange=()=>{remember();form($("renderer").value);if(kind==="image")scan(true).catch(problem)};
 $("model").onchange=()=>{change++;choose(choices().find(m=>m.name===$("model").value)||null)};
 $("grant").oninput=()=>{change++;edits.set(profilesKey(),fields());$("reuse").textContent="本次编辑";controls()};
 $("input").oninput=()=>{change++;updateCounter()};
@@ -260,7 +264,7 @@ async function scan(notify=false,fresh=true){
   // An earlier probe may predate a newly started service or a completed job.
   if(fresh&&scanning)await scanning.catch(()=>{});
   if(!scanning){
-    scanning=api("diagnostics").then(data=>{
+    scanning=api("diagnostics",{legacy:kind==="image"}).then(data=>{
       device=data;lastScan=new Date().toLocaleTimeString();deviceInfo();
       if(needsModel(kind))populate();
       else controls();
@@ -280,7 +284,7 @@ function devices(){
     el("p","可用 "+memory(gpu?.memory_free_mib)+" / "+memory(gpu?.memory_total_mib)+" · 快照 "+(lastScan||"尚未完成")),
     el("h3","Ollama · "+(device.models?device.models.length+" 个模型":"未连接")),
     el("p",device.loaded?live.map(([n,m])=>n+"　"+memory(m.bytes/1048576)).join("\n")||"暂无驻留模型":"驻留状态未知"),
-    el("h3","图片与短片"),el("p","WebUI "+(device.images?.length?"已连接":"无可用检查点")+"　·　FFmpeg "+(device.ffmpeg?"可用":"未检测到")),
+    el("h3","图片与短片"),el("p","ComfyUI "+(device.comfy?.length?"已连接":"未就绪")+"　·　旧版 WebUI "+(device.images?.length?"已连接":"未确认")+"　·　FFmpeg "+(device.ffmpeg?"可用":"未检测到")),
     details("原始检测数据",device));
   $("decisions").append(button("刷新设备",async()=>{await scan();if($("panel").open)devices()},"primary"));
 }
@@ -553,7 +557,7 @@ async function submit(now){
   if(!$("grant").hidden)Object.assign(args,fields(),{minimum:k==="import"?0:Number($("minimum").value)});
   const prompt=$("editor").hidden?"":$("input").value;
   if(now&&["import","unload"].includes(k)&&!confirm(k==="import"?"确认导入到本机 Ollama 模型库？结项不会移除模型。":"确认卸载 "+m.name+"？请先核实其他程序不在使用。"))return;
-  sending=true;controls();tell("正在登记"+labels[k]+"…");
+  sending=true;controls();tell(k==="comfy"?"正在校验三份模型文件，首次读取约 20.7 GB，请稍候…":"正在登记"+labels[k]+"…");
   try{
     const raw=file?new Uint8Array(await file.arrayBuffer()):new TextEncoder().encode(prompt);
     let binary="";

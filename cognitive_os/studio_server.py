@@ -39,7 +39,7 @@ def dispatch(app, action, args):
     if action == "snapshot":
         return {**app.snapshot(),"build":BUILD}
     if action == "diagnostics":
-        return tools.diagnostics()
+        return tools.diagnostics(legacy=True) if args.get("legacy") is True else tools.diagnostics()
     if action == "submit" and args.get("kind") == "import":
         # Local desktop picker only. Reject any attempt to pass a client path.
         tools.require(not args.get("data"), "导入不得附带文件内容")
@@ -100,7 +100,7 @@ def server(app):
                 result = dispatch(app,request["action"],request["args"])
                 body = json.dumps(result,ensure_ascii=False).encode()
             except Exception as exc:
-                msg = str(exc)[:180] if type(exc) in (ValueError, tools.FinishedTextError) else type(exc).__name__
+                msg = str(exc)[:180] if type(exc) in (ValueError, tools.FinishedTextError, tools.comfy.EngineFailed) else type(exc).__name__
                 return self.send(400,json.dumps({"error":msg}).encode())
             self.send(200,body)
     http = ThreadingHTTPServer(("127.0.0.1",0), Handler)

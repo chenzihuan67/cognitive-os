@@ -12,13 +12,13 @@ import struct
 import subprocess
 import zlib
 
-from . import inventory, ollama_adapter, sd_adapter
+from . import inventory, ollama_adapter, sd_adapter, studio_comfy as comfy
 
 LIMIT = 16 << 20
-SUFFIX = dict(report="json", video="mp4", text="txt", image="png",
+SUFFIX = dict(report="json", video="mp4", text="txt", image="png", comfy="png",
               load="json", unload="json")
 SUFFIX["import"] = "json"
-GPU = {"text", "image", "load", "unload"}
+GPU = {"comfy","text", "image", "load", "unload"}
 
 
 def require(ok, reason):
@@ -75,6 +75,9 @@ def catalog(image=False):
 
 
 def describe(kind, name):
+    if kind=="comfy":
+        require(name==comfy.NAME,"未知 ComfyUI 预设")
+        return comfy.profile()
     matches = [m for m in catalog(kind == "image") if m["name"] == name]
     require(len(matches) == 1, "模型缺失、未激活或摘要不明")
     model = matches[0]
@@ -86,13 +89,17 @@ def describe(kind, name):
     return model
 
 
-def diagnostics():
+def diagnostics(legacy=False):
     result = {"gpu": inventory.probe_nvidia(), "ffmpeg": bool(shutil.which("ffmpeg"))}
     for label, func in (("models", catalog), ("images", lambda: catalog(True)), ("loaded", resident)):
+        if label=="images" and not legacy:
+            result[label]=None
+            continue
         try:
             result[label] = func()
         except Exception:
             result[label] = None
+    result["comfy"],result["comfy_note"]=comfy.discover()
     return result
 
 
@@ -172,7 +179,9 @@ def preflight(spec):
     if kind not in GPU:
         return
     require(describe(kind, spec["name"]) == spec["model"], "模型或引擎变化")
-    if kind != "image":
+    if kind=="comfy":
+        comfy.idle()
+    elif kind != "image":
         live = resident()
         if kind == "unload":
             require(live.get(spec["name"], {}).get("digest") == spec["model"]["digest"], "未确认目标驻留")

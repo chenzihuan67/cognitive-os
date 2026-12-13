@@ -52,7 +52,7 @@
     <section id="compose" hidden>
       <nav id="tools" class="row" aria-label="创作类型">
         <button data-kind="text" data-icon="type">文本</button>
-        <button data-kind="image" data-icon="image">图片</button>
+        <button data-kind="comfy" data-icon="image">图片</button>
         <button data-kind="video" data-icon="video">静帧短片</button>
         <button data-kind="report" data-icon="grid">表格</button>
       </nav>
@@ -62,6 +62,10 @@
         <button data-kind="import" data-icon="plus">导入 GGUF</button>
       </nav>
       <div id="composer" class="card">
+        <div id="pictureMode" class="row" hidden>
+          <label for="renderer">图像引擎</label>
+          <select id="renderer"><option value="comfy">ComfyUI · 独立环境</option><option value="image">旧版 WebUI · 兼容入口</option></select>
+        </div>
         <div id="models">
           <div class="row bar" id="existing">
             <label for="model" id="engine">Ollama</label>

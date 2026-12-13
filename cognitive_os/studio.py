@@ -112,7 +112,7 @@ class Studio:
         require(re.fullmatch("[0-9a-f]{32}",request) and kind in tools.SUFFIX, "任务参数错误")
         require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
         require(all(isinstance(v,str) and len(v)<=1024 for v in (name,source,license_note,pin)), "登记字段过长")
-        if kind in ("text","image"):
+        if kind in ("text","image","comfy"):
             require(len(raw) <= 65536 and raw.decode().strip(), "请输入不超过 64 KiB 的文本")
         if kind in ("load","unload","import"):
             require(not raw, "驻留操作不接收内容")
@@ -129,6 +129,8 @@ class Studio:
             require(kind == "unload" or (source.strip() and license_note.strip()), "请先核实来源和许可")
             spec["model"] = tools.describe(kind,name)
             require(pin and spec["model"]["digest"] == pin, "模型摘要变化，请重新核实")
+        if kind == "comfy":
+            spec["seed"] = int(request[:13],16)
         if kind == "text":
             spec["max_tokens"] = 4096
             if name.split(":")[0] == "qwen3.5":
@@ -173,7 +175,15 @@ class Studio:
                     require(row["state"] == "running" and not row["revoked"] and
                             self.policy(spec["kind"],spec["name"]) == spec["owner"], "授权已变化")
                 sent = True
-            if spec["kind"] == "import":
+            if spec["kind"] == "comfy":
+                def track(uid):
+                    with self.transaction() as db:
+                        record(db,ident,"comfy_prompt",uid)
+                authorized()
+                output=tools.comfy.generate(spec,task["input"],track)
+                require(tools.png_size(output)==(1024,1024),"图片尺寸不符")
+                require(tools.comfy.profile()==spec["model"],"执行后模型或引擎变化")
+            elif spec["kind"] == "import":
                 output = studio_import.install(spec,authorized)
             else:
                 authorized()
@@ -192,6 +202,7 @@ class Studio:
                     record(db,ident,"review",checksum)
         except Exception as exc:
             ended = spec["kind"] == "text" and isinstance(exc,tools.FinishedTextError)
+            ended = ended or (spec["kind"]=="comfy" and isinstance(exc,tools.comfy.EngineFailed))
             state = "unknown" if sent and spec["lane"] == "gpu" and not ended else "failed"
             with self.transaction() as db:
                 db.execute("UPDATE tasks SET state=? WHERE id=? AND state='running'",(state,ident))

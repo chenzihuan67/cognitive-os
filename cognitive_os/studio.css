@@ -180,3 +180,6 @@ th{background:var(--paper)}
 .modelCard .link{padding:4px 6px}
 aside small{color:#a7b4ce}
 #projects small{flex:none;color:#a7b4ce}
+
+#pictureMode{padding-top:16px;font-size:13px;color:var(--muted)}
+.kind.comfy{background:#ffeddf;color:#a15218}
