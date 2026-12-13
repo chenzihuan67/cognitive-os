@@ -46,3 +46,5 @@ Append numbered review folders or Markdown documents. Record rationale, alternat
 [Reviews 71–75: storage ingestion, publication, faults and portable recovery](review-71-75.md). Independent synthetic probe, 21 tests and recorded results; no production code change.
 
 [Reviews 76–80: metadata scaling, resumable intake and management history recovery](review-76-80.md). Synthetic 100,000-row benchmark, 12 tests and recorded results; no product change.
+
+[Reviews 81–85: integrated A/B storage candidate](review-81-85.md). Independent candidate, 20 tests, recorded results and explicit integration/acceptance gaps; no product change.

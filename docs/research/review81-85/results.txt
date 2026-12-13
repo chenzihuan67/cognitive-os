@@ -1,0 +1,25 @@
+test_backup_corrupt (test_candidate.Checks.test_backup_corrupt) ... ok
+test_backup_restore (test_candidate.Checks.test_backup_restore) ... ok
+test_bulk (test_candidate.Checks.test_bulk) ... ok
+test_corrupt_payload (test_candidate.Checks.test_corrupt_payload) ... ok
+test_corrupt_projection (test_candidate.Checks.test_corrupt_projection) ... ok
+test_failed_publish (test_candidate.Checks.test_failed_publish) ... ok
+test_incomplete (test_candidate.Checks.test_incomplete) ... ok
+test_ingest (test_candidate.Checks.test_ingest) ... ok
+test_missing_checkpoint (test_candidate.Checks.test_missing_checkpoint) ... ok
+test_overlap (test_candidate.Checks.test_overlap) ... ok
+test_restore_stale (test_candidate.Checks.test_restore_stale) ... ok
+test_resume (test_candidate.Checks.test_resume) ... ok
+test_scope (test_candidate.Checks.test_scope) ... ok
+test_search (test_candidate.Checks.test_search) ... ok
+test_single_file (test_candidate.Checks.test_single_file) ... ok
+test_snapshot_manifest_conflict (test_candidate.Checks.test_snapshot_manifest_conflict) ... ok
+test_source_change (test_candidate.Checks.test_source_change) ... ok
+test_symlink (test_candidate.Checks.test_symlink) ... ok
+test_unknown_schema (test_candidate.Checks.test_unknown_schema) ... ok
+test_withdraw (test_candidate.Checks.test_withdraw) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 5.929s
+
+OK
