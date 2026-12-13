@@ -40,3 +40,12 @@ class TestLaunch(unittest.TestCase):
         with patch.object(launcher.ollama_adapter,"status",return_value={"api":"ready"}):
             self.assertIn("已就绪",launcher.prepare(self.repo))
         spawn.assert_called_once_with(self.repo)
+
+    @unittest.skipUnless(launcher.os.name=="nt","Windows console integration")
+    def test_titled_process_with_spaced_path(self):
+        # Exercise the real console creation flags without starting an installed engine.
+        script=self.repo/"start-ollama.cmd"
+        script.write_bytes(b"@echo off\r\ntitle Cognitive OS - Ollama\r\necho ok>ready.txt\r\n")
+        child=launcher.launch(self.repo)
+        self.assertEqual(child.wait(timeout=15),0)
+        self.assertEqual((self.repo/"ready.txt").read_text().strip(),"ok")

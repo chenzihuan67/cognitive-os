@@ -47,6 +47,7 @@
     <div id="welcome" class="card" hidden><h2>先给项目起个名字</h2><p>每个项目独立保存任务与成果。你可以随时切换项目。</p>
       <form id="projectForm" class="row"><input id="title" required maxlength="80" aria-label="新项目名称" placeholder="例如　短片创意"><button class="primary" id="create" data-icon="plus">新建项目</button><button type="button" id="cancelCreate">取消</button></form>
     </div>
+    <p id="closedMessage" hidden>此项目已结项。可在成果库查看已保留的内容，或从侧栏新建项目。</p>
     <div id="blocker" hidden></div>
     <section id="compose" hidden>
       <nav id="tools" class="row" aria-label="创作类型">
@@ -74,7 +75,7 @@
         </div>
         <div id="files" hidden>
           <label for="file" class="drop" id="drop"><span data-icon="upload"></span><b id="fileTitle">选择文件或拖到这里</b><span id="hint"></span></label>
-          <input type="file" id="file" aria-label="选择项目副本"><button id="sample" class="link">填入示例数据</button>
+          <input type="file" id="file" aria-label="选择项目副本"><button id="clearFile" class="link" hidden>移除文件</button><button id="sample" class="link">填入示例数据</button>
         </div>
         <div id="editor">
           <textarea id="input" aria-label="创作内容" rows="6" maxlength="65536"></textarea>
@@ -98,6 +99,7 @@
         </div>
       </div>
       <div class="footnote">本人试用 · 只用非敏感副本。输入暂存至结项，已保留的成果不会随结项移除。无自动学习或对外交付。</div>
+      <div id="inventory" hidden></div>
     </section>
     <section id="taskPanel">
       <div class="row spread"><h2 id="taskTitle">最近任务</h2><div class="row">

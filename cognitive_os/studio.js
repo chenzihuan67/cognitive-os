@@ -117,8 +117,9 @@ function remember(){
   drafts.set(pid+kind,{selected,text:$("input").value,pin:$("pin").value,file:$("file").files[0]});
 }
 function updateCounter(){
-  $("counter").textContent=$("input").value.length.toLocaleString()+" 字符";
+  $("counter").textContent=[...$("input").value].length.toLocaleString()+" 字符";
   $("input").disabled=kind==="report"&&!!$("file").files.length;
+  $("clearFile").hidden=!$("file").files.length;
   $("fileTitle").textContent=$("file").files[0]?.name||"拖入文件，或点击选择";
 }
 function useFile(file){
@@ -179,8 +180,28 @@ function choose(m,keep=false){
   }
   const live=m&&device.loaded?.[m.name];
   $("loaded").textContent=!m?"":k==="image"?"当前检查点":live?.digest===m.digest?"已加载":device.loaded?"未加载":"状态未知";
-  $("loaded").className="tag "+(live?.digest===m?.digest&&m||k==="image"?"green":"");
+  $("loaded").className="tag "+(m&&(live?.digest===m.digest||k==="image")?"green":"");
   controls();
+}
+function modelCards(){
+  const grid=$("inventory");grid.replaceChildren();
+  if(!device.models?.length)return;
+  grid.append(el("h2","本机模型 · "+device.models.length));
+  for(const m of device.models){
+    const card=el("div","","modelCard");
+    const name=el("strong",m.name);
+    const live=device.loaded?.[m.name]?.digest===m.digest;
+    const embedding=/embedding/i.test(m.name);
+    card.append(name,el("small","文件 "+memory(m.bytes/1048576)+"　·　"+m.digest.slice(0,10)));
+    const row=el("div","","row spread");
+    row.append(el("span",live?"驻留 "+memory(device.loaded[m.name].bytes/1048576):embedding?"可能为嵌入模型":device.loaded?"未加载":"状态未知","tag "+(live?"green":"")));
+    if(!embedding||live)row.append(button(live?"准备卸载":"用于文本",()=>{
+      const target=live?"unload":"text";
+      navigate(live?"models":"studio",target);
+      $("model").value=m.name;choose(m);$("model").focus();
+    },"link"));
+    card.append(row);grid.append(card);
+  }
 }
 function laneBlock(){
   return state.tasks.find(t=>["running","unknown"].includes(t.state)&&t.spec.lane===(["video","report"].includes(kind)?"cpu":"gpu"));
@@ -193,10 +214,16 @@ function controls(){
   if(missing) hint=!lastScan?"正在检测本机服务…":kind==="image"?"没有可用的图片模型。请检查本机 WebUI 的 API 和当前 safetensors 模型。":
     !device.models?"未连接到本机 Ollama。请启动服务后刷新设备。":kind==="unload"?"没有确认可卸载的驻留模型。":"未发现文本模型。请检查模型目录或导入 GGUF。";
   if(other)hint="已有其他模型驻留。切换前请先核对并卸载。";
+  const gpu=device.gpu?.devices?.[0];
+  if(!hint&&selected&&kind!=="unload"&&needsModel(kind)&&Number.isFinite(gpu?.memory_free_mib)&&
+      Number($("minimum").value)>gpu.memory_free_mib)
+    hint="最近检测可用 "+gpu.memory_free_mib+" MiB，低于选定门槛。可先排队，执行前会复查。";
   $("availability").hidden=!hint;$("availability").textContent=hint;
   if(other)$("availability").append(button("查看驻留模型",()=>navigate("models","unload")));
   if(missing&&lastScan)$("availability").append(button("重新检测",()=>scan(true)));
   $("inspect").disabled=!selected;
+  $("inventory").hidden=!managed(kind);
+  if(managed(kind))modelCards();
   const noEncoder=kind==="video"&&device.ffmpeg===false;
   $("fileNotice").hidden=!noEncoder;
   $("fileNotice").textContent=noEncoder?"当前未找到 FFmpeg，需将可信的 FFmpeg 加入 PATH 后重启工作台。":"";
@@ -210,8 +237,9 @@ function controls(){
   }
 }
 $("model").onchange=()=>{change++;choose(choices().find(m=>m.name===$("model").value)||null)};
-$("grant").oninput=()=>{change++;edits.set(profilesKey(),fields());$("reuse").textContent="本次编辑"};
+$("grant").oninput=()=>{change++;edits.set(profilesKey(),fields());$("reuse").textContent="本次编辑";controls()};
 $("input").oninput=()=>{change++;updateCounter()};
+$("clearFile").onclick=()=>{change++;useFile()};
 $("file").onchange=()=>{change++;updateCounter()};
 $("drop").ondragover=e=>e.preventDefault();
 $("drop").ondrop=e=>{e.preventDefault();change++;useFile(e.dataTransfer.files[0])};
@@ -357,7 +385,16 @@ function renderText(text){
   return reader;
 }
 function reportTable(raw){
-  const rows=Object.entries(JSON.parse(raw));
+  // Sums can exceed JS safe integers. Read the original numeric lexemes in Chromium.
+  let unsafe=false;
+  const rows=Object.entries(JSON.parse(raw,(key,value,context)=>{
+    if(typeof value==="number"&&!Number.isSafeInteger(value)){
+      if(!context?.source)unsafe=true;
+      return context?.source;
+    }
+    return value;
+  }));
+  if(unsafe)return el("pre",raw);
   const table=el("table"),head=el("tr");
   for(const col of ["ID","已知合计","缺失","行数"])head.append(el("th",col));
   table.append(head);
@@ -390,7 +427,12 @@ async function show(t,download=false){
   }
   showing=t.id;
   modal(labels[t.spec.kind]+" · "+(t.spec.name||t.id.slice(0,8)),body);
-  if(ext==="txt")$("preview").append(details("查看原文",text));
+  if(ext==="txt"){
+    $("preview").append(details("查看原文",text));
+    if(t.state==="accepted")$("decisions").append(button("复制原文",async()=>{
+      await navigator.clipboard.writeText(text);$("decisions").firstChild.textContent="已复制";
+    }));
+  }
   $("preview").append(receipt(t));
   if(t.state==="review")$("decisions").append(button("稍后验收",()=>$("panel").close()),button("确认验收并保留",()=>decide(t,"accept",t.hash),"primary"));
   else $("decisions").append(button("下载成果",()=>show(t,true),"primary"));
@@ -447,6 +489,7 @@ function draw(){
   $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
   $("version").textContent=state.build?"Git · "+state.build:"Studio 02";
   $("taskPanel").hidden=!project();
+  $("closedMessage").hidden=!project()?.closed||!["studio","models"].includes(view);
   const list=own(), filter=$("filter").value,term=$("search").value.toLowerCase().trim();
   const pending=list.filter(t=>["unknown","review","running","queued"].includes(t.state)).length;
   $("pending").textContent=pending||"";

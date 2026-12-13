@@ -173,3 +173,10 @@ th{background:var(--paper)}
 }
 
 #fileNotice{color:var(--warn);padding:0 0 16px;font-size:14px}
+#inventory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:22px}
+#inventory h2{grid-column:1/-1}
+.modelCard{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--line);border-radius:13px;background:white;overflow-wrap:anywhere}
+.modelCard .row{margin-top:auto;padding-top:8px}
+.modelCard .link{padding:4px 6px}
+aside small{color:#a7b4ce}
+#projects small{flex:none;color:#a7b4ce}

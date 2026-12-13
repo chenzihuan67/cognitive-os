@@ -105,8 +105,11 @@ def test(page,app):
         screenshot(page,"mobile")
         page.click("#menu")
         page.click('[data-view="models"]')
+        expect(page.locator("#inventory .modelCard")).to_have_count(2)
         page.click('[data-kind="unload"]')
         expect(page.locator("#model")).to_have_value(model["name"])
+        page.set_viewport_size(dict(width=1280,height=900))
+        screenshot(page,"models")
         page.click('[data-kind="import"]')
         expect(page.locator("#pin")).to_be_visible()
         check_width(page)
@@ -126,6 +129,28 @@ def test(page,app):
         expect(page.locator("#tasks")).to_contain_text("没有匹配")
         page.click('[data-view="library"]')
         expect(page.locator("#tasks article")).to_have_count(1)
+    # A value beyond Number.MAX_SAFE_INTEGER must stay exact in the table.
+    page.click('[data-view="studio"]')
+    page.click('[data-kind="report"]')
+    page.fill("#input","id,amount\n001,9007199254740993")
+    page.click("#submit")
+    expect(page.locator("#preview td").nth(1)).to_have_text("9007199254740993")
+    page.keyboard.press("Escape")
+    expect(page.locator("#panel")).not_to_be_visible()
+    page.click('[data-kind="text"]')
+    # Explicit refresh must sample again if an older, in-flight request started first.
+    page.evaluate("""() => {
+        const base = window.fetch;
+        let n = 0;
+        window.fetch = async (url, options) => {
+          if(JSON.parse(options.body).action !== 'diagnostics')return base(url,options);
+          const first = ++n === 1;
+          if(first) await new Promise(resolve=>setTimeout(resolve,250));
+          return new Response(JSON.stringify({models:first?[]:[{name:'fresh',digest:'a'.repeat(64)}]}));
+        };
+    }""")
+    page.evaluate("() => Promise.all([scan(false,false),scan(true)])")
+    expect(page.locator("#model")).to_contain_text("fresh")
     assert not errors,errors
     print("PASS: studio UI, explicit consent, drafts, project boundaries, trusted model identity, safe preview, 320–1440px")
 
