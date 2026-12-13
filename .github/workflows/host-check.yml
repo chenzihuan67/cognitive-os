@@ -1,0 +1,30 @@
+name: Windows inventory smoke
+on:
+  push:
+    branches: [work/production-foundation]
+    paths: ['host-check/**', '.github/workflows/host-check.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-2022
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'PC test 資料'
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item host-check/Check-PC.cmd $dir
+          foreach ($i in 1..2) {
+            & "$dir/Check-PC.cmd"
+            if ($LASTEXITCODE) { throw 'launch' }
+          }
+          $files = @(Get-ChildItem $dir -Filter 'PC-check-*.json')
+          if ($files.Count -ne 2) { throw 'missing or overwritten report' }
+          foreach ($file in $files) {
+            $result = Get-Content -Raw $file.FullName | ConvertFrom-Json
+            if (!$result.Windows -or !$result.CPU -or !$result.RAM_GiB -or !$result.Drives.Count -or !$result.PathTools.Count) { throw 'missing fields' }
+          }
