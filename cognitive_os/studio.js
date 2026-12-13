@@ -1,164 +1,515 @@
 "use strict";
-const $=id=>document.getElementById(id), key=location.hash.slice(1)||sessionStorage.session;
-history.replaceState(null,"","/");
-if(key)sessionStorage.session=key;
-let state, device={}, url, serial=0;
-const tell=text=>$("status").textContent=text;
+const $ = id => document.getElementById(id);
+const key = location.hash.slice(1) || sessionStorage.session;
+history.replaceState(null, "", "/");
+if (key) sessionStorage.session = key;
+
+const paths = {
+  studio:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  tasks:"M9 6h12 M9 12h12 M9 18h12 M3 5l1 1 2-2 M3 11l1 1 2-2 M3 17l1 1 2-2",
+  folder:"M2 7V5a1 1 0 011-1h6l3 3h9a1 1 0 011 1v11a1 1 0 01-1 1H3a1 1 0 01-1-1z M2 10h20",
+  box:"M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5",
+  type:"M4 8V5h16v3 M12 5v14 M8 19h8",
+  grid:"M3 4h18v16H3z M3 9h18 M3 14.5h18 M9 9v11 M15 9v11",
+  image:"M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z M3 17l5-5 4 4 4-6 5 7 M8 7h1v1H8z",
+  video:"M3 5h13v14H3z M16 10l6-4v12l-6-4",
+  chip:"M5 5h14v14H5z M9 9h6v6H9z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3",
+  refresh:"M20 9a8 8 0 00-14-3L3 9 M3 4v5h5 M4 15a8 8 0 0014 3l3-3 M21 20v-5h-5",
+  arrow:"M4 12h16 M13 5l7 7-7 7",plus:"M5 12h14 M12 5v14",x:"M6 6l12 12M18 6L6 18",
+  chevron:"M9 5l7 7-7 7",menu:"M3 6h18M3 12h18M3 18h18",
+  info:"M12 2a10 10 0 100 20 10 10 0 000-20 M12 11v6 M12 7v.5",
+  lock:"M5 10h14v11H5z M8 10V7a4 4 0 018 0v3 M12 14v3",
+  upload:"M12 16V3 M6 9l6-6 6 6 M4 16v5h16v-5",
+  play:"M6 4l14 8L6 20z",power:"M12 2v10 M6 5a9 9 0 1012 0",
+  more:"M5 12h.5 M12 12h.5 M19 12h.5"
+};
+function icon(name,size=18) {
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const path=document.createElementNS(svg.namespaceURI,"path");
+  for(const [k,v] of Object.entries({width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":name==="more"?3:1.75,"stroke-linejoin":"round","stroke-linecap":"round","aria-hidden":"true"})) svg.setAttribute(k,v);
+  path.setAttribute("d",paths[name]);svg.append(path);return svg;
+}
+document.querySelectorAll("[data-icon]").forEach(el=>el.prepend(icon(el.dataset.icon)));
+function el(tag,text="",cls=""){
+  const node=document.createElement(tag);node.textContent=text;node.className=cls;return node;
+}
+const labels={text:"文本生成",image:"图片生成",video:"静帧短片",report:"表格合计",load:"加载模型",unload:"卸载模型",import:"导入 GGUF"};
+const icons={text:"type",image:"image",report:"grid",video:"video",load:"box",unload:"box",import:"box"};
+const names={queued:"已排队",running:"运行中",unknown:"待核实",review:"待验收",accepted:"已保留",abandoned:"已核实停止",failed:"失败",cancelled:"已撤销"};
+const colors={queued:"blue",running:"blue",review:"orange",accepted:"green",failed:"red",unknown:"red"};
+const views={studio:"创作台",tasks:"任务中心",library:"成果库",models:"模型管理"};
+const calls={text:"生成文本",image:"生成图片",report:"计算合计",video:"制作短片",load:"加载",unload:"卸载",import:"导入"};
+let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text";
+let limit=30, currentURL, toast, scanning, active=false, sending=false, showing="", lastScan="", selected=null;
+let revision=0, change=0, syncSeq=0;
+const drafts=new Map(), edits=new Map(), running=new Set();
+const project=()=>state.projects.find(p=>p.id===pid);
+const own=()=>state.tasks.filter(t=>t.project===pid);
+const managed=k=>["import","load","unload"].includes(k);
+const needsModel=k=>["text","image","load","unload"].includes(k);
+const memory=n=>Number.isFinite(n)?(n/1024).toFixed(1)+" GiB":"未知";
+const localTime=stamp=>new Date(stamp).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+function tell(text="",error=false){
+  clearTimeout(toast);$("status").textContent=text;$("status").className=error?"error":"";
+  if(text&&!error)toast=setTimeout(()=>tell(),6000);
+}
 async function api(action,args={}) {
-  const res=await fetch("/api",{method:"POST",headers:{"X-Session":key,"Content-Type":"application/json"},
-    body:JSON.stringify({action,args})});
-  const value=await res.json();
-  if(!res.ok)throw Error(value.error||"会话无效，请使用启动窗口的链接");
-  return value;
+  let res;
+  try{
+    res=await fetch("/api",{method:"POST",headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
+  }catch{
+    $("connection").textContent="连接中断";
+    throw Error("工作台连接中断，请重新打开启动窗口提供的页面。先核对任务状态，避免重复提交。");
+  }
+  if(res.status===403)throw Error("会话已失效，请从当前启动窗口重新打开工作台。");
+  const data=await res.json();
+  if(!res.ok)throw Error(data.error||"请求未完成，请查看任务详情");
+  return data;
+}
+function problem(e){
+  if($("panel").open){
+    $("preview").querySelector(".error")?.remove();
+    $("preview").prepend(el("p",e.message,"error"));$("preview").scrollTop=0;
+  }else{tell(e.message,true);$("status").scrollIntoView({block:"nearest"});}
 }
 function bind(button,fn){
   button.onclick=async()=>{
+    if(button.disabled)return;
     button.disabled=true;
-    try{await fn()}catch(e){tell("未完成 · "+e.message)}
-    finally{button.disabled=false}
+    try{await fn()}catch(e){problem(e)}
+    finally{button.disabled=false;controls()}
+  };
+}
+function button(label,fn,cls=""){
+  const b=el("button",label,cls);bind(b,fn);return b;
+}
+function modal(title,...contents){
+  $("panelTitle").textContent=title;
+  $("preview").replaceChildren(...contents);$("decisions").replaceChildren();
+  if(!$("panel").open)$("panel").showModal();
+  $("preview").scrollTop=0;
+}
+$("hidePanel").onclick=()=>$("panel").close();
+$("panel").onclose=()=>{
+  if(currentURL)URL.revokeObjectURL(currentURL);
+  currentURL=null;showing="";$("preview").replaceChildren();$("decisions").replaceChildren();
+};
+function menu(open){
+  $("sidebar").classList.toggle("open",open);$("shade").hidden=!open;
+  document.querySelector(".workspace").inert=open;
+  if(open)$("dismiss").focus();
+}
+$("menu").onclick=()=>menu(true);
+$("dismiss").onclick=$("shade").onclick=()=>{menu(false);$("menu").focus()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("shade").hidden)menu(false)});
+window.matchMedia("(min-width:851px)").onchange=()=>menu(false);
+
+function profilesKey(){return JSON.stringify([pid,kind,selected?.name,selected?.digest])}
+function fields(){
+  return {source:$("source").value,license_note:$("license").value,minimum:$("minimum").value};
+}
+function ready(f){return Boolean(f.source.trim()&&f.license_note.trim()&&(kind==="import"||Number(f.minimum)>0))}
+function fill(f={}){
+  $("source").value=f.source||"";$("license").value=f.license_note||"";$("minimum").value=f.minimum||"";
+}
+function remember(){
+  if(!pid||project()?.closed||$("compose").hidden)return;
+  drafts.set(pid+kind,{text:$("input").value,pin:$("pin").value,file:$("file").files[0]});
+}
+function updateCounter(){
+  $("counter").textContent=$("input").value.length.toLocaleString()+" 字符";
+  $("input").disabled=kind==="report"&&!!$("file").files.length;
+  $("fileTitle").textContent=$("file").files[0]?.name||"拖入文件，或点击选择";
+}
+function useFile(file){
+  const data=new DataTransfer();if(file)data.items.add(file);
+  $("file").files=data.files;updateCounter();
+}
+function form(k){
+  revision++;change++;kind=k;
+  const draft=drafts.get(pid+k);
+  $("tools").hidden=managed(k);$("manage").hidden=!managed(k);
+  document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.kind===k));
+  $("files").hidden=!["report","video"].includes(k);
+  $("editor").hidden=!["report","image","text"].includes(k);
+  $("models").hidden=!needsModel(k)&&k!=="import";
+  $("existing").hidden=!needsModel(k);$("importBox").hidden=k!=="import";
+  $("operation").hidden=!["load","unload"].includes(k);
+  $("operation").textContent=k==="load"?"预热模型，保留约 5 分钟。直接生成文本时也会自动加载。":"卸载已驻留的模型，不删除文件。请确认其他程序未在使用。";
+  $("engine").textContent=k==="image"?"WebUI":"Ollama";
+  $("pin").value=draft?.pin||"";$("input").value=draft?.text||"";
+  $("input").placeholder=({text:"想让模型完成什么？写下问题、背景或要求…",image:"描述画面、光线与构图…",report:"粘贴 UTF-8 CSV，第一行为 id,amount，或选择上方文件。"})[k]||"";
+  $("textHint").textContent=({text:"单次推理 · 最多 4,096 个新 token",image:"WebUI · 512 × 512 PNG",report:"空白金额单独计数，不补零"})[k]||"";
+  $("hint").textContent=k==="report"?"UTF-8 CSV · 以文件内容为准 · 最大 8 MiB":"单张 RGB / RGBA PNG · 最大 8 MiB · 生成 2 秒 MP4";
+  $("file").accept=k==="report"?".csv,text/csv":".png,image/png";
+  $("sample").hidden=k!=="report";useFile(draft?.file);
+  $("runLabel").textContent="授权并"+calls[k];selected=null;
+  populate();
+}
+function choices(){
+  const list=(kind==="image"?device.images:device.models)||[];
+  return kind==="unload"?list.filter(m=>device.loaded?.[m.name]?.digest===m.digest):list;
+}
+function populate(preferred=selected){
+  const items=needsModel(kind)?choices():[];
+  const prior=own().find(t=>["accepted","review"].includes(t.state)&&
+    (kind==="image"?t.spec.kind==="image":["text","load"].includes(t.spec.kind))&&
+    items.some(m=>m.name===t.spec.name&&m.digest===t.spec.pin));
+  const keep=items.find(m=>m.name===preferred?.name&&m.digest===preferred?.digest);
+  const chosen=keep||(!preferred&&prior&&items.find(m=>m.name===prior.spec.name))||null;
+  const select=$("model");
+  select.replaceChildren(new Option(items.length?"选择模型":"暂无可选模型",""),
+    ...items.map(m=>new Option(m.name+(m.bytes?"  ·  "+memory(m.bytes/1048576):""),m.name)));
+  select.value=chosen?.name||"";
+  choose(chosen,Boolean(keep));
+}
+function choose(m,keep=false){
+  selected=m;
+  const k=kind, granted=k==="import"||(needsModel(k)&&k!=="unload"&&m);
+  $("grant").hidden=!granted;$("budget").hidden=k==="import";
+  if(!keep&&k!=="unload"){
+    const edited=edits.get(profilesKey());
+    const recent=m&&own().find(t=>["review","accepted"].includes(t.state)&&!t.revoked&&
+      t.spec.name===m.name&&t.spec.pin===m.digest&&
+      (k==="image"?t.spec.kind==="image":["text","load"].includes(t.spec.kind)));
+    const info=edited||recent?.spec||{};
+    fill(info);$("grant").open=!ready(fields())||k==="import";
+    $("reuse").textContent=edited?"本次编辑":recent?"沿用本项目登记 · 请核对用途":"首次使用请填写";
+  }
+  const live=m&&device.loaded?.[m.name];
+  $("loaded").textContent=!m?"":k==="image"?"当前检查点":live?.digest===m.digest?"已加载":device.loaded?"未加载":"状态未知";
+  $("loaded").className="tag "+(live?.digest===m?.digest&&m||k==="image"?"green":"");
+  controls();
+}
+function laneBlock(){
+  return state.tasks.find(t=>["running","unknown"].includes(t.state)&&t.spec.lane===(["video","report"].includes(kind)?"cpu":"gpu"));
+}
+function controls(){
+  const block=laneBlock(), modelRequired=needsModel(kind);
+  const missing=modelRequired&&!choices().length;
+  const other=["text","load"].includes(kind)&&selected&&Object.keys(device.loaded||{}).some(n=>n!==selected.name);
+  let hint="";
+  if(missing) hint=!lastScan?"正在检测本机服务…":kind==="image"?"没有可用的图片模型。请检查本机 WebUI 的 API 和当前 safetensors 模型。":
+    !device.models?"未连接到本机 Ollama。请启动服务后刷新设备。":kind==="unload"?"没有确认可卸载的驻留模型。":"未发现文本模型。请检查模型目录或导入 GGUF。";
+  if(other)hint="已有其他模型驻留。切换前请先核对并卸载。";
+  $("availability").hidden=!hint;$("availability").textContent=hint;
+  if(other)$("availability").append(button("查看驻留模型",()=>navigate("models","unload")));
+  if(missing&&lastScan)$("availability").append(button("重新检测",()=>scan(true)));
+  $("inspect").disabled=!selected;
+  const blocked=sending||!project()||project().closed||missing;
+  $("submit").disabled=Boolean(blocked||block||other);
+  $("queue").disabled=Boolean(blocked);
+  const box=$("blocker");box.hidden=!block||$("compose").hidden;
+  if(!box.hidden){
+    const p=state.projects.find(p=>p.id===block.project);
+    box.replaceChildren("「"+p.title+"」的"+labels[block.spec.kind]+(block.state==="unknown"?"尚未确认停止":"正在执行")+"，可先排队。",button("查看任务",()=>switchTo(block.project,"tasks")));
   }
 }
-function reset(){
-  if(url)URL.revokeObjectURL(url);
-  $("preview").replaceChildren();
+$("model").onchange=()=>{change++;choose(choices().find(m=>m.name===$("model").value)||null)};
+$("grant").oninput=()=>{change++;edits.set(profilesKey(),fields());$("reuse").textContent="本次编辑"};
+$("input").oninput=()=>{change++;updateCounter()};
+$("file").onchange=()=>{change++;updateCounter()};
+$("drop").ondragover=e=>e.preventDefault();
+$("drop").ondrop=e=>{e.preventDefault();change++;useFile(e.dataTransfer.files[0])};
+$("sample").onclick=()=>{
+  if(($("file").files.length||$("input").value)&&!confirm("将当前表格草稿替换为示例？"))return;
+  change++;$("input").value="id,amount\n001,12\n001,\n002,7";useFile();
+};
+function deviceInfo(){
+  const gpu=device.gpu?.devices?.[0];
+  $("gpuName").textContent=gpu?.name?.replace("NVIDIA GeForce ","")||"显卡状态未知";
+  $("gpuDot").classList.toggle("on",Boolean(gpu));
+  $("memory").textContent=memory(gpu?.memory_free_mib);
+  $("vram").max=gpu?.memory_total_mib||1;$("vram").value=gpu?.memory_free_mib||0;
+  $("resident").textContent=device.loaded?Object.keys(device.loaded).join("、")||"暂无驻留模型":"驻留状态未知";
+  $("resident").title=$("resident").textContent;
 }
-function form(){
-  const k=$("kind").value, local=["video","report"].includes(k);
-  $("models").hidden=local;
-  $("textHint").hidden=k!=="text";
-  $("existing").hidden=$("budget").hidden=k==="import";
-  $("importBox").hidden=k!=="import";
-  $("pin").value="";
-  $("grant").hidden=k==="unload";
-  $("files").hidden=!local;
-  $("file").value="";
-  $("input").hidden=!["report","text","image"].includes(k);
-  $("input").value=k==="report"?"id,amount\n001,12\n001,\n002,7":"";
-  $("hint").textContent=k==="report"?"可直接用下方示例，或选择 UTF-8 CSV 替代。空金额单列为缺失。":"选择 8 MiB 以内的 RGB/RGBA PNG，输出两秒短片。";
-  $("model").replaceChildren(...((k==="image"?device.images:device.models)||[]).map(m=>new Option(m.name,m.name)));
-  clearMeta();
+async function scan(notify=false){
+  if(!scanning){
+    scanning=api("diagnostics").then(data=>{
+      device=data;lastScan=new Date().toLocaleTimeString();deviceInfo();
+      if(needsModel(kind))populate();
+      else controls();
+    }).finally(()=>{scanning=null});
+  }
+  await scanning;
+  if(notify)tell("设备已刷新 · "+lastScan);
 }
-function clearMeta(){ $("meta").textContent=""; $("source").value=$("license").value="" }
-$("model").onchange=clearMeta;
-$("kind").onchange=form;
-$("project").onchange=()=>{form();reset();draw()};
-const names={queued:"等待手动执行",running:"执行中",unknown:"停止情况待核实",review:"待本人验收",
- accepted:"已验收",abandoned:"已核实停止",failed:"失败",cancelled:"已撤销"};
-async function refresh(id){
-  const seq=++serial, data=await api("snapshot");
-  if(seq!==serial)return;
+bind($("scan"),()=>scan(true));
+function details(label,value){
+  const box=el("details");box.append(el("summary",label),el("pre",typeof value==="string"?value:JSON.stringify(value,null,2)));return box;
+}
+function devices(){
+  menu(false);
+  const gpu=device.gpu?.devices?.[0],live=Object.entries(device.loaded||{});
+  modal("设备与服务",el("h3",gpu?.name||"未确认可用显卡"),
+    el("p","可用 "+memory(gpu?.memory_free_mib)+" / "+memory(gpu?.memory_total_mib)+" · 快照 "+(lastScan||"尚未完成")),
+    el("h3","Ollama · "+(device.models?device.models.length+" 个模型":"未连接")),
+    el("p",device.loaded?live.map(([n,m])=>n+"　"+memory(m.bytes/1048576)).join("\n")||"暂无驻留模型":"驻留状态未知"),
+    el("h3","图片与短片"),el("p","WebUI "+(device.images?.length?"已连接":"无可用检查点")+"　·　FFmpeg "+(device.ffmpeg?"可用":"未检测到")),
+    details("原始检测数据",device));
+  $("decisions").append(button("刷新设备",async()=>{await scan();if($("panel").open)devices()},"primary"));
+}
+$("topDevice").onclick=$("system").onclick=devices;
+bind($("inspect"),async()=>{
+  const m=selected, id=revision;
+  const meta=await api("describe",{kind,name:m.name});
+  if(revision!==id||selected?.name!==m.name)return;
+  if(m.digest!==meta.digest)throw Error("模型摘要已改变，请刷新设备并重新核对");
+  modal(m.name,el("p","SHA-256　"+meta.digest),el("h3","引擎返回的许可"),el("pre",meta.license||"暂无许可信息，请核对发布方。"));
+});
+
+function navigate(next,k,switching=false){
+  menu(false);if(!switching)remember();view=next;limit=30;tell();
+  $("heading").textContent=$("breadcrumb").textContent=views[view];
+  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
+  $("filter").value="";$("search").value="";
+  $("welcome").hidden=Boolean(project());
+  $("cancelCreate").hidden=!project();
+  $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
+  if(!$("compose").hidden)form(k||(view==="models"?"load":"text"));
+  $("filters").hidden=!["tasks","library"].includes(view);
+  $("filter").hidden=view==="library";$("all").hidden=!$("filters").hidden;
+  draw();window.scrollTo(0,0);
+}
+function switchTo(id,next){
+  remember();pid=id;revision++;change++;sessionStorage.project=id;
+  navigate(next||(project()?.closed?"library":"studio"),undefined,true);
+}
+function projectList(){
+  $("projects").replaceChildren();
+  for(const p of state.projects){
+    const b=button("",()=>switchTo(p.id));
+    b.append(el("span",p.title));b.title=p.title+" · "+p.id.slice(0,6);
+    b.setAttribute("aria-current",String(p.id===pid));
+    if(p.closed)b.append(el("small","已结项"));
+    else if(state.projects.some(q=>q.id!==p.id&&q.title===p.title))b.append(el("small",p.id.slice(0,6)));
+    $("projects").append(b);
+  }
+}
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>navigate(b.dataset.view));
+document.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{
+  if(kind!==b.dataset.kind){remember();tell();form(b.dataset.kind)}
+});
+$("all").onclick=()=>navigate("tasks");
+$("newProject").onclick=()=>{
+  menu(false);$("welcome").hidden=false;$("cancelCreate").hidden=!project();$("title").focus();
+};
+$("cancelCreate").onclick=()=>$("welcome").hidden=true;
+$("projectForm").onsubmit=async e=>{
+  e.preventDefault();if($("create").disabled)return;
+  $("create").disabled=true;
+  try{
+    const id=await api("project",{title:$("title").value});
+    await refresh(id);$("title").value="";tell("项目已创建");
+  }catch(e){problem(e)}finally{$("create").disabled=false}
+};
+bind($("close"),async()=>{
+  const id=pid;
+  if(!confirm("结项「"+project().title+"」将删除本项目的暂存输入与草稿。保留已验收成果和回执，不清理独立备份或引擎缓存。确认结项？"))return;
+  await api("close",{project:id});
+  for(const k of drafts.keys())if(k.startsWith(id))drafts.delete(k);
+  for(const k of edits.keys())if(JSON.parse(k)[0]===id)edits.delete(k);
+  await refresh();
+  if(pid===id){$("input").value="";$("file").value="";$("pin").value="";navigate("library");tell("已结项，已保留成果仍可下载")}
+});
+async function refresh(go){
+  const seq=++syncSeq, data=await api("snapshot");
+  if(seq!==syncSeq&&!go)return;
   state=data;
-  const old=id||$("project").value||sessionStorage.project;
-  $("project").replaceChildren(...state.projects.map(p=>new Option(p.title+" · "+p.id.slice(0,6)+(p.closed?"（已结项）":""),p.id)));
-  if(state.projects.some(p=>p.id===old))$("project").value=old;
-  draw();
-}
-async function show(t,preview){
-  const value=await api("result",{ident:t.id,preview});
-  if(t.project!==$("project").value)return;
-  reset();
-  const bytes=Uint8Array.from(atob(value.data),c=>c.charCodeAt(0)), ext=value.suffix;
-  url=URL.createObjectURL(new Blob([bytes],{type:({png:"image/png",mp4:"video/mp4"})[ext]||"text/plain"}));
-  if(!preview){
-    const a=document.createElement("a");a.href=url;a.download=t.id+"."+ext;a.click();return;
-  }
-  const node=document.createElement(({png:"img",mp4:"video"})[ext]||"pre");
-  if(node.tagName==="PRE")node.textContent=new TextDecoder().decode(bytes);
-  else{node.src=url;node.controls=true}
-  const accept=document.createElement("button");accept.textContent="确认验收并保留";
-  bind(accept,()=>decide(t,"accept",t.hash));
-  $("preview").append(t.id+" · SHA-256 "+t.hash,node,accept);
-  $("preview").scrollIntoView();
-}
-async function decide(t,action,note=""){
-  await api("decide",{ident:t.id,action,note});reset();await refresh();tell("已登记本次决定");
-}
-function draw(){
-  sessionStorage.project=$("project").value;
-  const pid=$("project").value, tasks=state.tasks.filter(t=>t.project===pid);
-  $("tasks").replaceChildren();
-  if(!tasks.length)$("tasks").textContent="还没有任务";
-  for(const t of tasks){
-    const box=document.createElement("article"), row=document.createElement("div"), spec=JSON.parse(t.spec);
-    row.className="row";
-    box.textContent=t.id.slice(0,8)+" · "+spec.kind+" "+spec.name+" · "+names[t.state]+(t.revoked?"（已撤权）":"");
-    const info=document.createElement("details"), title=document.createElement("summary"), detail=document.createElement("pre");
-    title.textContent="任务回执和授权";detail.textContent=JSON.stringify({...t,spec},null,2);info.append(title,detail);
-    box.append(row,info);$("tasks").append(box);
-    function add(label,fn){const b=document.createElement("button");b.textContent=label;bind(b,fn);row.append(b)}
-    if(t.state==="queued")add("执行",async()=>{
-      tell("正在核对授权与资源。执行中可刷新或撤权。");
-      const poll=setInterval(()=>refresh().catch(()=>{}),1200);
-      try{await api("run",{ident:t.id});tell("执行已返回，请核对任务状态")}
-      finally{clearInterval(poll);await refresh()}
-    });
-    if(t.state==="failed"){
-      const event=state.events.find(e=>e.task===t.id&&e.action==="failed");
-      if(event)box.append(document.createTextNode(event.note));
-    }
-    if(spec.kind==="text"&&["abandoned","failed"].includes(t.state)&&!state.projects.find(p=>p.id===pid).closed)
-      add("恢复为文本草稿",async()=>{
-        if(!confirm("将原输入填入表单并替换当前草稿。不会自动发送，需重新授权。"))return;
-        const draft=await api("draft",{ident:t.id,project:pid});
-        const current=await api("diagnostics");
-        if($("project").value!==pid)return;
-        if(!current.models?.some(m=>m.name===spec.name&&m.digest===spec.pin))
-          throw Error("原模型未发现或版本已变化，未恢复草稿");
-        device=current;
-        $("devices").textContent=JSON.stringify(device,null,2);
-        $("kind").value="text";form();$("model").value=spec.name;
-        $("input").value=draft;$("source").value=spec.source;$("license").value=spec.license_note;
-        $("minimum").value=spec.minimum;$("input").focus();
-        tell("草稿已恢复。核对后重新授权并执行，旧任务保持原状。");
-      });
-    if(t.state==="review")add("预览并验收",()=>show(t,true));
-    if(t.state==="accepted")add("下载成果",()=>show(t,false));
-    if(!t.revoked&&["queued","running","review","unknown"].includes(t.state))
-      add("撤权",()=>{if(confirm("禁止发布并丢弃待验成果。已发出的请求可能继续运行，确认撤权？"))return decide(t,"revoke")});
-    if(t.state==="unknown")add("登记停止依据",()=>{
-      const note=prompt("独立核实本次请求已结束或相关进程已停止后，填写依据（至少 8 字）。未核实时请取消。");
-      if(note)return decide(t,"stopped",note);
-    });
-  }
-  $("history").textContent=state.events.filter(e=>tasks.some(t=>t.id===e.task)).map(e=>[e.stamp,e.task.slice(0,8),e.action,e.note].join(" ")).join("\n");
+  for(const t of state.tasks)t.spec=JSON.parse(t.spec);
+  $("connection").replaceChildren(el("i","","dot on"),"本机已连接");
+  if(go||!project()){
+    const prev=sessionStorage.project;
+    const latest=state.tasks.find(t=>state.projects.some(p=>p.id===t.project&&!p.closed));
+    const target=go||state.projects.find(p=>p.id===prev)?.id||latest?.project||state.projects[0]?.id||"";
+    switchTo(target);
+  }else{draw()}
 }
 bind($("refresh"),()=>refresh());
-bind($("create"),async()=>{
-  const id=await api("project",{title:$("title").value});$("title").value="";reset();form();await refresh(id);tell("已建立独立项目");
-});
-bind($("close"),async()=>{
-  if(confirm("结项会删除本项目暂存输入，保留回执和已验收成果。独立备份及引擎缓存不受影响。确认？")){
-    await api("close",{project:$("project").value});reset();form();await refresh();tell("已结项");
+async function decide(t,action,note=""){
+  await api("decide",{ident:t.id,action,note});
+  if($("panel").open)$("panel").close();
+  await refresh();tell(action==="accept"?"已保留，可在成果库查看或下载":"任务状态已更新");
+}
+function receipt(t){
+  const {spec,...info}=t;
+  return details("任务回执和授权",Object.assign(info,{spec}));
+}
+function renderText(text){
+  const reader=el("div");
+  for(const line of text.split(/\n+/)){
+    if(!line.trim()||line.trim()==="---")continue;
+    const title=/^#{1,6} /.test(line);
+    const p=el(title?"h3":"p");
+    const clean=line.replace(/^#{1,6} /,"").replace(/^\s*[-*] /,"• ");
+    const chunks=clean.split("**");
+    chunks.forEach((part,i)=>p.append(i%2&&i<chunks.length-1?el("strong",part):document.createTextNode(part)));
+    reader.append(p);
   }
-});
-bind($("scan"),async()=>{
-  tell("检测中…");const next=await api("diagnostics");
-  const before=($("kind").value==="image"?device.images:device.models)?.find(m=>m.name===$("model").value);
-  device=next;$("devices").textContent=JSON.stringify(device,null,2);
-  $("hardware").open=true;
-  const k=$("kind").value;
-  $("model").replaceChildren(...((k==="image"?device.images:device.models)||[]).map(m=>new Option(m.name,m.name)));
-  if(before&&(k==="image"?device.images:device.models)?.some(m=>m.name===before.name&&m.digest===before.digest))
-    $("model").value=before.name;
-  else if(["load","unload","text","image"].includes(k))clearMeta();
-  tell("检测完成。null 表示未知，空列表表示没有确认可用的模型。");
-});
-bind($("inspect"),async()=>{
-  $("meta").textContent=JSON.stringify(await api("describe",{kind:$("kind").value,name:$("model").value}),null,2);
-});
-bind($("submit"),async()=>{
-  const kind=$("kind").value,project=$("project").value,local=["report","video"].includes(kind);
-  if(!project)throw Error("请先新建项目");
-  const name=local?"":$("model").value, file=$("file").files[0];
-  const chosen=((kind==="image"?device.images:device.models)||[]).find(m=>m.name===name);
-  if(!local&&kind!=="import"&&!chosen)throw Error("请先检测并选择模型");
-  const args={project,request:crypto.randomUUID().replaceAll("-",""),kind,name,pin:kind==="import"?$("pin").value.trim():chosen?.digest||"",
-    source:$("source").value,license_note:$("license").value,minimum:Number($("minimum").value)};
-  if(file&&file.size>8388608)throw Error("副本超过 8 MiB");
-  if(kind==="video"&&!file)throw Error("请选择 PNG");
-  const raw=local&&file?new Uint8Array(await file.arrayBuffer()):new TextEncoder().encode($("input").hidden?"":$("input").value);
-  let binary="";
-  for(let i=0;i<raw.length;i+=16384)binary+=String.fromCharCode(...raw.subarray(i,i+16384));
-  args.data=btoa(binary);await api("submit",args);await refresh();tell("已加入队列，请在任务中点击执行");
-});
-form();refresh().then(()=>tell("本机已连接 · 先建项目，可直接试跑示例表格")).catch(e=>tell(e.message));
+  return reader;
+}
+function reportTable(raw){
+  const rows=Object.entries(JSON.parse(raw));
+  const table=el("table"),head=el("tr");
+  for(const col of ["ID","已知合计","缺失","行数"])head.append(el("th",col));
+  table.append(head);
+  for(const [key,val] of rows.slice(0,100)){
+    const row=el("tr");
+    for(const cell of [key,val.known_sum??"未知",val.missing,val.rows])row.append(el("td",String(cell)));
+    table.append(row);
+  }
+  const out=el("div");out.append(table);
+  if(rows.length>100)out.append(el("small","共 "+rows.length+" 项，仅预览前 100 项。"));
+  out.append(details("原始 JSON",raw));return out;
+}
+async function show(t,download=false){
+  const data=await api("result",{ident:t.id,preview:t.state==="review"});
+  if(pid!==t.project)return;
+  const bytes=Uint8Array.from(atob(data.data),c=>c.charCodeAt(0)),ext=data.suffix;
+  const blob=new Blob([bytes],{type:({png:"image/png",mp4:"video/mp4"})[ext]||"text/plain"});
+  if(download){
+    const a=el("a");a.href=URL.createObjectURL(blob);a.download=t.id+"."+ext;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);return;
+  }
+  const text=["txt","json"].includes(ext)?new TextDecoder().decode(bytes):"";
+  let body;
+  if(ext==="txt")body=renderText(text);
+  else if(t.spec.kind==="report")body=reportTable(text);
+  else if(ext==="json")body=el("pre",JSON.stringify(JSON.parse(text),null,2));
+  else{
+    body=el(ext==="png"?"img":"video");currentURL=URL.createObjectURL(blob);body.src=currentURL;
+    body.controls=true;body.alt="图片成果";
+  }
+  showing=t.id;
+  modal(labels[t.spec.kind]+" · "+(t.spec.name||t.id.slice(0,8)),body);
+  if(ext==="txt")$("preview").append(details("查看原文",text));
+  $("preview").append(receipt(t));
+  if(t.state==="review")$("decisions").append(button("稍后验收",()=>$("panel").close()),button("确认验收并保留",()=>decide(t,"accept",t.hash),"primary"));
+  else $("decisions").append(button("下载成果",()=>show(t,true),"primary"));
+}
+async function restore(t){
+  if(!confirm("恢复该任务的输入到文本草稿？现有文本草稿将被替换，执行前仍须重新授权。"))return;
+  const token=change;
+  const [draft]=await Promise.all([api("draft",{ident:t.id,project:pid}),scan()]);
+  if(t.project!==pid||token!==change)throw Error("页面已切换，未覆盖当前输入");
+  const m=device.models?.find(m=>m.name===t.spec.name&&m.digest===t.spec.pin);
+  if(!m)throw Error("原模型未发现或摘要变化，未覆盖草稿");
+  navigate("studio","text");$("model").value=m.name;choose(m);
+  $("input").value=draft;fill(t.spec);edits.set(profilesKey(),fields());
+  $("reuse").textContent="已恢复登记 · 请核对用途";$("grant").open=false;
+  updateCounter();$("input").focus();tell("已恢复原问题和模型资料，确认后即可生成。");
+}
+function revoke(t){
+  if(confirm("撤权后丢弃待验成果。已经发出的请求可能仍会继续，确认撤权？"))return decide(t,"revoke");
+}
+function taskRow(t){
+  const box=el("article"),row=el("div","","row"),spec=t.spec;
+  box.dataset.task=t.id;
+  const mark=el("div","","kind "+spec.kind);mark.append(icon(icons[spec.kind],20));
+  const item=el("div","","item");
+  item.append(el("strong",labels[spec.kind]+(spec.name?" · "+spec.name:"")),el("small",localTime(t.created)+"　"+t.id.slice(0,8)));
+  const buttons=el("div","","row buttons");
+  const badge=el("span",names[t.state]+(t.revoked&&["running","unknown"].includes(t.state)?" · 已撤权":""),"tag "+(colors[t.state]||""));
+  row.append(mark,item,badge,buttons);box.append(row);
+  if(t.state==="queued"&&!running.has(t.id))buttons.append(button("执行",()=>run(t.id,t.project)));
+  if(t.state==="review")buttons.append(button("预览并验收",()=>show(t),"link"));
+  if(t.state==="accepted")buttons.append(button("查看",()=>show(t),"link"),button("下载成果",()=>show(t,true)));
+  if(spec.kind==="text"&&["abandoned","failed"].includes(t.state)&&!project().closed)
+    buttons.append(button("恢复为文本草稿",()=>restore(t),"link"));
+  if(t.state==="unknown")buttons.append(button("登记停止依据",()=>{
+    const note=prompt("仅在独立确认该请求或相关进程结束后，填写至少 8 字的核实依据。仅超时不可解除占用。");
+    if(note)return decide(t,"stopped",note);
+  }));
+  if(t.state==="failed"){
+    const event=state.events.find(e=>e.task===t.id&&e.action==="failed");
+    if(event)box.append(el("small",event.note));
+  }
+  if(!t.revoked&&["queued","running","review","unknown"].includes(t.state))buttons.append(button("撤权",()=>revoke(t),"danger"));
+  const more=button("",()=>{
+    const data=receipt(t);data.open=true;
+    modal(labels[spec.kind]+" · "+t.id.slice(0,8),data);
+  },"icon");
+  more.title="任务回执和授权";more.setAttribute("aria-label",more.title);more.append(icon("more"));
+  buttons.append(more);return box;
+}
+function draw(){
+  projectList();controls();
+  $("projectName").textContent=project()?.title||"未选择项目";
+  $("close").hidden=!project()||project().closed;
+  $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
+  $("taskPanel").hidden=!project();
+  const list=own(), filter=$("filter").value,term=$("search").value.toLowerCase().trim();
+  const pending=list.filter(t=>["unknown","review","running","queued"].includes(t.state)).length;
+  $("pending").textContent=pending||"";
+  const filtered=list.filter(t=>{
+    if(view==="library"&&t.state!=="accepted")return false;
+    if(view==="tasks"&&filter){
+      const group=({issue:["unknown","failed"],past:["abandoned","cancelled"]})[filter]||[filter];
+      if(!group.includes(t.state))return false;
+    }
+    return (labels[t.spec.kind]+t.id+t.spec.name).toLowerCase().includes(term);
+  });
+  const compact=$("filters").hidden;
+  $("taskTitle").textContent=compact?"最近任务":(view==="library"?"已保留成果":"项目任务")+" · "+filtered.length;
+  $("tasks").replaceChildren(...filtered.slice(0,compact?5:limit).map(taskRow));
+  if(!filtered.length){
+    const empty=el("div",term||filter?"没有匹配的任务":view==="library"?"验收并保留后，成果会在这里出现。":"还没有任务。选择上方工具开始创作。","empty");
+    empty.prepend(icon(view==="library"?"folder":"tasks",26));$("tasks").append(empty);
+  }
+  $("more").hidden=compact||filtered.length<=limit;
+  const ids=new Set(list.map(t=>t.id));
+  $("history").textContent=state.events.filter(e=>ids.has(e.task)).map(e=>[localTime(e.stamp),e.task.slice(0,8),names[e.action]||e.action,e.note].join("  ")).join("\n")||"暂无记录";
+  if(showing&&!list.some(t=>t.id===showing&&["accepted","review"].includes(t.state)))$("panel").close();
+}
+$("filter").onchange=$("search").oninput=()=>{limit=30;draw()};
+$("more").onclick=()=>{limit+=30;draw()};
+async function run(id,projectId){
+  if(running.has(id))return;
+  running.add(id);const scope=revision;
+  const tick=()=>refresh().catch(problem);
+  const poll=setInterval(tick,2000);
+  try{
+    tell("正在核对授权与资源，可以继续编辑草稿。");
+    const call=api("run",{ident:id});
+    setTimeout(()=>{if(running.has(id))tick()},180);
+    await call;
+  }finally{
+    clearInterval(poll);running.delete(id);await refresh();
+    scan().catch(problem);
+  }
+  const t=state.tasks.find(t=>t.id===id);
+  if(t?.state==="review"&&scope===revision&&projectId===pid&&!$("panel").open)await show(t);
+  else if(t?.state==="review")tell("任务已完成，可在原项目验收");
+}
+async function submit(now){
+  if(sending)return;
+  const k=kind, file=$("file").files[0],m=selected,id=pid;
+  if(!id||project()?.closed)throw Error("请先创建一个开放项目");
+  if(needsModel(k)&&!m){$("model").focus();throw Error("请选择要使用的本地模型")}
+  if(!$("grant").hidden&&!ready(fields())){
+    $("grant").open=true;
+    [$("source"),$("license"),$("minimum")].find(input=>!input.value.trim()||!input.validity.valid)?.focus();
+    throw Error("请先填写来源、许可与适用的显存门槛");
+  }
+  if(file&&file.size>8388608)throw Error("输入超过 8 MiB");
+  if(k==="video"&&!file)throw Error("请先选择 PNG 文件");
+  if(!$("editor").hidden&&!file&&!$("input").value.trim()){$("input").focus();throw Error("请先填写内容")}
+  const args={project:id,request:crypto.randomUUID().replaceAll("-",""),kind:k,name:needsModel(k)?m.name:"",
+    pin:k==="import"?$("pin").value.trim().toLowerCase():needsModel(k)?m.digest:"",
+    source:"",license_note:"",minimum:0};
+  if(!$("grant").hidden)Object.assign(args,fields(),{minimum:k==="import"?0:Number($("minimum").value)});
+  const prompt=$("editor").hidden?"":$("input").value;
+  sending=true;controls();tell("正在登记"+labels[k]+"…");
+  try{
+    const raw=file?new Uint8Array(await file.arrayBuffer()):new TextEncoder().encode(prompt);
+    let binary="";
+    for(let i=0;i<raw.length;i+=16384)binary+=String.fromCharCode(...raw.subarray(i,i+16384));
+    args.data=btoa(binary);
+    const task=await api("submit",args);
+    if(now)await run(task,id);
+    else{await refresh();tell("已排队，点击任务旁的执行按钮即可开始。")}
+  }finally{sending=false;controls()}
+}
+bind($("queue"),()=>submit(false));bind($("submit"),()=>submit(true));
+refresh().then(()=>scan()).catch(problem);

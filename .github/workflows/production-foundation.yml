@@ -30,5 +30,13 @@ jobs:
         run: |
           set -eu
           for iteration in 1 2 3; do
+            if [ "$iteration" = 1 ]; then export STUDIO_SHOTS=1; else unset STUDIO_SHOTS; fi
             python -m tests_browser.studio_smoke
           done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-studio-${{ matrix.os }}
+          path: screens/*.png
+          if-no-files-found: ignore
+          retention-days: 7

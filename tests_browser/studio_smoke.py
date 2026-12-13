@@ -1,69 +1,144 @@
-"""Run with python -m tests_browser.studio_smoke."""
+"""Real browser and SQLite, simulated local engines. Never read a private instance."""
 from pathlib import Path
-from unittest.mock import patch
-from cognitive_os import studio_tools as tools
+import os
 from tempfile import TemporaryDirectory
 from threading import Thread
+from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
+from cognitive_os import studio_tools as tools
+from cognitive_os.studio_server import Studio, server
 from init_instance import initialize
-from cognitive_os.studio_server import Studio,server
 
-with TemporaryDirectory() as tmp, sync_playwright() as p:
-    app = Studio(initialize(Path(tmp)/'demo'))
-    http,url = server(app)
+
+def check_width(page):
+    for width in [320,375,768,1024,1440]:
+        page.set_viewport_size(dict(width=width,height=900))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+
+
+def screenshot(page,name):
+    if os.getenv("STUDIO_SHOTS"):
+        Path("screens").mkdir(exist_ok=True)
+        page.screenshot(path=f"screens/{name}.png",full_page=True)
+
+
+def test(page,app):
+    errors=[]
+    page.on("pageerror",lambda error:errors.append(str(error)))
+    page.set_default_timeout(8000)
+    page.on("dialog",lambda dialog:dialog.accept())
+    expect(page.locator("#connection")).to_contain_text("已连接")
+    page.fill("#title","创意笔记")
+    page.click("#create")
+    expect(page.locator("#editor")).to_be_visible()
+    expect(page.locator('[data-kind="text"]')).to_have_attribute("aria-pressed","true")
+    page.fill("#input","保留草稿")
+    page.click('[data-kind="report"]')
+    expect(page.locator("#input")).to_have_value("")
+    page.click("#sample")
+    page.click("#queue")
+    page.get_by_role("button",name="执行",exact=True).click()
+    expect(page.locator("#panel")).to_be_visible()
+    expect(page.locator("#preview td").nth(1)).to_have_text("12")
+    expect(page.locator("#preview td").nth(2)).to_have_text("1")
+    check_width(page)
+    page.get_by_text("确认验收并保留").click()
+    with page.expect_download() as download:
+        page.get_by_text("下载成果").click()
+    assert '"missing": 1' in download.value.path().read_text()
+    page.click('[data-kind="text"]')
+    expect(page.locator("#input")).to_have_value("保留草稿")
+    page.click("#newProject")
+    page.fill("#title","脚本工作室")
+    page.click("#create")
+    expect(page.locator("#projectName")).to_have_text("脚本工作室")
+    expect(page.locator("#input")).to_have_value("")
+    page.get_by_role("button",name="创意笔记").click()
+    expect(page.locator("#input")).to_have_value("保留草稿")
+    page.click("#close")
+    expect(page.locator("#status")).to_contain_text("已结项")
+    expect(page.locator("#compose")).to_be_hidden()
+    page.reload()
+    page.get_by_text("下载成果").wait_for()
+    page.get_by_role("button",name="脚本工作室").click()
+    pid=app.snapshot()["projects"][0]["id"]
+    model=dict(name="qwen3.5:9b",digest="a"*64,bytes=6550825550)
+    devices=dict(models=[dict(name="other",digest="b"*64),model],
+                 gpu=dict(devices=[dict(name="NVIDIA GeForce RTX 3090",memory_total_mib=24576,memory_free_mib=16700)]),
+                 loaded={model["name"]:dict(bytes=5800000000,digest=model["digest"])},images=None,ffmpeg=False)
+    with patch.object(tools,"describe",return_value=model),patch.object(tools,"preflight"),patch.object(
+            tools,"diagnostics",return_value=devices),patch.object(tools,"api",side_effect=TimeoutError):
+        tid=app.submit(pid,"c"*32,"text",b"synthetic",model["name"],10240,"source","license",model["digest"])
+        try:
+            app.run(tid)
+        except TimeoutError:
+            pass
+        page.click("#refresh")
+        expect(page.locator("#blocker")).to_be_visible()
+        expect(page.locator("#submit")).to_be_disabled()
+        app.decide(tid,"stopped","test fixture stopped")
+        page.click("#refresh")
+        page.get_by_text("恢复为文本草稿").click()
+        expect(page.locator("#input")).to_have_value("synthetic")
+        page.click("#scan")
+        expect(page.locator("#status")).to_contain_text("设备已刷新")
+        expect(page.locator("#model")).to_have_value(model["name"])
+        expect(page.locator("#source")).to_have_value("source")
+        expect(page.locator("#minimum")).to_have_value("10240")
+        assert app.snapshot()["tasks"][0]["state"]=="abandoned"
+        with patch.object(tools,"api",return_value=dict(done=True,model=model["name"],done_reason="stop",
+                    response="### 分镜草稿\n**夜行** <script>alert(1)</script>")):
+            page.click("#submit")
+            expect(page.locator("#preview h3")).to_have_text("分镜草稿")
+            expect(page.locator("#preview strong")).to_have_text("夜行")
+            expect(page.locator("#preview script")).to_have_count(0)
+            page.get_by_text("确认验收并保留").click()
+            expect(page.locator("#status")).to_contain_text("已保留")
+        page.reload()
+        expect(page.locator("#model")).to_have_value(model["name"])
+        expect(page.locator("#source")).to_have_value("source")
+        expect(page.locator("#grant")).not_to_have_attribute("open","")
+        page.fill("#input","将这段笔记整理成三组分镜，分别描述场景、光线与镜头运动。")
+        check_width(page)
+        screenshot(page,"desktop")
+        page.set_viewport_size(dict(width=390,height=844))
+        screenshot(page,"mobile")
+        page.click("#menu")
+        page.click('[data-view="models"]')
+        page.click('[data-kind="unload"]')
+        expect(page.locator("#model")).to_have_value(model["name"])
+        page.click('[data-kind="import"]')
+        expect(page.locator("#pin")).to_be_visible()
+        check_width(page)
+        page.click('[data-view="studio"]')
+        page.click('[data-kind="image"]')
+        expect(page.locator("#submit")).to_be_disabled()
+        page.click('[data-kind="video"]')
+        expect(page.locator("#file")).to_be_visible()
+        page.click('[data-kind="text"]')
+        expect(page.locator("#input")).to_have_value("将这段笔记整理成三组分镜，分别描述场景、光线与镜头运动。")
+        devices["models"][1]=dict(model,digest="d"*64)
+        page.click("#scan")
+        expect(page.locator("#model")).to_have_value("")
+        expect(page.locator("#source")).to_have_value("")
+        page.click('[data-view="tasks"]')
+        page.fill("#search","unknown-query")
+        expect(page.locator("#tasks")).to_contain_text("没有匹配")
+        page.click('[data-view="library"]')
+        expect(page.locator("#tasks article")).to_have_count(1)
+    assert not errors,errors
+    print("PASS: studio UI, explicit consent, drafts, project boundaries, trusted model identity, safe preview, 320–1440px")
+
+
+with TemporaryDirectory() as tmp,sync_playwright() as pw:
+    app=Studio(initialize(Path(tmp)/"demo"))
+    http,url=server(app)
     Thread(target=http.serve_forever,daemon=True).start()
     try:
-        browser = p.chromium.launch()
-        page = browser.new_page()
-        errors = []
-        page.on("pageerror",lambda e: errors.append(str(e)))
-        page.set_default_timeout(5000)
+        browser=pw.chromium.launch()
+        page=browser.new_page()
         page.goto(url)
-        page.wait_for_selector('#status:has-text("已连接")')
-        page.fill('#title','项目 A')
-        page.click('#create')
-        page.wait_for_selector('#project option',state='attached')
-        page.click('#submit')
-        page.get_by_role("button",name="执行").click()
-        page.get_by_text("预览并验收").click()
-        expect(page.locator("#preview pre")).to_contain_text('"known_sum": 12')
-        expect(page.locator("#preview pre")).to_contain_text('"missing": 1')
-        for w in [375,768,1280]:
-            page.set_viewport_size(dict(width=w,height=800))
-            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),w
-        page.get_by_text('确认验收并保留').click()
-        with page.expect_download() as download:
-            page.get_by_text('下载成果').click()
-        assert '"missing": 1' in download.value.path().read_text()
-        page.on("dialog",lambda d:d.accept())
-        page.click('#close')
-        page.wait_for_selector('#status:has-text("已结项")')
-        page.reload()
-        page.get_by_text('下载成果').wait_for()
-        model = dict(name="qwen3.5:9b",digest="a"*64)
-        pid = app.project("Recovery")
-        with patch.object(tools,"describe",return_value=model),patch.object(tools,"preflight"),patch.object(
-                tools,"diagnostics",return_value=dict(models=[dict(name="other",digest="b"*64),model])),patch.object(
-                tools,"api",side_effect=TimeoutError):
-            task = app.submit(pid,"c"*32,"text",b"synthetic",model["name"],10240,"source","license",model["digest"])
-            try:
-                app.run(task)
-            except TimeoutError:
-                pass
-            app.decide(task,"stopped","test fixture stopped")
-            page.reload()
-            page.wait_for_selector('#status:has-text("已连接")')
-            page.select_option("#project",pid)
-            page.get_by_text("恢复为文本草稿").click()
-            expect(page.locator("#input")).to_have_value("synthetic")
-            page.click("#scan")
-            expect(page.locator("#status")).to_contain_text("检测完成")
-            expect(page.locator("#model")).to_have_value(model["name"])
-            expect(page.locator("#source")).to_have_value("source")
-            expect(page.locator("#minimum")).to_have_value("10240")
-            assert app.snapshot()["tasks"][0]["state"]=="abandoned"
-        assert not errors,errors
-        print('PASS: Chromium project, report, preview, acceptance, download, closure, reload; 375/768/1280')
+        test(page,app)
         browser.close()
     finally:
         http.shutdown()
