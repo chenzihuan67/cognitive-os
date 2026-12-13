@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -132,7 +133,10 @@ class Assets:
             """)
             if db.execute("UPDATE operations SET state='interrupted' WHERE state='busy'").rowcount:
                 self.job = dict(state='interrupted')
-            self.sweep(db)
+            try:
+                self.sweep(db)
+            except OSError:
+                self.job = dict(state='failed', errors=['清理未完成，请解除文件占用再重试'])
 
     @contextmanager
     def db(self):
@@ -156,6 +160,13 @@ class Assets:
                 syncdir(self.root)
             db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
 
+    def gguf(self, ident, pin):
+        with self.db() as db:
+            row = db.execute("SELECT note FROM assets WHERE id=? AND sha=? AND format='GGUF' AND trash=0",
+                             (ident,pin)).fetchone()
+            require(row and 'Ollama' in row['note'], 'GGUF 不可用或发布方摘要不匹配')
+            return plain(self.blob(pin))
+
     def page(self, trash=False, offset=0, query=''):
         require(type(trash) is bool and type(offset) is int and offset>=0 and
                 isinstance(query,str) and len(query)<=200, '筛选参数错误')
@@ -167,11 +178,12 @@ class Assets:
             rows = db.execute('SELECT a.*, (SELECT count(*) FROM assets b WHERE b.sha=a.sha) refs'
                               +where+' ORDER BY created DESC,rowid DESC LIMIT 40 OFFSET ?', (*args,offset))
             items = [dict(r) for r in rows]
+            cleanup = db.execute('SELECT count(*) FROM cleanup').fetchone()[0]
             history = [dict(r) for r in db.execute(
                 'SELECT action,state,started,done,failed FROM operations ORDER BY rowid DESC LIMIT 10')]
             size = db.execute('SELECT coalesce(sum(size),0) FROM (SELECT size FROM assets GROUP BY sha)').fetchone()[0]
         with self.lock:
-            return dict(items=items,total=total,size=size,job=dict(self.job),history=history)
+            return dict(items=items,total=total,size=size,cleanup=cleanup,job=dict(self.job),history=history)
 
     def status(self):
         with self.lock:
@@ -187,7 +199,7 @@ class Assets:
 
     def start(self, action, token='', source='', license='', ident='', confirm=''):
         with self.lock:
-            require(action in ('files','folder','import','trash','restore','purge','verify'), '操作错误')
+            require(action in ('files','folder','import','trash','restore','purge','verify','cleanup'), '操作错误')
             require(self.job.get('state')!='busy', '已有资产任务')
             if action=='import':
                 require(self.job.get('state')=='ready' and token==self.job['token'], '请重新选择')
@@ -238,7 +250,7 @@ class Assets:
                     job['done'] += 1
                 if job['failed']:
                     state = 'partial' if job['added'] or job['duplicates'] else 'failed'
-            else:
+            elif action!='cleanup':
                 for item in ident:
                     self.check()
                     try:
@@ -308,12 +320,17 @@ class Assets:
             job['count'] = len(self.pending)
         for p in paths:
             visit(p,p.parent)
+        job['space'] = shutil.disk_usage(self.root).free
         job['preview'] = [name for _,name,_ in self.pending[:10]]
 
     def transfer(self, path, identity, target=None, count=True):
         h = hashlib.sha256()
-        with plain(path).open('rb') as f:
-            require(stamp(os.fstat(f.fileno()))==identity, '文件已改变')
+        # Windows may report distinct change times via the path and the handle.
+        require(stamp(plain(path).stat())==identity, '文件已改变')
+        with path.open('rb') as f:
+            opened = os.fstat(f.fileno())
+            require(os.path.samestat(opened,plain(path).stat()) and opened.st_size==identity[2],
+                    '文件标识已改变')
             while data := f.read(CHUNK):
                 self.check()
                 h.update(data)
@@ -321,7 +338,7 @@ class Assets:
                     target.write(data)
                 if count:
                     self.job["bytes"] += len(data)
-            require(stamp(os.fstat(f.fileno()))==identity==stamp(plain(path).stat()), '读取期间文件变化')
+            require(stamp(os.fstat(f.fileno()))==stamp(opened) and identity==stamp(plain(path).stat()), '读取期间文件变化')
         return h.hexdigest()
 
     def ingest(self,path,name,identity,source,license):
@@ -336,6 +353,9 @@ class Assets:
             dest = self.blob(sha)
             self.check()
             with self.db() as db:
+                existing = db.execute('SELECT trash FROM assets WHERE name=? AND sha=? AND source=? AND license=?',
+                                      (name,sha,source,license)).fetchone()
+                require(not existing or not existing['trash'], '同一资产在回收站，请先恢复')
                 if os.path.lexists(dest):
                     require(plain(dest).is_file() and dest.stat().st_nlink==1, '对象类型异常')
                     current = stamp(dest.stat())
@@ -363,26 +383,33 @@ class Assets:
         with self.db() as db:
             row = db.execute('SELECT * FROM assets WHERE id=?',(ident,)).fetchone()
             require(row is not None, '记录不存在')
-            path = self.blob(row['sha'])
             self.check()
             if action in ('purge','trash') and self.studio:
                 with self.studio.transaction() as studio:
-                    for task in studio.execute("SELECT spec FROM tasks WHERE state IN ('queued','running','unknown')"):
-                        spec = json.loads(task['spec'])
-                        require(spec.get('pin')!=row['sha'] and
-                                not (spec.get('kind')=='comfy' and row['sha'] in FILES.values()),
-                                '存在排队、运行或待核实的相关任务')
-            if action=='purge':
-                require(row['trash'], '请先移入回收站')
-                db.execute('DELETE FROM assets WHERE id=?',(ident,))
-                db.execute('INSERT INTO cleanup VALUES(?)',(row['sha'],))
-                db.commit()
-                self.sweep(db)
-            elif action=='trash':
-                db.execute('UPDATE assets SET trash=1 WHERE id=?',(ident,))
-            else:
-                require(plain(path).is_file(), '副本缺失')
-                self.job.update(total=row['size'],bytes=0,current=row['name'])
-                require(self.transfer(path,stamp(path.stat()))==row['sha'], '副本损坏，未恢复')
-                if action=='restore':
-                    db.execute('UPDATE assets SET trash=0 WHERE id=?',(ident,))
+                    self.update_reference(db,action,ident,row,studio)
+                return
+            self.update_reference(db,action,ident,row,None)
+
+    def update_reference(self, db, action, ident, row, studio):
+        path = self.blob(row['sha'])
+        if studio:
+            for task in studio.execute("SELECT spec FROM tasks WHERE state IN ('queued','running','unknown')"):
+                spec = json.loads(task['spec'])
+                require(spec.get('pin')!=row['sha'] and
+                            not (spec.get('kind')=='comfy' and row['sha'] in FILES.values()),
+                            '存在排队、运行或待核实的相关任务')
+        if action=='purge':
+            require(row['trash'], '请先移入回收站')
+            db.execute('DELETE FROM assets WHERE id=?',(ident,))
+            db.execute('INSERT INTO cleanup VALUES(?)',(row['sha'],))
+            db.commit()
+            self.sweep(db)
+        elif action=='trash':
+            db.execute('UPDATE assets SET trash=1 WHERE id=?',(ident,))
+            db.commit()
+        else:
+            require(plain(path).is_file(), '副本缺失')
+            self.job.update(total=row['size'],bytes=0,current=row['name'])
+            require(self.transfer(path,stamp(path.stat()))==row['sha'], '副本损坏，未恢复')
+            if action=='restore':
+                db.execute('UPDATE assets SET trash=0 WHERE id=?',(ident,))

@@ -150,6 +150,37 @@ class ModelAssets(unittest.TestCase):
     def test_cleanup_failure_retry(self):
         x = self.add()
         self.runjob('trash',ident=x['id'])
-        with patch.object(Path,'unlink',side_effect=PermissionError):
+        unlink = Path.unlink
+        def locked(path,**kwargs):
+            if path.name==x['sha']:
+                raise PermissionError
+            return unlink(path,**kwargs)
+        with patch.object(Path,'unlink',locked):
             self.runjob('purge','failed',ident=x['id'],confirm=x['id'])
         self.assertTrue(self.a.blob(x['sha']).exists())
+        self.assertEqual(self.a.page()['cleanup'],1)
+        self.runjob('cleanup')
+        self.assertFalse(self.a.blob(x['sha']).exists())
+
+    def test_managed_gguf(self):
+        x = self.add()
+        pid = self.app.project('sample')
+        def submit(pin):
+            return self.app.submit(pid,'1'*32,'import',b'',asset=x['id'],pin=pin,
+                                   source='synthetic',license_note='sample')
+        with self.assertRaises(ValueError):
+            submit('b'*64)
+        tid = submit(x['sha'])
+        self.runjob('trash','failed',ident=x['id'])
+        with patch('cognitive_os.studio_import.choose') as chooser, patch(
+                'cognitive_os.studio_import.upload',side_effect=TimeoutError):
+            with self.assertRaises(TimeoutError):
+                self.app.run(tid)
+            chooser.assert_not_called()
+        self.runjob('trash','failed',ident=x['id'])
+
+    def test_trash_duplicate(self):
+        x = self.add()
+        self.runjob('trash',ident=x['id'])
+        self.runjob('import','failed',token=self.select(self.file))
+        self.assertEqual(self.a.page(True)['total'],1)

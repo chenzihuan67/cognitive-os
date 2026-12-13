@@ -128,6 +128,8 @@ function useFile(file){
 }
 function form(k){
   revision++;change++;kind=k;
+  $("managedName").textContent="执行时在系统弹窗选择单文件 GGUF";
+  $("managedName").dataset.asset="";
   const draft=drafts.get(pid+k);
   $("tools").hidden=managed(k);$("manage").hidden=!managed(k);
   document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.kind===(k==="image"?"comfy":k)));
@@ -556,6 +558,7 @@ async function submit(now){
   const args={project:id,request:crypto.randomUUID().replaceAll("-",""),kind:k,name:needsModel(k)?m.name:"",
     pin:k==="import"?$("pin").value.trim().toLowerCase():needsModel(k)?m.digest:"",
     source:"",license_note:"",minimum:0};
+  if(k==="import"&&$("managedName").dataset.asset)args.asset=$("managedName").dataset.asset;
   if(!$("grant").hidden)Object.assign(args,fields(),{minimum:k==="import"?0:Number($("minimum").value)});
   const prompt=$("editor").hidden?"":$("input").value;
   if(now&&["import","unload"].includes(k)&&!confirm(k==="import"?"确认导入到本机 Ollama 模型库？结项不会移除模型。":"确认卸载 "+m.name+"？请先核实其他程序不在使用。"))return;
@@ -583,7 +586,7 @@ refresh().then(()=>scan(false,false)).catch(problem);
 let assetOffset=0, assetBin=false, assetSeq=0, assetTimer, assetToken, assetSearch;
 const assetBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":
   n<1073741824?(n/1048576).toFixed(1)+" MiB":(n/1073741824).toFixed(2)+" GiB";
-const assetLabels={files:"选择文件",folder:"扫描目录",import:"批量导入",trash:"移入回收站",
+const assetLabels={cleanup:"重试清理",files:"选择文件",folder:"扫描目录",import:"批量导入",trash:"移入回收站",
   restore:"校验并恢复",verify:"校验副本",purge:"永久删除"};
 function assetProgress(j){
   const box=$("assetJob"), busy=j.state==="busy", ready=j.state==="ready";
@@ -597,6 +600,7 @@ function assetProgress(j){
     empty:"未选择可导入文件",cancelled:"已取消，已提交的副本保留",interrupted:"上次中断，请核对已登记项"}[j.state];
   box.append(el("strong",[assetLabels[j.action],label].filter(Boolean).join(" · ")));
   if(j.count)box.append(el("p",j.count+" 个文件 · "+assetBytes(j.total)));
+  if(ready&&j.space<j.total)box.append(el("p","可用空间 "+assetBytes(j.space)+"，可能无法复制全部文件。"));
   if(ready)box.append(el("p",j.preview.join("、")+(j.count>10?" 等，仅显示前 10 项":"")));
   if(j.action==="import")box.append(el("p","已处理 "+j.done+" · 新增 "+j.added+" · 已登记 "+j.duplicates));
   if(busy&&j.current)box.append(el("p",j.current));
@@ -626,6 +630,7 @@ async function assetList(poll=false){
   $("assetCount").textContent=(assetBin?"回收站":"在库")+" · "+d.total+" 项";
   $("assetTrash").textContent=assetBin?"返回资产库":"回收站";
   const rows=$("assetRows");rows.replaceChildren();
+  if(d.cleanup&&d.job.state!=="busy")rows.append(el("p","有未完成的文件清理，空间尚未确认释放。"),button("重试清理",()=>assetStart({action:"cleanup"})));
   if(d.items.length){
     const batch=el("div","","assetRow"), all=el("input");
     all.type="checkbox";all.setAttribute("aria-label","全选本页");
@@ -662,6 +667,16 @@ async function assetList(poll=false){
         }
         await assetStart(args);
       },action==="purge"?"destroy":""));
+    }
+    if(!assetBin&&r.format==="GGUF"&&r.note.includes("Ollama")){
+      actions.append(button("用于 Ollama 导入",()=>{
+        if(!project()||project().closed)throw Error("请先打开项目");
+        navigate("models","import");
+        $("managedName").textContent="托管副本 · "+r.name;
+        $("managedName").dataset.asset=r.id;
+        $("pin").value="";fill({source:r.source,license_note:r.license});
+        $("grant").open=true;$("pin").focus();
+      }));
     }
     card.append(head,el("p",r.note),details,actions);rows.append(card);
   }

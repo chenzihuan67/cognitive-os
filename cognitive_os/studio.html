@@ -91,8 +91,8 @@
             <span id="loaded" class="tag"></span>
             <button id="inspect" class="link" data-icon="info">模型详情</button>
           </div>
-          <div id="importBox" hidden><label>发布方文件 SHA-256<input id="pin" maxlength="64" placeholder="64 位十六进制摘要"></label>
-            <p>执行时在系统弹窗选择单文件 GGUF，校验后写入 Ollama。撤权和结项均不会删除已导入的模型。</p></div>
+          <div id="importBox" hidden><p id="managedName"></p><label>发布方文件 SHA-256<input id="pin" maxlength="64" placeholder="64 位十六进制摘要"></label>
+            <p>校验后写入 Ollama。撤权和结项均不会删除已导入的模型。</p></div>
           <div id="availability" hidden></div>
         </div>
         <div id="files" hidden>

@@ -108,7 +108,7 @@ class Studio:
             db.execute("INSERT INTO projects(id,title) VALUES(?,?)", (ident,title.strip()))
         return ident
 
-    def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin=""):
+    def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin="", asset=""):
         require(re.fullmatch("[0-9a-f]{32}",request) and kind in tools.SUFFIX, "任务参数错误")
         require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
         require(all(isinstance(v,str) and len(v)<=1024 for v in (name,source,license_note,pin)), "登记字段过长")
@@ -124,6 +124,10 @@ class Studio:
         spec = dict(project=project,request=request,kind=kind,input_hash=digest(raw),name=name,
                     owner=self.policy(kind,name), source=source,license_note=license_note,
                     minimum=minimum,lane="gpu" if gpu or kind=="import" else "cpu", adapter=1,pin=pin)
+        if asset:
+            require(kind=="import" and isinstance(asset,str) and re.fullmatch("[a-f0-9]{32}",asset),
+                    "资产编号不正确")
+            spec["asset"] = asset
         if gpu:
             require(type(minimum) is int and (minimum > 0 or kind == "unload"), "请设置最低空闲显存 MiB")
             require(kind == "unload" or (source.strip() and license_note.strip()), "请先核实来源和许可")
@@ -140,6 +144,8 @@ class Studio:
         data = canonical(spec)
         fingerprint = digest(data.encode())
         with self.transaction() as db:
+            if asset:
+                self.assets.gguf(asset,pin)
             previous = db.execute("SELECT fingerprint FROM tasks WHERE id=?", (request,)).fetchone()
             if previous:
                 require(previous[0] == fingerprint, "重复编号内容冲突")
@@ -185,7 +191,11 @@ class Studio:
                 require(tools.png_size(output)==(1024,1024),"图片尺寸不符")
                 require(tools.comfy.profile()==spec["model"],"执行后模型或引擎变化")
             elif spec["kind"] == "import":
-                output = studio_import.install(spec,authorized)
+                if spec.get("asset"):
+                    path = self.assets.gguf(spec["asset"],spec["pin"])
+                    output = studio_import.install(spec,authorized,path)
+                else:
+                    output = studio_import.install(spec,authorized)
             else:
                 authorized()
                 output = tools.execute(spec,task["input"])
