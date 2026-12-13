@@ -18,3 +18,7 @@ Keep Review 81–85 portable snapshot and isolated recovery contract. No complet
 Separate development candidate only. Preserve all existing product code and data, do not merge or install. Common CLI, dashboard, full history replay, existing full suite and migration, Windows/NTFS/real media recovery, and release packaging remain gates. Early Review 01–50 attachments remain incompletely archived. No assertion of completion of all Review 86–90 goals.
 
 Local reproduction from this partial test directory: `python -W error::ResourceWarning -m unittest -v` (Python 3.13, Linux). This is not a complete product checkout.
+
+## Follow-up — confirmed full-checkout CI
+
+After the local partial-checkout report, the candidate was committed to a separate development branch `work/storage-ab-candidate`. The additive main CLI delegation is included in commit `4b40963`; CI commit `725cb224805e8c990d7498100b225c9045a0f549` ran the complete product and candidate suite on GitHub-hosted Linux (Python 3.13). [Run 49108215560](https://github.com/chenzihuan67/cognitive-os/actions/runs/49108215560), job 151061674852, completed successfully. The raw log reports **81 tests in 4.552s, OK**. The common CLI smoke test (check, ingest, verify, backup on synthetic data) also succeeded. This supersedes the earlier unverified full-checkout/main-CLI status above; the local 28-test evidence is unchanged. No actual Windows, independent-media, complete management-history replay, dashboard, active restore, or home-instance acceptance. No merge or production release.
