@@ -22,6 +22,7 @@ CREATE TABLE tasks(
 CREATE UNIQUE INDEX occupied ON tasks(lane) WHERE state IN ('running','unknown');
 CREATE TABLE events(seq INTEGER PRIMARY KEY, task TEXT REFERENCES tasks(id),
  stamp TEXT NOT NULL, action TEXT NOT NULL, note TEXT);
+CREATE INDEX task_history ON events(task,action);
 PRAGMA user_version=1;
 """
 
@@ -45,6 +46,9 @@ def check(task):
     require(digest(task["spec"].encode()) == task["fingerprint"] and
             spec["project"] == task["project"] and spec["request"] == task["id"] and
             spec["lane"] == task["lane"], "任务登记受损")
+    require(spec["adapter"] == 1 and spec["kind"] in tools.SUFFIX and
+            task["state"] in ("queued","running","unknown","failed","review","cancelled","accepted","abandoned"),
+            "任务状态或适配器版本不支持")
     if task["input"] is not None:
         require(digest(task["input"]) == spec["input_hash"], "输入摘要不符")
     if task["state"] in ("review","accepted"):
@@ -57,6 +61,9 @@ class Studio:
         self.root = plain(Path(instance).absolute()).parent
         self.path = state_database(instance, "studio.sqlite3")
         plain(self.path.parent)
+        if self.path.exists():
+            plain(self.path)
+            require(self.path.stat().st_nlink == 1 and self.path.stat().st_size > 0, "拒绝空库或硬链接")
         with closing(sqlite3.connect(self.path)) as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if not version:
@@ -66,8 +73,16 @@ class Studio:
             require(db.execute("PRAGMA quick_check").fetchone() == ("ok",) and
                     not db.execute("PRAGMA foreign_key_check").fetchone(), "数据库损坏")
             db.row_factory = sqlite3.Row
+            require(db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='occupied'").fetchone(),
+                    "缺少资源互斥索引")
             for task in db.execute("SELECT * FROM tasks"):
                 check(task)
+                require(db.execute("SELECT 1 FROM events WHERE task=? AND action='queued' AND note=?",
+                                   (task["id"],task["fingerprint"])).fetchone(), "缺少授权回执")
+                if task["state"] in ("review","accepted"):
+                    require(db.execute("SELECT 1 FROM events WHERE task=? AND action=? AND note=?",
+                              (task["id"],"accept" if task["state"]=="accepted" else "review",task["hash"])).fetchone(),
+                            "成果回执不一致")
 
     @contextmanager
     def transaction(self, write=True):
@@ -96,6 +111,7 @@ class Studio:
     def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin=""):
         require(re.fullmatch("[0-9a-f]{32}",request) and kind in tools.SUFFIX, "任务参数错误")
         require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
+        require(all(isinstance(v,str) and len(v)<=1024 for v in (name,source,license_note,pin)), "登记字段过长")
         if kind in ("text","image"):
             require(len(raw) <= 65536 and raw.decode().strip(), "请输入不超过 64 KiB 的文本")
         if kind in ("load","unload","import"):
@@ -144,16 +160,19 @@ class Studio:
                                    (spec["lane"],)).fetchone(), "通道正在执行或等待停机核实")
             db.execute("UPDATE tasks SET state='running' WHERE id=?",(ident,))
             record(db,ident,"running")
+        sent = False
         try:
             def authorized():
+                nonlocal sent
                 with self.transaction(False) as db:
                     row = fetch(db,ident)
                     require(row["state"] == "running" and not row["revoked"] and
                             self.policy(spec["kind"],spec["name"]) == spec["owner"], "授权已变化")
-            authorized()
+                sent = True
             if spec["kind"] == "import":
                 output = studio_import.install(spec,authorized)
             else:
+                authorized()
                 output = tools.execute(spec,task["input"])
             require(isinstance(output,bytes) and 0 < len(output) <= tools.LIMIT, "成果为空或超限")
             checksum = digest(output)
@@ -168,7 +187,7 @@ class Studio:
                                (output,checksum,ident))
                     record(db,ident,"review",checksum)
         except Exception as exc:
-            state = "unknown" if spec["lane"] == "gpu" else "failed"
+            state = "unknown" if sent and spec["lane"] == "gpu" else "failed"
             with self.transaction() as db:
                 db.execute("UPDATE tasks SET state=? WHERE id=? AND state='running'",(state,ident))
                 record(db,ident,state,type(exc).__name__)
@@ -214,6 +233,9 @@ class Studio:
         with self.transaction(False) as db:
             task = fetch(db,ident)
             require(task["state"] == "accepted" or (preview and task["state"] == "review"),"成果未放行")
+            require(db.execute("SELECT 1 FROM events WHERE task=? AND action=? AND note=?",
+                               (ident,"accept" if task["state"]=="accepted" else "review",task["hash"])).fetchone(),
+                    "成果回执不一致")
             return tools.SUFFIX[check(task)["kind"]],task["output"]
 
     def snapshot(self):

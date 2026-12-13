@@ -19,6 +19,9 @@ from .private_state import state_database
 def dispatch(app, action, args):
     if action == "diagnostics":
         return tools.diagnostics()
+    if action == "submit" and args.get("kind") == "import":
+        # Local desktop picker only. Reject any attempt to pass a client path.
+        tools.require(not args.get("data"), "导入不得附带文件内容")
     if action == "submit":
         args["raw"] = base64.b64decode(args.pop("data"),validate=True)
     if action == "result":
@@ -32,6 +35,10 @@ def dispatch(app, action, args):
 def server(app):
     key = secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(30)
+
         def log_message(self,*args):
             pass
 

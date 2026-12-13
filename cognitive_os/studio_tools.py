@@ -80,7 +80,7 @@ def describe(kind, name):
     model = matches[0]
     if kind != "image":
         meta = api("/api/show", {"model": name})
-        require(not meta.get("remote_host") and not meta.get("remote_model") and
+        require(isinstance(meta.get("capabilities"),list) and not meta.get("remote_host") and not meta.get("remote_model") and
                 "completion" in meta.get("capabilities", []), "不支持远程模型或能力未知")
         model = dict(model, license=meta.get("license"), version=api("/api/version")["version"])
     return model
@@ -102,6 +102,7 @@ def report(raw):
     totals = {}
     for key, amount in rows:
         require(key.strip() and (not amount or re.fullmatch("-?[0-9]{1,18}", amount)), "ID 或整数金额无效")
+        require(key in totals or len(totals) < 50000, "超过五万个不同 ID")
         item = totals.setdefault(key, dict(known_sum=None, missing=0, rows=0))
         item["rows"] += 1
         if amount:

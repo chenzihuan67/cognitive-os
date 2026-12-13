@@ -47,7 +47,7 @@ async function refresh(id){
   const seq=++serial, data=await api("snapshot");
   if(seq!==serial)return;
   state=data;
-  const old=id||$("project").value;
+  const old=id||$("project").value||sessionStorage.project;
   $("project").replaceChildren(...state.projects.map(p=>new Option(p.title+" · "+p.id.slice(0,6)+(p.closed?"（已结项）":""),p.id)));
   if(state.projects.some(p=>p.id===old))$("project").value=old;
   draw();
@@ -73,6 +73,7 @@ async function decide(t,action,note=""){
   await api("decide",{ident:t.id,action,note});reset();await refresh();tell("已登记本次决定");
 }
 function draw(){
+  sessionStorage.project=$("project").value;
   const pid=$("project").value, tasks=state.tasks.filter(t=>t.project===pid);
   $("tasks").replaceChildren();
   if(!tasks.length)$("tasks").textContent="还没有任务";
