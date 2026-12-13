@@ -61,6 +61,13 @@ def plan(source):
 
 
 class Vault:
+    @classmethod
+    def readonly_view(cls, root, connection):
+        """Borrow a read-only connection without opening or migrating the instance."""
+        view = cls.__new__(cls)
+        view.root, view.c = root, connection
+        return view
+
     def __init__(self,root):
         self.root=Path(os.path.abspath(root));self.root.mkdir(exist_ok=True);plain(self.root)
         if (self.root/'manifest.json').exists() or (self.root/'INCOMPLETE').exists():raise ValueError('isolated package cannot be activated')
@@ -194,7 +201,7 @@ class Vault:
                         p=dst/rel;p.parent.mkdir(parents=True,exist_ok=True);copy(self.root/rel,p,e['sha']);files[rel]=e['sha']
         # Snapshot is historical evidence, never activated. Includes private metadata.
         with closing(sqlite3.connect(dst/'state.db')) as out:self.c.backup(out)
-        with (dst/'state.db').open('rb') as saved:os.fsync(saved.fileno())
+        with (dst/'state.db').open('r+b') as saved:os.fsync(saved.fileno())
         files['state.db']=hashfile(dst/'state.db')
         m=dict(version=1,mode='isolated-review-only',history=list(anchor),batches=batches,files=files,withdrawn=[x for x, in self.c.execute('SELECT id FROM withdrawn ORDER BY id')])
         body=raw(m);put(dst/'manifest.json',body);h=hashlib.sha256(body).hexdigest()
