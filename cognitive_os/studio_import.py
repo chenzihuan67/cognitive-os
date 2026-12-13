@@ -39,9 +39,9 @@ def upload(stream, expected):
         conn.close()
 
 
-def install(spec, authorized):
+def install(spec, authorized, managed=None):
     name = spec["name"]
-    with choose().open("rb") as stream:
+    with (managed or choose()).open("rb") as stream:
         require(stream.read(4)==b"GGUF", "文件类型不符")
         stream.seek(0)
         expected = spec["pin"]

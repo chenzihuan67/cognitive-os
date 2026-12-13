@@ -1,6 +1,7 @@
 """Real browser and SQLite, simulated local engines. Never read a private instance."""
 from pathlib import Path
 import os
+import json
 from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest.mock import patch
@@ -28,6 +29,31 @@ def test(page,app):
     page.set_default_timeout(8000)
     page.on("dialog",lambda dialog:dialog.accept())
     expect(page.locator("#connection")).to_contain_text("已连接")
+    page.click('[data-view="models"]')
+    source=app.root.parent/"候选.safetensors"
+    source.write_bytes(b"invalid")
+    with patch("cognitive_os.model_assets.pick",return_value=[source]):
+        page.click("#assetFiles")
+        expect(page.locator("#assetCommit")).to_be_visible()
+        page.click("#assetCommit")
+        rows=page.locator("#assetRows")
+        expect(rows).to_contain_text("结构异常")
+        check_width(page)
+        rows.get_by_role("button",name="移入回收站",exact=True).click()
+        expect(rows).to_contain_text("尚未登记")
+        page.click("#assetTrash")
+        rows.get_by_role("button",name="校验并恢复",exact=True).click()
+        expect(rows).to_contain_text("回收站为空")
+        page.click("#assetTrash")
+        expect(rows).to_contain_text(source.name)
+        rows.get_by_label("全选本页").check()
+        rows.get_by_text("批量移入回收站").click()
+        expect(rows).to_contain_text("尚未登记")
+        page.click("#assetTrash")
+        rows.get_by_role("button",name="永久删除",exact=True).click()
+        expect(rows).to_contain_text("回收站为空")
+        assert source.read_bytes()==b"invalid"
+    page.click('[data-view="studio"]')
     page.fill("#title","创意笔记")
     page.click("#create")
     expect(page.locator("#editor")).to_be_visible()
@@ -158,6 +184,72 @@ def test(page,app):
     print("PASS: studio UI, explicit consent, drafts, project boundaries, trusted model identity, safe preview, 320–1440px")
 
 
+def image_library(page,app,url):
+    """Browser to actual library and job queue. Native selection and engine probes are fixtures."""
+    root=app.root.parent
+    engine=root/"engine"
+    engine.mkdir()
+    inputs=[]
+    for name,shapes in [
+        ("base", {"model.diffusion_model.input_blocks.0.0.weight":[320,4,3,3],
+                  "model.diffusion_model.label_emb.0.0.weight":[1,2816],
+                  "model.diffusion_model.test.attn2.to_k.weight":[1,2048],
+                  "conditioner.embedders.0.transformer.text_model.x":[1],
+                  "conditioner.embedders.1.model.x":[1],"first_stage_model.decoder.x":[1]}),
+        ("style",{"lora_te2_test.lora_down.weight":[1,2],"lora_te2_test.lora_up.weight":[2,1]})]:
+        import math
+        path=root/(name+".safetensors")
+        header={}
+        offset=0
+        for key,shape in shapes.items():
+            end=offset+2*math.prod(shape)
+            header[key]=dict(dtype="F16",shape=shape,data_offsets=[offset,end])
+            offset=end
+        raw=json.dumps(header).encode()
+        path.write_bytes(len(raw).to_bytes(8,"little")+raw+bytes(offset))
+        inputs.append(path)
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.on("dialog",lambda d:d.accept())
+    page.set_viewport_size(dict(width=1440,height=1000))
+    with patch.object(tools.comfy,"BASE",engine),patch.object(tools.comfy,"engine_version",return_value="0.48.0"),patch(
+            "cognitive_os.studio_xl.supports"),patch("cognitive_os.model_assets.pick",return_value=inputs),patch.object(
+            tools,"diagnostics",side_effect=lambda **kw:dict(models=[],comfy=[],loaded={},ffmpeg=False)):
+        page.goto(url)
+        expect(page.locator("#connection")).to_contain_text("已连接")
+        page.click("#newProject")
+        page.fill("#title","图像工作流")
+        page.click("#create")
+        expect(page.locator("#projectName")).to_have_text("图像工作流")
+        page.click('[data-view="models"]')
+        page.click("#assetFiles")
+        expect(page.locator("#assetCommit")).to_be_visible()
+        page.fill("#assetSource","fixture")
+        page.fill("#assetLicense","test")
+        page.click("#assetCommit")
+        rows=page.locator("#assetRows")
+        for name in ("style","base"):
+            item=rows.locator("article").filter(has_text=name+".safetensors")
+            item.get_by_text("部署到 ComfyUI",exact=True).click()
+            expect(item).to_contain_text("已部署")
+        rows.get_by_text("用于创作",exact=True).click()
+        expect(page.locator("#xlOptions")).to_be_visible()
+        expect(page.locator("#source")).to_have_value("fixture")
+        page.select_option("#xlLora",index=1)
+        page.fill("#xlStrength","0.65")
+        page.fill("#xlNegative","avoid blur")
+        page.fill("#input","quiet landscape")
+        check_width(page)
+        screenshot(page,"sdxl")
+        page.click("#queue")
+        expect(page.locator("#status")).to_contain_text("已排队")
+        task=next(json.loads(t["spec"]) for t in app.snapshot()["tasks"] if
+                  json.loads(t["spec"]).get("model",{}).get("workflow")=="sdxl-v1")
+        assert task["strength"]==0.65 and task["model"]["lora"]["label"]=="style.safetensors"
+        assert not errors,errors
+        print("PASS: SDXL and LoRA selection, deployment, draft and authorized queue")
+
+
 with TemporaryDirectory() as tmp,sync_playwright() as pw:
     app=Studio(initialize(Path(tmp)/"demo"))
     http,url=server(app)
@@ -169,6 +261,7 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
         # No dependency on the runner's own local services or TCP refusal latency.
         with patch.object(tools,"diagnostics",return_value=dict(models=[],images=None,loaded={},ffmpeg=False)):
             test(page,app)
+        image_library(browser.new_page(),app,url)
         browser.close()
     finally:
         http.shutdown()

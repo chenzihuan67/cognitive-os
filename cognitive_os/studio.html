@@ -44,6 +44,26 @@
   <main>
     <div class="row spread headline"><h1 id="heading">创作台</h1><button id="topDevice" data-icon="chip">设备详情</button></div>
     <div id="status" role="status" aria-live="polite"></div>
+    <section id="assetPane" class="card" hidden>
+      <div class="assetRow"><h2>模型资产库</h2><small id="assetSize"></small></div>
+      <p>本机共享 · 各项目共用副本。登记不会运行文件或授权引擎。原件始终由你保管。</p>
+      <div class="assetRow"><button class="primary" id="assetFiles">选择文件</button>
+        <button id="assetFolder">选择文件夹</button>
+        <button id="freeComfy">释放图片显存</button>
+        <button id="assetTrash">回收站</button></div>
+      <p>本地 SDXL 可先双击 start-image-local.cmd 启动独立引擎，再部署检查点与可选 LoRA。部署会另存一份引擎副本。</p>
+      <div id="assetJob" role="status"></div>
+      <div id="assetReview" hidden>
+        <p>请只选择模型专用目录。文件夹会递归收录已知扩展名，包括配置和文本。未知格式可单独多选。</p>
+        <div class="assetRow"><input id="assetSource" maxlength="256" placeholder="来源（可选）" aria-label="资产来源">
+        <input id="assetLicense" maxlength="256" placeholder="许可（可选）" aria-label="资产许可">
+        <button class="primary" id="assetCommit">确认导入</button></div>
+      </div>
+      <button id="assetStop" hidden>取消</button>
+      <div class="assetRow"><input type="search" maxlength="200" placeholder="搜索文件名、格式或摘要" aria-label="搜索资产" id="assetQuery">
+        <small id="assetCount"></small></div>
+      <div id="assetRows"></div><div id="assetPages" class="assetRow"></div><details id="assetHistory"></details>
+    </section>
     <div id="welcome" class="card" hidden><h2>先给项目起个名字</h2><p>每个项目独立保存任务与成果。你可以随时切换项目。</p>
       <form id="projectForm" class="row"><input id="title" required maxlength="80" aria-label="新项目名称" placeholder="例如　短片创意"><button class="primary" id="create" data-icon="plus">新建项目</button><button type="button" id="cancelCreate">取消</button></form>
     </div>
@@ -73,8 +93,17 @@
             <span id="loaded" class="tag"></span>
             <button id="inspect" class="link" data-icon="info">模型详情</button>
           </div>
-          <div id="importBox" hidden><label>发布方文件 SHA-256<input id="pin" maxlength="64" placeholder="64 位十六进制摘要"></label>
-            <p>执行时在系统弹窗选择单文件 GGUF，校验后写入 Ollama。撤权和结项均不会删除已导入的模型。</p></div>
+          <div id="xlOptions" hidden>
+            <div class="row">
+              <label for="xlLora">SDXL LoRA</label><select id="xlLora"></select>
+              <label for="xlStrength">强度</label><input id="xlStrength" type="number" min="0.05" max="2" step="0.05" value="0.8">
+            </div>
+            <small id="xlLicense"></small>
+            <label for="xlNegative">负面提示词（可选）</label>
+            <textarea id="xlNegative" maxlength="4096" rows="2" placeholder="描述希望避免的内容"></textarea>
+          </div>
+          <div id="importBox" hidden><p id="managedName"></p><label>发布方文件 SHA-256<input id="pin" maxlength="64" placeholder="64 位十六进制摘要"></label>
+            <p>校验后写入 Ollama。撤权和结项均不会删除已导入的模型。</p></div>
           <div id="availability" hidden></div>
         </div>
         <div id="files" hidden>

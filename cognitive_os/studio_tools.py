@@ -172,13 +172,13 @@ def clip(raw, tool):
     return media
 
 
-def preflight(spec):
+def preflight(spec, checked_xl=None):
     kind = spec["kind"]
     if kind == "video":
         require(spec["binary"] == digest(Path(ffmpeg()).read_bytes()), "FFmpeg 已更换")
     if kind not in GPU:
         return
-    require(describe(kind, spec["name"]) == spec["model"], "模型或引擎变化")
+    require((checked_xl if checked_xl is not None else describe(kind, spec["name"])) == spec["model"], "模型或引擎变化")
     if kind=="comfy":
         comfy.idle()
     elif kind != "image":
