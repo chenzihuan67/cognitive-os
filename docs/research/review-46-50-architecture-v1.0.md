@@ -174,7 +174,7 @@ C --> G["独立备份与恢复"]
 
 # 07 ｜ 现有仓库怎样接上来
 
-**核对基线**　[main · 40f946b](../../../commit/40f946be3b2e83e54d7383cc5f868704dcf4d68f)　／　[开发分支 · 6c07e30](../../../commit/6c07e30b691670d3c8ae50a6f4a2a00c0b93c841)
+**核对基线**　[main · 40f946b](https://github.com/chenzihuan67/cognitive-os/commit/40f946be3b2e83e54d7383cc5f868704dcf4d68f)　／　[开发分支 · 6c07e30](https://github.com/chenzihuan67/cognitive-os/commit/6c07e30b691670d3c8ae50a6f4a2a00c0b93c841)
 
 沿用开发分支已有的 Python 和本地入口。暂不合并或发布。首次改动前固定提交并备份旧实例，用新目录接收转换结果。保留原始库只读副本，仍须遵守清除要求。
 

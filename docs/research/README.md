@@ -1,28 +1,34 @@
 # Cognitive OS — Research history (Review 01–50)
 
-This directory records design evolution, including rejected alternatives and limits. It is not a claim that the product implements the research. The current implementation baseline is the approved architecture in [Review 46–50](review-46-50-architecture-v1.0.md).
+This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
-| Reviews | Subject | Record |
-|---|---|---|
-| 01–10 | History, attribution, branching, archival prototype | [Historical digest](review-01-15-digest.md) |
-| 11–15 | Context, prediction, model comparison, reset counterexamples | [Historical digest](review-01-15-digest.md) |
-| 16 | Continuity and criteria | [Original research text](review-16.md) |
-| 17 | Attribution and motivation | [Original research text](review-17.md) |
-| 18–23 | Transfer and continuity experiments | [Historical digest](review-18-31-digest.md) |
-| 24–30 | Information loss, identifiability and sparse feedback | [Historical digest](review-18-31-digest.md) |
-| 31 | Cross-program archival drill | [Historical digest](review-18-31-digest.md) |
-| 32 | Project access, independent production and exit | [Sanitized research text](review-32.md) |
-| 33 | Storage and portable archive alternatives | [Research text](review-33.md) |
-| 34–40 | Deployment alternatives and long-term tradeoffs | [Research text](review-34-40.md) |
-| 41–45 | Existing components and learning evaluation | [Research text](review-41-45.md) |
-| 46–50 | Approved phase-one architecture | [Architecture v1.0](review-46-50-architecture-v1.0.md) |
+**Current implementation baseline:** [Architecture v1.0, Review 46–50](review-46-50-architecture-v1.0.md).
+
+| Reviews | Primary research record |
+|---|---|
+| 01–10 | [Research checkpoints](experiments/Review01-10/README.md) |
+| 11–15 | [Context, behavior prediction and reset](experiments/Review11-15/README.md) |
+| 16 | [Continuity and criteria](review-16.md) |
+| 17 | [Attribution and motivation](review-17.md) |
+| 18–23 | [Transfer, learning and continuity](experiments/Review18-23/README.md) |
+| 24–30 | [Information loss, identifiability and sparse feedback](experiments/Review24-30/README.md) |
+| 31 | [Independent transfer and recovery drill](experiments/Review31/START.md) |
+| 32 | [Project access, independent production and exit](review-32.md) |
+| 33 | [Storage and portable archive alternatives](review-33.md) |
+| 34–40 | [Deployment alternatives and long-term tradeoffs](review-34-40.md) |
+| 41–45 | [Existing components and learning evaluation](review-41-45.md) |
+| 46–50 | [Approved phase-one architecture](review-46-50-architecture-v1.0.md) |
+
+Quick retrospective digests: [01–15](review-01-15-digest.md), [18–31](review-18-31-digest.md). The primary reports, rather than digests, are authoritative for historical experiments.
 
 ## Archive status
 
-Seven Markdown documents are carried forward from the original reports. Early research bundles are represented here by digests, not by their complete experimental source, CSV, logs or attachments. Those files need a separate sanitized import. PDF renderings are not included here. Preserve historical evidence as history; do not rewrite failed hypotheses as successes. The original research reports describe their own experimental evidence and limitations; this archive operation does not rerun experiments.
-
-The source code baseline remains 6c07e30. No private instance, raw personal record, credential or actual customer data belongs in this public repository.
+- Twelve primary Markdown reports now cover all 50 reviews.
+- Five original experimental bundles have been unpacked and preserved in a separate sanitized archive with original scripts, synthetic data, logs and per-file SHA-256 digests. The experiment attachments are **not yet fully imported into GitHub**; the historical instructions may reference files still pending import.
+- Three PDF renderings duplicate the Markdown reports and are not included here.
+- The archive operation did not rerun experiments or change product source code. Historical findings and test counts must not be described as new acceptance results.
+- The public repository must not contain the owner's personal details, private instance, actual customer data or credentials.
 
 ## Future records
 
-Append numbered review folders or Markdown documents, record rationale, alternatives, evidence, limitations, implementation status and successor decisions. Keep experimental code and synthetic fixtures separate from product modules. Preserve superseded decisions with links to successors. Keep personal details out of public Git history.
+Append numbered review folders or Markdown documents. Record rationale, alternatives, evidence, limitations, implementation status and successor decisions. Keep experimental code and synthetic fixtures separate from product modules. Preserve superseded decisions and links to successors. Do not rewrite failed hypotheses as successes. Keep the research archive versioned with the implementation.
