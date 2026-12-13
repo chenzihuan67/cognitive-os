@@ -44,3 +44,5 @@ Append numbered review folders or Markdown documents. Record rationale, alternat
 [Reviews 66–70: HTTP fixture integration, logical resource leases, real process interruption and legacy history migration](review-66-70.md). Includes standalone probe, 9 test groups and recorded results; no production code change.
 
 [Reviews 71–75: storage ingestion, publication, faults and portable recovery](review-71-75.md). Independent synthetic probe, 21 tests and recorded results; no production code change.
+
+[Reviews 76–80: metadata scaling, resumable intake and management history recovery](review-76-80.md). Synthetic 100,000-row benchmark, 12 tests and recorded results; no product change.
