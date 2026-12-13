@@ -9,6 +9,7 @@ import sqlite3
 import stat
 
 from check_instance import check_instance
+from .owner_control import read_policy
 from .vault_candidate import Vault, hashfile, plain, put, raw, syncdir
 from .vault_cli import disjoint
 from . import vault_history
@@ -56,6 +57,7 @@ def inventory(root):
 
 def validate(root, files):
     check_instance(root / 'instance.toml')
+    read_policy(root)
     if STATE + 'vault-candidate' in files and VAULT not in files:
         raise ValueError('missing vault database')
     for rel, tables in TABLES.items():

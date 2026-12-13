@@ -29,7 +29,9 @@ def digest(value):
 def new_destination(dst,sources):
     dst=Path(os.path.abspath(dst))
     plain(dst.parent)
+    dst=dst.parent.resolve(strict=True)/dst.name
     for source in sources:
+        if any(parent.samefile(source) for parent in dst.parents):raise ValueError("archive paths overlap")
         p=Path(source).resolve()
         if dst==p or dst in p.parents or p in dst.parents:
             raise ValueError('archive paths overlap')

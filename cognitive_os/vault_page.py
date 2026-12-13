@@ -51,7 +51,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#10141c;padding:12px;
 </style></head><body><header><div><p class="muted">COGNITIVE OS / STORAGE</p><h1>私人储物间</h1></div><nav class="nav"><a href="/">控制台</a><a href="/vault">储物间首页</a></nav></header><main>"""+body+"</main></body></html>"
 
 def form(token,action,body,label):
-    return ('<form method="post" action="/vault/actions"><input type="hidden" name="token" value="'+esc(token)+'">'
+    attr = ' id="intake"' if action=='ingest' else ''
+    return ('<form'+attr+' method="post" action="/vault/actions"><input type="hidden" name="token" value="'+esc(token)+'">'
             '<input type="hidden" name="action" value="'+esc(action)+'">'+body+'<button type="submit">'+esc(label)+'</button></form>')
 
 def input_field(name,label,value='',required=True):
@@ -59,6 +60,13 @@ def input_field(name,label,value='',required=True):
 
 def table(headers,rows):
     return '<div class="scroll"><table><thead><tr>'+''.join('<th scope="col">'+esc(x)+'</th>' for x in headers)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+x+'</td>' for x in r)+'</tr>' for r in rows)+'</tbody></table></div>'
+
+def category(e):
+    if e['kind']=='dir':return '文件夹'
+    suffix=Path(e['path']).suffix.lower()
+    for label,extensions in [('文本','.txt .md .csv .json .log .toml'),('文档','.docx .pdf .xlsx .pptx'),('图片','.png .jpg .jpeg .gif .webp'),('音视频','.wav .mp3 .mp4 .mov .mkv'),('压缩包','.zip .gz .7z .tar')]:
+        if suffix in extensions.split():return label
+    return '其他文件'
 
 def preview(v,b,e):
     if e['kind']!='file' or type(e.get('size')) is not int or not 0<=e['size']<=PREVIEW:
@@ -80,6 +88,12 @@ def render(instance,token,query=''):
         body='<section><p class="notice">研究候选 · 仅使用副本。文件已接收、已校验、独立备份及恢复验收是不同状态。当前不支持正式恢复或物理删除。</p><p>已发布 '+esc(counts.get('published',0))+' · 待完成 '+esc(counts.get('pending',0))+' · 已撤销 '+esc(counts.get('withdrawn',0))+'</p></section>'
         body+='<div class="grid"><section><h2>导入本机资料</h2><p class="muted">输入服务器所在电脑的绝对路径。可以是文件或文件夹。不会移动来源。使用原批次编号重试同一来源。</p>'
         body+=form(token,'ingest',input_field('batch','批次编号（英文、数字、下划线或连字符）')+input_field('source','来源绝对路径')+input_field('previous','前序批次（可选）',required=False),'导入或继续')
+        body+='''<div id="drop" style="border:1px dashed #7896bd;padding:12px;margin-top:16px;border-radius:8px">
+<label>拖入或选择一个文件（最多 64 MiB）<input type="file" id="pick"></label>
+<p id="chosen" class="muted">文件夹和大文件请使用上方路径。拖入后点击后台导入。</p>
+<button id="background" type="button">后台导入</button> <button id="check" type="button">查看进度</button>
+<p role="status" id="status"></p><progress aria-label="归档进度" id="progress" hidden></progress>
+</div><script src="/vault/ui.js" defer></script>'''
         body+='</section><section><h2>整个候选库的备份</h2><p class="muted">包含所有范围的已发布资料及管理记录（含历史元数据），不只是当前搜索结果。仅指定实例和程序目录之外、尚不存在的可信本机目录。回执不代表独立物理介质已验收。</p>'
         body+=form(token,'backup',input_field('destination','备份绝对路径'),'生成并核对备份')+'</section></div>'
         if batch:
@@ -96,7 +110,7 @@ def render(instance,token,query=''):
                     a=esc(e['path'])
                     if e['kind']=='file':
                         a='<a href="'+esc(link(batch=batch,entry=i,offset=offset))+'">'+a+'</a>'
-                    rows.append([a,esc(e['kind']),esc(e.get('size','—'))])
+                    rows.append([a,category(e),esc(e.get('size','—'))])
                 body+=table(['相对路径','类型','字节'],rows)
                 if offset>=PAGE:body+='<a href="'+esc(link(batch=batch,offset=offset-PAGE))+'">上一页</a> '
                 if offset+PAGE<len(m['entries']):body+='<a href="'+esc(link(batch=batch,offset=offset+PAGE))+'">下一页</a>'
@@ -111,7 +125,7 @@ def render(instance,token,query=''):
             body+='<section><h2>资料检索</h2><form method="get" action="/vault">'+input_field('q','按相对路径包含文字检索',q,False)+'<button type="submit">搜索</button></form>'
             if q:
                 rows=v.c.execute("SELECT o.batch,o.path,o.kind,o.size FROM occurrences o JOIN requests r ON r.id=o.batch WHERE o.scope='private' AND r.scope='private' AND r.state='published' AND r.id NOT IN (SELECT id FROM withdrawn) AND instr(o.path,?)>0 ORDER BY o.id LIMIT ? OFFSET ?",(q,PAGE+1,offset)).fetchall()
-                body+=table(['批次','相对路径','类型','字节'],[['<a href="'+esc(link(batch=i))+'">'+esc(i)+'</a>',esc(p),esc(k),esc(n if n is not None else '—')] for i,p,k,n in rows[:PAGE]])
+                body+=table(['批次','相对路径','类型','字节'],[['<a href="'+esc(link(batch=i))+'">'+esc(i)+'</a>',esc(p),category(dict(kind=k,path=p)),esc(n if n is not None else '—')] for i,p,k,n in rows[:PAGE]])
                 if not rows:body+='<p>没有匹配资料。</p>'
             else:
                 rows=v.c.execute("SELECT id,state,predecessor FROM requests WHERE scope='private' AND id NOT IN (SELECT id FROM withdrawn) ORDER BY id LIMIT ? OFFSET ?",(PAGE+1,offset)).fetchall()

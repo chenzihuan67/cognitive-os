@@ -107,6 +107,7 @@ class IncrementalTests(unittest.TestCase):
     def test_overlap(self):
         with self.assertRaises(ValueError):pack(self.snap,self.anchor,self.snap/'nested')
         with self.assertRaises(ValueError):materialize(self.chain,self.base/'nested',self.v.history()['head'],[])
+        self.assertFalse((self.base/"nested").exists())
     def test_manifest_reference_mutation(self):
         p=self.base/'index.json'
         m=json.loads(p.read_bytes())

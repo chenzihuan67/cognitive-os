@@ -24,7 +24,7 @@ from .model_lab import render_lab, read_result
 from .chat_page import render_chat, valid_id
 from .worker import BrowserWorker
 from .demand_runtime import DemandRuntime
-from . import vault_page
+from . import vault_page, vault_jobs
 
 
 STAGES = [
@@ -227,6 +227,7 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
     runtime = DemandRuntime(services, queue, action_lock)
     worker = BrowserWorker(queue, action_lock, runtime)
     closing = False
+    intake = vault_jobs.Intake(instance) if vault_research_copy else None
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, content, content_type="text/plain; charset=utf-8"):
@@ -236,7 +237,8 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+            extra = "script-src 'self'; connect-src 'self'; " if intake and self.path.split('?')[0] == '/vault' else ""
+            self.send_header("Content-Security-Policy", extra + "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
             # Native HTML form POSTs can send Origin: null under no-referrer.
             # same-origin preserves the local origin but sends no cross-origin referrer.
             self.send_header("Referrer-Policy", "same-origin")
@@ -254,6 +256,15 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
             try:target=urlsplit(self.path)
             except ValueError:
                 self.reply(400,'Invalid request');return
+            if intake and self.path == '/vault/ui.js':
+                self.reply(200, Path(__file__).with_name('vault_ui.js').read_text(encoding='utf-8'), 'text/javascript; charset=utf-8')
+                return
+            if intake and self.path == '/vault/status':
+                if not secrets.compare_digest(self.headers.get('X-Token','').encode(), token.encode()):
+                    self.reply(403, 'Invalid token')
+                    return
+                self.reply(200, json.dumps(intake.status()), 'application/json')
+                return
             if target.path == '/vault':
                 if not vault_research_copy:
                     self.reply(404,'Not found');return
@@ -321,6 +332,20 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
                 if len(lengths) > 1:
                     raise ValueError("ambiguous content length")
                 size = int(lengths[0]) if lengths else 0
+                if intake and self.path == '/vault/intake':
+                    self.close_connection = True
+                    if not same_origin or not secrets.compare_digest(self.headers.get('X-Token','').encode(), token.encode()):
+                        self.reply(403, 'Denied')
+                        return
+                    if closing or not lengths or not 0 <= size <= vault_jobs.LIMIT:
+                        raise ValueError('invalid intake')
+                    try:
+                        intake.submit(self.headers, self.rfile, size)
+                    except (OSError, ValueError, KeyError, RuntimeError):
+                        self.reply(409, 'Intake unavailable')
+                        return
+                    self.reply(202, 'Accepted')
+                    return
                 if not 0 <= size <= 32768:
                     raise ValueError("invalid body size")
                 body = self.rfile.read(size)
@@ -385,7 +410,7 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
                 if closing:
                     raise ValueError("dashboard is shutting down")
                 if action in ("stop_ollama", "shutdown"):
-                    if worker.active() or any(job["state"] == "running" for job in queue.jobs()):
+                    if (intake and intake.status()["running"]) or worker.active() or any(job["state"] == "running" for job in queue.jobs()):
                         raise ValueError("a queue job is running")
                     runtime.manual_stop()
                     if action == "shutdown":

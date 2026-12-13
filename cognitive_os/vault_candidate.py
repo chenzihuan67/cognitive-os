@@ -98,11 +98,12 @@ class Vault:
         except BaseException:
             self.c.close();raise
     def close(self): self.c.close()
-    def ingest(self,id,scope,source,stop=None,previous=None):
+    def ingest(self,id,scope,source,stop=None,previous=None,progress=None):
         key(id);key(scope)
         if previous is not None:key(previous)
         sp=Path(source).resolve();rp=self.root.resolve()
         if sp==rp or sp in rp.parents or rp in sp.parents:raise ValueError('source overlap')
+        if progress:progress('扫描来源',0,0)
         source,entries=plan(source)
         body=raw([source,entries]).decode()
         with self.c:
@@ -114,9 +115,18 @@ class Vault:
         if r[2]=='published':self.verify(id);return 0
         d=self.root/'objects'/scope;d.mkdir(exist_ok=True);plain(d);syncdir(d.parent)
         copied=0
+        staged={r[0] for r in self.c.execute('SELECT ordinal FROM staged WHERE id=?',(id,))}
+        pending=[]
+        total=sum(e['kind']=='file' for e in entries)
+        processed=0
+        def checkpoint():
+            with self.c:
+                self.c.executemany('INSERT OR IGNORE INTO staged VALUES(?,?)', pending)
+            pending.clear()
+        if progress:progress('归档文件',0,total)
         for i,e in enumerate(entries):
             if e['kind']!='file':continue
-            dest=d/e['sha'];done=self.c.execute('SELECT 1 FROM staged WHERE id=? AND ordinal=?',(id,i)).fetchone()
+            dest=d/e['sha'];done=i in staged
             if dest.exists():
                 plain(dest)
                 if hashfile(dest)!=e['sha'] or dest.stat().st_size!=e['size']:raise ValueError('bad object')
@@ -124,8 +134,15 @@ class Vault:
             else:
                 temp=self.root/'stage'/uuid.uuid4().hex
                 copy(Path(source)/e['path'],temp,e['sha']);os.replace(temp,dest);syncdir(d);copied+=1
-            with self.c:self.c.execute('INSERT OR IGNORE INTO staged VALUES(?,?)',(id,i))
-            if stop is not None and copied>=stop:return copied
+            if not done:pending.append((id,i))
+            processed+=1
+            if len(pending)>=128:checkpoint()
+            if progress:progress('归档文件',processed,total)
+            if stop is not None and copied>=stop:
+                checkpoint()
+                return copied
+        checkpoint()
+        if progress:progress('复核来源与清单',processed,total)
         if plan(source)!=(source,entries):raise ValueError('source changed')
         m=dict(version=1,batch=id,scope=scope,source=source,entries=[dict(e,occurrence=f'{id}:{i}') for i,e in enumerate(entries)])
         b=raw(m);h=hashlib.sha256(b).hexdigest();p=self.root/'manifests'/h
@@ -135,8 +152,9 @@ class Vault:
         with self.c:
             if self.c.execute('SELECT 1 FROM withdrawn WHERE id=?',(id,)).fetchone():raise ValueError('withdrawn')
             if previous is not None:self.check_predecessor(id,scope,previous)
-            for e in m['entries']:
-                self.c.execute('INSERT INTO occurrences VALUES(?,?,?,?,?,?,?)',(e['occurrence'],id,scope,e['path'],e.get('sha'),e.get('size'),e['kind']))
+            self.c.execute('CREATE INDEX IF NOT EXISTS occurrence_batch ON occurrences(batch,id)')
+            self.c.executemany('INSERT INTO occurrences VALUES(?,?,?,?,?,?,?)',
+                ((e['occurrence'],id,scope,e['path'],e.get('sha'),e.get('size'),e['kind']) for e in m['entries']))
             self.c.execute("UPDATE requests SET state='published',manifest=? WHERE id=?",(h,id))
             vault_history.append(self.c,'publish',[id,scope,h,previous])
         return copied
@@ -193,9 +211,10 @@ class Vault:
         dst.mkdir();put(dst/'INCOMPLETE',b'not verified')
         files={};batches=[]
         for id, in self.c.execute("SELECT id FROM requests WHERE state='published' AND id NOT IN (SELECT id FROM withdrawn) ORDER BY id"):
-            m,h=self.manifest(id);self.verify(id);batches.append(m)
+            m,h=self.manifest(id);batches.append(m)  # copy checks source and destination hashes, inspect checks each size
             for e in m['entries']:
                 if e['kind']=='file':
+                    if not re.fullmatch('[0-9a-f]{64}',e['sha']):raise ValueError('bad digest')
                     rel=f"objects/{m['scope']}/{e['sha']}"
                     if rel not in files:
                         p=dst/rel;p.parent.mkdir(parents=True,exist_ok=True);copy(self.root/rel,p,e['sha']);files[rel]=e['sha']
@@ -263,6 +282,7 @@ def restore(src,dst,anchor,latest_withdrawn):
     if not set(m['withdrawn'])<=latest:raise ValueError('incomplete latest restrictions')
     if latest&{b['batch'] for b in m['batches']}:raise ValueError('stale backup restriction')
     src=Path(src).resolve();dst=Path(os.path.abspath(dst));plain(dst.parent)
+    dst=dst.parent.resolve(strict=True)/dst.name
     if src==dst or src in dst.parents or dst in src.parents:raise ValueError('restore overlap')
     dst.mkdir();put(dst/'INCOMPLETE',b'not verified')
     for rel,d in m['files'].items():
