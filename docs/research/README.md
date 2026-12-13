@@ -36,3 +36,5 @@ Append numbered review folders or Markdown documents. Record rationale, alternat
 ## Design supplement after v1.0
 
 [Reviews 51–55: workbench, model registry, task lifecycle and resource scheduling](review-51-55.md). Includes a synthetic scheduler counterexample experiment and its output. No product implementation change.
+
+[Reviews 56–60: interaction prototype, resource integration, routing and recovery](review-56-60.md). Includes offline demo, tests and recorded synthetic results. No production release.

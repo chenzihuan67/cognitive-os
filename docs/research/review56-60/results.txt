@@ -1,0 +1,21 @@
+UI (Chromium, set_content; file:// blocked by environment):
+1440x900: 7 pages navigation and viewport width PASS
+1440x900: discovery/probe/approval/change, draft/verify/cancel, no JS errors PASS
+768x1024: 7 pages navigation and viewport width PASS
+768x1024: discovery/probe/approval/change, draft/verify/cancel, no JS errors PASS
+390x844: 7 pages navigation and viewport width PASS
+390x844: discovery/probe/approval/change, draft/verify/cancel, no JS errors PASS
+
+Contract and routing probe:
+calibration {('routine', 'small'): 0.955, ('routine', 'large'): 0.96, ('complex', 'small'): 0.465, ('complex', 'large'): 0.935}
+drift=False always_small: correct=1381/2000 cost=2000 (synthetic units)
+drift=False always_large: correct=1878/2000 cost=10000 (synthetic units)
+drift=False calibrated: correct=1856/2000 cost=6000 (synthetic units)
+drift=True always_small: correct=962/2000 cost=2000 (synthetic units)
+drift=True always_large: correct=1889/2000 cost=10000 (synthetic units)
+drift=True calibrated: correct=1440/2000 cost=6000 (synthetic units)
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 0.047s
+
+OK
