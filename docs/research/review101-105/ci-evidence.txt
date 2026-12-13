@@ -1,0 +1,137 @@
+Candidate commit b8a99fb431ece1148ae19585c360ff7bd6843f8f
+GitHub Actions run 49109757923 / job 151066562528
+Selected actual log lines:
+2026-12-13T12:30:42.8901365Z test_embedding_rejected (test_chat_page.ChatTests.test_embedding_rejected) ... ok
+2026-12-13T12:30:42.8901939Z test_prompt_limit (test_chat_page.ChatTests.test_prompt_limit) ... ok
+2026-12-13T12:30:42.8976284Z test_queue_prompt_not_in_argv (test_chat_page.ChatTests.test_queue_prompt_not_in_argv) ... ok
+2026-12-13T12:30:42.8989527Z test_request_and_answer (test_chat_page.ChatTests.test_request_and_answer) ... ok
+2026-12-13T12:30:43.4960923Z test_local_dashboard_and_api (test_dashboard.DashboardTests.test_local_dashboard_and_api) ... ok
+2026-12-13T12:30:43.4968841Z test_refuses_existing_incompatible_project (test_dashboard_actions.DashboardActionTests.test_refuses_existing_incompatible_project) ... ok
+2026-12-13T12:30:43.4980498Z test_registration_preserves_config_and_is_idempotent (test_dashboard_actions.DashboardActionTests.test_registration_preserves_config_and_is_idempotent) ... ok
+2026-12-13T12:30:43.4986007Z test_demand_start (test_demand_routing.DemandTests.test_demand_start) ... ok
+2026-12-13T12:30:43.4989111Z test_idle_only_stops_auto_owned_idle (test_demand_routing.DemandTests.test_idle_only_stops_auto_owned_idle) ... ok
+2026-12-13T12:30:43.4994575Z test_fixed_hub_routes_to_a_separate_execution_model (test_demand_routing.RoutingTests.test_fixed_hub_routes_to_a_separate_execution_model) ... ok
+2026-12-13T12:30:43.4998987Z test_model_decides_and_invalid_choice_falls_back (test_demand_routing.RoutingTests.test_model_decides_and_invalid_choice_falls_back) ... ok
+2026-12-13T12:30:43.5001325Z test_checkout_is_rejected (test_instance.InstanceTests.test_checkout_is_rejected) ... ok
+2026-12-13T12:30:43.5010711Z test_example_and_invalid_references (test_instance.InstanceTests.test_example_and_invalid_references) ... ok
+2026-12-13T12:30:43.5020838Z test_private_instance_survives_reinitialization (test_instance.InstanceTests.test_private_instance_survives_reinitialization) ... ok
+2026-12-13T12:30:43.5029020Z test_discover_does_not_create_files (test_inventory.InventoryTests.test_discover_does_not_create_files) ... ok
+2026-12-13T12:30:43.5030638Z test_disk (test_inventory.InventoryTests.test_disk) ... ok
+2026-12-13T12:30:43.5036614Z test_gpu_csv (test_inventory.InventoryTests.test_gpu_csv) ... ok
+2026-12-13T12:30:43.5042665Z test_gpu_timeout (test_inventory.InventoryTests.test_gpu_timeout) ... ok
+2026-12-13T12:30:43.5047902Z test_pool_selects_before_inference (test_knowledge_migration.MigrationTests.test_pool_selects_before_inference) ... ok
+2026-12-13T12:30:43.5120239Z test_pool_snapshot_and_validation (test_knowledge_migration.MigrationTests.test_pool_snapshot_and_validation) ... ok
+2026-12-13T12:30:43.5123524Z test_provenance_preserves_unknowns (test_knowledge_migration.MigrationTests.test_provenance_preserves_unknowns) ... ok
+2026-12-13T12:30:43.5131950Z test_public_example_rejected (test_knowledge_migration.MigrationTests.test_public_example_rejected) ... ok
+2026-12-13T12:30:43.5201227Z test_review_restore_and_conflict (test_knowledge_migration.MigrationTests.test_review_restore_and_conflict) ... ok
+2026-12-13T12:30:43.5380236Z test_task_review_survives_queue_reopen (test_knowledge_migration.MigrationTests.test_task_review_survives_queue_reopen) ... ok
+2026-12-13T12:30:43.5456560Z test_expected_job_keeps_fifo (test_model_lab.ModelLabTests.test_expected_job_keeps_fifo) ... ok
+2026-12-13T12:30:43.5465191Z test_results_boundary (test_model_lab.ModelLabTests.test_results_boundary) ... ok
+2026-12-13T12:30:43.5467606Z test_discovery (test_ollama_adapter.OllamaTests.test_discovery) ... ok
+2026-12-13T12:30:43.5473023Z test_embedding (test_ollama_adapter.OllamaTests.test_embedding) ... ok
+2026-12-13T12:30:43.5477137Z test_generate_and_save (test_ollama_adapter.OllamaTests.test_generate_and_save) ... ok
+2026-12-13T12:30:43.5478575Z test_missing_model (test_ollama_adapter.OllamaTests.test_missing_model) ... ok
+2026-12-13T12:30:43.5480025Z test_offline (test_ollama_adapter.OllamaTests.test_offline) ... ok
+2026-12-13T12:30:43.5481371Z test_wrong_kind (test_ollama_adapter.OllamaTests.test_wrong_kind) ... ok
+2026-12-13T12:30:43.5488466Z test_disjoint_roles (test_owner_control.OwnerTests.test_disjoint_roles) ... ok
+2026-12-13T12:30:43.5494447Z test_evaluation_requires_matching_weights (test_owner_control.OwnerTests.test_evaluation_requires_matching_weights) ... ok
+2026-12-13T12:30:43.5547836Z test_manual_and_queued_revocation (test_owner_control.OwnerTests.test_manual_and_queued_revocation) ... ok
+2026-12-13T12:30:43.5597209Z test_source_draft_requires_separate_promotion (test_owner_control.OwnerTests.test_source_draft_requires_separate_promotion) ... ok
+2026-12-13T12:30:43.5770949Z test_failure_and_cancellation (test_queue.QueueTests.test_failure_and_cancellation) ... ok
+2026-12-13T12:30:43.5995998Z test_persistence_and_success (test_queue.QueueTests.test_persistence_and_success) ... ok
+2026-12-13T12:30:43.6054707Z test_registry_change_before_execution (test_queue.QueueTests.test_registry_change_before_execution) ... ok
+2026-12-13T12:30:43.6086617Z test_reject_unknown_and_checkout (test_queue.QueueTests.test_reject_unknown_and_checkout) ... ok
+2026-12-13T12:30:43.6164952Z test_single_claim_and_explicit_recovery (test_queue.QueueTests.test_single_claim_and_explicit_recovery) ... ok
+2026-12-13T12:30:43.6169758Z test_checkout_and_escape_rejected (test_runtime.RuntimeTests.test_checkout_and_escape_rejected) ... ok
+2026-12-13T12:30:43.6174326Z test_plan_is_read_only (test_runtime.RuntimeTests.test_plan_is_read_only) ... ok
+2026-12-13T12:30:43.6342434Z test_run_workspace_and_exit_status (test_runtime.RuntimeTests.test_run_workspace_and_exit_status) ... ok
+2026-12-13T12:30:43.6348642Z test_unknown_project_and_missing_command (test_runtime.RuntimeTests.test_unknown_project_and_missing_command) ... ok
+2026-12-13T12:30:43.6355798Z test_catalog (test_sd_adapter.SDTests.test_catalog) ... ok
+2026-12-13T12:30:43.6357996Z test_invalid_sample (test_sd_adapter.SDTests.test_invalid_sample) ... ok
+2026-12-13T12:30:43.6361565Z test_sample_saves_png (test_sd_adapter.SDTests.test_sample_saves_png) ... ok
+2026-12-13T12:30:43.6364884Z test_external_not_adopted (test_services.ServicesTests.test_external_not_adopted) ... ok
+2026-12-13T12:30:43.6366385Z test_local_environment (test_services.ServicesTests.test_local_environment) ... ok
+2026-12-13T12:30:43.6370573Z test_log_tail (test_services.ServicesTests.test_log_tail) ... ok
+2026-12-13T12:30:43.6374786Z test_owned_status (test_services.ServicesTests.test_owned_status) ... ok
+2026-12-13T12:30:43.6619314Z test_backup_corrupt (test_vault_candidate.Checks.test_backup_corrupt) ... ok
+2026-12-13T12:30:43.7144570Z test_backup_restore (test_vault_candidate.Checks.test_backup_restore) ... ok
+2026-12-13T12:30:45.1602293Z test_bulk (test_vault_candidate.Checks.test_bulk) ... ok
+2026-12-13T12:30:45.1770750Z test_corrupt_payload (test_vault_candidate.Checks.test_corrupt_payload) ... ok
+2026-12-13T12:30:45.1989977Z test_corrupt_projection (test_vault_candidate.Checks.test_corrupt_projection) ... ok
+2026-12-13T12:30:45.2166840Z test_failed_publish (test_vault_candidate.Checks.test_failed_publish) ... ok
+2026-12-13T12:30:45.2374261Z test_incomplete (test_vault_candidate.Checks.test_incomplete) ... ok
+2026-12-13T12:30:45.2542728Z test_ingest (test_vault_candidate.Checks.test_ingest) ... ok
+2026-12-13T12:30:45.2662394Z test_missing_checkpoint (test_vault_candidate.Checks.test_missing_checkpoint) ... ok
+2026-12-13T12:30:45.2743986Z test_overlap (test_vault_candidate.Checks.test_overlap) ... ok
+2026-12-13T12:30:45.2966815Z test_restore_stale (test_vault_candidate.Checks.test_restore_stale) ... ok
+2026-12-13T12:30:45.3136332Z test_resume (test_vault_candidate.Checks.test_resume) ... ok
+2026-12-13T12:30:45.3644671Z test_scope (test_vault_candidate.Checks.test_scope) ... ok
+2026-12-13T12:30:45.3830077Z test_search (test_vault_candidate.Checks.test_search) ... ok
+2026-12-13T12:30:45.3968068Z test_single_file (test_vault_candidate.Checks.test_single_file) ... ok
+2026-12-13T12:30:45.4271961Z test_snapshot_manifest_conflict (test_vault_candidate.Checks.test_snapshot_manifest_conflict) ... ok
+2026-12-13T12:30:45.4400928Z test_source_change (test_vault_candidate.Checks.test_source_change) ... ok
+2026-12-13T12:30:45.4492454Z test_symlink (test_vault_candidate.Checks.test_symlink) ... ok
+2026-12-13T12:30:45.4602083Z test_unknown_schema (test_vault_candidate.Checks.test_unknown_schema) ... ok
+2026-12-13T12:30:45.4778064Z test_withdraw (test_vault_candidate.Checks.test_withdraw) ... ok
+2026-12-13T12:30:45.5615317Z test_backup_inside_instance (test_vault_cli.Integration.test_backup_inside_instance) ... ok
+2026-12-13T12:30:45.5941253Z test_bad_instance (test_vault_cli.Integration.test_bad_instance) ... ok
+2026-12-13T12:30:45.9713685Z test_cross_process_lock (test_vault_cli.Integration.test_cross_process_lock) ... ok
+2026-12-13T12:30:46.2065571Z test_end_to_end (test_vault_cli.Integration.test_end_to_end) ... ok
+2026-12-13T12:30:46.2389653Z test_explicit_copy_confirmation (test_vault_cli.Integration.test_explicit_copy_confirmation) ... ok
+2026-12-13T12:30:46.4017724Z test_history_and_predecessor (test_vault_cli.Integration.test_history_and_predecessor) ... ok
+2026-12-13T12:30:46.4993315Z test_old_database_unchanged (test_vault_cli.Integration.test_old_database_unchanged) ... ok
+2026-12-13T12:30:46.5331144Z test_redirected_instance (test_vault_cli.Integration.test_redirected_instance) ... ok
+2026-12-13T12:30:46.5683800Z test_registered_path_overlap (test_vault_cli.Integration.test_registered_path_overlap) ... ok
+2026-12-13T12:30:46.5886305Z test_backup_history_head (test_vault_history.HistoryTests.test_backup_history_head) ... ok
+2026-12-13T12:30:46.6057526Z test_bad_v1_migration_does_not_advance (test_vault_history.HistoryTests.test_bad_v1_migration_does_not_advance) ... ok
+2026-12-13T12:30:46.6203856Z test_corrupt_history_reopen (test_vault_history.HistoryTests.test_corrupt_history_reopen) ... ok
+2026-12-13T12:30:46.6340254Z test_history_mutation_detected (test_vault_history.HistoryTests.test_history_mutation_detected) ... ok
+2026-12-13T12:30:46.6536756Z test_latest_restriction_missing_or_invalid (test_vault_history.HistoryTests.test_latest_restriction_missing_or_invalid) ... ok
+2026-12-13T12:30:46.6808030Z test_legacy_package_readable (test_vault_history.HistoryTests.test_legacy_package_readable) ... ok
+2026-12-13T12:30:46.7010049Z test_lineage_and_old_bytes (test_vault_history.HistoryTests.test_lineage_and_old_bytes) ... ok
+2026-12-13T12:30:46.7209361Z test_lineage_rejects_invalid (test_vault_history.HistoryTests.test_lineage_rejects_invalid) ... ok
+2026-12-13T12:30:46.7337572Z test_manifest_plan_mismatch (test_vault_history.HistoryTests.test_manifest_plan_mismatch) ... ok
+2026-12-13T12:30:46.7424821Z test_note_rollback (test_vault_history.HistoryTests.test_note_rollback) ... ok
+2026-12-13T12:30:46.7521299Z test_note_versions (test_vault_history.HistoryTests.test_note_versions) ... ok
+2026-12-13T12:30:46.7679072Z test_pending_predecessor_withdrawn (test_vault_history.HistoryTests.test_pending_predecessor_withdrawn) ... ok
+2026-12-13T12:30:46.7778982Z test_projection_mutation_detected (test_vault_history.HistoryTests.test_projection_mutation_detected) ... ok
+2026-12-13T12:30:46.7910246Z test_publish_rollback (test_vault_history.HistoryTests.test_publish_rollback) ... ok
+2026-12-13T12:30:46.8113957Z test_readonly_preview (test_vault_history.HistoryTests.test_readonly_preview) ... ok
+2026-12-13T12:30:46.8356663Z test_restore_redirect (test_vault_history.HistoryTests.test_restore_redirect) ... ok
+2026-12-13T12:30:46.8555157Z test_snapshot_plan_mismatch (test_vault_history.HistoryTests.test_snapshot_plan_mismatch) ... ok
+2026-12-13T12:30:46.8735502Z test_v1_migration (test_vault_history.HistoryTests.test_v1_migration) ... ok
+2026-12-13T12:30:46.8868998Z test_withdraw_idempotent (test_vault_history.HistoryTests.test_withdraw_idempotent) ... ok
+2026-12-13T12:30:46.9800760Z test_cli_materialize (test_vault_incremental.IncrementalTests.test_cli_materialize) ... ok
+2026-12-13T12:30:47.0273505Z test_divergent_history (test_vault_incremental.IncrementalTests.test_divergent_history) ... ok
+2026-12-13T12:30:47.0543089Z test_extra_blob (test_vault_incremental.IncrementalTests.test_extra_blob) ... ok
+2026-12-13T12:30:47.0944397Z test_failed_final_validation_keeps_marker (test_vault_incremental.IncrementalTests.test_failed_final_validation_keeps_marker) ... ok
+2026-12-13T12:30:47.1584150Z test_incremental_restore_without_source (test_vault_incremental.IncrementalTests.test_incremental_restore_without_source) ... ok
+2026-12-13T12:30:47.1942767Z test_interrupted_pack (test_vault_incremental.IncrementalTests.test_interrupted_pack) ... ok
+2026-12-13T12:30:47.2216043Z test_interrupted_restore (test_vault_incremental.IncrementalTests.test_interrupted_restore) ... ok
+2026-12-13T12:30:47.2477794Z test_manifest_reference_mutation (test_vault_incremental.IncrementalTests.test_manifest_reference_mutation) ... ok
+2026-12-13T12:30:47.2986651Z test_missing_parent (test_vault_incremental.IncrementalTests.test_missing_parent) ... ok
+2026-12-13T12:30:47.3239154Z test_overlap (test_vault_incremental.IncrementalTests.test_overlap) ... ok
+2026-12-13T12:30:47.3730921Z test_parent_damage (test_vault_incremental.IncrementalTests.test_parent_damage) ... ok
+2026-12-13T12:30:47.4281967Z test_scope_separation (test_vault_incremental.IncrementalTests.test_scope_separation) ... ok
+2026-12-13T12:30:47.4552797Z test_stale_latest_head (test_vault_incremental.IncrementalTests.test_stale_latest_head) ... ok
+2026-12-13T12:30:47.4956764Z test_withdrawal_snapshot (test_vault_incremental.IncrementalTests.test_withdrawal_snapshot) ... ok
+2026-12-13T12:30:47.5219728Z test_wrong_anchor (test_vault_incremental.IncrementalTests.test_wrong_anchor) ... ok
+2026-12-13T12:30:48.3492876Z test_busy_and_damage (test_vault_page.VaultPageTests.test_busy_and_damage) ... ok
+2026-12-13T12:30:49.3542083Z test_default_disabled (test_vault_page.VaultPageTests.test_default_disabled) ... ok
+2026-12-13T12:30:49.8711503Z test_invalid_requests (test_vault_page.VaultPageTests.test_invalid_requests) ... ok
+2026-12-13T12:30:50.4031450Z test_lineage_and_withdrawal (test_vault_page.VaultPageTests.test_lineage_and_withdrawal) ... ok
+2026-12-13T12:30:51.0245584Z test_pagination (test_vault_page.VaultPageTests.test_pagination) ... ok
+2026-12-13T12:30:51.5517558Z test_private_scope_and_backup_disclosure (test_vault_page.VaultPageTests.test_private_scope_and_backup_disclosure) ... ok
+2026-12-13T12:30:52.0826575Z test_ui_flow (test_vault_page.VaultPageTests.test_ui_flow) ... ok
+2026-12-13T12:30:52.0936746Z test_background_and_fifo (test_worker.WorkerTests.test_background_and_fifo) ... ok
+2026-12-13T12:30:52.0937683Z Ran 123 tests in 9.215s
+2026-12-13T12:30:52.0937884Z OK
+2026-12-13T12:30:52.1976464Z Instance OK
+2026-12-13T12:30:52.2706798Z   "manifest_sha256": "1c25aec0544b712b6950b2e58269bc4f837dfba455eb36bd6f07c9d812c38864",
+2026-12-13T12:30:52.2707172Z   "backup_verified": false
+2026-12-13T12:30:52.3358536Z   "manifest_sha256": "1c25aec0544b712b6950b2e58269bc4f837dfba455eb36bd6f07c9d812c38864"
+2026-12-13T12:30:52.4023738Z   "manifest_sha256": "f15f36cabbd90f78fad57988b12cc31752c01e87a40cc3695db3871c0f4168cf",
+2026-12-13T12:30:52.4023986Z   "independent_medium_verified": false
+2026-12-13T12:31:13.2690588Z Chromium 1440x900: intake, preview, verification, search, backup, responsive width PASS
+2026-12-13T12:31:13.7899315Z Chromium 768x1024: intake, preview, verification, search, backup, responsive width PASS
+2026-12-13T12:31:14.2689204Z Chromium 390x844: intake, preview, verification, search, backup, responsive width PASS

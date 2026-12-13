@@ -56,3 +56,5 @@ CI follow-up: [81-test Linux regression and common CLI smoke](review86-90/ci-evi
 [Reviews 91–95: version lineage and transactional management history](review-91-95.md). Candidate 03c98d7, [101-test CI evidence](review91-95/ci-evidence.txt). No production release.
 
 [Reviews 96–100: initial live storage workbench](review-96-100.md). Actual 108-test regression evidence and browser CI status; candidate only.
+
+[Reviews 101–105: incremental vault exports and joint isolated recovery](review-101-105.md). Candidate b8a99fb, [123-test and browser CI evidence](review101-105/ci-evidence.txt). Full-instance backup and active restore remain incomplete.
