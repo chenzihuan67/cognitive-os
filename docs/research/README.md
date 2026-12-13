@@ -32,3 +32,7 @@ Quick retrospective digests: [01–15](review-01-15-digest.md), [18–31](review
 ## Future records
 
 Append numbered review folders or Markdown documents. Record rationale, alternatives, evidence, limitations, implementation status and successor decisions. Keep experimental code and synthetic fixtures separate from product modules. Preserve superseded decisions and links to successors. Do not rewrite failed hypotheses as successes. Keep the research archive versioned with the implementation.
+
+## Design supplement after v1.0
+
+[Reviews 51–55: workbench, model registry, task lifecycle and resource scheduling](review-51-55.md). Includes a synthetic scheduler counterexample experiment and its output. No product implementation change.
