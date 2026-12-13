@@ -1,0 +1,98 @@
+import http.client
+import re
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from urllib.parse import urlencode
+from cognitive_os.dashboard import make_server
+from cognitive_os.vault_cli import opened
+
+class VaultPageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=TemporaryDirectory()
+        self.root=Path(self.tmp.name)
+        self.instance=self.root/'instance'/'instance.toml'
+        self.instance.parent.mkdir()
+        self.instance.write_text('schema_version = 1\n')
+        self.source=self.root/'sample'
+        self.source.mkdir()
+        (self.source/'資料.txt').write_text('<script>alert(1)</script>',encoding='utf-8')
+        self.server=make_server(self.instance,port=0,vault_research_copy=True)
+        self.thread=Thread(target=self.server.serve_forever,daemon=True)
+        self.thread.start()
+    def tearDown(self):
+        self.server.shutdown()
+        self.thread.join(5)
+        self.server.server_close()
+        self.tmp.cleanup()
+    def request(self,path='/vault',data=None,headers=None):
+        c=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=10)
+        try:
+            hs={} if data is None else {'Origin':f'http://127.0.0.1:{self.server.server_port}','Content-Type':'application/x-www-form-urlencoded'}
+            hs.update(headers or {})
+            c.request('GET' if data is None else 'POST',path,body=None if data is None else urlencode(data),headers=hs)
+            r=c.getresponse()
+            return r.status,r.read().decode('utf-8'),dict(r.getheaders())
+        finally:c.close()
+    def token(self):
+        status,html,h=self.request()
+        self.assertEqual(status,200)
+        self.assertEqual(h['Cache-Control'],'no-store')
+        self.assertIn("default-src 'none'",h['Content-Security-Policy'])
+        return re.search(r'name="token" value="([^"]+)"',html).group(1)
+    def ingest(self,token,batch='sample',previous=''):
+        return self.request('/vault/actions',dict(token=token,action='ingest',batch=batch,source=str(self.source),previous=previous))
+    def test_ui_flow(self):
+        t=self.token()
+        code,html,_=self.ingest(t)
+        self.assertEqual(code,200,html)
+        self.assertIn('manifest_sha256',html)
+        self.assertIn('backup_verified',html)
+        self.assertIn('sample',self.request()[1])
+        self.assertIn('資料.txt',self.request('/vault?'+urlencode({'q':'資料'}))[1])
+        self.assertIn('資料.txt',self.request('/vault?batch=sample')[1])
+        code,html,_=self.request('/vault?batch=sample&entry=1')
+        self.assertEqual(code,200)
+        self.assertIn('&lt;script&gt;',html)
+        self.assertNotIn('<script>alert(1)</script>',html)
+        self.assertEqual(self.request('/vault/actions',dict(token=t,action='verify',batch='sample'))[0],200)
+        code,html,_=self.request('/vault/actions',dict(token=t,action='backup',destination=str(self.root/'backup')))
+        self.assertEqual(code,200,html)
+        self.assertIn('independent_medium_verified',html)
+        self.assertTrue((self.root/'backup'/'manifest.json').is_file())
+    def test_invalid_requests(self):
+        t=self.token()
+        self.assertEqual(self.ingest('bad')[0],403)
+        self.assertEqual(self.request('/vault/actions',dict(token=t,action='verify',batch='sample'),{'Origin':'https://example.org'})[0],403)
+        self.assertEqual(self.request('/vault',headers={'Host':'example.org'})[0],403)
+        self.assertEqual(self.request('/vault?batch=../outside')[0],409)
+        self.assertEqual(self.request('/vault?offset=1&offset=2')[0],409)
+        self.assertEqual(self.request('/vault?entry=1')[0],409)
+        self.assertEqual(self.request('/vault/actions',dict(token=t,action='ingest',batch='a',source='relative',previous=''))[0],409)
+        self.assertEqual(self.request('/vault/actions',dict(token=t,action='backup',destination=str(self.instance.parent/'copy')))[0],409)
+    def test_lineage_and_withdrawal(self):
+        t=self.token()
+        self.assertEqual(self.ingest(t)[0],200)
+        (self.source/'資料.txt').write_text('new')
+        self.assertEqual(self.ingest(t,'next','sample')[0],200)
+        self.assertIn('前序：sample',self.request('/vault?batch=next')[1])
+        with opened(self.instance) as v:v.withdraw('sample')
+        self.assertEqual(self.request('/vault?batch=sample')[0],409)
+        self.assertNotIn('batch=sample',self.request('/vault?'+urlencode({'q':'資料'}))[1])
+    def test_busy_and_damage(self):
+        t=self.token()
+        self.assertEqual(self.ingest(t)[0],200)
+        with opened(self.instance) as v:
+            self.assertEqual(self.request()[0],409)
+            next((v.root/'objects/private').iterdir()).write_bytes(b'bad')
+        self.assertEqual(self.request('/vault?batch=sample&entry=1')[0],409)
+        self.assertEqual(self.request('/vault/actions',dict(token=t,action='verify',batch='sample'))[0],409)
+    def test_default_disabled(self):
+        with make_server(self.instance,port=0) as server:
+            t=Thread(target=server.serve_forever,daemon=True);t.start()
+            try:
+                c=http.client.HTTPConnection('127.0.0.1',server.server_port,timeout=5)
+                try:c.request('GET','/vault');r=c.getresponse();self.assertEqual(r.status,404);r.read()
+                finally:c.close()
+            finally:server.shutdown();t.join(5)

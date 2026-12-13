@@ -59,6 +59,7 @@ def main(argv=None):
     dashboard.add_argument("--disk", type=Path, action="append", default=[])
     dashboard.add_argument("--port", type=int, default=8765)
     dashboard.add_argument("--open", action="store_true")
+    dashboard.add_argument("--vault-research-copy", action="store_true", help="Enable copy-only vault page")
     vault_cli.configure(commands.add_parser("vault", help="copy-only storage candidate"))
     args = parser.parse_args(argv)
     try:
@@ -82,7 +83,7 @@ def main(argv=None):
             print(json.dumps(knowledge(args.instance, args.operation, data), ensure_ascii=True, indent=2))
             return 0
         if args.action == "dashboard":
-            serve(args.instance, args.root, args.disk, args.port, args.open)
+            serve(args.instance, args.root, args.disk, args.port, args.open, args.vault_research_copy)
             return 0
         if args.action == "inventory":
             print(json.dumps(discover(args.root, args.disk), ensure_ascii=True, indent=2))

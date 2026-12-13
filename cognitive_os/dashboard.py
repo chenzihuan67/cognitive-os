@@ -10,7 +10,7 @@ from subprocess import TimeoutExpired
 from http.client import HTTPException
 import secrets
 from threading import Lock, Thread
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 from check_instance import check_instance
@@ -24,6 +24,7 @@ from .model_lab import render_lab, read_result
 from .chat_page import render_chat, valid_id
 from .worker import BrowserWorker
 from .demand_runtime import DemandRuntime
+from . import vault_page
 
 
 STAGES = [
@@ -100,7 +101,7 @@ def panel(title, body):
     return '<section><h2>' + esc(title) + '</h2>' + body + '</section>'
 
 
-def render(data, token=None, diagnostics=False):
+def render(data, token=None, diagnostics=False, vault_research_copy=False):
     inv = data["inventory"]
     host = inv["host"]
     gpu = ""
@@ -193,6 +194,7 @@ def render(data, token=None, diagnostics=False):
     project += "<h3>资料集</h3>" + table(["资料 ID"], [[p] for p in registry["collections"]], "还没有登记资料集。")
     project += "<h3>声明资源</h3>" + table(["资源 ID", "类型"], [[p["id"], p["kind"]] for p in registry["resources"]], "还没有登记资源。")
     body = '<header><div><div class="eyebrow">LOCAL CONTROL PLANE</div><h1>Cognitive OS <span>控制台</span></h1><p>私人实例 · ' + esc(data["instance"]) + '</p></div><div class="actions"><a href="/">刷新</a><a href="/chat">AI 对话</a><a href="/model-lab">模型实验室</a><a href="/diagnostics">开发诊断</a><a href="/api/status">JSON 状态</a></div></header>'
+    if vault_research_copy:body=body.replace('<a href="/diagnostics">','<a href="/vault">私人储物间</a><a href="/diagnostics">',1)
     body += '<div class="status"><strong>本地服务已连接</strong> · 采样时间 ' + esc(data["observed_at"]) + ' · 每 10 秒刷新</div>'
     body += '<main class="grid">' + panel("GPU", gpu) + panel("主机", '<div class="metric">' + esc(host["logical_cpus"]) + ' 逻辑核心</div><p>' + esc(host["system"]) + ' / ' + esc(host["machine"]) + '</p><p>Python ' + esc(host["python_version"]) + '</p>') + panel("磁盘", disk or '<p class="muted">未指定磁盘</p>') + '</main>'
     body += '<main class="grid secondary">' + panel("后台服务管理", service_ui) + panel("私人实例登记", project) + panel("任务队列 · 最近 30 项", queue) + panel("语言模型中心", llm_ui) + panel("模型中心 · Stable Diffusion", model_ui) + panel("软件发现", software) + panel("架构建设状态", table(["模块", "代码状态"], data["stages"])) + '</main>'
@@ -216,7 +218,7 @@ section{background:#191f2b;border:1px solid #2b374a;border-radius:10px;padding:1
 </style></head><body>""" + body + "</body></html>"
 
 
-def make_server(instance, root=None, disks=(), port=8765):
+def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=False):
     instance = Path(instance).resolve()
     queue = JobQueue(instance)
     token = secrets.token_urlsafe(32)
@@ -248,6 +250,15 @@ def make_server(instance, root=None, disks=(), port=8765):
                 return
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self.reply(403, "Cross-site request denied.")
+                return
+            target=urlsplit(self.path)
+            if target.path == '/vault':
+                if not vault_research_copy:
+                    self.reply(404,'Not found');return
+                try:
+                    self.reply(200,vault_page.render(instance,token,target.query),'text/html; charset=utf-8')
+                except (OSError,ValueError,KeyError,sqlite3.Error):
+                    self.reply(409,vault_page.shell('<section><h2>暂时无法读取资料</h2><p>储物间可能正在操作、记录不存在或校验失败。请检查后重新打开。</p><a href="/vault">返回</a></section>'),'text/html; charset=utf-8')
                 return
             if self.path in ("/logs/ollama", "/logs/dashboard"):
                 try:
@@ -284,7 +295,7 @@ def make_server(instance, root=None, disks=(), port=8765):
                 if self.path == "/api/status":
                     self.reply(200, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
                 else:
-                    self.reply(200, render(data, token, diagnostics=self.path == "/diagnostics"), "text/html; charset=utf-8")
+                    self.reply(200, render(data, token, diagnostics=self.path == "/diagnostics", vault_research_copy=vault_research_copy), "text/html; charset=utf-8")
             except (OSError, ValueError, RuntimeError, sqlite3.Error):
                 self.reply(503, "Unable to read local instance. Check instance.toml and queue database.")
 
@@ -316,6 +327,27 @@ def make_server(instance, root=None, disks=(), port=8765):
             except (OSError, ValueError):
                 self.close_connection = True
                 self.reply(400, "Invalid request")
+                return
+            if self.path == '/vault/actions':
+                if not vault_research_copy:
+                    self.reply(404,'Not found');return
+                if not same_origin:
+                    self.reply(403,'Local same-origin requests only.');return
+                try:
+                    if not 0<size<=16384 or self.headers.get_content_type()!='application/x-www-form-urlencoded':raise ValueError('invalid form')
+                    form=parse_qs(body.decode('utf-8'),keep_blank_values=True,strict_parsing=True,max_num_fields=5)
+                    if not {'token','action'}<=set(form) or any(len(x)!=1 for x in form.values()):raise ValueError('invalid fields')
+                    if not secrets.compare_digest(form['token'][0].encode(),token.encode()):
+                        self.reply(403,'Invalid action token.');return
+                    if not action_lock.acquire(timeout=3):
+                        self.reply(409,'Busy; request not executed.');return
+                    try:
+                        if closing:raise ValueError('dashboard is closing')
+                        result=vault_page.action(instance,{k:v[0] for k,v in form.items()})
+                    finally:action_lock.release()
+                    self.reply(200,result,'text/html; charset=utf-8')
+                except (OSError,ValueError,RuntimeError,KeyError,sqlite3.Error):
+                    self.reply(409,vault_page.shell('<section><h2>操作未确认成功</h2><p>检查来源、批次、目录、完整性或是否存在进行中的操作。部分资料可能已暂存；请核对状态，不要删除原件。</p><a href="/vault">返回储物间</a></section>'),'text/html; charset=utf-8')
                 return
             if self.path != "/actions":
                 self.reply(404, "Not found")
@@ -415,8 +447,8 @@ def make_server(instance, root=None, disks=(), port=8765):
     return server
 
 
-def serve(instance, root=None, disks=(), port=8765, open_browser=False):
-    with make_server(instance, root, disks, port) as server:
+def serve(instance, root=None, disks=(), port=8765, open_browser=False, vault_research_copy=False):
+    with make_server(instance, root, disks, port, vault_research_copy) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Cognitive OS dashboard: {url}", flush=True)
         print("Press Ctrl+C to stop.", flush=True)
