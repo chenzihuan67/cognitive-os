@@ -25,8 +25,12 @@ def exchange(port, token, tool, args):
 
 
 @contextmanager
-def serve(owner):
-    token = secrets.token_hex(32)
+def serve(owner, token=None):
+    import re
+    if token is None:
+        token = secrets.token_hex(32)
+    if not re.fullmatch("[0-9a-f]{64}",token):
+        raise ValueError("require a fresh random 256-bit lab secret")
 
     class Handler(socketserver.StreamRequestHandler):
         timeout = 2

@@ -59,6 +59,8 @@ def create(root, goal="Verify synthetic reports"):
     plain(root.parent)
     require(root.name.startswith("butler-lab-") and goal.isprintable() and 0 < len(goal) <= 160,
             "new butler-lab-* directory and bounded goal required")
+    require(not any((ancestor/"instance.toml").exists() or ancestor.name.lower()=="cognitiveos-studio-v1"
+                    for ancestor in root.parents), "cannot nest inside an existing instance")
     root.mkdir(mode=0o700)
     app = Studio(initialize(root))
     project = app.project("Synthetic")
@@ -118,6 +120,11 @@ class Owner:
             for row in db.execute("SELECT * FROM requests WHERE status IN ('pending','executing')").fetchall():
                 state = "unknown" if row["status"] == "executing" else "denied"
                 self.finish(db, row, state, "interrupted")
+            # Reset only at exclusive session acquisition, never on a second contender.
+            db.execute("CREATE TABLE IF NOT EXISTS resource(slot INTEGER PRIMARY KEY CHECK(slot=1),"
+                       " state TEXT, ticket TEXT, engine TEXT, observed INTEGER)")
+            db.execute("INSERT OR IGNORE INTO resource VALUES(1,'unknown','','',-1)")
+            db.execute("UPDATE resource SET state='unknown'")
             log(db, "opened", self.identity)
 
     def status(self):
@@ -135,15 +142,27 @@ class Owner:
                     return
                 counts = dict(db.execute("SELECT state,count(*) FROM tasks WHERE project=? GROUP BY state",
                                          (self.project,)))
+                requests = dict(db.execute("SELECT status,count(*) FROM requests GROUP BY status"))
+                actions = []
+                if counts.get("unknown") or requests.get("unknown") or requests.get("executing"):
+                    actions.append("reconcile_before_dispatch")
+                if counts.get("failed"):
+                    actions.append("inspect_failure")
+                if counts.get("review"):
+                    actions.append("verify_result")
+                if requests.get("pending"):
+                    actions.append("review_request")
                 report = dict(self.status(), counts=counts, wake="minute", tokens=None, cost=None,
+                              next_actions=actions,
                               peak_vram=None, elapsed_ms=round((time.monotonic()-start)*1000, 3),
-                              attention=bool(counts.get("unknown") or counts.get("failed")))
+                              attention=bool(actions))
                 db.execute("INSERT INTO health VALUES(?,?)", (slot, canonical(report)))
                 db.execute("DELETE FROM health WHERE slot<=?", (slot-1440,))
                 return report
 
     def stop(self):
         with self.lock, self.app.transaction() as db:
+            require(not self.closed, "closed")
             self.stopped = True
             db.execute("UPDATE manager SET stopped=1")
             for row in db.execute("SELECT * FROM requests WHERE status='pending'").fetchall():
@@ -151,12 +170,16 @@ class Owner:
             log(db, "stop", self.identity)
 
     def resume(self):
-        with self.lock, self.app.transaction() as db:
+        with self.lock:
+            self._resume()
+            self.stopped = False
+
+    def _resume(self):
+        with self.app.transaction() as db:
             require(not self.closed and not db.execute(
                 "SELECT 1 FROM tasks WHERE state IN ('running','unknown')").fetchone(), "reconcile first")
             db.execute("UPDATE manager SET stopped=0")
             log(db, "resume", self.identity)
-        self.stopped = False
 
     def check(self, db, tool, a):
         if tool == "task_propose":
@@ -187,6 +210,8 @@ class Owner:
                     old = db.execute("SELECT * FROM requests WHERE id=?", (request,)).fetchone()
                     if old:
                         require(old["tool"] == tool and old["args"] == canonical(args), "conflict")
+                        if old["status"]=="executing":
+                            return result(request,"unknown","restart_and_reconcile")
                         return json.loads(old["receipt"])
                     require(not self.stopped, "stopped")
                     self.check(db, tool, args)
@@ -271,6 +296,10 @@ class Owner:
             require(row and not self.closed, "not unknown")
             a = json.loads(row["args"])
             ident = a.get("task_id", request)
+            if not db.execute("SELECT 1 FROM tasks WHERE id=?", (ident,)).fetchone():
+                require(row["tool"]=="task_propose" and not db.execute(
+                    "SELECT 1 FROM events WHERE task=?", (ident,)).fetchone(), "unresolved")
+                return self.finish(db,row,"failed","verified_absent")
             t = task(db,self.project,ident)
             if row["tool"] == "task_propose":
                 spec, = db.execute("SELECT spec FROM tasks WHERE id=?", (ident,)).fetchone()
@@ -278,6 +307,8 @@ class Owner:
                         and db.execute("SELECT 1 FROM events WHERE task=? AND action='queued' AND note=?",
                                        (ident,digest(spec.encode()))).fetchone(), "missing evidence")
             else:
+                if t["state"]=="queued" and t["revision"]==a["expected_revision"]:
+                    return self.finish(db,row,"failed","verified_unchanged")
                 require(t["state"] == "cancelled" and t["revoked"] and db.execute(
                     "SELECT 1 FROM events WHERE task=? AND action='revoke' AND seq>?",
                     (ident,a["expected_revision"])).fetchone(), "missing evidence")
@@ -308,12 +339,36 @@ class Owner:
                     state = task(db,self.project,ident)["state"]
                     log(db,"dispatch_result",ident,canonical(dict(state=state,
                         elapsed_ms=round((time.monotonic()-start)*1000,3))))
+            return self.verify(ident)
+
+    def verify(self, ident):
+        """Safe to repeat after interruption between Studio review and verification."""
+        with self.lock:
+            with self.app.transaction(False) as db:
+                require(not self.closed and task(db,self.project,ident)["state"]=="review","not in review")
+                row = db.execute("SELECT args FROM requests WHERE id=? AND tool='task_propose' AND status='ok'",
+                                 (ident,)).fetchone()
+                require(row,"unapproved result")
+                sample = json.loads(row[0])["typed_payload"]["sample"]
             suffix, output = self.app.result(ident,preview=True)
             require(suffix == "json" and sample in EXPECTED and json.loads(output) == {"a":EXPECTED[sample]},
                     "unexpected result")
             with self.app.transaction() as db:
                 log(db,"verified",ident,digest(output))
             return digest(output)
+
+    def revoke(self, ident, revision):
+        with self.lock:
+            with self.app.transaction(False) as db:
+                require(not self.closed and task(db,self.project,ident)["revision"]==revision,"stale")
+            self.app.decide(ident,"revoke")
+
+    def resolve_interruption(self, ident, note):
+        with self.lock:
+            with self.app.transaction(False) as db:
+                require(not self.closed and task(db,self.project,ident)["state"]=="unknown",
+                        "not interrupted")
+            self.app.decide(ident,"stopped",note)
 
     def accept(self, ident, checksum):
         with self.lock:

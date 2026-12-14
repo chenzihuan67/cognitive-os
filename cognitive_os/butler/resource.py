@@ -5,12 +5,10 @@ from .owner import log, require, uid
 class Reservation:
     def __init__(self, owner):
         self.owner = owner
-        with owner.lock, owner.app.transaction() as db:
-            db.execute("CREATE TABLE IF NOT EXISTS resource(slot INTEGER PRIMARY KEY CHECK(slot=1),"
-                       " state TEXT, ticket TEXT, engine TEXT, observed INTEGER)")
-            db.execute("INSERT OR IGNORE INTO resource VALUES(1,'unknown','','',-1)")
-            db.execute("UPDATE resource SET state='unknown' WHERE state!='unknown'")
-            log(db,"resource_unknown","restart")
+
+    def inspect(self):
+        with self.owner.lock, self.owner.app.transaction(False) as db:
+            return dict(db.execute("SELECT * FROM resource").fetchone())
 
     def move(self, action, ticket, observation=None):
         with self.owner.lock, self.owner.app.transaction() as db:
@@ -21,16 +19,19 @@ class Reservation:
                 require(observation is not None and type(observation[0]) is int and observation[0]>seen,
                         "fresh independent observation required")
                 seen, idle = observation
+                if action=="observe":
+                    require(state in ("unknown","free"), "active")
+                elif action=="release":
+                    require(state=="releasing","active")
+                else:
+                    require(state=="free" and not self.owner.stopped, "occupied")
                 if idle is not True:
                     state = "unknown"
                 elif action=="observe":
-                    require(state in ("unknown","free"), "active")
                     state,current,engine = "free","",""
                 elif action=="release":
-                    require(state=="releasing","active")
                     state,current,engine = "free","",""
                 else:
-                    require(state=="free" and not self.owner.stopped, "occupied")
                     state,current,engine = "reserved",uid(),action[8:]
             elif action=="start":
                 require(state=="reserved" and not self.owner.stopped, "blocked")
