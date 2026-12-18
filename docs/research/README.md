@@ -1,4 +1,4 @@
-# Cognitive OS — Research history (Review 01–116)
+# Cognitive OS — Research history (Review 01–117)
 
 This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
@@ -96,3 +96,7 @@ Append subsequent Cognitive OS research here as numbered, evidence-linked record
 ## Review 116 — 2026-12-18
 
 [多层认知、动态推理预算与可替换智能上限](review-116.md): 认知职责分层、现有路由差距、任务级风险与质量门槛、动态预算、选择性校准、异构资源退化与持续替换；研究提案，未实施或实测。
+
+## Review 117 — 2026-12-18
+
+[可信情境状态、因果世界模型与隔离式行动预演](review-117.md): static source comparison, current world-model research, bitemporal evidence and local state projections, action-conditioned prediction and causal limits, read-only evidence acquisition, isolated hypothetical rollouts, real-world receipt reconciliation, and proposed synthetic acceptance. Documentation only; no implementation, dependencies, training, collection, migration or new tests.
