@@ -81,12 +81,14 @@ def approved_report(db, project, ident, state):
     t = fetch(db, ident)
     require(t["project"] == project and t["state"] == state and not t["revoked"], "unexpected task state")
     spec = check(t)
+    require(t["spec"] == canonical(spec), "noncanonical report spec")
     row = db.execute("SELECT * FROM requests WHERE id=? AND tool='task_propose' AND status='ok'",
                      (ident,)).fetchone()
     require(row, "unapproved result")
     args = json.loads(row["args"], object_pairs_hook=unique)
     require(valid(SCHEMAS["task_propose"], args) and args["request_id"] == ident
-            and args["project_id"] == project, "invalid proposal binding")
+            and args["project_id"] == project and row["args"] == canonical(args)
+            and identifier(row["session"]) and positive(row["expires"]), "invalid proposal binding")
     sample = args["typed_payload"]["sample"]
     report_spec(spec, project, ident, sample)
     require(t["input"] == SAMPLES[sample], "input does not match approved sample")

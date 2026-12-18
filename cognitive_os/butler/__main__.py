@@ -11,6 +11,7 @@ import threading
 from .owner import create, session, uid, require
 from .transport import serve, exchange
 from .report_evidence import write as write_report, inspect as inspect_report
+from .archive_evidence import inspect as inspect_archive
 
 
 @contextmanager
@@ -130,6 +131,9 @@ def main():
     evidence = sub.add_parser("inspect-report", help="verify a synthetic evidence capsule without activating a lab")
     evidence.add_argument("filename",type=Path)
     evidence.add_argument("anchor")
+    archive = sub.add_parser("inspect-lab-archive", help="inspect cold synthetic lab report coverage without activation")
+    archive.add_argument("archive",type=Path)
+    archive.add_argument("anchor")
     new = sub.add_parser("init")
     new.add_argument("root",type=Path)
     new.add_argument("--goal",default="Verify synthetic reports")
@@ -141,6 +145,8 @@ def main():
         return smoke()
     if args.action=="inspect-report":
         return print(json.dumps(inspect_report(args.filename,args.anchor),ensure_ascii=True))
+    if args.action=="inspect-lab-archive":
+        return print(json.dumps(inspect_archive(args.archive,args.anchor),ensure_ascii=True))
     if args.action=="init":
         return print(create(args.root,args.goal))
     with session(args.root) as o, monitor(o):

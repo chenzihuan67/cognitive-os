@@ -61,3 +61,17 @@
 - report-evidence TASK_ID FILENAME 仅导出已接受的一个固定合成报表，文件必须为 checkout 和当前 lab 外的全新可信路径。输出对应 SHA-256；将摘要独立保存。不会覆盖已有文件，不导出 owner 目标、session token、审批授权或私有资料。文件是明文合成证据，不是真实资料导出功能。
 - 将上述新文件和独立保存的摘要放在可信隔离位置，源 lab 无须在线，可运行 py -3.13 -m cognitive_os.butler inspect-report FILENAME SHA256。核验文件哈希、固定合成输入/报表语义、任务和来源绑定，以及事件编号顺序，显示 accepted_at_export 和 authority=none、activated=false。它不是数字签名，不证明当前在线状态，不重建 runtime/旧权限，不启动工具或模型。摘要本身须独立可信；若攻击者可同时替换内容和可信摘要，文件格式并不能提供发布者认证。
 - 原 archive、rollback、export/inherit 和目录绑定机制不变。尚未证明独立可运行 Butler profile restore、Windows ACL、真实外部效果、GPU/MCP 客户端之外的真实 agent 运行。
+
+## W2：检查冷归档的合成报表覆盖（不是还原执行实例）
+
+关闭所有写入进程，通过既有 instance_archive backup 生成可信本地冷归档，并独立保留其 SHA-256。使用：
+
+```text
+py -3.13 -m cognitive_os.butler inspect-lab-archive ARCHIVE SHA256
+```
+
+该命令先进行既有归档完整性核对，再以 immutable/read-only SQLite 检查 Butler marker 与 manager identity、Studio schema/完整性/外键、固定合成报告登记和请求绑定。不会加载原目录、打开 Owner session、运行 recovery、启动 agent 或向归档写入。必须使用没有并发写入者的可信归档；不用于分析恶意上传的未知文件。
+
+结果按任务区分 context_bound（新验收证据）、legacy_digest_rechecked（旧验收、重新独立校验合成语义）、result_semantics_only（待验收结果）、historical_approval_only（过去排队审批）、unresolved_proposal（未决请求）和 registration_only（其他状态，仅登记）。待审、未知及运行中的历史记录仍是历史记录，不会被核验操作重新审批、重跑、判定已停止或转成已验收。输出不含目标、旧会话字段、模型票据、原目录或 lesson 内容。
+
+固定返回 authority=none、activated=false、runtime_restorable=false、full_semantic_verification=false。任务覆盖核验不等于所有库、资源、lesson、历史副作用都已验证，不等于真实实例恢复或审批可迁移。若 marker / Studio 数据库 / 任务登记 / 报表语义有冲突，即使新的归档字节摘要正确也拒绝。旧归档中的绝对路径标记不被重写。独立保存的摘要仍不是发布者签名。

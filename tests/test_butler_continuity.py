@@ -163,6 +163,18 @@ class Continuity(unittest.TestCase):
             self.o.dispatch(key,self.revision(key))
         self.assertEqual(self.state(key),"queued")
 
+    def test_duplicate_spec_with_recomputed_hash_blocks_dispatch(self):
+        key = self.propose()
+        with self.o.app.transaction() as db:
+            spec = db.execute("SELECT spec FROM tasks WHERE id=?",(key,)).fetchone()[0]
+            body = '{"adapter":2,'+spec[1:]
+            sha = digest(body.encode())
+            db.execute("UPDATE tasks SET spec=?,fingerprint=? WHERE id=?",(body,sha,key))
+            db.execute("UPDATE events SET note=? WHERE task=? AND action='queued'",(sha,key))
+        with self.assertRaises(ValueError):
+            self.o.dispatch(key,self.revision(key))
+        self.assertEqual(self.state(key),"queued")
+
     def test_batch_review_only_and_explicit_subset(self):
         first, second, extra = self.propose(), self.propose("missing"), self.propose()
         result = self.o.dispatch_batch([(first,self.revision(first)),(second,self.revision(second))])
