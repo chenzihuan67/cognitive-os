@@ -77,7 +77,7 @@ def approved_report(db, project, ident, state):
     """Read one coherent approval and Studio registration; never executes."""
     identity, current_project = db.execute("SELECT identity,project FROM manager").fetchone()
     require(identifier(identity) and project == current_project and identifier(project)
-            and identifier(ident) and state in ("queued", "review", "accepted"), "outside scope")
+            and identifier(ident) and state in ("queued", "review", "accepted", "failed"), "outside scope")
     t = fetch(db, ident)
     require(t["project"] == project and t["state"] == state and not t["revoked"], "unexpected task state")
     spec = check(t)
@@ -149,6 +149,8 @@ def capsule(db, project, ident):
     if bound is not None:
         kind, witness = "context_bound", bound
     else:
+        require(not db.execute("SELECT 1 FROM journal WHERE target=? AND action='verified_context'",
+                               (ident,)).fetchone(), "context witness mismatch")
         # Previously accepted v1 results may have only a digest witness.
         # The portable inspector still rechecks the exact synthetic semantics.
         kind, witness = "legacy_digest_rechecked", journal(db, ident, "verified", value["output_sha256"])

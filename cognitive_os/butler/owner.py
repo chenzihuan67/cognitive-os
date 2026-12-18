@@ -14,6 +14,7 @@ from ..studio import Studio, canonical, digest, require, now
 from ..model_assets import Assets
 from ..vault_candidate import plain
 from .contract import MUTATIONS, SCHEMAS, VERSION, valid
+from .lesson_evidence import validation_context, inspect_row
 
 from .report_evidence import SAMPLES, EXPECTED, approved_report, context as report_context, verification_binding
 
@@ -422,11 +423,13 @@ class Owner:
             if validation:
                 require(row["status"]=="candidate" and task(db,self.project,validation)["state"]=="accepted",
                         "validation")
-                def sample(key):
-                    value = db.execute("SELECT args FROM requests WHERE id=? AND status='ok'",(key,)).fetchone()
-                    return json.loads(value[0])["typed_payload"]["sample"]
-                require(sample(validation) != sample(row["source"]), "need another context")
+                inspect_row(db,self.project,row)
+                bound = validation_context(db,self.project,row,validation)
                 if row["previous"] != "none":
+                    previous = db.execute("SELECT * FROM lessons WHERE id=? AND status='validated'",
+                                          (row["previous"],)).fetchone()
+                    require(previous, "stale correction")
+                    inspect_row(db,self.project,previous)
                     require(db.execute("""UPDATE lessons SET status='retracted',revision=revision+1
                         WHERE id=? AND status='validated'""", (row["previous"],)).rowcount, "stale correction")
                     log(db,"retracted",row["previous"],ident)
@@ -434,6 +437,8 @@ class Owner:
             db.execute("UPDATE lessons SET revision=revision+1,status=?,validation=coalesce(?,validation) WHERE id=?",
                        (state,validation,ident))
             log(db,state,ident,validation or "")
+            if validation:
+                log(db,"lesson_validated_context",ident,sha(bound))
 
     def export(self):
         """Read-only continuity evidence. Authority always remains in the active lab."""

@@ -13,6 +13,7 @@ from .transport import serve, exchange
 from .report_evidence import write as write_report, inspect as inspect_report
 from .archive_evidence import inspect as inspect_archive
 from .migration import plan as migration_plan, repropose
+from .lesson_evidence import inspect_owner as inspect_lesson
 
 
 @contextmanager
@@ -100,6 +101,8 @@ def command(o, words):
         case ["lessons"]:
             with o.app.transaction(False) as db:
                 return [dict(r) for r in db.execute("SELECT * FROM lessons ORDER BY rowid DESC LIMIT 20")]
+        case ["lesson-evidence",key]:
+            return inspect_lesson(o,key)
         case ["accept",key,checksum]:
             o.accept(key,checksum)
         case ["reconcile",key]:
@@ -137,6 +140,9 @@ def main():
     archive = sub.add_parser("inspect-lab-archive", help="inspect cold synthetic lab report coverage without activation")
     archive.add_argument("archive",type=Path)
     archive.add_argument("anchor")
+    lessons = sub.add_parser("inspect-lessons-archive", help="read lesson provenance in a cold synthetic lab archive")
+    lessons.add_argument("archive",type=Path)
+    lessons.add_argument("anchor")
     migration = sub.add_parser("migration-plan", help="read cold synthetic archive and list possible fresh proposals")
     migration.add_argument("archive",type=Path)
     migration.add_argument("anchor")
@@ -153,6 +159,8 @@ def main():
         return print(json.dumps(inspect_report(args.filename,args.anchor),ensure_ascii=True))
     if args.action=="inspect-lab-archive":
         return print(json.dumps(inspect_archive(args.archive,args.anchor),ensure_ascii=True))
+    if args.action=="inspect-lessons-archive":
+        return print(json.dumps(inspect_archive(args.archive,args.anchor,include_lessons=True),ensure_ascii=True))
     if args.action=="migration-plan":
         return print(json.dumps(migration_plan(args.archive,args.anchor),ensure_ascii=True))
     if args.action=="init":

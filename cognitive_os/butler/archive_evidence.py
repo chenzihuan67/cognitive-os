@@ -32,7 +32,7 @@ def requests(db, identity, project):
     return rows
 
 
-def coverage(db, identity, *, include_candidates=False):
+def coverage(db, identity, *, include_candidates=False, include_lessons=False):
     require(db.execute("PRAGMA user_version").fetchone()[0] == 1
             and [tuple(r) for r in db.execute("PRAGMA integrity_check")] == [("ok",)]
             and not db.execute("PRAGMA foreign_key_check").fetchone(), "Studio database integrity failure")
@@ -97,10 +97,13 @@ def coverage(db, identity, *, include_candidates=False):
                                 "ORDER BY seq DESC LIMIT 1",(identity,)).fetchone()
         value["recorded_stop_witness"] = bool(stop_event and stop_event[0] == "stop")
         value["candidates"] = candidates
+    if include_lessons:
+        from .lesson_evidence import inspect_all
+        value["lessons"] = inspect_all(db,project)
     return value
 
 
-def inspect(archive, anchor, *, include_candidates=False):
+def inspect(archive, anchor, *, include_candidates=False, include_lessons=False):
     """Check cold bytes and report coverage, independently of source or live session.
 
     The caller must retain the anchor independently and ensure the trusted copy
@@ -124,7 +127,7 @@ def inspect(archive, anchor, *, include_candidates=False):
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA query_only=ON")
             db.execute("PRAGMA trusted_schema=OFF")
-            value = coverage(db, marker[1], include_candidates=include_candidates)
+            value = coverage(db, marker[1], include_candidates=include_candidates, include_lessons=include_lessons)
     except (sqlite3.Error, KeyError, TypeError, AttributeError, UnicodeError, RecursionError) as exc:
         raise ValueError("invalid Butler archive evidence") from exc
     require(inventory(root) == files, "archive changed during inspection")

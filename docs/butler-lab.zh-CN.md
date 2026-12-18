@@ -96,3 +96,15 @@ py -3.13 -m cognitive_os.butler console D:\butler-lab-new
 在新实例 Owner 控制台执行 `repropose ARCHIVE SHA256 SOURCE_TASK_ID [SOURCE_TASK_ID ...]`（明确选 1–5 项，不传“全部”）。会再次核验归档和独立摘要、确认不与新实例重叠且身份/项目不同、目标没有未决效果。通过后在同一个事务创建全新 pending 请求及 migration_proposed 审计记录；没有 Studio task、没有恢复旧批准或运行。pending 返回新实例自己的 binding、参数、有效期以及来源归档/任务/修订/摘要供人核对；随后仍需单独 approve、run、verify/accept。新实例可不启用 bridge 完成此流程。
 
 同一直接来源任务在同一目标实例重复提交或换同内容的另一归档，不会重复创建请求。拒绝、到期、重启中断的请求不会被自动复活；需要新任务时由 Owner 独立重新提出，不能将旧授权带入。跨实例不是全局 exactly-once，也没有跨多代的统一任务身份；旧快照可能已经落后于来源实时状态，必须以合成实验为边界。既有历史报告可继续独立检查，但不作为新实例任务、记忆或资源权限的继承依据。
+
+## W4：经验来源证据与生命周期审计
+
+原 lessons/validate/retract 操作和 9 个 bridge 工具保留。新的 validate 在同一事务中重新核对 lesson_propose 的准确参数和审批、来源任务 revision、原报告的完整语义/审批证据、另一不同样本的已接受报告；另记 lesson_validated_context 摘要。来源是失败任务时只确认已记录合成失败的注册和事件，不宣称失败原因或方法有效。替换旧经验时同一事务形成旧 tombstone 和新验证见证；如果写入失败一起回滚。
+
+在 Owner 控制台输入 `lesson-evidence LESSON_ID` 查看只读摘要。关闭写入者并使用既有冷归档和独立保存的 SHA-256，可在源实例离线时核验：
+
+```text
+py -3.13 -m cognitive_os.butler inspect-lessons-archive ARCHIVE SHA256
+```
+
+新验证为 context_bound；符合旧历史关联的记录为 legacy_association_rechecked；未验证的候选为 proposal_only。撤回保持 retracted，不因检查恢复为活动状态。已经有新绑定但绑定不匹配的记录不得降级成旧版；报表核验也采用同一拒绝降级原则。方法和反例在证据摘要中只有规范 JSON 字符串的 SHA-256、无原文；Owner 仍可从原 lessons 控制台独立查看实际文字。此功能仅验证记录关系与固定合成报告，不证明文字知识正确、适用于新的情境或应该被注入模型。始终返回 claim_truth_verified=false、automatic_application=false、authority=none、activated=false。不导入记忆、不覆盖已验证/撤回状态、不将文本变成任何工具参数，不是实际自主学习。
