@@ -1,4 +1,4 @@
-# Cognitive OS — Research history (Review 01–114)
+# Cognitive OS — Research history (Review 01–115)
 
 This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
@@ -88,3 +88,7 @@ Append subsequent Cognitive OS research here as numbered, evidence-linked record
 ## Review 114 — 2026-12-18
 
 [终身经验学习、能力巩固与可撤回成长](review-114.md): fixed-baseline lesson/evidence review, 2026 continual-learning evidence (including recent VEL), skill-versus-episode baselines, causal contribution, composition/retention/transfer evaluation, budgeted offline learning, provenance and revocation. Proposed scope and synthetic acceptance scenarios only; no runtime code, installation, training, data collection, migration or new test execution. Product baseline remains `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 115 — 2026-12-18
+
+[自主议程、后台认知与有界开放式研究](review-115.md): research-only comparison of the existing heartbeat/queue/owner/engine boundaries, current hypothesis-driven and open-ended research evidence including RECTHRY and ResearchWorld, persistent agenda and scoped hypothesis/evidence/checkpoint contracts, finite budgeted research slices, stopping criteria, foreground priority, and interruption-aware delivery. Proposed synthetic acceptance only; no product development, scheduler installation, background job execution, training, migration or new tests. Product baseline remains `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
