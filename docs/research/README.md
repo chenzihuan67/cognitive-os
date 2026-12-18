@@ -1,4 +1,4 @@
-# Cognitive OS — Research history (Review 01–111)
+# Cognitive OS — Research history (Review 01–112)
 
 This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
@@ -76,3 +76,7 @@ Documentation-only continuation; no product code change, dependency installation
 | 111 | [可替换架构与受控成长](review-111.md) | Desk research / proposed design |
 
 Append subsequent Cognitive OS research here as numbered, evidence-linked records before implementation. Keep hypotheses, external claims, historical tests, and actual new acceptance distinct. Changes to runtime code require separate explicit authorization. Do not include personal identifiers, private instances, credentials or unauthorized organizational data in this public archive.
+
+## Review 112 — 2026-12-18
+
+[智能伙伴身份连续性、行为演化与跨设备主权协同](review-112.md): distinguish logical companion identity, evolving preferences and behavior from execution authorization; review recent longitudinal personalization and persona-drift evidence, companion UI and voice frameworks, device/workload identity and sync conflict limitations. Proposed continuity and offline/revocation acceptance scenarios only. Product baseline remains `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`; continuation of Review 111. No product development, installation, migration or new test execution.
