@@ -1,4 +1,4 @@
-# Cognitive OS — Research history (Review 01–117)
+# Cognitive OS — Research history (Review 01–118)
 
 This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
@@ -100,3 +100,7 @@ Append subsequent Cognitive OS research here as numbered, evidence-linked record
 ## Review 117 — 2026-12-18
 
 [可信情境状态、因果世界模型与隔离式行动预演](review-117.md): static source comparison, current world-model research, bitemporal evidence and local state projections, action-conditioned prediction and causal limits, read-only evidence acquisition, isolated hypothetical rollouts, real-world receipt reconciliation, and proposed synthetic acceptance. Documentation only; no implementation, dependencies, training, collection, migration or new tests.
+
+## Review 118 — 2026-12-18
+
+[前瞻记忆、可修订长期目标与可撤销任务承诺](review-118.md): prospective memory evidence (PM-Bench/PIS), dynamic user goal revision, December Yimao and DriCo research, goal/intent/commitment/grant separation, dependency-aware invalidation, event and time activation, interruption and receipt reconciliation, portable checkpoints and proposed synthetic acceptance. Documentation-only; no runtime implementation, scheduling, new dependencies, training, migration or test execution.
