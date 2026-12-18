@@ -1,4 +1,4 @@
-# Cognitive OS — Research history (Review 01–50)
+# Cognitive OS — Research history (Review 01–111)
 
 This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
@@ -58,3 +58,21 @@ CI follow-up: [81-test Linux regression and common CLI smoke](review86-90/ci-evi
 [Reviews 96–100: initial live storage workbench](review-96-100.md). Actual 108-test regression evidence and browser CI status; candidate only.
 
 [Reviews 101–105: incremental vault exports and joint isolated recovery](review-101-105.md). Candidate b8a99fb, [123-test and browser CI evidence](review101-105/ci-evidence.txt). Full-instance backup and active restore remain incomplete.
+
+## Research continuation — 2026-12-18 (Reviews 106–111)
+
+Documentation-only continuation; no product code change, dependency installation, migration, new regression run or hardware acceptance. Public archival editions retain technical evidence and limitations, omitting non-technical personal/organizational context.
+
+- Reviewed implementation baseline: [`work/cognitive-butler` at `21bc154`](https://github.com/chenzihuan67/cognitive-os/tree/21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0). Research and development branches remain distinct. Historical CI is not a new test run.
+- Historical research baseline: [`048ebd6`](https://github.com/chenzihuan67/cognitive-os/commit/048ebd6d348b52de25ff36fd4ab136fff64f832e). Original records 01–105 remain intact.
+
+| Review | Primary record | Status |
+|---|---|---|
+| 106 | [接手续航与基线核验](review-106.md) | Read-only handoff / historical evidence |
+| 107 | [长期架构与技术生态](review-107.md) | Desk research / proposed design |
+| 108 | [认知连续性与记忆技术](review-108.md) | Desk research / proposed design |
+| 109 | [主动服务与工作台工程](review-109.md) | Desk research / proposed design |
+| 110 | [多模型协作与能力验收](review-110.md) | Desk research / proposed design |
+| 111 | [可替换架构与受控成长](review-111.md) | Desk research / proposed design |
+
+Append subsequent Cognitive OS research here as numbered, evidence-linked records before implementation. Keep hypotheses, external claims, historical tests, and actual new acceptance distinct. Changes to runtime code require separate explicit authorization. Do not include personal identifiers, private instances, credentials or unauthorized organizational data in this public archive.
