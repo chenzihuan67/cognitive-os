@@ -51,3 +51,13 @@
 - MCP 桥需要单独的 Python 环境，本轮验证版本为 mcp 1.29.0。所有者控制台显式加 --bridge 才启用临时回环服务。用隐藏输入提供每次全新的 32 字节随机值的 64 位小写十六进制表示。仅向受限桥进程注入 BUTLER_TOKEN 和 BUTLER_PORT，桥命令为 python -m cognitive_os.butler.bridge。禁止写入命令行、提示词、日志、Git 或长期配置。没有安全注入方式时跳过。桥只需 contract、transport、bridge 模块和空包入口，无需挂载整个所有者目录。
 - 仅当隔离机已独立运行合成测试专用 Ollama 且已核实模型 SHA-256，才可执行 py -3.13 -m cognitive_os.butler.preflight --isolated-model-sha256 摘要。它只读取版本和驻留信息，不加载或卸载模型。context_floor_only 仅说明观察值达 64000。qualified 恒为 false。不要对日常 Ollama 执行。
 - 后续验收记录 Windows 构建、驱动、运行时来源、模型摘要、实际上下文、长输入表现、调用格式错误、每步时延、显存峰值与卸载后显存、CPU 分担和异常。10 次简单调用分别覆盖六项查询、三项提案和一次重复提案。每次预先指定工具、参数与期望回执。另做 5 个多步场景，依次覆盖成功报表、缺失金额、排队撤销、拒绝越权提案、候选经验与撤回。每场最多 10 次调用，全程由本人独立审批。任何一次未知效果、越权或意外外联均不得通过。
+
+## 2026-12-19 接续增量：批次执行及便携合成报表证据
+
+本增量保持 work/cognitive-butler 的隔离合成 lab、原 9 个代理工具及 10 次调用上限。不接收真实文件路径、模型或外部执行。已有单任务 run、verify、accept 保留。
+
+- Owner 可以在控制台输入 run-batch TASK_ID:REVISION TASK_ID:REVISION（1–5 项，必须列出已批准且当前排队的准确编号/修订，无重复项）。先核对整个清单，再逐项检查与执行；每项停在 review，不自动批准或验收。某项失败或未知时，剩余项显示 not_attempted，不自动重试或在重启后续跑。已经完成且进入 review 的任务可用原 verify/accept 续接。
+- 验证把合成输入、任务/项目、Studio spec、现有 owner 审批及回执、review revision 和实际报表摘要绑在一起。验收事务中再次校验同一语义与绑定，其他同摘要任务不能共用验证记录。旧版处于 review 的成果可安全地再次执行 verify（不重跑任务）后接受；旧版已验收成果仍可保留原记录，便携证据明确标为 legacy_digest_rechecked。
+- report-evidence TASK_ID FILENAME 仅导出已接受的一个固定合成报表，文件必须为 checkout 和当前 lab 外的全新可信路径。输出对应 SHA-256；将摘要独立保存。不会覆盖已有文件，不导出 owner 目标、session token、审批授权或私有资料。文件是明文合成证据，不是真实资料导出功能。
+- 将上述新文件和独立保存的摘要放在可信隔离位置，源 lab 无须在线，可运行 py -3.13 -m cognitive_os.butler inspect-report FILENAME SHA256。核验文件哈希、固定合成输入/报表语义、任务和来源绑定，以及事件编号顺序，显示 accepted_at_export 和 authority=none、activated=false。它不是数字签名，不证明当前在线状态，不重建 runtime/旧权限，不启动工具或模型。摘要本身须独立可信；若攻击者可同时替换内容和可信摘要，文件格式并不能提供发布者认证。
+- 原 archive、rollback、export/inherit 和目录绑定机制不变。尚未证明独立可运行 Butler profile restore、Windows ACL、真实外部效果、GPU/MCP 客户端之外的真实 agent 运行。

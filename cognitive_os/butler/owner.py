@@ -15,13 +15,8 @@ from ..model_assets import Assets
 from ..vault_candidate import plain
 from .contract import MUTATIONS, SCHEMAS, VERSION, valid
 
-SAMPLES = {
-    "totals": b"id,amount\na,7\na,-2\n",
-    "missing": b"id,amount\na,\na,4\n",
-    "invalid": b"id,amount\na,bad\n",
-}
-EXPECTED = {"totals": dict(known_sum=5, missing=0, rows=2),
-            "missing": dict(known_sum=4, missing=1, rows=2)}
+from .report_evidence import SAMPLES, EXPECTED, approved_report, context as report_context, verification_binding
+
 SCHEMA = """
 CREATE TABLE manager(identity TEXT PRIMARY KEY, project TEXT REFERENCES projects(id),
  goal TEXT, stopped INTEGER DEFAULT 0, slot INTEGER DEFAULT -1);
@@ -177,7 +172,9 @@ class Owner:
     def _resume(self):
         with self.app.transaction() as db:
             require(not self.closed and not db.execute(
-                "SELECT 1 FROM tasks WHERE state IN ('running','unknown')").fetchone(), "reconcile first")
+                "SELECT 1 FROM tasks WHERE state IN ('running','unknown')").fetchone()
+                and not db.execute("SELECT 1 FROM requests WHERE status IN ('unknown','executing')").fetchone(),
+                "reconcile first")
             db.execute("UPDATE manager SET stopped=0")
             log(db, "resume", self.identity)
 
@@ -314,22 +311,20 @@ class Owner:
                     (ident,a["expected_revision"])).fetchone(), "missing evidence")
             return self.finish(db,row,"ok","reconciled",ident)
 
+    def check_dispatch(self, db, ident, revision):
+        t = task(db,self.project,ident)
+        require(not self.closed and not self.stopped and t["state"] == "queued"
+                and t["revision"] == revision and not db.execute(
+                    "SELECT 1 FROM tasks WHERE state IN ('running','unknown')").fetchone()
+                and not db.execute("SELECT 1 FROM requests WHERE status IN ('unknown','executing')").fetchone(),
+                "blocked")
+        approved_report(db, self.project, ident, "queued")
+
     def dispatch(self, ident, revision):
         """Owner only. No automatic inference or retry. Studio owns the CPU lane."""
         with self.lock:
             with self.app.transaction() as db:
-                t = task(db,self.project,ident)
-                require(not self.closed and not self.stopped and t["state"] == "queued"
-                        and t["revision"] == revision and not db.execute(
-                            "SELECT 1 FROM tasks WHERE state IN ('running','unknown')").fetchone()
-                        and not db.execute("SELECT 1 FROM requests WHERE status IN ('unknown','executing')").fetchone(),
-                        "blocked")
-                row = db.execute("SELECT args FROM requests WHERE tool='task_propose' AND id=? AND status='ok'",
-                                 (ident,)).fetchone()
-                require(row, "no approval")
-                sample = json.loads(row[0])["typed_payload"]["sample"]
-                spec = json.loads(db.execute("SELECT spec FROM tasks WHERE id=?", (ident,)).fetchone()[0])
-                require(spec["kind"] == "report" and spec["input_hash"] == digest(SAMPLES[sample]), "scope")
+                self.check_dispatch(db, ident, revision)
                 log(db,"dispatch_attempt",ident,str(revision))
             start = time.monotonic()
             try:
@@ -341,21 +336,47 @@ class Owner:
                         elapsed_ms=round((time.monotonic()-start)*1000,3))))
             return self.verify(ident)
 
+    def dispatch_batch(self, items):
+        """Owner-specified, finite batch; no auto-approve, auto-accept, or resume."""
+        require(type(items) in (list, tuple) and 1 <= len(items) <= 5, "batch limit 1–5")
+        require(all(type(item) in (list, tuple) and len(item)==2
+                    and valid(SCHEMAS["task_get"], {"task_id":item[0]})
+                    and type(item[1]) is int and 0 < item[1] <= 2147483647 for item in items),
+                "invalid batch item")
+        require(len({item[0] for item in items}) == len(items), "duplicate task")
+        with self.lock:
+            # All items must be authorized at the beginning, then recheck at each dispatch.
+            with self.app.transaction(False) as db:
+                for ident, revision in items:
+                    self.check_dispatch(db, ident, revision)
+            outcomes = []
+            blocked = False
+            for ident, revision in items:
+                if blocked:
+                    outcomes.append(dict(task_id=ident, outcome="not_attempted"))
+                    continue
+                try:
+                    checksum = self.dispatch(ident, revision)
+                    outcomes.append(dict(task_id=ident, outcome="review", checksum=checksum))
+                except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+                    blocked = True
+                    try:
+                        with self.app.transaction(False) as db:
+                            observed = task(db, self.project, ident)["state"]
+                    except (ValueError, OSError, sqlite3.Error):
+                        observed = "unknown"
+                    outcomes.append(dict(task_id=ident, outcome="blocked", observed=observed,
+                                         reason=type(exc).__name__))
+            return dict(results=outcomes, auto_accepted=False, stopped_on_error=blocked)
+
     def verify(self, ident):
         """Safe to repeat after interruption between Studio review and verification."""
-        with self.lock:
-            with self.app.transaction(False) as db:
-                require(not self.closed and task(db,self.project,ident)["state"]=="review","not in review")
-                row = db.execute("SELECT args FROM requests WHERE id=? AND tool='task_propose' AND status='ok'",
-                                 (ident,)).fetchone()
-                require(row,"unapproved result")
-                sample = json.loads(row[0])["typed_payload"]["sample"]
-            suffix, output = self.app.result(ident,preview=True)
-            require(suffix == "json" and sample in EXPECTED and json.loads(output) == {"a":EXPECTED[sample]},
-                    "unexpected result")
-            with self.app.transaction() as db:
-                log(db,"verified",ident,digest(output))
-            return digest(output)
+        with self.lock, self.app.transaction() as db:
+            require(not self.closed, "closed")
+            value = report_context(db, self.project, ident, "review")
+            log(db,"verified",ident,value["output_sha256"])
+            log(db,"verified_context",ident,verification_binding(value))
+            return value["output_sha256"]
 
     def revoke(self, ident, revision):
         with self.lock:
@@ -372,11 +393,13 @@ class Owner:
 
     def accept(self, ident, checksum):
         with self.lock:
-            with self.app.transaction(False) as db:
-                require(not self.closed and not self.stopped and db.execute(
-                    "SELECT 1 FROM journal WHERE target=? AND action='verified' AND detail=?",
-                    (ident,checksum)).fetchone(), "unverified")
-            self.app.decide(ident,"accept",checksum)
+            require(not self.closed and not self.stopped, "closed or stopped")
+            def guard(db):
+                value = report_context(db, self.project, ident, "review")
+                require(checksum == value["output_sha256"] and db.execute(
+                    "SELECT 1 FROM journal WHERE target=? AND action='verified_context' AND detail=? AND seq>?",
+                    (ident,verification_binding(value),value["receipt_ref"])).fetchone(), "unverified context; verify again")
+            self.app.decide(ident,"accept",checksum,guard=guard)
 
     def lesson(self, ident, revision, validation=None):
         with self.lock, self.app.transaction() as db:

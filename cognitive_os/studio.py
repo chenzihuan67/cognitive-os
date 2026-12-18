@@ -250,13 +250,17 @@ class Studio:
                 db.execute("UPDATE tasks SET state='unknown' WHERE id=?",tuple(row))
                 record(db,row[0],"unknown","interrupted")
 
-    def decide(self, ident, action, note=""):
+    def decide(self, ident, action, note="", *, guard=None):
+        require(guard is None or action == "accept", "guard is acceptance-only")
         with self.transaction() as db:
             task = fetch(db,ident)
             state = task["state"]
             if action == "accept":
                 require(state == "review" and not task["revoked"] and note == task["hash"],"请核对成果摘要")
                 check(task)
+                # Optional trusted owner verifier shares the acceptance transaction.
+                if guard is not None:
+                    guard(db)
                 db.execute("UPDATE tasks SET state='accepted' WHERE id=?",(ident,))
             elif action == "revoke":
                 require(state in ("queued","running","unknown","review"),"不可撤销此任务")

@@ -10,6 +10,7 @@ import threading
 
 from .owner import create, session, uid, require
 from .transport import serve, exchange
+from .report_evidence import write as write_report, inspect as inspect_report
 
 
 @contextmanager
@@ -80,8 +81,16 @@ def command(o, words):
             return o.decide(key,binding,verb=="approve")
         case ["run",key,rev]:
             return o.dispatch(key,int(rev))
+        case ["run-batch",*pairs]:
+            items = []
+            for pair in pairs:
+                key, revision = pair.split(":")
+                items.append((key,int(revision)))
+            return o.dispatch_batch(items)
         case ["verify",key]:
             return o.verify(key)
+        case ["report-evidence",key,filename]:
+            return write_report(o,key,filename)
         case ["revoke",key,revision]:
             o.revoke(key,int(revision))
         case ["lessons"]:
@@ -118,6 +127,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action",required=True)
     sub.add_parser("smoke")
+    evidence = sub.add_parser("inspect-report", help="verify a synthetic evidence capsule without activating a lab")
+    evidence.add_argument("filename",type=Path)
+    evidence.add_argument("anchor")
     new = sub.add_parser("init")
     new.add_argument("root",type=Path)
     new.add_argument("--goal",default="Verify synthetic reports")
@@ -127,6 +139,8 @@ def main():
     args = parser.parse_args()
     if args.action=="smoke":
         return smoke()
+    if args.action=="inspect-report":
+        return print(json.dumps(inspect_report(args.filename,args.anchor),ensure_ascii=True))
     if args.action=="init":
         return print(create(args.root,args.goal))
     with session(args.root) as o, monitor(o):
