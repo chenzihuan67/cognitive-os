@@ -1,4 +1,4 @@
-# Cognitive OS — Research history (Review 01–119)
+# Cognitive OS — Research history (Review 01–125)
 
 This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
@@ -108,3 +108,27 @@ Append subsequent Cognitive OS research here as numbered, evidence-linked record
 ## Review 119 — 2026-12-18
 
 [可组合技能、能力编译与跨运行时的可验证复用](review-119.md): skill uptake and attribution (December 2026), semantic capability IDs, bounded skill discovery and composition, version-locked binding, semantic pre/postconditions and permission/dependency closure, compilation versus authorization, supply-chain revocation, skill solidification costs and proposed synthetic acceptance. Documentation only; no runtime implementation, installation, training, execution, migration or new tests.
+
+## Review 120 — 2026-12-19
+
+[可检验的元认知、自我能力地图与精准求助](review-120.md): version-bound capability evidence, availability/authority separation, diagnosis and precise escalation; synthetic acceptance proposed only. Documentation only; no runtime implementation, installation, real-data access, inference, migration or new tests. Fixed product baseline `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 121 — 2026-12-19
+
+[持久认知执行、崩溃恢复与未知外部效果](review-121.md): failure windows, durable effect intent and receipts, idempotency constraints, cancellation/compensation/reconciliation, checkpoint evidence. Documentation only; no runtime implementation, installation, real-data access, inference, migration or new tests. Fixed product baseline `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 122 — 2026-12-19
+
+[跨世代兼容：从可备份到可迁移、可恢复、可替换](review-122.md): archive coverage, stable checkpoint identity, behavioral/version compatibility, isolated migration and rollback, revocation on restore. Documentation only; no runtime implementation, installation, real-data access, inference, migration or new tests. Fixed product baseline `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 123 — 2026-12-19
+
+[从长期研究到最小可验收开发路线](review-123.md): reverified historical CI/PR counts, existing test inheritance, evidence levels, minimal authorized development gates and research continuation. Documentation only; no runtime implementation, installation, real-data access, inference, migration or new tests. Fixed product baseline `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 124 — 2026-12-19
+
+[十年可用性：认知老化、维护、失真诊断与长期健康证据](review-124.md): longitudinal memory and skill regression diagnosis, source revision and derived state health, maintenance/retention counterexamples. Documentation only; no runtime implementation, installation, real-data access, inference, migration or new tests. Fixed product baseline `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 125 — 2026-12-19
+
+[低成本常驻与弹性算力：认知待机、唤醒经济性和可退出资源控制](review-125.md): demand-runtime audit, cold/warm/active states, energy/latency/ownership accounting, interruption and conservative resource release. Documentation only; no runtime implementation, installation, real-data access, inference, migration or new tests. Fixed product baseline `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
