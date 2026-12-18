@@ -1,4 +1,4 @@
-# Cognitive OS — Research history (Review 01–125)
+# Cognitive OS — Research history (Review 01–131)
 
 This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
@@ -132,3 +132,27 @@ Append subsequent Cognitive OS research here as numbered, evidence-linked record
 ## Review 125 — 2026-12-19
 
 [低成本常驻与弹性算力：认知待机、唤醒经济性和可退出资源控制](review-125.md): demand-runtime audit, cold/warm/active states, energy/latency/ownership accounting, interruption and conservative resource release. Documentation only; no runtime implementation, installation, real-data access, inference, migration or new tests. Fixed product baseline `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 126 — 2026-12-19
+
+[数据主权、用途限制与可验证遗忘](review-126.md): purpose-bound data, provenance closure, derived-memory deletion, independent restrictions on restore and bounded deletion evidence. Documentation only; no implementation, new test execution, installation, private data access, model inference, migration or external actions. Product reference `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 127 — 2026-12-19
+
+[交互主权与注意力预算](review-127.md): decision inbox, precise escalation, scoped continuation, independent work while blocked, non-duplicated notices and attention-cost acceptance. Documentation only; no implementation, new test execution, installation, private data access, model inference, migration or external actions. Product reference `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 128 — 2026-12-19
+
+[跨框架、跨语言、跨设备的能力接入](review-128.md): protocol-versioned adapters, transport versus semantic validity, independent authority/receipts and differential conformance. Documentation only; no implementation, new test execution, installation, private data access, model inference, migration or external actions. Product reference `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 129 — 2026-12-19
+
+[本地主权的真正边界](review-129.md): defensive threat model, real OS isolation versus path checks, scoped authority, supply-chain admission, synthetic negative evidence. Documentation only; no implementation, new test execution, installation, private data access, model inference, migration or external actions. Product reference `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 130 — 2026-12-19
+
+[轮子采购清单的收敛](review-130.md): rechecked Hermes/OpenClaw release facts, candidate adoption/exit gates, reuse of existing components and matched acceptance. Documentation only; no implementation, new test execution, installation, private data access, model inference, migration or external actions. Product reference `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
+
+## Review 131 — 2026-12-19
+
+[Cognitive OS 阶段性研究结论与未来开发接续总门](review-131.md): consolidation, invariant and risk register, authorized minimal increment sequence, exact handoff, evidence gates and development hold. Documentation only; no implementation, new test execution, installation, private data access, model inference, migration or external actions. Product reference `21bc1547cc3cdde8db4dde7779e3bb31ddfd32b0`.
