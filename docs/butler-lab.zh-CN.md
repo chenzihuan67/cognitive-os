@@ -75,3 +75,24 @@ py -3.13 -m cognitive_os.butler inspect-lab-archive ARCHIVE SHA256
 结果按任务区分 context_bound（新验收证据）、legacy_digest_rechecked（旧验收、重新独立校验合成语义）、result_semantics_only（待验收结果）、historical_approval_only（过去排队审批）、unresolved_proposal（未决请求）和 registration_only（其他状态，仅登记）。待审、未知及运行中的历史记录仍是历史记录，不会被核验操作重新审批、重跑、判定已停止或转成已验收。输出不含目标、旧会话字段、模型票据、原目录或 lesson 内容。
 
 固定返回 authority=none、activated=false、runtime_restorable=false、full_semantic_verification=false。任务覆盖核验不等于所有库、资源、lesson、历史副作用都已验证，不等于真实实例恢复或审批可迁移。若 marker / Studio 数据库 / 任务登记 / 报表语义有冲突，即使新的归档字节摘要正确也拒绝。旧归档中的绝对路径标记不被重写。独立保存的摘要仍不是发布者签名。
+
+## W3：迁移预演与新实例重新授权（固定合成任务）
+
+在来源 lab 内由 Owner 执行 stop、关闭所有写入进程；通过既有 instance_archive backup 得到可信冷归档和独立保存的 SHA-256。只读查看可选任务：
+
+```text
+py -3.13 -m cognitive_os.butler migration-plan ARCHIVE SHA256
+```
+
+只有归档记载 stopped 且有相应 stop 日志、没有 unknown/running/executing 或 pending request、任务仍是完整核验的历史 queued 审批、未有 dispatch_attempt 或结果时，才列为 candidates。已完成、待验收、失败、撤销、曾尝试执行等保留在 history_only，绝不自动重放。该检查不接触原路径，不能证明来源实例当前仍处于停止状态。只允许目前固定的 CPU report 合成数据，不读取原任务的任意文件、模型、指令或私人资料。
+
+创建一个新目录（不得基于旧数据库直接复制运行），例如：
+
+```text
+py -3.13 -m cognitive_os.butler init D:\butler-lab-new
+py -3.13 -m cognitive_os.butler console D:\butler-lab-new
+```
+
+在新实例 Owner 控制台执行 `repropose ARCHIVE SHA256 SOURCE_TASK_ID [SOURCE_TASK_ID ...]`（明确选 1–5 项，不传“全部”）。会再次核验归档和独立摘要、确认不与新实例重叠且身份/项目不同、目标没有未决效果。通过后在同一个事务创建全新 pending 请求及 migration_proposed 审计记录；没有 Studio task、没有恢复旧批准或运行。pending 返回新实例自己的 binding、参数、有效期以及来源归档/任务/修订/摘要供人核对；随后仍需单独 approve、run、verify/accept。新实例可不启用 bridge 完成此流程。
+
+同一直接来源任务在同一目标实例重复提交或换同内容的另一归档，不会重复创建请求。拒绝、到期、重启中断的请求不会被自动复活；需要新任务时由 Owner 独立重新提出，不能将旧授权带入。跨实例不是全局 exactly-once，也没有跨多代的统一任务身份；旧快照可能已经落后于来源实时状态，必须以合成实验为边界。既有历史报告可继续独立检查，但不作为新实例任务、记忆或资源权限的继承依据。

@@ -210,19 +210,25 @@ class Owner:
                         if old["status"]=="executing":
                             return result(request,"unknown","restart_and_reconcile")
                         return json.loads(old["receipt"])
-                    require(not self.stopped, "stopped")
-                    self.check(db, tool, args)
-                    expires = int(time.time()) + 300
-                    binding = sha([VERSION,self.identity,self.session,tool,args,expires])
-                    ref = log(db, "requested", request, binding)
-                    reply = result(request, "ok", "pending_owner", args.get("task_id"), [ref])
-                    db.execute("INSERT INTO requests VALUES(?,?,?,?,?,?,?,?)",
-                               (request,tool,canonical(args),binding,expires,"pending",canonical(reply),self.session))
-                    return reply
+                    return self._register_pending(db, tool, args)
             except ValueError:
                 return result(request,"denied","scope_or_conflict")
             except (OSError,sqlite3.Error):
                 return result(request,"failed","unavailable")
+
+    def _register_pending(self, db, tool, args):
+        """Trusted owner/bridge registration only; caller owns lock and transaction."""
+        require(not self.closed and not self.stopped, "closed or stopped")
+        require(tool in MUTATIONS and valid(SCHEMAS[tool],args), "invalid request")
+        self.check(db, tool, args)
+        request = args["request_id"]
+        expires = int(time.time()) + 300
+        binding = sha([VERSION,self.identity,self.session,tool,args,expires])
+        ref = log(db,"requested",request,binding)
+        reply = result(request,"ok","pending_owner",args.get("task_id"),[ref])
+        db.execute("INSERT INTO requests VALUES(?,?,?,?,?,?,?,?)",
+                   (request,tool,canonical(args),binding,expires,"pending",canonical(reply),self.session))
+        return reply
 
     def read(self, tool, a):
         if tool == "system_status":
@@ -251,8 +257,15 @@ class Owner:
 
     def pending(self):
         with self.app.transaction(False) as db:
-            return [dict(r) for r in db.execute(
+            rows = [dict(r) for r in db.execute(
                 "SELECT id,tool,args,binding,expires FROM requests WHERE status='pending'")]
+            for row in rows:
+                lineage = db.execute("SELECT detail FROM journal WHERE action='migration_proposed' AND target=?",
+                                     (row["id"],)).fetchall()
+                if lineage:
+                    require(len(lineage) == 1, "ambiguous migration provenance")
+                    row["migration"] = json.loads(lineage[0][0])
+            return rows
 
     def decide(self, request, binding, approve):
         with self.lock:

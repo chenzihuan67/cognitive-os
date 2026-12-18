@@ -32,7 +32,7 @@ def requests(db, identity, project):
     return rows
 
 
-def coverage(db, identity):
+def coverage(db, identity, *, include_candidates=False):
     require(db.execute("PRAGMA user_version").fetchone()[0] == 1
             and [tuple(r) for r in db.execute("PRAGMA integrity_check")] == [("ok",)]
             and not db.execute("PRAGMA foreign_key_check").fetchone(), "Studio database integrity failure")
@@ -47,6 +47,7 @@ def coverage(db, identity):
             "unsupported project scope")
     records = requests(db, identity, project)
     results = []
+    candidates = []
     for task in db.execute("SELECT * FROM tasks ORDER BY id"):
         key, state = task["id"], task["state"]
         require(identifier(key) and task["project"] == project and key in records, "foreign task")
@@ -72,7 +73,11 @@ def coverage(db, identity):
             item = dict(task_id=key, state=state, coverage="result_semantics_only",
                         output_sha256=value["output_sha256"])
         elif state == "queued":
-            approved_report(db, project, key, state)
+            _, _, _, _, _, _, _, revision = approved_report(db, project, key, state)
+            if include_candidates and task["output"] is None and task["hash"] is None and not db.execute(
+                    "SELECT 1 FROM journal WHERE target=? AND action='dispatch_attempt'", (key,)).fetchone():
+                candidates.append(dict(source_task=key, sample=sample, source_revision=revision,
+                                       spec_sha256=task["fingerprint"]))
             item = dict(task_id=key, state=state, coverage="historical_approval_only")
         else:
             item = dict(task_id=key, state=state, coverage="registration_only")
@@ -82,14 +87,20 @@ def coverage(db, identity):
                 for key, (row, _) in records.items()), "missing approved task")
     counts = dict(Counter(r["state"] for r in results))
     statuses = dict(Counter(row["status"] for row, _ in records.values()))
-    return dict(instance=identity, project=project, recorded_stopped=stopped,
+    value = dict(instance=identity, project=project, recorded_stopped=stopped,
                 task_counts=counts, request_counts=statuses, tasks=results,
                 unresolved_effects=bool(counts.get("unknown") or counts.get("running")
                                         or statuses.get("unknown") or statuses.get("executing")),
                 pending_owner_review=bool(statuses.get("pending") or counts.get("review")))
+    if include_candidates:
+        stop_event = db.execute("SELECT action FROM journal WHERE target=? AND action IN ('stop','resume') "
+                                "ORDER BY seq DESC LIMIT 1",(identity,)).fetchone()
+        value["recorded_stop_witness"] = bool(stop_event and stop_event[0] == "stop")
+        value["candidates"] = candidates
+    return value
 
 
-def inspect(archive, anchor):
+def inspect(archive, anchor, *, include_candidates=False):
     """Check cold bytes and report coverage, independently of source or live session.
 
     The caller must retain the anchor independently and ensure the trusted copy
@@ -113,7 +124,7 @@ def inspect(archive, anchor):
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA query_only=ON")
             db.execute("PRAGMA trusted_schema=OFF")
-            value = coverage(db, marker[1])
+            value = coverage(db, marker[1], include_candidates=include_candidates)
     except (sqlite3.Error, KeyError, TypeError, AttributeError, UnicodeError, RecursionError) as exc:
         raise ValueError("invalid Butler archive evidence") from exc
     require(inventory(root) == files, "archive changed during inspection")

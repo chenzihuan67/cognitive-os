@@ -12,6 +12,7 @@ from .owner import create, session, uid, require
 from .transport import serve, exchange
 from .report_evidence import write as write_report, inspect as inspect_report
 from .archive_evidence import inspect as inspect_archive
+from .migration import plan as migration_plan, repropose
 
 
 @contextmanager
@@ -80,6 +81,8 @@ def command(o, words):
             return o.call("task_propose",proposal(o.project,sample))
         case ["approve" | "reject" as verb,key,binding]:
             return o.decide(key,binding,verb=="approve")
+        case ["repropose",archive,anchor,*keys]:
+            return repropose(o,archive,anchor,keys)
         case ["run",key,rev]:
             return o.dispatch(key,int(rev))
         case ["run-batch",*pairs]:
@@ -134,6 +137,9 @@ def main():
     archive = sub.add_parser("inspect-lab-archive", help="inspect cold synthetic lab report coverage without activation")
     archive.add_argument("archive",type=Path)
     archive.add_argument("anchor")
+    migration = sub.add_parser("migration-plan", help="read cold synthetic archive and list possible fresh proposals")
+    migration.add_argument("archive",type=Path)
+    migration.add_argument("anchor")
     new = sub.add_parser("init")
     new.add_argument("root",type=Path)
     new.add_argument("--goal",default="Verify synthetic reports")
@@ -147,6 +153,8 @@ def main():
         return print(json.dumps(inspect_report(args.filename,args.anchor),ensure_ascii=True))
     if args.action=="inspect-lab-archive":
         return print(json.dumps(inspect_archive(args.archive,args.anchor),ensure_ascii=True))
+    if args.action=="migration-plan":
+        return print(json.dumps(migration_plan(args.archive,args.anchor),ensure_ascii=True))
     if args.action=="init":
         return print(create(args.root,args.goal))
     with session(args.root) as o, monitor(o):
