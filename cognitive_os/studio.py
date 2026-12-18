@@ -6,7 +6,7 @@ import re
 import sqlite3
 import uuid
 
-from . import studio_tools as tools, studio_import
+from . import studio_tools as tools, studio_import, studio_xl as xl
 from .owner_control import read_policy
 from .private_state import state_database
 from .queue import now
@@ -108,7 +108,8 @@ class Studio:
             db.execute("INSERT INTO projects(id,title) VALUES(?,?)", (ident,title.strip()))
         return ident
 
-    def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin=""):
+    def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin="", asset="",
+               lora="", lora_pin="", strength=1, negative=""):
         require(re.fullmatch("[0-9a-f]{32}",request) and kind in tools.SUFFIX, "任务参数错误")
         require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
         require(all(isinstance(v,str) and len(v)<=1024 for v in (name,source,license_note,pin)), "登记字段过长")
@@ -120,14 +121,31 @@ class Studio:
             require(source.strip() and license_note.strip() and re.fullmatch("[0-9a-f]{64}",pin),
                     "请输入已核对的来源、许可和 64 位小写 SHA-256")
             name = "studio-"+request+":latest"
+        is_xl = kind=="comfy" and name!=tools.comfy.NAME
+        if is_xl:
+            require(isinstance(negative,str) and len(negative.encode())<=16384, "负面提示词过长")
+            require(isinstance(lora,str) and isinstance(lora_pin,str) and
+                    type(strength) in (int,float) and 0 < strength <= 2,"LoRA 参数异常")
+            raw = canonical(dict(positive=raw.decode(),negative=negative)).encode()
+        else:
+            require(not lora and not lora_pin and not negative and strength==1,"此流程不支持 SDXL 参数")
         gpu = kind in tools.GPU
         spec = dict(project=project,request=request,kind=kind,input_hash=digest(raw),name=name,
                     owner=self.policy(kind,name), source=source,license_note=license_note,
                     minimum=minimum,lane="gpu" if gpu or kind=="import" else "cpu", adapter=1,pin=pin)
+        if asset:
+            require(kind=="import" and isinstance(asset,str) and re.fullmatch("[a-f0-9]{32}",asset),
+                    "资产编号不正确")
+            spec["asset"] = asset
         if gpu:
             require(type(minimum) is int and (minimum > 0 or kind == "unload"), "请设置最低空闲显存 MiB")
             require(kind == "unload" or (source.strip() and license_note.strip()), "请先核实来源和许可")
-            spec["model"] = tools.describe(kind,name)
+            if is_xl:
+                spec["model"] = xl.profile(self.assets,name,lora)
+                require((spec["model"]["lora"] or {}).get("digest","")==lora_pin,"LoRA 摘要变化")
+                spec["strength"] = strength
+            else:
+                spec["model"] = tools.describe(kind,name)
             require(pin and spec["model"]["digest"] == pin, "模型摘要变化，请重新核实")
         if kind == "comfy":
             spec["seed"] = int(request[:13],16)
@@ -140,6 +158,11 @@ class Studio:
         data = canonical(spec)
         fingerprint = digest(data.encode())
         with self.transaction() as db:
+            if is_xl:
+                with self.assets.db() as library:
+                    xl.bound(library,spec["model"])
+            if asset:
+                self.assets.gguf(asset,pin)
             previous = db.execute("SELECT fingerprint FROM tasks WHERE id=?", (request,)).fetchone()
             if previous:
                 require(previous[0] == fingerprint, "重复编号内容冲突")
@@ -156,7 +179,13 @@ class Studio:
             task = fetch(db,ident)
             require(task["state"] == "queued", "只能执行待运行任务")
             spec = check(task)
-        tools.preflight(spec)
+        is_xl = spec.get("model",{}).get("workflow")==xl.WORKFLOW
+        if is_xl:
+            def current_xl():
+                return xl.profile(self.assets,spec["name"],(spec["model"]["lora"] or {}).get("name",""))
+            tools.preflight(spec,current_xl())
+        else:
+            tools.preflight(spec)
         with self.transaction() as db:
             current = fetch(db,ident)
             require(current["state"] == "queued" and check(current) == spec and
@@ -176,15 +205,20 @@ class Studio:
                             self.policy(spec["kind"],spec["name"]) == spec["owner"], "授权已变化")
                 sent = True
             if spec["kind"] == "comfy":
-                def track(uid):
+                def track(uid,graph_sha256):
                     with self.transaction() as db:
                         record(db,ident,"comfy_prompt",uid)
+                        record(db,ident,"comfy_workflow_sha256",graph_sha256)
                 authorized()
                 output=tools.comfy.generate(spec,task["input"],track)
                 require(tools.png_size(output)==(1024,1024),"图片尺寸不符")
-                require(tools.comfy.profile()==spec["model"],"执行后模型或引擎变化")
+                require((current_xl() if is_xl else tools.comfy.profile())==spec["model"],"执行后模型或引擎变化")
             elif spec["kind"] == "import":
-                output = studio_import.install(spec,authorized)
+                if spec.get("asset"):
+                    path = self.assets.gguf(spec["asset"],spec["pin"])
+                    output = studio_import.install(spec,authorized,path)
+                else:
+                    output = studio_import.install(spec,authorized)
             else:
                 authorized()
                 output = tools.execute(spec,task["input"])
@@ -216,13 +250,17 @@ class Studio:
                 db.execute("UPDATE tasks SET state='unknown' WHERE id=?",tuple(row))
                 record(db,row[0],"unknown","interrupted")
 
-    def decide(self, ident, action, note=""):
+    def decide(self, ident, action, note="", *, guard=None):
+        require(guard is None or action == "accept", "guard is acceptance-only")
         with self.transaction() as db:
             task = fetch(db,ident)
             state = task["state"]
             if action == "accept":
                 require(state == "review" and not task["revoked"] and note == task["hash"],"请核对成果摘要")
                 check(task)
+                # Optional trusted owner verifier shares the acceptance transaction.
+                if guard is not None:
+                    guard(db)
                 db.execute("UPDATE tasks SET state='accepted' WHERE id=?",(ident,))
             elif action == "revoke":
                 require(state in ("queued","running","unknown","review"),"不可撤销此任务")
@@ -269,5 +307,8 @@ class Studio:
         with self.transaction(False) as db:
             return {key:[dict(r) for r in db.execute(sql)] for key,sql in (
                 ("projects","SELECT * FROM projects ORDER BY rowid DESC"),
-                ("tasks","SELECT id,project,state,created,revoked,hash,spec FROM tasks ORDER BY rowid DESC"),
+                ("tasks","""SELECT id,project,state,created,revoked,hash,spec,
+                    (SELECT note FROM events WHERE task=tasks.id AND action=\'comfy_prompt\' ORDER BY seq DESC LIMIT 1) AS comfy_prompt_id,
+                    (SELECT note FROM events WHERE task=tasks.id AND action=\'comfy_workflow_sha256\' ORDER BY seq DESC LIMIT 1) AS comfy_workflow_sha256
+                    FROM tasks ORDER BY rowid DESC"""),
                 ("events","SELECT * FROM events ORDER BY seq DESC LIMIT 100"))}

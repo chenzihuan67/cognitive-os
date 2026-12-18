@@ -48,3 +48,7 @@
 程序独立安装在 Projects 同级的 Software/ComfyUI-Studio-v0.48.0，模型及缓存位于 Resources/ComfyUI-Studio。旧 WebUI 不参与安装。便携版独立使用自带的 Python。固定工作流禁用自定义节点、合作方节点和写入 PNG 的工作流元数据。离线参数不提供操作系统网络隔离。设备检测只检查服务参数和文件存在性，提交和执行时按文件身份缓存 SHA-256 校验结果。服务回执、工作流或结果不符时拒收，不自动重发。
 
 依据：[便携版](https://docs.comfy.org/installation/comfyui_portable_windows) · [发行包与摘要](https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.48.0) · [官方模型文件和许可](https://huggingface.co/Comfy-Org/Z-Image-Turbo/tree/main/split_files) · [工作流](https://docs.comfy.org/tutorials/image/z-image/z-image-turbo)。测试文件 tests/test_studio_comfy.py 使用合成权重和回环服务，真实下载、解压、显卡驱动、连续出图和显存回收仍需实机验证。
+
+### 图片任务回执
+
+新增任务收到引擎任务编号后，保存该编号及实际提交的 API 工作流规范化 JSON 的 SHA-256。任务回执可独立于最近 100 条事件查看这两项。摘要不等于完整工作流副本，也不证明任务成功或生成内容符合提示；成功状态仍依原有历史与图片校验。旧任务若无摘要，显示空值，不补造。保留固定可信工作流和现有授权边界。

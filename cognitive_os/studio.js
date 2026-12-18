@@ -114,7 +114,8 @@ function fill(f={}){
 }
 function remember(){
   if(!pid||project()?.closed||$("compose").hidden)return;
-  drafts.set(pid+kind,{selected,text:$("input").value,pin:$("pin").value,file:$("file").files[0]});
+  drafts.set(pid+kind,{selected,negative:$("xlNegative").value,lora:$("xlLora").value,
+    strength:$("xlStrength").value,text:$("input").value,pin:$("pin").value,file:$("file").files[0]});
 }
 function updateCounter(){
   $("counter").textContent=[...$("input").value].length.toLocaleString()+" 字符";
@@ -128,6 +129,8 @@ function useFile(file){
 }
 function form(k){
   revision++;change++;kind=k;
+  $("managedName").textContent="执行时在系统弹窗选择单文件 GGUF";
+  $("managedName").dataset.asset="";
   const draft=drafts.get(pid+k);
   $("tools").hidden=managed(k);$("manage").hidden=!managed(k);
   document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.kind===(k==="image"?"comfy":k)));
@@ -147,7 +150,13 @@ function form(k){
   $("file").accept=k==="report"?".csv,text/csv":".png,image/png";
   $("sample").hidden=k!=="report";useFile(draft?.file);
   $("runLabel").textContent="授权并"+calls[k];selected=null;
+  $("xlNegative").value=draft?.negative||"";
+  $("xlStrength").value=draft?.strength||"0.8";
+  $("xlLora").replaceChildren();
   populate(draft?.selected);
+  if(selected?.workflow==="sdxl-v1"&&draft?.lora){
+    $("xlLora").value=draft.lora;updateLora();
+  }
 }
 function choices(){
   const list=(kind==="comfy"?device.comfy:kind==="image"?device.images:device.models)||[];
@@ -163,23 +172,54 @@ function populate(preferred=selected){
   const chosen=keep||(kind==="comfy"&&!preferred&&items.length===1&&items[0])||(!preferred&&prior&&items.find(m=>m.name===prior.spec.name))||null;
   const select=$("model");
   select.replaceChildren(new Option(items.length?"选择模型":"暂无可选模型",""),
-    ...items.map(m=>new Option(m.name+(m.bytes?"  ·  "+memory(m.bytes/1048576):""),m.name)));
+    ...items.map(m=>new Option((m.label||m.name)+(m.bytes?"  ·  "+memory(m.bytes/1048576):""),m.name)));
   select.value=chosen?.name||"";
   choose(chosen,Boolean(keep&&previous));
 }
+function updateLora(){
+  const addon=device.loras?.find(a=>a.name===$("xlLora").value);
+  $("xlStrength").disabled=!addon;
+  $("xlLicense").textContent=addon?
+    "LoRA 来源 "+(addon.source||"未登记")+" · "+(addon.license||"许可未核对")+" · 请一并核对授权":"";
+}
+$("xlLora").onchange=()=>{change++;updateLora()};
+$("xlNegative").oninput=$("xlStrength").oninput=()=>{change++};
+bind($("freeComfy"),async()=>{
+  if(!confirm("请求独立 ComfyUI 释放全部驻留模型？不会删除权重。"))return;
+  const before=device.gpu?.devices?.[0]?.memory_free_mib;
+  const reply=await api("freeComfy");tell(reply);
+  await new Promise(resolve=>setTimeout(resolve,1200));
+  await scan();
+  const after=device.gpu?.devices?.[0]?.memory_free_mib;
+  tell(Number.isFinite(before)&&Number.isFinite(after)?
+    "已发送卸载请求 · 本机可用显存 "+memory(before)+" → "+memory(after)+"，以设备读数为准":reply);
+});
 function choose(m,keep=false){
   selected=m;
   const k=kind, granted=k==="import"||(needsModel(k)&&k!=="unload"&&m);
+  const xl=k==="comfy"&&m?.workflow==="sdxl-v1";
+  $("xlOptions").hidden=!xl;
+  if(k==="comfy"){
+    $("textHint").textContent=xl?"SDXL · 1024 × 1024 PNG · Euler · 28 步 · CFG 6 · 引擎会暂存图片与历史":
+      "Z-Image-Turbo · 1024 × 1024 PNG · 8 步 · 引擎会暂存图片与历史";
+  }
+  if(xl){
+    const old=keep?$("xlLora").value:"";
+    $("xlLora").replaceChildren(new Option("不使用 LoRA",""),
+      ...(device.loras||[]).map(a=>new Option(a.label,a.name)));
+    $("xlLora").value=old;
+    updateLora();
+  }
   $("grant").hidden=!granted;$("budget").hidden=k==="import";
   if(!keep&&k!=="unload"){
     const edited=edits.get(profilesKey());
     const recent=m&&own().find(t=>["review","accepted"].includes(t.state)&&!t.revoked&&
       t.spec.name===m.name&&t.spec.pin===m.digest&&
       (["comfy","image"].includes(k)?t.spec.kind===k:["text","load"].includes(t.spec.kind)));
-    const preset=k==="comfy"&&m?{source:m.source,license_note:"Apache-2.0 · 个人本机试用",minimum:16384}:null;
+    const preset=xl?{source:m.source,license_note:m.license,minimum:12288}:k==="comfy"&&m?{source:m.source,license_note:"Apache-2.0 · 个人本机试用",minimum:16384}:null;
     const info=edited||recent?.spec||preset||{};
     fill(info);$("grant").open=!ready(fields())||k==="import"||Boolean(preset&&!edited&&!recent);
-    $("reuse").textContent=edited?"本次编辑":recent?"沿用本项目登记 · 请核对用途":preset?"官方预设 · 请核对许可和用途":"首次使用请填写";
+    $("reuse").textContent=edited?"本次编辑":recent?"沿用本项目登记 · 请核对用途":xl?"资产登记 · 请核对底模及 LoRA 许可":preset?"官方预设 · 请核对许可和用途":"首次使用请填写";
   }
   const live=m&&device.loaded?.[m.name];
   $("loaded").textContent=!m?"":k==="comfy"?"已连接":k==="image"?"当前检查点":live?.digest===m.digest?"已加载":device.loaded?"未加载":"状态未知";
@@ -291,10 +331,10 @@ function devices(){
 $("topDevice").onclick=$("system").onclick=devices;
 bind($("inspect"),async()=>{
   const m=selected, id=revision;
-  const meta=await api("describe",{kind,name:m.name});
+  const meta=await api("describe",{kind,name:m.name,...(m.workflow==="sdxl-v1"?{lora:$("xlLora").value}:{})});
   if(revision!==id||selected?.name!==m.name)return;
   if(m.digest!==meta.digest)throw Error("模型摘要已改变，请刷新设备并重新核对");
-  modal(m.name,el("p","SHA-256　"+meta.digest),el("h3","引擎返回的许可"),el("pre",meta.license||"暂无许可信息，请核对发布方。"));
+  modal(m.label||m.name,el("p","SHA-256　"+meta.digest),el("h3","许可信息"),el("pre",meta.license||"暂无许可信息，请核对发布方。"),details("模型与工作流",meta));
 });
 
 function navigate(next,k,switching=false){
@@ -302,7 +342,9 @@ function navigate(next,k,switching=false){
   $("heading").textContent=$("breadcrumb").textContent=views[view];
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
   $("filter").value="";$("search").value="";
-  $("welcome").hidden=Boolean(project());
+  $("assetPane").hidden=view!=="models";
+  if(view==="models")assetList().catch(problem);
+  $("welcome").hidden=Boolean(project())||view==="models";
   $("cancelCreate").hidden=!project();
   $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
   if(!$("compose").hidden)form(k||(view==="models"?"load":"text"));
@@ -430,7 +472,7 @@ async function show(t,download=false){
     body.controls=true;body.alt="图片成果";
   }
   showing=t.id;
-  modal(labels[t.spec.kind]+" · "+(t.spec.name||t.id.slice(0,8)),body);
+  modal(labels[t.spec.kind]+" · "+(t.spec.model?.base?.label||t.spec.name||t.id.slice(0,8)),body);
   if(ext==="txt"){
     $("preview").append(details("查看原文",text));
     if(t.state==="accepted")$("decisions").append(button("复制原文",async()=>{
@@ -461,7 +503,7 @@ function taskRow(t){
   box.dataset.task=t.id;
   const mark=el("div","","kind "+spec.kind);mark.append(icon(icons[spec.kind],20));
   const item=el("div","","item");
-  item.append(el("strong",labels[spec.kind]+(spec.name?" · "+spec.name:"")),el("small",localTime(t.created)+"　"+t.id.slice(0,8)));
+  item.append(el("strong",labels[spec.kind]+(spec.name?" · "+(spec.model?.base?.label||spec.name):"")),el("small",localTime(t.created)+"　"+t.id.slice(0,8)));
   const buttons=el("div","","row buttons");
   const badge=el("span",names[t.state]+(t.revoked&&["running","unknown"].includes(t.state)?" · 已撤权":""),"tag "+(colors[t.state]||""));
   row.append(mark,item,badge,buttons);box.append(row);
@@ -554,10 +596,18 @@ async function submit(now){
   const args={project:id,request:crypto.randomUUID().replaceAll("-",""),kind:k,name:needsModel(k)?m.name:"",
     pin:k==="import"?$("pin").value.trim().toLowerCase():needsModel(k)?m.digest:"",
     source:"",license_note:"",minimum:0};
+  if(k==="comfy"&&m.workflow==="sdxl-v1"){
+    if($("xlLora").selectedIndex<0)throw Error("LoRA 已变化，请重新选择");
+    const addon=device.loras?.find(a=>a.name===$("xlLora").value);
+    if(addon&&!$("xlStrength").checkValidity())throw Error("请核对 LoRA 强度");
+    Object.assign(args,{negative:$("xlNegative").value,lora:addon?.name||"",
+      lora_pin:addon?.digest||"",strength:addon?Number($("xlStrength").value):1});
+  }
+  if(k==="import"&&$("managedName").dataset.asset)args.asset=$("managedName").dataset.asset;
   if(!$("grant").hidden)Object.assign(args,fields(),{minimum:k==="import"?0:Number($("minimum").value)});
   const prompt=$("editor").hidden?"":$("input").value;
   if(now&&["import","unload"].includes(k)&&!confirm(k==="import"?"确认导入到本机 Ollama 模型库？结项不会移除模型。":"确认卸载 "+m.name+"？请先核实其他程序不在使用。"))return;
-  sending=true;controls();tell(k==="comfy"?"正在校验三份模型文件，首次读取约 20.7 GB，请稍候…":"正在登记"+labels[k]+"…");
+  sending=true;controls();tell(k==="comfy"&&m.workflow==="sdxl-v1"?"正在核对 SDXL 权重和图片引擎…":k==="comfy"?"正在校验三份模型文件，首次读取约 20.7 GB，请稍候…":"正在登记"+labels[k]+"…");
   try{
     const raw=file?new Uint8Array(await file.arrayBuffer()):new TextEncoder().encode(prompt);
     let binary="";
@@ -577,3 +627,165 @@ async function submit(now){
 }
 bind($("queue"),()=>submit(false));bind($("submit"),()=>submit(true));
 refresh().then(()=>scan(false,false)).catch(problem);
+
+let lastBinding="", assetOffset=0, assetBin=false, assetSeq=0, assetTimer, assetToken, assetSearch;
+const assetBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":
+  n<1073741824?(n/1048576).toFixed(1)+" MiB":(n/1073741824).toFixed(2)+" GiB";
+const assetLabels={deploy:"部署到 ComfyUI",detach:"移除部署",detect:"重新识别",cleanup:"重试清理",files:"选择文件",folder:"扫描目录",import:"批量导入",trash:"移入回收站",
+  restore:"校验并恢复",verify:"校验副本",purge:"永久删除"};
+async function assetPreview(token,offset=0){
+  const page=await api("assetPreview",{token,offset});
+  const list=el("div","","assetRow");
+  if(offset)list.append(button("上一页",()=>assetPreview(token,offset-40)));
+  if(offset+40<page.count)list.append(button("下一页",()=>assetPreview(token,offset+40)));
+  modal("待导入清单 · "+(offset+1)+"–"+(offset+page.files.length)+" / "+page.count,
+    ...page.files.map(f=>el("p",f.name+" · "+assetBytes(f.size))),list);
+}
+function assetProgress(j){
+  const box=$("assetJob"), busy=j.state==="busy", ready=j.state==="ready";
+  assetToken=j.token;
+  box.replaceChildren();
+  $("assetStop").hidden=!ready&&!(busy&&["import","folder","verify","restore","deploy"].includes(j.action));
+  $("assetReview").hidden=!ready;
+  $("assetFiles").disabled=$("assetFolder").disabled=busy||ready;
+  if(!j.state)return;
+  const label={busy:"进行中",ready:"待确认",done:"完成",partial:"部分完成",failed:"失败",
+    empty:"未选择可导入文件",cancelled:"已取消，已提交的副本保留",interrupted:"上次中断，请核对已登记项"}[j.state];
+  box.append(el("strong",[assetLabels[j.action],label].filter(Boolean).join(" · ")));
+  if(j.count)box.append(el("p",j.count+" 个文件 · "+assetBytes(j.total)));
+  if(j.action==="deploy"&&j.state==="done")box.append(el("p","在创作台的图片页选择已部署的检查点。LoRA 需搭配 SDXL 底模。"));
+  if(ready&&j.space<j.total)box.append(el("p","可用空间 "+assetBytes(j.space)+"，可能无法复制全部文件。"));
+  if(ready)box.append(el("p",j.preview.join("、")+(j.count>10?" 等，仅显示前 10 项":"")));
+  if(ready&&j.count>10)box.append(button("查看完整清单",()=>assetPreview(j.token)));
+  if(j.action==="import")box.append(el("p","已处理 "+j.done+" · 新增 "+j.added+" · 已登记 "+j.duplicates));
+  if(busy&&j.current)box.append(el("p",j.current));
+  if(busy&&j.total){
+    const bar=el("progress");bar.max=j.total;bar.value=j.bytes;
+    box.append(bar,el("small",assetBytes(j.bytes)+" / "+assetBytes(j.total)));
+  }
+  if(j.skipped||j.failed)box.append(el("p","跳过 "+j.skipped+" · 失败 "+j.failed));
+  for(const msg of j.errors||[])box.append(el("div",msg,"error"));
+}
+async function assetList(poll=false){
+  clearTimeout(assetTimer);
+  const seq=++assetSeq;
+  if(poll){
+    const job=await api("assetStatus");
+    if(seq!==assetSeq)return;
+    if(job.state==="busy"){
+      assetProgress(job);scheduleAsset();return;
+    }
+  }
+  const d=await api("assetPage",{trash:assetBin,offset:assetOffset,query:$("assetQuery").value});
+  if(seq!==assetSeq)return;
+  if(assetOffset&&assetOffset>=d.total){assetOffset=0;return assetList()}
+  assetProgress(d.job);
+  if(d.job.state==="busy")scheduleAsset();
+  if(d.job.state==="done"&&["deploy","detach"].includes(d.job.action)&&lastBinding!==d.job.token){
+    lastBinding=d.job.token;
+    scan().catch(problem);
+  }
+  $("assetSize").textContent="去重后 "+assetBytes(d.size)+"（含回收站）";
+  $("assetCount").textContent=(assetBin?"回收站":"在库")+" · "+d.total+" 项";
+  $("assetTrash").textContent=assetBin?"返回资产库":"回收站";
+  const rows=$("assetRows");rows.replaceChildren();
+  if(d.cleanup&&d.job.state!=="busy")rows.append(el("p","有未完成的文件清理，空间尚未确认释放。"),button("重试清理",()=>assetStart({action:"cleanup"})));
+  if(d.items.length){
+    const batch=el("div","","assetRow"), all=el("input");
+    all.type="checkbox";all.setAttribute("aria-label","全选本页");
+    const checks=()=>[...rows.querySelectorAll("article input")];
+    all.onchange=()=>checks().forEach(c=>c.checked=all.checked);
+    batch.append(all,el("small","本页"));
+    for(const action of assetBin?["restore","purge"]:["trash"]){
+      batch.append(button("批量"+assetLabels[action],async()=>{
+        const ident=checks().filter(c=>c.checked).map(c=>c.value);
+        if(!ident.length)throw Error("请先勾选资产");
+        if(!confirm(assetLabels[action]+" "+ident.length+" 项？"+(action==="purge"?"将清除最后引用的托管副本，无法撤销。原件、引擎缓存及备份不受影响。":"")))return;
+        await assetStart({action,ident,confirm:action==="purge"?ident:""});
+      }));
+    }
+    rows.append(batch);
+  }
+  const log=$("assetHistory");log.replaceChildren(el("summary","最近操作（本机时间以 UTC 记录）"));
+  for(const h of d.history)log.append(el("p",h.started+" · "+assetLabels[h.action]+" · "+({
+    ready:"扫描完成",done:"完成",partial:"部分完成",failed:"失败",empty:"空",busy:"进行中",cancelled:"取消",interrupted:"中断"
+  }[h.state]||h.state)+" · 处理 "+h.done+" / 失败 "+h.failed));
+  if(!d.total)rows.append(el("p",$("assetQuery").value?"没有匹配项":assetBin?"回收站为空":"尚未登记模型，可多选文件或导入整个模型目录。"));
+  for(const r of d.items){
+    const card=el("article"), head=el("div","","assetRow"), details=el("details");
+    const check=el("input");check.type="checkbox";check.value=r.id;check.setAttribute("aria-label",r.name);
+    head.append(check,el("strong",r.name),el("span",r.format,"tag"),el("small",assetBytes(r.size)+" · "+r.refs+" 条引用"));
+    details.append(el("summary","来源和 SHA-256"),el("p",(r.source||"来源未填")+" · "+(r.license||"许可未核实")+" · "+r.created+" UTC"),el("code",r.sha));
+    const actions=el("div","","assetRow");
+    for(const action of assetBin?["restore","purge"]:["verify","trash"]){
+      actions.append(button(assetLabels[action],async()=>{
+        const args={action,ident:r.id};
+        if(action==="purge"){
+          if(!confirm("永久删除「"+r.name+"」？最后一条引用移除后将清除托管副本，无法撤销。原件、引擎缓存及备份不受影响。"))return;
+          args.confirm=r.id;
+        }
+        await assetStart(args);
+      },action==="purge"?"destroy":""));
+    }
+    if(!assetBin&&r.format==="SafeTensors"){
+      if(r.binding!=null){
+        actions.append(el("span",r.binding?"已部署":"部署未完成","tag"));
+        if(r.binding&&r.role==="xl")actions.append(button("用于创作",async()=>{
+          if(!project()||project().closed)throw Error("请先打开项目");
+          await scan();
+          const model=device.comfy?.find(m=>m.name==="cos-"+r.id&&m.digest===r.sha);
+          if(!model)throw Error("未确认部署。请启动 start-image-local.cmd 或检查引擎副本。");
+          navigate("studio","comfy");$("model").value=model.name;choose(model);$("input").focus();
+        },"primary"));
+        actions.append(button("移除部署",async()=>{
+          if(confirm("仅删除该模型的 ComfyUI 部署副本？资产库和原件保留。请先释放驻留模型。"))
+            await assetStart({action:"detach",ident:r.id});
+        }));
+      }else if(["xl","lora"].includes(r.role)){
+        actions.append(button("部署到 ComfyUI",async()=>{
+          if(confirm("将「"+r.name+"」复制到独立引擎，额外需要 "+assetBytes(r.size)+"。仅部署可信权重，继续？"))
+            await assetStart({action:"deploy",ident:r.id});
+        },"primary"));
+      }else actions.append(button("重新识别",()=>assetStart({action:"detect",ident:r.id})));
+    }
+    if(!assetBin&&r.format==="GGUF"&&r.note.includes("Ollama")){
+      actions.append(button("用于 Ollama 导入",()=>{
+        if(!project()||project().closed)throw Error("请先打开项目");
+        navigate("models","import");
+        $("managedName").textContent="托管副本 · "+r.name;
+        $("managedName").dataset.asset=r.id;
+        $("pin").value="";fill({source:r.source,license_note:r.license});
+        $("grant").open=true;$("pin").focus();
+      }));
+    }
+    card.append(head,el("p",r.note));
+    if(r.missing)card.append(el("p","缺少 "+r.missing+" 个分片","error"));
+    if(r.versions>1)card.append(el("small","同名同来源共 "+r.versions+" 个版本（含回收站） · "+r.sha.slice(0,12)));
+    if(r.verification)card.append(el("p",(r.verification.valid?"上次校验一致":"上次校验失败")+" · "+r.verification.checked+" UTC"));
+    card.append(details,actions);rows.append(card);
+  }
+  const pages=$("assetPages");pages.replaceChildren();
+  if(assetOffset)pages.append(button("上一页",()=>{assetOffset-=40;return assetList()}));
+  if(d.total>40)pages.append(el("small",1+assetOffset/40+" / "+Math.ceil(d.total/40)));
+  if(assetOffset+40<d.total)pages.append(button("下一页",()=>{assetOffset+=40;return assetList()}));
+}
+function scheduleAsset(){
+  if(view==="models")assetTimer=setTimeout(()=>assetList(true).catch(problem),450);
+}
+async function assetStart(args){
+  await api("assetStart",args);
+  if(args.action==="import"){
+    assetBin=false;assetOffset=0;
+    $("assetSource").value=$("assetLicense").value=$("assetQuery").value="";
+  }
+  await assetList();
+}
+$("assetFiles").onclick=()=>assetStart({action:"files"}).catch(problem);
+$("assetFolder").onclick=()=>assetStart({action:"folder"}).catch(problem);
+bind($("assetCommit"),()=>assetStart({action:"import",token:assetToken,source:$("assetSource").value,license:$("assetLicense").value}));
+bind($("assetStop"),async()=>{await api("assetCancel",{token:assetToken});await assetList()});
+bind($("assetTrash"),()=>{assetBin=!assetBin;assetOffset=0;return assetList()});
+$("assetQuery").oninput=()=>{
+  clearTimeout(assetSearch);
+  assetSearch=setTimeout(()=>{assetOffset=0;assetList().catch(problem)},200);
+};

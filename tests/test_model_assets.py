@@ -1,0 +1,238 @@
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+from cognitive_os import model_assets as ma
+from cognitive_os.studio import Studio
+from cognitive_os.studio_server import dispatch
+from init_instance import initialize
+
+
+def wait(manager):
+    until = time.monotonic()+10
+    while manager.status().get('state')=='busy':
+        if time.monotonic()>until:
+            raise AssertionError("worker timed out")
+        time.sleep(.005)
+    return manager.status()
+
+
+class ModelAssets(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.app = Studio(initialize(self.root/'demo'))
+        self.a = self.app.assets = ma.Assets(self.app.path.parent,self.app)
+        self.file = self.root/'模型.gguf'
+        self.file.write_bytes(b'GGUF'+bytes([3])+bytes(30))
+
+    def runjob(self, action, expected='done', **args):
+        self.a.start(action,**args)
+        j = wait(self.a)
+        self.assertEqual(j['state'],expected,j)
+        return j
+
+    def select(self,*paths,folder=False):
+        with patch.object(ma,'pick',return_value=paths):
+            return self.runjob('folder' if folder else 'files','ready')['token']
+
+    def add(self,*paths):
+        self.runjob('import',token=self.select(*(paths or [self.file])))
+        return self.a.page()['items'][0]
+
+    def test_shared_and_last_delete(self):
+        b = self.root/'other.gguf'
+        b.write_bytes(self.file.read_bytes())
+        x = self.add(self.file,b)
+        self.assertEqual(x['refs'],2)
+        self.assertEqual(self.a.page()['size'],35)
+        self.assertEqual(x['format'],'GGUF')
+        ids = [r['id'] for r in self.a.page()['items']]
+        self.runjob('trash',ident=ids)
+        with self.assertRaises(ValueError):
+            self.a.start('purge',ident=ids)
+        self.runjob('purge',ident=ids[0],confirm=ids[0])
+        self.runjob('restore',ident=ids[1])
+        self.runjob('purge','failed',ident=ids[1],confirm=ids[1])
+        self.runjob('trash',ident=ids[1])
+        self.runjob('purge',ident=ids[1],confirm=ids[1])
+        self.assertFalse(self.a.blob(x['sha']).exists())
+        self.assertEqual(b.read_bytes(),self.file.read_bytes())
+        self.assertEqual(self.a.page(True)['total'],0)
+
+    def test_folder_and_duplicate(self):
+        folder = self.root/'folder'
+        folder.mkdir()
+        (folder/'x.exe').write_bytes(b'no')
+        (folder/'x.bin').write_bytes(b'unknown')
+        for n in range(2):
+            token = self.select(folder,folder=True)
+            self.assertEqual(self.a.status()['skipped'],1)
+            self.assertEqual(self.runjob('import',token=token)['duplicates'],n)
+        self.assertEqual(self.a.page(query='folder/x')['total'],1)
+
+    def test_corrupt(self):
+        x = self.add()
+        self.a.blob(x['sha']).write_bytes(b'bad')
+        self.runjob('verify','failed',ident=x['id'])
+        self.runjob('trash',ident=x['id'])
+        self.runjob('restore','failed',ident=x['id'])
+        self.assertEqual(self.a.page(True)['total'],1)
+
+    def test_cancel_and_replay(self):
+        token = self.select(self.file)
+        self.a.cancel(token)
+        with self.assertRaises(ValueError):
+            self.a.start('import',token=token)
+        with self.assertRaises(TypeError):
+            dispatch(self.app,'assetStart',dict(action='files',path=str(self.file)))
+
+    def test_cancel_copy(self):
+        token = self.select(self.file)
+        gate = threading.Event()
+        original = self.a.transfer
+        def pause(*args):
+            gate.wait(3)
+            return original(*args)
+        with patch.object(self.a,'transfer',pause):
+            job = self.a.start('import',token=token)
+            with self.assertRaises(ValueError):
+                self.a.start('files')
+            self.a.cancel(job['token'])
+            gate.set()
+            self.assertEqual(wait(self.a)['state'],'cancelled')
+        self.assertFalse((self.a.root/'copy.part').exists())
+        self.assertEqual(self.a.page()['total'],0)
+
+    def test_partial(self):
+        token = self.select(self.file,Path(__file__).absolute())
+        self.file.write_bytes(b'changed')
+        self.assertEqual(self.runjob('import','partial',token=token)['added'],1)
+
+    def test_dependency(self):
+        x = self.add()
+        with self.app.transaction() as db:
+            db.execute("INSERT INTO tasks(id,fingerprint,spec,lane,state,created) VALUES('a','b',?,'gpu','queued','')",
+                       (json.dumps({'pin':x['sha']}),))
+        self.runjob('trash','failed',ident=x['id'])
+        self.assertEqual(self.a.page()['total'],1)
+
+    def test_crash_cleanup(self):
+        x = self.add()
+        orphan = '7'*64
+        self.a.blob(orphan).write_bytes(b'left')
+        (self.a.root/'copy.part').write_bytes(b'partial')
+        with self.a.db() as db:
+            db.executemany('INSERT INTO cleanup VALUES(?)',[(orphan,),(x['sha'],)])
+            db.execute("INSERT INTO operations(token,state) VALUES('old','busy')")
+        fresh = ma.Assets(self.app.path.parent)
+        self.assertEqual(fresh.status()['state'],'interrupted')
+        self.assertTrue(fresh.blob(x['sha']).exists())
+        self.assertFalse(fresh.blob(orphan).exists())
+        self.assertFalse((fresh.root/'copy.part').exists())
+
+    def test_static_hints(self):
+        path = self.root/'HomoSimile-NAIXL_v7.09.safetensors'
+        head = json.dumps({'conditioner.embedders.1.test':dict(dtype='F32',shape=[1],data_offsets=[0,4])}).encode()
+        path.write_bytes(len(head).to_bytes(8,'little')+head+bytes(4))
+        x = self.add(path)
+        self.assertIn('SDXL',x['note'])
+        self.assertEqual(x['sha'],hashlib.sha256(path.read_bytes()).hexdigest())
+        path.write_bytes(path.read_bytes()[:-1])
+        self.assertIn('异常',ma.inspect_model(path,path.name,'')[1])
+
+    def test_cleanup_failure_retry(self):
+        x = self.add()
+        self.runjob('trash',ident=x['id'])
+        unlink = Path.unlink
+        def locked(path,**kwargs):
+            if path.name==x['sha']:
+                raise PermissionError
+            return unlink(path,**kwargs)
+        with patch.object(Path,'unlink',locked):
+            self.runjob('purge','failed',ident=x['id'],confirm=x['id'])
+        self.assertTrue(self.a.blob(x['sha']).exists())
+        self.assertEqual(self.a.page()['cleanup'],1)
+        self.runjob('cleanup')
+        self.assertFalse(self.a.blob(x['sha']).exists())
+
+    def test_managed_gguf(self):
+        x = self.add()
+        pid = self.app.project('sample')
+        def submit(pin):
+            return self.app.submit(pid,'1'*32,'import',b'',asset=x['id'],pin=pin,
+                                   source='synthetic',license_note='sample')
+        with self.assertRaises(ValueError):
+            submit('b'*64)
+        tid = submit(x['sha'])
+        self.runjob('trash','failed',ident=x['id'])
+        with patch('cognitive_os.studio_import.choose') as chooser, patch(
+                'cognitive_os.studio_import.upload',side_effect=TimeoutError):
+            with self.assertRaises(TimeoutError):
+                self.app.run(tid)
+            chooser.assert_not_called()
+        self.runjob('trash','failed',ident=x['id'])
+
+    def test_trash_duplicate(self):
+        x = self.add()
+        self.runjob('trash',ident=x['id'])
+        self.runjob('import','failed',token=self.select(self.file))
+        self.assertEqual(self.a.page(True)['total'],1)
+
+    def test_hf_dependency_and_verification(self):
+        index = self.root/'model.safetensors.index.json'
+        index.write_text(json.dumps({'weight_map':{'a':self.file.name}}))
+        parent = self.add(index)
+        self.assertEqual(parent['missing'],1)
+        x = self.add()
+        self.assertEqual(self.a.page(query='index.json')['items'][0]['missing'],0)
+        self.runjob('trash','failed',ident=x['id'])
+        self.runjob('verify',ident=x['id'])
+        self.assertEqual(self.a.page(query='.gguf')['items'][0]['verification']['valid'],1)
+        self.runjob('trash',ident=parent['id'])
+        self.runjob('trash',ident=x['id'])
+        self.runjob('purge',ident=x['id'],confirm=x['id'])
+        with self.a.db() as db:
+            self.assertEqual(db.execute("SELECT id FROM tombstones").fetchone()[0],x['id'])
+            self.assertFalse(db.execute("SELECT * FROM verification").fetchone())
+
+    def test_zero_and_trailing_hole(self):
+        self.file.write_bytes(bytes(ma.CHUNK*2))
+        x = self.add()
+        self.assertEqual(self.a.blob(x['sha']).stat().st_size,ma.CHUNK*2)
+        self.runjob('verify',ident=x['id'])
+
+    def test_version_reopen(self):
+        x = self.add()
+        self.file.write_bytes(b'second')
+        self.add()
+        fresh = ma.Assets(self.app.path.parent)
+        self.assertEqual(fresh.page()['items'][0]['versions'],2)
+        self.assertTrue(fresh.blob(x['sha']).exists())
+        with self.a.db() as db:
+            db.execute("PRAGMA user_version=999")
+        with self.assertRaises(ValueError):
+            ma.Assets(self.app.path.parent)
+
+    def test_review_pagination(self):
+        token = self.select(*([self.file]*41))
+        self.assertEqual(len(self.a.preview(token)['files']),40)
+        self.assertEqual(self.a.preview(token,40)['files'],[dict(name=self.file.name,size=35)])
+        self.a.cancel(token)
+        with self.assertRaises(ValueError):
+            self.a.preview(token)
+
+    def test_symlink_exclusion(self):
+        link = self.root/'pointer.gguf'
+        try:
+            link.symlink_to(self.file)
+        except OSError:
+            self.skipTest('OS does not grant symbolic link creation')
+        with patch.object(ma,'pick',return_value=[link]):
+            self.assertEqual(self.runjob('files','empty')['failed'],1)
