@@ -1,4 +1,4 @@
-# Cognitive OS — Research history (Review 01–118)
+# Cognitive OS — Research history (Review 01–119)
 
 This directory records the design evolution, including failed experiments, rejected alternatives and limitations. Historical research does not assert product implementation or production readiness.
 
@@ -104,3 +104,7 @@ Append subsequent Cognitive OS research here as numbered, evidence-linked record
 ## Review 118 — 2026-12-18
 
 [前瞻记忆、可修订长期目标与可撤销任务承诺](review-118.md): prospective memory evidence (PM-Bench/PIS), dynamic user goal revision, December Yimao and DriCo research, goal/intent/commitment/grant separation, dependency-aware invalidation, event and time activation, interruption and receipt reconciliation, portable checkpoints and proposed synthetic acceptance. Documentation-only; no runtime implementation, scheduling, new dependencies, training, migration or test execution.
+
+## Review 119 — 2026-12-18
+
+[可组合技能、能力编译与跨运行时的可验证复用](review-119.md): skill uptake and attribution (December 2026), semantic capability IDs, bounded skill discovery and composition, version-locked binding, semantic pre/postconditions and permission/dependency closure, compilation versus authorization, supply-chain revocation, skill solidification costs and proposed synthetic acceptance. Documentation only; no runtime implementation, installation, training, execution, migration or new tests.
