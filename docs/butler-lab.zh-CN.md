@@ -108,3 +108,20 @@ py -3.13 -m cognitive_os.butler inspect-lessons-archive ARCHIVE SHA256
 ```
 
 新验证为 context_bound；符合旧历史关联的记录为 legacy_association_rechecked；未验证的候选为 proposal_only。撤回保持 retracted，不因检查恢复为活动状态。已经有新绑定但绑定不匹配的记录不得降级成旧版；报表核验也采用同一拒绝降级原则。方法和反例在证据摘要中只有规范 JSON 字符串的 SHA-256、无原文；Owner 仍可从原 lessons 控制台独立查看实际文字。此功能仅验证记录关系与固定合成报告，不证明文字知识正确、适用于新的情境或应该被注入模型。始终返回 claim_truth_verified=false、automatic_application=false、authority=none、activated=false。不导入记忆、不覆盖已验证/撤回状态、不将文本变成任何工具参数，不是实际自主学习。
+
+## W5：可复现的模型接入前协议验收
+
+在源码 checkout 内执行，仅使用自动清理的全新临时合成 lab：
+
+```text
+py -3.13 -m cognitive_os.butler qualify-synthetic --transport loopback
+py -3.13 -m cognitive_os.butler qualify-synthetic --transport mcp
+```
+
+后一命令需已有测试依赖 MCP 1.29.0，使用真实 MCP stdio 子进程、原有回环 broker 和完全相同的原 9 个工具 schema；不会安装依赖、下载模型、读取真实 profile 或连接外部服务。两者使用固定确定性测试客户端而非 LLM；临时 Owner 按预置的合成测试脚本作明确审批，不能将该逻辑用于日常任务。输出具备版本化 suite、工具契约摘要、每场调用次数/工具/预期回执、关闭与重启核对。每场最多十次，异常直接失败，临时目录清理。不会输出 session token、实际任务/实例编号或个人数据。
+
+- simple_contract：六种查询、三类变更提案、一次重复提案（10 次）。确认提案不直接执行，重复请求不重复登记。
+- successful_report、missing_amount：独立批准、进入 review、验证与接受；queued_revocation：仅在本人批准撤销，且验收正确状态。
+- scope_denial：拒绝错误项目、非法样本和超范围任务读取，不创建任务；experience_retraction：两份不同样本独立接受，经验候选、绑定、撤回。
+
+该命令已纳入 Butler CI。通过仅表示合成层的协议与已列场景达标。始终输出 model_qualified=false、os_isolation_verified=false、inference=false、real_device_verified=false；它不替代真实代理、Windows ACL、RTX 3090 模型驻留/实际 context、真实外部效果与端到端模型工具调用验收。正式模型接入之前必须在独立受控运行环境按前文执行那些检查。
