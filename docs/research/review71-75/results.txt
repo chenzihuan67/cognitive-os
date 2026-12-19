@@ -1,0 +1,26 @@
+test_bad_export (test_vault.Tests.test_bad_export) ... ok
+test_bad_manifest_digest (test_vault.Tests.test_bad_manifest_digest) ... ok
+test_bulk (test_vault.Tests.test_bulk) ... ok
+test_changed (test_vault.Tests.test_changed) ... ok
+test_damage (test_vault.Tests.test_damage) ... ok
+test_export_independent (test_vault.Tests.test_export_independent) ... ok
+test_extra_payload (test_vault.Tests.test_extra_payload) ... ok
+test_full (test_vault.Tests.test_full) ... ok
+test_kill_after (test_vault.Tests.test_kill_after) ... ok
+test_kill_before (test_vault.Tests.test_kill_before) ... ok
+test_large (test_vault.Tests.test_large) ... ok
+test_manifest_corruption (test_vault.Tests.test_manifest_corruption) ... ok
+test_missing_payload (test_vault.Tests.test_missing_payload) ... ok
+test_occurrences (test_vault.Tests.test_occurrences) ... ok
+test_partial_batch (test_vault.Tests.test_partial_batch) ... ok
+test_path (test_vault.Tests.test_path) ... ok
+test_restore (test_vault.Tests.test_restore) ... ok
+test_retry_conflict (test_vault.Tests.test_retry_conflict) ... ok
+test_scope (test_vault.Tests.test_scope) ... ok
+test_stale_restore (test_vault.Tests.test_stale_restore) ... ok
+test_withdraw (test_vault.Tests.test_withdraw) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 7.365s
+
+OK

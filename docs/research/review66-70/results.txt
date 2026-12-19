@@ -1,0 +1,14 @@
+test_actual_worker_kill (test_probe.Tests.test_actual_worker_kill) ... ok
+test_cpu_bypass_and_external_gpu (test_probe.Tests.test_cpu_bypass_and_external_gpu) ... ok
+test_http (test_probe.Tests.test_http) ... ok
+test_http_with_lease (test_probe.Tests.test_http_with_lease) ... ok
+test_invalid_requests (test_probe.Tests.test_invalid_requests) ... ok
+test_legacy (test_probe.Tests.test_legacy) ... ok
+test_multiprocess_exclusive (test_probe.Tests.test_multiprocess_exclusive) ... ok
+test_priority_capacity (test_probe.Tests.test_priority_capacity) ... ok
+test_unknown_schema (test_probe.Tests.test_unknown_schema) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 5.018s
+
+OK

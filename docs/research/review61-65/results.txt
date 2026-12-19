@@ -1,0 +1,23 @@
+test_corrupt_input (test_probe.Integration.test_corrupt_input) ... ok
+test_corrupt_result (test_probe.Integration.test_corrupt_result) ... ok
+test_crash_reopen (test_probe.Integration.test_crash_reopen) ... ok
+test_discovery_not_approval (test_probe.Integration.test_discovery_not_approval) ... ok
+test_duplicate_execution (test_probe.Integration.test_duplicate_execution) ... ok
+test_empty_success (test_probe.Integration.test_empty_success) ... ok
+test_image (test_probe.Integration.test_image) ... ok
+test_independent_tasks (test_probe.Integration.test_independent_tasks) ... ok
+test_old_result_not_reexecuted (test_probe.Integration.test_old_result_not_reexecuted) ... ok
+test_reapproval_not_revival (test_probe.Integration.test_reapproval_not_revival) ... ok
+test_repeat_and_conflict (test_probe.Integration.test_repeat_and_conflict) ... ok
+test_report (test_probe.Integration.test_report) ... ok
+test_revoke_after_publish (test_probe.Integration.test_revoke_after_publish) ... ok
+test_revoke_before_publish (test_probe.Integration.test_revoke_before_publish) ... ok
+test_revoke_queued (test_probe.Integration.test_revoke_queued) ... ok
+test_timeout (test_probe.Integration.test_timeout) ... ok
+test_two_claimants (test_probe.Integration.test_two_claimants) ... ok
+test_wrong_revision (test_probe.Integration.test_wrong_revision) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 12.211s
+
+OK

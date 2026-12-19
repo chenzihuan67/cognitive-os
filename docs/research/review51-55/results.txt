@@ -1,0 +1,16 @@
+mixed        serial     mean_chat_wait= 62.2 max_chat_wait= 73 makespan= 90 index_start=60
+mixed        admission  mean_chat_wait=  0.0 max_chat_wait=  0 makespan= 60 index_start=1
+mixed        guarded    mean_chat_wait=  0.0 max_chat_wait=  0 makespan= 60 index_start=1
+mixed        adaptive   mean_chat_wait=  0.0 max_chat_wait=  0 makespan= 60 index_start=1
+full_gpu     serial     mean_chat_wait= 58.0 max_chat_wait= 58 makespan= 78 index_start=63
+full_gpu     admission  mean_chat_wait= 58.0 max_chat_wait= 58 makespan= 63 index_start=4
+full_gpu     guarded    starvation or unschedulable
+full_gpu     adaptive   mean_chat_wait=  0.0 max_chat_wait=  0 makespan= 70 index_start=4
+late_chat    serial     mean_chat_wait= 48.0 max_chat_wait= 48 makespan= 78 index_start=63
+late_chat    admission  mean_chat_wait= 48.0 max_chat_wait= 48 makespan= 63 index_start=4
+late_chat    guarded    starvation or unschedulable
+late_chat    adaptive   mean_chat_wait= 58.0 max_chat_wait= 58 makespan= 73 index_start=4
+contention   serial     mean_chat_wait= 72.0 max_chat_wait= 78 makespan=100 index_start=60
+contention   admission  mean_chat_wait= 14.4 max_chat_wait= 23 makespan= 44 index_start=2
+contention   guarded    mean_chat_wait=  0.0 max_chat_wait=  0 makespan= 60 index_start=2
+contention   adaptive   mean_chat_wait=  3.0 max_chat_wait= 15 makespan= 44 index_start=2
