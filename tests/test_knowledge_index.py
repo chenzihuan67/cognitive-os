@@ -74,6 +74,25 @@ class IndexTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"source evidence mismatch"):
             index.search(self.root,"ORCHID")
 
+    def test_explicit_batch_atomic_and_reused(self):
+        a=self.source("a","alpha")
+        b=self.source("b","beta")
+        foreign=self.source("foreign","secret","another")
+        with self.assertRaises(ValueError):
+            index.add_many(self.root,[("a",a),("foreign",foreign)])
+        self.assertEqual(index.stats(self.root)["sources"],0)
+        self.assertTrue(all(r["added"] for r in index.add_many(self.root,[("a",a),("b",b)])))
+        self.assertTrue(all(not r["added"] for r in index.add_many(self.root,[("a",a),("b",b)])))
+        self.assertEqual(index.stats(self.root)["units"],2)
+        with self.assertRaises(ValueError):
+            index.add_many(self.root,[("a",a),("a",a)])
+        with patch.object(index,"MAX_UNITS",2):
+            c=self.source("c","gamma")
+            with self.assertRaises(ValueError):
+                index.add_many(self.root,[("a",a),("c",c)])
+        self.assertEqual(index.search(self.root,"gamma")["hits"],[])
+        self.assertEqual(index.stats(self.root)["sources"],2)
+
     def test_atomic_rollback_and_capacity(self):
         occ=self.source("alpha","one\ntwo")
         with patch.object(index,"MAX_UNITS",1):

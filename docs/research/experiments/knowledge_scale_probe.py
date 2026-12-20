@@ -13,7 +13,7 @@ from cognitive_os.vault_candidate import Vault
 
 
 def run(documents,lines):
-    assert documents%10==0 and 10<=documents<=250 and 1<=lines<=400
+    assert documents%10==0 and 10<=documents<=2000 and 1<=lines<=500 and documents*lines<=index.MAX_UNITS
     with tempfile.TemporaryDirectory(prefix="public-index-scale-") as tmp:
         base=Path(tmp)
         root=base/"butler-files-lab-scale"
@@ -30,9 +30,13 @@ def run(documents,lines):
                         f"KEY-{i:04}-{j:04} synthesized document record {i} value {i*lines+j} multilingual 月曜日\n"
                         for j in range(lines)),encoding="utf8")
                 vault.ingest(batch,"owner",source)
-                for entry in vault.manifest(batch)[0]["entries"]:
-                    if entry["kind"]=="file":
-                        assert index.add(root,batch,entry["occurrence"])["added"]
+                selections=[(batch,e["occurrence"]) for e in vault.manifest(batch)[0]["entries"] if e["kind"]=="file"]
+                additions=index.add_many(root,selections)
+                assert len(additions)==10 and all(r["added"] for r in additions)
+                if offset in (0,documents//2):
+                    assert all(not r["added"] for r in index.add_many(root,selections))
+                if (offset+10)%250==0:
+                    print(f"indexed {offset+10} / {documents} sources",file=__import__("sys").stderr,flush=True)
             build=monotonic()-start
             stats=index.stats(root)
             assert stats["sources"]==documents and stats["units"]==documents*lines

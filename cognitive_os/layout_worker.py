@@ -38,13 +38,22 @@ def text(value):
     return value
 
 
-def validate(result, page_number):
-    check(type(result) is dict and set(result)=={"page","page_count","bounds","words","tables","coordinate_space"} and
+def validate(result, page_number, upright=False):
+    fields={"page","page_count","bounds","words","tables","coordinate_space"}
+    if upright:
+        fields|={"rotation","display_bounds"}
+    check(type(result) is dict and set(result)==fields and
           type(result["page"]) is int and result["page"]==page_number and
           type(result["page_count"]) is int and page_number<=result["page_count"]<=MAX_PAGES and
-          result["coordinate_space"]=="pdf_page_top_left_points", "invalid geometry response")
+          result["coordinate_space"]==("pdf_page_upright_top_left_points" if upright else "pdf_page_top_left_points"), "invalid geometry response")
     bounds=box(result["bounds"],(-10000,-10000,10000,10000))
     check((bounds[2]-bounds[0])*(bounds[3]-bounds[1])<=4_000_000,"page area budget")
+    if upright:
+        check(type(result["rotation"]) is int and result["rotation"] in (0,90,180,270),"invalid page rotation")
+        display=box(result["display_bounds"],(-10000,-10000,10000,10000))
+        check(bounds[:2]==[0,0] and display[:2]==[0,0] and
+              display[2:]==(bounds[2:][::-1] if result["rotation"] in (90,270) else bounds[2:]),
+              "unsupported rotated page bounds")
     words,tables=result["words"],result["tables"]
     check(type(words) is list and len(words)<=MAX_WORDS and type(tables) is list and len(tables)<=MAX_TABLES,
           "geometry budget")
@@ -73,7 +82,7 @@ def validate(result, page_number):
     return result
 
 
-def extract(body, page_number):
+def extract(body, page_number, region=None, upright=False):
     check(type(body) is bytes and 0<len(body)<=MAX_BYTES and type(page_number) is int and
           1<=page_number<=MAX_PAGES,"invalid PDF geometry request")
     for name,pin in PINS.items():
@@ -84,13 +93,43 @@ def extract(body, page_number):
         check(document.doc.encryption is None and page_number<=len(document.pages)<=MAX_PAGES,
               "encrypted or over-budget PDF")
         page=document.pages[page_number-1]
+        extra={}
+        check(type(upright) is bool and not (upright and region is not None),"invalid upright mode")
+        if upright:
+            from copy import copy
+            from pdfplumber.page import Page
+            display=box(page.bbox,(-10000,-10000,10000,10000))
+            check(display[:2]==[0,0] and page.rotation in (0,90,180,270),"unsupported rotated page")
+            extra={"rotation":page.rotation,"display_bounds":display}
+            # Reuse upstream PDFMiner interpreter with a fresh PDFPlumber Page
+            # whose in-memory page rotation is zero. Never rewrite source bytes.
+            obj=copy(page.page_obj)
+            obj.attrs=dict(obj.attrs)
+            obj.attrs["Rotate"]=0
+            obj.rotate=0
+            page=Page(document,obj,page_number=page_number,initial_doctop=0)
         bounds=box(page.bbox,(-10000,-10000,10000,10000))
         check(page.width*page.height<=4_000_000 and len(page.chars)<=MAX_CHARS and
               len(page.edges)<=MAX_EDGES, "PDF geometry complexity budget")
-        words=[{"text":w["text"],"bbox":[w[k] for k in ("x0","top","x1","bottom")]}
-               for w in page.extract_words()]
+        all_words=[{"text":w["text"],"bbox":[w[k] for k in ("x0","top","x1","bottom")]}
+                   for w in page.extract_words()]
+        settings={"vertical_strategy":"lines","horizontal_strategy":"lines"}
+        words=all_words
+        if region is not None:
+            crop=box(region,bounds)
+            words=[]
+            for w in all_words:
+                a,b,c,d=w["bbox"]
+                if c<=crop[0] or a>=crop[2] or d<=crop[1] or b>=crop[3]:
+                    continue
+                box(w["bbox"],crop)  # Reject words cut by the crop, not silently clip.
+                words.append(w)
+            page=page.crop(tuple(crop),strict=True)
+            # Actual upstream text-edge inference. Owner must select a small region.
+            settings={"vertical_strategy":"text","horizontal_strategy":"text",
+                      "min_words_vertical":3,"min_words_horizontal":2}
         tables=[]
-        for table in page.find_tables({"vertical_strategy":"lines","horizontal_strategy":"lines"}):
+        for table in page.find_tables(settings):
             rows=table.rows
             check(len(tables)<MAX_TABLES and 1<=len(rows)<=MAX_ROWS and
                   all(1<=len(r.cells)<=MAX_COLS for r in rows),"detected grid budget")
@@ -103,7 +142,7 @@ def extract(body, page_number):
                                for cell,v in zip(row.cells,value)])
             tables.append({"bbox":list(table.bbox),"rows":mapped})
         return validate({"page":page_number,"page_count":len(document.pages),"bounds":bounds,
-                         "words":words,"tables":tables,"coordinate_space":"pdf_page_top_left_points"},page_number)
+                         "words":words,"tables":tables,"coordinate_space":"pdf_page_upright_top_left_points" if upright else "pdf_page_top_left_points"}|extra,page_number,upright)
 
 
 if __name__=="__main__":
@@ -111,8 +150,8 @@ if __name__=="__main__":
         check(sys.argv[1:]==["--worker"],"worker mode required")
         run_path(str(Path(__file__).resolve().with_name("worker_limits.py")))["apply_worker_limits"]()
         request=json.loads(sys.stdin.buffer.read(2*MAX_BYTES))
-        check(type(request) is dict and set(request)=={"body","page"},"invalid request")
-        result=extract(base64.b64decode(request["body"],validate=True),request["page"])
+        check(type(request) is dict and set(request) in ({"body","page"},{"body","page","region"},{"body","page","upright"}),"invalid request")
+        result=extract(base64.b64decode(request["body"],validate=True),request["page"],request.get("region"),request.get("upright",False))
         sys.stdout.buffer.write(json.dumps(result,ensure_ascii=False,allow_nan=False).encode("utf8"))
     except Exception:
         raise SystemExit(1) from None

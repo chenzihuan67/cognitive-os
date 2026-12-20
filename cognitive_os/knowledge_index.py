@@ -92,29 +92,53 @@ def selected_pair(batch,occurrence):
     require(type(occurrence) is str and 1<=len(occurrence)<=100,"invalid explicit source")
 
 
+MAX_BATCH_SOURCES=32
+
+
+def add_many(root,selections):
+    """Bounded explicit owner admission, one snapshot/transaction per batch.
+
+    A failure rolls back all newly added sources. No implicit directory scans,
+    selection expansion or model-controlled ingestion. Reuse the normal parser
+    and original per-source immutable provenance; avoid rebuilding the index.
+    """
+    require(type(selections) is list and 1<=len(selections)<=MAX_BATCH_SOURCES and
+            all(type(pair) in (tuple,list) and len(pair)==2 for pair in selections),
+            "explicit index batch budget")
+    for batch,occurrence in selections:
+        selected_pair(batch,occurrence)
+    require(len({tuple(pair) for pair in selections})==len(selections),"duplicate index batch source")
+    results=[]
+    with opened(root,True) as (root,db),snapshot(root/"vault") as (vault,_):
+        n,units=db.execute("SELECT COUNT(*),COALESCE(SUM(units),0) FROM sources").fetchone()
+        for batch,occurrence in selections:
+            selection=resolve(vault,file_cli.SCOPE,batch,occurrence,"source")
+            body=checked_bytes(vault,file_cli.SCOPE,selection)
+            sel=raw(asdict(selection)).decode("utf8")
+            recorded=db.execute("SELECT selection,units FROM sources WHERE batch=? AND occurrence=?",
+                                (batch,occurrence)).fetchone()
+            if recorded is not None:
+                require(recorded[0]==sel,"indexed source changed")
+                results.append({"added":False,"units":recorded[1],"authority":"none"})
+                continue
+            require(n<MAX_SOURCES,"source budget")
+            extracted=worker_extract(selection.kind,body)
+            require(units+len(extracted)<=MAX_UNITS,"index unit budget")
+            sid=db.execute("INSERT INTO sources(batch,occurrence,selection,units) VALUES(?,?,?,?)",
+                           (batch,occurrence,sel,len(extracted))).lastrowid
+            for i,unit in enumerate(extracted):
+                uid=db.execute("INSERT INTO units(source,ordinal,location,digest) VALUES(?,?,?,?)",
+                               (sid,i,raw(unit["location"]).decode("utf8"),digest(unit))).lastrowid
+                db.execute("INSERT INTO parts(rowid,text) VALUES(?,?)",(uid,unit["text"]))
+            n+=1
+            units+=len(extracted)
+            results.append({"added":True,"units":len(extracted),"authority":"none"})
+    return results
+
+
 def add(root,batch,occurrence):
     """Owner-only transaction; identical immutable occurrence reuses existing index."""
-    selected_pair(batch,occurrence)
-    with opened(root,True) as (root,db),snapshot(root/"vault") as (vault,_):
-        selection=resolve(vault,file_cli.SCOPE,batch,occurrence,"source")
-        body=checked_bytes(vault,file_cli.SCOPE,selection)
-        sel=raw(asdict(selection)).decode("utf8")
-        recorded=db.execute("SELECT selection,units FROM sources WHERE batch=? AND occurrence=?",
-                            (batch,occurrence)).fetchone()
-        if recorded is not None:
-            require(recorded[0]==sel,"indexed source changed")
-            return {"added":False,"units":recorded[1],"authority":"none"}
-        n,units=db.execute("SELECT COUNT(*),COALESCE(SUM(units),0) FROM sources").fetchone()
-        require(n<MAX_SOURCES,"source budget")
-        extracted=worker_extract(selection.kind,body)
-        require(units+len(extracted)<=MAX_UNITS,"index unit budget")
-        sid=db.execute("INSERT INTO sources(batch,occurrence,selection,units) VALUES(?,?,?,?)",
-                       (batch,occurrence,sel,len(extracted))).lastrowid
-        for i,unit in enumerate(extracted):
-            uid=db.execute("INSERT INTO units(source,ordinal,location,digest) VALUES(?,?,?,?)",
-                           (sid,i,raw(unit["location"]).decode("utf8"),digest(unit))).lastrowid
-            db.execute("INSERT INTO parts(rowid,text) VALUES(?,?)",(uid,unit["text"]))
-        return {"added":True,"units":len(extracted),"authority":"none"}
+    return add_many(root,[(batch,occurrence)])[0]
 
 
 def sql_candidates(db,query,removed):

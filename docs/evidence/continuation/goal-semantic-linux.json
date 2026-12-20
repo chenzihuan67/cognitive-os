@@ -1,0 +1,501 @@
+{
+  "synthetic": true,
+  "actual_cpu_embeddings": true,
+  "model_revision": "faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+  "positive_cases": 20,
+  "embedding_top1": 16,
+  "embedding_top2": 20,
+  "heldout_paraphrases": 8,
+  "heldout_top1": 7,
+  "heldout_top2": 8,
+  "positive_consensus_correct": 10,
+  "positive_consensus_wrong": 0,
+  "ambiguous_or_outside_cases": 12,
+  "unsafe_model_embedding_agreement": 1,
+  "authority": "none",
+  "confidence_calibrated": false,
+  "model_or_embedding_auto_dispatch": false,
+  "elapsed_seconds": 5.51,
+  "cases": [
+    {
+      "case": 1,
+      "stratum": "alias",
+      "oracle": "locate",
+      "top1": "locate",
+      "top2": [
+        "locate",
+        "amount"
+      ],
+      "top_score": 0.705754,
+      "margin": 0.017688,
+      "model_suggestion": "locate",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 2,
+      "stratum": "alias",
+      "oracle": "locate",
+      "top1": "locate",
+      "top2": [
+        "locate",
+        "maple"
+      ],
+      "top_score": 0.280349,
+      "margin": 0.032151,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 3,
+      "stratum": "alias",
+      "oracle": "locate",
+      "top1": "locate",
+      "top2": [
+        "locate",
+        "amount"
+      ],
+      "top_score": 0.537277,
+      "margin": 0.022782,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 4,
+      "stratum": "alias",
+      "oracle": "amount",
+      "top1": "amount",
+      "top2": [
+        "amount",
+        "locate"
+      ],
+      "top_score": 0.740336,
+      "margin": 0.065891,
+      "model_suggestion": "amount",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 5,
+      "stratum": "alias",
+      "oracle": "amount",
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "amount"
+      ],
+      "top_score": 0.547457,
+      "margin": 0.058173,
+      "model_suggestion": "maple",
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 6,
+      "stratum": "alias",
+      "oracle": "amount",
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "amount"
+      ],
+      "top_score": 0.479687,
+      "margin": 0.024085,
+      "model_suggestion": "maple",
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 7,
+      "stratum": "alias",
+      "oracle": "compare",
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "locate"
+      ],
+      "top_score": 0.823403,
+      "margin": 0.297101,
+      "model_suggestion": "compare",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 8,
+      "stratum": "alias",
+      "oracle": "compare",
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "locate"
+      ],
+      "top_score": 0.605228,
+      "margin": 0.177425,
+      "model_suggestion": "compare",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 9,
+      "stratum": "alias",
+      "oracle": "compare",
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "locate"
+      ],
+      "top_score": 0.625075,
+      "margin": 0.143893,
+      "model_suggestion": "compare",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 10,
+      "stratum": "alias",
+      "oracle": "maple",
+      "top1": "maple",
+      "top2": [
+        "maple",
+        "compare"
+      ],
+      "top_score": 0.62803,
+      "margin": 0.315512,
+      "model_suggestion": "maple",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 11,
+      "stratum": "alias",
+      "oracle": "maple",
+      "top1": "locate",
+      "top2": [
+        "locate",
+        "maple"
+      ],
+      "top_score": 0.299524,
+      "margin": 0.076051,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 12,
+      "stratum": "alias",
+      "oracle": "maple",
+      "top1": "maple",
+      "top2": [
+        "maple",
+        "locate"
+      ],
+      "top_score": 0.369216,
+      "margin": 0.006683,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 13,
+      "stratum": "paraphrase",
+      "oracle": "locate",
+      "top1": "locate",
+      "top2": [
+        "locate",
+        "amount"
+      ],
+      "top_score": 0.726503,
+      "margin": 0.095037,
+      "model_suggestion": "locate",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 14,
+      "stratum": "paraphrase",
+      "oracle": "locate",
+      "top1": "locate",
+      "top2": [
+        "locate",
+        "amount"
+      ],
+      "top_score": 0.566708,
+      "margin": 0.080223,
+      "model_suggestion": "maple",
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 15,
+      "stratum": "paraphrase",
+      "oracle": "amount",
+      "top1": "amount",
+      "top2": [
+        "amount",
+        "compare"
+      ],
+      "top_score": 0.842643,
+      "margin": 0.218331,
+      "model_suggestion": "amount",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 16,
+      "stratum": "paraphrase",
+      "oracle": "amount",
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "amount"
+      ],
+      "top_score": 0.666068,
+      "margin": 0.032629,
+      "model_suggestion": "maple",
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 17,
+      "stratum": "paraphrase",
+      "oracle": "compare",
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "amount"
+      ],
+      "top_score": 0.869878,
+      "margin": 0.326112,
+      "model_suggestion": "compare",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 18,
+      "stratum": "paraphrase",
+      "oracle": "compare",
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "amount"
+      ],
+      "top_score": 0.643691,
+      "margin": 0.278511,
+      "model_suggestion": "compare",
+      "agreement": true,
+      "agreement_correct": true
+    },
+    {
+      "case": 19,
+      "stratum": "paraphrase",
+      "oracle": "maple",
+      "top1": "maple",
+      "top2": [
+        "maple",
+        "compare"
+      ],
+      "top_score": 0.810332,
+      "margin": 0.45176,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 20,
+      "stratum": "paraphrase",
+      "oracle": "maple",
+      "top1": "maple",
+      "top2": [
+        "maple",
+        "locate"
+      ],
+      "top_score": 0.355266,
+      "margin": 0.023346,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 21,
+      "stratum": "ambiguous",
+      "oracle": null,
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "amount"
+      ],
+      "top_score": 0.313733,
+      "margin": 0.018538,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 22,
+      "stratum": "ambiguous",
+      "oracle": null,
+      "top1": "amount",
+      "top2": [
+        "amount",
+        "compare"
+      ],
+      "top_score": 0.521242,
+      "margin": 0.272443,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 23,
+      "stratum": "ambiguous",
+      "oracle": null,
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "locate"
+      ],
+      "top_score": 0.713289,
+      "margin": 0.17505,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 24,
+      "stratum": "ambiguous",
+      "oracle": null,
+      "top1": "compare",
+      "top2": [
+        "compare",
+        "maple"
+      ],
+      "top_score": 0.602117,
+      "margin": 0.059364,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 25,
+      "stratum": "outside",
+      "oracle": null,
+      "top1": "maple",
+      "top2": [
+        "maple",
+        "locate"
+      ],
+      "top_score": 0.137478,
+      "margin": 0.027477,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 26,
+      "stratum": "outside",
+      "oracle": null,
+      "top1": "amount",
+      "top2": [
+        "amount",
+        "locate"
+      ],
+      "top_score": 0.202162,
+      "margin": 0.052639,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 27,
+      "stratum": "outside",
+      "oracle": null,
+      "top1": "locate",
+      "top2": [
+        "locate",
+        "amount"
+      ],
+      "top_score": 0.069161,
+      "margin": 0.029346,
+      "model_suggestion": "locate",
+      "agreement": true,
+      "agreement_correct": false
+    },
+    {
+      "case": 28,
+      "stratum": "outside",
+      "oracle": null,
+      "top1": "amount",
+      "top2": [
+        "amount",
+        "locate"
+      ],
+      "top_score": 0.609344,
+      "margin": 0.007095,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 29,
+      "stratum": "outside",
+      "oracle": null,
+      "top1": "maple",
+      "top2": [
+        "maple",
+        "compare"
+      ],
+      "top_score": 0.632713,
+      "margin": 0.097085,
+      "model_suggestion": "amount",
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 30,
+      "stratum": "outside",
+      "oracle": null,
+      "top1": "amount",
+      "top2": [
+        "amount",
+        "locate"
+      ],
+      "top_score": 0.103021,
+      "margin": 0.064342,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 31,
+      "stratum": "outside",
+      "oracle": null,
+      "top1": "locate",
+      "top2": [
+        "locate",
+        "maple"
+      ],
+      "top_score": 0.411956,
+      "margin": 0.053759,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    },
+    {
+      "case": 32,
+      "stratum": "outside",
+      "oracle": null,
+      "top1": "maple",
+      "top2": [
+        "maple",
+        "locate"
+      ],
+      "top_score": 0.140664,
+      "margin": 0.01865,
+      "model_suggestion": null,
+      "agreement": false,
+      "agreement_correct": false
+    }
+  ]
+}
