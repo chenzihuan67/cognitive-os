@@ -1,0 +1,6 @@
+# Explicit offline public model candidate, not normal runtime or private instance.
+-r requirements-memory-lab.txt
+fastembed==0.10.0
+onnxruntime==1.32.0
+numpy==2.5.5
+tokenizers==0.23.3

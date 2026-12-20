@@ -1,0 +1,55 @@
+name: Offline public CPU semantic candidate
+on:
+  pull_request:
+    branches: [work/cognitive-butler]
+    paths:
+      - "cognitive_os/file_semantic.py"
+      - "cognitive_os/file_memory.py"
+      - "requirements-semantic-lab.txt"
+      - "tests/test_file_semantic.py"
+      - "docs/research/experiments/*semantic*"
+      - ".github/workflows/semantic-candidate.yml"
+permissions:
+  contents: read
+jobs:
+  public-cpu-qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      HF_HUB_OFFLINE: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      LANGGRAPH_STRICT_MSGPACK: 'true'
+      LANGSMITH_TRACING: 'false'
+      LANGCHAIN_TRACING_V2: 'false'
+      OPENAI_AGENTS_DISABLE_TRACING: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Normal runtime has no embedding dependency
+        run: python -m unittest discover -s tests -p "test_file_semantic.py" -v
+      - run: python -m pip install -r requirements-semantic-lab.txt
+      - run: python -m pip check
+      - name: Full inherited regression in actual optional environment
+        run: python -m unittest discover -s tests -v
+      - name: Explicit public artifact download and SHA256 verification
+        run: python -m docs.research.experiments.fetch_public_semantic "${{ runner.temp }}/cognitive-public-minilm"
+      - name: Actual CPU semantic ranking, distinct topics
+        run: python -m docs.research.experiments.semantic_memory_probe "${{ runner.temp }}/cognitive-public-minilm" --check-probe --output semantic-distinct.json
+      - name: Actual CPU semantic ranking, closely related holdout
+        run: python -m docs.research.experiments.semantic_memory_probe "${{ runner.temp }}/cognitive-public-minilm" --hard --check-probe --output semantic-hard.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-semantic-${{ matrix.os }}
+          path: semantic-*.json
+          if-no-files-found: ignore
+          retention-days: 7

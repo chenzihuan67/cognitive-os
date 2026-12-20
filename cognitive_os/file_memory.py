@@ -253,8 +253,9 @@ def selected(values):
     return pairs
 
 
-def recall(root, selections, query, *, backend="auto"):
-    query = query_text(query)
+@contextmanager
+def checked_units(root, selections):
+    """Rebuild all explicitly selected live reviewed quotes; no partial results."""
     pairs = selected(selections)
     with opened(root) as (root, db):
         units, cache = [], {}
@@ -268,10 +269,16 @@ def recall(root, selections, query, *, backend="auto"):
             require(fresh == p,"reviewed evidence changed")
             units.append({"text":hit["excerpt"],"record":{"entry":entry,"revision":revision,"kind":last["kind"],
                          "status":last["status"],"evidence":hit,"pointer":p}})
+        yield units
+
+
+def recall(root, selections, query, *, backend="auto"):
+    query = query_text(query)
+    with checked_units(root,selections) as units:
         indexes,used = matches(units,query,backend)
         return {"query":query, "hits":[units[i]["record"] for i in indexes[:MAX_HITS]],
-                "matched_units":len(indexes),"truncated":len(indexes)>MAX_HITS,"backend":used,
-                "authority":"none","claim_truth_verified":False,"automatic_application":False}
+            "matched_units":len(indexes),"truncated":len(indexes)>MAX_HITS,"backend":used,
+            "authority":"none","claim_truth_verified":False,"automatic_application":False}
 
 
 def main():

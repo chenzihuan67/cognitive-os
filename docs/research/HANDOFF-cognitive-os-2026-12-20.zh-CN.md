@@ -82,3 +82,7 @@ python docs/research/experiments/file_workflow_probe.py
 ### 固定空间、流式检索与 SDK 第三路径（2026-12-21 JST）
 
 在已验收的 `da793a6a9d9764eddb1728739c42dc1e6c1c283a` 后，继续 [固定硬件下资产及流式文本](fixed-storage-and-streaming-2026-12-21.md)：实际 restic/ripgrep 精确源码比较，复用现有 SQLite、SHA-256、Vault、SDK；模型资产按内容校验免二次暂存、磁盘余量拒绝、UI 显示逻辑暂存与复用；独立 owner-selected TXT 流式只读 64 MiB/文件、128 MiB/批，完整 hash、最多 5 证据，默认普通 Agent/文件/工作流不扩权。实际合成 64 MiB 重导三次，暂存从 192 MiB 到 0；增加重校验读，重复耗时不宣称更快。8,380,416 bytes 8192 行流式实际验收，Python tracemalloc 43,203 bytes（非 RSS），旧入口拒绝，新入口直接/SDK 一致。最后 CI/最新 SHA 看 PR #6 验收评论。继续保留原始数据、未合并产品和 main、真实设备及私有运行配置不出本地。
+
+### 实际多语语义记忆候选（2026-12-21 JST）
+
+`134ba1f6bca46e230f142077d9914f7c26eeb509` 固定空间/流式检索已过 10/10 Windows/Linux CI。继续 [FastEmbed/ONNX CPU 语义候选](semantic-memory-cpu-2026-12-21.md)：真实公开多语量化制品、全部 hash 固定；2 CPU 线程、384 维、8 条显式已审阅来源，0 GPU；两次校验来源、纯临时 top 3 排序、不写数据库、不自动应用、不启用代理权限。独立合成中英日 14/14 top1 与近邻混淆 9/12 top1、10/12 top3；10/10 矛盾/不相关问题仍产生候选，错误精确时间高相似度，完整负面结果保留。Linux 全进程约 974 MiB 峰值 RSS、单 rank 含来源重验中位约 0.21–0.22 s，非真实设备/全局资源预算。不能把语义相似度当 truth/置信度，原精确引用及表格独立查值不变。新增可选 pinned requirements、真实 CLI、本地公开制品显式下载及 Windows/Linux CPU CI；最后实际结果及 SHA 查看 PR #6。真实用户设备/私人配置/GPU 不出本地。
