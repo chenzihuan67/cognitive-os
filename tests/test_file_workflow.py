@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 from importlib.metadata import version,PackageNotFoundError
 import json
@@ -125,7 +126,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_lease_and_missing_checkpoint(self):
         lease=self.root/"workflows"/self.id/"lease.sqlite3"
-        with sqlite3.connect(lease) as db:
+        with closing(sqlite3.connect(lease)) as db,db:
             db.execute("BEGIN IMMEDIATE")
             with self.assertRaises(sqlite3.OperationalError):
                 wf.advance(*self.args())

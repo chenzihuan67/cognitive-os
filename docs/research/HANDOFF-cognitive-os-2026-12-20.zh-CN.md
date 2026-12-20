@@ -1,0 +1,63 @@
+# Cognitive OS · GPT 接手入口（2026-12-20 JST）
+
+面向下一位接手的 GPT/Codex。不是产品宣传或生产许可。先读取本文件和 PR #6 最后验收评论，再核对实际分支 SHA、CI 和工作树。若已有后续提交，以最新可验证代码和记录为准；不要依赖聊天摘要推定未验证的能力已经完成。
+
+## 1. 用户目标 / 协作原则
+
+- 私人项目 chenzihuan67/cognitive-os。长期愿景：从可靠处理文件的小型私人 AI 出发，逐步发展为可更换部件、扩展感知、知识和执行能力的长期智能代理（“小木板→特修斯之船→诺亚方舟”）。不要让现阶段单一框架锁死未来。
+- 2026-12-20 用户明确授权持续开发和研究、深入现有开源源码、尽量复用、实际集成和全面验收；全程记录个人 GitHub，供用户的私人 GPT 接手并继续推进整个项目。本账号不负责进入用户私人电脑、真实文件、凭证或 AI 实例；真实本地实施由用户授权的私人 GPT 接续。无需用户重新提供目前的技术背景。继承既有用户约束，不因阶段成果要求再次发送“继续”，仅在缺权限、确需本人现场、不可逆风险、重大方向决策或平台硬限制时暂停。不假称后台继续运行。
+- 这是个人项目；不扩大到公司、真实私人数据、宿主设备、付费服务或线上环境。保留现有功能、权限、证据和可退出路径。操作前核对最新 head/PR，避免两个对话并行写入，用 expected SHA 推进，不强推。
+- 独立候选而非默认替换；不合并 main 或 PR #5，不迁移真实实例；不移植整个 Hermes/OpenClaw 宿主或继承其权限。不让 AI 自己批准写入或外部动作。无实际私人数据/凭证/账号/个人硬件使用。
+
+## 2. 继续开发的唯一基线与证据索引
+
+| 项目 | 确切位置 |
+|---|---|
+| GitHub | https://github.com/chenzihuan67/cognitive-os |
+| 独立候选 | [PR #6](https://github.com/chenzihuan67/cognitive-os/pull/6)，base work/cognitive-butler，head work/oss-adoption-20261220，draft |
+| 产品父基线 | ef28763a90ad20f9010d6bf2ab16f32424b80f45，原 279 项回归，不误用较早 21bc154 |
+| 两种真实 SDK | 0d352d9、6042909；[PydanticAI](oss-adoption-2026-12-20.md)、[Agents SDK](oss-adoption-agents-sdk-2026-12-20.md) |
+| 本地模型/最小能力表面 | 0a499a9、fcab590ce9550818af4ad8a4385433ade7a94a24；[真实模型实验和失败](oss-local-model-2026-12-20.md)、docs/evidence/oss/ |
+| 实际文件检索 | 6d199dd9d4b38815a09eb13fbcf610747569d810；[文件源码与对照](file-candidate-2026-12-20.md)、docs/evidence/files/ |
+| 实际持久任务 | 59e3aa2a904ef620b452173df10ec1c101204281，tree 33e9e42a6869661d3d02ab7b2007c07f110ca748；[工作流源码与复现](file-workflow-2026-12-20.md)、docs/evidence/workflow/ |
+| 原有 Butler 设计与证据 | [continuation](butler-continuation-2026-12-19.md)、[protocol](butler-protocol-qualification-2026-12-19.md)、[lesson](butler-lesson-evidence-2026-12-19.md)、[re-proposal](butler-reproposal-2026-12-19.md) |
+
+每轮 commit 与验收细节在 PR #6 最后评论。文件代码固定 commit 6d199dd：远端 CI [SDK 4/4](https://github.com/chenzihuan67/cognitive-os/actions/runs/50624089775)、[文件 2/2](https://github.com/chenzihuan67/cognitive-os/actions/runs/50624089853)；文件 Windows 319 pass/7 skip，Linux 318 pass/8 skip，零失败。工作流代码固定 commit 59e3aa2：本地 336 项，workflow lab 321 pass/15 skip、file+SDK 320 pass/16 skip、Pydantic 315 pass/21 skip，零失败；专用 10/10。远端 [SDK](https://github.com/chenzihuan67/cognitive-os/actions/runs/50625126904)、[文件](https://github.com/chenzihuan67/cognitive-os/actions/runs/50625127031)、[工作流](https://github.com/chenzihuan67/cognitive-os/actions/runs/50625126964) 共八组合；该 SHA 实际 7/8 通过，Windows 专用工作流在锁测试清理临时目录时发生 WinError 32：测试连接事务退出但未 close；已在本接手提交改成 contextlib.closing + transaction context，未跳过测试，需新 head 重新通过。以 Actions 和 PR 最终评论为准。若仅新增文档，也要核对新 head 而非假定旧 SHA 的 CI 等同新 SHA。
+
+## 3. 已完成、实测失败及边界
+
+**已完成且合成验收：** 保留原 owner/broker/ledger，PydanticAI 2.83.0、OpenAI Agents SDK 0.28.0 实际工具循环、同一 oracle 对照，MCP stdio/loopback；pypdf 6.21.4、python-docx 1.2.0、openpyxl 3.1.5、defusedxml 0.7.1、SQLite FTS5 实际解析检索。直接/FTS5/SDK 三方 10/10 证据一致；CSV/XLSX 唯一 row key × column 查值，不依赖 LLM，不计算公式或访问隐藏 sheet。只允许 owner 选中的 occurrence 和前两个只读工具；withdraw 后拒绝下一次查询。LangGraph 1.3.5 + checkpoint 4.4.1 + SQLite saver 3.2.0 精确源码七文件与安装包字节一致，实际 checkpoint、同步写盘、中断、复核绑定、错绑定和撤回拒绝。13 独立进程中硬退出 77 后从 cursor 1 恢复到 3 条、明确复核；Vault 在撤回之前字节 hash 不变，checkpoint 不含源文本 canary。Checkpoint 是进度而非授权；reviewed/rejected 不代表执行效果。每一模块可卸除。
+
+**实测但未达到模型产品质量门：** llama.cpp b13541 + Qwen3-0.6B-Q8_0 官方制品验 hash，真实 CPU 4 threads、0 GPU、合成题，九工具两个 SDK 各 5/8；384 token 改善重放未修复动态 ID 失败；短参数 facade 改善特定动态/重放。文件模型自动工具 0/10、显式工具证据 4/10 严格答 0/10、预取短值 8/10 严格、新提示 7/10，新四题 holdout 3/4 严格且一个错误答案通过字面 gate。54 场真实 file completion，Vault DB 无改变。证据命中不等于语义正确，模型自述不能当事实或批准。确定性 direct 保留默认，模型仍为可选候选。
+
+**研究但未接入：** Hermes Agent、OpenClaw 精确源码/许可已记录，学习 MCP 生命周期、工具快照、Windows Job Object 等；不宣称完整宿主集成或拥有其安全边界。OCR、向量语义检索、通用长期记忆索引、主动规划、真实文件执行、真实设备/GPU、长期真数据耐久、OS 安全皆未验收。
+
+**宿主隔离实测限制：** unshare --user --map-root-user --net true 返回 0。已装 Bubblewrap 0.12.0，尝试 --unshare-all、最小只读 Python/代码挂载、临时目录、无继承环境跑真实工作流，在 NETLINK_ROUTE socket 阶段 Operation not permitted、exit 1，未进入实际工作流；随后以标准 unshare 用户/网络 namespace 配合 Bubblewrap 独立其它 namespace（无需它配置 loopback），完整 13 进程工作流与四个独立边界 canary 均实际通过；见 [可复现实验](experiments/workflow_linux_isolation_probe.py) 和 [证据](../evidence/workflow/linux-isolation-probe.json)。该探针无模型、无真实私人内容、不声明全 OS 或生产隔离通过，不禁用/越过现有宿主保护。Python audit、parser 子进程和能力路由不等于 OS ACL；Windows parser 没有等价的硬 CPU/内存限额。需要合规的实际隔离宿主继续资格验收。未读取宿主真实私密文件。
+
+## 4. 下一位 GPT 的实际执行顺序
+
+1. **恢复核验**：取得 PR #6 最新 head、最后验收评论及 Actions；确认产品基线和 main 无变动、不存在其他写入者；隔离 venv，按各研究文档 pinned requirements 安装并 pip check，先全回归再改代码。原 279 项已增至 336 项，明确 pass/skip/fail。不要启动真实实例。
+2. **OS 执行隔离**：优先复用成熟宿主机制，Windows Job Object/restricted token、Linux namespace/容器按环境真实可用决定；同一合成 oracle 实测可见路径、不可见 canary、网络、CPU/内存、子进程清理和撤回。真实 OS 验收不用 mock 冒充，不绕过保护；通过后才考虑真实个人文件。当前 Linux 标准 namespace + bwrap 合成探针已通过；下一步扩大实际负例、限制资源并复测 Windows/真实隔离环境。
+3. **记忆/知识**：先研究现有 cognitive_os/knowledge.py（原始 source、append-only claim revision，kind/status/evidence/owner_revision）、Vault/history、lesson_evidence.py 和开源 source-index/memory 实现。最小下一候选：owner-reviewed、source/occurrence 显式绑定、可撤回的只读知识投影，区分事实/推断/意见，继续复用索引，不重复建立权威数据库，不发全部聊天给外部向量 API，不让模型自述升格为事实。专项测旧版、撤回、冲突、错身份、重启和无副作用。
+4. **可替换模型**：同一合成 oracle、独立 holdout、相同资源预算，真实做合适小模型阶梯；保留 CPU fallback，不择最好一次宣称通过。记录精确上游 rev、许可、制品 hashes、实际 tokens、延迟和失误。实际 Windows/GPU 推理需要可用独立宿主，不能靠 Linux CPU 冒充。先自动化全部可做测试，确实必须本人操作才要求。
+5. **长期代办**：持久 graph 只读；任何 write/effect 必须走既有 owner/broker/ledger，另做授权绑定、幂等、unknown receipt、断电重放实验，未经效应原子性/撤权/ACL 证明不升级 graph 或模型为默认 authority，永远保留 direct 路径和可拆卸配置。
+6. **持续记录**：在独立分支每个真实增量提交；文档包含原/新 SHA、上游 source/version/LICENSE、复用/放弃取舍、安装复现、实际失败、验收数/skip 原因、CI 链接、权限及生产边界；PR 记录最新接续位置，更新本入口或后续接续文件。失败也保留证据，不能用研究数量或待办冒充完成。继续到真实阻塞，不让用户重复提供本文件载明背景或重复说继续。
+
+## 5. 最短复现
+
+分别独立 venv，不混装互斥 SDK。第一套：
+```sh
+python -m pip install -r requirements-file-agent-lab.txt
+python -m pip check
+python -m unittest discover -s tests -v
+python -m cognitive_os.butler qualify-file-agent
+```
+另一套：
+```sh
+python -m pip install -r requirements-workflow-lab.txt
+python -m pip check
+python -m unittest discover -s tests -v
+python docs/research/experiments/file_workflow_probe.py
+```
+
+真实 CPU 模型的官方制品 hashes / 复现参数见 [模型研究](oss-local-model-2026-12-20.md) 和 [文件研究](file-candidate-2026-12-20.md)；禁止提交权重、凭证、真人数据、私人文件或测试机绝对路径。全部为一次性合成测试，不证明商业化或真实实例验收。下一位 GPT 从第 4 节继续。
