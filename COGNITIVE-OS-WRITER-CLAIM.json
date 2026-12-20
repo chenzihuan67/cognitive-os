@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "ship-closeout-20261221-0530-jst",
-  "scope": "final public release acceptance only for exact existing candidate; no code, research, main merge, deployment or private access unless an existing first-voyage CI regression is proven",
+  "scope": "final public release acceptance only for exact existing candidate; no code, research, main merge, deployment or private access",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "99c1279880d8896319d7ee5cd6ebb67ba00a0fad",
   "pr": 6,
-  "rule": "Exclusive current-blob CAS claim. Read back claimId and PR head before writing final acceptance; candidate ref CAS required for any code change; no timeout-based takeover.",
-  "status": "Nine existing exact-HEAD workflows and all 22 jobs verified successful; writing final acceptance and handoff only.",
-  "acceptance": null,
-  "next": "Write final PR acceptance, release this claim with the acceptance permalink, then pause the release-closeout automation."
+  "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
+  "status": "FINAL ACCEPTED: exact candidate has 9/9 existing workflows and 22/22 jobs successful. Public GitHub release closeout is complete; no further automatic public work is authorized.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893995522",
+  "next": "Private GPT follows docs/SHIP-RELEASE.zh-CN.md for the user's actual Windows installation, hardware/model/provider configuration and private-data acceptance. Do not resume public automation without new explicit authorization."
 }
