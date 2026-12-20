@@ -105,3 +105,30 @@ class OCRScope(unittest.TestCase):
         result=subprocess.run([sys.executable,"-c","import sys; import cognitive_os.file_ocr; assert 'tesserocr' not in sys.modules and 'PIL' not in sys.modules"],
                               timeout=10,capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
+
+
+
+class AppContainerStagedOCR(unittest.TestCase):
+    def test_ordinary_runtime_never_has_appcontainer_exemption(self):
+        from cognitive_os.ocr_worker import _appcontainer_readonly
+        # On Windows this is a real TokenIsAppContainer query in the normal
+        # runner process; on Linux the platform gate must reject.
+        with self.assertRaises(ValueError):
+            _appcontainer_readonly(())
+
+    def test_wrong_staged_layout_and_nonboolean_rejected_before_io(self):
+        from cognitive_os import ocr_worker
+        wrong=Path(tempfile.gettempdir())/"unrelated-public-data"
+        with self.assertRaises(ValueError):
+            ocr_worker.checked_appcontainer_data(wrong)
+        with self.assertRaisesRegex(ValueError,"invalid staged data flag"):
+            ocr_worker.run("png",b"x","eng",wrong,staged_appcontainer="true")
+
+    def test_normal_data_path_keeps_complete_ancestor_check(self):
+        from cognitive_os import ocr_worker
+        root=Path(tempfile.gettempdir()).absolute()/"synthetic-traineddata"
+        with patch.object(ocr_worker,"_no_reparse") as chain, patch.object(
+                ocr_worker,"_checked_files",return_value=root) as files:
+            self.assertEqual(ocr_worker.checked_data(root),root)
+            chain.assert_called_once_with((root,*root.parents))
+            files.assert_called_once_with(root)

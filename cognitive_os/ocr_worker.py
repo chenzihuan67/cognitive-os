@@ -34,11 +34,19 @@ def require(ok,message):
         raise ValueError(message)
 
 
-def checked_data(root):
-    root=Path(root).absolute()
-    for p in (root,*root.parents):
+def _no_reparse(paths):
+    for p in paths:
         s=p.lstat()
         require(not p.is_symlink() and not getattr(s,"st_file_attributes",0)&0x400,"redirected data")
+
+
+def checked_data(root):
+    root=Path(root).absolute()
+    _no_reparse((root,*root.parents))
+    return _checked_files(root)
+
+
+def _checked_files(root):
     require(root.is_dir() and {p.name for p in root.iterdir()}=={l+".traineddata" for l in DATA},"dedicated public data directory")
     for lang,(size,expected) in DATA.items():
         path=root/(lang+".traineddata")
@@ -54,6 +62,81 @@ def checked_data(root):
                 after.st_ctime_ns==before.st_ctime_ns and after.st_nlink==1 and after.st_size==size and
                 digest==expected,"traineddata integrity")
     return root
+
+
+
+class StagedAccessError(ValueError):
+    def __init__(self,object_index,right,code):
+        super().__init__("staged object read-only access unverified")
+        self.object_index,self.right,self.code=object_index,right,code
+
+
+def _appcontainer_readonly(paths):
+    """Real Windows token and access checks; no request to write any object."""
+    require(sys.platform=="win32","staged data requires Windows AppContainer")
+    import ctypes as c
+    from ctypes import wintypes as w
+    kernel=c.WinDLL("kernel32",use_last_error=True)
+    advapi=c.WinDLL("advapi32",use_last_error=True)
+    kernel.GetCurrentProcess.restype=w.HANDLE
+    kernel.CloseHandle.argtypes=[w.HANDLE]
+    kernel.CloseHandle.restype=w.BOOL
+    advapi.OpenProcessToken.argtypes=[w.HANDLE,w.DWORD,c.POINTER(w.HANDLE)]
+    advapi.OpenProcessToken.restype=w.BOOL
+    advapi.GetTokenInformation.argtypes=[w.HANDLE,c.c_int,c.c_void_p,w.DWORD,c.POINTER(w.DWORD)]
+    advapi.GetTokenInformation.restype=w.BOOL
+    token=w.HANDLE()
+    require(advapi.OpenProcessToken(kernel.GetCurrentProcess(),8,c.byref(token)),"cannot verify AppContainer token")
+    try:
+        def first_dword(which):
+            size=w.DWORD()
+            advapi.GetTokenInformation(token,which,None,0,c.byref(size))
+            require(4<=size.value<=65536,"invalid AppContainer token metadata")
+            buffer=c.create_string_buffer(size.value)
+            require(advapi.GetTokenInformation(token,which,buffer,size,c.byref(size)),"AppContainer token query failed")
+            return c.cast(buffer,c.POINTER(w.DWORD))[0]
+        require(first_dword(29)==1 and first_dword(30)==0,"staged data requires no-capability AppContainer")
+    finally:
+        kernel.CloseHandle(token)
+    kernel.CreateFileW.argtypes=[w.LPCWSTR,w.DWORD,w.DWORD,c.c_void_p,w.DWORD,w.DWORD,w.HANDLE]
+    kernel.CreateFileW.restype=w.HANDLE
+    invalid=c.c_void_p(-1).value
+    for index,path in enumerate(paths):
+        directory=path.is_dir()
+        # Check individual writes, deletion, DACL/ownership changes, not
+        # merely GENERIC_WRITE (one denied bit could mask other permissions).
+        rights=(2,4,0x100,0x10000,0x40000,0x80000)
+        if directory: rights+=(0x40,)
+        for right in rights:
+            handle=kernel.CreateFileW(str(path),right,7,None,3,
+                     0x00200000|(0x02000000 if directory else 0),None)
+            if handle not in (None,invalid):
+                kernel.CloseHandle(handle)
+                raise StagedAccessError(index,right,0)
+            error=c.get_last_error()
+            if error!=5:
+                raise StagedAccessError(index,right,error)
+
+
+def checked_appcontainer_data(root):
+    """Exact staged layout, no capability, actual read-only objects.
+
+    The *parent* verifies every ancestor before copying a public data
+    directory to its new staging root. A restricted child cannot inspect
+    deliberately inaccessible ancestors. It must instead verify its actual
+    token, fixed layout, no reparse points in the accessible staging subtree,
+    object write/control denial, and the same exact public traineddata hashes.
+    No arbitrary ancestor exemption or generic private file support.
+    """
+    require(sys.platform=="win32","staged data requires Windows AppContainer")
+    stage=Path(__file__).absolute().parent
+    root=Path(root).absolute()
+    require(root==stage/"traineddata","staged traineddata must be exact worker sibling")
+    paths=(stage,root,Path(__file__).absolute(),stage/"worker_limits.py",
+           *(root/(lang+".traineddata") for lang in DATA))
+    _no_reparse(paths)
+    _appcontainer_readonly(paths)
+    return _checked_files(root)
 
 
 def render_pdf(body,page_number):
@@ -77,10 +160,11 @@ def render_pdf(body,page_number):
                   "coordinate_space":"rendered_page_pixels"}
 
 
-def run(kind,body,lang,data,page=None):
+def run(kind,body,lang,data,page=None,*,staged_appcontainer=False):
     require(kind in OCR_FORMATS and type(body) is bytes and 0<len(body)<=MAX_IMAGE_BYTES and lang in DATA,
             "image format or budget")
-    root=checked_data(data)
+    require(type(staged_appcontainer) is bool,"invalid staged data flag")
+    root=checked_appcontainer_data(data) if staged_appcontainer else checked_data(data)
     require(version("tesserocr")=="2.13.0" and version("pillow")=="13.0.0","unqualified OCR packages")
     # Set before loading native OCR or image libraries.
     os.environ["OMP_THREAD_LIMIT"]="2"
@@ -141,7 +225,8 @@ def main():
         # No original names or paths other than explicit public traineddata.
         payload=json.loads(sys.stdin.buffer.read(2*MAX_IMAGE_BYTES))
         result=run(payload["kind"],base64.b64decode(payload["body"],validate=True),
-                   payload["language"],payload["data"],payload.get("page"))
+                   payload["language"],payload["data"],payload.get("page"),
+                   staged_appcontainer=payload.get("staged_appcontainer",False))
         encoded=json.dumps(result,ensure_ascii=False).encode()
         require(len(encoded)<=MAX_RESPONSE,"response budget")
         sys.stdout.buffer.write(encoded)

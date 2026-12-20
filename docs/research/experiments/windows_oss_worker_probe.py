@@ -107,15 +107,10 @@ try:
     stage="decode_payload"
     payload=json.loads(sys.stdin.buffer.read(8<<20))
     body=base64.b64decode(payload["body"],validate=True)
-    stage="source_data_ancestor"
+    stage="staged_data_integrity"
     root=Path(payload["data"]).absolute()
-    for i,path in enumerate((root,*root.parents)):
-        ancestor_depth=i
-        stat=path.lstat()
-        if getattr(stat,"st_file_attributes",0)&0x400: raise ValueError("redirected")
-    stage="data_integrity"
     worker=run_path(str(directory/"ocr_worker.py"))
-    worker["checked_data"](root)
+    worker["checked_appcontainer_data"](root)
     stage="pillow_import"
     import PIL.Image
     if payload["kind"]=="pdf":
@@ -124,12 +119,14 @@ try:
     stage="tesserocr_import"
     import tesserocr
     stage="native_extraction"
-    result=worker["run"](payload["kind"],body,payload["language"],root,payload.get("page"))
+    result=worker["run"](payload["kind"],body,payload["language"],root,payload.get("page"),staged_appcontainer=True)
     print(json.dumps({"diagnostic_native_result":result}),flush=True)
 except Exception as exc:
     print(json.dumps({"failure_stage":stage,"ancestor_depth":ancestor_depth,
                       "error_type":type(exc).__name__,
-                      "windows_error":getattr(exc,"winerror",None) or getattr(exc,"errno",None)}),flush=True)
+                      "windows_error":getattr(exc,"winerror",None) or getattr(exc,"errno",None),
+                      "object_index":getattr(exc,"object_index",None),"right":getattr(exc,"right",None),
+                      "access_code":getattr(exc,"code",None)}),flush=True)
     sys.exit(1)
 """
 
@@ -282,7 +279,7 @@ def main():
         fixture=json.loads((repo/"docs"/"evidence"/"ocr"/"eng-synthetic-fixture.json").read_text(encoding="utf-8"))
         png=base64.b64decode(fixture["data_base64"],validate=True)
         payload=json.dumps({"kind":"png","body":fixture["data_base64"],"language":"eng",
-                            "data":str(copied_data),"page":None}).encode("ascii")
+                            "data":str(copied_data),"page":None,"staged_appcontainer":True}).encode("ascii")
         # Probe the same staged source/loader, with safe stage diagnostics.
         diagnostic=call("ocr-diagnostic.py",payload=payload,limit=1<<20)
         file_ocr.validate_response(diagnostic["diagnostic_native_result"],"png",None)
@@ -299,7 +296,7 @@ def main():
             image.convert("RGB").save(output,"PDF",resolution=144)
         pdf=output.getvalue()
         payload=json.dumps({"kind":"pdf","body":base64.b64encode(pdf).decode(),
-                            "language":"eng","data":str(copied_data),"page":1}).encode("ascii")
+                            "language":"eng","data":str(copied_data),"page":1,"staged_appcontainer":True}).encode("ascii")
         diagnostic=call("ocr-diagnostic.py",payload=payload,limit=1<<20)
         file_ocr.validate_response(diagnostic["diagnostic_native_result"],"pdf",1)
         actual=call("ocr_worker.py","--worker",payload=payload,limit=1<<20)
