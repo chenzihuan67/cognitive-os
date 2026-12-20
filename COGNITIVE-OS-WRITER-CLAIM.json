@@ -4,10 +4,10 @@
   "claimId": "public-dev-20261221-effect-bridge",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "a604908317f0929aeb802281f2b1d0595ed93128",
+  "candidateHead": "f4cfc05e26832851620612dbc22e483973e24dd6",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Interactive writer retains exclusive claim. 986e8e3 exact 8/8 workflows,20/20 jobs passed. a604908 exact local 478 tests and actual 4096 float/1024 compact source proofs; remote CI pending. Continue durable vector job progress/resume.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892602344",
-  "next": "Durable explicit vector indexing job progress/resume, hard-exit and idempotency; then broader complex layout, independent OCR, long duration runtime and actual embedding scale."
+  "status": "Interactive writer retains exclusive claim. a604908 exact 8 workflows/20 jobs success. f4cfc05 exact local 481 tests and actual 1024-vector hard-exit recovery, remote CI pending. Merged PDF geometry and independent text agreement under actual testing.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892737752",
+  "next": "Actual multilingual merged PDF geometry and independent PDFium bounded text regions, then inherited CI and remaining broader independent OCR/corpus/long-horizon runtime."
 }
