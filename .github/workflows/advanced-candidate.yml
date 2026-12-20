@@ -27,5 +27,9 @@ jobs:
       - run: python -m pip check
       - name: Actual native geometry and table differential
         run: python -m unittest discover -s tests -p "test_file_layout.py" -v
+      - name: Persistent knowledge index provenance tests
+        run: python -m unittest discover -s tests -p "test_knowledge_index.py" -v
+      - name: Actual 100k-unit persistent index qualification
+        run: python -m docs.research.experiments.knowledge_scale_probe
       - name: Complete regression
         run: python -m unittest discover -s tests -v

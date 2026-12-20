@@ -9,3 +9,8 @@
 - 小模型：语法约束不等于事实；从 owner 定义的 query/结构化 source 生成确定性答案候选，拒绝冲突、证据伪造和错误引用；真实公开小模型与原 gate 比较。
 - 持久知识候选：复用 SQLite FTS5 trigram（不重复建立内存索引），限定 owner-selected 来源，逐源事务、更新、撤回与 provenance 检验、规模实测。
 - 长程代理：复用现有 LangGraph/SQLite，不开放 arbitrary shell/file/network 或自动批准；明确目标/预算、可中断恢复、证据级停止/冲突规则、失败回滚。
+
+## C1. 持久 FTS5 合成知识候选，已实际集成与压力测试
+实际 checkout [SQLite bc35c61923c2a6fdd3dc9805f8d7a39af5b9d382](https://github.com/sqlite/sqlite/tree/bc35c61923c2a6fdd3dc9805f8d7a39af5b9d382)（public domain），阅读 ext/fts5/fts5_tokenize.c 的 trigram/case_sensitive 处理和 ext/fts5/fts5_main.c 的 integrity-check 命令。运行复用 Python sqlite3 3.55.0 FTS5，不声称该 checkout 就是所装 SQLite 二进制的精确 build。继承 file_retrieval.matches 的 case-sensitive literal/quoted bound MATCH；当前实现每次在 :memory: 重建索引且最多 8 文件，不适合长程复用。新独立 owner-only SQLite DB：单明确 Vault occurrence 事务添加、同源幂等、单一 derived FTS 文本+元数据、不复制原文件、4,096 sources/1M units/512 MiB DB cap/128 MiB disk reserve、SQL progress budget、最多 64 候选/5 实际回执，短 CJK 字符用有界 instr fallback。没有任意 FTS DSL 或原始查询执行。每个命中先检查 Vault 已验证历史和撤回状态、绑定 manifest/source SHA、实际重新受限解析并比对原 unit/ordinal/location/digest/text。不会把 index 当真值，也不宣称全库无结果（complete=false；候选窗口可能漏结果）。源变更或篡改拒绝回执，撤回先立即阻断读，owner 可显式 prune derived，不删除 Vault，不声称物理抹除。现有 reviewed memory 机制不替换，索引内容只是 owner 选定来源的候选，不代表 owner-reviewed facts。
+本地 4 项测试全通过，含重复添加不重新解析、短/长/多语/大小写/引号差分、外域/未选取/withdrawn、伪造索引 text、单源事务注入异常回滚和容量拒绝。
+实跑 250 个文件×400 units = 100,000 单元，SQLite 文件 43,155,456 bytes，构建 20.052 s；12 查询核对直接扫描完全一致，FTS SQL median 1.358ms vs 同库全 text instr scan 23.013ms，重新验证来源后的完整 search median 66.915ms。不是私人硬件或通用性能保证。撤回整批 10 sources，prune 前已经无命中，prune 后 96,000 units。实际脚本 `python -m docs.research.experiments.knowledge_scale_probe`；CI 使用相同默认 100k。更大/长期增量、海量向量索引、排序和关键字短语综合仍待扩展；本候选优先固定资源、精确来源。
