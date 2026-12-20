@@ -211,8 +211,9 @@ def main():
         def call(script,*argv,payload=b"",limit=2_000_000):
             profile="CognitiveOS.OSS."+uuid.uuid4().hex
             grants=root/(profile+".txt")
-            # Only fresh generated paths; exact explicit deny for the canary.
-            grants.write_text(f"deny\t{denied}\nread\t{root}\n",encoding="utf-8")
+            # Narrow disjoint grants. Actual root-grant+descendant-deny
+            # negative on Windows rejected that broader policy.
+            grants.write_text(f"deny\t{denied}\nread\t{runtime}\nread\t{work}\n",encoding="utf-8")
             caged=root/(profile+".report")
             try:
                 result=run_worker([str(launcher),profile,str(grants),"--probe-report",str(caged),"--",str(runtime/"python.exe"),
@@ -244,7 +245,7 @@ def main():
         def diagnose(script,argv,payload):
             profile="CognitiveOS.Diag."+uuid.uuid4().hex
             grant=root/(profile+".txt")
-            grant.write_text(f"deny\t{denied}\nread\t{root}\n",encoding="utf-8")
+            grant.write_text(f"deny\t{denied}\nread\t{runtime}\nread\t{work}\n",encoding="utf-8")
             # A separate trusted helper duplicates stdout as stderr solely
             # for this synthetic diagnostic; outer transport caps merged output.
             code="import subprocess,sys; p=subprocess.run(sys.argv[1:],stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stdout,timeout=45,close_fds=True); raise SystemExit(p.returncode)"
