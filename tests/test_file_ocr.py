@@ -65,12 +65,12 @@ class OCRScope(unittest.TestCase):
         response={"width":100,"height":50,"engine":"synthetic",
                   "lines":[{"text":"fake","bbox":[0,0,101,20],"engine_confidence":99}]}
         with patch.object(file_ocr,"checked_data",return_value=self.root), patch.object(
-                file_ocr.subprocess,"run",return_value=SimpleNamespace(
+                file_ocr,"run_worker",return_value=SimpleNamespace(
                     returncode=0,stdout=json.dumps(response).encode())):
             with self.assertRaisesRegex(ValueError,"invalid OCR line"):
                 file_ocr.worker_extract("png",self.body,"eng",self.root)
         with patch.object(file_ocr,"checked_data",return_value=self.root), patch.object(
-                file_ocr.subprocess,"run",side_effect=subprocess.TimeoutExpired("synthetic",0)):
+                file_ocr,"run_worker",side_effect=file_ocr.WorkerTimeout("worker timed out")):
             with self.assertRaisesRegex(ValueError,"timed out"):
                 file_ocr.worker_extract("png",self.body,"eng",self.root)
 
@@ -96,7 +96,7 @@ class OCRScope(unittest.TestCase):
         response={"width":100,"height":50,"engine":"synthetic","lines":[],"page":1,
                   "page_count":3,"coordinate_space":"rendered_page_pixels","render_dpi":144}
         with patch.object(file_ocr,"checked_data",return_value=self.root), patch.object(
-                file_ocr.subprocess,"run",return_value=SimpleNamespace(
+                file_ocr,"run_worker",return_value=SimpleNamespace(
                     returncode=0,stdout=json.dumps(response).encode())):
             with self.assertRaisesRegex(ValueError,"invalid PDF page receipt"):
                 file_ocr.worker_extract("pdf",self.body,"eng",self.root,page=2)

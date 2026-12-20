@@ -24,6 +24,12 @@ jobs:
           python-version: '3.13'
       - name: Normal runtime without optional parsers
         run: python -m unittest discover -s tests -p "test_file_retrieval.py" -v
+      - name: Real bounded worker transport
+        run: python -m unittest discover -s tests -p "test_worker_transport.py" -v
+      - name: Native Linux syscall policy differential
+        run: python -m unittest discover -s tests -p "test_linux_worker_policy.py" -v
+      - name: Actual parent memory differential
+        run: python -m docs.research.experiments.worker_transport_probe
       - name: Base runtime streaming and fixed-storage tests
         run: python -m unittest discover -s tests -p "test_file_stream.py" -v
       - name: Fixed-storage and large-text synthetic acceptance

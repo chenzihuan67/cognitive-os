@@ -3,6 +3,11 @@ on:
   pull_request:
     branches: [work/cognitive-butler]
     paths:
+      - "cognitive_os/worker_transport.py"
+      - "cognitive_os/linux_worker_policy.py"
+      - "cognitive_os/worker_limits.py"
+      - "tests/test_worker_transport.py"
+      - "tests/test_linux_worker_policy.py"
       - "cognitive_os/file_semantic.py"
       - "cognitive_os/file_memory.py"
       - "requirements-semantic-lab.txt"

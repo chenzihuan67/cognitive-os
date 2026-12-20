@@ -1,4 +1,4 @@
-"""Native per-document worker process limits; not a filesystem/network sandbox.
+"""Native per-document worker process limits; not a filesystem sandbox.
 
 Only invoke inside the disposable parser worker, before consuming document bytes.
 The Windows Job handle intentionally stays open until process exit.
@@ -105,5 +105,10 @@ def apply_worker_limits():
         import resource
         resource.setrlimit(resource.RLIMIT_AS,(MEMORY_BYTES,MEMORY_BYTES))
         resource.setrlimit(resource.RLIMIT_CPU,(CPU_SECONDS,CPU_SECONDS))
+        # The worker is a standalone -I script. Load only the precise sibling
+        # policy before any document bytes or native parsers are consumed.
+        from pathlib import Path
+        from runpy import run_path
+        return run_path(str(Path(__file__).resolve().with_name("linux_worker_policy.py")))["apply_linux_policy"]()
     elif sys.platform=="win32":
-        apply_windows_job()
+        return apply_windows_job()

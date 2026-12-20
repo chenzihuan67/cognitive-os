@@ -94,3 +94,7 @@ python docs/research/experiments/file_workflow_probe.py
 ### 扫描 PDF 指定页与本地实装接手（2026-12-21 JST）
 
 `99b07e1f0c7c4fa5d14502ec8c9098c068c72eee` 的真实 native OCR Windows/Linux 作业均成功，原始两平台 OCR 合成结果补入 git。继续真实复用 PDFium/pypdfium2 5.15.2（精确 tag a618c90），同一受限 worker 渲染显式 PDF 页，不启动外部转换程序，不自动整份处理。4 MiB 文件 / 32 页目录上限 / 800 万像素 / 默认 scale 2；空密码加密也拒绝，bbox 是栅格像素，不是 PDF 点或核实原文。真实三页无文本层 PDF 3/3 规范化测试通过、CJK 空格保留，7 个无效/超限/受保护 PDF 请求拒绝、撤回后拒绝、实际 CLI。详见 OCR 报告，最新 exact SHA/CI 看 PR #6。[私人本地 GPT 实装验收步骤](LOCAL-ACCEPTANCE-GPT-2026-12-21.zh-CN.md) 已建立：本云端无 NVIDIA，Landlock ABI 版本探针 ENOSYS，Windows Job Object 不等于完整 ACL/网络隔离；不得假验收。技术进度公开、真实私人数据/模型/配置不公开。主分支/产品不自动合并，实际私有设备和模型验收由私人本地 GPT 执行。
+
+## 追加接续：文档进程传输与 Linux syscall（2026-12-21 JST）
+
+在 2e96188 的 395 项/14 CI jobs 基线完成真实 CPython transport 与 libseccomp 原始源码研究及实际集成，见 [进程边界](worker-process-boundary-2026-12-21.md)。解析/OCR 共用有界输入/输出/诊断、deadline、退出清理。32 MiB 合成 stdout 的实际父 Python 堆峰值由 67,236,480 B 降至 2,211,993 B，拒绝而非截断后误接受。Linux native libseccomp 在读取文档前 fail-closed 加载 actual filter，11 个 native 差分 check 通过；新/已有线程均受限，三语/扫描 PDF 真实引擎仍通过。Windows Job 保持原资格，Windows 网络/ACL 不因 Linux 通过而升级。Linux 合成外部文件仍可读，不得声称 hostile-document 或全 OS sandbox。基础集合 407 项；具体通过/跳过、精确 SHA/CI 以 PR #6 最新验收为准。

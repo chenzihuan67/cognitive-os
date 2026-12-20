@@ -12,7 +12,6 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
-import subprocess
 import sys
 import tempfile
 import zipfile
@@ -171,6 +170,7 @@ def extract(kind, body):
 
 def worker_extract(kind, body, *, timeout=15):
     """No original filenames, root paths, private environment, or subprocess retries."""
+    from .worker_transport import run_worker, WorkerTimeout, WorkerTransportError
     check(kind in FORMATS and type(body) is bytes and 0 < len(body)<=MAX_BYTES, "file size or type")
     with tempfile.TemporaryDirectory(prefix="file-parser-") as directory:
         env = {"HOME":directory,"TMPDIR":directory,"TMP":directory,"TEMP":directory}
@@ -183,10 +183,12 @@ def worker_extract(kind, body, *, timeout=15):
             env["PATH"]="/usr/bin:/bin"
         payload = json.dumps({"kind":kind,"body":base64.b64encode(body).decode("ascii")}).encode("ascii")
         try:
-            result = subprocess.run([sys.executable,"-I",str(Path(__file__).resolve()),"--worker"],
-                                    input=payload,capture_output=True,cwd=directory,env=env,timeout=timeout)
-        except subprocess.TimeoutExpired:
+            result = run_worker([sys.executable,"-I",str(Path(__file__).resolve()),"--worker"],
+                                input=payload,cwd=directory,env=env,timeout=timeout,stdout_limit=MAX_RESPONSE)
+        except WorkerTimeout:
             raise ValueError("parser timed out") from None
+        except WorkerTransportError:
+            raise ValueError("parser transport rejected document") from None
         check(result.returncode==0 and len(result.stdout)<=MAX_RESPONSE, "parser rejected document or exceeded budget")
         units=json.loads(result.stdout)
         check(type(units) is list and len(units)<=MAX_UNITS and

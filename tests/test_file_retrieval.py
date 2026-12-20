@@ -162,8 +162,8 @@ class ParserCore(unittest.TestCase):
         for kind,data in (("txt",b"\xff"),("txt",b"a"* (MAX_BYTES+1)),("csv",b'"unterminated'),("txt",b"x"*16385)):
             with self.assertRaises(ValueError):
                 worker_extract(kind,data)
-        import subprocess
-        with patch("cognitive_os.file_parsers.subprocess.run",side_effect=subprocess.TimeoutExpired("parser",1)):
+        from cognitive_os.worker_transport import WorkerTimeout
+        with patch("cognitive_os.worker_transport.run_worker",side_effect=WorkerTimeout("worker timed out")):
             with self.assertRaisesRegex(ValueError,"timed out"):
                 worker_extract("txt",b"abc")
 

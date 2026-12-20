@@ -3,7 +3,6 @@ import base64
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 
@@ -11,6 +10,7 @@ from .file_retrieval import checked_bytes,require,resolve,snapshot
 from .ocr_worker import (DATA,OCR_FORMATS,MAX_PDF_PAGES,PDF_DPI,MAX_IMAGE_BYTES,MAX_PIXELS,MAX_LINES,MAX_LINE,
                          MAX_TOTAL,MAX_RESPONSE,REVISION,checked_data)
 from .vault_candidate import key
+from .worker_transport import run_worker, WorkerTimeout, WorkerTransportError
 
 
 def worker_extract(kind,body,language,data,*,timeout=20,page=None):
@@ -33,10 +33,12 @@ def worker_extract(kind,body,language,data,*,timeout=20,page=None):
             env["LANG"]="C.UTF-8"
             env["PATH"]="/usr/bin:/bin"
         try:
-            process=subprocess.run([sys.executable,"-I",str(Path(__file__).with_name("ocr_worker.py").resolve()),"--worker"],
-                                   input=payload,cwd=directory,env=env,capture_output=True,timeout=timeout)
-        except subprocess.TimeoutExpired:
+            process=run_worker([sys.executable,"-I",str(Path(__file__).with_name("ocr_worker.py").resolve()),"--worker"],
+                               input=payload,cwd=directory,env=env,timeout=timeout,stdout_limit=MAX_RESPONSE)
+        except WorkerTimeout:
             raise ValueError("OCR timed out") from None
+        except WorkerTransportError:
+            raise ValueError("OCR transport rejected image") from None
     require(process.returncode==0 and len(process.stdout)<=MAX_RESPONSE,"OCR worker rejected image")
     result=json.loads(process.stdout)
     keys={"width","height","lines","engine"}
