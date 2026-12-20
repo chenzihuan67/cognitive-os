@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "scheduled-public-dev-20261221-0432",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "a99bfed966ae3be02955b00a1d3de3972c66eba0",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Scheduled public continuation acquired at exact candidate head. Verifying a99bfed CI and developing terminal task/effect archive rotation with synthetic/public data only.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893063459",
-  "next": "Verify exact head CI, implement and hard-exit qualify terminal history archive/rotation without resetting effect idempotency or reconciliation budgets; record all evidence in PR #6."
+  "status": "Paused by explicit user request. Candidate branch unchanged; lifecycle archive prototype remained local/uncommitted and is not accepted. Latest known exact head 6/8 workflows success, semantic pending, durable Windows memory-threshold test failed; see pause comment.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893280042",
+  "next": "Do not auto-resume while paused. On explicit user resume, verify automation/claim/PR HEAD, acquire claim by CAS, reimplement or recover terminal archive prototype, run full Linux/bare and Windows CI, fix measured stream-memory assertion without weakening bounded behavior."
 }
