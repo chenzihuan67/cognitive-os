@@ -6,11 +6,13 @@ The Windows Job handle intentionally stays open until process exit.
 import sys
 
 MEMORY_BYTES = 512 * 1024 * 1024
+# Separate opt-in ONNX recognizer profile, never general parser default.
+RECOGNIZER_MEMORY_BYTES = 768 * 1024 * 1024
 CPU_SECONDS = 10
 _JOB_HANDLE = None
 
 
-def apply_windows_job(*, memory_bytes=MEMORY_BYTES, cpu_seconds=CPU_SECONDS):
+def apply_windows_job(*, memory_bytes=MEMORY_BYTES, cpu_seconds=CPU_SECONDS, profile="standard"):
     """Create an unnamed job, limit this process, and verify actual assignment.
 
     A parser may not start other processes. Refuse to process the payload if
@@ -21,7 +23,10 @@ def apply_windows_job(*, memory_bytes=MEMORY_BYTES, cpu_seconds=CPU_SECONDS):
         raise RuntimeError("Windows job requires Windows")
     if _JOB_HANDLE is not None:
         raise RuntimeError("job already assigned")
-    if (type(memory_bytes) is not int or not 128*1024*1024 <= memory_bytes <= MEMORY_BYTES
+    if profile not in ("standard","independent-ocr"):
+        raise ValueError("invalid worker profile")
+    maximum=RECOGNIZER_MEMORY_BYTES if profile=="independent-ocr" else MEMORY_BYTES
+    if (type(memory_bytes) is not int or not 128*1024*1024 <= memory_bytes <= maximum
             or type(cpu_seconds) is not int or not 1 <= cpu_seconds <= CPU_SECONDS):
         raise ValueError("invalid worker resource bounds")
 
@@ -100,10 +105,15 @@ def apply_windows_job(*, memory_bytes=MEMORY_BYTES, cpu_seconds=CPU_SECONDS):
             k.CloseHandle(job)
 
 
-def apply_worker_limits():
+def apply_worker_limits(*,profile="standard"):
+    if profile not in ("standard","independent-ocr"):
+        raise ValueError("invalid worker profile")
+    memory=RECOGNIZER_MEMORY_BYTES if profile=="independent-ocr" else MEMORY_BYTES
     if sys.platform.startswith("linux"):
         import resource
-        resource.setrlimit(resource.RLIMIT_AS,(MEMORY_BYTES,MEMORY_BYTES))
+        resource.setrlimit(resource.RLIMIT_AS,(memory,memory))
+        if resource.getrlimit(resource.RLIMIT_AS)!=(memory,memory):
+            raise RuntimeError("worker memory limit unverified")
         resource.setrlimit(resource.RLIMIT_CPU,(CPU_SECONDS,CPU_SECONDS))
         # The worker is a standalone -I script. Load only the precise sibling
         # policy before any document bytes or native parsers are consumed.
@@ -111,4 +121,4 @@ def apply_worker_limits():
         from runpy import run_path
         return run_path(str(Path(__file__).resolve().with_name("linux_worker_policy.py")))["apply_linux_policy"]()
     elif sys.platform=="win32":
-        return apply_windows_job()
+        return apply_windows_job(memory_bytes=memory,profile=profile)
