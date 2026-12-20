@@ -40,7 +40,11 @@ def worker_extract(kind,body,language,data,*,timeout=20,page=None):
         except WorkerTransportError:
             raise ValueError("OCR transport rejected image") from None
     require(process.returncode==0 and len(process.stdout)<=MAX_RESPONSE,"OCR worker rejected image")
-    result=json.loads(process.stdout)
+    return validate_response(json.loads(process.stdout),kind,page)
+
+
+def validate_response(result,kind,page):
+    """Validate worker response and persisted candidate using the same rules."""
     keys={"width","height","lines","engine"}
     if kind=="pdf":
         keys|={"page","page_count","render_dpi","coordinate_space"}

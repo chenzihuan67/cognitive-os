@@ -8,6 +8,8 @@ on:
       - "cognitive_os/worker_limits.py"
       - "tests/test_worker_transport.py"
       - "tests/test_linux_worker_policy.py"
+      - "cognitive_os/ocr_batch.py"
+      - "tests/test_ocr_batch.py"
       - "cognitive_os/file_ocr.py"
       - "cognitive_os/ocr_worker.py"
       - "cognitive_os/file_cli.py"
@@ -46,10 +48,14 @@ jobs:
         run: python -m docs.research.experiments.fetch_public_ocr "${{ runner.temp }}/cognitive-ocr-data"
       - name: Actual English Japanese Chinese CPU OCR and invalid/withdrawn image gates
         run: python -m docs.research.experiments.ocr_probe "${{ runner.temp }}/cognitive-ocr-data" --output ocr-synthetic.json
+      - name: Native multi-page OCR job crash / resume and 32-page stress
+        run: python -m docs.research.experiments.ocr_batch_probe "${{ runner.temp }}/cognitive-ocr-data" --output ocr-batch-synthetic.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: synthetic-ocr-${{ matrix.os }}
-          path: ocr-synthetic.json
+          path: |
+            ocr-synthetic.json
+            ocr-batch-synthetic.json
           if-no-files-found: ignore
           retention-days: 7

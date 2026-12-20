@@ -98,3 +98,7 @@ python docs/research/experiments/file_workflow_probe.py
 ## 追加接续：文档进程传输与 Linux syscall（2026-12-21 JST）
 
 在 2e96188 的 395 项/14 CI jobs 基线完成真实 CPython transport 与 libseccomp 原始源码研究及实际集成，见 [进程边界](worker-process-boundary-2026-12-21.md)。解析/OCR 共用有界输入/输出/诊断、deadline、退出清理。32 MiB 合成 stdout 的实际父 Python 堆峰值由 67,236,480 B 降至 2,211,993 B，拒绝而非截断后误接受。Linux native libseccomp 在读取文档前 fail-closed 加载 actual filter，11 个 native 差分 check 通过；新/已有线程均受限，三语/扫描 PDF 真实引擎仍通过。Windows Job 保持原资格，Windows 网络/ACL 不因 Linux 通过而升级。Linux 合成外部文件仍可读，不得声称 hostile-document 或全 OS sandbox。基础集合 407 项；具体通过/跳过、精确 SHA/CI 以 PR #6 最新验收为准。
+
+## 追加接续：可恢复多页 OCR（2026-12-21 JST）
+
+[PDF 持久任务候选](durable-pdf-ocr-2026-12-21.md)：复用 Vault 精确来源、已有 native worker、SQLite 事务与单页 validator，owner 明确选择最多 32 页；按页单写者 lease/commit、progress、重复 plan reuse、after-withdrawal 显式 discard。实际 scanned 三页在 native OCR 后 commit 前 exit 77 / commit 后 exit 78，恢复 cursor 0/1，仅续跑 2/3，三页 direct differential 完全一致；32 页真实上限压力全部提交，32 distinct receipts/32 progress，合成 Linux 7.283 s、DB 65,536 B，Vault hash 不变。候选不等于真值；持久 derivative 在私人 lab，不上传原文/清单/路径；撤回后读/运行拒绝，清理需显式 discard。完整 CI 精确 SHA 与日志在 PR #6 最新评论。不得自动启动真实项目或合并 main。

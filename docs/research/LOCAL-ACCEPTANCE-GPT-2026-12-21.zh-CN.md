@@ -27,3 +27,7 @@
 ### 补充：进程传输及 Linux 原生 syscall 候选
 
 最新 [进程边界研究](worker-process-boundary-2026-12-21.md) 解释 Linux libseccomp.so.2 前置条件与实际差分、Windows Job 与新共用父进程有界传输。运行两个专用测试及 parent memory probe 后再进行真实硬件合成资格。Linux filter 不是文件 ACL；用户设备若 Windows，必须真实验证 Windows 路径及网络权限，不得用 Linux 结果代替。不接受未知权限、无证据的自动扩权。
+
+### 补充：逐页可恢复 PDF OCR
+
+[Durable PDF job](durable-pdf-ocr-2026-12-21.md) 详细记录 CLI/限制/实际 crash-recovery/32 页压力验收。按文档先跑公开合成 fixture。真实资料仅在私人 lab 中 owner 选择页后运行；checkpoint 保存 derived candidate，不含原始 PDF 或工具路径。撤回后拒绝再读/advance；需清理衍生数据时显式 discard（不碰 Vault），未声称物理抹除或自动清理。
