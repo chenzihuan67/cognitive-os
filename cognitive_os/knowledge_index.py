@@ -7,6 +7,7 @@ unverified counts, arbitrary paths, implicit ingestion or auto-grants to models.
 from contextlib import closing, contextmanager
 from dataclasses import asdict
 import hashlib
+import json
 from pathlib import Path
 import shutil
 import sqlite3
@@ -116,9 +117,9 @@ def add(root,batch,occurrence):
         return {"added":True,"units":len(extracted),"authority":"none"}
 
 
-def sql_candidates(db,query):
+def sql_candidates(db,query,removed):
     suffix=""" JOIN units u ON u.id=parts.rowid JOIN sources s ON s.id=u.source
-                WHERE {} ORDER BY parts.rowid LIMIT ?"""
+                WHERE {} AND s.batch NOT IN (SELECT value FROM json_each(?)) ORDER BY parts.rowid LIMIT ?"""
     condition="parts MATCH ?" if len(query)>=3 else "instr(parts.text,?)>0"
     term='"'+query.replace('"','""')+'"' if len(query)>=3 else query
     sql="SELECT s.batch,s.occurrence,s.selection,u.ordinal,u.location,u.digest,parts.text FROM parts"+suffix.format(condition)
@@ -128,7 +129,7 @@ def sql_candidates(db,query):
         return int(ticks[0]>MAX_SQL_OPS)
     db.set_progress_handler(budget,1000)
     try:
-        return db.execute(sql,(term,MAX_CANDIDATES)).fetchall()
+        return db.execute(sql,(term,json.dumps(removed),MAX_CANDIDATES)).fetchall()
     finally:
         db.set_progress_handler(None,0)
 
@@ -137,11 +138,26 @@ def withdrawn(vault,batch):
     return vault.c.execute("SELECT 1 FROM withdrawn WHERE id=?",(batch,)).fetchone() is not None
 
 
-def search(root,query):
+def catalog_binding(db):
+    """Bind owner-admitted source set, not derived index correctness."""
+    return digest(db.execute("SELECT batch,occurrence,selection,units FROM sources ORDER BY batch,occurrence").fetchall())
+
+
+def signature(root):
+    with opened(root) as (root,db),snapshot(root/"vault") as (_,anchor):
+        return {"catalog_sha256":catalog_binding(db),"history_head":list(anchor)}
+
+
+def search(root,query,*,expected=None):
     """Bounded candidates only; a miss is NOT a proof of absence in the knowledge base."""
     query=query_text(query)
     with opened(root) as (root,db),snapshot(root/"vault") as (vault,anchor):
-        candidates=sql_candidates(db,query)
+        if expected is not None:
+            require(expected=={"catalog_sha256":catalog_binding(db),"history_head":list(anchor)},
+                    "research selection changed")
+        # A large set of withdrawn high-ranking rows must not starve live hits.
+        removed=[b for b, in db.execute("SELECT DISTINCT batch FROM sources") if withdrawn(vault,b)]
+        candidates=sql_candidates(db,query,removed)
         cache={}
         hits=[]
         for batch,occurrence,stored,ordinal,location,expected,cached in candidates:

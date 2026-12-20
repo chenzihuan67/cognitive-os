@@ -160,7 +160,8 @@ def render_pdf(body,page_number):
                   "coordinate_space":"rendered_page_pixels"}
 
 
-def run(kind,body,lang,data,page=None,*,staged_appcontainer=False):
+def run(kind,body,lang,data,page=None,*,staged_appcontainer=False,granularity="line",region=None,alphabet=None):
+    require(type(granularity) is str and granularity in ("line","word"),"unsupported OCR granularity")
     require(kind in OCR_FORMATS and type(body) is bytes and 0<len(body)<=MAX_IMAGE_BYTES and lang in DATA,
             "image format or budget")
     require(type(staged_appcontainer) is bool,"invalid staged data flag")
@@ -190,19 +191,33 @@ def run(kind,body,lang,data,page=None,*,staged_appcontainer=False):
                 image.paste(rgba,mask=rgba.getchannel("A"))
             else:
                 image=img.convert("RGB")
+    if region is not None:
+        require(granularity=="word" and type(region) is list and len(region)==4 and
+                all(type(x) is int for x in region) and 0<=region[0]<region[2]<=width and
+                0<=region[1]<region[3]<=height,"invalid OCR region")
+        metadata["region"]=region
+    require(alphabet is None or (alphabet=="numeric" and region is not None),"invalid OCR alphabet")
+    if alphabet is not None:
+        metadata["alphabet"]=alphabet
     lines=[]
     total=0
-    with PyTessBaseAPI(path=str(root),lang=lang,psm=PSM.AUTO) as api:
+    level=RIL.TEXTLINE if granularity=="line" else RIL.WORD
+    with PyTessBaseAPI(path=str(root),lang=lang,psm=PSM.AUTO if granularity=="line" else PSM.SINGLE_LINE if region is not None else PSM.SPARSE_TEXT) as api:
+        if alphabet=="numeric":
+            require(api.SetVariable("tessedit_char_whitelist","0123456789.+-"),"OCR alphabet setting rejected")
         api.SetImage(image)
+        if region is not None:
+            x,y,right,bottom=region
+            api.SetRectangle(x,y,right-x,bottom-y)
         api.Recognize()
         iterator=api.GetIterator()
         if iterator is not None:
-            for line in iterate_level(iterator,RIL.TEXTLINE):
-                if line.Empty(RIL.TEXTLINE):
+            for line in iterate_level(iterator,level):
+                if line.Empty(level):
                     continue
-                text=line.GetUTF8Text(RIL.TEXTLINE).strip()
-                box=line.BoundingBox(RIL.TEXTLINE)
-                confidence=line.Confidence(RIL.TEXTLINE)
+                text=line.GetUTF8Text(level).strip()
+                box=line.BoundingBox(level)
+                confidence=line.Confidence(level)
                 if not text:
                     continue
                 total+=len(text)
@@ -211,7 +226,7 @@ def run(kind,body,lang,data,page=None,*,staged_appcontainer=False):
                         0<=box[0]<box[2]<=width and 0<=box[1]<box[3]<=height and
                         0<=confidence<=100,"OCR result budget or geometry")
                 lines.append({"text":text,"bbox":list(box),"engine_confidence":round(confidence,2)})
-    return {"width":width,"height":height,"lines":lines,
+    return {"width":width,"height":height,("lines" if granularity=="line" else "words"):lines,
             "engine":tesseract_version().splitlines()[0]}|metadata
 
 
@@ -226,7 +241,7 @@ def main():
         payload=json.loads(sys.stdin.buffer.read(2*MAX_IMAGE_BYTES))
         result=run(payload["kind"],base64.b64decode(payload["body"],validate=True),
                    payload["language"],payload["data"],payload.get("page"),
-                   staged_appcontainer=payload.get("staged_appcontainer",False))
+                   staged_appcontainer=payload.get("staged_appcontainer",False),granularity=payload.get("granularity","line"),region=payload.get("region"),alphabet=payload.get("alphabet"))
         encoded=json.dumps(result,ensure_ascii=False).encode()
         require(len(encoded)<=MAX_RESPONSE,"response budget")
         sys.stdout.buffer.write(encoded)

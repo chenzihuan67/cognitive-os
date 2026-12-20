@@ -57,6 +57,15 @@ class IndexTest(unittest.TestCase):
         self.assertTrue(index.add(self.root,"unselected",other)["added"])
         self.assertEqual(index.search(self.root,"common")["hits"][0]["batch"],"unselected")
 
+    def test_withdrawn_candidates_cannot_starve_live_hit(self):
+        occ=self.source("old","common\n"*70)
+        index.add(self.root,"old",occ)
+        live=self.source("live","common LAST")
+        index.add(self.root,"live",live)
+        self.vault.withdraw("old")
+        hits=index.search(self.root,"common")["hits"]
+        self.assertEqual([h["batch"] for h in hits],["live"])
+
     def test_corrupted_derived_text_refused(self):
         occ=self.source("alpha","ORCHID 41")
         index.add(self.root,"alpha",occ)
