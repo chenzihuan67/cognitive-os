@@ -93,6 +93,47 @@ except Exception as exc:
     sys.exit(1)
 """
 
+
+OCR_DIAGNOSTIC = """
+import base64,json,sys
+stage="imports"
+ancestor_depth=None
+try:
+    from pathlib import Path
+    from runpy import run_path
+    stage="native_job"
+    directory=Path(__file__).parent
+    run_path(str(directory/"worker_limits.py"))["apply_windows_job"]()
+    stage="decode_payload"
+    payload=json.loads(sys.stdin.buffer.read(8<<20))
+    body=base64.b64decode(payload["body"],validate=True)
+    stage="source_data_ancestor"
+    root=Path(payload["data"]).absolute()
+    for i,path in enumerate((root,*root.parents)):
+        ancestor_depth=i
+        stat=path.lstat()
+        if getattr(stat,"st_file_attributes",0)&0x400: raise ValueError("redirected")
+    stage="data_integrity"
+    worker=run_path(str(directory/"ocr_worker.py"))
+    worker["checked_data"](root)
+    stage="pillow_import"
+    import PIL.Image
+    if payload["kind"]=="pdf":
+        stage="pdfium_import"
+        import pypdfium2
+    stage="tesserocr_import"
+    import tesserocr
+    stage="native_extraction"
+    result=worker["run"](payload["kind"],body,payload["language"],root,payload.get("page"))
+    print(json.dumps({"diagnostic_native_result":result}),flush=True)
+except Exception as exc:
+    print(json.dumps({"failure_stage":stage,"ancestor_depth":ancestor_depth,
+                      "error_type":type(exc).__name__,
+                      "windows_error":getattr(exc,"winerror",None) or getattr(exc,"errno",None)}),flush=True)
+    sys.exit(1)
+"""
+
+
 def stage_runtime(source,destination):
     # Never ACL-grant the pre-existing setup-python installation. Copy only
     # named Python components; no environment, tokens, config or user folders.
@@ -153,6 +194,7 @@ def main():
         for name in ("file_parsers.py","ocr_worker.py","worker_limits.py"):
             shutil.copyfile(repo/"cognitive_os"/name,work/name)
         (work/"probe.py").write_text(PROBE,encoding="utf-8")
+        (work/"ocr-diagnostic.py").write_text(OCR_DIAGNOSTIC,encoding="utf-8")
         allowed=work/"public.txt"; allowed.write_bytes(b"public synthetic probe")
         forbidden=denied/"canary.txt"; forbidden.write_bytes(b"private synthetic canary")
         assert allowed.read_bytes() and forbidden.read_bytes()
@@ -170,7 +212,7 @@ def main():
             profile="CognitiveOS.OSS."+uuid.uuid4().hex
             grants=root/(profile+".txt")
             # Only fresh generated paths; exact explicit deny for the canary.
-            grants.write_text(f"deny\t{denied}\nread\t{runtime}\nread\t{work}\n",encoding="utf-8")
+            grants.write_text(f"deny\t{denied}\nread\t{root}\n",encoding="utf-8")
             caged=root/(profile+".report")
             try:
                 result=run_worker([str(launcher),profile,str(grants),"--probe-report",str(caged),"--",str(runtime/"python.exe"),
@@ -180,7 +222,7 @@ def main():
                 try: value=json.loads(result.stdout)
                 except (ValueError,UnicodeError): value=None
                 if result.returncode!=0:
-                    if script=="probe.py" and isinstance(value,dict):
+                    if script in ("probe.py","ocr-diagnostic.py") and isinstance(value,dict):
                         print(json.dumps({"synthetic_probe_failure":value,"pre_resume_caged":pre_resume_caged}))
                     else:
                         print(json.dumps({"synthetic_worker_failure":script,"pre_resume_caged":pre_resume_caged,
@@ -202,7 +244,7 @@ def main():
         def diagnose(script,argv,payload):
             profile="CognitiveOS.Diag."+uuid.uuid4().hex
             grant=root/(profile+".txt")
-            grant.write_text(f"deny\t{denied}\nread\t{runtime}\nread\t{work}\n",encoding="utf-8")
+            grant.write_text(f"deny\t{denied}\nread\t{root}\n",encoding="utf-8")
             # A separate trusted helper duplicates stdout as stderr solely
             # for this synthetic diagnostic; outer transport caps merged output.
             code="import subprocess,sys; p=subprocess.run(sys.argv[1:],stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stdout,timeout=45,close_fds=True); raise SystemExit(p.returncode)"
@@ -240,8 +282,12 @@ def main():
         png=base64.b64decode(fixture["data_base64"],validate=True)
         payload=json.dumps({"kind":"png","body":fixture["data_base64"],"language":"eng",
                             "data":str(copied_data),"page":None}).encode("ascii")
+        # Probe the same staged source/loader, with safe stage diagnostics.
+        diagnostic=call("ocr-diagnostic.py",payload=payload,limit=1<<20)
+        file_ocr.validate_response(diagnostic["diagnostic_native_result"],"png",None)
         actual=call("ocr_worker.py","--worker",payload=payload,limit=1<<20)
         file_ocr.validate_response(actual,"png",None)
+        assert actual==diagnostic["diagnostic_native_result"]
         direct=file_ocr.worker_extract("png",png,"eng",data)
         assert actual==direct
         # Actual scanned-PDF native render + OCR through the same launcher.
@@ -253,8 +299,11 @@ def main():
         pdf=output.getvalue()
         payload=json.dumps({"kind":"pdf","body":base64.b64encode(pdf).decode(),
                             "language":"eng","data":str(copied_data),"page":1}).encode("ascii")
+        diagnostic=call("ocr-diagnostic.py",payload=payload,limit=1<<20)
+        file_ocr.validate_response(diagnostic["diagnostic_native_result"],"pdf",1)
         actual=call("ocr_worker.py","--worker",payload=payload,limit=1<<20)
         file_ocr.validate_response(actual,"pdf",1)
+        assert actual==diagnostic["diagnostic_native_result"]
         direct=file_ocr.worker_extract("pdf",pdf,"eng",data,page=1)
         assert actual==direct
         report={"synthetic":True,"upstream_revision":UPSTREAM,"native_worker_calls":calls,
