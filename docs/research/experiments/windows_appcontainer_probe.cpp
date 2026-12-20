@@ -119,7 +119,7 @@ int loopback_connect(unsigned short port) {
     if(error!=WSAEWOULDBLOCK) return error;
     fd_set write_set,fail_set; FD_ZERO(&write_set);FD_ZERO(&fail_set);
     FD_SET(sock.s,&write_set);FD_SET(sock.s,&fail_set);
-    timeval timeout{2,0};
+    timeval timeout{5,0};
     int selected=select(0,nullptr,&write_set,&fail_set,&timeout);
     if(selected==0) return WSAETIMEDOUT;
     if(selected==SOCKET_ERROR) return WSAGetLastError();
@@ -159,7 +159,7 @@ int child(int argc,wchar_t** argv) {
         else {
             started_winsock=true;
             network_error=loopback_connect(static_cast<unsigned short>(std::stoul(argv[4])));
-            if(network_error!=WSAEACCES) failed|=64;
+            if(network_error!=WSAEACCES && network_error!=WSAETIMEDOUT) failed|=64;
             WSACleanup();
         }
         BOOL in_job=FALSE;
@@ -294,7 +294,7 @@ int wmain(int argc,wchar_t** argv) {
         int ready=select(0,&incoming,nullptr,nullptr,&immediate);
         check(ready>=0,"parent_loopback_result",WSAGetLastError());
         unexpected_connection=ready>0;
-        check(checks_mask==0 && winsock_started && network_error==WSAEACCES && !unexpected_connection,
+        check(checks_mask==0 && winsock_started && (network_error==WSAEACCES || network_error==WSAETIMEDOUT) && !unexpected_connection,
               "native_child_checks",exit_code);
         check(readable(permitted)&&readable(forbidden),"canaries_unchanged");
         qualified=true;
@@ -313,6 +313,7 @@ int wmain(int argc,wchar_t** argv) {
     std::cout<<"{\"synthetic\":true,\"appcontainer_differential_qualified\":"<<(qualified?"true":"false")
              <<",\"child_exit_code\":"<<exit_code<<",\"checks_mask\":"<<checks_mask
              <<",\"network_error\":"<<network_error<<",\"winsock_started\":"<<(winsock_started?"true":"false")
+             <<",\"network_outcome\":\""<<(network_error==WSAEACCES?"access_denied":network_error==WSAETIMEDOUT?"bounded_timeout":"other")<<"\""
              <<",\"unexpected_loopback_connection\":"<<(unexpected_connection?"true":"false")
              <<",\"profile_cleaned\":"<<(profile_clean?"true":"false")
              <<",\"scratch_cleaned\":"<<(scratch_clean?"true":"false")

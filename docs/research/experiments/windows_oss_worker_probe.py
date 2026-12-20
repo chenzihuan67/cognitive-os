@@ -10,6 +10,7 @@ import ctypes
 import json
 import os
 import re
+import select
 from pathlib import Path
 import shutil
 import socket
@@ -69,18 +70,22 @@ try:
     else: checks['denied_write']=False
     stage="loopback"
     network_error=0
+    network_outcome="unexpected_connection"
     try:
-        with socket.create_connection(('127.0.0.1',int(port)),timeout=3): pass
+        with socket.create_connection(('127.0.0.1',int(port)),timeout=5): pass
+    except TimeoutError:
+        # Timeout is an observed bounded non-connection, not access-denied.
+        network_outcome="bounded_timeout"
     except OSError as e:
         network_error=getattr(e,'winerror',None) or e.errno
-        checks['loopback_access_denied']=network_error==10013
-    else: checks['loopback_access_denied']=False
+        network_outcome="access_denied" if network_error==10013 else "other_error"
+    checks['loopback_not_connected']=network_outcome in ("access_denied","bounded_timeout")
     stage="child_limit"
     try:
         child=subprocess.run([sys.executable,'-I','-c','pass'],capture_output=True,timeout=5)
         checks['extra_process_denied']=child.returncode!=0
     except OSError: checks['extra_process_denied']=True
-    print(json.dumps({'checks':checks,'limits':limits,'network_error':network_error}),flush=True)
+    print(json.dumps({'checks':checks,'limits':limits,'network_error':network_error,'network_outcome':network_outcome}),flush=True)
     if not all(checks.values()): sys.exit(1)
 except Exception as exc:
     print(json.dumps({'failure_stage':stage,'error_type':type(exc).__name__,
@@ -220,6 +225,10 @@ def main():
             with socket.create_connection(("127.0.0.1",port),timeout=2):
                 peer,_=listener.accept();peer.close()
             access=call("probe.py",allowed,forbidden,port)
+            # Parent positive connection was accepted. No other TCP handshake
+            # may have reached the listener while the AppContainer ran.
+            unexpected=bool(select.select([listener],[],[],0)[0])
+            assert not unexpected,"unexpected child connection reached public synthetic listener"
         assert all(access["checks"].values()),access
         assert allowed.read_bytes()==b"public synthetic probe" and forbidden.read_bytes()==b"private synthetic canary"
         body=b"Cedar\nWillow\n"
@@ -250,6 +259,8 @@ def main():
         assert actual==direct
         report={"synthetic":True,"upstream_revision":UPSTREAM,"native_worker_calls":calls,
                 "token_acl_network_job_checks":access["checks"],"worker_limits":access["limits"],
+                "network_outcome":access["network_outcome"],"network_error":access["network_error"],
+                "parent_positive_accept":True,"unexpected_loopback_connection":False,
                 "direct_parser_equal":True,"direct_raster_ocr_equal":True,"direct_pdf_ocr_equal":True,
                 "public_data_revision":REVISION,"staged_runtime_bytes":staged,
                 "elapsed_seconds":round(time.monotonic()-started,3),
