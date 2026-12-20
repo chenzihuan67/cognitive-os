@@ -102,3 +102,7 @@ python docs/research/experiments/file_workflow_probe.py
 ## 追加接续：可恢复多页 OCR（2026-12-21 JST）
 
 [PDF 持久任务候选](durable-pdf-ocr-2026-12-21.md)：复用 Vault 精确来源、已有 native worker、SQLite 事务与单页 validator，owner 明确选择最多 32 页；按页单写者 lease/commit、progress、重复 plan reuse、after-withdrawal 显式 discard。实际 scanned 三页在 native OCR 后 commit 前 exit 77 / commit 后 exit 78，恢复 cursor 0/1，仅续跑 2/3，三页 direct differential 完全一致；32 页真实上限压力全部提交，32 distinct receipts/32 progress，合成 Linux 7.283 s、DB 65,536 B，Vault hash 不变。候选不等于真值；持久 derivative 在私人 lab，不上传原文/清单/路径；撤回后读/运行拒绝，清理需显式 discard。完整 CI 精确 SHA 与日志在 PR #6 最新评论。不得自动启动真实项目或合并 main。
+
+## 追加接续：Windows AppContainer 原生资格探针（2026-12-21 JST）
+
+真实 Microsoft SandboxSecurityTools commit 8102bfc8dc3e244ec08e8204bd7d989e26a016e4 源码研究，见 [AppContainer qualification](windows-appcontainer-qualification-2026-12-21.md)。不直接运行 upstream 写 HKCU 的 CLI，使用其采用的原生 security capabilities + Job 路径做独立合成 Windows hosted runner probe，no capability、无继承环境/句柄、可读/拒绝 ACL、loopback、job child denial、profile/scratch cleanup。仅在实际 CI 成功后算 native synthetic 机制资格，**不等于生产解析器已经在 AppContainer 中**。实际结果、失败和接续以 PR #6 最新评论为准；私人本地 ACL/文件/GPU 仍由有权限的私人 GPT 验收。
