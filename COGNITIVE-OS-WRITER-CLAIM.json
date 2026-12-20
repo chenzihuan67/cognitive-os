@@ -4,10 +4,10 @@
   "claimId": "public-dev-20261221-effect-bridge",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "986e8e392f8348fed100d2f70f7fba12d0192a3e",
+  "candidateHead": "a604908317f0929aeb802281f2b1d0595ed93128",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Interactive writer retains exclusive claim. 23f34c9 exact 8 workflows/20 jobs success. 986e8e3 exact local 475 tests and actual supervisor/model evidence, remote CI pending. Continuing vector scale public lab.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892504073",
-  "next": "Finish actual source-bound vector scale, bounded batch intake, native low-precision comparison; then CI and further public work. No private handoff."
+  "status": "Interactive writer retains exclusive claim. 986e8e3 exact 8/8 workflows,20/20 jobs passed. a604908 exact local 478 tests and actual 4096 float/1024 compact source proofs; remote CI pending. Continue durable vector job progress/resume.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892602344",
+  "next": "Durable explicit vector indexing job progress/resume, hard-exit and idempotency; then broader complex layout, independent OCR, long duration runtime and actual embedding scale."
 }
