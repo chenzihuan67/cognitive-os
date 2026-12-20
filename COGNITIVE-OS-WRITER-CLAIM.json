@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "interactive-ship-20261221-0503",
   "scope": "public release closeout only: preserve architecture and existing capabilities, fix actual installation blockers, package and document private-GPT handoff; no research expansion, main merge, deployment or private access",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "a99bfed966ae3be02955b00a1d3de3972c66eba0",
+  "candidateHead": "99c1279880d8896319d7ee5cd6ebb67ba00a0fad",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Owner explicitly resumed and requested a deployable release; exclusive interactive writer, automation remains paused during write.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893280042",
-  "next": "Exact a99bfed tree, fix real blocker, create cohesive Windows installation/release entry and handoff. No prototype scope expansion."
+  "status": "Interactive release code and local validation completed; Windows/Linux practical Ship acceptance passed. Remaining inherited CI is in progress. No concurrent writer; only scoped release completion may claim.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893801365",
+  "next": "Check nine Actions for exact candidate. Only fix real shipping/retained-capability blockers if failed; final acceptance comment and private GPT hand-off then stop and pause automation. No new research."
 }
