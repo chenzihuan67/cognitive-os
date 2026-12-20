@@ -84,6 +84,8 @@ jobs:
         run: python -m docs.research.experiments.goal_model_probe "${{ runner.temp }}/public-small-model/llama.tar.gz" "${{ runner.temp }}/public-small-model/qwen.gguf" --output goal-model.json
       - name: Actual embedding advisory versus public small model
         run: python -m docs.research.experiments.goal_semantic_probe "${{ runner.temp }}/combined-embedding" goal-model.json --output goal-semantic.json
+      - name: Actual 64-inference option-order and independent embedding holdout
+        run: python -m docs.research.experiments.goal_consensus_probe "${{ runner.temp }}/public-small-model/llama.tar.gz" "${{ runner.temp }}/public-small-model/qwen.gguf" "${{ runner.temp }}/combined-embedding" --output goal-consensus.json
       - name: One synthetic Vault, end-to-end combined actual components
         run: python -m docs.research.experiments.combined_capability_probe "${{ runner.temp }}/public-small-model/llama.tar.gz" "${{ runner.temp }}/public-small-model/qwen.gguf" "${{ runner.temp }}/combined-embedding" "${{ runner.temp }}/combined-ocr"
       - uses: actions/upload-artifact@v4
@@ -94,6 +96,7 @@ jobs:
             structured-model.json
             goal-model.json
             goal-semantic.json
+            goal-consensus.json
           if-no-files-found: ignore
           retention-days: 7
 

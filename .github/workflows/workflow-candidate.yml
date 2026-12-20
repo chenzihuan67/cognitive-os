@@ -39,3 +39,7 @@ jobs:
         run: python -m unittest discover -s tests -p "test_effect_adapter.py" -v
       - name: Actual interrupted remote transactions and independent restart
         run: python -m docs.research.experiments.effect_adapter_probe
+      - name: Bounded owner-selected remote effect scheduling
+        run: python -m unittest discover -s tests -p "test_effect_supervisor.py" -v
+      - name: Actual 16-job crash restart and compensation batch
+        run: python -m docs.research.experiments.effect_supervisor_probe
