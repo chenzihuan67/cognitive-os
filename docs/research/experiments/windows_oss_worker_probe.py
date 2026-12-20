@@ -205,7 +205,7 @@ def main():
               "PATH":str(Path(env["SystemRoot"])/"System32"),
               "OMP_THREAD_LIMIT":"2","OMP_NUM_THREADS":"2"}
         calls=[]
-        def call(script,*argv,payload=b"",limit=2_000_000):
+        def call(script,*argv,payload=b"",limit=2_000_000,reject=False):
             profile="CognitiveOS.OSS."+uuid.uuid4().hex
             grants=root/(profile+".txt")
             # Narrow disjoint grants. Actual root-grant+descendant-deny
@@ -219,6 +219,10 @@ def main():
                 pre_resume_caged=caged.exists() and caged.read_text().splitlines()[0]=="caged=1"
                 try: value=json.loads(result.stdout)
                 except (ValueError,UnicodeError): value=None
+                if reject:
+                    assert pre_resume_caged and result.returncode!=0 and not result.stdout and not grants.exists(), (
+                        "expected fail-closed native rejection with complete launcher cleanup")
+                    return None
                 if result.returncode!=0:
                     if script in ("probe.py","ocr-diagnostic.py") and isinstance(value,dict):
                         print(json.dumps({"synthetic_probe_failure":value,"pre_resume_caged":pre_resume_caged}))
@@ -271,44 +275,85 @@ def main():
             assert not unexpected,"unexpected child connection reached public synthetic listener"
         assert all(access["checks"].values()),access
         assert allowed.read_bytes()==b"public synthetic probe" and forbidden.read_bytes()==b"private synthetic canary"
-        body=b"Cedar\nWillow\n"
-        parser_payload=json.dumps({"kind":"txt","body":base64.b64encode(body).decode()}).encode()
-        actual=call("file_parsers.py","--worker",payload=parser_payload)
-        direct=file_parsers.worker_extract("txt",body)
-        assert actual==direct
-        fixture=json.loads((repo/"docs"/"evidence"/"ocr"/"eng-synthetic-fixture.json").read_text(encoding="utf-8"))
-        png=base64.b64decode(fixture["data_base64"],validate=True)
-        payload=json.dumps({"kind":"png","body":fixture["data_base64"],"language":"eng",
-                            "data":str(copied_data),"page":None,"staged_appcontainer":True}).encode("ascii")
-        # Probe the same staged source/loader, with safe stage diagnostics.
-        diagnostic=call("ocr-diagnostic.py",payload=payload,limit=1<<20)
-        file_ocr.validate_response(diagnostic["diagnostic_native_result"],"png",None)
-        actual=call("ocr_worker.py","--worker",payload=payload,limit=1<<20)
-        file_ocr.validate_response(actual,"png",None)
-        assert actual==diagnostic["diagnostic_native_result"]
-        direct=file_ocr.worker_extract("png",png,"eng",data)
-        assert actual==direct
-        # Actual scanned-PDF native render + OCR through the same launcher.
+        # Reuse the existing same five-document fixture and format pins.
+        # Source fixture directory is outside the AppContainer read grants;
+        # only explicitly selected bounded document bytes enter its stdin.
+        from cognitive_os.butler.file_fixture import create_fixture
+        fixture_root=root/"fixture-lab"
+        fixture_root.mkdir()
+        vault,_,_=create_fixture(fixture_root,office=True)
+        vault.close()
+        parser_cases=[]
+        for name in ("notes.txt","ledger.csv","invoice.pdf","memo.docx","inventory.xlsx"):
+            path=fixture_root/"source"/name
+            kind=path.suffix[1:]
+            body=path.read_bytes()
+            payload=json.dumps({"kind":kind,"body":base64.b64encode(body).decode()}).encode()
+            actual=call("file_parsers.py","--worker",payload=payload)
+            direct=file_parsers.worker_extract(kind,body)
+            assert actual==direct and actual
+            parser_cases.append({"format":kind,"direct_equal":True,"units":len(actual)})
+            if kind=="xlsx": assert "HIDDEN-FIXTURE-CANARY" not in json.dumps(actual)
+        # Every supported OCR language and raster type, plus distinct scanned
+        # PDF pages. Evidence comparison is not a truth/transcription claim.
         from PIL import Image
+        from pypdf import PdfReader
         import io
+        rasters={}
+        images=[]
+        for lang in ("eng","jpn","chi_sim"):
+            fixture=json.loads((repo/"docs"/"evidence"/"ocr"/(lang+"-synthetic-fixture.json")).read_text(encoding="utf-8"))
+            png=base64.b64decode(fixture["data_base64"],validate=True)
+            rasters[lang]=png
+            with Image.open(io.BytesIO(png)) as image: images.append(image.convert("RGB"))
         output=io.BytesIO()
-        with Image.open(io.BytesIO(png)) as image:
-            image.convert("RGB").save(output,"PDF",resolution=144)
+        images[0].save(output,"PDF",save_all=True,append_images=images[1:],resolution=144)
         pdf=output.getvalue()
-        payload=json.dumps({"kind":"pdf","body":base64.b64encode(pdf).decode(),
-                            "language":"eng","data":str(copied_data),"page":1,"staged_appcontainer":True}).encode("ascii")
-        diagnostic=call("ocr-diagnostic.py",payload=payload,limit=1<<20)
-        file_ocr.validate_response(diagnostic["diagnostic_native_result"],"pdf",1)
-        actual=call("ocr_worker.py","--worker",payload=payload,limit=1<<20)
-        file_ocr.validate_response(actual,"pdf",1)
-        assert actual==diagnostic["diagnostic_native_result"]
-        direct=file_ocr.worker_extract("pdf",pdf,"eng",data,page=1)
-        assert actual==direct
+        assert len(PdfReader(io.BytesIO(pdf)).pages)==3 and all(not p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
+        buffer=io.BytesIO()
+        images[0].save(buffer,"JPEG",quality=85)
+        jpeg=buffer.getvalue()
+        def ocr_payload(kind,body,lang,page=None):
+            return json.dumps({"kind":kind,"body":base64.b64encode(body).decode(),
+                               "language":lang,"data":str(copied_data),"page":page,
+                               "staged_appcontainer":True}).encode("ascii")
+        ocr_cases=[]
+        examples=[("png",rasters[lang],lang,None) for lang in rasters]
+        examples += [("jpg",jpeg,"eng",None)]
+        examples += [("pdf",pdf,lang,i) for i,lang in enumerate(rasters,1)]
+        for kind,body,lang,page in examples:
+            payload=ocr_payload(kind,body,lang,page)
+            diagnostic=None
+            if lang=="eng" and kind in ("png","pdf"):
+                diagnostic=call("ocr-diagnostic.py",payload=payload,limit=1<<20)["diagnostic_native_result"]
+            actual=call("ocr_worker.py","--worker",payload=payload,limit=1<<20)
+            file_ocr.validate_response(actual,kind,page)
+            direct=file_ocr.worker_extract(kind,body,lang,data,page=page)
+            assert actual==direct and actual["lines"]
+            if diagnostic is not None: assert actual==diagnostic
+            ocr_cases.append({"format":kind,"language":lang,"page":page,"direct_equal":True,"lines":len(actual["lines"])})
+        negatives=[]
+        bad=b"not a document"
+        malformed=json.dumps({"kind":"xlsx","body":base64.b64encode(bad).decode()}).encode()
+        try: file_parsers.worker_extract("xlsx",bad)
+        except ValueError: pass
+        else: raise AssertionError("invalid office file accepted by direct worker")
+        call("file_parsers.py","--worker",payload=malformed,reject=True)
+        negatives.append("malformed_xlsx")
+        for kind,body,lang,page,label in (("png",bad,"eng",None,"malformed_png"),
+                                          ("pdf",pdf,"eng",4,"unavailable_pdf_page")):
+            try: file_ocr.worker_extract(kind,body,lang,data,page=page)
+            except ValueError: pass
+            else: raise AssertionError("invalid OCR input accepted by direct worker")
+            call("ocr_worker.py","--worker",payload=ocr_payload(kind,body,lang,page),limit=1<<20,reject=True)
+            negatives.append(label)
         report={"synthetic":True,"upstream_revision":UPSTREAM,"native_worker_calls":calls,
                 "token_acl_network_job_checks":access["checks"],"worker_limits":access["limits"],
                 "network_outcome":access["network_outcome"],"network_error":access["network_error"],
                 "parent_positive_accept":True,"unexpected_loopback_connection":False,
                 "direct_parser_equal":True,"direct_raster_ocr_equal":True,"direct_pdf_ocr_equal":True,
+                "actual_parser_cases":parser_cases,"actual_ocr_cases":ocr_cases,
+                "native_negative_cases":negatives,
                 "public_data_revision":REVISION,"staged_runtime_bytes":staged,
                 "elapsed_seconds":round(time.monotonic()-started,3),
                 "production_default_enabled":False}
