@@ -74,3 +74,7 @@ python docs/research/experiments/file_workflow_probe.py
 
 `a990c230a08574885eec464c26b6c7ea9c417951` 实际 10/10 CI 全绿，361 项；五组 Windows 原生 Job Object 权限限制和原生 RAM 探针通过、Windows/Linux 真实 SDK memory CLI 六例以及 connect/DNS 禁止通过。见 PR #6 2026-12-20 验收评论。
 [进一步 Ollama 真实源码、llama.cpp 资源回收与公开模型阶梯](resource-recovery-and-public-model-ladder-2026-12-20.md)：复用原 engine/owner reservation，新增独立、稳定、签名 delta 回收证据的 advisory，不自动卸载、授予 release 或降低上下文。实际公开 0.6B CPU 资源 profile 三次×两长度，1.7B 公开制品权重实际校验、六例同方案 strict 3/6，仍非合格可靠模型。确认独立本地 GPU/实际私人模型 profile 留给获授权私人本地 GPT，公开仅通用档位、合成证据。新增文档的后续实际结果、最新 SHA、CI 以 PR #6 最后评论为准。
+
+### Dashboard 偶发状态读取故障（需保留失败证据）
+
+`816a41926e8fe7ff620903bb954e989a4a525fc8` 本地三套完整 365 项回归均通过，公开 1.7B 自动/强制工具十二例及上下文估算四例已在 PR #6 评论完整记录。远端 Windows combined job [156227708039](https://github.com/chenzihuan67/cognitive-os/actions/runs/50630413080/job/156227708039) 原有 Dashboard 状态轮询在启动已批准的 smoke 任务后非 JSON，盲目 json.loads 导致 JSONDecodeError；原日志没有状态和异常类别，不能断定根因。旧 SHA 保留失败及复跑记录。修正限定 read-only status snapshot：仅明确 SQLite BUSY/LOCKED（扩展错误码也归一）和 Windows sharing/lock error 32/33 有界三次只读尝试；其他失败不重试。状态读取失败返回 HTTP 503 结构化 JSON，区分可重试和永久，不输出私人路径、配置、原错误；避免客户端断开时重复发送响应。未重跑、隐式批准或修改 POST/worker。实际 HTTP 故障注入覆盖 transient -> success、持续 transient 503、永久 I/O 和无效配置拒绝、不泄漏。原轮询仅在确切 retryable 情况下在原期限内继续，否则明确失败，仍须观测成功状态和实际产物。完整 CI 及最新 SHA 见 PR #6 最终评论；不将修正等同于已证明原异常类型。

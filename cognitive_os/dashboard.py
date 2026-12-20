@@ -10,6 +10,7 @@ from subprocess import TimeoutExpired
 from http.client import HTTPException
 import secrets
 from threading import Lock, Thread
+from time import sleep
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
@@ -75,6 +76,44 @@ def snapshot(instance, queue, root=None, disks=(), services=None, runtime=None):
                   "recent": safe_jobs[-30:][::-1]},
         "stages": STAGES,
     }
+
+
+def snapshot_retry_reason(error):
+    """Only identified transient OS/SQLite conflicts qualify for read retry."""
+    if isinstance(error, sqlite3.OperationalError):
+        code = getattr(error, "sqlite_errorcode", None)
+        if type(code) is int and code & 0xff in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            return "sqlite_busy"
+    if isinstance(error, OSError) and getattr(error, "winerror", None) in (32, 33):
+        return "file_sharing"
+    return None
+
+
+def read_snapshot(instance, queue, root, disks, services, runtime):
+    # Never replay any worker or POST action; only repeat the read observation.
+    for attempt in range(3):
+        try:
+            return snapshot(instance, queue, root, disks, services, runtime)
+        except (OSError, sqlite3.Error) as error:
+            if not snapshot_retry_reason(error) or attempt == 2:
+                raise
+            sleep(0.05*(attempt+1))
+
+
+def snapshot_error(error):
+    reason = snapshot_retry_reason(error)
+    if reason is None:
+        if isinstance(error, sqlite3.Error):
+            reason = "database_unavailable"
+        elif isinstance(error, OSError):
+            reason = "instance_io_unavailable"
+        elif isinstance(error, ValueError):
+            reason = "instance_invalid"
+        else:
+            reason = "instance_unavailable"
+    # Deliberately omit exception text, local filenames and configuration.
+    return {"schema_version":1,"status":"unavailable","error":"snapshot_unavailable",
+            "reason":reason,"retryable":snapshot_retry_reason(error) is not None}
 
 
 def esc(value):
@@ -307,13 +346,20 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
                 self.reply(404, "Not found")
                 return
             try:
-                data = snapshot(instance, queue, root, disks, services, runtime)
+                data = read_snapshot(instance, queue, root, disks, services, runtime)
                 if self.path == "/api/status":
-                    self.reply(200, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
+                    content, content_type = json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8"
                 else:
-                    self.reply(200, render(data, token, diagnostics=self.path == "/diagnostics", vault_research_copy=vault_research_copy), "text/html; charset=utf-8")
-            except (OSError, ValueError, RuntimeError, sqlite3.Error):
-                self.reply(503, "Unable to read local instance. Check instance.toml and queue database.")
+                    content = render(data, token, diagnostics=self.path == "/diagnostics", vault_research_copy=vault_research_copy)
+                    content_type = "text/html; charset=utf-8"
+            except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+                if self.path == "/api/status":
+                    self.reply(503, json.dumps(snapshot_error(error)), "application/json; charset=utf-8")
+                else:
+                    self.reply(503, "Unable to read local instance. Check instance.toml and queue database.")
+                return
+            # Do not try to send a second response if the client disconnects.
+            self.reply(200, content, content_type)
 
         def do_POST(self):
             nonlocal closing
