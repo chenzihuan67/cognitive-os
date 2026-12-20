@@ -654,10 +654,14 @@ function assetProgress(j){
   box.append(el("strong",[assetLabels[j.action],label].filter(Boolean).join(" · ")));
   if(j.count)box.append(el("p",j.count+" 个文件 · "+assetBytes(j.total)));
   if(j.action==="deploy"&&j.state==="done")box.append(el("p","在创作台的图片页选择已部署的检查点。LoRA 需搭配 SDXL 底模。"));
-  if(ready&&j.space<j.total)box.append(el("p","可用空间 "+assetBytes(j.space)+"，可能无法复制全部文件。"));
+  if(ready&&j.new_copy_budget<j.total)box.append(el("p","可用空间 "+assetBytes(j.space)+"，安全余量外可用于新副本 "+assetBytes(j.new_copy_budget)+"；内容校验后会复用相同副本。"));
   if(ready)box.append(el("p",j.preview.join("、")+(j.count>10?" 等，仅显示前 10 项":"")));
   if(ready&&j.count>10)box.append(button("查看完整清单",()=>assetPreview(j.token)));
   if(j.action==="import")box.append(el("p","已处理 "+j.done+" · 新增 "+j.added+" · 已登记 "+j.duplicates));
+  if(j.action==="import"){
+    box.append(el("p","实际暂存逻辑量 "+assetBytes(j.staged_bytes||0)+" · 原样复用 "+assetBytes(j.reused_bytes||0)));
+    if(busy&&j.phase)box.append(el("small",({hash:"校验内容",reuse:"校验已有副本",copy:"暂存新副本",register:"登记资产"})[j.phase]||""));
+  }
   if(busy&&j.current)box.append(el("p",j.current));
   if(busy&&j.total){
     const bar=el("progress");bar.max=j.total;bar.value=j.bytes;

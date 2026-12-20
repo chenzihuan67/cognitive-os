@@ -1,6 +1,8 @@
+import errno
 import hashlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 import threading
 import time
@@ -65,6 +67,128 @@ class ModelAssets(unittest.TestCase):
         self.assertFalse(self.a.blob(x['sha']).exists())
         self.assertEqual(b.read_bytes(),self.file.read_bytes())
         self.assertEqual(self.a.page(True)['total'],0)
+
+    def test_reuse_without_temporary_copy_on_low_space(self):
+        self.file.write_bytes(b'GGUF'+b'x'*(16<<20))
+        x = self.add()
+        other = self.root/'alias.gguf'
+        other.write_bytes(self.file.read_bytes())
+        token = self.select(other,self.file)
+        real_open = Path.open
+        def deny_copy(path,*args,**kwargs):
+            self.assertNotEqual(path.name,'copy.part')
+            return real_open(path,*args,**kwargs)
+        usage = SimpleNamespace(total=24<<30,free=ma.METADATA_RESERVE)
+        with patch.object(Path,'open',deny_copy), patch.object(ma.shutil,'disk_usage',return_value=usage):
+            job = self.runjob('import',token=token)
+        size = self.file.stat().st_size
+        self.assertEqual((job['added'],job['duplicates']),(1,1))
+        self.assertEqual((job['bytes'],job['reused_bytes'],job['staged_bytes']),(2*size,2*size,0))
+        self.assertEqual(self.a.page()['size'],size)
+        self.assertEqual(self.a.blob(x['sha']).read_bytes(),self.file.read_bytes())
+
+    def test_same_size_different_payload_must_copy(self):
+        self.add()
+        other = self.root/'other.gguf'
+        other.write_bytes(b'GGUF'+b'x'*31)
+        job = self.runjob('import',token=self.select(other))
+        self.assertEqual((job['added'],job['staged_bytes'],job['reused_bytes']),(1,35,0))
+        self.assertEqual(self.a.page()['size'],70)
+
+    def test_low_space_new_payload_refuses_before_stage(self):
+        token = self.select(self.file)
+        real_open = Path.open
+        def deny_copy(path,*args,**kwargs):
+            self.assertNotEqual(path.name,'copy.part')
+            return real_open(path,*args,**kwargs)
+        usage = SimpleNamespace(total=24<<30,free=0)
+        with patch.object(Path,'open',deny_copy), patch.object(ma.shutil,'disk_usage',return_value=usage):
+            job = self.runjob('import','failed',token=token)
+        self.assertEqual(job['staged_bytes'],0)
+        self.assertEqual(self.a.page()['total'],0)
+        self.assertEqual(self.file.stat().st_size,35)
+
+    def test_corrupt_same_size_never_reused_or_overwritten(self):
+        x = self.add()
+        target = self.a.blob(x['sha'])
+        damage = b'z'*35
+        target.write_bytes(damage)
+        job = self.runjob('import','failed',token=self.select(self.file))
+        self.assertEqual((job['staged_bytes'],job['reused_bytes']),(0,0))
+        self.assertEqual(target.read_bytes(),damage)
+        self.assertEqual(self.a.page()['total'],1)
+
+    def test_enospc_during_stage_leaves_previous_object(self):
+        x = self.add()
+        other = self.root/'new.gguf'
+        other.write_bytes(b'GGUF'+bytes(50))
+        original = self.a.transfer
+        def broken(path,identity,target=None,count=True):
+            if target:
+                target.write(b'partial')
+                raise OSError(errno.ENOSPC,'synthetic')
+            return original(path,identity,target,count)
+        with patch.object(self.a,'transfer',broken):
+            job = self.runjob('import','failed',token=self.select(other))
+        self.assertEqual(job['added'],0)
+        self.assertFalse((self.a.root/'copy.part').exists())
+        self.assertEqual(self.a.page()['total'],1)
+        self.assertEqual(self.a.blob(x['sha']).read_bytes(),self.file.read_bytes())
+
+    def test_space_pressure_before_publish_cleans_stage(self):
+        token = self.select(self.file)
+        enough = SimpleNamespace(total=24<<30,free=1<<30)
+        low = SimpleNamespace(total=24<<30,free=0)
+        with patch.object(ma.shutil,'disk_usage',side_effect=[enough,enough,low]):
+            job = self.runjob('import','failed',token=token)
+        self.assertEqual(job['staged_bytes'],35)
+        self.assertFalse((self.a.root/'copy.part').exists())
+        self.assertEqual(self.a.page()['total'],0)
+
+    def test_cancel_during_duplicate_hash_never_registered(self):
+        self.add()
+        alias = self.root/'alias.gguf'
+        alias.write_bytes(self.file.read_bytes())
+        token = self.select(alias)
+        entered,gate = threading.Event(),threading.Event()
+        original = self.a.transfer
+        def pause(*args):
+            entered.set()
+            gate.wait(3)
+            return original(*args)
+        with patch.object(self.a,'transfer',pause):
+            job = self.a.start('import',token=token)
+            try:
+                self.assertTrue(entered.wait(3))
+                self.a.cancel(job['token'])
+            finally:
+                gate.set()
+            self.assertEqual(wait(self.a)['state'],'cancelled')
+        self.assertEqual(self.a.page()['total'],1)
+        self.assertFalse((self.a.root/'copy.part').exists())
+
+    def test_source_change_after_candidate_hash_rejected(self):
+        self.add()
+        alias = self.root/'alias.gguf'
+        alias.write_bytes(self.file.read_bytes())
+        original = self.a.transfer
+        def change(path,identity,target=None,count=True):
+            result = original(path,identity,target,count)
+            if path==alias:
+                alias.write_bytes(b'GGUF'+b'z'*31)
+            return result
+        token = self.select(alias)
+        with patch.object(self.a,'transfer',change):
+            job = self.runjob('import','failed',token=token)
+        self.assertEqual(job['reused_bytes'],0)
+        self.assertEqual(self.a.page()['total'],1)
+
+    def test_missing_blob_is_restored_from_verified_source(self):
+        x = self.add()
+        self.a.blob(x['sha']).unlink()
+        job = self.runjob('import',token=self.select(self.file))
+        self.assertEqual((job['duplicates'],job['staged_bytes'],job['reused_bytes']),(1,35,0))
+        self.assertEqual(self.a.blob(x['sha']).read_bytes(),self.file.read_bytes())
 
     def test_folder_and_duplicate(self):
         folder = self.root/'folder'

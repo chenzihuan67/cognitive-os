@@ -54,17 +54,26 @@ def checked(root):
     return root
 
 
-def ingest(root,batch):
+def ingest(root,batch, *, stream_text=False):
     root=checked(root)
     inbox=root/"inbox"
     # Owner intentionally copies a bounded flat collection here. Never scan
     # outside the lab, or silently include subdirectories/unsupported types.
     files=list(inbox.iterdir())
     require(1<=len(files)<=MAX_FILES,"copy 1–8 supported documents to the lab inbox")
+    if stream_text:
+        from .file_stream import MAX_FILE_BYTES,MAX_BATCH_BYTES
+    else:
+        MAX_FILE_BYTES,MAX_BATCH_BYTES=MAX_BYTES,MAX_FILES*MAX_BYTES
+    total=0
     for path in files:
         path=plain(path)
-        require(path.is_file() and path.stat().st_nlink==1 and 0<path.stat().st_size<=MAX_BYTES and
-                path.suffix.lower().lstrip(".") in FORMATS,"unsupported inbox item")
+        size=path.stat().st_size
+        kind=path.suffix.lower().lstrip(".")
+        require(path.is_file() and path.stat().st_nlink==1 and 0<size<=MAX_FILE_BYTES and
+                kind in ({"txt"} if stream_text else FORMATS),"unsupported inbox item")
+        total+=size
+    require(total<=MAX_BATCH_BYTES,"inbox byte budget")
     with closing(Vault(root/"vault")) as vault:
         copied=vault.ingest(key(batch),SCOPE,inbox)
         return {"batch":batch,"copied_objects":copied,"files":list_files(root,batch)["files"]}
@@ -80,7 +89,7 @@ def list_files(root,batch):
                          for e in m["entries"] if e["kind"]=="file"]}
 
 
-def search(root,occurrences,query):
+def search(root,occurrences,query, *, stream_text=False):
     root=checked(root)
     require(type(occurrences) is list and 1<=len(occurrences)<=MAX_FILES,"explicit selection required")
     pairs=[]
@@ -88,6 +97,9 @@ def search(root,occurrences,query):
         require(type(occurrence) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,80}:[0-9]{1,8}",occurrence),
                 "invalid occurrence")
         pairs.append((occurrence.rsplit(":",1)[0],occurrence))
+    if stream_text:
+        from .file_stream import search as stream_search
+        return stream_search(root/"vault",SCOPE,pairs,query)
     with closing(FileRetrieval(root/"vault",SCOPE,pairs)) as retrieval:
         return retrieval.search(query)
 
@@ -117,9 +129,12 @@ def main():
         cmd.add_argument("root",type=Path)
         if name in ("ingest","list","withdraw"):
             cmd.add_argument("batch")
+            if name=="ingest":
+                cmd.add_argument("--stream-text",action="store_true")
         elif name=="search":
             cmd.add_argument("--select",action="append",required=True)
             cmd.add_argument("--query",required=True)
+            cmd.add_argument("--stream-text",action="store_true")
         elif name=="table":
             cmd.add_argument("--select",required=True)
             cmd.add_argument("--key-column",required=True)
@@ -130,9 +145,9 @@ def main():
     try:
         match args.action:
             case "init": result=create(args.root)
-            case "ingest": result=ingest(args.root,args.batch)
+            case "ingest": result=ingest(args.root,args.batch,stream_text=args.stream_text)
             case "list": result=list_files(args.root,args.batch)
-            case "search": result=search(args.root,args.select,args.query)
+            case "search": result=search(args.root,args.select,args.query,stream_text=args.stream_text)
             case "table": result=table(args.root,args.select,args.key_column,args.key,args.value_column,args.sheet)
             case "withdraw": result=withdraw(args.root,args.batch)
         print(json.dumps(result,ensure_ascii=True))

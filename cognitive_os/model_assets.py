@@ -24,6 +24,8 @@ EXT = {'.safetensors', '.gguf', '.onnx', '.bin', '.ckpt', '.pt', '.pth', '.ggml'
 CHUNK = 4 << 20
 ZERO_BLOCK = bytes(CHUNK)
 LIMIT = 10000
+CHECK_SPACE_EVERY = 64 << 20
+METADATA_RESERVE = 16 << 20
 
 
 def pick(folder):
@@ -110,6 +112,10 @@ def inspect_model(path, name, sha, roles=None):
     return (ext[1:].upper() or '未知')+'?', '仅按文件名登记，未验证兼容性'
 
 
+def reserve_bytes(total):
+    return min(8 << 30, max(64 << 20, total // 100))
+
+
 def stamp(s):
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
@@ -134,6 +140,7 @@ class Assets:
                 note TEXT, source TEXT, license TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP,
                 trash INTEGER DEFAULT 0, UNIQUE(name,sha,source,license));
             CREATE INDEX IF NOT EXISTS by_hash ON assets(sha);
+            CREATE INDEX IF NOT EXISTS by_size ON assets(size);
             CREATE INDEX IF NOT EXISTS by_state ON assets(trash,created);
             CREATE TABLE IF NOT EXISTS operations(
                 token TEXT PRIMARY KEY, action TEXT, state TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -263,7 +270,8 @@ class Assets:
                 ident = ids
             self.stop.clear()
             self.job = dict(state='busy',token=uuid4().hex,action=action,done=0,errors=[],failed=0,
-                            skipped=0,bytes=0,total=0,added=0,duplicates=0)
+                            skipped=0,bytes=0,total=0,added=0,duplicates=0,
+                            staged_bytes=0,reused_bytes=0,phase='')
             if action=='import':
                 self.job.update(count=len(self.pending), total=sum(i[2] for _,_,i in self.pending))
             Thread(target=self.run,args=(action,source,license,ident),daemon=True).start()
@@ -368,11 +376,19 @@ class Assets:
             job['count'] = len(self.pending)
         for p in paths:
             visit(p,p.parent)
-        job['space'] = shutil.disk_usage(self.root).free
+        usage = shutil.disk_usage(self.root)
+        job['space'] = usage.free
+        job['new_copy_budget'] = max(0, usage.free - reserve_bytes(usage.total))
         job['preview'] = [name for _,name,_ in self.pending[:10]]
+
+    def require_space(self, remaining, *, metadata_only=False):
+        usage = shutil.disk_usage(self.root)
+        reserve = METADATA_RESERVE if metadata_only else reserve_bytes(usage.total)
+        require(usage.free >= remaining + reserve, '资产库空间不足（保留安全余量，不自动删除）')
 
     def transfer(self, path, identity, target=None, count=True):
         h = hashlib.sha256()
+        transferred = 0
         # Windows may report distinct change times via the path and the handle.
         require(stamp(plain(path).stat())==identity, '文件已改变')
         with path.open('rb') as f:
@@ -383,12 +399,17 @@ class Assets:
                 self.check()
                 h.update(data)
                 if target:
+                    if transferred % CHECK_SPACE_EVERY == 0:
+                        self.require_space(identity[2] - transferred)
                     if os.name == 'posix' and len(data) == CHUNK and data == ZERO_BLOCK:
                         target.seek(len(data), os.SEEK_CUR)
                     else:
                         target.write(data)
+                    self.job["staged_bytes"] += len(data)
+                transferred += len(data)
                 if count:
                     self.job["bytes"] += len(data)
+            require(transferred == identity[2], '文件长度已改变')
             if target:
                 target.truncate()
             require(stamp(os.fstat(f.fileno()))==stamp(opened) and identity==stamp(plain(path).stat()), '读取期间文件变化')
@@ -397,17 +418,42 @@ class Assets:
     def ingest(self,path,name,identity,source,license):
         committed = False
         temp = self.root/'copy.part'
+        reuse = None
+        prehash = None
         try:
-            with temp.open('xb') as out:
-                sha = self.transfer(path,identity,out)
-                out.flush()
-                os.fsync(out.fileno())
+            # Only spend the extra read when an existing size is a dedup candidate.
+            with self.db() as db:
+                candidate = db.execute('SELECT 1 FROM assets WHERE size=? LIMIT 1', (identity[2],)).fetchone()
+            if candidate:
+                self.job['phase'] = 'hash'
+                prehash = self.transfer(path,identity,None,False)
+                dest = self.blob(prehash)
+                if os.path.lexists(dest):
+                    self.job['phase'] = 'reuse'
+                    require(plain(dest).is_file() and dest.stat().st_nlink==1, '对象类型异常')
+                    reuse = stamp(dest.stat())
+                    require(self.transfer(dest,reuse,None,False)==prehash, '已有副本损坏')
+                    self.require_space(0, metadata_only=True)
+            if reuse is not None:
+                sha, inspected = prehash, dest
+                self.job['bytes'] += identity[2]
+            else:
+                self.job['phase'] = 'copy'
+                self.require_space(identity[2])
+                with temp.open('xb') as out:
+                    sha = self.transfer(path,identity,out)
+                    require(prehash is None or prehash==sha, '文件内容已改变')
+                    out.flush()
+                    os.fsync(out.fileno())
+                self.require_space(0)
+                inspected = temp
+            self.job['phase'] = 'register'
             roles = []
-            fmt,note = inspect_model(temp,name,sha,roles)
+            fmt,note = inspect_model(inspected,name,sha,roles)
             shards = []
             if name.lower().endswith('.index.json') and identity[2] <= 4 << 20:
                 try:
-                    weights = json.loads(temp.read_bytes(),object_pairs_hook=unique)['weight_map']
+                    weights = json.loads(inspected.read_bytes(),object_pairs_hook=unique)['weight_map']
                     require(isinstance(weights,dict) and weights, '索引异常')
                     for child in set(weights.values()):
                         require(isinstance(child,str) and child not in ('','.','..') and
@@ -424,11 +470,15 @@ class Assets:
                 existing = db.execute('SELECT trash FROM assets WHERE name=? AND sha=? AND source=? AND license=?',
                                       (name,sha,source,license)).fetchone()
                 require(not existing or not existing['trash'], '同一资产在回收站，请先恢复')
-                if os.path.lexists(dest):
+                self.check()
+                if reuse is not None:
+                    require(plain(dest).is_file() and dest.stat().st_nlink==1 and
+                            stamp(dest.stat())==reuse and stamp(plain(path).stat())==identity,
+                            '复用期间文件已改变')
+                elif os.path.lexists(dest):
                     require(plain(dest).is_file() and dest.stat().st_nlink==1, '对象类型异常')
                     current = stamp(dest.stat())
-                    if self.verified.get(sha)!=current:
-                        require(self.transfer(dest,current,count=False)==sha, '已有副本损坏')
+                    require(self.transfer(dest,current,None,False)==sha, '已有副本损坏')
                 else:
                     db.execute('INSERT INTO cleanup VALUES(?)',(sha,))
                     db.commit()
@@ -445,6 +495,8 @@ class Assets:
                     db.executemany('INSERT INTO dependencies VALUES(?,?)',[(ident,x) for x in shards])
                 db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
             committed = True
+            if reuse is not None:
+                self.job['reused_bytes'] += identity[2]
             self.job['added' if row.rowcount else 'duplicates'] += 1
         finally:
             temp.unlink(missing_ok=True)

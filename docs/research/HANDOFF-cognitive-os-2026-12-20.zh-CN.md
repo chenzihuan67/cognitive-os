@@ -78,3 +78,7 @@ python docs/research/experiments/file_workflow_probe.py
 ### Dashboard 偶发状态读取故障（需保留失败证据）
 
 `816a41926e8fe7ff620903bb954e989a4a525fc8` 本地三套完整 365 项回归均通过，公开 1.7B 自动/强制工具十二例及上下文估算四例已在 PR #6 评论完整记录。远端 Windows combined job [156227708039](https://github.com/chenzihuan67/cognitive-os/actions/runs/50630413080/job/156227708039) 原有 Dashboard 状态轮询在启动已批准的 smoke 任务后非 JSON，盲目 json.loads 导致 JSONDecodeError；原日志没有状态和异常类别，不能断定根因。旧 SHA 保留失败及复跑记录。修正限定 read-only status snapshot：仅明确 SQLite BUSY/LOCKED（扩展错误码也归一）和 Windows sharing/lock error 32/33 有界三次只读尝试；其他失败不重试。状态读取失败返回 HTTP 503 结构化 JSON，区分可重试和永久，不输出私人路径、配置、原错误；避免客户端断开时重复发送响应。未重跑、隐式批准或修改 POST/worker。实际 HTTP 故障注入覆盖 transient -> success、持续 transient 503、永久 I/O 和无效配置拒绝、不泄漏。原轮询仅在确切 retryable 情况下在原期限内继续，否则明确失败，仍须观测成功状态和实际产物。完整 CI 及最新 SHA 见 PR #6 最终评论；不将修正等同于已证明原异常类型。
+
+### 固定空间、流式检索与 SDK 第三路径（2026-12-21 JST）
+
+在已验收的 `da793a6a9d9764eddb1728739c42dc1e6c1c283a` 后，继续 [固定硬件下资产及流式文本](fixed-storage-and-streaming-2026-12-21.md)：实际 restic/ripgrep 精确源码比较，复用现有 SQLite、SHA-256、Vault、SDK；模型资产按内容校验免二次暂存、磁盘余量拒绝、UI 显示逻辑暂存与复用；独立 owner-selected TXT 流式只读 64 MiB/文件、128 MiB/批，完整 hash、最多 5 证据，默认普通 Agent/文件/工作流不扩权。实际合成 64 MiB 重导三次，暂存从 192 MiB 到 0；增加重校验读，重复耗时不宣称更快。8,380,416 bytes 8192 行流式实际验收，Python tracemalloc 43,203 bytes（非 RSS），旧入口拒绝，新入口直接/SDK 一致。最后 CI/最新 SHA 看 PR #6 验收评论。继续保留原始数据、未合并产品和 main、真实设备及私有运行配置不出本地。

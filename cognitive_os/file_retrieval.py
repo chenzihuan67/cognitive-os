@@ -57,7 +57,7 @@ def snapshot(root):
         yield Vault.readonly_view(root,db), anchor
 
 
-def resolve(vault, scope, batch, occurrence, alias):
+def resolve(vault, scope, batch, occurrence, alias, *, max_bytes=MAX_BYTES):
     manifest, checksum = vault.manifest(key(batch))
     require(manifest["scope"]==scope,"outside selected scope")
     matches = [e for e in manifest["entries"] if e["occurrence"]==occurrence]
@@ -65,7 +65,7 @@ def resolve(vault, scope, batch, occurrence, alias):
     entry = matches[0]
     sha, size = entry["sha"], entry["size"]
     require(type(sha) is str and re.fullmatch("[0-9a-f]{64}",sha) is not None and
-            type(size) is int and 0<size<=MAX_BYTES,"unsupported object size or hash")
+            type(size) is int and 0<size<=max_bytes,"unsupported object size or hash")
     # Vault single-file batches use "." as the relative path. Use the stored
     # source name only to identify format, never as a read path.
     name=manifest["source"] if entry["path"]=="." else entry["path"]
