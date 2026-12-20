@@ -4,10 +4,10 @@
   "claimId": "public-dev-20261221-effect-bridge",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "c53f99f524fb3808a3cb6a1c56131f7b8009c6c9",
+  "candidateHead": "a99bfed966ae3be02955b00a1d3de3972c66eba0",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Interactive writer: exact full 492 tests, actual optional RapidOCR dual-engine, 768 MiB bounded profile 24/24 fresh starts; shared recognition error recorded and no promotion. Exact new CI pending. Previous vector intake exact 20/20; merged layout exact 7/8 on last poll.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892973635",
-  "next": "Verify exact merged and OCR CI; continue actual 10k source-bound compact vector intake, longer heterogeneous durable task/effect recovery and independent OCR holdout. No private handoff."
+  "status": "Interactive candidate writer: seventh actual increment 10,240 source CPU vectors with hard exit, 512 no-encode replay, query/source withdrawal etc; new exact SHA CI queued. Merged layout previous 20/20, independent OCR both native CI jobs passed, other exact CI pending.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893051173",
+  "next": "Verify exact c53f99f and a99bfed CI. Prioritize safe terminal archive/rotation of task_agent 16 lifetime runs and effect_adapter 32 lifetime receipts, preserving non-replayable identities and uncertain reconciliation budgets, actual multigeneration crash tests; broader multilingual small-model holdouts, OCR corpus, and 100k actual vectors & query optimization without weakening source validity. Continue public generic work, no private or deployment."
 }
