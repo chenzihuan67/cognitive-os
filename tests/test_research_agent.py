@@ -71,6 +71,20 @@ class AgentTest(unittest.TestCase):
                 f(*p)
         self.assertEqual(agent.cancel(*p)["phase"],"cancelled")
 
+    def test_fair_goal_policy_and_untrusted_planner_decision(self):
+        p=agent.create(self.root,[["missing","miss2"],["MAPLE"],["ORCHID"]],3,policy="fair",planner_budget=2)
+        args=(self.root,p["id"],p["plan_sha256"])
+        observed=[]
+        def planner(options):
+            observed.append(options)
+            return 999 if len(observed)==1 else len(options)-1
+        end=agent.advance(*args,quantum=8,planner=planner)
+        self.assertEqual(end["states"],["pending","candidate_found","candidate_found"])
+        self.assertEqual([a["goal"] for a in end["attempts"]],[0,2,1])
+        self.assertEqual([a["proposal"] for a in end["attempts"]],["rejected","accepted","none"])
+        self.assertEqual(len(observed),2)
+        self.assertEqual(end["stop_reason"],"budget_exhausted")
+
     def test_route_tampering_and_limits(self):
         with self.assertRaises(ValueError):
             self.plan([["x"]],65)

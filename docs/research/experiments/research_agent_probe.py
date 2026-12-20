@@ -3,6 +3,7 @@ from contextlib import closing
 import json
 from pathlib import Path
 import subprocess
+import sqlite3
 import sys
 import tempfile
 from time import monotonic
@@ -22,6 +23,22 @@ a.search=crash
 a.wf.block_parent_network()
 a.advance(*sys.argv[1:],quantum=8)
 '''
+
+
+PLANNER_CRASH="""import os,sys
+from cognitive_os import research_agent as a
+def planner(options):
+    os._exit(78)
+a.advance(*sys.argv[1:],quantum=1,planner=planner)
+"""
+
+RECORDED_CRASH="""import os,sys
+from cognitive_os import research_agent as a
+def search(*args):
+    os._exit(79)
+a.search=search
+a.advance(*sys.argv[1:],quantum=1,planner=lambda choices:1)
+"""
 
 
 def run():
@@ -67,10 +84,26 @@ def run():
         cp=root/"research-runs"/plan["id"]/"checkpoint.sqlite3"
         data=cp.read_bytes()
         assert not any(token in data for token in (b"CANARY-NEVER-CHECKPOINTED",b"PUBLIC-CASE-",b"ABSENT-"))
+        # A model consultation is claimed before inference; uncertain claims are
+        # consumed rather than repeated. A saved choice survives a graph crash.
+        planner_results=[]
+        for script,exit_code,wanted,goal in ((PLANNER_CRASH,78,"rejected",0),(RECORDED_CRASH,79,"accepted",1)):
+            p=agent.create(root,[["PUBLIC-CASE-00"],["PUBLIC-CASE-01"]],2,policy="fair",planner_budget=1)
+            a=[str(root),p["id"],p["plan_sha256"]]
+            call([sys.executable,"-c",script,*a],exit_code)
+            # No planner supplied on resume. A recorded consultation is not repeated.
+            resumed=call(cli+["run",*a,"--drain"])
+            assert resumed["attempted"]==2 and resumed["attempts"][0]["goal"]==goal
+            assert resumed["attempts"][0]["proposal"]==wanted
+            journal=root/"research-runs"/p["id"]/"planner.sqlite3"
+            with closing(sqlite3.connect(journal)) as db:
+                assert db.execute("SELECT status FROM proposals").fetchall()==[(wanted,)]
+            planner_results.append({"abrupt_exit":exit_code,"journal_status":wanted,
+                                    "model_repeated":False,"recovered_goal":goal})
         elapsed=monotonic()-start
         return {"synthetic":True,"separate_child_invocations":len(children),"abrupt_exit_code":77,
                 "recovery_cursor":status["attempted"],"actions_completed":end["attempted"],
-                "goals_candidate_found":len(end["states"]),"owner_review":True,"wrong_binding_denied":True,
+                "goals_candidate_found":len(end["states"]),"owner_review":True,"wrong_binding_denied":True,"planner_claim_crash_recovery":planner_results,
                 "checkpoint_bytes":len(data),"checkpoint_contains_plain_source":False,
                 "vault_unchanged":True,"elapsed_seconds":round(elapsed,3),"authority":"none",
                 "model_autonomy_claimed":False,"production_default":False}

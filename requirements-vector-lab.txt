@@ -1,0 +1,3 @@
+# Optional local CPU semantic candidate; no default runtime extension loading.
+-r requirements-semantic-lab.txt
+sqlite-vec==0.1.9

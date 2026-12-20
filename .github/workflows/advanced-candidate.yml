@@ -55,7 +55,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install -r requirements-file-lab.txt
+      - run: python -m pip install -r requirements-workflow-lab.txt
       - name: Explicit pinned public CPU artifacts only
         shell: bash
         run: |
@@ -67,6 +67,8 @@ jobs:
           echo '9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031  qwen.gguf' | sha256sum -c -
       - name: Actual public CPU grammar-versus-evidence holdout
         run: python -m docs.research.experiments.structured_model_probe "${{ runner.temp }}/public-small-model/llama.tar.gz" "${{ runner.temp }}/public-small-model/qwen.gguf" --output structured-model.json
+      - name: Actual public CPU fair planner with durable proposal claims
+        run: python -m docs.research.experiments.model_planner_probe "${{ runner.temp }}/public-small-model/llama.tar.gz" "${{ runner.temp }}/public-small-model/qwen.gguf"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,0 +1,31 @@
+{
+  "synthetic": true,
+  "separate_child_invocations": 11,
+  "abrupt_exit_code": 77,
+  "recovery_cursor": 8,
+  "actions_completed": 64,
+  "goals_candidate_found": 32,
+  "owner_review": true,
+  "wrong_binding_denied": true,
+  "planner_claim_crash_recovery": [
+    {
+      "abrupt_exit": 78,
+      "journal_status": "rejected",
+      "model_repeated": false,
+      "recovered_goal": 0
+    },
+    {
+      "abrupt_exit": 79,
+      "journal_status": "accepted",
+      "model_repeated": false,
+      "recovered_goal": 1
+    }
+  ],
+  "checkpoint_bytes": 675840,
+  "checkpoint_contains_plain_source": false,
+  "vault_unchanged": true,
+  "elapsed_seconds": 19.331,
+  "authority": "none",
+  "model_autonomy_claimed": false,
+  "production_default": false
+}
