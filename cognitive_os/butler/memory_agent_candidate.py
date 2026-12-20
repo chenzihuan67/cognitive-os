@@ -88,5 +88,27 @@ def qualify():
 
 if __name__=="__main__":
     import json
-    wf.block_parent_network()
-    print(json.dumps(qualify(),ensure_ascii=False))
+    # Windows asyncio creates its own loopback wakeup socket during loop setup.
+    # Initialize that standard-library mechanism before installing the audit guard;
+    # never allow later socket connects or DNS (including loopback).
+    with asyncio.Runner() as runner:
+        runner.get_loop()
+        wf.block_parent_network()
+        # Check later loopback connections and address resolution are still denied.
+        import socket
+        with socket.socket() as probe:
+            try:
+                probe.connect(("127.0.0.1",1))
+            except PermissionError as exc:
+                require(str(exc)=="file workflow does not use network","unexpected connect error")
+            else:
+                raise RuntimeError("network audit connection not denied")
+        try:
+            socket.getaddrinfo("localhost",1)
+        except PermissionError as exc:
+            require(str(exc)=="file workflow does not use network","unexpected resolution error")
+        else:
+            raise RuntimeError("network audit resolution not denied")
+        report=runner.run(qualify_async())
+        report["parent_connect_dns_audit_verified"]=True
+        print(json.dumps(report,ensure_ascii=False))

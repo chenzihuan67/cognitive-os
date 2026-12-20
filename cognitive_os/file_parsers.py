@@ -199,12 +199,11 @@ def worker_extract(kind, body, *, timeout=15):
 def main():
     if sys.argv[1:] != ["--worker"]:
         raise SystemExit(2)
-    # Linux/Unix process bounds supplement the parent wall-clock bound; not a Windows ACL or sandbox.
-    if sys.platform.startswith("linux"):
-        import resource
-        resource.setrlimit(resource.RLIMIT_AS,(512*1024*1024,512*1024*1024))
-        resource.setrlimit(resource.RLIMIT_CPU,(10,10))
     try:
+        # -I removes the source directory from sys.path. Load only our exact
+        # sibling code, not cwd, private configuration or an inherited PYTHONPATH.
+        from runpy import run_path
+        run_path(str(Path(__file__).resolve().with_name("worker_limits.py")))["apply_worker_limits"]()
         payload=json.loads(sys.stdin.buffer.read(2*MAX_BYTES))
         units=extract(payload["kind"],base64.b64decode(payload["body"],validate=True))
         sys.stdout.buffer.write(json.dumps(units,ensure_ascii=False).encode("utf-8"))

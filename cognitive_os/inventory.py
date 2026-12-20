@@ -91,3 +91,41 @@ def discover(root=None, disks=()):
         "disks": [probe_disk(path) for path in disks],
         "software": software,
     }
+
+
+def probe_host_memory():
+    """Available physical memory; not installed capacity or process commit."""
+    try:
+        if sys.platform == "win32":
+            import ctypes as c
+            from ctypes import wintypes as w
+            class Memory(c.Structure):
+                _fields_ = [("length",w.DWORD),("load",w.DWORD)] + [
+                    (name,c.c_ulonglong) for name in ("total","available","commit_total",
+                    "commit_available","virtual_total","virtual_available","extended_available")]
+            data = Memory()
+            data.length = c.sizeof(data)
+            fn = c.WinDLL("kernel32",use_last_error=True).GlobalMemoryStatusEx
+            fn.argtypes = [c.POINTER(Memory)]
+            fn.restype = w.BOOL
+            if not fn(c.byref(data)):
+                raise OSError("Windows memory observation failed")
+            total, available = data.total, data.available
+        elif sys.platform.startswith("linux"):
+            values = {}
+            with open("/proc/meminfo",encoding="ascii") as src:
+                for line in src:
+                    key,_,value = line.partition(":")
+                    if key in ("MemTotal","MemAvailable"):
+                        fields = value.split()
+                        if len(fields)!=2 or fields[1]!="kB":
+                            raise ValueError("invalid memory counter")
+                        values[key] = int(fields[0])*1024
+            total, available = values["MemTotal"], values["MemAvailable"]
+        else:
+            return {"status":"unavailable","total_bytes":None,"available_bytes":None}
+        if not 0 <= available <= total or total == 0:
+            raise ValueError("invalid memory capacity")
+        return {"status":"ok","total_bytes":total,"available_bytes":available}
+    except (OSError,ValueError,KeyError):
+        return {"status":"unavailable","total_bytes":None,"available_bytes":None}

@@ -65,3 +65,7 @@ python docs/research/experiments/file_workflow_probe.py
 ## 追加接续：来源绑定记忆与进程资源（2026-12-20 JST）
 
 在 0a3f9b7 已全绿基线之后，新增 [来源绑定知识/实际 SDK/宿主资源研究](file-memory-2026-12-20.md)（精确提交与最新 CI 看 PR #6 最终评论）。继续复用既有知识修订表、Vault、LangGraph、SQLite FTS5 和真实 Agents SDK。深化了 Mem0、Graphiti 源码比较，没有把整套外部向量/图服务或自动模型写入搬进本项目。实际实现：由 owner 显式选择已复核的 hit、绑定最新修订和分类、保存引用不复制原文、受限检索、CAS 并发、撤回与纠正、误删尾部撤回则拒绝、来源撤回后拒绝；模型只读一项 search_memory 工具，仅允许固定选中 entry:revision。合成对照 6/6，Linux 额外实际 prlimit 单进程 CPU/虚拟内存/文件大小/FD 限制及取消后观察到的子进程管道关闭；没有 cgroup aggregate 保证或实际 Windows Job Object 证明。全量集合 350 项。0.6B 的新实验 30 次真实生成，自动/强制工具均 0/6；最佳宿主预取任务专用提示仅 2/6，不能作为可靠推理模型；确定性引用和分类保留权威。不进入真实实例。下一步优先 Windows 资源、聚合隔离、较强公开模型阶梯与同一独立 holdout，再做更加丰富的知识语义。项目技术继续在此账号开发，私人运行细节仍由获得授权的私人 GPT 处理。
+
+## 追加接续：固定资源档位与 Windows（2026-12-20 JST）
+
+用户明确软件持续发展但数年不依赖硬件升级。通用目标档位是 24 GiB 显存 / 32 GiB 系统内存，不发布实际私人设备资料或模型/服务。见 [固定资源 envelope 与 Windows 原生候选](fixed-resource-envelope-2026-12-20.md)。已接入现有只读库存探针和 Butler 单一 reservation 的 advisory 预检、准确负载绑定、动态余量、历史完整多次峰值、CPU fallback、未知/过期/占用/压力拒绝；不会启动模型、授予权限或驱逐资源。预设余量 8 GiB RAM、3 GiB GPU、20% 峰值安全增量是待实测参数。明确定量/上下文阶梯、真实设备/模型私下验收协议，云端不能代替 CUDA 现场验收。Windows 解析器使用原生 Job Object 限制单解析进程、commit、CPU 并验证限制；没有 ACL/网络隔离或并发树总预算资格。上一提交 ace7fed 实际 CI 9/10：Windows 完整 350 单测成功，CLI 因 asyncio 内部 wakeup socket 在 audit guard 后建立而失败；本轮先初始化 event loop，再装永久 guard，并实际探测后续 loopback connect/DNS 拒绝，然后执行 SDK 六例。最新远端完整验收情况以 PR #6 最后评论和 Actions 为准。未修改真实实例、不合并原分支。继续方向：更强公开小模型、资源实测与语义 holdout；完善 CPU/GPU 真实高水位和可撤销独立任务生命周期；任意 write/effect 仍走既有 owner/broker/ledger。不要再次向用户索取已明确的硬件约束；真实私人模型/GPU 实测只在已获授权的本地执行环境。
