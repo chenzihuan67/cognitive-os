@@ -134,6 +134,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action",required=True)
     sub.add_parser("smoke")
+    sub.add_parser("qualify-file-agent",help="optional disposable Vault document / SDK differential")
     qualify = sub.add_parser("qualify-synthetic",help="run disposable deterministic broker capability checks")
     qualify.add_argument("--transport",choices=("loopback","mcp"),default="loopback")
     framework = sub.add_parser("qualify-framework",help="compare optional PydanticAI candidate with direct synthetic broker")
@@ -159,6 +160,9 @@ def main():
     console.add_argument("root",type=Path)
     console.add_argument("--bridge",action="store_true")
     args = parser.parse_args()
+    if args.action=="qualify-file-agent":
+        from .file_agent_candidate import qualify
+        return print(json.dumps(qualify(),ensure_ascii=True))
     if args.action=="qualify-synthetic":
         from .qualification import qualify
         return print(json.dumps(qualify(args.transport),ensure_ascii=True))
