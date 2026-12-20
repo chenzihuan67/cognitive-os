@@ -54,24 +54,31 @@ def checked(root):
     return root
 
 
-def ingest(root,batch, *, stream_text=False):
+def ingest(root,batch, *, stream_text=False, ocr_image=False):
     root=checked(root)
     inbox=root/"inbox"
     # Owner intentionally copies a bounded flat collection here. Never scan
     # outside the lab, or silently include subdirectories/unsupported types.
     files=list(inbox.iterdir())
     require(1<=len(files)<=MAX_FILES,"copy 1–8 supported documents to the lab inbox")
+    require(not (stream_text and ocr_image),"choose one explicit file lane")
     if stream_text:
         from .file_stream import MAX_FILE_BYTES,MAX_BATCH_BYTES
+        kinds={"txt"}
+    elif ocr_image:
+        from .ocr_worker import MAX_IMAGE_BYTES,FORMATS as IMAGE_FORMATS
+        MAX_FILE_BYTES,MAX_BATCH_BYTES=MAX_IMAGE_BYTES,MAX_FILES*MAX_IMAGE_BYTES
+        kinds=IMAGE_FORMATS
     else:
         MAX_FILE_BYTES,MAX_BATCH_BYTES=MAX_BYTES,MAX_FILES*MAX_BYTES
+        kinds=FORMATS
     total=0
     for path in files:
         path=plain(path)
         size=path.stat().st_size
         kind=path.suffix.lower().lstrip(".")
         require(path.is_file() and path.stat().st_nlink==1 and 0<size<=MAX_FILE_BYTES and
-                kind in ({"txt"} if stream_text else FORMATS),"unsupported inbox item")
+                kind in kinds,"unsupported inbox item")
         total+=size
     require(total<=MAX_BATCH_BYTES,"inbox byte budget")
     with closing(Vault(root/"vault")) as vault:
@@ -112,6 +119,14 @@ def table(root,occurrence,key_column,key_value,value_column,sheet=None):
         return retrieval.lookup_table("f1",key_column,key_value,value_column,sheet=sheet)
 
 
+def ocr(root,occurrence,language,data):
+    from .file_ocr import read
+    root=checked(root)
+    require(type(occurrence) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,80}:[0-9]{1,8}",occurrence),
+            "explicit image occurrence required")
+    return read(root/"vault",SCOPE,occurrence.rsplit(":",1)[0],occurrence,language,data)
+
+
 def withdraw(root,batch):
     root=checked(root)
     # Explicit owner action only; no auto-withdraw or auto-deletion.
@@ -124,17 +139,23 @@ def withdraw(root,batch):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="action",required=True)
-    for name in ("init","ingest","list","search","table","withdraw"):
+    for name in ("init","ingest","list","search","table","ocr","withdraw"):
         cmd=sub.add_parser(name)
         cmd.add_argument("root",type=Path)
         if name in ("ingest","list","withdraw"):
             cmd.add_argument("batch")
             if name=="ingest":
-                cmd.add_argument("--stream-text",action="store_true")
+                lane=cmd.add_mutually_exclusive_group()
+                lane.add_argument("--stream-text",action="store_true")
+                lane.add_argument("--ocr-image",action="store_true")
         elif name=="search":
             cmd.add_argument("--select",action="append",required=True)
             cmd.add_argument("--query",required=True)
             cmd.add_argument("--stream-text",action="store_true")
+        elif name=="ocr":
+            cmd.add_argument("--select",required=True)
+            cmd.add_argument("--language",required=True,choices=["eng","jpn","chi_sim"])
+            cmd.add_argument("--public-tessdata",type=Path,required=True)
         elif name=="table":
             cmd.add_argument("--select",required=True)
             cmd.add_argument("--key-column",required=True)
@@ -145,9 +166,10 @@ def main():
     try:
         match args.action:
             case "init": result=create(args.root)
-            case "ingest": result=ingest(args.root,args.batch,stream_text=args.stream_text)
+            case "ingest": result=ingest(args.root,args.batch,stream_text=args.stream_text,ocr_image=args.ocr_image)
             case "list": result=list_files(args.root,args.batch)
             case "search": result=search(args.root,args.select,args.query,stream_text=args.stream_text)
+            case "ocr": result=ocr(args.root,args.select,args.language,args.public_tessdata)
             case "table": result=table(args.root,args.select,args.key_column,args.key,args.value_column,args.sheet)
             case "withdraw": result=withdraw(args.root,args.batch)
         print(json.dumps(result,ensure_ascii=True))

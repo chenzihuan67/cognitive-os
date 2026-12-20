@@ -1,0 +1,80 @@
+"""Base dependency-free owner-scope and worker-response negatives."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import hashlib
+import json
+from types import SimpleNamespace
+
+from cognitive_os import file_cli,file_ocr
+from cognitive_os.vault_candidate import hashfile
+
+
+class OCRScope(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)/"butler-files-lab-ocr"
+        file_cli.create(self.root)
+        self.body=b"synthetic bytes, not an actual image"
+        (self.root/"inbox"/"fixture.png").write_bytes(self.body)
+
+    def ingest(self):
+        files=file_cli.ingest(self.root,"b",ocr_image=True)["files"]
+        return files[0]["occurrence"]
+
+    def test_explicit_lane_and_no_authority(self):
+        with self.assertRaises(ValueError):
+            file_cli.ingest(self.root,"normal")
+        with self.assertRaises(ValueError):
+            file_cli.ingest(self.root,"mix",ocr_image=True,stream_text=True)
+        selected=self.ingest()
+        before=hashfile(self.root/"vault"/"vault.db")
+        with self.assertRaises(ValueError):
+            file_cli.search(self.root,[selected],"text")
+        observed={"width":100,"height":50,"lines":[{"text":"OCR fixture","bbox":[1,2,80,20],
+                                                     "engine_confidence":95.0}],"engine":"synthetic"}
+        with patch.object(file_ocr,"worker_extract",return_value=observed) as worker:
+            result=file_cli.ocr(self.root,selected,"eng",self.root)
+            worker.assert_called_once_with("png",self.body,"eng",self.root)
+        self.assertEqual(result["source_sha256"],hashlib.sha256(self.body).hexdigest())
+        self.assertFalse(result["transcription_verified"])
+        self.assertFalse(result["claim_truth_verified"])
+        self.assertEqual(result["occurrence"],selected)
+        self.assertEqual(before,hashfile(self.root/"vault"/"vault.db"))
+
+    def test_withdrawal_or_corrupt_bytes_never_reach_worker(self):
+        selected=self.ingest()
+        target=self.root/"vault"/"objects"/"owner"/hashlib.sha256(self.body).hexdigest()
+        target.write_bytes(b"z"*len(self.body))
+        with patch.object(file_ocr,"worker_extract") as worker:
+            with self.assertRaises(ValueError):
+                file_cli.ocr(self.root,selected,"eng",self.root)
+            worker.assert_not_called()
+        target.write_bytes(self.body)
+        file_cli.withdraw(self.root,"b")
+        with patch.object(file_ocr,"worker_extract") as worker:
+            with self.assertRaises(ValueError):
+                file_cli.ocr(self.root,selected,"eng",self.root)
+            worker.assert_not_called()
+
+    def test_wrong_geometry_and_native_failure_rejected(self):
+        response={"width":100,"height":50,"engine":"synthetic",
+                  "lines":[{"text":"fake","bbox":[0,0,101,20],"engine_confidence":99}]}
+        with patch.object(file_ocr,"checked_data",return_value=self.root), patch.object(
+                file_ocr.subprocess,"run",return_value=SimpleNamespace(
+                    returncode=0,stdout=json.dumps(response).encode())):
+            with self.assertRaisesRegex(ValueError,"invalid OCR line"):
+                file_ocr.worker_extract("png",self.body,"eng",self.root)
+        with patch.object(file_ocr,"checked_data",return_value=self.root), patch.object(
+                file_ocr.subprocess,"run",side_effect=subprocess.TimeoutExpired("synthetic",0)):
+            with self.assertRaisesRegex(ValueError,"timed out"):
+                file_ocr.worker_extract("png",self.body,"eng",self.root)
+
+    def test_no_default_native_import(self):
+        result=subprocess.run([sys.executable,"-c","import sys; import cognitive_os.file_ocr; assert 'tesserocr' not in sys.modules and 'PIL' not in sys.modules"],
+                              timeout=10,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)

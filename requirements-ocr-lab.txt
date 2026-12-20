@@ -1,0 +1,3 @@
+# Optional isolated CPU OCR candidate. No external tesseract executable needed.
+tesserocr==2.13.0
+pillow==13.0.0

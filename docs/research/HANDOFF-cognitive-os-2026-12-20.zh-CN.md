@@ -86,3 +86,7 @@ python docs/research/experiments/file_workflow_probe.py
 ### 实际多语语义记忆候选（2026-12-21 JST）
 
 `134ba1f6bca46e230f142077d9914f7c26eeb509` 固定空间/流式检索已过 10/10 Windows/Linux CI。继续 [FastEmbed/ONNX CPU 语义候选](semantic-memory-cpu-2026-12-21.md)：真实公开多语量化制品、全部 hash 固定；2 CPU 线程、384 维、8 条显式已审阅来源，0 GPU；两次校验来源、纯临时 top 3 排序、不写数据库、不自动应用、不启用代理权限。独立合成中英日 14/14 top1 与近邻混淆 9/12 top1、10/12 top3；10/10 矛盾/不相关问题仍产生候选，错误精确时间高相似度，完整负面结果保留。Linux 全进程约 974 MiB 峰值 RSS、单 rank 含来源重验中位约 0.21–0.22 s，非真实设备/全局资源预算。不能把语义相似度当 truth/置信度，原精确引用及表格独立查值不变。新增可选 pinned requirements、真实 CLI、本地公开制品显式下载及 Windows/Linux CPU CI；最后实际结果及 SHA 查看 PR #6。真实用户设备/私人配置/GPU 不出本地。
+
+### CPU OCR 图像文件候选（2026-12-21 JST）
+
+语义版本 `0f9f0515b9308aaeeb454550be13d75f1c8f00d1` 已通过实际 12/12 CI；专门的 Windows/Linux 公开模型 CPU 测试复现相同正确/错误计数，Windows 约 896 MiB 全进程峰值工作集，原始 CI 合成 JSON 已补存，见 [语义报告](semantic-memory-cpu-2026-12-21.md)。继续 [Tesseract 原生图像 OCR](raster-ocr-cpu-2026-12-21.md)：真实 tesserocr 2.13.0 / Pillow 13.0.0、Tesseract 5.5.4、公开 eng/jpn/chi_sim 语言档案逐个 hash，进现有 Windows Job Object / Linux worker 资源模式，不启动外部引擎或占 GPU。显式选择 Vault PNG/JPEG，4 MiB / 800 万像素，只读返回候选文字、像素框/引擎置信度和原文件/清单摘要，非核实原文，默认解析、语义权威不变。实际合成清晰图像 3/3 去除空格后正确（仅英文 raw exact）；严重模糊 3/3 未恢复，保留空结果失败证据。Linux 实际 0.24–0.36 s/页，waited child RSS 高水 ~78 MiB（实验环境）。实际 OCR Windows/Linux CI、最新 SHA、下一步由 PR #6 交接。尚未接入扫描 PDF 光栅化、复杂版式、真实本地资源/模型，不发布任何私人配置。

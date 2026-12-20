@@ -57,7 +57,7 @@ def snapshot(root):
         yield Vault.readonly_view(root,db), anchor
 
 
-def resolve(vault, scope, batch, occurrence, alias, *, max_bytes=MAX_BYTES):
+def resolve(vault, scope, batch, occurrence, alias, *, max_bytes=MAX_BYTES, formats=FORMATS):
     manifest, checksum = vault.manifest(key(batch))
     require(manifest["scope"]==scope,"outside selected scope")
     matches = [e for e in manifest["entries"] if e["occurrence"]==occurrence]
@@ -70,11 +70,12 @@ def resolve(vault, scope, batch, occurrence, alias, *, max_bytes=MAX_BYTES):
     # source name only to identify format, never as a read path.
     name=manifest["source"] if entry["path"]=="." else entry["path"]
     kind = Path(name).suffix.lower().lstrip(".")
-    require(kind in FORMATS,"unsupported file kind")
+    require(kind in formats,"unsupported file kind")
     return Selection(alias,batch,occurrence,checksum,sha,size,kind)
 
 
-def checked_bytes(vault, scope, selection):
+def checked_bytes(vault, scope, selection, *, max_bytes=MAX_BYTES):
+    require(selection.size<=max_bytes,"object byte budget")
     path=plain(vault.root/"objects"/scope/selection.sha256)
     before=path.stat()
     require(stat.S_ISREG(before.st_mode) and before.st_nlink==1 and before.st_size==selection.size,
@@ -85,7 +86,7 @@ def checked_bytes(vault, scope, selection):
     with os.fdopen(fd,"rb") as stream:
         opened=os.fstat(stream.fileno())
         require(os.path.samestat(before,opened) and opened.st_nlink==1,"object replaced")
-        data=stream.read(MAX_BYTES+1)
+        data=stream.read(max_bytes+1)
         after=os.fstat(stream.fileno())
         require(after.st_size==opened.st_size and after.st_mtime_ns==opened.st_mtime_ns,"object changed")
     current=plain(path).stat()
