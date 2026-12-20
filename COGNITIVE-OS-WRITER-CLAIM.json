@@ -4,10 +4,10 @@
   "claimId": "public-dev-20261221-effect-bridge",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "f4cfc05e26832851620612dbc22e483973e24dd6",
+  "candidateHead": "7749154f7c553bec3473daa7cfd23e45e493ce17",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Interactive writer retains exclusive claim. a604908 exact 8 workflows/20 jobs success. f4cfc05 exact local 481 tests and actual 1024-vector hard-exit recovery, remote CI pending. Merged PDF geometry and independent text agreement under actual testing.",
+  "status": "Interactive writer retains exclusive claim. a604908 exact 20/20 success; f4cfc05 481 local, 7/8 workflows done at last check; merged 7749154 exact 487 local, actual six PDFs & owner DAG. CI ongoing. Exploring independent CPU raster OCR with pinned public models.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892737752",
-  "next": "Actual multilingual merged PDF geometry and independent PDFium bounded text regions, then inherited CI and remaining broader independent OCR/corpus/long-horizon runtime."
+  "next": "Actual independent OCR source/model inspection, CPU-only bounded artifact pinning, differential raster evidence and owner gate. Continue general work if real qualification available."
 }
