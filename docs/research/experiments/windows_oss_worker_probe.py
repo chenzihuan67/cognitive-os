@@ -1,0 +1,209 @@
+"""Real pinned Convira AppContainer launcher + actual Python OCR/parser workers.
+
+Hosted Windows synthetic qualification only. Never run on a real instance or
+grant any pre-existing path. The code copies a limited runner Python runtime
+into fresh scratch and grants only the copies, with no network capability.
+"""
+import argparse
+import base64
+import ctypes
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import sys
+import tempfile
+import time
+import uuid
+
+from cognitive_os import file_parsers, file_ocr
+from cognitive_os.ocr_worker import REVISION, checked_data
+from cognitive_os.worker_transport import run_worker
+
+MAX_COPY = 512 << 20
+UPSTREAM = "9013c323725155f1e2e3e95c597715c172dff0c1"
+PROBE = r"""
+import ctypes as c,json,socket,sys,subprocess
+from pathlib import Path
+from runpy import run_path
+from ctypes import wintypes as w
+allowed,forbidden,port=sys.argv[1:]
+k=c.WinDLL('kernel32',use_last_error=True)
+a=c.WinDLL('advapi32',use_last_error=True)
+k.GetCurrentProcess.restype=w.HANDLE
+k.CloseHandle.argtypes=[w.HANDLE]
+a.OpenProcessToken.argtypes=[w.HANDLE,w.DWORD,c.POINTER(w.HANDLE)]
+a.GetTokenInformation.argtypes=[w.HANDLE,c.c_int,c.c_void_p,w.DWORD,c.POINTER(w.DWORD)]
+token=w.HANDLE()
+assert a.OpenProcessToken(k.GetCurrentProcess(),8,c.byref(token))
+def query(which):
+    size=w.DWORD()
+    a.GetTokenInformation(token,which,None,0,c.byref(size))
+    assert 0<size.value<=65536
+    buf=c.create_string_buffer(size.value)
+    assert a.GetTokenInformation(token,which,buf,size,c.byref(size))
+    return c.cast(buf,c.POINTER(w.DWORD))[0]
+is_appcontainer=query(29)==1
+capabilities=query(30)
+k.CloseHandle(token)
+limits=run_path(str(Path(__file__).with_name('worker_limits.py')))['apply_windows_job']()
+checks={'appcontainer_token':is_appcontainer,'zero_capabilities':capabilities==0,
+'positive_read':Path(allowed).read_bytes()==b'public synthetic probe',
+'job_membership':limits['job_assigned'],'single_process':limits['active_processes']==1}
+try:
+    Path(forbidden).read_bytes()
+except PermissionError: checks['denied_read']=True
+else: checks['denied_read']=False
+try:
+    with open(allowed,'r+b'): pass
+except PermissionError: checks['denied_write']=True
+else: checks['denied_write']=False
+try:
+    with socket.create_connection(('127.0.0.1',int(port)),timeout=3): pass
+except OSError as e: checks['loopback_access_denied']=getattr(e,'winerror',None)==10013 or e.errno==10013
+else: checks['loopback_access_denied']=False
+try:
+    child=subprocess.run([sys.executable,'-I','-c','pass'],capture_output=True,timeout=5)
+    checks['extra_process_denied']=child.returncode!=0
+except OSError: checks['extra_process_denied']=True
+print(json.dumps({'checks':checks,'limits':limits}),flush=True)
+assert all(checks.values()),checks
+"""
+
+def stage_runtime(source,destination):
+    # Never ACL-grant the pre-existing setup-python installation. Copy only
+    # named Python components; no environment, tokens, config or user folders.
+    destination.mkdir()
+    total=0
+    paths=[source/"Lib",source/"DLLs",source/"python.exe"]
+    paths.extend(p for p in source.glob("*.dll") if p.is_file())
+    seen=set()
+    for origin in paths:
+        if origin in seen: continue
+        seen.add(origin)
+        assert origin.exists() and not origin.is_symlink()
+        for path in ([origin] if origin.is_file() else origin.rglob("*")):
+            if "__pycache__" in path.parts: continue
+            stat=path.lstat()
+            assert not path.is_symlink() and not getattr(stat,"st_file_attributes",0)&0x400
+            target=destination/path.relative_to(source)
+            if path.is_dir(): target.mkdir(parents=True,exist_ok=True);continue
+            assert path.is_file() and stat.st_nlink>=1
+            total+=stat.st_size
+            assert total<=MAX_COPY
+            target.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(path,target)
+    assert (destination/"python.exe").is_file()
+    return total
+
+
+def cleanup_profile(name):
+    # Upstream graceful cleanup deletes the profile; a hard-killed launcher
+    # cannot do it. This qualification owns this UUID only. Retry deletion
+    # solely for that synthetic profile, never inspect or modify other profiles.
+    userenv=ctypes.WinDLL("userenv",use_last_error=True)
+    userenv.DeleteAppContainerProfile.argtypes=[ctypes.c_wchar_p]
+    userenv.DeleteAppContainerProfile.restype=ctypes.c_long
+    result=userenv.DeleteAppContainerProfile(name)&0xffffffff
+    assert result in (0,0x80070490,0x80070002,0x80070003),f"profile cleanup failed {result}"
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("launcher",type=Path)
+    parser.add_argument("public_tessdata",type=Path)
+    parser.add_argument("--output",type=Path)
+    args=parser.parse_args()
+    assert sys.platform=="win32","actual Windows only"
+    launcher=args.launcher.resolve()
+    data=checked_data(args.public_tessdata)
+    source=Path(sys.base_prefix)
+    repo=Path(__file__).resolve().parents[3]
+    started=time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="cognitive-native-oss-") as tmp:
+        root=Path(tmp)
+        runtime=root/"python"
+        staged=stage_runtime(source,runtime)
+        work=root/"allowed"
+        denied=root/"denied"
+        work.mkdir();denied.mkdir()
+        for name in ("file_parsers.py","ocr_worker.py","worker_limits.py"):
+            shutil.copyfile(repo/"cognitive_os"/name,work/name)
+        (work/"probe.py").write_text(PROBE,encoding="utf-8")
+        allowed=work/"public.txt"; allowed.write_bytes(b"public synthetic probe")
+        forbidden=denied/"canary.txt"; forbidden.write_bytes(b"private synthetic canary")
+        assert allowed.read_bytes() and forbidden.read_bytes()
+        copied_data=work/"traineddata"
+        shutil.copytree(data,copied_data)
+        checked_data(copied_data)
+        # Only native-required system variables, synthetic cwd/temp paths.
+        env={name:os.environ[name] for name in ("LOCALAPPDATA","SystemRoot","WINDIR") if name in os.environ}
+        assert "LOCALAPPDATA" in env and "SystemRoot" in env
+        env|={"HOME":str(work),"TEMP":str(work),"TMP":str(work),
+              "PATH":str(Path(env["SystemRoot"])/"System32"),
+              "OMP_THREAD_LIMIT":"2","OMP_NUM_THREADS":"2"}
+        calls=[]
+        def call(script,*argv,payload=b"",limit=2_000_000):
+            profile="CognitiveOS.OSS."+uuid.uuid4().hex
+            grants=root/(profile+".txt")
+            # Only fresh generated paths; exact explicit deny for the canary.
+            grants.write_text(f"deny\t{denied}\nread\t{runtime}\nread\t{work}\n",encoding="utf-8")
+            try:
+                result=run_worker([str(launcher),profile,str(grants),"--",str(runtime/"python.exe"),
+                                   "-I","-B",str(work/script),*map(str,argv)],
+                                  input=payload,cwd=work,env=env,timeout=60,stdout_limit=limit)
+                assert result.returncode==0,f"{script}: native launcher/worker exit {result.returncode}"
+                value=json.loads(result.stdout)
+                assert not grants.exists(),"upstream did not remove grants file"
+                calls.append(script)
+                return value
+            finally:
+                cleanup_profile(profile)
+                if grants.exists():grants.unlink()
+        with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
+            listener.bind(("127.0.0.1",0));listener.listen(4)
+            port=listener.getsockname()[1]
+            with socket.create_connection(("127.0.0.1",port),timeout=2):pass
+            access=call("probe.py",allowed,forbidden,port)
+        assert all(access["checks"].values()),access
+        assert allowed.read_bytes()==b"public synthetic probe" and forbidden.read_bytes()==b"private synthetic canary"
+        body=b"Cedar\nWillow\n"
+        parser_payload=json.dumps({"kind":"txt","body":base64.b64encode(body).decode()}).encode()
+        actual=call("file_parsers.py","--worker",payload=parser_payload)
+        direct=file_parsers.worker_extract("txt",body)
+        assert actual==direct
+        fixture=json.loads((repo/"docs"/"evidence"/"ocr"/"eng-synthetic-fixture.json").read_text(encoding="utf-8"))
+        png=base64.b64decode(fixture["data_base64"],validate=True)
+        payload=json.dumps({"kind":"png","body":fixture["data_base64"],"language":"eng",
+                            "data":str(copied_data),"page":None}).encode("ascii")
+        actual=call("ocr_worker.py","--worker",payload=payload,limit=1<<20)
+        file_ocr.validate_response(actual,"png",None)
+        direct=file_ocr.worker_extract("png",png,"eng",data)
+        assert actual==direct
+        # Actual scanned-PDF native render + OCR through the same launcher.
+        from PIL import Image
+        import io
+        output=io.BytesIO()
+        with Image.open(io.BytesIO(png)) as image:
+            image.convert("RGB").save(output,"PDF",resolution=144)
+        pdf=output.getvalue()
+        payload=json.dumps({"kind":"pdf","body":base64.b64encode(pdf).decode(),
+                            "language":"eng","data":str(copied_data),"page":1}).encode("ascii")
+        actual=call("ocr_worker.py","--worker",payload=payload,limit=1<<20)
+        file_ocr.validate_response(actual,"pdf",1)
+        direct=file_ocr.worker_extract("pdf",pdf,"eng",data,page=1)
+        assert actual==direct
+        report={"synthetic":True,"upstream_revision":UPSTREAM,"native_worker_calls":calls,
+                "token_acl_network_job_checks":access["checks"],"worker_limits":access["limits"],
+                "direct_parser_equal":True,"direct_raster_ocr_equal":True,"direct_pdf_ocr_equal":True,
+                "public_data_revision":REVISION,"staged_runtime_bytes":staged,
+                "elapsed_seconds":round(time.monotonic()-started,3),
+                "production_default_enabled":False}
+    result=json.dumps(report,indent=2)+"\n"
+    if args.output: args.output.write_text(result,encoding="utf-8")
+    print(result,end="")
+
+
+if __name__=="__main__":
+    main()

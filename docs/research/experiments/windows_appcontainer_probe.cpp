@@ -196,13 +196,15 @@ int wmain(int argc,wchar_t** argv) {
         check(SUCCEEDED(hr) && app_sid,"create_appcontainer_profile",static_cast<unsigned long>(hr));
         created_profile=true;
         const auto app=sid_string(app_sid),user=current_user();
-        wchar_t temp[MAX_PATH+1]={},module[MAX_PATH+1]={},windows[MAX_PATH+1]={};
+        wchar_t temp[MAX_PATH+1]={},module[MAX_PATH+1]={},windows[MAX_PATH+1]={},local[MAX_PATH+1]={};
         DWORD n=GetTempPathW(MAX_PATH,temp);
         check(n>0 && n<MAX_PATH,"temp_path");
         n=GetModuleFileNameW(nullptr,module,MAX_PATH);
         check(n>0 && n<MAX_PATH,"module_path");
         n=GetWindowsDirectoryW(windows,MAX_PATH);
         check(n>0 && n<MAX_PATH,"windows_path");
+        n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,MAX_PATH);
+        check(n>0 && n<MAX_PATH,"required_localappdata");
         root=std::wstring(temp)+moniker;
         check(CreateDirectoryW(root.c_str(),nullptr)!=FALSE,"create_scratch");
         created_root=true;
@@ -255,9 +257,10 @@ int wmain(int argc,wchar_t** argv) {
         PROCESS_INFORMATION pi{};
         std::wstring cmd=quote(exe)+L" --child "+quote(permitted)+L" "+quote(forbidden)+L" "+
             std::to_wstring(port)+L" "+quote(app)+L" "+quote(exe);
-        // No environment secrets: only the four generated system/scratch values.
+        // Explicit minimum environment; LOCALAPPDATA is required for native
+        // profile resolution (203 otherwise). Never log its value.
         std::wstring env;
-        for(const auto& entry:{std::wstring(L"SystemRoot=")+windows,std::wstring(L"TEMP=")+allow,
+        for(const auto& entry:{std::wstring(L"LOCALAPPDATA=")+local,std::wstring(L"SystemRoot=")+windows,std::wstring(L"TEMP=")+allow,
                               std::wstring(L"TMP=")+allow,std::wstring(L"WINDIR=")+windows}){
             env+=entry;env.push_back(L'\0');
         }
