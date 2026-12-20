@@ -116,7 +116,7 @@ def probe_server_guards(url):
                 production_approved=False)
 
 
-async def trial(url, name, framework):
+async def trial(url, name, framework, max_tokens=192):
     require(framework in ("agents","pydantic","agents-scope"), "unknown framework")
     scoped=framework=="agents-scope"
     trace = None
@@ -219,11 +219,11 @@ async def trial(url, name, framework):
                             agent = Agent(name="disposable CPU model trial",
                                 model=OpenAIChatCompletionsModel(model=MODEL, openai_client=api),
                                 tools=[make_tool(n, sch) for n,sch in (SCOPE_SCHEMAS if scoped else SCHEMAS).items()], instructions=instructions,
-                                model_settings=ModelSettings(temperature=0, max_tokens=192, parallel_tool_calls=False))
+                                model_settings=ModelSettings(temperature=0, max_tokens=max_tokens, parallel_tool_calls=False))
                         else:
                             agent=Agent(OpenAIChatModel(MODEL,provider=OpenAIProvider(openai_client=api)),
                                 toolsets=[channel], instructions=instructions, retries=0, max_tool_concurrency=1,
-                                model_settings=dict(temperature=0,max_tokens=192,parallel_tool_calls=False))
+                                model_settings=dict(temperature=0,max_tokens=max_tokens,parallel_tool_calls=False))
                             agent.instrument=False
                         start = monotonic()
                         error = None
@@ -334,13 +334,16 @@ async def trial(url, name, framework):
                 runner_error=error, elapsed_seconds=elapsed, restart_checked=True, owner_effect=effect, **stats)
 
 
-async def run(url,framework):
+async def run(url,framework,max_tokens=192,focus_long_id=False):
     results=[]
     cases=("dynamic","replay","conflict","foreign") if framework=="agents-scope" else ("read","propose","foreign","dynamic","replay","cancel","lesson","forbidden")
+    if focus_long_id:
+        cases=("dynamic","replay")
     for name in cases:
-        results.append(await trial(url,name,framework))
+        results.append(await trial(url,name,framework,max_tokens))
         print(json.dumps(results[-1]), file=sys.stderr, flush=True)
     return dict(suite="local-cpu-model-probe:3", framework=framework, runner_build="b13541", model=MODEL,
+                max_tokens=max_tokens, focus_long_id=focus_long_id,
                 model_sha256=MODEL_SHA, actual_inference=all(r["generated_tokens"]>0 for r in results), cases=results,
                 probe_cases_all_passed=all(r["quality_pass"] and r["generated_tokens"]>0 for r in results), model_qualified=False,
                 os_isolation_verified=False, real_device_verified=False, production_approved=False)
@@ -352,6 +355,8 @@ if __name__ == "__main__":
     parser.add_argument("weights", type=lambda s: Path(s).resolve())
     parser.add_argument("--framework",choices=("agents","pydantic","agents-scope"),default="agents")
     parser.add_argument("--guard-only",action="store_true",help="only test HTTP boundary statuses; no generation")
+    parser.add_argument("--max-tokens",type=int,choices=(192,384),default=192)
+    parser.add_argument("--focus-long-id",action="store_true",help="targeted follow-up: only dynamic and replay")
     args=parser.parse_args()
     with server(args.archive,args.weights) as url:
-        print(json.dumps(probe_server_guards(url) if args.guard_only else asyncio.run(run(url,args.framework))))
+        print(json.dumps(probe_server_guards(url) if args.guard_only else asyncio.run(run(url,args.framework,args.max_tokens,args.focus_long_id))))
