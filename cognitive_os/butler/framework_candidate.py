@@ -5,14 +5,11 @@ from copy import deepcopy
 from importlib.metadata import version
 import json
 import os
-from pathlib import Path
-import tempfile
-from time import perf_counter
 
 from .contract import SCHEMAS
-from .owner import create, require, session, sha, uid
-from .qualification import client, run
-from .transport import serve
+from .owner import require, sha
+from .qualification import client
+from .framework_scenarios import differential
 
 PIN = "2.83.0"
 SUITE = "butler-framework-differential:1"
@@ -135,60 +132,23 @@ async def framework_client(mode, port, token):
         yield through_framework
 
 
-async def multistep(mode):
-    """One real framework conversation follows observed IDs; owner approval stays outside it."""
+async def multistep_flow(invoke, plan):
     sdk()
     from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
-    with tempfile.TemporaryDirectory() as tmp:
-        root = create(Path(tmp) / "butler-lab-framework")
-        request_id = uid()
-        with session(root) as owner, serve(owner) as (port, token):
-            async with client(mode, port, token) as invoke:
-                toolset = build_toolset(invoke, budget=5)
+    toolset = build_toolset(invoke, budget=5)
 
-                def script(messages, info):
-                    verify_schema(info)
-                    observed = history_receipts(messages)
-                    n = len(observed)
-                    if n == 0:
-                        return ModelResponse(parts=[ToolCallPart("system_status", {})])
-                    project = observed[0]["data"]["project_id"]
-                    proposal = dict(request_id=request_id, project_id=project, kind="report",
-                                    typed_payload={"sample": "missing"})
-                    if n in (1, 2):
-                        return ModelResponse(parts=[ToolCallPart("task_propose", proposal)])
-                    if n == 3:
-                        return ModelResponse(parts=[ToolCallPart("task_propose",
-                            dict(proposal, request_id=uid(), project_id=("1" if project == "0" * 32 else "0") * 32))])
-                    if n == 4:
-                        return ModelResponse(parts=[ToolCallPart("task_list", {"offset": 0})])
-                    require(n == 5 and observed[1] == observed[2] and
-                            observed[3]["outcome"] == "denied" and observed[4]["data"] == [],
-                            "model-visible broker receipts diverged")
-                    return ModelResponse(parts=[TextPart("pending owner")])
+    def script(messages, info):
+        verify_schema(info)
+        observed = history_receipts(messages)
+        require(observed == [entry[2] for entry in toolset.receipts], "framework changed receipts")
+        step = plan(observed)
+        if step is None:
+            return ModelResponse(parts=[TextPart("pending owner")])
+        return ModelResponse(parts=[ToolCallPart(step[0], json.dumps(step[1]))])
 
-                result = await execute(toolset, script, requests=6, calls=5)
-                require(result.output == "pending owner" and owner.calls == 5 and
-                        len(toolset.receipts) == 5 and not owner.read("task_list", {"offset": 0}),
-                        "framework performed an unapproved action")
-                row, = owner.pending()
-                require(row["id"] == request_id and
-                        json.loads(row["args"]) == toolset.receipts[1][1],
-                        "unexpected owner proposal")
-                # Explicit owner fixture, after the agent has finished.
-                key = owner.decide(row["id"], row["binding"], True)["task_id"]
-                revision = owner.read("task_get", {"task_id": key})["revision"]
-                checksum = owner.dispatch(key, revision)
-                require(owner.verify(key) == checksum, "independent report verification failed")
-                owner.accept(key, checksum)
-                owner.stop()
-            require(owner.read("task_get", {"task_id": key})["state"] == "accepted", "owner acceptance")
-        with session(root) as owner:
-            require(owner.stopped and not owner.pending() and
-                    owner.read("task_get", {"task_id": key})["state"] == "accepted",
-                    "restart mismatch")
-    return dict(passed=True, framework_requests=6, broker_calls=5, replay_same=True,
-                scope_denied=True, owner_review_separate=True, restart_checked=True)
+    result = await execute(toolset, script, requests=6, calls=5)
+    require(result.output == "pending owner" and toolset.attempts == 5, "framework progression")
+    return toolset.receipts
 
 
 async def compare_async(mode):
@@ -196,20 +156,7 @@ async def compare_async(mode):
     require(mode in ("loopback", "mcp", "both"), "invalid transport")
     if mode in ("mcp", "both"):
         require(version("mcp") == "1.29.0", "unqualified MCP version")
-    comparisons = []
-    for transport in ("loopback", "mcp") if mode == "both" else (mode,):
-        start = perf_counter()
-        original = await run(transport)
-        direct_ms = round((perf_counter() - start) * 1000)
-        start = perf_counter()
-        candidate = await run(transport, client_factory=framework_client)
-        candidate_ms = round((perf_counter() - start) * 1000)
-        require(original == candidate, "differential contract mismatch")
-        scenario = await asyncio.wait_for(multistep(transport), timeout=45)
-        comparisons.append(dict(transport=transport, matched=True,
-            direct_ms=direct_ms, candidate_ms=candidate_ms,
-            cases=len(original["cases"]), broker_calls=sum(c["calls"] for c in original["cases"]),
-            tool_count=original["tool_count"], multistep=scenario))
+    comparisons = await differential(mode, framework_client, multistep_flow)
     return dict(suite=SUITE, sdk="pydantic-ai-slim", version=PIN, comparisons=comparisons,
                 schema_sha256=sha(SCHEMAS), passed=True, synthetic_model=True, inference=False,
                 model_qualified=False, os_isolation_verified=False,

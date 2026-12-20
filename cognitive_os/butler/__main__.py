@@ -138,6 +138,8 @@ def main():
     qualify.add_argument("--transport",choices=("loopback","mcp"),default="loopback")
     framework = sub.add_parser("qualify-framework",help="compare optional PydanticAI candidate with direct synthetic broker")
     framework.add_argument("--transport",choices=("loopback","mcp","both"),default="both")
+    agent_sdk = sub.add_parser("qualify-agents-sdk",help="compare separate OpenAI Agents SDK synthetic candidate")
+    agent_sdk.add_argument("--transport",choices=("loopback","mcp","both"),default="both")
     evidence = sub.add_parser("inspect-report", help="verify a synthetic evidence capsule without activating a lab")
     evidence.add_argument("filename",type=Path)
     evidence.add_argument("anchor")
@@ -162,6 +164,9 @@ def main():
         return print(json.dumps(qualify(args.transport),ensure_ascii=True))
     if args.action=="qualify-framework":
         from .framework_candidate import compare
+        return print(json.dumps(compare(args.transport),ensure_ascii=True))
+    if args.action=="qualify-agents-sdk":
+        from .agents_candidate import compare
         return print(json.dumps(compare(args.transport),ensure_ascii=True))
     if args.action=="smoke":
         return smoke()
