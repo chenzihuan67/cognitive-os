@@ -1,11 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "public-dev-20261221-e5ea949",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "e5ea9499b124d66a089acd87ec0e6e3578e871a7",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Exact CI and synthetic supervisor-scale verification running. Do not start another writer."
+  "status": "Exact acceptance complete: 8 workflows / 20 jobs success. Prior writer has stopped all project code writes. No private handoff; next public continuation may claim.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892223229",
+  "next": "Recoverable effect adapter with independent permission/owner enforcement and actual synthetic reconciliation; wider small model holdouts; complex multilingual OCR/knowledge scale; runtime integration. No user action required, no production or private data."
 }
