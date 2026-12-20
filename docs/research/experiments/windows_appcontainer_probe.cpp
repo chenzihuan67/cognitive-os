@@ -138,6 +138,7 @@ std::wstring quote(const std::wstring& text) {
 int child(int argc,wchar_t** argv) {
     if(argc!=7) return 201;
     DWORD failed=0;
+    int network_error=0; bool started_winsock=false;
     try {
         HANDLE raw=nullptr;
         check(OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw)!=FALSE,"child_token");
@@ -153,9 +154,12 @@ int child(int argc,wchar_t** argv) {
         if(!access_denied(argv[3],GENERIC_READ)) failed|=16;
         if(!access_denied(argv[2],GENERIC_WRITE)) failed|=32;
         WSADATA ws{};
-        if(WSAStartup(MAKEWORD(2,2),&ws)!=0) failed|=64;
+        network_error=WSAStartup(MAKEWORD(2,2),&ws);
+        if(network_error!=0) failed|=64;
         else {
-            if(loopback_connect(static_cast<unsigned short>(std::stoul(argv[4])))!=WSAEACCES) failed|=64;
+            started_winsock=true;
+            network_error=loopback_connect(static_cast<unsigned short>(std::stoul(argv[4])));
+            if(network_error!=WSAEACCES) failed|=64;
             WSACleanup();
         }
         BOOL in_job=FALSE;
@@ -173,7 +177,7 @@ int child(int argc,wchar_t** argv) {
             failed|=512;
         }
     } catch(...) {return 202;}
-    return static_cast<int>(failed);
+    return static_cast<int>(failed | (started_winsock?1024u:0u) | (static_cast<DWORD>(network_error)<<11));
 }
 
 int wmain(int argc,wchar_t** argv) {
@@ -182,7 +186,8 @@ int wmain(int argc,wchar_t** argv) {
     if(argc!=1) return 204;
     std::wstring moniker,root;
     PSID app_sid=nullptr; bool created_profile=false,created_root=false,wsa=false;
-    DWORD exit_code=9999;
+    DWORD exit_code=9999,checks_mask=9999,network_error=9999;
+    bool winsock_started=false,unexpected_connection=false;
     bool qualified=false;
     try {
         GUID guid{};
@@ -231,6 +236,8 @@ int wmain(int argc,wchar_t** argv) {
               "parent_loopback_listen",WSAGetLastError());
         auto port=ntohs(address.sin_port);
         check(loopback_connect(port)==0,"parent_positive_loopback_control");
+        { Socket control(accept(listener.s,nullptr,nullptr));
+          check(control.s!=INVALID_SOCKET,"parent_positive_accept",WSAGetLastError()); }
 
         // Standard native AppContainer startup attribute. No capabilities.
         SECURITY_CAPABILITIES capabilities{}; capabilities.AppContainerSid=app_sid;
@@ -282,7 +289,13 @@ int wmain(int argc,wchar_t** argv) {
             throw Error{"appcontainer_timeout",waited};
         }
         check(GetExitCodeProcess(process.h,&exit_code)!=FALSE,"child_exit_code");
-        check(exit_code==0,"native_child_checks",exit_code);
+        checks_mask=exit_code&1023u; winsock_started=(exit_code&1024u)!=0; network_error=exit_code>>11;
+        fd_set incoming;FD_ZERO(&incoming);FD_SET(listener.s,&incoming);timeval immediate{0,0};
+        int ready=select(0,&incoming,nullptr,nullptr,&immediate);
+        check(ready>=0,"parent_loopback_result",WSAGetLastError());
+        unexpected_connection=ready>0;
+        check(checks_mask==0 && winsock_started && network_error==WSAEACCES && !unexpected_connection,
+              "native_child_checks",exit_code);
         check(readable(permitted)&&readable(forbidden),"canaries_unchanged");
         qualified=true;
     } catch(const Error& e) {
@@ -298,7 +311,10 @@ int wmain(int argc,wchar_t** argv) {
         scratch_clean=!ec && !std::filesystem::exists(root,ec);
     }
     std::cout<<"{\"synthetic\":true,\"appcontainer_differential_qualified\":"<<(qualified?"true":"false")
-             <<",\"child_exit_code\":"<<exit_code<<",\"profile_cleaned\":"<<(profile_clean?"true":"false")
+             <<",\"child_exit_code\":"<<exit_code<<",\"checks_mask\":"<<checks_mask
+             <<",\"network_error\":"<<network_error<<",\"winsock_started\":"<<(winsock_started?"true":"false")
+             <<",\"unexpected_loopback_connection\":"<<(unexpected_connection?"true":"false")
+             <<",\"profile_cleaned\":"<<(profile_clean?"true":"false")
              <<",\"scratch_cleaned\":"<<(scratch_clean?"true":"false")
              <<",\"production_parser_integrated\":false}\n";
     return qualified&&profile_clean&&scratch_clean?0:1;

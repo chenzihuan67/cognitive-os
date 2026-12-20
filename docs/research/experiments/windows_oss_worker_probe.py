@@ -9,6 +9,7 @@ import base64
 import ctypes
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -24,51 +25,67 @@ from cognitive_os.worker_transport import run_worker
 MAX_COPY = 512 << 20
 UPSTREAM = "9013c323725155f1e2e3e95c597715c172dff0c1"
 PROBE = r"""
-import ctypes as c,json,socket,sys,subprocess
-from pathlib import Path
-from runpy import run_path
-from ctypes import wintypes as w
-allowed,forbidden,port=sys.argv[1:]
-k=c.WinDLL('kernel32',use_last_error=True)
-a=c.WinDLL('advapi32',use_last_error=True)
-k.GetCurrentProcess.restype=w.HANDLE
-k.CloseHandle.argtypes=[w.HANDLE]
-a.OpenProcessToken.argtypes=[w.HANDLE,w.DWORD,c.POINTER(w.HANDLE)]
-a.GetTokenInformation.argtypes=[w.HANDLE,c.c_int,c.c_void_p,w.DWORD,c.POINTER(w.DWORD)]
-token=w.HANDLE()
-assert a.OpenProcessToken(k.GetCurrentProcess(),8,c.byref(token))
-def query(which):
-    size=w.DWORD()
-    a.GetTokenInformation(token,which,None,0,c.byref(size))
-    assert 0<size.value<=65536
-    buf=c.create_string_buffer(size.value)
-    assert a.GetTokenInformation(token,which,buf,size,c.byref(size))
-    return c.cast(buf,c.POINTER(w.DWORD))[0]
-is_appcontainer=query(29)==1
-capabilities=query(30)
-k.CloseHandle(token)
-limits=run_path(str(Path(__file__).with_name('worker_limits.py')))['apply_windows_job']()
-checks={'appcontainer_token':is_appcontainer,'zero_capabilities':capabilities==0,
-'positive_read':Path(allowed).read_bytes()==b'public synthetic probe',
-'job_membership':limits['job_assigned'],'single_process':limits['active_processes']==1}
+import json,sys
+stage="imports"
 try:
-    Path(forbidden).read_bytes()
-except PermissionError: checks['denied_read']=True
-else: checks['denied_read']=False
-try:
-    with open(allowed,'r+b'): pass
-except PermissionError: checks['denied_write']=True
-else: checks['denied_write']=False
-try:
-    with socket.create_connection(('127.0.0.1',int(port)),timeout=3): pass
-except OSError as e: checks['loopback_access_denied']=getattr(e,'winerror',None)==10013 or e.errno==10013
-else: checks['loopback_access_denied']=False
-try:
-    child=subprocess.run([sys.executable,'-I','-c','pass'],capture_output=True,timeout=5)
-    checks['extra_process_denied']=child.returncode!=0
-except OSError: checks['extra_process_denied']=True
-print(json.dumps({'checks':checks,'limits':limits}),flush=True)
-assert all(checks.values()),checks
+    import ctypes as c,socket,subprocess
+    from pathlib import Path
+    from runpy import run_path
+    from ctypes import wintypes as w
+    stage="arguments"
+    allowed,forbidden,port=sys.argv[1:]
+    stage="token"
+    k=c.WinDLL('kernel32',use_last_error=True)
+    a=c.WinDLL('advapi32',use_last_error=True)
+    k.GetCurrentProcess.restype=w.HANDLE
+    k.CloseHandle.argtypes=[w.HANDLE]
+    a.OpenProcessToken.argtypes=[w.HANDLE,w.DWORD,c.POINTER(w.HANDLE)]
+    a.GetTokenInformation.argtypes=[w.HANDLE,c.c_int,c.c_void_p,w.DWORD,c.POINTER(w.DWORD)]
+    token=w.HANDLE()
+    assert a.OpenProcessToken(k.GetCurrentProcess(),8,c.byref(token))
+    def query(which):
+        size=w.DWORD()
+        a.GetTokenInformation(token,which,None,0,c.byref(size))
+        assert 0<size.value<=65536
+        buf=c.create_string_buffer(size.value)
+        assert a.GetTokenInformation(token,which,buf,size,c.byref(size))
+        return c.cast(buf,c.POINTER(w.DWORD))[0]
+    is_appcontainer=query(29)==1
+    capabilities=query(30)
+    k.CloseHandle(token)
+    stage="nested_job"
+    limits=run_path(str(Path(__file__).with_name('worker_limits.py')))['apply_windows_job']()
+    stage="acl"
+    checks={'appcontainer_token':is_appcontainer,'zero_capabilities':capabilities==0,
+    'positive_read':Path(allowed).read_bytes()==b'public synthetic probe',
+    'job_membership':limits['job_assigned'],'single_process':limits['active_processes']==1}
+    try:
+        Path(forbidden).read_bytes()
+    except PermissionError: checks['denied_read']=True
+    else: checks['denied_read']=False
+    try:
+        with open(allowed,'r+b'): pass
+    except PermissionError: checks['denied_write']=True
+    else: checks['denied_write']=False
+    stage="loopback"
+    network_error=0
+    try:
+        with socket.create_connection(('127.0.0.1',int(port)),timeout=3): pass
+    except OSError as e:
+        network_error=getattr(e,'winerror',None) or e.errno
+        checks['loopback_access_denied']=network_error==10013
+    else: checks['loopback_access_denied']=False
+    stage="child_limit"
+    try:
+        child=subprocess.run([sys.executable,'-I','-c','pass'],capture_output=True,timeout=5)
+        checks['extra_process_denied']=child.returncode!=0
+    except OSError: checks['extra_process_denied']=True
+    print(json.dumps({'checks':checks,'limits':limits,'network_error':network_error}),flush=True)
+    if not all(checks.values()): sys.exit(1)
+except Exception as exc:
+    print(json.dumps({'failure_stage':stage,'error_type':type(exc).__name__,
+                      'windows_error':getattr(exc,'winerror',None) or getattr(exc,'errno',None)}),flush=True)
+    sys.exit(1)
 """
 
 def stage_runtime(source,destination):
@@ -149,22 +166,59 @@ def main():
             grants=root/(profile+".txt")
             # Only fresh generated paths; exact explicit deny for the canary.
             grants.write_text(f"deny\t{denied}\nread\t{runtime}\nread\t{work}\n",encoding="utf-8")
+            caged=root/(profile+".report")
             try:
-                result=run_worker([str(launcher),profile,str(grants),"--",str(runtime/"python.exe"),
+                result=run_worker([str(launcher),profile,str(grants),"--probe-report",str(caged),"--",str(runtime/"python.exe"),
                                    "-I","-B",str(work/script),*map(str,argv)],
                                   input=payload,cwd=work,env=env,timeout=60,stdout_limit=limit)
-                assert result.returncode==0,f"{script}: native launcher/worker exit {result.returncode}"
-                value=json.loads(result.stdout)
-                assert not grants.exists(),"upstream did not remove grants file"
+                pre_resume_caged=caged.exists() and caged.read_text().splitlines()[0]=="caged=1"
+                try: value=json.loads(result.stdout)
+                except (ValueError,UnicodeError): value=None
+                if result.returncode!=0:
+                    if script=="probe.py" and isinstance(value,dict):
+                        print(json.dumps({"synthetic_probe_failure":value,"pre_resume_caged":pre_resume_caged}))
+                    else:
+                        print(json.dumps({"synthetic_worker_failure":script,"pre_resume_caged":pre_resume_caged,
+                                          "exit_code":result.returncode,"stdout_bytes":len(result.stdout)}))
+                    # The input/workers are public synthetic only. On an
+                    # empty stdout result, repeat with bounded merged pipes
+                    # to learn the fixed upstream stage/error, never print raw.
+                    if value is None:
+                        diagnose(script,argv,payload)
+                    raise AssertionError(f"{script}: native launcher/worker exit {result.returncode}")
+                assert pre_resume_caged,"upstream pre-resume job proof missing"
+                assert value is not None and not grants.exists(),"missing output or grants cleanup"
                 calls.append(script)
                 return value
             finally:
                 cleanup_profile(profile)
                 if grants.exists():grants.unlink()
+                if caged.exists():caged.unlink()
+        def diagnose(script,argv,payload):
+            profile="CognitiveOS.Diag."+uuid.uuid4().hex
+            grant=root/(profile+".txt")
+            grant.write_text(f"deny\t{denied}\nread\t{runtime}\nread\t{work}\n",encoding="utf-8")
+            # A separate trusted helper duplicates stdout as stderr solely
+            # for this synthetic diagnostic; outer transport caps merged output.
+            code="import subprocess,sys; p=subprocess.run(sys.argv[1:],stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stdout,timeout=45,close_fds=True); raise SystemExit(p.returncode)"
+            try:
+                res=run_worker([sys.executable,"-I","-c",code,str(launcher),profile,str(grant),"--",
+                                str(runtime/"python.exe"),"-I","-B",str(work/script),*map(str,argv)],
+                               input=payload,cwd=work,env=env,timeout=60,stdout_limit=65536)
+                raw=res.stdout.decode("utf-8",errors="replace")
+                print(json.dumps({"synthetic_diagnostic_exit":res.returncode,
+                    "numeric_codes":re.findall(r"(?:code|error)[: =]+(\d+)",raw,flags=re.I)[:10],
+                    "known_stages":[stage for stage in ("CreateProcessW","AssignProcessToJobObject","CreateAppContainerProfile",
+                        "granting directory access","Fatal Python error","ModuleNotFoundError","PermissionError","OSError",
+                        "LOCALAPPDATA","ImportError","init_fs_encoding") if stage in raw]}))
+            finally:
+                cleanup_profile(profile)
+                if grant.exists():grant.unlink()
         with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
             listener.bind(("127.0.0.1",0));listener.listen(4)
             port=listener.getsockname()[1]
-            with socket.create_connection(("127.0.0.1",port),timeout=2):pass
+            with socket.create_connection(("127.0.0.1",port),timeout=2):
+                peer,_=listener.accept();peer.close()
             access=call("probe.py",allowed,forbidden,port)
         assert all(access["checks"].values()),access
         assert allowed.read_bytes()==b"public synthetic probe" and forbidden.read_bytes()==b"private synthetic canary"
