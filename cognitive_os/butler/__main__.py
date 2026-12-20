@@ -136,6 +136,8 @@ def main():
     sub.add_parser("smoke")
     qualify = sub.add_parser("qualify-synthetic",help="run disposable deterministic broker capability checks")
     qualify.add_argument("--transport",choices=("loopback","mcp"),default="loopback")
+    framework = sub.add_parser("qualify-framework",help="compare optional PydanticAI candidate with direct synthetic broker")
+    framework.add_argument("--transport",choices=("loopback","mcp","both"),default="both")
     evidence = sub.add_parser("inspect-report", help="verify a synthetic evidence capsule without activating a lab")
     evidence.add_argument("filename",type=Path)
     evidence.add_argument("anchor")
@@ -158,6 +160,9 @@ def main():
     if args.action=="qualify-synthetic":
         from .qualification import qualify
         return print(json.dumps(qualify(args.transport),ensure_ascii=True))
+    if args.action=="qualify-framework":
+        from .framework_candidate import compare
+        return print(json.dumps(compare(args.transport),ensure_ascii=True))
     if args.action=="smoke":
         return smoke()
     if args.action=="inspect-report":
