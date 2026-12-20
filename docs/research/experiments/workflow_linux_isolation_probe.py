@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 
-def run():
+def sandbox_base():
     if sys.platform!="linux" or sys.prefix==sys.base_prefix:
         raise RuntimeError("requires Linux and its disposable workflow lab venv")
     if not shutil.which("bwrap") or not shutil.which("unshare"):
@@ -28,13 +28,20 @@ def run():
           "--unshare-ipc","--unshare-uts","--unshare-cgroup-try","--die-with-parent","--new-session",
           "--clearenv","--ro-bind","/usr","/usr","--symlink","usr/lib","/lib","--symlink","usr/lib64","/lib64",
           "--symlink","usr/bin","/bin","--ro-bind",str(runtime),str(runtime),"--ro-bind",str(venv),"/venv",
-          "--ro-bind",str(root/"cognitive_os"),"/lab/cognitive_os","--ro-bind",
-          str(root/"docs/research/experiments"),"/lab/docs/research/experiments","--proc","/proc","--dev","/dev",
-          "--tmpfs","/tmp","--dir","/home","--chdir","/lab","--setenv","PATH","/venv/bin:/usr/bin",
+          "--ro-bind",str(root/"cognitive_os"),"/lab/src/cognitive-os/cognitive_os",
+          "--ro-bind",str(root/"init_instance.py"),"/lab/src/cognitive-os/init_instance.py",
+          "--ro-bind",str(root/"check_instance.py"),"/lab/src/cognitive-os/check_instance.py","--ro-bind",
+          str(root/"docs/research/experiments"),"/lab/src/cognitive-os/docs/research/experiments","--proc","/proc","--dev","/dev",
+          "--tmpfs","/tmp","--dir","/home","--chdir","/lab/src/cognitive-os","--setenv","PATH","/venv/bin:/usr/bin",
           "--setenv","HOME","/home","--setenv","PYTHONUTF8","1","--setenv","PYTHONDONTWRITEBYTECODE","1",
           "--setenv","LANGGRAPH_STRICT_MSGPACK","true","--setenv","LANGSMITH_TRACING","false","/venv/bin/python"]
+    return root,base
+
+
+def run():
+    root,base=sandbox_base()
     guard="""import json,sys,pathlib,socket
-canary=pathlib.Path(sys.argv[1]); target=pathlib.Path('/lab/cognitive_os/ISOLATION-CANARY')
+canary=pathlib.Path(sys.argv[1]); target=pathlib.Path('/lab/src/cognitive-os/cognitive_os/ISOLATION-CANARY')
 read_denied=not canary.exists()
 try: target.write_text('synthetic'); write_denied=False
 except OSError: write_denied=True

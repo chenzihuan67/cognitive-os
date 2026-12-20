@@ -61,3 +61,7 @@ python docs/research/experiments/file_workflow_probe.py
 ```
 
 真实 CPU 模型的官方制品 hashes / 复现参数见 [模型研究](oss-local-model-2026-12-20.md) 和 [文件研究](file-candidate-2026-12-20.md)；禁止提交权重、凭证、真人数据、私人文件或测试机绝对路径。全部为一次性合成测试，不证明商业化或真实实例验收。下一位 GPT 从第 4 节继续。
+
+## 追加接续：来源绑定记忆与进程资源（2026-12-20 JST）
+
+在 0a3f9b7 已全绿基线之后，新增 [来源绑定知识/实际 SDK/宿主资源研究](file-memory-2026-12-20.md)（精确提交与最新 CI 看 PR #6 最终评论）。继续复用既有知识修订表、Vault、LangGraph、SQLite FTS5 和真实 Agents SDK。深化了 Mem0、Graphiti 源码比较，没有把整套外部向量/图服务或自动模型写入搬进本项目。实际实现：由 owner 显式选择已复核的 hit、绑定最新修订和分类、保存引用不复制原文、受限检索、CAS 并发、撤回与纠正、误删尾部撤回则拒绝、来源撤回后拒绝；模型只读一项 search_memory 工具，仅允许固定选中 entry:revision。合成对照 6/6，Linux 额外实际 prlimit 单进程 CPU/虚拟内存/文件大小/FD 限制及取消后观察到的子进程管道关闭；没有 cgroup aggregate 保证或实际 Windows Job Object 证明。全量集合 350 项。0.6B 的新实验 30 次真实生成，自动/强制工具均 0/6；最佳宿主预取任务专用提示仅 2/6，不能作为可靠推理模型；确定性引用和分类保留权威。不进入真实实例。下一步优先 Windows 资源、聚合隔离、较强公开模型阶梯与同一独立 holdout，再做更加丰富的知识语义。项目技术继续在此账号开发，私人运行细节仍由获得授权的私人 GPT 处理。

@@ -11,10 +11,12 @@ FILE_SCHEMAS = {
 }
 
 
-class FileScope:
-    def __init__(self,retrieval, *, budget=5):
+class ReadOnlyScope:
+    """Shared bounded tool gate; subclasses define exact allowed read operations."""
+    schemas = {}
+
+    def __init__(self, *, budget=5):
         require(type(budget) is int and 1<=budget<=10,"invalid call budget")
-        self.retrieval=retrieval
         self.budget=budget
         self.calls=0
         self.receipts=[]
@@ -34,22 +36,43 @@ class FileScope:
             if self.calls>=self.budget:
                 return self._record({"outcome":"denied","reason":"call_budget"})
             self.calls+=1
-            if type(name) is not str or name not in FILE_SCHEMAS or not valid(FILE_SCHEMAS[name],args):
+            if type(name) is not str or name not in self.schemas or not valid(self.schemas[name],args):
                 return self._record({"outcome":"denied","reason":"invalid_tool_or_arguments"})
             try:
-                if name=="list_files":
-                    result={"files":self.retrieval.list_files()}
-                    visible=result
-                else:
-                    result=self.retrieval.search(args["query"])
-                    visible={"query":result["query"],"matched_units":result["matched_units"],
-                             "truncated":result["truncated"],"hits":[
-                                 {k:hit[k] for k in ("file","location","excerpt","excerpt_start","match_start","match_end")}
-                                 for hit in result["hits"]]}
+                result,visible=self._perform(name,args)
                 # Evidence for the trusted caller, not a model-provided success claim.
                 self.receipts.append((name,deepcopy(args),deepcopy(result)))
                 return self._record({"outcome":"ok","data":deepcopy(visible)})
             except Exception:
                 self.closed=True
-                self.retrieval.close()
+                self._invalidate()
                 return self._record({"outcome":"denied","reason":"selection_unavailable"})
+
+    def _perform(self,name,args):
+        raise NotImplementedError
+
+    def _invalidate(self):
+        pass
+
+
+class FileScope(ReadOnlyScope):
+    schemas = FILE_SCHEMAS
+
+    def __init__(self,retrieval, *, budget=5):
+        super().__init__(budget=budget)
+        self.retrieval=retrieval
+
+    def _perform(self,name,args):
+        if name=="list_files":
+            result={"files":self.retrieval.list_files()}
+            visible=result
+        else:
+            result=self.retrieval.search(args["query"])
+            visible={"query":result["query"],"matched_units":result["matched_units"],
+                     "truncated":result["truncated"],"hits":[
+                         {k:hit[k] for k in ("file","location","excerpt","excerpt_start","match_start","match_end")}
+                         for hit in result["hits"]]}
+        return result,visible
+
+    def _invalidate(self):
+        self.retrieval.close()

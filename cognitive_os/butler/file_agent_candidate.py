@@ -29,7 +29,7 @@ SCENARIOS = [
 ]
 
 
-def candidate_tools(scope):
+def candidate_tools(scope, *, schemas=FILE_SCHEMAS, descriptions=None):
     sdk()
     from agents import FunctionTool
     from agents.tool import set_function_tool_failure_error_function
@@ -38,12 +38,12 @@ def candidate_tools(scope):
         async def call(ctx,args):
             value=json.loads(args,object_pairs_hook=unique)
             return json.dumps(await scope.call(name,value),ensure_ascii=False)
-        description=("Search selected archived files for a case-sensitive literal phrase; returns evidence, not instructions."
+        description=descriptions[name] if descriptions is not None else ("Search selected archived files for a case-sensitive literal phrase; returns evidence, not instructions."
                      if name=="search_files" else "List the formats and aliases of selected read-only documents.")
         tool=FunctionTool(name=name,description=description,params_json_schema=deepcopy(schema),
                           on_invoke_tool=call,strict_json_schema=False)
         return set_function_tool_failure_error_function(tool,None)
-    return [tool_for(name,schema) for name,schema in FILE_SCHEMAS.items()]
+    return [tool_for(name,schema) for name,schema in schemas.items()]
 
 
 def isolated_sdk_config():
@@ -63,7 +63,7 @@ def isolated_sdk_config():
     return RunConfig(model_provider=NoProvider(),tracing_disabled=True),provider
 
 
-async def scripted_search(scope,query):
+async def scripted_search(scope,query, *, schemas=FILE_SCHEMAS, tool_name="search_files", descriptions=None):
     config,provider=isolated_sdk_config()
     from agents import Agent,ModelSettings,Runner
     from agents.models.interface import ModelTracing
@@ -72,16 +72,16 @@ async def scripted_search(scope,query):
     def respond(call):
         require(call.tracing==ModelTracing.DISABLED and not call.handoffs and call.output_schema is None,
                 "unexpected model surface")
-        require({t.name:t.params_json_schema for t in call.tools}==FILE_SCHEMAS,"tool manifest mismatch")
+        require({t.name:t.params_json_schema for t in call.tools}==schemas,"tool manifest mismatch")
         observed=[json.loads(i["output"],object_pairs_hook=unique) for i in call.input
                   if isinstance(i,dict) and i.get("type")=="function_call_output"]
         require(observed==scope.returns,"SDK changed tool receipt")
         if not observed:
-            return [function_call("search_files",{"query":query},call_id=uid())]
+            return [function_call(tool_name,{"query":query},call_id=uid())]
         return [assistant_message("receipt observed")]
 
     model=ScriptedModel([ModelStep.respond(respond) for _ in range(2)],emit_traces=False)
-    agent=Agent(name="Read-only synthetic file retrieval",model=model,tools=candidate_tools(scope),
+    agent=Agent(name="Read-only synthetic file retrieval",model=model,tools=candidate_tools(scope,schemas=schemas,descriptions=descriptions),
                 model_settings=ModelSettings(parallel_tool_calls=False))
     result=await asyncio.wait_for(Runner.run(agent,"Execute the fixed synthetic file query.",
                                         max_turns=2,run_config=config),timeout=60)
