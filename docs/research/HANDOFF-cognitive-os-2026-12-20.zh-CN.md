@@ -90,3 +90,7 @@ python docs/research/experiments/file_workflow_probe.py
 ### CPU OCR 图像文件候选（2026-12-21 JST）
 
 语义版本 `0f9f0515b9308aaeeb454550be13d75f1c8f00d1` 已通过实际 12/12 CI；专门的 Windows/Linux 公开模型 CPU 测试复现相同正确/错误计数，Windows 约 896 MiB 全进程峰值工作集，原始 CI 合成 JSON 已补存，见 [语义报告](semantic-memory-cpu-2026-12-21.md)。继续 [Tesseract 原生图像 OCR](raster-ocr-cpu-2026-12-21.md)：真实 tesserocr 2.13.0 / Pillow 13.0.0、Tesseract 5.5.4、公开 eng/jpn/chi_sim 语言档案逐个 hash，进现有 Windows Job Object / Linux worker 资源模式，不启动外部引擎或占 GPU。显式选择 Vault PNG/JPEG，4 MiB / 800 万像素，只读返回候选文字、像素框/引擎置信度和原文件/清单摘要，非核实原文，默认解析、语义权威不变。实际合成清晰图像 3/3 去除空格后正确（仅英文 raw exact）；严重模糊 3/3 未恢复，保留空结果失败证据。Linux 实际 0.24–0.36 s/页，waited child RSS 高水 ~78 MiB（实验环境）。实际 OCR Windows/Linux CI、最新 SHA、下一步由 PR #6 交接。尚未接入扫描 PDF 光栅化、复杂版式、真实本地资源/模型，不发布任何私人配置。
+
+### 扫描 PDF 指定页与本地实装接手（2026-12-21 JST）
+
+`99b07e1f0c7c4fa5d14502ec8c9098c068c72eee` 的真实 native OCR Windows/Linux 作业均成功，原始两平台 OCR 合成结果补入 git。继续真实复用 PDFium/pypdfium2 5.15.2（精确 tag a618c90），同一受限 worker 渲染显式 PDF 页，不启动外部转换程序，不自动整份处理。4 MiB 文件 / 32 页目录上限 / 800 万像素 / 默认 scale 2；空密码加密也拒绝，bbox 是栅格像素，不是 PDF 点或核实原文。真实三页无文本层 PDF 3/3 规范化测试通过、CJK 空格保留，7 个无效/超限/受保护 PDF 请求拒绝、撤回后拒绝、实际 CLI。详见 OCR 报告，最新 exact SHA/CI 看 PR #6。[私人本地 GPT 实装验收步骤](LOCAL-ACCEPTANCE-GPT-2026-12-21.zh-CN.md) 已建立：本云端无 NVIDIA，Landlock ABI 版本探针 ENOSYS，Windows Job Object 不等于完整 ACL/网络隔离；不得假验收。技术进度公开、真实私人数据/模型/配置不公开。主分支/产品不自动合并，实际私有设备和模型验收由私人本地 GPT 执行。

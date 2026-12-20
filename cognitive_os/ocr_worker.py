@@ -1,9 +1,11 @@
 """Standalone bounded native OCR worker. Loaded only with explicit payload."""
 import base64
 import hashlib
+from contextlib import closing
 from importlib.metadata import version
 import io
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -15,6 +17,10 @@ MAX_LINE=2048
 MAX_TOTAL=65536
 MAX_RESPONSE=1<<20
 FORMATS={"png":"PNG","jpg":"JPEG","jpeg":"JPEG"}
+OCR_FORMATS=FORMATS|{"pdf":"PDF"}
+MAX_PDF_PAGES=32
+PDF_SCALE=2
+PDF_DPI=144
 REVISION="87416418657359cb625c412a48b6e1d6d41c29bd"
 DATA={
     "eng": (4113088,"7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"),
@@ -50,8 +56,29 @@ def checked_data(root):
     return root
 
 
-def run(kind,body,lang,data):
-    require(kind in FORMATS and type(body) is bytes and 0<len(body)<=MAX_IMAGE_BYTES and lang in DATA,
+def render_pdf(body,page_number):
+    require(type(page_number) is int and 1<=page_number<=MAX_PDF_PAGES,"explicit PDF page required")
+    require(version("pypdfium2")=="5.15.2","unqualified PDF renderer")
+    import pypdfium2 as pdfium
+    # No filename, password, forms setup, JavaScript or external CLI.
+    with pdfium.PdfDocument(body) as document:
+        count=len(document)
+        require(0<count<=MAX_PDF_PAGES and page_number<=count and
+                pdfium.raw.FPDF_GetSecurityHandlerRevision(document)==-1,"PDF page budget or encryption")
+        with closing(document.get_page(page_number-1)) as page:
+            w,h=page.get_size()
+            require(math.isfinite(w) and math.isfinite(h) and w>0 and h>0,"invalid PDF geometry")
+            width,height=math.ceil(w*PDF_SCALE),math.ceil(h*PDF_SCALE)
+            require(width*height<=MAX_PIXELS,"PDF raster pixel budget")
+            with closing(page.render(scale=PDF_SCALE,may_draw_forms=False,draw_annots=False)) as bitmap:
+                image=bitmap.to_pil().convert("RGB")
+            require(image.size==(width,height),"PDF raster geometry changed")
+    return image,{"page":page_number,"page_count":count,"render_dpi":PDF_DPI,
+                  "coordinate_space":"rendered_page_pixels"}
+
+
+def run(kind,body,lang,data,page=None):
+    require(kind in OCR_FORMATS and type(body) is bytes and 0<len(body)<=MAX_IMAGE_BYTES and lang in DATA,
             "image format or budget")
     root=checked_data(data)
     require(version("tesserocr")=="2.13.0" and version("pillow")=="13.0.0","unqualified OCR packages")
@@ -61,18 +88,24 @@ def run(kind,body,lang,data):
     from PIL import Image
     from tesserocr import PyTessBaseAPI,PSM,RIL,iterate_level,tesseract_version
     Image.MAX_IMAGE_PIXELS=MAX_PIXELS
-    with Image.open(io.BytesIO(body)) as img:
-        width,height=img.size
-        require(img.format==FORMATS[kind] and 1<=width and 1<=height and width*height<=MAX_PIXELS and
-                getattr(img,"n_frames",1)==1 and img.getexif().get(274,1)==1,
-                "image dimensions, format, orientation or frames unsupported")
-        img.load()
-        if "A" in img.getbands() or "transparency" in img.info:
-            rgba=img.convert("RGBA")
-            image=Image.new("RGB",rgba.size,"white")
-            image.paste(rgba,mask=rgba.getchannel("A"))
-        else:
-            image=img.convert("RGB")
+    metadata={}
+    if kind=="pdf":
+        image,metadata=render_pdf(body,page)
+        width,height=image.size
+    else:
+        require(page is None,"page only for PDF")
+        with Image.open(io.BytesIO(body)) as img:
+            width,height=img.size
+            require(img.format==FORMATS[kind] and 1<=width and 1<=height and width*height<=MAX_PIXELS and
+                    getattr(img,"n_frames",1)==1 and img.getexif().get(274,1)==1,
+                    "image dimensions, format, orientation or frames unsupported")
+            img.load()
+            if "A" in img.getbands() or "transparency" in img.info:
+                rgba=img.convert("RGBA")
+                image=Image.new("RGB",rgba.size,"white")
+                image.paste(rgba,mask=rgba.getchannel("A"))
+            else:
+                image=img.convert("RGB")
     lines=[]
     total=0
     with PyTessBaseAPI(path=str(root),lang=lang,psm=PSM.AUTO) as api:
@@ -95,7 +128,7 @@ def run(kind,body,lang,data):
                         0<=confidence<=100,"OCR result budget or geometry")
                 lines.append({"text":text,"bbox":list(box),"engine_confidence":round(confidence,2)})
     return {"width":width,"height":height,"lines":lines,
-            "engine":tesseract_version().splitlines()[0]}
+            "engine":tesseract_version().splitlines()[0]}|metadata
 
 
 def main():
@@ -108,7 +141,7 @@ def main():
         # No original names or paths other than explicit public traineddata.
         payload=json.loads(sys.stdin.buffer.read(2*MAX_IMAGE_BYTES))
         result=run(payload["kind"],base64.b64decode(payload["body"],validate=True),
-                   payload["language"],payload["data"])
+                   payload["language"],payload["data"],payload.get("page"))
         encoded=json.dumps(result,ensure_ascii=False).encode()
         require(len(encoded)<=MAX_RESPONSE,"response budget")
         sys.stdout.buffer.write(encoded)

@@ -54,21 +54,21 @@ def checked(root):
     return root
 
 
-def ingest(root,batch, *, stream_text=False, ocr_image=False):
+def ingest(root,batch, *, stream_text=False, ocr_image=False, ocr_pdf=False):
     root=checked(root)
     inbox=root/"inbox"
     # Owner intentionally copies a bounded flat collection here. Never scan
     # outside the lab, or silently include subdirectories/unsupported types.
     files=list(inbox.iterdir())
     require(1<=len(files)<=MAX_FILES,"copy 1–8 supported documents to the lab inbox")
-    require(not (stream_text and ocr_image),"choose one explicit file lane")
+    require(sum(bool(x) for x in (stream_text,ocr_image,ocr_pdf))<=1,"choose one explicit file lane")
     if stream_text:
         from .file_stream import MAX_FILE_BYTES,MAX_BATCH_BYTES
         kinds={"txt"}
-    elif ocr_image:
+    elif ocr_image or ocr_pdf:
         from .ocr_worker import MAX_IMAGE_BYTES,FORMATS as IMAGE_FORMATS
         MAX_FILE_BYTES,MAX_BATCH_BYTES=MAX_IMAGE_BYTES,MAX_FILES*MAX_IMAGE_BYTES
-        kinds=IMAGE_FORMATS
+        kinds={"pdf"} if ocr_pdf else IMAGE_FORMATS
     else:
         MAX_FILE_BYTES,MAX_BATCH_BYTES=MAX_BYTES,MAX_FILES*MAX_BYTES
         kinds=FORMATS
@@ -119,12 +119,12 @@ def table(root,occurrence,key_column,key_value,value_column,sheet=None):
         return retrieval.lookup_table("f1",key_column,key_value,value_column,sheet=sheet)
 
 
-def ocr(root,occurrence,language,data):
+def ocr(root,occurrence,language,data,*,page=None):
     from .file_ocr import read
     root=checked(root)
     require(type(occurrence) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,80}:[0-9]{1,8}",occurrence),
             "explicit image occurrence required")
-    return read(root/"vault",SCOPE,occurrence.rsplit(":",1)[0],occurrence,language,data)
+    return read(root/"vault",SCOPE,occurrence.rsplit(":",1)[0],occurrence,language,data,page=page)
 
 
 def withdraw(root,batch):
@@ -148,6 +148,7 @@ def main():
                 lane=cmd.add_mutually_exclusive_group()
                 lane.add_argument("--stream-text",action="store_true")
                 lane.add_argument("--ocr-image",action="store_true")
+                lane.add_argument("--ocr-pdf",action="store_true")
         elif name=="search":
             cmd.add_argument("--select",action="append",required=True)
             cmd.add_argument("--query",required=True)
@@ -156,6 +157,7 @@ def main():
             cmd.add_argument("--select",required=True)
             cmd.add_argument("--language",required=True,choices=["eng","jpn","chi_sim"])
             cmd.add_argument("--public-tessdata",type=Path,required=True)
+            cmd.add_argument("--page",type=int)
         elif name=="table":
             cmd.add_argument("--select",required=True)
             cmd.add_argument("--key-column",required=True)
@@ -166,10 +168,10 @@ def main():
     try:
         match args.action:
             case "init": result=create(args.root)
-            case "ingest": result=ingest(args.root,args.batch,stream_text=args.stream_text,ocr_image=args.ocr_image)
+            case "ingest": result=ingest(args.root,args.batch,stream_text=args.stream_text,ocr_image=args.ocr_image,ocr_pdf=args.ocr_pdf)
             case "list": result=list_files(args.root,args.batch)
             case "search": result=search(args.root,args.select,args.query,stream_text=args.stream_text)
-            case "ocr": result=ocr(args.root,args.select,args.language,args.public_tessdata)
+            case "ocr": result=ocr(args.root,args.select,args.language,args.public_tessdata,page=args.page)
             case "table": result=table(args.root,args.select,args.key_column,args.key,args.value_column,args.sheet)
             case "withdraw": result=withdraw(args.root,args.batch)
         print(json.dumps(result,ensure_ascii=True))

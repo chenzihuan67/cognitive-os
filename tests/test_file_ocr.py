@@ -74,6 +74,33 @@ class OCRScope(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"timed out"):
                 file_ocr.worker_extract("png",self.body,"eng",self.root)
 
+    def test_pdf_page_must_be_explicit_and_image_has_no_page(self):
+        (self.root/"inbox"/"fixture.png").unlink()
+        (self.root/"inbox"/"fixture.pdf").write_bytes(self.body)
+        picked=file_cli.ingest(self.root,"pdf",ocr_pdf=True)["files"][0]["occurrence"]
+        with patch.object(file_ocr,"worker_extract") as worker:
+            with self.assertRaisesRegex(ValueError,"explicit PDF page"):
+                file_cli.ocr(self.root,picked,"eng",self.root)
+            with self.assertRaises(ValueError):
+                file_cli.ocr(self.root,picked,"eng",self.root,page=True)
+            worker.assert_not_called()
+        response={"width":100,"height":50,"lines":[],"engine":"synthetic","page":2,
+                  "page_count":3,"coordinate_space":"rendered_page_pixels","render_dpi":144}
+        with patch.object(file_ocr,"worker_extract",return_value=response) as worker:
+            result=file_cli.ocr(self.root,picked,"eng",self.root,page=2)
+            self.assertFalse(result["transcription_verified"])
+            self.assertEqual(result["page"],2)
+            worker.assert_called_once_with("pdf",self.body,"eng",self.root,page=2)
+
+    def test_pdf_worker_receipt_must_bind_requested_page(self):
+        response={"width":100,"height":50,"engine":"synthetic","lines":[],"page":1,
+                  "page_count":3,"coordinate_space":"rendered_page_pixels","render_dpi":144}
+        with patch.object(file_ocr,"checked_data",return_value=self.root), patch.object(
+                file_ocr.subprocess,"run",return_value=SimpleNamespace(
+                    returncode=0,stdout=json.dumps(response).encode())):
+            with self.assertRaisesRegex(ValueError,"invalid PDF page receipt"):
+                file_ocr.worker_extract("pdf",self.body,"eng",self.root,page=2)
+
     def test_no_default_native_import(self):
         result=subprocess.run([sys.executable,"-c","import sys; import cognitive_os.file_ocr; assert 'tesserocr' not in sys.modules and 'PIL' not in sys.modules"],
                               timeout=10,capture_output=True)

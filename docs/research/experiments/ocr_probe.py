@@ -86,6 +86,76 @@ def main():
                 pass
             else:
                 raise AssertionError("bad image accepted")
+        # True scanned-only 3-page PDF, each page a different language and source.
+        from pypdf import PdfReader,PdfWriter
+        rasters=[]
+        for language in DATA:
+            fixture=json.loads((FIXTURES/(language+"-synthetic-fixture.json")).read_text(encoding="utf8"))
+            with Image.open(io.BytesIO(base64.b64decode(fixture["data_base64"]))) as image:
+                rasters.append(image.convert("RGB"))
+        buffer=io.BytesIO()
+        rasters[0].save(buffer,"PDF",save_all=True,append_images=rasters[1:],resolution=144)
+        pdf=buffer.getvalue()
+        reader=PdfReader(io.BytesIO(pdf))
+        assert len(reader.pages)==3 and all(not page.extract_text().strip() for page in reader.pages)
+        (root/"inbox"/"page.png").unlink()
+        (root/"inbox"/"scan.pdf").write_bytes(pdf)
+        selection=file_cli.ingest(root,"scan",ocr_pdf=True)["files"][0]["occurrence"]
+        before=hashfile(root/"vault"/"vault.db")
+        pages=[]
+        for index,language in enumerate(DATA,1):
+            start=monotonic()
+            receipt=file_cli.ocr(root,selection,language,data,page=index)
+            rendered=" ".join(line["text"] for line in receipt["lines"])
+            expected=results[index-1]["expected"]
+            pages.append({"page":index,"language":language,"expected":expected,"raw_text":rendered,
+                          "normalized_equal":compact(rendered)==compact(expected),
+                          "width":receipt["width"],"height":receipt["height"],
+                          "render_dpi":receipt["render_dpi"],"milliseconds":round((monotonic()-start)*1000,2),
+                          "line_boxes":receipt["lines"],"source_sha256":receipt["source_sha256"]})
+            assert receipt["page"]==index and receipt["page_count"]==3
+            assert receipt["coordinate_space"]=="rendered_page_pixels"
+            assert not receipt["transcription_verified"] and not receipt["claim_truth_verified"]
+        assert sum(p["normalized_equal"] for p in pages)>=2
+        assert len({p["source_sha256"] for p in pages})==1
+        assert hashfile(root/"vault"/"vault.db")==before
+        command=[sys.executable,"-m","cognitive_os.file_cli","ocr",str(root),"--select",selection,
+                 "--language","jpn","--public-tessdata",str(data),"--page","2"]
+        cli=subprocess.run(command,capture_output=True,timeout=35)
+        assert cli.returncode==0,cli.stderr.decode(errors="replace")
+        assert json.loads(cli.stdout)["page"]==2
+        for page_number in (None,0,4):
+            try:
+                file_cli.ocr(root,selection,"eng",data,page=page_number)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("invalid PDF page accepted")
+        # Empty-password encrypted PDF must be denied even when renderer could open it.
+        def built_pdf(writer):
+            out=io.BytesIO();writer.write(out);return out.getvalue()
+        encrypted=PdfWriter()
+        encrypted.add_blank_page(width=100,height=100)
+        encrypted.encrypt("",owner_password="synthetic-owner")
+        oversized=PdfWriter()
+        oversized.add_blank_page(width=10000,height=10000)
+        many=PdfWriter()
+        for _ in range(33):
+            many.add_blank_page(width=100,height=100)
+        for invalid in [built_pdf(encrypted),built_pdf(oversized),built_pdf(many),b"invalid PDF"]:
+            try:
+                file_ocr.worker_extract("pdf",invalid,"eng",data,page=1)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("unsafe PDF accepted")
+        file_cli.withdraw(root,"scan")
+        try:
+            file_cli.ocr(root,selection,"eng",data,page=1)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("withdrawn PDF OCR accepted")
     if sys.platform.startswith("linux"):
         import resource
         child_peak=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
@@ -94,7 +164,9 @@ def main():
     report={"suite":"source-bound-ocr:1","synthetic":True,"data_revision":REVISION,"cpu_only":True,
             "authority":"none","exact_transcription_qualified":False,
             "withdrawal_verified":True,"read_only_verified":True,"cli_differential":True,
-            "invalid_cases_rejected":len(bad),"linux_child_peak_rss_kib":child_peak,"results":results}
+            "invalid_cases_rejected":len(bad),"pdf_pages":pages,"invalid_pdf_cases_rejected":7,
+            "pdf_text_layer_absent_verified":True,"pdf_withdrawal_verified":True,
+            "linux_child_peak_rss_kib":child_peak,"results":results}
     assert sum(r["whitespace_normalized_equal"] for r in results)>=2
     if args.output:
         args.output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf8")
