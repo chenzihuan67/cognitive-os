@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "public-dev-20261221-effect-bridge",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "a99bfed966ae3be02955b00a1d3de3972c66eba0",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Interactive candidate writer: seventh actual increment 10,240 source CPU vectors with hard exit, 512 no-encode replay, query/source withdrawal etc; new exact SHA CI queued. Merged layout previous 20/20, independent OCR both native CI jobs passed, other exact CI pending.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893051173",
-  "next": "Verify exact c53f99f and a99bfed CI. Prioritize safe terminal archive/rotation of task_agent 16 lifetime runs and effect_adapter 32 lifetime receipts, preserving non-replayable identities and uncertain reconciliation budgets, actual multigeneration crash tests; broader multilingual small-model holdouts, OCR corpus, and 100k actual vectors & query optimization without weakening source validity. Continue public generic work, no private or deployment."
+  "status": "Interactive public development checkpoint; seven actual incremental commits; all writes completed. Last full remote 20/20 exact 7749154; native OCR Windows/Linux passed at c53f99f with other CI pending; latest a99bfed 10,240 actual vectors proof, new exact CI queued/running. Hourly continuation active; candidate remains draft, no private handoff.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893063459",
+  "next": "At next hourly scheduled run (04:30 JST), reread latest claim and PR HEAD, acquire exclusive writer CAS; verify exact c53f99f and a99bfed CI, repair any failures. Continue safe terminal archive/rotation of task_agent 16 lifetime runs and effect_adapter 32 lifetime receipts, preserving historical idempotency and uncertain reconciliation; validate real multigeneration and crash recovery. Broader small-model holdouts, OCR, 100k actual vectors and verified-query latency. Public work remains, no private GPT handoff."
 }
