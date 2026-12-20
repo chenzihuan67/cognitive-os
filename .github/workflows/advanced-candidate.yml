@@ -45,7 +45,7 @@ jobs:
         run: python -m unittest discover -s tests -v
   public-small-model:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       PYTHONUTF8: '1'
     steps:
@@ -55,7 +55,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install -r requirements-workflow-lab.txt
+      - run: python -m pip install -r requirements-layout-lab.txt -r requirements-vector-lab.txt -r requirements-ocr-lab.txt
+      - run: python -m pip check
       - name: Explicit pinned public CPU artifacts only
         shell: bash
         run: |
@@ -69,6 +70,12 @@ jobs:
         run: python -m docs.research.experiments.structured_model_probe "${{ runner.temp }}/public-small-model/llama.tar.gz" "${{ runner.temp }}/public-small-model/qwen.gguf" --output structured-model.json
       - name: Actual public CPU fair planner with durable proposal claims
         run: python -m docs.research.experiments.model_planner_probe "${{ runner.temp }}/public-small-model/llama.tar.gz" "${{ runner.temp }}/public-small-model/qwen.gguf"
+      - name: Acquire exact public embedding and OCR artifacts
+        run: |
+          python -m docs.research.experiments.fetch_public_semantic "${{ runner.temp }}/combined-embedding"
+          python -m docs.research.experiments.fetch_public_ocr "${{ runner.temp }}/combined-ocr"
+      - name: One synthetic Vault, end-to-end combined actual components
+        run: python -m docs.research.experiments.combined_capability_probe "${{ runner.temp }}/public-small-model/llama.tar.gz" "${{ runner.temp }}/public-small-model/qwen.gguf" "${{ runner.temp }}/combined-embedding" "${{ runner.temp }}/combined-ocr"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
