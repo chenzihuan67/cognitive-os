@@ -1,0 +1,139 @@
+{
+  "schema": "compact-source-rerank:1",
+  "actual_model_vectors": 1024,
+  "documents": 16,
+  "units_per_document": 64,
+  "independent_oracle_model_vectors": 1024,
+  "actual_cpu_embedding": true,
+  "actual_native_sqlite_vec_int8": true,
+  "model_revision": "faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+  "compact_database_bytes": 577536,
+  "float_sidecar_exists": false,
+  "queries": 16,
+  "top5_overlap": 79,
+  "top5_possible": 80,
+  "all_returned_float_scores_verified": true,
+  "withdrawn_source_filtered_and_pruned": true,
+  "vault_unchanged_before_withdrawal": true,
+  "idempotent_batch": true,
+  "build_seconds": 13.773,
+  "verified_query_median_ms": 976.706,
+  "elapsed_seconds": 48.361,
+  "authority": "none",
+  "recall_complete": false,
+  "semantic_truth_verified": false,
+  "details": [
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 788.004,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 1120.905,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 1144.12,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 4,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 1161.2,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 1121.781,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 1084.63,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 888.748,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 750.672,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 632.438,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 982.132,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 803.676,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": false,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 878.388,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": true,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 971.279,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": true,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 858.725,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": true,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 1124.835,
+      "shortlist_size": 20
+    },
+    {
+      "withdrawn": true,
+      "top5_overlap": 5,
+      "rerank_source_score_verified": true,
+      "verified_query_ms": 1159.126,
+      "shortlist_size": 20
+    }
+  ]
+}

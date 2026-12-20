@@ -60,6 +60,10 @@ jobs:
         run: python -m docs.research.experiments.semantic_memory_probe "${{ runner.temp }}/cognitive-public-minilm" --hard --check-probe --output semantic-hard.json
       - name: Persistent vector and hybrid source-bound qualification, 100k synthetic cosine differential
         run: python -m docs.research.experiments.vector_index_probe "${{ runner.temp }}/cognitive-public-minilm"
+      - name: Actual 4096 source-bound public model vectors and native int8 differential
+        run: python -m docs.research.experiments.source_vector_scale_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-source-vector-scale.json
+      - name: Actual compact persistent profile, independent CPU float oracle
+        run: python -m docs.research.experiments.compact_vector_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-compact-vector.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

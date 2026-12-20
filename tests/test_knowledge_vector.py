@@ -52,6 +52,67 @@ class VectorTest(unittest.TestCase):
         self.assertTrue(all(h["batch"]=="second" for h in vectors.rank(self.root,"PINE",self.embedder)["candidates"]))
         self.assertEqual(vectors.prune(self.root)["removed_sources"],1)
 
+    def test_batched_admission_atomic_and_no_duplicate(self):
+        first=self.source("first","PINE\nORCHID")
+        second=self.source("second","PINE TREE\nMAPLE")
+        lexical.add_many(self.root,[("first",first),("second",second)])
+        both=[("first",first,[0,1]),("second",second,[0,1])]
+        with self.assertRaises(ValueError):
+            vectors.add_many(self.root,[both[0],("second",second,[99])],self.embedder)
+        self.assertEqual(vectors.rank(self.root,"PINE",self.embedder)["candidates"],[])
+        self.assertEqual(vectors.add_many(self.root,both,self.embedder)["added"],4)
+        self.assertEqual(vectors.add_many(self.root,both,self.embedder)["reused"],4)
+        with self.assertRaises(ValueError):
+            vectors.add_many(self.root,[both[0],both[0]],self.embedder)
+        with lexical.opened(self.root,True) as (_,db):
+            db.execute("UPDATE units SET digest='bad'")
+        with self.assertRaisesRegex(ValueError,"admitted lexical passage changed"):
+            vectors.add_many(self.root,both,self.embedder)
+        with self.assertRaisesRegex(ValueError,"admitted lexical passage changed"):
+            vectors.rank(self.root,"PINE",self.embedder)
+
+    def test_batched_late_embedding_failure_rolls_back_real_virtual_table(self):
+        first=self.source("first","PINE\nORCHID\nMAPLE\nOAK")
+        second=self.source("second","PINE TREE\nMAPLE")
+        lexical.add_many(self.root,[("first",first),("second",second)])
+        both=[("first",first,[0,1,2,3]),("second",second,[0,1])]
+        normal=self.embedder.encode
+        calls=[]
+        def broken(texts):
+            calls.append(len(texts))
+            return normal(texts) if len(calls)==1 else [[float("nan")]*384 for _ in texts]
+        with patch.object(self.embedder,"encode",side_effect=broken),self.assertRaises(ValueError):
+            vectors.add_many(self.root,both,self.embedder)
+        self.assertEqual(calls,[4,2])
+        with vectors.opened(self.root) as (_,db,_):
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM sources").fetchone(),(0,))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM refs").fetchone(),(0,))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM vectors").fetchone(),(0,))
+        self.assertEqual(vectors.add_many(self.root,both,self.embedder)["added"],6)
+
+    def test_opt_in_compact_rerank_fresh_source_and_separate_default(self):
+        first=self.source("first","PINE\nORCHID")
+        second=self.source("second","PINE TREE\nMAPLE")
+        lexical.add_many(self.root,[("first",first),("second",second)])
+        mode="int8_rerank"
+        vectors.initialize(self.root,precision=mode)
+        both=[("first",first,[0,1]),("second",second,[0,1])]
+        self.assertEqual(vectors.add_many(self.root,both,self.embedder,precision=mode)["added"],4)
+        self.assertEqual(vectors.add_many(self.root,both,self.embedder,precision=mode)["reused"],4)
+        self.assertEqual(vectors.rank(self.root,"PINE",self.embedder)["candidates"],[])
+        response=vectors.rank(self.root,"PINE",self.embedder,precision=mode)
+        self.assertEqual(response["backend"],"sqlite_vec_int8_source_verified_float_rerank")
+        self.assertEqual(response["shortlist_size"],4)
+        self.assertFalse(response["recall_complete"])
+        self.assertFalse(response["uses_float_vector_sidecar"])
+        self.assertEqual([h["cosine_distance"] for h in response["candidates"]],[0.,0.,1.,1.])
+        self.assertTrue(knowledge_hybrid.search(self.root,"PINE",self.embedder,precision=mode)["literal_hits"])
+        self.vault.withdraw("first")
+        self.assertTrue(all(h["batch"]=="second" for h in vectors.rank(self.root,"PINE",self.embedder,precision=mode)["candidates"]))
+        self.assertEqual(vectors.prune(self.root,precision=mode)["removed_sources"],1)
+        with self.assertRaises(ValueError):
+            vectors.rank(self.root,"PINE",self.embedder,precision="unknown")
+
     def test_invalid_vector_and_reference_rejected(self):
         occ=self.source("first","PINE")
         lexical.add(self.root,"first",occ)

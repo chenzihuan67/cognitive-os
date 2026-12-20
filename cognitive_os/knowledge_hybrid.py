@@ -3,10 +3,10 @@ from . import knowledge_index as lexical,knowledge_vector as semantic
 from .file_retrieval import require
 
 
-def search(root,query,embedder):
+def search(root,query,embedder,*,precision="float32"):
     before=lexical.signature(root)
     exact=lexical.search(root,query,expected=before)
-    related=semantic.rank(root,query,embedder)
+    related=semantic.rank(root,query,embedder,precision=precision)
     require(exact["history_head"]==related["history_head"]==before["history_head"] and
             lexical.signature(root)==before,"hybrid source selection changed")
     def key(hit):
