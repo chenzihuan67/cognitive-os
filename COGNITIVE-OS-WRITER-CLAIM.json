@@ -1,0 +1,11 @@
+{
+  "schema": "cognitive-os-single-writer:1",
+  "state": "CLAIMED",
+  "claimId": "public-dev-20261221-e5ea949",
+  "scope": "public generic development only",
+  "candidateBranch": "work/oss-adoption-20261220",
+  "candidateHead": "e5ea9499b124d66a089acd87ec0e6e3578e871a7",
+  "pr": 6,
+  "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
+  "status": "Exact CI and synthetic supervisor-scale verification running. Do not start another writer."
+}
