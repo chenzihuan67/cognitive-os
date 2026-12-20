@@ -4,10 +4,10 @@
   "claimId": "public-dev-20261221-effect-bridge",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "23f34c9eebda243675aa386ae7e617d0ad9d720f",
+  "candidateHead": "986e8e392f8348fed100d2f70f7fba12d0192a3e",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Interactive writer continues; exact 23f34c9 local and workflow candidate Linux/Windows passed, inherited CI pending; next durable supervisor and small model order-sensitivity real evidence.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892398793",
-  "next": "Recoverable effect adapter with independent permission/owner enforcement and actual synthetic reconciliation; wider small model holdouts; complex multilingual OCR/knowledge scale; runtime integration. No user action required, no production or private data."
+  "status": "Interactive writer retains exclusive claim. 23f34c9 exact 8 workflows/20 jobs success. 986e8e3 exact local 475 tests and actual supervisor/model evidence, remote CI pending. Continuing vector scale public lab.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892504073",
+  "next": "Finish actual source-bound vector scale, bounded batch intake, native low-precision comparison; then CI and further public work. No private handoff."
 }
