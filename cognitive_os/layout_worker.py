@@ -145,13 +145,42 @@ def extract(body, page_number, region=None, upright=False):
                          "words":words,"tables":tables,"coordinate_space":"pdf_page_upright_top_left_points" if upright else "pdf_page_top_left_points"}|extra,page_number,upright)
 
 
+def independent_cells(body,page_number,boxes):
+    """Pinned independent PDFium text-layer cell check, no OCR/structure oracle."""
+    from contextlib import closing
+    check(type(body) is bytes and 0<len(body)<=MAX_BYTES and type(page_number) is int and
+          1<=page_number<=MAX_PAGES and type(boxes) is list and 1<=len(boxes)<=8,"invalid PDF cell check")
+    check(version("pypdfium2")==PINS["pypdfium2"],"unqualified independent PDF parser")
+    import pypdfium2 as pdfium
+    with pdfium.PdfDocument(body) as document:
+        check(page_number<=len(document)<=MAX_PAGES and pdfium.raw.FPDF_GetSecurityHandlerRevision(document)==-1,
+              "encrypted or over-budget PDF")
+        with closing(document.get_page(page_number-1)) as page:
+            w,h=page.get_size()
+            check(page.get_rotation()==0 and list(page.get_bbox())==[0,0,w,h] and
+                  math.isfinite(w) and math.isfinite(h) and w*h<=4_000_000,"independent standard page only")
+            regions=[box(value,[0,0,w,h]) for value in boxes]
+            with closing(page.get_textpage()) as layer:
+                check(layer.count_chars()<=MAX_CHARS,"independent text budget")
+                values=[]
+                for x0,y0,x1,y1 in regions:
+                    candidate=text(layer.get_text_bounded(x0,h-y1,x1,h-y0))
+                    values.append(" ".join(candidate.split()))
+                check(sum(map(len,values))<=MAX_CHARS,"independent output text budget")
+                return {"texts":values}
+
+
 if __name__=="__main__":
     try:
-        check(sys.argv[1:]==["--worker"],"worker mode required")
+        check(sys.argv[1:] in (["--worker"],["--cell-worker"]),"worker mode required")
         run_path(str(Path(__file__).resolve().with_name("worker_limits.py")))["apply_worker_limits"]()
         request=json.loads(sys.stdin.buffer.read(2*MAX_BYTES))
-        check(type(request) is dict and set(request) in ({"body","page"},{"body","page","region"},{"body","page","upright"}),"invalid request")
-        result=extract(base64.b64decode(request["body"],validate=True),request["page"],request.get("region"),request.get("upright",False))
+        if sys.argv[1:]==["--cell-worker"]:
+            check(type(request) is dict and set(request)=={"body","page","boxes"},"invalid cell request")
+            result=independent_cells(base64.b64decode(request["body"],validate=True),request["page"],request["boxes"])
+        else:
+            check(type(request) is dict and set(request) in ({"body","page"},{"body","page","region"},{"body","page","upright"}),"invalid request")
+            result=extract(base64.b64decode(request["body"],validate=True),request["page"],request.get("region"),request.get("upright",False))
         sys.stdout.buffer.write(json.dumps(result,ensure_ascii=False,allow_nan=False).encode("utf8"))
     except Exception:
         raise SystemExit(1) from None

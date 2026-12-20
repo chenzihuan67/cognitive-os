@@ -27,6 +27,10 @@ jobs:
       - run: python -m pip check
       - name: Actual native geometry and table differential
         run: python -m unittest discover -s tests -p "test_file_layout.py" -v
+      - name: Actual merged hierarchical PDF geometry and independent text-layer check
+        run: |
+          python -m unittest discover -s tests -p "test_merged_layout.py" -v
+          python -m docs.research.experiments.merged_layout_probe
       - name: Persistent knowledge index provenance tests
         run: python -m unittest discover -s tests -p "test_knowledge_index.py" -v
       - name: Actual 100k-unit persistent index qualification

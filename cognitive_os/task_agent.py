@@ -33,6 +33,7 @@ STATUSES = {
     "search": {"candidate_found", "unresolved"},
     "table": {"found", "not_found", "ambiguous", "conflict"},
     "pdf_table": {"found", "unresolved"},
+    "pdf_merged": {"found", "unresolved"},
     "compare": {"compared"},
 }
 PARENT = "task-runs"
@@ -92,6 +93,18 @@ def validate_tasks(tasks, occurrences):
                 require(args["region"] is None,"unexpected PDF region")
             for key in ("key_column","key","value_column"):
                 query_text(args[key])
+        elif task["kind"]=="pdf_merged":
+            require(set(args)=={"file","page","table","header_rows","key_path","key","value_path"}
+                    and type(args["file"]) is str and args["file"] in aliases
+                    and type(args["page"]) is int and 1<=args["page"]<=16
+                    and type(args["table"]) is int and 1<=args["table"]<=8
+                    and type(args["header_rows"]) is int and 1<=args["header_rows"]<=3,
+                    "merged PDF task arguments")
+            for name in ("key_path","value_path"):
+                require(type(args[name]) is list and 1<=len(args[name])<=args["header_rows"],"merged header path")
+                for part in args[name]:
+                    query_text(part)
+            query_text(args["key"])
         else:
             require(set(args) == {"left", "right"} and type(args["left"]) is str
                     and type(args["right"]) is str and args["left"] != args["right"]
@@ -100,7 +113,7 @@ def validate_tasks(tasks, occurrences):
     for task in tasks:
         require(all(d in ids for d in task["depends"]), "unknown dependency")
         if task["kind"] == "compare":
-            require(all(ids[d]["kind"] in ("table","pdf_table") for d in task["depends"]), "compare only table receipts")
+            require(all(ids[d]["kind"] in ("table","pdf_table","pdf_merged") for d in task["depends"]), "compare only table receipts")
     # Deterministic topological order, including cycle detection.
     ordered = []
     visited = set()
@@ -252,6 +265,15 @@ def execute(root, plan, task, prior, retrieval):
         return {"status":"found" if r["status"]=="found" else "unresolved","receipt":r,
                 "geometry_sha256":wf.digest(geometry),"source_sha256":selected["sha256"],
                 "claim_truth_verified":False}
+    if task["kind"]=="pdf_merged":
+        from . import merged_layout
+        selected=next(s for s in plan["selection"] if s["alias"]==args["file"])
+        r=merged_layout.lookup_verified(root/"vault",file_cli.SCOPE,selected["batch"],selected["occurrence"],
+                                        args["page"],args["table"],args["header_rows"],args["key_path"],args["key"],args["value_path"])
+        require(r["source_sha256"]==selected["sha256"] and list(r["history_head"])==plan["index"]["history_head"],
+                "merged PDF selection changed")
+        return {"status":"found" if r["status"]=="found" and r["independent_text_agrees"] else "unresolved",
+                "receipt":r,"source_sha256":selected["sha256"],"claim_truth_verified":False}
     # Literal equality only, not formula evaluation or model arithmetic.
     byid = {t["id"]: t for t in plan["tasks"]}
     values = []

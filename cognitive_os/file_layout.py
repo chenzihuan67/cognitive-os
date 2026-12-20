@@ -20,6 +20,11 @@ def worker_extract(body,page,*,region=None,upright=False):
         req["upright"]=True
     if region is not None:
         req["region"]=layout.box(region,(-10000,-10000,10000,10000))
+    return layout.validate(run_layout_worker(req,"--worker"),page,upright)
+
+
+def run_layout_worker(req,mode):
+    require(mode in ("--worker","--cell-worker"),"layout worker mode")
     payload=json.dumps(req).encode("ascii")
     with tempfile.TemporaryDirectory(prefix="layout-parser-") as tmp:
         env={k:tmp for k in ("HOME","TMPDIR","TMP","TEMP")}
@@ -28,12 +33,24 @@ def worker_extract(body,page,*,region=None,upright=False):
         else:
             env.update(LANG="C.UTF-8",PATH="/usr/bin:/bin")
         try:
-            proc=run_worker([sys.executable,"-I",str(Path(layout.__file__).resolve()),"--worker"],
+            proc=run_worker([sys.executable,"-I",str(Path(layout.__file__).resolve()),mode],
                             input=payload,cwd=tmp,env=env,timeout=20,stdout_limit=layout.MAX_RESPONSE)
         except WorkerTransportError:
             raise ValueError("layout worker transport rejected document") from None
     require(proc.returncode==0,"layout worker rejected document")
-    return layout.validate(json.loads(proc.stdout),page,upright)
+    return json.loads(proc.stdout)
+
+
+def worker_cell_text(body,page,boxes):
+    require(type(body) is bytes and 0<len(body)<=layout.MAX_BYTES and type(page) is int and 1<=page<=layout.MAX_PAGES
+            and type(boxes) is list and 1<=len(boxes)<=8,"invalid independent cell request")
+    req={"body":base64.b64encode(body).decode("ascii"),"page":page,
+         "boxes":[layout.box(b,(-10000,-10000,10000,10000)) for b in boxes]}
+    result=run_layout_worker(req,"--cell-worker")
+    require(type(result) is dict and set(result)=={"texts"} and type(result["texts"]) is list and
+            len(result["texts"])==len(boxes) and all(type(t) is str and len(t)<=4096 and "\x00" not in t for t in result["texts"]),
+            "invalid independent cell response")
+    return result["texts"]
 
 
 def read(root,scope,batch,occurrence,page):
