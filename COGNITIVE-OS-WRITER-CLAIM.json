@@ -4,10 +4,10 @@
   "claimId": "public-dev-20261221-effect-bridge",
   "scope": "public generic development only",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "7749154f7c553bec3473daa7cfd23e45e493ce17",
+  "candidateHead": "c53f99f524fb3808a3cb6a1c56131f7b8009c6c9",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Interactive writer retains exclusive claim. a604908 exact 20/20 success; f4cfc05 481 local, 7/8 workflows done at last check; merged 7749154 exact 487 local, actual six PDFs & owner DAG. CI ongoing. Exploring independent CPU raster OCR with pinned public models.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892737752",
-  "next": "Actual independent OCR source/model inspection, CPU-only bounded artifact pinning, differential raster evidence and owner gate. Continue general work if real qualification available."
+  "status": "Interactive writer: exact full 492 tests, actual optional RapidOCR dual-engine, 768 MiB bounded profile 24/24 fresh starts; shared recognition error recorded and no promotion. Exact new CI pending. Previous vector intake exact 20/20; merged layout exact 7/8 on last poll.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7892973635",
+  "next": "Verify exact merged and OCR CI; continue actual 10k source-bound compact vector intake, longer heterogeneous durable task/effect recovery and independent OCR holdout. No private handoff."
 }
