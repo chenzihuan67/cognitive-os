@@ -15,11 +15,19 @@
     </svg>
     Cognitive OS<button id="dismiss" class="mobile icon" aria-label="收起侧栏" data-icon="x"></button>
   </div>
+  <div class="navLabel">工作</div>
   <nav aria-label="工作区">
     <button data-view="studio" data-icon="studio">创作台</button>
     <button data-view="tasks" data-icon="tasks">任务中心<span id="pending"></span></button>
     <button data-view="library" data-icon="folder">成果库</button>
     <button data-view="models" data-icon="box">模型管理</button>
+  </nav>
+  <nav id="companionNav" aria-label="资料与模型" hidden>
+    <div class="navLabel">资料与模型</div>
+    <a id="vaultLink" target="_blank" rel="noreferrer" data-icon="folder">私人储物间</a>
+    <a id="chatLink" target="_blank" rel="noreferrer" data-icon="type">本地 AI 对话</a>
+    <a id="labLink" target="_blank" rel="noreferrer" data-icon="chip">多模型实验室</a>
+    <a id="controlLink" target="_blank" rel="noreferrer" data-icon="tasks">控制台与资源</a>
   </nav>
   <div class="projectLabel row"><span>我的项目</span><button id="newProject" class="icon" aria-label="新建项目" title="新建项目" data-icon="plus"></button></div>
   <div id="projects"></div>
@@ -46,7 +54,7 @@
     <div id="status" role="status" aria-live="polite"></div>
     <section id="assetPane" class="card" hidden>
       <div class="assetRow"><h2>模型资产库</h2><small id="assetSize"></small></div>
-      <p>本机共享 · 各项目共用副本。登记不会运行文件或授权引擎。原件始终由你保管。</p>
+      <p>登记本机共享模型资产。仅在你选择加载或部署时使用引擎；登记不会运行文件。</p>
       <div class="assetRow"><button class="primary" id="assetFiles">选择文件</button>
         <button id="assetFolder">选择文件夹</button>
         <button id="freeComfy">释放图片显存</button>
@@ -64,7 +72,7 @@
         <small id="assetCount"></small></div>
       <div id="assetRows"></div><div id="assetPages" class="assetRow"></div><details id="assetHistory"></details>
     </section>
-    <div id="welcome" class="card" hidden><h2>先给项目起个名字</h2><p>每个项目独立保存任务与成果。你可以随时切换项目。</p>
+    <div id="welcome" class="card" hidden><h2>创建工作项目</h2><p>每个项目独立保存任务与成果。你可以随时切换项目。</p>
       <form id="projectForm" class="row"><input id="title" required maxlength="80" aria-label="新项目名称" placeholder="例如　短片创意"><button class="primary" id="create" data-icon="plus">新建项目</button><button type="button" id="cancelCreate">取消</button></form>
     </div>
     <p id="closedMessage" hidden>此项目已结项。可在成果库查看已保留的内容，或从侧栏新建项目。</p>

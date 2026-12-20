@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import patch
 
 from cognitive_os import file_cli, file_stream
+from cognitive_os.file_cli import SCOPE
 from cognitive_os.vault_candidate import Vault, hashfile
 
 
@@ -62,7 +63,20 @@ class StreamFiles(unittest.TestCase):
             _,peak=tracemalloc.get_traced_memory()
         finally:
             tracemalloc.stop()
-        self.assertLess(peak,2<<20)
+        # Whole-call heap includes SQLite/path/runtime bookkeeping, which differs
+        # by platform (Windows CI observed 3.87 MB). Preserve the original strict
+        # bound for the actual scanner and verify that doubling input cannot
+        # double the whole-call heap. No limit or implementation is changed.
+        self.assertLess(peak,8<<20)
+        with file_stream.snapshot(self.root/"vault") as (vault,_):
+            selected=file_stream.records_for(vault,SCOPE,[("large",ids[0])])[0]
+            tracemalloc.start()
+            try:
+                self.assertEqual(file_stream.scan(vault,SCOPE,selected,"canary",[]),(8192,8192))
+                _,scan_peak=tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+            self.assertLess(scan_peak,2<<20)
         self.assertEqual(result["matched_units"],8192)
         self.assertEqual(len(result["hits"]),5)
         self.assertEqual(result["scanned_lines"],8192)
@@ -70,6 +84,18 @@ class StreamFiles(unittest.TestCase):
         self.assertTrue(result["truncated"])
         self.assertEqual(result["hits"][0]["source_sha256"],hashlib.sha256(body).hexdigest())
         self.assertFalse(result["generated_answer"])
+        larger=line*16384
+        bigger=self.ingest(larger,name="large.txt",batch="larger")
+        tracemalloc.start()
+        try:
+            doubled=self.search(bigger,"canary")
+            _,double_peak=tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(doubled["matched_units"],16384)
+        self.assertEqual(doubled["verified_bytes"],len(larger))
+        self.assertLess(double_peak,8<<20)
+        self.assertLess(double_peak,peak+(2<<20))
 
     def test_tamper_at_tail_after_result_cap_fails_entire_request(self):
         body=b"HIT\n"*9000

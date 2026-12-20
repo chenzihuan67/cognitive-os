@@ -199,3 +199,18 @@ aside small{color:#a7b4ce}
 #xlStrength{width:88px}
 #xlNegative{min-height:56px;margin-top:5px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
 #xlLicense:not(:empty){display:block;margin-bottom:10px;color:var(--muted)}
+
+/* Practical release: unified navigation and a calmer high-contrast workspace.
+   Existing identifiers and controls remain intact for the old entry point. */
+:root{--ink:#172b2b;--muted:#5a716d;--line:#dce5e0;--accent:#146c5d;--tint:#e2f1eb;--nav:#132d2e;--paper:#f2f6f3;--side:248px;--good:#16734b;--warn:#8c530f}
+.brand{margin-bottom:24px}.navLabel{font-size:11px;font-weight:600;letter-spacing:.08em;color:#9aaea7;padding:7px 14px 5px}
+#companionNav{border-top:1px solid #36504f;margin-top:12px;padding-top:6px}
+#companionNav a{display:flex;gap:12px;align-items:center;color:#cadbd3;text-decoration:none;padding:10px 14px;min-height:42px;border-radius:9px;font-size:14px;font-weight:550}
+#companionNav a:hover{background:#264847;color:white}aside button:hover:not(:disabled){background:#264847}aside nav button[aria-current="page"]{background:#275a52}
+aside nav button[aria-current="page"] svg{color:#b1e2d2}.projectLabel{border-top-color:#36504f;color:#9aaea7}.machine{color:#b2c5bc}#system{background:#1d3c3a;border-color:#335551}#system:hover{background:#254a45}
+#projects button[aria-current="true"]{background:#254740}button.primary{box-shadow:none}button.primary:hover:not(:disabled){background:#095b4c;color:#fff}
+#composer:focus-within{border-color:#84b9a7;box-shadow:0 3px 12px #13473512}nav.row button[aria-pressed=true]{color:#0e6452;background:#e1f0e9;border-color:#ceded6}
+.card{border-radius:13px;box-shadow:0 2px 8px #233a3010}main{max-width:1280px}.headline{margin-bottom:18px}header{background:#fff}
+#assetPane{padding:clamp(14px,2vw,24px)}#assetPane .assetRow:first-child{margin-top:0}#assetRows article{padding:15px 0}#assetRows .assetRow{gap:8px}
+#assetRows button{font-size:13px}#assetQuery{min-width:min(180px,100%);flex:1}#assetPane p{line-height:1.6}
+@media(max-width:850px){:root{--side:0px}aside{width:min(300px,88vw)}}

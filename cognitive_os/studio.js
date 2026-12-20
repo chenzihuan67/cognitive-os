@@ -398,6 +398,14 @@ async function refresh(go){
   const seq=++syncSeq, data=await api("snapshot");
   if(seq!==syncSeq&&!go)return;
   state=data;
+  const port=data.companion_port;
+  const links=Number.isInteger(port)&&port>=1&&port<=65535;
+  $("companionNav").hidden=!links;
+  if(links){
+    for(const [id,path] of Object.entries({vaultLink:"/vault",chatLink:"/chat",labLink:"/model-lab",controlLink:"/"})){
+      $(id).href=`http://127.0.0.1:${port}${path}`;
+    }
+  }
   for(const t of state.tasks)t.spec=JSON.parse(t.spec);
   $("connection").replaceChildren(el("i","","dot on"),"本机已连接");
   if(go||!project()){

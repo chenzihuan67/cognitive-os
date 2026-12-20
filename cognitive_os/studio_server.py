@@ -73,7 +73,9 @@ def dispatch(app, action, args):
     return methods[action](**args)
 
 
-def server(app):
+def server(app, companion_port=None):
+    if companion_port is not None and (type(companion_port) is not int or not 1 <= companion_port <= 65535):
+        raise ValueError("invalid companion port")
     app.assets = Assets(app.path.parent, app)
     key = secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
@@ -119,6 +121,8 @@ def server(app):
                 tools.require(0 < int(length) <= 12<<20,"请求过大")
                 request = json.loads(self.rfile.read(int(length)))
                 result = dispatch(app,request["action"],request["args"])
+                if request["action"] == "snapshot" and companion_port is not None:
+                    result["companion_port"] = companion_port
                 body = json.dumps(result,ensure_ascii=False).encode()
             except Exception as exc:
                 msg = str(exc)[:180] if type(exc) in (ValueError, tools.FinishedTextError, tools.comfy.EngineFailed) else type(exc).__name__
