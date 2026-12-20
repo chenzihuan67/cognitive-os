@@ -16,6 +16,8 @@ on:
       - "cognitive_os/knowledge_hybrid.py"
       - "tests/test_knowledge_vector.py"
       - "docs/research/experiments/vector_index_probe.py"
+      - "docs/research/experiments/vector_ingest_scale_probe.py"
+      - "cognitive_os/vector_ingest.py"
       - "tests/test_file_semantic.py"
       - "docs/research/experiments/*semantic*"
       - ".github/workflows/semantic-candidate.yml"
@@ -66,6 +68,8 @@ jobs:
         run: python -m docs.research.experiments.compact_vector_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-compact-vector.json
       - name: Actual hard exit after source-vector batch commit before durable cursor
         run: python -m docs.research.experiments.vector_ingest_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-vector-ingest.json
+      - name: Multi-batch actual durable vector scale, crash/restart and withdrawal
+        run: python -m docs.research.experiments.vector_ingest_scale_probe "${{ runner.temp }}/cognitive-public-minilm" --documents 48 --output semantic-vector-ingest-scale.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
