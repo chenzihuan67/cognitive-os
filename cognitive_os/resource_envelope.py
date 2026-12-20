@@ -45,6 +45,7 @@ class Policy:
     gpu_reserve: int = 3 * GIB
     safety_percent: int = 20
     max_age_ns: int = 15_000_000_000
+    recovery_min_span_ns: int = 1_000_000_000
 
 
 def _integer(x, minimum=0):
@@ -131,3 +132,51 @@ def collect_capacity():
         return val*MIB if _integer(val) else None
     return Capacity(ram.get("total_bytes"), ram.get("available_bytes"),
                     mib("memory_total_mib"), mib("memory_free_mib"), sampled)
+
+
+def assess_recovery(before, observations, *, expected_ram, expected_gpu, no_resident,
+                    now_ns=None, policy=Policy()):
+    """Advisory post-unload check, independent of engine's claimed unload success.
+
+    Use the worst of at least three fresh observations; external pressure may
+    make recovery unprovable. No polling here, no unload, no state transition.
+    Expected deltas must come from trusted local instrumentation, not a model.
+    """
+    now_ns = time.monotonic_ns() if now_ns is None else now_ns
+    def result(decision, reason, ram=None, gpu=None):
+        return {"schema":"resource-recovery:1","decision":decision,"reason":reason,
+                "minimum_observed_ram_reclaimed_bytes":ram,"minimum_observed_gpu_reclaimed_bytes":gpu,
+                "release_authorized":False,"execution_authorized":False}
+    if no_resident is not True:
+        return result("unknown","independent_no_resident_confirmation_required")
+    if (type(policy) is not Policy or not _integer(policy.max_age_ns,1) or not _integer(now_ns) or
+            not _integer(policy.recovery_min_span_ns,1) or policy.recovery_min_span_ns>policy.max_age_ns or
+            not _integer(expected_ram) or not _integer(expected_gpu) or
+            expected_ram+expected_gpu == 0 or type(observations) is not tuple or
+            not 3 <= len(observations) <= 16):
+        return result("unknown","invalid_recovery_profile")
+    # Every sample describes the same physical capacity, in one boot clock.
+    def valid(c):
+        return (type(c) is Capacity and _integer(c.sampled_ns) and c.sampled_ns <= now_ns and
+                _integer(c.ram_total,1) and _integer(c.ram_available) and c.ram_available <= c.ram_total and
+                (expected_gpu==0 or (_integer(c.gpu_total,1) and _integer(c.gpu_available) and
+                                      c.gpu_available <= c.gpu_total)))
+    if not valid(before) or not all(valid(c) for c in observations):
+        return result("unknown","unverified_capacity")
+    if (now_ns-before.sampled_ns > 8*policy.max_age_ns or
+            any(now_ns-c.sampled_ns>policy.max_age_ns for c in observations) or
+            any(c.ram_total!=before.ram_total or
+                (expected_gpu and c.gpu_total!=before.gpu_total) for c in observations)):
+        return result("unknown","stale_or_changed_capacity")
+    clocks=[before.sampled_ns]+[c.sampled_ns for c in observations]
+    if any(a>=b for a,b in zip(clocks,clocks[1:])):
+        return result("unknown","nonincreasing_observation")
+    if clocks[-1]-clocks[1] < policy.recovery_min_span_ns:
+        return result("unknown","recovery_observation_window_too_short")
+    # Require strictly positive evidence of the requested recovery. Signed
+    # Python subtraction matters: free memory can fall, not only increase.
+    ram=min(c.ram_available-before.ram_available for c in observations)
+    gpu=min(c.gpu_available-before.gpu_available for c in observations) if expected_gpu else None
+    if (expected_ram and ram<expected_ram) or (expected_gpu and gpu<expected_gpu):
+        return result("unknown","recovery_not_observed",ram,gpu)
+    return result("observed_recovery","stable_observed_minimum",ram,gpu)

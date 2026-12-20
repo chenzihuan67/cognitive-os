@@ -34,6 +34,7 @@ from cognitive_os.butler.report_scope import ReportScope, SCOPE_SCHEMAS
 ARCHIVE_SHA = "3d9c0971ffab1db10721a27af6aa734d313313ef4e4721e6660443d4ef2767f0"
 MODEL_SHA = "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
 MODEL = "Qwen3-0.6B-Q8_0"
+PUBLIC_MODELS = {MODEL: MODEL_SHA, "Qwen3-1.7B-Q4_K_M": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5"}
 KEY = "disposable-local-fixture-not-a-secret"
 
 
@@ -43,10 +44,11 @@ def check_hash(path, expected):
 
 
 @contextmanager
-def server(archive, weights):
+def server(archive, weights, *, model=MODEL):
     require(sys.platform.startswith("linux") and platform.machine()=="x86_64", "this pinned executable is Linux x86-64 only")
     check_hash(archive, ARCHIVE_SHA)
-    check_hash(weights, MODEL_SHA)
+    require(model in PUBLIC_MODELS, "unqualified public artifact identity")
+    check_hash(weights, PUBLIC_MODELS[model])
     with tempfile.TemporaryDirectory(prefix="local-model-lab-") as tmp:
         root = Path(tmp)
         with tarfile.open(archive) as tar:
@@ -63,7 +65,7 @@ def server(archive, weights):
         url = f"http://127.0.0.1:{port}"
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with (root / "server.log").open("wb") as log:
-            process = subprocess.Popen([str(binary), "-m", str(weights), "--alias", MODEL,
+            process = subprocess.Popen([str(binary), "-m", str(weights), "--alias", model,
                 "--host", "127.0.0.1", "--port", str(port), "--api-key", KEY,
                 "--no-ui", "--no-ui-mcp-proxy", "--jinja", "--reasoning", "off",
                 "-ngl", "0", "-t", "4", "-c", "4096", "-np", "1"],

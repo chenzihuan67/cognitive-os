@@ -69,3 +69,8 @@ python docs/research/experiments/file_workflow_probe.py
 ## 追加接续：固定资源档位与 Windows（2026-12-20 JST）
 
 用户明确软件持续发展但数年不依赖硬件升级。通用目标档位是 24 GiB 显存 / 32 GiB 系统内存，不发布实际私人设备资料或模型/服务。见 [固定资源 envelope 与 Windows 原生候选](fixed-resource-envelope-2026-12-20.md)。已接入现有只读库存探针和 Butler 单一 reservation 的 advisory 预检、准确负载绑定、动态余量、历史完整多次峰值、CPU fallback、未知/过期/占用/压力拒绝；不会启动模型、授予权限或驱逐资源。预设余量 8 GiB RAM、3 GiB GPU、20% 峰值安全增量是待实测参数。明确定量/上下文阶梯、真实设备/模型私下验收协议，云端不能代替 CUDA 现场验收。Windows 解析器使用原生 Job Object 限制单解析进程、commit、CPU 并验证限制；没有 ACL/网络隔离或并发树总预算资格。上一提交 ace7fed 实际 CI 9/10：Windows 完整 350 单测成功，CLI 因 asyncio 内部 wakeup socket 在 audit guard 后建立而失败；本轮先初始化 event loop，再装永久 guard，并实际探测后续 loopback connect/DNS 拒绝，然后执行 SDK 六例。最新远端完整验收情况以 PR #6 最后评论和 Actions 为准。未修改真实实例、不合并原分支。继续方向：更强公开小模型、资源实测与语义 holdout；完善 CPU/GPU 真实高水位和可撤销独立任务生命周期；任意 write/effect 仍走既有 owner/broker/ledger。不要再次向用户索取已明确的硬件约束；真实私人模型/GPU 实测只在已获授权的本地执行环境。
+
+### 已验证固定资源基线及新增回收研究
+
+`a990c230a08574885eec464c26b6c7ea9c417951` 实际 10/10 CI 全绿，361 项；五组 Windows 原生 Job Object 权限限制和原生 RAM 探针通过、Windows/Linux 真实 SDK memory CLI 六例以及 connect/DNS 禁止通过。见 PR #6 2026-12-20 验收评论。
+[进一步 Ollama 真实源码、llama.cpp 资源回收与公开模型阶梯](resource-recovery-and-public-model-ladder-2026-12-20.md)：复用原 engine/owner reservation，新增独立、稳定、签名 delta 回收证据的 advisory，不自动卸载、授予 release 或降低上下文。实际公开 0.6B CPU 资源 profile 三次×两长度，1.7B 公开制品权重实际校验、六例同方案 strict 3/6，仍非合格可靠模型。确认独立本地 GPU/实际私人模型 profile 留给获授权私人本地 GPT，公开仅通用档位、合成证据。新增文档的后续实际结果、最新 SHA、CI 以 PR #6 最后评论为准。

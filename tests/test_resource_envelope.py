@@ -75,3 +75,47 @@ class ResourceEnvelope(unittest.TestCase):
         self.assertGreater(r["total_bytes"],0)
         self.assertGreaterEqual(r["available_bytes"],0)
         self.assertLessEqual(r["available_bytes"],r["total_bytes"])
+
+
+class ResourceRecovery(unittest.TestCase):
+    def setUp(self):
+        self.before=Capacity(32*GIB,12*GIB,24*GIB,8*GIB,100)
+        self.after=tuple(replace(self.before,ram_available=16*GIB,gpu_available=18*GIB,
+                                 sampled_ns=t) for t in (200,600_000_000,1_200_000_000))
+
+    def check(self,after=None,**kw):
+        from cognitive_os.resource_envelope import assess_recovery
+        return assess_recovery(self.before,self.after if after is None else after,
+                               expected_ram=kw.pop("expected_ram",3*GIB),
+                               expected_gpu=kw.pop("expected_gpu",9*GIB),
+                               no_resident=kw.pop("no_resident",True),
+                               now_ns=kw.pop("now_ns",1_300_000_000),**kw)
+
+    def test_recovery_is_observed_not_permission(self):
+        r=self.check()
+        self.assertEqual(r["decision"],"observed_recovery")
+        self.assertEqual(r["minimum_observed_gpu_reclaimed_bytes"],10*GIB)
+        self.assertFalse(r["release_authorized"] or r["execution_authorized"])
+
+    def test_worst_sample_and_signed_negative_delta(self):
+        transient=list(self.after)
+        transient[1]=replace(transient[1],gpu_available=7*GIB)
+        r=self.check(tuple(transient))
+        self.assertEqual(r["decision"],"unknown")
+        self.assertEqual(r["minimum_observed_gpu_reclaimed_bytes"],-GIB)
+        self.assertFalse(r["release_authorized"])
+
+    def test_no_assumptions_about_missing_or_stale_samples(self):
+        for after in (self.after[:2],(self.after[0],self.after[0],self.after[2]),
+                      (self.after[0],replace(self.after[1],gpu_total=25*GIB),self.after[2]),
+                      (self.after[0],replace(self.after[1],gpu_available=None),self.after[2])):
+            self.assertEqual(self.check(after)["decision"],"unknown")
+        self.assertEqual(self.check(no_resident=False)["decision"],"unknown")
+        self.assertEqual(self.check(now_ns=20_000_000_000)["decision"],"unknown")
+        self.assertEqual(self.check(expected_ram=0,expected_gpu=0)["decision"],"unknown")
+        fast=tuple(replace(c,sampled_ns=t) for c,t in zip(self.after,(200,300,400)))
+        self.assertEqual(self.check(fast)["reason"],"recovery_observation_window_too_short")
+        cpu=tuple(replace(c,gpu_total=None,gpu_available=None) for c in self.after)
+        r=self.check(cpu,expected_gpu=0)
+        self.assertEqual(r["decision"],"observed_recovery")
+        self.assertIsNone(r["minimum_observed_gpu_reclaimed_bytes"])
