@@ -64,6 +64,8 @@ jobs:
         run: python -m docs.research.experiments.source_vector_scale_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-source-vector-scale.json
       - name: Actual compact persistent profile, independent CPU float oracle
         run: python -m docs.research.experiments.compact_vector_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-compact-vector.json
+      - name: Actual hard exit after source-vector batch commit before durable cursor
+        run: python -m docs.research.experiments.vector_ingest_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-vector-ingest.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
