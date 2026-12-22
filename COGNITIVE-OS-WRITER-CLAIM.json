@@ -4,10 +4,10 @@
   "claimId": "remote-test-dev-20261223-0517-b299244b",
   "scope": "Public development of opt-in authenticated remote application testing and restricted update handoff; no actual private host, credentials, external deployment, arbitrary host command or filesystem access; preserve the Ship candidate",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "99c1279880d8896319d7ee5cd6ebb67ba00a0fad",
+  "candidateHead": "23a0334b3b0bd4b4ccd4a432cb31a6e58b9e7520",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "2026-12-23: new explicit public development handoff; exact baseline cloned and Ship tests pass. Only this writer may update candidate.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7893995522",
-  "next": "Source review, synthetic/loopback implementation and regression, GitHub evidence, release."
+  "status": "Remote candidate committed and verified; real Windows ship CI exposed SQLite release selection handle leak. Repairing in same claim, awaiting parallel Linux browser result before next CAS.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7967692254",
+  "next": "Close SQLite connection, inspect real Linux browser result, regression, CAS repair, CI and release."
 }
