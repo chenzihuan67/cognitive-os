@@ -92,7 +92,7 @@ class ReleaseStore:
                 'Version directory does not belong to this instance')
         self.key=self.root/'owner-release.pub';self.database=self.root/'selection.sqlite3'
         if self.database.exists():require(plain(self.database).stat().st_nlink==1)
-        with self.db() as db:
+        with closing(self.db()) as db,db:
             db.executescript('''CREATE TABLE IF NOT EXISTS releases(commit_id TEXT PRIMARY KEY, tree TEXT NOT NULL,
               sha TEXT NOT NULL, state TEXT NOT NULL);
               CREATE TABLE IF NOT EXISTS selection(id INTEGER PRIMARY KEY CHECK(id=1), active TEXT, previous TEXT,

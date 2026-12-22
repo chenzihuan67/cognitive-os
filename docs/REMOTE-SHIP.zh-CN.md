@@ -44,3 +44,7 @@
 * GitHub/WinGet 官方包清单： https://github.com/microsoft/winget-pkgs/tree/master/manifests/c/Cloudflare/cloudflared
 
 验收仅记录公共代码、合成证据和具体缺项。实际公网地址、账号、模型名、密钥、Windows 私有路径均不写 GitHub。
+
+### 首轮真实 CI 发现（保留原始记录）
+
+远端首轮 `23a0334b3b0bd4b4ccd4a432cb31a6e58b9e7520`，Practical Ship run [51169683392](https://github.com/chenzihuan67/cognitive-os/actions/runs/51169683392)：Ubuntu job 158035970620 实际全通过，包含原工作台真实 Chromium、新 HTTPS fixture 浏览器和认证/更新专项；Windows job 158035970796 在既有 launcher 同实例持久化测试失败，`selection.sqlite3` 有未关闭的 SQLite 连接导致 WinError 32。修复 ReleaseStore 构造器使用显式 closing（保留原事务和测试），Linux 原 Ship 两项通过。最终候选 Windows 以修复后精确 HEAD 的 CI 为准。
