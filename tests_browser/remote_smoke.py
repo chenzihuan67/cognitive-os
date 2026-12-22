@@ -1,0 +1,96 @@
+"""Real Playwright client against local TLS edge fixture and live Ship origin.
+
+The edge fixture injects a genuinely signed synthetic Access JWT. This does not
+claim a real Cloudflare tunnel, a private host or GPU acceptance.
+"""
+from datetime import datetime, timedelta, timezone
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
+from pathlib import Path
+import ssl
+import sys
+from threading import Thread
+from tempfile import TemporaryDirectory
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes,serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
+from playwright.sync_api import sync_playwright,expect
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tests'))
+from test_remote_access import RemoteTests,HOST,PASSWORD
+
+
+def edge(test,root):
+    key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+    name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,'localhost')]);now=datetime.now(timezone.utc)
+    cert=(x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+          .serial_number(x509.random_serial_number()).not_valid_before(now-timedelta(minutes=1))
+          .not_valid_after(now+timedelta(hours=1))
+          .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]),critical=False)
+          .sign(key,hashes.SHA256()))
+    crt=root/'edge.pem';pem=root/'key.pem'
+    crt.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    pem.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self,*args):pass
+        def proxy(self):
+            header={k:v for k,v in self.headers.items() if k.lower() not in
+                    ('host','origin','connection','cf-access-jwt-assertion','accept-encoding')}
+            header['Host']=HOST;header['Cf-Access-Jwt-Assertion']=test.tokens['company-test']
+            if self.headers.get('Origin')==f'https://127.0.0.1:{self.server.server_port}':header['Origin']='https://'+HOST
+            body=self.rfile.read(int(self.headers.get('Content-Length','0')))
+            conn=HTTPConnection('127.0.0.1',test.remote_port,timeout=30)
+            try:
+                conn.request(self.command,self.path,body or None,header)
+                response=conn.getresponse();data=response.read();self.send_response(response.status)
+                for k,v in response.getheaders():
+                    if k.lower() not in ('date','server','connection'):self.send_header(k,v)
+                self.end_headers();self.wfile.write(data)
+            finally:conn.close()
+        do_GET=do_POST=proxy
+    http=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(crt,pem);http.socket=tls.wrap_socket(http.socket,server_side=True)
+    t=Thread(target=http.serve_forever);t.start()
+    return http,t
+
+
+def main():
+    test=RemoteTests()
+    try:
+        test.setUp()
+        with TemporaryDirectory() as temp:
+            http,t=edge(test,Path(temp))
+            try:
+                with sync_playwright() as p:
+                    browser=p.chromium.launch()
+                    context=browser.new_context(ignore_https_errors=True,accept_downloads=True,viewport={'width':390,'height':844})
+                    page=context.new_page()
+                    page.goto(f'https://127.0.0.1:{http.server_port}/')
+                    page.locator('input[name=name]').fill('company-test')
+                    page.locator('input[name=password]').fill(PASSWORD)
+                    page.get_by_role('button',name='登录').click()
+                    expect(page.locator('#connection')).to_contain_text('远程测试已连接')
+                    assert any(c['secure'] and c['httpOnly'] for c in context.cookies() if c['name']=='__Host-CognitiveRemote')
+                    assert not page.locator('#remoteSettings').is_visible()
+                    page.goto(f'https://127.0.0.1:{http.server_port}/remote-vault')
+                    page.locator('#upload').set_input_files({'name':'fixture.txt','mimeType':'text/plain','buffer':b'public fixture'})
+                    page.locator('#send').click()
+                    expect(page.locator('#items')).to_contain_text('fixture.txt')
+                    with page.expect_download() as download:page.get_by_role('button',name='下载').click()
+                    assert Path(download.value.path()).read_bytes()==b'public fixture'
+                    for route,heading in [('remote-chat','本地 AI 对话'),('remote-lab','多模型实验室'),('remote-control','控制台与资源')]:
+                        page.goto(f'https://127.0.0.1:{http.server_port}/{route}')
+                        expect(page.locator('#heading')).to_have_text(heading)
+                        expect(page.locator('#status')).to_have_text('已更新')
+                    test.owner('disable-account',name='company-test')
+                    assert page.reload().status==401
+                    browser.close()
+            finally:http.shutdown();t.join();http.server_close()
+    finally:test.doCleanups()
+    print('REAL_BROWSER_SYNTHETIC_TLS_REMOTE_SMOKE_OK')
+
+
+if __name__=='__main__':main()

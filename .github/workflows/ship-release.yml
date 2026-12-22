@@ -27,7 +27,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: start-ship.cmd --help
-      - run: python -m pip install playwright==1.51.0
+      - run: python -m pip install playwright==1.51.0 -r requirements-remote.txt
+      - name: Authenticated origin, resumable assets and signed update
+        run: python -m unittest discover -s tests -p "test_remote*.py" -v
       - run: python -m playwright install chromium
       - name: Chinese fonts for visual checks
         if: runner.os == 'Linux'
@@ -38,6 +40,8 @@ jobs:
         env:
           STUDIO_SHOTS: '1'
         run: python -m tests_browser.studio_smoke
+      - name: Remote HTTPS browser workflow (synthetic Access identity)
+        run: python -m tests_browser.remote_smoke
       - uses: actions/upload-artifact@v4
         if: always()
         with:

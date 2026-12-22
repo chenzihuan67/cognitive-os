@@ -25,9 +25,10 @@ MAX_COLUMNS = 32
 MAX_RESPONSE = 2_000_000
 PINS = {"pdf": ("pypdf", "6.21.4"), "docx": ("python-docx", "1.2.0"),
         "xlsx": ("openpyxl", "3.1.5")}
-FORMATS = ("txt", "csv", "pdf", "docx", "xlsx")
+FORMATS = ("txt", "md", "csv", "pdf", "docx", "xlsx")
 COVERAGE = {
     "txt": "UTF-8 text lines",
+    "md": "UTF-8 Markdown source lines; no active rendering",
     "csv": "UTF-8 CSV logical records; cells serialized as JSON strings",
     "pdf": "extractable page text only; no OCR, attachments or layout guarantee",
     "docx": "top-level body paragraphs and table rows; no header/footer or drawing text",
@@ -104,7 +105,7 @@ def extract(kind, body):
         check(len(values)<=MAX_COLUMNS, "column budget")
         return json.dumps([str(v) if v is not None else "" for v in values], ensure_ascii=False)
 
-    if kind == "txt":
+    if kind in ("txt","md"):
         for i, line in enumerate(body.decode("utf-8-sig").splitlines(), 1):
             add({"line": i}, line)
     elif kind == "csv":

@@ -21,6 +21,8 @@ from .private_state import state_database
 
 def build_label():
     """Expose only a short checkout revision, never a repository or user path."""
+    release=os.environ.get("COGNITIVE_SHIP_RELEASE","")
+    if re.fullmatch(r"[0-9a-f]{40}",release):return release[:7]
     git = Path(__file__).resolve().parents[1] / ".git"
     try:
         head = (git/"HEAD").read_text(encoding="ascii").strip()
@@ -38,12 +40,17 @@ BUILD = build_label()
 
 
 def dispatch(app, action, args):
+    if action == "remoteOwner":
+        # Only the original local Studio owner token may reach this dispatcher
+        # directly. The remote origin has an independent allowlisted dispatcher.
+        tools.require(hasattr(app, "remote_access"), "仅统一启动入口支持远程设置")
+        return app.remote_access.owner(**args)
     if action in ("assetPage","assetStart","assetCancel","assetStatus","assetPreview"):
         manager = app.assets
         return {"assetPage":manager.page, "assetStart":manager.start,
                 "assetPreview":manager.preview,"assetCancel":manager.cancel, "assetStatus":manager.status}[action](**args)
     if action == "snapshot":
-        return {**app.snapshot(),"build":BUILD}
+        return {**app.snapshot(),"build":BUILD,"remote_configurable":hasattr(app,"remote_access")}
     if action == "diagnostics":
         data = tools.diagnostics(legacy=True) if args.get("legacy") is True else tools.diagnostics()
         with app.assets.db() as db:

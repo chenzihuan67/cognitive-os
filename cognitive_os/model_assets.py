@@ -254,28 +254,49 @@ class Assets:
 
     def start(self, action, token='', source='', license='', ident='', confirm=''):
         with self.lock:
-            require(action in ('files','folder','import','trash','restore','purge','verify','cleanup','detect','deploy','detach'), '操作错误')
-            require(self.job.get('state')!='busy', '已有资产任务')
-            if action=='import':
-                require(self.job.get('state')=='ready' and token==self.job['token'], '请重新选择')
-                require(all(isinstance(x,str) and len(x)<=256 for x in (source,license)), '登记信息过长')
-            else:
-                require(not self.pending, '请先导入或取消所选文件')
-            if action=='purge':
-                require(ident and confirm==ident, '需要确认永久删除')
-            if action in ('trash','restore','verify','purge','detect','deploy','detach'):
-                ids = ident if isinstance(ident,list) else [ident]
-                require(1<=len(ids)<=40 and all(isinstance(i,str) and re.fullmatch('[0-9a-f]{32}',i)
-                        for i in ids) and len(set(ids))==len(ids),'选择无效')
-                ident = ids
-            self.stop.clear()
-            self.job = dict(state='busy',token=uuid4().hex,action=action,done=0,errors=[],failed=0,
-                            skipped=0,bytes=0,total=0,added=0,duplicates=0,
-                            staged_bytes=0,reused_bytes=0,phase='')
-            if action=='import':
-                self.job.update(count=len(self.pending), total=sum(i[2] for _,_,i in self.pending))
-            Thread(target=self.run,args=(action,source,license,ident),daemon=True).start()
-            return dict(self.job)
+            return self._start_locked(action,token,source,license,ident,confirm)
+
+    def _start_locked(self, action, token='', source='', license='', ident='', confirm=''):
+        require(action in ('files','folder','import','trash','restore','purge','verify','cleanup','detect','deploy','detach'), '操作错误')
+        require(self.job.get('state')!='busy', '已有资产任务')
+        if action=='import':
+            require(self.job.get('state')=='ready' and token==self.job['token'], '请重新选择')
+            require(all(isinstance(x,str) and len(x)<=256 for x in (source,license)), '登记信息过长')
+        else:
+            require(not self.pending, '请先导入或取消所选文件')
+        if action=='purge':
+            require(ident and confirm==ident, '需要确认永久删除')
+        if action in ('trash','restore','verify','purge','detect','deploy','detach'):
+            ids = ident if isinstance(ident,list) else [ident]
+            require(1<=len(ids)<=40 and all(isinstance(i,str) and re.fullmatch('[0-9a-f]{32}',i)
+                    for i in ids) and len(set(ids))==len(ids),'选择无效')
+            ident = ids
+        self.stop.clear()
+        self.job = dict(state='busy',token=uuid4().hex,action=action,done=0,errors=[],failed=0,
+                        skipped=0,bytes=0,total=0,added=0,duplicates=0,
+                        staged_bytes=0,reused_bytes=0,phase='')
+        if action=='import':
+            self.job.update(count=len(self.pending), total=sum(item[2][2] for item in self.pending))
+        Thread(target=self.run,args=(action,source,license,ident),daemon=True).start()
+        return dict(self.job)
+
+    def start_verified_upload(self,path,name,identity,source,license,expected_sha):
+        """Trusted in-process intake adapter (not a browser-callable path API).
+
+        Caller must have already checked a generated staged file and the
+        publisher digest. Uses the same original copy/dedup/parser/ledger.
+        """
+        with self.lock:
+            require(not self.pending and self.job.get('state')!='busy','已有本机资产操作')
+            require(plain(path).is_file() and stamp(path.stat())==identity,'上传文件已变更')
+            require(all(isinstance(x,str) and 0<len(x)<=256 for x in (name,source,license)), '登记信息无效')
+            token=uuid4().hex
+            require(isinstance(expected_sha,str) and re.fullmatch('[a-f0-9]{64}',expected_sha),'上传摘要无效')
+            self.pending=[(path,name,identity,expected_sha)]
+            self.job=dict(state='ready',token=token)
+            try:return self._start_locked('import',token,source,license)
+            except Exception:
+                self.pending=[];self.job=dict(state='failed');raise
 
     def check(self):
         if self.stop.is_set():
@@ -294,11 +315,12 @@ class Assets:
                 self.scan(action=='folder')
                 state = 'ready' if self.pending else 'empty'
             elif action=='import':
-                for path,name,identity in self.pending:
+                for item in self.pending:
+                    path,name,identity,*pins=item
                     self.check()
                     job['current'] = name
                     try:
-                        self.ingest(path,name,identity,source.strip(),license.strip())
+                        self.ingest(path,name,identity,source.strip(),license.strip(),*pins)
                     except InterruptedError:
                         raise
                     except (OSError,ValueError,sqlite3.Error) as exc:
@@ -415,7 +437,7 @@ class Assets:
             require(stamp(os.fstat(f.fileno()))==stamp(opened) and identity==stamp(plain(path).stat()), '读取期间文件变化')
         return h.hexdigest()
 
-    def ingest(self,path,name,identity,source,license):
+    def ingest(self,path,name,identity,source,license,expected_sha=None):
         committed = False
         temp = self.root/'copy.part'
         reuse = None
@@ -447,6 +469,7 @@ class Assets:
                     os.fsync(out.fileno())
                 self.require_space(0)
                 inspected = temp
+            require(expected_sha is None or sha==expected_sha,'上传内容与发布方摘要不一致')
             self.job['phase'] = 'register'
             roles = []
             fmt,note = inspect_model(inspected,name,sha,roles)

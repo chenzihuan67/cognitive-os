@@ -97,7 +97,7 @@ class Studio:
 
     def policy(self, kind, name):
         policy = read_policy(self.root)
-        if kind in ("text","load") and policy is not None:
+        if kind in ("text","load","embedding") and policy is not None:
             require(name in policy["executors"], "owner.toml 未授权该执行模型")
         return policy["revision"] if policy else None
 
@@ -115,7 +115,7 @@ class Studio:
         require(all(isinstance(v,str) and len(v)<=1024 for v in (name,source,license_note,pin)), "登记字段过长")
         if kind in ("text","image","comfy"):
             require(len(raw) <= 65536 and raw.decode().strip(), "请输入不超过 64 KiB 的文本")
-        if kind in ("load","unload","import"):
+        if kind in ("load","unload","import","embedding"):
             require(not raw, "驻留操作不接收内容")
         if kind == "import":
             require(source.strip() and license_note.strip() and re.fullmatch("[0-9a-f]{64}",pin),
@@ -274,8 +274,9 @@ class Studio:
                 raise ValueError("无效操作")
             record(db,ident,action,note)
 
-    def close_project(self, project):
+    def close_project(self, project, *, guard=None):
         with self.transaction() as db:
+            if guard is not None: guard(db)
             require(not db.execute("""SELECT 1 FROM tasks WHERE project=? AND
                   state IN ('running','unknown','queued','review')""",(project,)).fetchone(),"请先处理在途和待验任务")
             require(db.execute("UPDATE projects SET closed=1 WHERE id=? AND closed=0",(project,)).rowcount,"项目已关闭")

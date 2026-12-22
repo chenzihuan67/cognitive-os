@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cognitive OS · 远程储物间</title><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/remote.css">
+</head><body class="remote-standalone"><main>
+<header><h1>远程储物间</h1><a href="/">返回工作台</a></header>
+<section class="card"><h2>资料上传</h2><p id="scope"></p>
+<label>选择副本（单文件最多 8 MiB）<input id="upload" type="file"></label>
+<button id="send" class="primary">上传与校验</button><p id="status" role="status"></p></section>
+<section class="card"><h2>查找已校验资料</h2><label>文件名<input id="query" type="search" maxlength="200"></label>
+<button id="search">搜索</button><div id="items"></div></section>
+<section class="card"><h2>内容检索与证据</h2><p>选择已验证 TXT、Markdown 或 CSV 文件（最多八个），返回原文、位置和摘要。复杂 Office/PDF 解析须另行通过隔离验收。</p>
+<input id="contentQuery" maxlength="80" placeholder="原文关键词"><button id="contentSearch">检索选中文件</button><pre id="contentResult"></pre></section>
+</main><script src="/remote-vault.js"></script></body></html>

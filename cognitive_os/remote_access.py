@@ -1,0 +1,733 @@
+"""Opt-in, loopback-only remote qualification origin. Never proxy owner HTTP APIs.
+
+An authenticated HTTPS transport (e.g. Cloudflare Access + Tunnel) is an
+additional deployment requirement, not supplied or activated by this module.
+The local owner controls the listener, accounts and model pins. Requests can
+only reach typed, scoped application operations; there is no shell or path API.
+"""
+from contextlib import closing, contextmanager, nullcontext
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from hashlib import pbkdf2_hmac, sha256
+from html import escape
+from http.cookies import SimpleCookie
+import base64
+import json
+from pathlib import Path, PureWindowsPath
+import re
+import secrets
+import sqlite3
+from tempfile import TemporaryDirectory
+from threading import BoundedSemaphore, RLock, Thread
+import time
+from urllib.parse import parse_qs
+from uuid import uuid4
+
+from . import studio_tools, studio_server
+from .private_state import state_database
+from .vault_candidate import plain
+from .vault_cli import opened
+from .remote_identity import AccessVerifier, config as access_config, identity as access_identity
+
+
+COOKIE = '__Host-CognitiveRemote'
+ITERATIONS = 600_000
+FILE_LIMIT = 8 << 20
+BODY_LIMIT = 12 << 20
+TEST_SCOPE = 'remote-test'
+IDENT = re.compile(r'[a-f0-9]{32}\Z')
+USER = re.compile(r'[A-Za-z0-9_-]{1,40}\Z')
+PIN = re.compile(r'(?:sha256:)?[a-fA-F0-9]{64}\Z')
+HOST = re.compile(r'(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}\Z')
+
+
+class Denied(ValueError):
+    pass
+
+
+def need(condition, message='Request denied'):
+    if not condition:
+        raise Denied(message)
+
+
+def password_hash(password, salt):
+    need(isinstance(password, str) and 16 <= len(password) <= 256,
+         'Password must contain 16–256 characters')
+    return pbkdf2_hmac('sha256', password.encode('utf-8'), salt, ITERATIONS)
+
+
+def fields(args, required=(), optional=()):
+    need(type(args) is dict and set(required) <= set(args) <= set(required) | set(optional))
+
+
+def identifier(value):
+    need(isinstance(value, str) and IDENT.fullmatch(value))
+    return value
+
+
+def model_pins(value):
+    need(type(value) is dict and len(value) <= 32)
+    for name, pin in value.items():
+        need(isinstance(name, str) and 0 < len(name) <= 160 and
+             all(c.isprintable() for c in name) and isinstance(pin, str) and PIN.fullmatch(pin))
+    return value
+
+
+class RemoteAccess:
+    """Persist opt-in/account expiry; process-local sessions are revoked on restart."""
+
+    def __init__(self, instance, app, port=51191, control=None):
+        self.instance, self.app, self.port = Path(instance), app, port
+        self.control=control
+        self.path = state_database(instance, 'remote-access.sqlite3')
+        self.lock = RLock()
+        self.management = RLock()
+        self.sessions = {}
+        self.inflight={'personal':0,'test':0}
+        self.attempts = []
+        self.http = self.thread = None
+        self.listener_error = False
+        self.verifier = None
+        with self.db() as db:
+            db.executescript('''CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),
+                host TEXT NOT NULL, expires INTEGER NOT NULL, models TEXT NOT NULL,
+                resume INTEGER NOT NULL CHECK(resume IN (0,1)), team TEXT NOT NULL, audience TEXT NOT NULL);
+                INSERT OR IGNORE INTO settings(id,host,expires,models,resume,team,audience)
+                    VALUES(1,'',0,'{"test":{},"personal":{}}',0,'','');
+                CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, salt BLOB NOT NULL,
+                  proof BLOB NOT NULL, expires INTEGER NOT NULL, enabled INTEGER NOT NULL,
+                  role TEXT NOT NULL CHECK(role IN ('test','personal')), identity TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS scope(kind TEXT NOT NULL, id TEXT NOT NULL,
+                  PRIMARY KEY(kind,id));
+                CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, stamp INTEGER NOT NULL,
+                  actor TEXT NOT NULL, action TEXT NOT NULL, status TEXT NOT NULL);''')
+            if 'self_models' not in {r[1] for r in db.execute('PRAGMA table_info(settings)')}:
+                db.execute('ALTER TABLE settings ADD COLUMN self_models INTEGER NOT NULL DEFAULT 0 CHECK(self_models IN (0,1))')
+            if 'shared_release' not in {r[1] for r in db.execute('PRAGMA table_info(settings)')}:
+                db.execute('ALTER TABLE settings ADD COLUMN shared_release INTEGER NOT NULL DEFAULT 0 CHECK(shared_release IN (0,1))')
+        from .remote_assets import RemoteAssets
+        from .remote_tunnel import Tunnel
+        from .ship_update import ReleaseStore
+        self.assets=RemoteAssets(self)
+        self.tunnel=Tunnel(self.path.parent)
+        self.releases=ReleaseStore(instance)
+        # Reboot restoration is opt-in and time-limited; no session survives.
+        host, expiry, _, resume, team, audience = self.config()
+        if host and resume and expiry > time.time():
+            try:
+                self.verifier=AccessVerifier(team,audience)
+                self.start_listener()
+            except (OSError,ImportError,ValueError): self.listener_error=True
+            else:
+                try:self.tunnel.start()
+                except (OSError,ValueError):self.tunnel.last_error=True
+
+    @contextmanager
+    def db(self):
+        if self.path.exists():
+            need(plain(self.path).stat().st_nlink == 1)
+        with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
+            yield db
+
+    def log(self, actor, action, status):
+        with self.db() as db:
+            db.execute('INSERT INTO audit(stamp,actor,action,status) VALUES(?,?,?,?)',
+                       (int(time.time()), actor, action, status))
+            db.execute('DELETE FROM audit WHERE id NOT IN (SELECT id FROM audit ORDER BY id DESC LIMIT 1000)')
+
+    def config(self):
+        with self.db() as db:
+            host, expiry, models, resume, team, audience = db.execute('SELECT host,expires,models,resume,team,audience FROM settings').fetchone()
+        pins=json.loads(models); fields(pins,('test','personal'))
+        return host, expiry, {k:model_pins(v) for k,v in pins.items()}, bool(resume),team,audience
+
+    def invalidate(self, name=None):
+        self.sessions = {k: v for k, v in self.sessions.items() if name is not None and v[0] != name}
+
+    def status(self):
+        with self.lock, self.db() as db:
+            host, expiry, models, resume, team, audience = self.config()
+            accounts = [dict(name=n, expires=e, enabled=bool(a), role=r, identity=i) for n, e, a, r, i in db.execute(
+                'SELECT name,expires,enabled,role,identity FROM accounts ORDER BY name')]
+            now = int(time.time())
+            self.sessions = {k: v for k, v in self.sessions.items() if v[2] > now}
+            return dict(host=host, expires=expiry, models=models, accounts=accounts,resume=resume,team=team,audience=audience,
+                        self_models=bool(db.execute('SELECT self_models FROM settings').fetchone()[0]),
+                        shared_release=bool(db.execute('SELECT shared_release FROM settings').fetchone()[0]),
+                        listening=self.http is not None and expiry > now, listener_error=self.listener_error,
+                        port=self.http.server_port if self.http else self.port,
+                        tunnel=self.tunnel.status(),
+                        sessions=[dict(name=v[0], expires=v[2]) for v in self.sessions.values()],
+                        audit=[dict(stamp=t, actor=a, action=b, status=c) for t,a,b,c in db.execute(
+                            'SELECT stamp,actor,action,status FROM audit ORDER BY id DESC LIMIT 50')])
+
+    def owner(self, operation, **args):
+        """Called exclusively by the existing local owner session."""
+        with self.management:
+            return self._owner(operation,**args)
+
+    def _owner(self, operation, **args):
+        if operation == 'status':
+            fields(args)
+            return self.status()
+        if operation=='connectorCheck':
+            fields(args)
+            return {'sha':self.tunnel.available(),'status':self.tunnel.status()}
+        if operation=='connectorStart':
+            fields(args,('token','sha','resume'))
+            need(self.status()['listening'],'Enable authenticated origin first')
+            self.tunnel.configure(**args)
+            self.log('owner',operation,'ok')
+            return self.status()
+        if operation=='connectorStop':
+            fields(args)
+            self.tunnel.stop(forget=True)
+            self.log('owner',operation,'ok')
+            return self.status()
+        if operation=='retireTest':
+            fields(args,('confirm',))
+            need(args['confirm']=='RETIRE_TEST_SCOPE','Explicit local test-scope retirement required')
+            return self.retire_test()
+        if operation=='releaseTrust':
+            fields(args,('public_key','automatic'))
+            need(isinstance(args['public_key'],str) and re.fullmatch('[a-fA-F0-9]{64}',args['public_key']))
+            self.releases.trust(bytes.fromhex(args['public_key']),args['automatic'])
+            self.log('owner','releaseTrust','ok')
+            return self.releases.status()
+        if operation == 'disable':
+            fields(args)
+            self.stop()
+            self.tunnel.stop(forget=True)
+            with self.db() as db:
+                db.execute('UPDATE settings SET expires=0,resume=0 WHERE id=1')
+            self.log('owner', 'disable', 'ok')
+            return self.status()
+        with self.lock:
+            if operation == 'account':
+                fields(args, ('name','password','hours','role','identity'))
+                name, hours, role = args['name'], args['hours'], args['role']
+                identity=access_identity(args['identity'])
+                need(role in ('test','personal') and isinstance(name,str) and USER.fullmatch(name) and
+                     type(hours) is int and 1 <= hours <= (168 if role=='test' else 8760))
+                need(role!='personal' or identity.startswith('email:'),'Personal access requires verified user identity')
+                salt = secrets.token_bytes(32)
+                proof = password_hash(args['password'], salt)
+                with self.db() as db:
+                    count = db.execute('SELECT count(*) FROM accounts WHERE name<>?', (name,)).fetchone()[0]
+                    need(count < 16, 'Account limit')
+                    need(not db.execute('SELECT 1 FROM accounts WHERE identity=? AND name<>?',(identity,name)).fetchone(),
+                         'One application account per Access identity')
+                    db.execute('INSERT OR REPLACE INTO accounts VALUES(?,?,?,?,1,?,?)',
+                               (name, salt, proof, int(time.time())+hours*3600,role,identity))
+                self.invalidate(name)
+            elif operation in ('revoke','delete','disable-account'):
+                fields(args, ('name',))
+                name = args['name']
+                need(isinstance(name,str) and USER.fullmatch(name))
+                self.invalidate(name)
+                with self.db() as db:
+                    if operation == 'delete':
+                        db.execute('DELETE FROM accounts WHERE name=?',(name,))
+                    elif operation == 'disable-account':
+                        db.execute('UPDATE accounts SET enabled=0 WHERE name=?',(name,))
+            elif operation in ('admitAsset','revokeAsset'):
+                fields(args,('ident',)); ident=identifier(args['ident'])
+                if operation=='admitAsset':
+                    with self.app.assets.db() as db:
+                        need(db.execute('SELECT 1 FROM assets WHERE id=? AND trash=0',(ident,)).fetchone())
+                    need(len(self.assets.visible('test'))<400)
+                    self.register('admitted-asset',ident)
+                else:
+                    with self.db() as db:db.execute("DELETE FROM scope WHERE kind='admitted-asset' AND id=?",(ident,))
+            elif operation == 'enable':
+                fields(args, ('host','hours','models','protected_transport','resume','team','audience'),('self_models','shared_release'))
+                host, hours, pins = args['host'], args['hours'], args['models']
+                fields(pins,('test','personal')); pins={k:model_pins(v) for k,v in pins.items()}
+                need(isinstance(host,str) and HOST.fullmatch(host) and not host.endswith('.localhost') and
+                     type(hours) is int and 1 <= hours <= 8760 and args['protected_transport'] is True and type(args['resume']) is bool,
+                     'Require a protected HTTPS hostname, limited expiry and local owner confirmation')
+                need(type(args.get('self_models',False)) is bool and type(args.get('shared_release',False)) is bool)
+                access_config(args['team'],args['audience'])
+                try: verifier=AccessVerifier(args['team'],args['audience'])
+                except ImportError: raise Denied('Install requirements-remote.txt before enabling') from None
+                with self.db() as db:
+                    need(db.execute('SELECT 1 FROM accounts WHERE enabled=1 AND expires>?',
+                                    (int(time.time()),)).fetchone(), 'Create an active test account first')
+                if self.http is None: self.start_listener()
+                with self.db() as db:
+                    db.execute('UPDATE settings SET host=?,expires=?,models=?,resume=?,team=?,audience=?,self_models=?,shared_release=? WHERE id=1',
+                               (host,int(time.time())+hours*3600,json.dumps(pins),int(args['resume']),args['team'],args['audience'],int(args.get('self_models',False)),int(args.get('shared_release',False))))
+                self.verifier=verifier
+                self.invalidate()
+            else:
+                raise Denied('Unknown owner operation')
+            self.log('owner', operation, 'ok')
+        return self.status()
+
+    def retire_test(self):
+        """Revoke contractors without affecting personal remote access.
+
+        Withdraw test Vault batches using the existing evidence ledger, cancel
+        staged upload bytes, delete exclusively test-owned Studio projects
+        once quiescent. Never erase immutable Vault history or shared models.
+        """
+        with self.lock:
+            with self.db() as db:
+                names=[r[0] for r in db.execute("SELECT name FROM accounts WHERE role='test'")]
+                db.execute("DELETE FROM accounts WHERE role='test'")
+                db.execute("UPDATE settings SET self_models=0,shared_release=0 WHERE id=1")
+                models=self.config()[2];models['test']={}
+                db.execute('UPDATE settings SET models=? WHERE id=1',(json.dumps(models),))
+                db.execute("DELETE FROM scope WHERE kind='admitted-asset'")
+            for name in names:self.invalidate(name)
+            need(self.inflight['test']==0,'Test accounts revoked; wait for already accepted operations before retirement')
+            ids=self.scoped_ids('task');projects=self.scoped_ids('project')
+            removed=[];blocked=[]
+            with self.app.transaction() as db:
+                for p in sorted(projects):
+                    tasks=list(db.execute('SELECT id,state FROM tasks WHERE project=?',(p,)))
+                    if any(r['id'] not in ids or r['state'] in ('running','unknown') for r in tasks):
+                        blocked.append(p);continue
+                    for r in tasks:
+                        db.execute('DELETE FROM events WHERE task=?',(r['id'],))
+                        db.execute('DELETE FROM tasks WHERE id=?',(r['id'],))
+                    db.execute('DELETE FROM projects WHERE id=?',(p,));removed.append(p)
+            with self.db() as db:
+                for p in removed:db.execute("DELETE FROM scope WHERE kind='project' AND id=?",(p,))
+                with self.app.transaction(False) as studio:
+                    for i in ids:
+                        if not studio.execute('SELECT 1 FROM tasks WHERE id=?',(i,)).fetchone():
+                            db.execute("DELETE FROM scope WHERE kind='task' AND id=?",(i,))
+            with opened(self.instance) as vault:
+                batches=[r[0] for r in vault.c.execute("SELECT id FROM requests WHERE scope=? AND state='published' AND id NOT IN (SELECT id FROM withdrawn)",(TEST_SCOPE,))]
+                for i in batches:vault.withdraw(i)
+            uploads=self.assets.upload('test','assetUploads',{})
+            cancelled=[];pending=[]
+            for u in uploads:
+                if u['state'] in ('receiving','failed','interrupted'):
+                    self.assets.upload('test','assetUploadCancel',{'id':u['id']});cancelled.append(u['id'])
+                elif u['state']=='importing':pending.append(u['id'])
+            self.log('owner','retireTest','ok')
+            return dict(accounts_revoked=len(names),projects_removed=len(removed),projects_blocked=blocked,
+                        vault_withdrawn=len(batches),vault_history_retained=True,uploads_cancelled=len(cancelled),
+                        uploads_busy=pending,assets_to_review=sorted(self.scoped_ids('asset')),
+                        shared_engine_cleanup_requires_owner=True)
+
+    def start_listener(self):
+        self.http = make_server(self, self.port)
+        self.thread = Thread(target=self.http.serve_forever, name='remote-test-origin')
+        self.thread.start()
+        self.listener_error=False
+
+    def stop(self):
+        # No new request can authenticate after detaching the listener. Already
+        # accepted tasks may finish, preserving the real task ledger.
+        with self.lock:
+            self.invalidate()
+            server, thread = self.http, self.thread
+            self.http = self.thread = None
+            self.verifier = None
+        if server:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+        self.tunnel.stop()
+
+    def active(self, host):
+        with self.lock:
+            expected, expiry, _, _, _, _ = self.config()
+            return self.http is not None and expiry > time.time() and expected == host
+
+    def verified_identity(self, header):
+        with self.lock:
+            verifier=self.verifier
+        need(verifier is not None)
+        try:return verifier.verify(header)
+        except ValueError:raise Denied('Access identity rejected') from None
+
+    def login(self, name, password, identity):
+        need(isinstance(name,str) and USER.fullmatch(name) and isinstance(password,str) and 16<=len(password)<=256)
+        with self.lock:
+            now = time.time()
+            self.attempts = [t for t in self.attempts if t > now-60]
+            need(len(self.attempts) < 8, 'Try again later')
+            self.attempts.append(now)
+            with self.db() as db:
+                row = db.execute('SELECT salt,proof,expires,enabled,role,identity FROM accounts WHERE name=?',(name,)).fetchone()
+            salt, proof, expiry, enabled, role, expected = row or (b'\0'*32,b'\0'*32,0,0,'test','')
+            valid = secrets.compare_digest(password_hash(password,salt),proof)
+            if not (valid and enabled and expiry > now and identity==expected):
+                self.log('anonymous','login','denied')
+                raise Denied('Invalid account or password')
+            self.sessions = {k:v for k,v in self.sessions.items() if v[2]>now}
+            need(len(self.sessions)<32, 'Session limit')
+            token = secrets.token_urlsafe(32)
+            self.sessions[sha256(token.encode()).digest()] = (name,secrets.token_urlsafe(32),min(expiry,int(now)+8*3600),role,identity)
+            self.log(name, 'login', 'ok')
+            return token
+
+    def session(self, token, identity):
+        if not isinstance(token,str) or len(token)>128:
+            return None
+        with self.lock:
+            value = self.sessions.get(sha256(token.encode()).digest())
+            if value and value[4]==identity and value[2]>time.time() and self.http is not None and self.config()[1]>time.time():
+                return value
+            return None
+
+    def logout(self, token):
+        with self.lock:
+            self.sessions.pop(sha256(token.encode()).digest(),None)
+
+    def scoped(self, kind, ident):
+        identifier(ident)
+        with self.db() as db:
+            need(db.execute('SELECT 1 FROM scope WHERE kind=? AND id=?',(kind,ident)).fetchone())
+
+    def register(self, kind, ident):
+        identifier(ident)
+        with self.db() as db:
+            db.execute('INSERT OR IGNORE INTO scope VALUES(?,?)',(kind,ident))
+
+    def scoped_ids(self, kind):
+        with self.db() as db:
+            return {r[0] for r in db.execute('SELECT id FROM scope WHERE kind=?',(kind,))}
+
+    def approved(self, role, name, pin):
+        need(isinstance(name,str) and isinstance(pin,str) and self.pins(role).get(name)==pin,
+             'Model not approved for remote testing')
+
+    def pins(self,role):
+        pins=dict(self.config()[2][role])
+        if role!='test':return pins
+        with self.db() as db:
+            if not db.execute('SELECT self_models FROM settings').fetchone()[0]:return pins
+        # No arbitrary installed model name or client-supplied digest. Only
+        # verified outputs of test-owned imports and test-owned image bindings.
+        tasks=self.scoped_ids('task')
+        owned=self.scoped_ids('asset')
+        with self.app.transaction(False) as db:
+            for ident in tasks:
+                row=db.execute("SELECT spec FROM tasks WHERE id=? AND json_extract(spec,'$.kind')='import' AND state IN ('review','accepted') AND revoked=0",(ident,)).fetchone()
+                if not row:continue
+                spec=json.loads(row['spec'])
+                if spec.get('asset') not in owned:continue
+                # Result() verifies both hash and the persisted receipt.
+                try:
+                    _,body=self.app.result(ident,preview=True);r=json.loads(body);m=r['installed']
+                    if m['name']=='studio-'+ident+':latest' and r['source_sha256']==spec['pin'] and PIN.fullmatch(m['digest']):
+                        pins[m['name']]=m['digest']
+                except (ValueError,KeyError,TypeError):continue
+        with self.app.assets.db() as db:
+            for ident in owned:
+                row=db.execute('SELECT a.sha FROM assets a JOIN image_bindings b ON b.id=a.id WHERE a.id=? AND a.trash=0 AND b.ready=1',(ident,)).fetchone()
+                if row:pins['cos-'+ident]=row[0]
+        return pins
+
+    @contextmanager
+    def gpu_guard(self):
+        # Same instance as the existing local dashboard. Remote GPU work may
+        # not start another model process while that worker is active.
+        with self.control.action_lock if self.control else nullcontext():
+            if self.control:
+                need(self.control.worker.thread is None and not self.control.worker.closing,'Local job lane busy')
+            yield
+
+    def model_info(self, role, kind, name, lora=''):
+        pins = self.pins(role)
+        need(kind in ('text','load','unload','image','comfy','embedding') and isinstance(name,str) and name in pins)
+        need(isinstance(lora,str) and (not lora or kind=='comfy' and lora in pins))
+        args={'kind':kind,'name':name}
+        if lora:args['lora']=lora
+        info = studio_server.dispatch(self.app,'describe',args)
+        self.approved(role,name,info.get('digest'))
+        if lora:self.approved(role,lora,(info.get('lora') or {}).get('digest'))
+        return info
+
+    def task_spec(self, role, ident):
+        identifier(ident)
+        if role=='test': self.scoped('task',ident)
+        with self.app.transaction(False) as db:
+            row = db.execute('SELECT project,spec FROM tasks WHERE id=?',(ident,)).fetchone()
+        need(row)
+        if role=='test': self.scoped('project',row['project'])
+        return json.loads(row['spec'])
+
+    def dispatch(self, role, action, args):
+        """Strict application capability boundary; never forwards arbitrary URLs."""
+        need(role in ('test','personal') and isinstance(action,str) and type(args) is dict)
+        app = self.app
+        if action == 'snapshot':
+            fields(args)
+            projects, tasks = self.scoped_ids('project'), self.scoped_ids('task')
+            data = app.snapshot()
+            if role=='personal':return {**data,'build':studio_server.BUILD}
+            return dict(projects=[p for p in data['projects'] if p['id'] in projects],
+                        tasks=[t for t in data['tasks'] if t['id'] in tasks and t['project'] in projects],
+                        events=[e for e in data['events'] if e['task'] in tasks],build=studio_server.BUILD)
+        if action == 'project':
+            fields(args,('title',)); need(isinstance(args['title'],str))
+            with self.lock:
+                if role=='test': need(len(self.scoped_ids('project'))<64,'Test project quota')
+                ident=app.project(args['title'])
+                if role=='test': self.register('project',ident)
+                return ident
+        if action == 'submit':
+            fields(args,('project','request','kind','data'),('name','minimum','source','license_note','pin','asset','lora','lora_pin','strength','negative'))
+            identifier(args['project']); identifier(args['request'])
+            if role=='test': self.scoped('project',args['project'])
+            kind=args['kind']; need(kind in ('report','video','text','load','unload','image','comfy','import','embedding'))
+            if kind=='import':
+                asset=identifier(args.get('asset'))
+                self.assets.entitled(role,asset)
+                self.app.assets.gguf(asset,args.get('pin'))
+            elif kind not in ('report','video'):
+                self.approved(role,args.get('name'),args.get('pin'))
+                if args.get('lora'):self.approved(role,args['lora'],args.get('lora_pin'))
+            else:
+                need(not any(args.get(k) for k in ('name','pin','minimum','source','license_note')))
+            with self.lock:
+                known=self.scoped_ids('task')
+                if role=='test':
+                    with app.transaction(False) as db:
+                        need(args['request'] in known or not db.execute('SELECT 1 FROM tasks WHERE id=?',
+                                                                      (args['request'],)).fetchone())
+                    need(args['request'] in known or len(known)<512,'Test task quota')
+                ident=studio_server.dispatch(app,action,dict(args))
+                if role=='test': self.register('task',ident)
+                return ident
+        if action in ('run','result','decide','draft'):
+            required=('ident','action') if action=='decide' else ('ident','project') if action=='draft' else ('ident',)
+            optional=('note',) if action=='decide' else ('preview',) if action=='result' else ()
+            fields(args,required,optional)
+            spec=self.task_spec(role,args['ident'])
+            if action=='run' and spec['kind']=='import':
+                ident=identifier(spec.get('asset'))
+                self.assets.entitled(role,ident)
+                self.app.assets.gguf(ident,spec['pin'])
+            elif action=='run' and spec['kind'] not in ('report','video'):
+                need(spec['kind'] in ('text','load','unload','image','comfy','embedding')); self.approved(role,spec['name'],spec['pin'])
+                lora=spec.get('model',{}).get('lora')
+                if lora:self.approved(role,lora['name'],lora['digest'])
+            if action=='decide':
+                need(args['action'] in ('accept','revoke'), 'Unknown effects require local owner reconciliation')
+            if action=='draft' and role=='test': self.scoped('project',args['project'])
+            if action=='run' and spec['lane']=='gpu':
+                with self.gpu_guard():
+                    return studio_server.dispatch(app,action,dict(args))
+            return studio_server.dispatch(app,action,dict(args))
+        if action=='close':
+            fields(args,('project',)); identifier(args['project'])
+            if role=='personal':return app.close_project(args['project'])
+            self.scoped('project',args['project'])
+            known=self.scoped_ids('task')
+            def guard(db):
+                ids={r[0] for r in db.execute('SELECT id FROM tasks WHERE project=?',(args['project'],))}
+                need(ids <= known,'Project includes local-owner tasks')
+            return app.close_project(args['project'],guard=guard)
+        if action=='diagnostics':
+            fields(args,(),('legacy',)); pins=self.pins(role)
+            info=studio_server.dispatch(app,'diagnostics',dict(args))
+            with self.db() as db:shared=db.execute('SELECT shared_release FROM settings').fetchone()[0]
+            def filtered(items):return None if items is None else [m for m in items if pins.get(m['name'])==m.get('digest')]
+            return dict(gpu=info['gpu'],models=filtered(info.get('models')),
+                        loaded=None if info.get('loaded') is None else {n:m for n,m in info['loaded'].items() if pins.get(n)==m.get('digest')},
+                        comfy=filtered(info.get('comfy')),images=filtered(info.get('images')),loras=filtered(info.get('loras')),
+                        ffmpeg=info.get('ffmpeg',False),comfy_note='No approved image model is available',
+                        shared_release=role=='personal' or bool(shared))
+        if action=='describe':
+            fields(args,('kind','name'),('lora',)); return self.model_info(role,args['kind'],args['name'],args.get('lora',''))
+        if action=='freeComfy':
+            fields(args)
+            with self.db() as db:shared=db.execute('SELECT shared_release FROM settings').fetchone()[0]
+            need(role=='personal' or shared,'Shared engine-wide release requires local explicit grant')
+            with self.gpu_guard():return studio_server.dispatch(app,action,{})
+        if action in ('vaultList','vaultUpload','vaultVerify','vaultDownload','vaultSearchContent'):
+            return self.vault(role,action,args)
+        if action in ('assetPage','assetStart','assetStatus','assetCancel','assetUploads',
+                      'assetUploadStart','assetUploadChunk','assetUploadStatus','assetUploadFinish','assetUploadCancel'):
+            return self.assets.dispatch(role,action,args)
+        if action=='updateStatus':
+            fields(args);return self.releases.status()
+        if action=='updateStage':
+            fields(args,('manifest','signature','archive'))
+            return self.releases.stage(args['manifest'],base64.b64decode(args['signature'],validate=True),
+                                       base64.b64decode(args['archive'],validate=True))
+        raise Denied('Not a remote test capability')
+
+    def vault(self, role, action, args):
+        # Test data occupies an independent Vault scope within this same instance.
+        scope=TEST_SCOPE if role=='test' else 'private'
+        with self.lock, opened(self.instance) as vault:
+            if action=='vaultList':
+                fields(args,(),('query',)); q=args.get('query','')
+                need(isinstance(q,str) and len(q)<=200)
+                rows=vault.c.execute('''SELECT o.batch,o.path,o.sha,o.size,o.id FROM occurrences o
+                    JOIN requests r ON o.batch=r.id WHERE o.scope=? AND r.scope=? AND r.state='published'
+                    AND o.kind='file' AND instr(o.path,?)>0 AND r.id NOT IN (SELECT id FROM withdrawn)
+                    ORDER BY o.id LIMIT 200''',(scope,scope,q))
+                return [dict(batch=b,name=n,sha=s,size=z,occurrence=i) for b,n,s,z,i in rows]
+            if action=='vaultSearchContent':
+                from .file_retrieval import FileRetrieval
+                fields(args,('selection','query'))
+                selected=args['selection'];need(type(selected) is list and 1<=len(selected)<=8)
+                for pair in selected:
+                    need(type(pair) is list and len(pair)==2)
+                    batch=identifier(pair[0]);need(isinstance(pair[1],str) and len(pair[1])<=100)
+                    row=vault.c.execute('SELECT path,scope FROM occurrences WHERE batch=? AND id=?',(batch,pair[1])).fetchone()
+                    need(row and row[1]==scope)
+                    # Existing optional PDF/Office workers are explicitly not
+                    # a hostile-document OS sandbox. Expose bounded plain text
+                    # and CSV now; other formats need the qualified worker gate.
+                    need(Path(row[0]).suffix.lower() in ('.txt','.md','.csv'),'Remote complex-parser isolation not qualified')
+                retrieval=FileRetrieval(vault.root,scope,selected)
+                try:
+                    data=retrieval.search(args['query'])
+                    if role=='test':data.pop('history_head',None)
+                    return data
+                finally:retrieval.close()
+            if action=='vaultUpload':
+                fields(args,('name','data')); name=args['name']
+                need(isinstance(name,str) and 0<len(name)<=160 and name not in ('.','..') and
+                     Path(name).name==name and PureWindowsPath(name).name==name and not PureWindowsPath(name).is_reserved() and
+                     name.rstrip(' .')==name and not any(ord(c)<32 or c in ':*?"<>|\\/' for c in name))
+                data=base64.b64decode(args['data'],validate=True); need(0<len(data)<=FILE_LIMIT,'File limit')
+                count,size=vault.c.execute('SELECT count(*),coalesce(sum(size),0) FROM occurrences WHERE scope=? AND kind=\'file\'',(scope,)).fetchone()
+                if role=='test':need(count<200 and size+len(data)<=128<<20,'Test Vault quota')
+                batch=uuid4().hex
+                with TemporaryDirectory(dir=self.path.parent,prefix='remote-upload-') as tmp:
+                    p=Path(tmp)/name; p.write_bytes(data)
+                    vault.ingest(batch,scope,Path(tmp)); receipt=vault.verify(batch)
+                return dict(batch=batch,sha=sha256(data).hexdigest(),receipt=receipt)
+            fields(args,('batch',),('name',) if action=='vaultDownload' else ())
+            batch=identifier(args['batch'])
+            need(vault.c.execute('SELECT scope FROM requests WHERE id=?',(batch,)).fetchone()==(scope,))
+            need(not vault.c.execute('SELECT 1 FROM withdrawn WHERE id=?',(batch,)).fetchone(),'Withdrawn receipt')
+            if action=='vaultVerify': return dict(receipt=vault.verify(batch))
+            manifest,_=vault.manifest(batch)
+            entries=[e for e in manifest['entries'] if e['kind']=='file' and e['path']==args.get('name')]
+            need(len(entries)==1); e=entries[0]; need(0<e['size']<=FILE_LIMIT)
+            p=plain(vault.root/'objects'/scope/e['sha']); need(p.stat().st_size==e['size'])
+            data=p.read_bytes(); need(sha256(data).hexdigest()==e['sha'])
+            return dict(name=e['path'],data=base64.b64encode(data).decode(),sha=e['sha'])
+
+
+class BoundedServer(ThreadingHTTPServer):
+    daemon_threads = False
+    slots = BoundedSemaphore(16)
+
+    def process_request(self, request, address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request); return
+        try: super().process_request(request,address)
+        except BaseException:
+            self.slots.release(); raise
+
+    def process_request_thread(self, request, address):
+        try: super().process_request_thread(request,address)
+        finally: self.slots.release()
+
+
+def make_server(access, port):
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup(); self.connection.settimeout(30)
+
+        def log_message(self,*args): pass
+
+        def reply(self,status,body=b'',mime='text/plain; charset=utf-8',headers=()):
+            self.close_connection=True
+            self.send_response(status)
+            self.send_header('Content-Type',mime); self.send_header('Content-Length',str(len(body)))
+            self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('Referrer-Policy','same-origin')
+            self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob:; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+            for k,v in headers: self.send_header(k,v)
+            self.end_headers(); self.wfile.write(body)
+
+        def host(self):
+            hosts=self.headers.get_all('Host',[])
+            return hosts[0] if len(hosts)==1 and access.active(hosts[0]) else None
+
+        def identity(self):
+            tokens=self.headers.get_all('Cf-Access-Jwt-Assertion',[])
+            if len(tokens)!=1:return None
+            try:return access.verified_identity(tokens[0])
+            except Denied:return None
+
+        def token(self):
+            try:
+                cookies=SimpleCookie(); raw=self.headers.get_all('Cookie',[])
+                if len(raw)!=1:return ''
+                cookies.load(raw[0]); return cookies[COOKIE].value if COOKIE in cookies else ''
+            except Exception: return ''
+
+        def json(self,status,data):
+            self.reply(status,json.dumps(data,ensure_ascii=False).encode(),'application/json; charset=utf-8')
+
+        def do_GET(self):
+            if not self.host(): return self.reply(403)
+            identity=self.identity()
+            if not identity:return self.reply(403)
+            session=access.session(self.token(),identity)
+            if self.path=='/remote.css':return self.reply(200,Path(__file__).with_name('remote.css').read_bytes(),'text/css; charset=utf-8')
+            if self.path=='/' and not session:
+                return self.reply(200,LOGIN.encode(),'text/html; charset=utf-8')
+            if not session: return self.reply(401)
+            assets={'/':('studio.html','text/html'),'/studio.js':('studio.js','application/javascript'),
+                    '/studio.css':('studio.css','text/css'),'/remote-vault':('remote_vault.html','text/html'),
+                    '/remote-vault.js':('remote_vault.js','application/javascript'),
+                    '/remote-chat':('remote_tools.html','text/html'),'/remote-lab':('remote_tools.html','text/html'),
+                    '/remote-control':('remote_tools.html','text/html'),'/remote-tools.js':('remote_tools.js','application/javascript')}
+            if self.path not in assets:return self.reply(404)
+            file,mime=assets[self.path]; body=Path(__file__).with_name(file).read_bytes()
+            if mime=='text/html':
+                body=body.replace(b'<head>',('<head><meta name="remote-csrf" content="'+escape(session[1],quote=True)+'"><meta name="remote-role" content="'+session[3]+'">').encode(),1)
+            self.reply(200,body,mime+'; charset=utf-8')
+
+        def do_POST(self):
+            host=self.host()
+            if not host or self.headers.get_all('Origin',[])!=['https://'+host] or self.headers.get('Sec-Fetch-Site')=='cross-site':
+                return self.reply(403)
+            identity=self.identity()
+            if not identity:return self.reply(403)
+            try:
+                need(not self.headers.get_all('Transfer-Encoding',[]))
+                length,=self.headers.get_all('Content-Length',[])
+                need(length.isdecimal() and 0<int(length)<=BODY_LIMIT)
+                if self.path=='/login':
+                    need(int(length)<=4096 and self.headers.get_content_type()=='application/x-www-form-urlencoded')
+                    form=parse_qs(self.rfile.read(int(length)).decode(),strict_parsing=True,max_num_fields=2)
+                    need(set(form)=={'name','password'} and all(len(v)==1 for v in form.values()))
+                    token=access.login(form['name'][0],form['password'][0],identity)
+                    return self.reply(303,headers=(('Location','/'),('Set-Cookie',f'{COOKIE}={token}; Secure; HttpOnly; SameSite=Strict; Path=/')))
+                if self.path!='/api':return self.reply(404)
+                token=self.token(); session=access.session(token,identity)
+                need(session and self.headers.get_all('X-Session',[])==[session[1]] and
+                     self.headers.get_all('Content-Type',[])==['application/json'])
+                body=self.rfile.read(int(length)); need(len(body)==int(length))
+                req=json.loads(body); fields(req,('action','args')); action=req['action']
+                if action=='remoteLogout':
+                    fields(req['args']); access.logout(token); return self.json(200,{'logged_out':True})
+                with access.lock:
+                    need(access.session(token,identity)==session,'Session changed before dispatch')
+                    access.inflight[session[3]]+=1
+                try:
+                    try:
+                        result=access.dispatch(session[3],action,req['args'])
+                    except Exception:
+                        access.log(session[0],action if isinstance(action,str) and re.fullmatch(r'[A-Za-z]{1,32}',action) else 'invalid','failed')
+                        raise
+                finally:
+                    with access.lock:access.inflight[session[3]]-=1
+                access.log(session[0], action, 'ok')
+                self.json(200,result)
+            except Denied:
+                self.json(403,{'error':'Remote request denied; check account, authorization and test scope.'})
+            except (OSError,ValueError,RuntimeError,TypeError,KeyError,sqlite3.Error):
+                self.json(400,{'error':'Operation not confirmed; check task or receipt before retrying.'})
+            except Exception:
+                self.json(500,{'error':'Operation not confirmed.'})
+    return BoundedServer(('127.0.0.1',port),Handler)
+
+
+LOGIN = '''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cognitive OS · 远程登录</title><link rel="stylesheet" href="/remote.css"></head><body class="remote-login"><main><h1>Cognitive OS</h1><p>通过已授权身份进入自己的私人工作台或测试工作台。</p><form action="/login" method="post"><label>账号 <input name="name" autocomplete="username" required maxlength="40"></label><p><label>密码 <input name="password" type="password" autocomplete="current-password" required maxlength="256"></label></p><button>登录</button></form></main></body></html>'''

@@ -140,7 +140,7 @@ def generate_text(model, prompt, caps=None):
     return data
 
 
-def run_model_test(model, kind):
+def model_test_data(model, kind):
     caps = model_details(model)
     if kind == "text" and "completion" in caps:
         data = generate_text(model, SAMPLE_PROMPT, caps)
@@ -159,6 +159,11 @@ def run_model_test(model, kind):
     if kind == "embedding":
         data.update(model=model, kind=kind, capabilities=caps,
                     total_duration=raw.get("total_duration"), load_duration=raw.get("load_duration"))
+    return data
+
+
+def run_model_test(model, kind):
+    data = model_test_data(model, kind)
     target = Path("sample-" + uuid.uuid4().hex + ".json")
     with target.open("x", encoding="utf-8") as out:
         json.dump(data, out, ensure_ascii=False, indent=2)

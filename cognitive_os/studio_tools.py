@@ -18,7 +18,8 @@ LIMIT = 16 << 20
 SUFFIX = dict(report="json", video="mp4", text="txt", image="png", comfy="png",
               load="json", unload="json")
 SUFFIX["import"] = "json"
-GPU = {"comfy","text", "image", "load", "unload"}
+SUFFIX["embedding"] = "json"
+GPU = {"comfy","text", "image", "load", "unload","embedding"}
 
 
 def require(ok, reason):
@@ -84,7 +85,7 @@ def describe(kind, name):
     if kind != "image":
         meta = api("/api/show", {"model": name})
         require(isinstance(meta.get("capabilities"),list) and not meta.get("remote_host") and not meta.get("remote_model") and
-                "completion" in meta.get("capabilities", []), "不支持远程模型或能力未知")
+                ("embedding" if kind=="embedding" else "completion") in meta.get("capabilities", []), "不支持远程模型或能力未知")
         model = dict(model, license=meta.get("license"), version=api("/api/version")["version"])
     return model
 
@@ -219,6 +220,10 @@ def execute(spec, raw):
         return report(raw)
     if kind == "video":
         return clip(raw, ffmpeg())
+    if kind == "embedding":
+        output=ollama_adapter.model_test_data(name,"embedding")
+        require(describe(kind,name)==spec["model"],"执行后模型变化")
+        return json.dumps(output,ensure_ascii=False).encode()
     if kind == "image":
         result = api("/sdapi/v1/txt2img", dict(prompt=raw.decode(), width=512, height=512,
                      steps=16, batch_size=1, n_iter=1, save_images=False, do_not_save_samples=True,

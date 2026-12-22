@@ -7,14 +7,20 @@ across the two original execution lanes.
 """
 from contextlib import closing, contextmanager
 import argparse
+from http.client import HTTPConnection
+import json
 import os
 from pathlib import Path
 import sqlite3
-from threading import Thread
+from threading import Event, Thread
+import sys
+import time
 import webbrowser
+from urllib.parse import urlsplit
 
 from init_instance import initialize
 from . import dashboard, studio_server
+from .remote_access import RemoteAccess
 from .private_state import state_database
 from .vault_candidate import plain
 
@@ -49,7 +55,7 @@ def stop_dashboard(server):
 
 
 @contextmanager
-def workspaces(directory, software_root=None, disks=()):
+def workspaces(directory, software_root=None, disks=(), remote_port=51191):
     config = instance_config(directory)
     lock = state_database(config, "studio-session.sqlite3")
     if lock.exists():
@@ -64,6 +70,8 @@ def workspaces(directory, software_root=None, disks=()):
         with dashboard.make_server(config, software_root, disks, port=0,
                                    vault_research_copy=True) as control:
             studio, url = studio_server.server(app, companion_port=control.server_port)
+            try:app.remote_access = RemoteAccess(config, app, remote_port,control=control)
+            except BaseException:studio.server_close();raise
             # Graceful closure waits for HTTP operations before stopping the owned engine.
             studio.daemon_threads = False
             control.daemon_threads = False
@@ -73,10 +81,14 @@ def workspaces(directory, software_root=None, disks=()):
                 with studio:
                     yield studio, url, control, config
             finally:
+                app.remote_access.stop()
                 if thread.is_alive():
                     control.shutdown()
                 thread.join()
                 stop_dashboard(control)
+                # Asset intake uses the original background thread. Do not
+                # terminate it during a managed version restart.
+                while app.assets.status().get("state")=="busy":time.sleep(.1)
 
 
 def main(argv=None):
@@ -87,26 +99,64 @@ def main(argv=None):
                         help="已有 Software/Resources 的共同上级，可省略")
     parser.add_argument("--disk", action="append", type=Path, default=[])
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--health-probe", action="store_true",help=argparse.SUPPRESS)
+    parser.add_argument("--managed-child", action="store_true",help=argparse.SUPPRESS)
+    parser.add_argument("--remote-port", type=int, default=51191,
+                        help="独立远程认证入口的本机 Tunnel 目标端口（默认关闭）")
     args=parser.parse_args(argv)
     root=args.software_root
     checkout=Path(__file__).resolve().parents[1]
     if root is None and checkout.parent.name.casefold()=="projects":
         root=checkout.parent.parent
     try:
-        with workspaces(args.instance, root, args.disk) as (studio, url, control, config):
+        if not 1 <= args.remote_port <= 65535:
+            raise ValueError("远程端口无效")
+        with workspaces(args.instance, root, args.disk, args.remote_port) as (studio, url, control, config):
+            if args.health_probe:
+                # Only the approved updater's disposable instance is supplied.
+                addr=urlsplit(url)
+                thread=Thread(target=studio.serve_forever);thread.start()
+                try:
+                    conn=HTTPConnection(addr.hostname,addr.port,timeout=5)
+                    try:
+                        conn.request("POST","/api",json.dumps({"action":"snapshot","args":{}}),
+                                     {"Origin":"http://"+addr.netloc,"X-Session":addr.fragment,"Content-Type":"application/json"})
+                        response=conn.getresponse();data=json.loads(response.read())
+                        if response.status!=200 or data.get("companion_port")!=control.server_port:
+                            raise ValueError("Ship health probe failed")
+                    finally:conn.close()
+                    conn=HTTPConnection("127.0.0.1",control.server_port,timeout=5)
+                    try:
+                        conn.request("GET","/vault");response=conn.getresponse();response.read()
+                        if response.status!=200:raise ValueError("Vault health probe failed")
+                    finally:conn.close()
+                finally:studio.shutdown();thread.join()
+                print("SHIP_HEALTH_OK",flush=True)
+                return 0
             print("Cognitive OS — 已启动私人实例：", config.parent, flush=True)
             print("工作台（会话地址勿分享）：", url, flush=True)
             print("资料与对话控制台：", f"http://127.0.0.1:{control.server_port}/", flush=True)
             print("等待正在执行的任务和归档结束后，再按 Ctrl+C 关闭。", flush=True)
             if not args.no_browser:
                 webbrowser.open(url)
+            restart=Event()
+            if args.managed_child:
+                # Only the stable, local supervisor's private stdin pipe can
+                # trigger a graceful restart. No HTTP command or OS shell.
+                def managed_stop():
+                    command=sys.stdin.readline().strip()
+                    if command in ("UPDATE","STOP"):
+                        if command=="UPDATE":restart.set()
+                        studio.shutdown()
+                Thread(target=managed_stop,daemon=True,name="ship-managed-stop").start()
+                print("SHIP_MANAGED_READY",flush=True)
             try:
                 studio.serve_forever()
             except KeyboardInterrupt:
                 pass
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
         parser.exit(1, f"启动失败：{exc}\n")
-    return 0
+    return 75 if args.managed_child and restart.is_set() else 0
 
 
 if __name__ == "__main__":
