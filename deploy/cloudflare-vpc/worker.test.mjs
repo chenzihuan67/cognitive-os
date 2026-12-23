@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from './worker.mjs';
+const host = 'unit.fixture.workers.dev', base = 'https://' + host, aud = 'a'.repeat(64);
+const jwt = 'fixture.header.signature', ctx = {access:{aud}};
+const auth = {'cf-access-jwt-assertion':jwt};
+function fixture(response = () => new Response('ok')) {
+  const seen = [];
+  const env = {PUBLIC_HOST:host, ACCESS_AUD:aud, COGNITIVE_ORIGIN:{async fetch(r){seen.push(r); return response(r);}}};
+  return {seen, env, call:(path,init={},context=ctx)=>worker.fetch(new Request(base+path,{...init,headers:{...auth,...init.headers}}),env,context)};
+}
+test('no binding, no Access, wrong audience, malformed JWT, alternate host never call origin', async()=>{
+ const f=fixture();
+ assert.equal((await f.call('/',{},{})).status,403);
+ assert.equal((await f.call('/',{},{access:{aud:'b'.repeat(64)}})).status,403);
+ assert.equal((await f.call('/',{headers:{'cf-access-jwt-assertion':'bad'}})).status,403);
+ assert.equal((await worker.fetch(new Request('https://other.fixture.workers.dev/',{headers:auth}),f.env,ctx)).status,403);
+ assert.equal((await worker.fetch(new Request(base,{headers:auth}),{...f.env,COGNITIVE_ORIGIN:undefined},ctx)).status,503);
+ assert.equal(f.seen.length,0);
+});
+test('only fixed host path, JWT and app cookie, range and csrf headers pass',async()=>{
+ const f=fixture(()=>new Response('abc',{status:206,headers:{'Content-Range':'bytes 0-2/9','ETag':'"a"','Cache-Control':'public'}}));
+ const res=await f.call('/vault-content/abc/1',{headers:{cookie:'CF_Authorization=secret; __Host-CognitiveRemote=session; x=y',range:'bytes=0-2','if-range':'"a"','x-session':'csrf','x-forwarded-host':'evil','authorization':'secret','cf-access-client-secret':'secret'}});
+ const r=f.seen[0]; assert.equal(r.url,'http://'+host+'/vault-content/abc/1');
+ assert.equal(r.headers.get('cookie'),'__Host-CognitiveRemote=session');
+ assert.equal(r.headers.get('cf-access-jwt-assertion'),jwt);
+ for(const k of ['x-forwarded-host','authorization','cf-access-client-secret'])assert.equal(r.headers.has(k),false);
+ assert.equal(r.headers.get('range'),'bytes=0-2');assert.equal(r.headers.get('if-range'),'"a"');
+ assert.equal(res.status,206);assert.equal(res.headers.get('content-range'),'bytes 0-2/9');assert.match(res.headers.get('cache-control'),/no-store/);
+ assert.equal(await res.text(),'abc');
+});
+test('POST body is exact, redirect and secure cookie preserved without follow',async()=>{
+ const f=fixture(()=>new Response(null,{status:303,headers:{location:'/remote-control','set-cookie':'__Host-CognitiveRemote=abc; Secure; HttpOnly; SameSite=Strict; Path=/'}}));
+ const res=await f.call('/handoff',{method:'POST',headers:{origin:base,'content-type':'application/x-www-form-urlencoded'},body:'name=test&password=fixture'});
+ assert.equal(f.seen[0].redirect,'manual');assert.equal(await f.seen[0].text(),'name=test&password=fixture');
+ assert.equal(f.seen[0].headers.get('content-length'),'26');
+ assert.equal(res.status,303);assert.equal(res.headers.get('location'),'/remote-control');assert.match(res.headers.get('set-cookie'),/HttpOnly/);
+});
+test('cross origin, duplicate cookie, unsupported methods, queries and over-limit rejected',async()=>{
+ const f=fixture();
+ for (const [path,init,status] of [
+  ['/api',{method:'POST',headers:{origin:'https://evil.invalid'},body:'x'},403],
+  ['/api',{method:'POST',headers:{origin:base,'sec-fetch-site':'cross-site'},body:'x'},403],
+  ['/',{headers:{cookie:'__Host-CognitiveRemote=a; __Host-CognitiveRemote=b'}},403],
+  ['/',{method:'DELETE'},405],['/?target=evil',{},403],
+  ['/handoff',{method:'POST',headers:{origin:base},body:'x'.repeat(4097)},413],
+  ['/vault-chunk/'+'a'.repeat(32)+'/0',{method:'POST',headers:{origin:base},body:new Uint8Array(4*1024*1024+1)},413],
+  ['/api',{method:'POST',headers:{origin:base},body:new Uint8Array(12*1024*1024+1)},413]
+ ]) assert.equal((await f.call(path,init)).status,status,path);
+ assert.equal(f.seen.length,0);
+});
+test('origin errors and unexpected redirects fail without retry',async()=>{
+ const f=fixture(()=>{throw Error('private address');});
+ assert.equal((await f.call('/')).status,502);assert.equal(f.seen.length,1);
+ const g=fixture(()=>new Response(null,{status:303,headers:{location:'https://evil.invalid'}}));
+ assert.equal((await g.call('/')).status,502);assert.equal(g.seen.length,1);
+});
+test('binary chunk forwarded exactly',async()=>{
+ const f=fixture(); const body=new Uint8Array(4*1024*1024);body[123]=99;
+ assert.equal((await f.call('/vault-chunk/'+'a'.repeat(32)+'/0',{method:'POST',headers:{origin:base,'content-type':'application/octet-stream','x-session':'x'},body})).status,200);
+ assert.deepEqual(new Uint8Array(await f.seen[0].arrayBuffer()),body);
+});
