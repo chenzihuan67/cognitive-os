@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "model-intake-recovery-20261224-0439",
   "scope": "Model upload/resume usability and truthful progress in existing remote Studio, tests; no auth expansion or deletion",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "1bd7537486595607bf433a7436834a196463dad2",
+  "candidateHead": "a6588b3a3f1da7796f7eb6d929f2fe9f964f079c",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Implementing bounded remote model intake recovery, retaining existing verified asset and role isolation.",
+  "status": "Candidate commits with explicit recovery controls. 10 Node + 20 remote-access + 31 model-assets tests passed locally. Real browser fixture could not launch: Chromium executable absent.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-8005130328",
-  "next": "Test before candidate ref CAS; release claim before signed publication."
+  "next": "Wait for Practical Ship release acceptance (Windows/Linux), including lost final chunk fixture; do not sign or deploy until green."
 }
