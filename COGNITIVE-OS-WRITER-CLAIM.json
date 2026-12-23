@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "ship-setup-20261223-8f402916157f",
   "scope": "Bounded Windows setup, authenticated handoff UX, offline validation and stability checks for existing Ship. No live host, credentials, main or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "1c70412066666a1c06e9d11ded332d36869ae42d",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Candidate pushed by CAS fast-forward. Waiting for Windows and Linux CI. No live host or deployment.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7985380147",
-  "next": "Wait for RELEASED. No concurrent writing."
+  "status": "Stopped writing. 9/9 workflows and 22/22 jobs successful on exact PR candidate. Synthetic 900s soak, archive identity, browser handoff, release switch and rollback passed. No private host or live deployment.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7988839260",
+  "next": "Read acceptance and docs/REMOTE-SHIP.zh-CN.md. Existing Windows instance via start-existing-ship.cmd. Preserve selected releases. Owner-side prerequisites, real HTTPS identity and /handoff verification, GPU and live deployment remain private. No main or secrets. For future writes require current authorization, live executor and fresh matching claim CAS."
 }
