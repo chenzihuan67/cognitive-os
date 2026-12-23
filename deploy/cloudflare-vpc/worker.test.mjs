@@ -138,3 +138,36 @@ test('only exact chat link attribution on entry GET is redirected; no query reac
  ])assert.equal((await f.call(path,{method},{})).status,403);
  assert.equal(f.seen.length,0);
 });
+
+test('optional admin form is throttled, produces only owner gateway cookie and never bypasses origin app login',async()=>{
+ const {generateKeyPairSync,createHash,createHmac}=await import('node:crypto');
+ const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const f=fixture(()=>new Response('independent app login',{status:200}));
+ const password='Synthetic-fixture-123',pepper='ab'.repeat(32);
+ const hash=x=>createHash('sha256').update(x).digest('hex');
+ let calls=0,allowed=true;
+ Object.assign(f.env,{GATEWAY_MODE:'pinned-v1',GATEWAY_AUD:aud,
+  GATEWAY_IDENTITIES:JSON.stringify([{username:'owner',sha256:hash('Y'.repeat(43)),identity:'service:domainless-owner'},
+   {username:'handoff',sha256:hash('X'.repeat(43)),identity:'service:domainless-handoff'}]),
+  GATEWAY_SIGNING_KEY:keys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64'),
+  GATEWAY_ADMIN_CREDENTIAL:JSON.stringify({pepper,proof:createHmac('sha256',Buffer.from(pepper,'hex')).update(password).digest('hex')}),
+  GATEWAY_ADMIN_LIMIT:{async limit({key}){assert.equal(key,'admin-login');calls++;return {success:allowed}}}});
+ const login=(username,password)=>f.call('/_gateway/login',{method:'POST',headers:{origin:base,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({username,password})},{});
+ assert.equal((await login('admin','incorrect-password')).status,401);
+ allowed=false;assert.equal((await login('admin',password)).status,401);
+ allowed=true;assert.equal((await f.call('/',{headers:{authorization:'Basic '+btoa('admin:'+password)}},{})).status,401);
+ const ok=await login('admin',password);
+ assert.equal(ok.status,303);assert.equal(ok.headers.get('location'),'/');
+ const [set,clear]=ok.headers.getSetCookie();assert.match(clear,/__Host-CognitiveRemote=; Max-Age=0/);
+ assert.equal(calls,3);assert.equal(f.seen.length,0);
+ const cookie=set.split(';')[0];
+ const res=await f.call('/',{headers:{cookie}},{});assert.equal(await res.text(),'independent app login');
+ const r=f.seen[0];assert.equal(r.headers.has('cookie'),false);
+ const claims=JSON.parse(Buffer.from(r.headers.get('cf-access-jwt-assertion').split('.')[1],'base64url'));
+ assert.equal(claims.sub,'service:domainless-owner');
+ delete f.env.GATEWAY_ADMIN_LIMIT;
+ assert.equal((await login('admin',password)).status,401);
+ assert.equal((await f.call('/',{headers:{cookie}},{})).status,401);
+ assert.equal((await login('handoff','X'.repeat(43))).status,303);
+ assert.equal((await login('owner','Y'.repeat(43))).status,303);
+});
