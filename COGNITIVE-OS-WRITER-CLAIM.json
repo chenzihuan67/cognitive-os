@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "private-https-form-20261224-5b8a92c5efd2e8",
   "scope": "Personal Worker-only authenticated HTML form and short-lived secure gateway session; preserve identity, signed origin, app-layer authentication, role isolation, no main/company/local changes; user expressly authorized deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "ef38fd411c2fc7cb7afc71d02cd2e22591bfed3d",
+  "candidateHead": "d4fc9e7b21c361d4e276fd134f68face64440414",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Claimed for focused gateway compatibility repair and independent acceptance.",
+  "status": "Worker-only HTTPS login form, 30-minute signed HttpOnly Secure SameSite Strict gateway cookie, prior Basic explicit clients preserved; Node 8/8, Python pinned verifier/role 2/2. Exact candidate CAS verified. Personal Cloudflare editor accepted exact GitHub source paste (218 lines), but Deploy did not create a version; separate deployment history still shows prior 0d547d76. No changes to bindings/secrets/Tunnel/local/main; no claimed public acceptance. Staging branch retained to enable atomic candidate CAS, no code divergence.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Validate tests, CAS candidate and deploy exact Worker only with existing personal bindings and secrets."
+  "next": "Complete publishing the already prepared personal Worker, independently confirm active version and external dual-layer handoff acceptance; re-claim before code edits. No sensitive credentials in repository."
 }
