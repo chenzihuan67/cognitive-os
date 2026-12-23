@@ -142,7 +142,7 @@ test('only exact chat link attribution on entry GET is redirected; no query reac
 test('optional admin form is throttled, produces only owner gateway cookie and never bypasses origin app login',async()=>{
  const {generateKeyPairSync,createHash,createHmac}=await import('node:crypto');
  const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
- const f=fixture(()=>new Response('independent app login',{status:200}));
+ const f=fixture(r=>r.method==='POST'?new Response('denied',{status:403}):new Response('independent app login',{status:200}));
  const password='Synthetic-fixture-123',pepper='ab'.repeat(32);
  const hash=x=>createHash('sha256').update(x).digest('hex');
  let calls=0,allowed=true;
@@ -159,10 +159,14 @@ test('optional admin form is throttled, produces only owner gateway cookie and n
  const ok=await login('admin',password);
  assert.equal(ok.status,303);assert.equal(ok.headers.get('location'),'/');
  const [set,clear]=ok.headers.getSetCookie();assert.match(clear,/__Host-CognitiveRemote=; Max-Age=0/);
- assert.equal(calls,3);assert.equal(f.seen.length,0);
+ assert.equal(calls,3);assert.equal(f.seen.length,1);
+ assert.equal(f.seen[0].url,'http://'+host+'/login');
+ assert.equal(f.seen[0].headers.has('cookie'),false);
+ assert.equal(await f.seen[0].text(),new URLSearchParams({name:'admin',password}).toString());
+ assert.match(set,/Max-Age=28800/);
  const cookie=set.split(';')[0];
  const res=await f.call('/',{headers:{cookie}},{});assert.equal(await res.text(),'independent app login');
- const r=f.seen[0];assert.equal(r.headers.has('cookie'),false);
+ const r=f.seen[1];assert.equal(r.headers.has('cookie'),false);
  const claims=JSON.parse(Buffer.from(r.headers.get('cf-access-jwt-assertion').split('.')[1],'base64url'));
  assert.equal(claims.sub,'service:domainless-owner');
  delete f.env.GATEWAY_ADMIN_LIMIT;
@@ -170,4 +174,50 @@ test('optional admin form is throttled, produces only owner gateway cookie and n
  assert.equal((await f.call('/',{headers:{cookie}},{})).status,401);
  assert.equal((await login('handoff','X'.repeat(43))).status,303);
  assert.equal((await login('owner','Y'.repeat(43))).status,303);
+});
+
+test('admin single-submit issues application cookie only from valid origin response; no retry or forged app session',async()=>{
+ const {generateKeyPairSync,createHash,createHmac}=await import('node:crypto');
+ const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const password='Synthetic-fixture-321',pepper='cd'.repeat(32), appToken='T'.repeat(43);
+ let mode='ok';
+ const f=fixture(r=>{
+   if(r.method==='GET')return new Response('private workbench');
+   if(mode==='throw')throw Error('origin offline');
+   if(mode==='badcookie')return new Response(null,{status:303,headers:{location:'/', 'set-cookie':'__Host-CognitiveRemote=bad'}});
+   if(mode==='redirect')return new Response(null,{status:303,headers:{location:'https://wrong.invalid/'}});
+   return new Response(null,{status:303,headers:{location:'/', 'set-cookie':'__Host-CognitiveRemote='+appToken+'; Secure; HttpOnly; SameSite=Strict; Path=/'}});
+ });
+ Object.assign(f.env,{GATEWAY_MODE:'pinned-v1',GATEWAY_AUD:aud,
+ GATEWAY_IDENTITIES:JSON.stringify([{username:'owner',sha256:createHash('sha256').update('Y'.repeat(43)).digest('hex'),identity:'service:domainless-owner'}]),
+ GATEWAY_SIGNING_KEY:keys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64'),
+ GATEWAY_ADMIN_CREDENTIAL:JSON.stringify({pepper,proof:createHmac('sha256',Buffer.from(pepper,'hex')).update(password).digest('hex')}),
+ GATEWAY_ADMIN_LIMIT:{async limit(){return {success:true}}}});
+ const login=()=>f.call('/_gateway/login',{method:'POST',headers:{origin:base,'content-type':'application/x-www-form-urlencoded',cookie:'__Host-CognitiveRemote=old-session'},body:new URLSearchParams({username:'admin',password})},{});
+ const ok=await login();assert.equal(ok.status,303);assert.equal(ok.headers.get('location'),'/');
+ const [g,a]=ok.headers.getSetCookie();assert.match(g,/Max-Age=28800/);
+ assert.equal(a,'__Host-CognitiveRemote='+appToken+'; Secure; HttpOnly; SameSite=Strict; Path=/');
+ const post=f.seen[0];assert.equal(post.url,'http://'+host+'/login');assert.equal(post.headers.get('origin'),base);
+ assert.equal(post.headers.has('cookie'),false);assert.equal(post.headers.has('authorization'),false);
+ assert.equal(await post.text(),new URLSearchParams({name:'admin',password}).toString());
+ const res=await f.call('/',{headers:{cookie:g.split(';')[0]+'; '+a.split(';')[0]}},{});assert.equal(await res.text(),'private workbench');
+ assert.equal(f.seen[1].headers.get('cookie'),'__Host-CognitiveRemote='+appToken);
+ for(const failure of ['throw','badcookie','redirect']) {
+   mode=failure;const before=f.seen.length;const failed=await login();
+   assert.equal(failed.status,401);assert.equal(failed.headers.getSetCookie().length,0);
+   assert.equal(f.seen.length,before+1);assert.match(await failed.text(),/本机认证暂时不可用/);
+ }
+});
+
+test('successful explicit authenticated logout clears both browser cookies; other requests or denied logout do not',async()=>{
+ const f=fixture(()=>new Response('{"logged_out":true}',{status:200}));
+ const req=action=>f.call('/api',{method:'POST',headers:{origin:base,'content-type':'application/json','x-session':'fixture'},body:JSON.stringify({action,args:{}})});
+ const logout=await req('remoteLogout');assert.equal(logout.status,200);
+ assert.equal(logout.headers.getSetCookie().length,2);
+ assert.match(logout.headers.getSetCookie()[0],/__Host-CognitiveRemote=; Max-Age=0/);
+ assert.match(logout.headers.getSetCookie()[1],/__Host-CognitiveGateway=; Max-Age=0/);
+ assert.equal((await req('status')).headers.getSetCookie().length,0);
+ const denied=fixture(()=>new Response('denied',{status:403}));
+ const res=await denied.call('/api',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify({action:'remoteLogout',args:{}})});
+ assert.equal(res.status,403);assert.equal(res.headers.getSetCookie().length,0);
 });
