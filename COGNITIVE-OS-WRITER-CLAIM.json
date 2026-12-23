@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "owner-bootstrap-20261224-b199f0d8c89568",
-  "scope": "One-time local owner bootstrap for existing Windows instance, signed release trust and existing dedicated connector recovery, no data deletion or auth expansion; no secret in repository.",
+  "state": "CLAIMED",
+  "claimId": "model-intake-recovery-20261224-0439",
+  "scope": "Model upload/resume usability and truthful progress in existing remote Studio, tests; no auth expansion or deletion",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "1bd7537486595607bf433a7436834a196463dad2",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Existing-instance local owner bootstrap candidate implemented: checks exact existing hostname/identity, owner release public key, verified cloudflared, instance and supervisor exclusion; preserves test account, model pins, old instance and data; renews explicit owner period, enables recovery, saves token under DPAPI only if required, registers limited current-user logon task and launches signed feed. Seven focused tests on Linux passed using connector/DPAPI fixtures and task command assertions. Actual GitHub environment secret and Windows setup/restart still require owner. No release request, main, company, live instance or Cloudflare modifications.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Owner pastes existing locally generated signing seed only into restricted GitHub environment and runs consolidated Windows bootstrap after graceful old shutdown. Never reproduce secrets in repo/chat. After user confirms environment and local setup, issue signed request CAS and validate publication, restart, rollback, actual public acceptance."
+  "status": "Implementing bounded remote model intake recovery, retaining existing verified asset and role isolation.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-8005130328",
+  "next": "Test before candidate ref CAS; release claim before signed publication."
 }
