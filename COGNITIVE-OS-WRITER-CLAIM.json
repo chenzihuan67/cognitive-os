@@ -1,8 +1,8 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "admin-gateway-20261224-f478a1695c7308",
-  "scope": "Optional rate-limited personal admin gateway credential; preserve original gateway identities and independent application login; no credentials in repository; personal Worker only.",
+  "state": "CLAIMED",
+  "claimId": "admin-single-submit-20261224-81ea0678c0ebe",
+  "scope": "Single-submit personal admin web login using existing gateway and app password validation, align gateway session to existing app expiry, clear both cookies on explicit successful logout. Preserve credentials, test separation, origin and main.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "77ccccc8ab30a3cfc79cfcc1868f0626adb4eb7e",
   "pr": 6,
