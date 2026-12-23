@@ -155,8 +155,16 @@ export default {
         typeof aud !== "string" || !/^[a-f0-9]{64}$/.test(aud) ||
         !env.COGNITIVE_ORIGIN || typeof env.COGNITIVE_ORIGIN.fetch !== "function")
       return fail(503, "Gateway not configured");
-    if (url.origin !== "https://" + host || url.search || url.username || url.password)
+    if (url.origin !== "https://" + host || url.username || url.password)
       return fail(403, "Host or URL rejected");
+    if (url.search) {
+      // ChatGPT adds this exact analytics parameter to links opened from chat.
+      // Canonicalize only the two public GET entry pages; never forward a query.
+      if (request.method==="GET" && ["/","/handoff"].includes(url.pathname) &&
+          url.search==="?utm_source=chatgpt.com")
+        return new Response(null,{status:303,headers:{"Location":url.pathname,"Cache-Control":"no-store","Referrer-Policy":"same-origin"}});
+      return fail(403,"Host or URL rejected");
+    }
     let jwt;
     if (env.GATEWAY_MODE === "pinned-v1") {
       const auth=await gatewayAuth(request,env,aud,url);
