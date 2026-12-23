@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "remote-restart-readiness-20261224-835168c023df4",
   "scope": "Strengthen signed release trial readiness for locally managed resumed connector and document owner-only activation/restart; preserve all existing remote auth and data, no main or company changes.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "a3d8d099aae4d831ae8071a3fab00e4c85859381",
+  "candidateHead": "6cfd53c53a40c8d71774d0e87789a47d2bfe0e5c",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Personal Worker 97fc543e active; actual single-submit admin login, explicit logout and fresh login to private workbench verified from external browser; RTX 3090 detected. Gateway 12 Node + 2 Python regression checks passed. Candidate adds six passing mocked remote recovery tests, read-only retries, model asset UX and bounded import polling; JS syntax checked. Windows candidate not deployed, full regression and real model inference not verified. Existing instance has no approved remote models reported; signed release trust and restart recovery not enabled. No main/company/original instance changes.",
+  "status": "Live external personal control page confirmed original managed supervisor ready, automatic update not allowed, origin resume disabled, RTX 3090 detected. Candidate requires restored authenticated origin and locally managed connector edge readiness before signed trial acknowledgement, reports signing trust state. Five targeted Linux checks passed (including real local synthetic connector process) and one Windows-only DPAPI skipped; Python and JS syntax valid. Candidate not installed; no real Windows restart, signed deployment, or GPU inference claimed. No main, company, instance data or Cloudflare changes.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "One-time local owner trust and bounded restart recovery before any Windows signed release. Verify genuine model inventory and approve specific model digests; no automatic task replays or privileges outside scoped app. New writes require fresh CAS claim."
+  "next": "Owner must explicitly enable existing origin resume and DPAPI connector recovery locally; retain original gateway public-key environment and authorize trusted release signing. No remote owner privilege bypass. Verify signed Windows deployment and external reconnect before advancing core features. New candidate writes require fresh CAS claim."
 }
