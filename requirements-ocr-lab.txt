@@ -1,6 +1,0 @@
-# Optional isolated CPU OCR candidate. No external tesseract executable needed.
-tesserocr==2.13.0
-pillow==13.0.0
-pypdfium2==5.15.2
-# Synthetic protected/oversized PDF negative fixtures, also used by text parser.
-pypdf==6.21.4

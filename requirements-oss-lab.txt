@@ -1,4 +1,0 @@
-# Optional disposable synthetic lab only. Normal Cognitive OS does not import/install these.
-# Source/acceptance: docs/research/oss-adoption-2026-12-20.md
-pydantic-ai-slim==2.83.0
-mcp==1.29.0

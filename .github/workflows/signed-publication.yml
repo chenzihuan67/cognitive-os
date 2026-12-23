@@ -1,0 +1,48 @@
+name: Cognitive OS isolated signed publication
+on:
+  push:
+    branches: [release/cognitive-os-signer]
+    paths: [request.json]
+permissions:
+  contents: read
+concurrency:
+  group: cognitive-os-signing
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.repository == 'chenzihuan67/cognitive-os' && github.ref == 'refs/heads/release/cognitive-os-signer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: cognitive-os-release-signing
+    permissions:
+      contents: write
+    steps:
+      - name: Read isolated workflow files from exact push
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init --bare "$RUNNER_TEMP/signer.git"
+          git --git-dir="$RUNNER_TEMP/signer.git" fetch --no-tags --depth=1 https://github.com/chenzihuan67/cognitive-os.git "$GITHUB_SHA"
+          git --git-dir="$RUNNER_TEMP/signer.git" show "$GITHUB_SHA:sign_release.py" > "$RUNNER_TEMP/sign_release.py"
+          git --git-dir="$RUNNER_TEMP/signer.git" show "$GITHUB_SHA:request.json" > "$RUNNER_TEMP/request.json"
+      - name: Sign only the released CAS candidate
+        shell: bash
+        env:
+          COGNITIVE_SHIP_SIGNING_SEED: ${{ secrets.COGNITIVE_SHIP_SIGNING_SEED }}
+        run: |
+          set -euo pipefail
+          python "$RUNNER_TEMP/sign_release.py" "$RUNNER_TEMP/request.json" "$RUNNER_TEMP/signed"
+      - name: Publish immutable signed assets without modifying main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["commit"])' "$RUNNER_TEMP/signed/release.json")
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          tag="ship-signed-$commit"
+          if gh release view "$tag" --repo chenzihuan67/cognitive-os >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite signed assets."
+            exit 1
+          fi
+          gh release create "$tag" "$RUNNER_TEMP/signed/release.json" "$RUNNER_TEMP/signed/release.sig" "$RUNNER_TEMP/signed/release.zip" --repo chenzihuan67/cognitive-os --target "$commit" --title "Signed Ship $commit" --notes "Owner-authorized signed CAS candidate. Not a main deployment." --prerelease --latest=false

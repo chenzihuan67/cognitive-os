@@ -1,5 +1,0 @@
-# Separate disposable PydanticAI actual-inference environment.
-# Do not mix with requirements-agents-lab.txt (different MCP version).
-pydantic-ai-slim[openai]==2.83.0
-mcp==1.29.0
-openai==3.74.1
