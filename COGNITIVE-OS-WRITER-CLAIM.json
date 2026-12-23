@@ -4,10 +4,10 @@
   "claimId": "ship-handoff-20261223-7c0b446f2805",
   "scope": "Bounded Windows offline runtime support, authenticated browser diagnostics and interrupted request reconciliation. Synthetic tests only, no private data, deployment or main.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "1c70412066666a1c06e9d11ded332d36869ae42d",
+  "candidateHead": "478c59dee15565d8f18e7d4c23496ecf2329d6c5",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Single writer active. Clean checkout and smoke verified, timed regression started.",
+  "status": "Candidate tree verified. Waiting for CI, update/rollback and timed synthetic qualification. No deployment.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7988839260",
   "next": "Wait for explicit RELEASED. No concurrent writes."
 }
