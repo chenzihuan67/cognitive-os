@@ -68,6 +68,29 @@ async function credentialMatch(identities,user,secret) {
   const digest=hex(await crypto.subtle.digest("SHA-256",encoder.encode(secret)));
   return identities.find(x=>same(digest,x.sha256)&&x.username===user)||null;
 }
+// Optional, separately throttled human login. It only grants the existing
+// owner identity at the gateway, never an application session. Existing
+// high-entropy owner/handoff credentials and their cookies remain unchanged.
+function adminCredential(env, identities) {
+  if (!env.GATEWAY_ADMIN_CREDENTIAL || typeof env.GATEWAY_ADMIN_LIMIT?.limit !== "function" ||
+      identities.some(x=>x.username==="admin") ||
+      !identities.some(x=>x.identity==="service:domainless-owner")) return null;
+  try {
+    const {pepper,proof}=JSON.parse(env.GATEWAY_ADMIN_CREDENTIAL);
+    if (!/^[a-f0-9]{64}$/.test(pepper)||!(/^[a-f0-9]{64}$/.test(proof))) return null;
+    return {username:"admin",sha256:proof,identity:"service:domainless-owner",pepper};
+  } catch {return null;}
+}
+async function adminMatch(env, admin, password) {
+  if (!admin || typeof password!=="string" || password.length<16 || password.length>43) return null;
+  // The proof and random pepper are stored only in a Worker secret, not in
+  // source or plaintext. The platform limiter is mandatory, never optional.
+  if (!(await env.GATEWAY_ADMIN_LIMIT.limit({key:"admin-login"})).success) return null;
+  const key=await crypto.subtle.importKey("raw",Uint8Array.from(admin.pepper.match(/../g),x=>parseInt(x,16)),
+    {name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const proof=hex(await crypto.subtle.sign("HMAC",key,encoder.encode(password)));
+  return same(proof,admin.sha256)?admin:null;
+}
 async function gatewayAuth(request,env,aud,url) {
   if (!env.GATEWAY_IDENTITIES || !env.GATEWAY_SIGNING_KEY) return {error:fail(503,"Gateway not configured")};
   let identities;
@@ -79,6 +102,7 @@ async function gatewayAuth(request,env,aud,url) {
       new Set(identities.map(x=>x.username)).size!==identities.length ||
       new Set(identities.map(x=>x.identity)).size!==identities.length) throw Error();
   } catch { return {error:fail(503,"Gateway not configured")}; }
+  const admin=adminCredential(env,identities);
   if (url.pathname===GATEWAY_LOGIN) {
     if (request.method==="GET")return {error:challenge()};
     if (request.method!=="POST")return {error:fail(405,"Method rejected")};
@@ -90,7 +114,8 @@ async function gatewayAuth(request,env,aud,url) {
       if(!body)return {error:fail(413,"Invalid body size")};
       const params=new URLSearchParams(new TextDecoder().decode(body));
       if ([...params].length!==2 || params.getAll("username").length!==1 || params.getAll("password").length!==1)return {error:challenge("网关凭据无效。")};
-      matched=await credentialMatch(identities,params.get("username"),params.get("password"));
+      matched=params.get("username")==="admin" ? await adminMatch(env,admin,params.get("password")) :
+        await credentialMatch(identities,params.get("username"),params.get("password"));
     }catch{return {error:challenge("网关凭据无效。")};}
     if(!matched)return {error:challenge("网关凭据无效。")};
     const session=await issueSession(env,matched);
@@ -110,7 +135,7 @@ async function gatewayAuth(request,env,aud,url) {
       if(tail.length)throw Error();
       matched=await credentialMatch(identities,u,p);
     }catch{return {error:challenge()};}
-  } else matched=await verifySession(request,env,identities);
+  } else matched=await verifySession(request,env,admin?[...identities,admin]:identities);
   if (!matched)return {error:challenge()};
   try {
     const key=await crypto.subtle.importKey("pkcs8",Uint8Array.from(atob(env.GATEWAY_SIGNING_KEY),c=>c.charCodeAt(0)),
