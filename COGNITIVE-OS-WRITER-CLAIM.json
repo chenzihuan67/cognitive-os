@@ -1,8 +1,8 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "admin-single-submit-20261224-81ea0678c0ebe",
-  "scope": "Single-submit personal admin web login using existing gateway and app password validation, align gateway session to existing app expiry, clear both cookies on explicit successful logout. Preserve credentials, test separation, origin and main. Bounded follow-up: read-only reconnection resilience and verified model asset import usability; no Windows deployment without owner trust.",
+  "state": "CLAIMED",
+  "claimId": "remote-restart-readiness-20261224-835168c023df4",
+  "scope": "Strengthen signed release trial readiness for locally managed resumed connector and document owner-only activation/restart; preserve all existing remote auth and data, no main or company changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "a3d8d099aae4d831ae8071a3fab00e4c85859381",
   "pr": 6,
