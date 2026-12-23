@@ -26,7 +26,9 @@ const GATEWAY_LOGIN = "/_gateway/login";
 const GATEWAY_TTL = 1800;
 const formHeaders = {
   "Cache-Control":"no-store", "Content-Type":"text/html; charset=utf-8",
-  "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer",
+  // Native HTML form POSTs under no-referrer can serialize Origin as null.
+  // same-origin still suppresses cross-site referrers and keeps the exact Origin check.
+  "X-Content-Type-Options":"nosniff", "Referrer-Policy":"same-origin",
   "Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'"
 };
 const challenge = (message="请输入专用网关凭据。") => new Response(
