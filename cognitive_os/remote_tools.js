@@ -15,7 +15,7 @@ async function updateStatus(){
   const hold={origin_resume_disabled:"远程入口未启用重启恢复",connector_resume_disabled:"连接器无法自动恢复",
     vault_verifying:"资料库仍在验收",unresolved_tasks:"仍有运行中或待核实的任务",state_unavailable:"状态暂不可读"};
   const lines=["当前版本  "+(s.active||"本机基础版本"),"上个版本  "+(s.previous||"无"),
-    "待切换  "+(s.pending||"无"),"本机自动更新  "+(s.automatic?"已允许":"未允许"),
+    "待切换  "+(s.pending||"无"),"签名信任  "+(s.trusted?"已配置":"需本机所有者配置"),"本机自动更新  "+(s.automatic?"已允许":"未允许"),
     "受控启动器最近状态  "+s.last_supervised_start.state];
   if(s.restart_hold)lines.push("自动重启暂缓 · "+(hold[s.restart_hold]||"请在本机核对"));
   if(s.trial)lines.push("新版本正在等待启动确认");
