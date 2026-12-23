@@ -139,6 +139,48 @@ class RemoteTests(unittest.TestCase):
                 access.owner('firstTest',**dict(args,password=PASSWORD+'2'))
             self.assertTrue(access.login('handoff',PASSWORD,args['identity'],test_only=True))
 
+    def test_owner_contact_hint_never_persists_request_data(self):
+        headers={'Host':HOST,'Cf-Access-Jwt-Assertion':self.test[2]}
+        for stage,extra in [('host',{'Host':'untrusted.invalid'}),('missing',{}),
+                            ('identity',{'Cf-Access-Jwt-Assertion':'untrusted-value'}),('entry',headers)]:
+            code,_,_=self.request(self.remote_port,'GET','/handoff',headers={'Host':HOST,**extra})
+            self.assertEqual(code,200 if stage=='entry' else 403)
+            event=self.owner('status')['last_contact']
+            self.assertEqual(set(event),{'stage','stamp'})
+            self.assertEqual(event['stage'],stage)
+        for stage,password in [('account',PASSWORD+'bad'),('login',PASSWORD)]:
+            code,_,_=self.request(self.remote_port,'POST','/handoff',urlencode(dict(name='company-test',password=password)),
+                {**headers,'Origin':'https://'+HOST,'Content-Type':'application/x-www-form-urlencoded'})
+            self.assertEqual(code,303 if stage=='login' else 403)
+            status=self.owner('status')
+            self.assertEqual(status['last_contact']['stage'],stage)
+            for value in (password,self.test[2],'untrusted-value'):
+                self.assertNotIn(value,json.dumps(status))
+        for session in (self.test,self.personal):
+            self.assertNotIn('last_contact',self.api(session,'snapshot'))
+            self.api(session,'remoteOwner',{'operation':'status'},want=403)
+
+    def test_gpu_conflicts_keep_original_job_queued_and_redact_other_models(self):
+        from cognitive_os import studio_tools as tools
+        project=self.api(self.test,'project',dict(title='fixture'))
+        name='fixture:latest'
+        pin='a'*64
+        gpu=dict(status='ok',devices=[dict(memory_free_mib=1)])
+        with patch.object(self.studio.remote_access,'pins',return_value={name:pin}), \
+             patch.object(tools,'describe',return_value=dict(name=name,digest=pin)), \
+             patch.object(tools,'resident',return_value={}) as live, \
+             patch.object(tools.inventory,'probe_nvidia',return_value=gpu), \
+             patch.object(tools,'execute') as engine:
+            ident=self.api(self.test,'submit',dict(project=project,request=uuid4().hex,kind='text',
+                data=base64.b64encode(b'hello').decode(),name=name,pin=pin,source='fixture',license_note='fixture',minimum=2))
+            for free in (1,None,4):
+                gpu['devices'][0]['memory_free_mib']=free
+                if free==4:live.return_value={'private-other-model':dict(digest='b'*64)}
+                result=self.api(self.test,'run',dict(ident=ident),want=409)
+                self.assertNotIn('private-other-model',str(result))
+                self.assertEqual([(t['id'],t['state']) for t in self.api(self.test,'snapshot')['tasks']],[(ident,'queued')])
+            engine.assert_not_called()
+
     def test_busy_gpu_refuses_request_without_queueing_for_later(self):
         from cognitive_os.remote_access import Denied
         from concurrent.futures import ThreadPoolExecutor

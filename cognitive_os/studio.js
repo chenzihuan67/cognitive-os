@@ -55,6 +55,7 @@ function tell(text="",error=false){
   if(text&&!error)toast=setTimeout(()=>tell(),6000);
 }
 async function api(action,args={}) {
+  if(remote)return remoteTasks.api(action,args);
   let res;
   try{
     res=await fetch("/api",{method:"POST",headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
@@ -703,6 +704,19 @@ function handoffPanel(status){
     t.process_running?"连接器启动中，稍后刷新。":"本机连接器未运行。若另有专用连接器，请从外网检查。");
   add(checked.length>0,checked.length?`有效测试会话中 ${checked.length} / ${sessions.length} 已完成应用验收，请核对回执编号。`:
     sessions.length?"测试账号已登录，尚未在当前会话完成验收。":"等待测试账号登录并验收。");
+  if(status.listening){
+    const hints={
+      host:"入口域名不符或已过期，核对隧道转发的 Host 和入口有效期。",
+      missing:"未收到唯一的 Access 身份凭证，核对该域名和路径的 Access 保护。",
+      identity:"Access 身份校验失败，核对团队域名、AUD、系统时间和公钥网络连接。",
+      entry:"已通过 Access 到达接手页，等待测试登录或恢复会话。",
+      account:"测试登录未通过，核对身份绑定、账号有效期和密码。多次失败请稍候。",
+      login:"已通过测试登录，请以当前有效会话和回执为准。"
+    };
+    const c=status.last_contact;
+    box.append(el("p",c?"最近入口事件 · "+new Date(c.stamp*1000).toLocaleTimeString()+" · "+hints[c.stage]:
+      "暂无入口事件。若已访问接手地址，请核对 Access 策略、隧道路由和本机端口 "+status.port+"。"));
+  }
   for(const s of checked)box.append(el("small",`回执 ${s.receipt} · ${s.name} · ${new Date(s.checked_at*1000).toLocaleString()}`));
   if(status.listening && active){
     const address=el("input");address.readOnly=true;address.value="https://"+status.host+"/handoff";

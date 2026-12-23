@@ -178,6 +178,10 @@ def clip(raw, tool):
     return media
 
 
+class ResourceUnavailable(ValueError):
+    """A resource check prevented execution before the task left the queue."""
+
+
 def preflight(spec, checked_xl=None):
     kind = spec["kind"]
     if kind == "video":
@@ -192,12 +196,15 @@ def preflight(spec, checked_xl=None):
         if kind == "unload":
             require(live.get(spec["name"], {}).get("digest") == spec["model"]["digest"], "未确认目标驻留")
         else:
-            require(not live or (list(live) == [spec["name"]] and
-                    live[spec["name"]]["digest"] == spec["model"]["digest"]), "请先核对并卸载其他模型")
+            if live and (list(live) != [spec["name"]] or
+                         live[spec["name"]]["digest"] != spec["model"]["digest"]):
+                raise ResourceUnavailable("请先核对并卸载其他模型")
     if kind != "unload":
         gpu = inventory.probe_nvidia()
-        require(gpu["status"] == "ok" and len(gpu["devices"]) == 1 and
-                (gpu["devices"][0]["memory_free_mib"] or 0) >= spec["minimum"], "单卡可用显存未知或不足")
+        if (gpu["status"] != "ok" or len(gpu["devices"]) != 1 or
+                gpu["devices"][0]["memory_free_mib"] is None or
+                gpu["devices"][0]["memory_free_mib"] < spec["minimum"]):
+            raise ResourceUnavailable("单卡可用显存未知或不足")
 
 
 class FinishedTextError(ValueError):

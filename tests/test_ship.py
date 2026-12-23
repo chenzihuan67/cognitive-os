@@ -47,6 +47,40 @@ class ShipTests(unittest.TestCase):
         self.assertEqual(run("start-existing-ship.cmd","--check"),1)
         self.assertEqual(list(directory.iterdir()),[cfg])
 
+    @unittest.skipUnless(os.name=="nt" and os.getenv("GITHUB_WORKFLOW")=="Practical Ship release acceptance",
+                         "Dedicated Windows release runner downloads the hash-locked wheels")
+    def test_native_offline_preparation_stops_before_connector(self):
+        import shutil
+        import sys
+        root=Path(__file__).resolve().parents[1]
+        app=self.base/"ship offline"
+        app.mkdir()
+        shutil.copytree(root/"cognitive_os",app/"cognitive_os",ignore=shutil.ignore_patterns("__pycache__"))
+        for file in ("start-remote-prerequisites.cmd","requirements-remote-win.lock","check_instance.py","init_instance.py"):
+            shutil.copy2(root/file,app/file)
+        wheels=app/"offline-wheels"
+        wheels.mkdir()
+        local=self.base/"host runtime"
+        runtime=local/"CognitiveOS-Runtime"/"remote-v1"
+        subprocess.run([sys.executable,"-m","venv",str(runtime)],check=True,timeout=90)
+        env=os.environ.copy()
+        env["LOCALAPPDATA"]=str(local)
+        # Never search for a system connector or run WinGet in this fixture.
+        env.update(PATH=str(Path(os.environ["SystemRoot"])/"System32"),PROGRAMFILES=str(local))
+        env["PROGRAMFILES(X86)"]=str(local)
+        def prepare():
+            return subprocess.run(["cmd.exe","/d","/c","start-remote-prerequisites.cmd","--prepare"],
+                                  cwd=app,env=env,capture_output=True,timeout=90)
+        empty=prepare()
+        self.assertEqual(empty.returncode,1,empty.stdout)
+        self.assertIn(b"Offline preparation failed",empty.stdout)
+        subprocess.run([sys.executable,"-m","pip","download","--require-hashes","--only-binary=:all:",
+                        "-d",str(wheels),"-r","requirements-remote-win.lock"],check=True,cwd=app,timeout=120)
+        ready=prepare()
+        self.assertEqual(ready.returncode,2,(ready.stdout,ready.stderr))
+        self.assertIn(b"connector was not verified",ready.stdout)
+        self.assertFalse((local/"CognitiveOS-Ship-v1").exists())
+
     def test_existing_entry_does_not_initialize_or_install_during_inspection(self):
         from cognitive_os import existing_ship as entry
         with patch.object(entry,'prerequisites',return_value=2) as prep:

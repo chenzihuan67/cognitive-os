@@ -22,8 +22,16 @@ if errorlevel 1 goto failed
 "%VENV_PY%" -I -c "import sys; sys.exit(0 if sys.prefix != sys.base_prefix and sys.version_info >= (3,11) else 1)"
 if errorlevel 1 goto failed
 echo Checking and installing authentication packages in the dedicated environment...
+if exist "offline-wheels\" goto offline
 "%VENV_PY%" -I -m pip --require-virtualenv install -r requirements-remote.txt
 if errorlevel 1 goto failed
+goto check
+:offline
+echo Using local authentication wheels. Standard Windows x64 CPython 3.11-3.14 only.
+"%VENV_PY%" -I -m pip --isolated --disable-pip-version-check --require-virtualenv install --no-index --no-cache-dir --only-binary=:all: --require-hashes --find-links=offline-wheels -r requirements-remote-win.lock
+if not errorlevel 1 goto check
+echo Offline preparation failed. Verify the complete offline-wheels folder and Python version.
+goto failed
 :check
 if not exist "%VENV_PY%" goto failed
 echo Checking dependencies, Tk, JWT, signature support and the Ship entry...

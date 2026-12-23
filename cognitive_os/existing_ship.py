@@ -88,7 +88,8 @@ def main(argv=None):
         if args.check:
             return code
         if code:
-            if not confirm("准备远程依赖", "是否准备独立 Python 环境，并在缺少连接器时通过 WinGet 安装 cloudflared？\n不会自动建立公网路由。"):
+            source = "本地离线包" if (ROOT/"offline-wheels").is_dir() else "在线下载"
+            if not confirm("准备远程依赖", f"认证组件来源为{source}。是否准备独立 Python 环境，并在缺少连接器时通过 WinGet 联网安装 cloudflared？\n不会自动建立公网路由。"):
                 return 1
             if prerequisites("--prepare") or prerequisites("--check"):
                 print("依赖尚未就绪。请核对上方提示，安装后如需更新 PATH 请重开窗口。")

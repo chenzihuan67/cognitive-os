@@ -7,10 +7,7 @@ $("compose").hidden=mode==="control";$("resources").hidden=mode!=="control";
 $("updates").hidden=mode!=="control";
 if(mode==="lab")$("text").textContent="文本样本实测";
 function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
-async function api(action,args={}){
-  const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Session":key},body:JSON.stringify({action,args})});
-  if(!r.ok)throw Error("请求未确认完成，请先核对任务状态和权限。若已重启或会话失效，请从原入口重新登录。");return r.json();
-}
+const api=remoteTasks.api;
 function bind(b,fn){b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){$("status").textContent=e.message}finally{b.disabled=false}}}
 let models=[],state;
 async function updateStatus(){
@@ -27,6 +24,7 @@ async function updateStatus(){
 async function refresh(){
   if(mode==="control" && testAccount){
     const s=await api("handoffStatus");
+    $("check").hidden=Boolean(s.checked_at);
     $("handoffState").textContent=(s.checked_at ? "本次会话验收通过 · 回执 "+s.receipt+" · "+new Date(s.checked_at*1000).toLocaleString() : "已登录 · 本次会话尚未验收")+
       "。会话最晚于 "+new Date(s.expires*1000).toLocaleString()+" 结束。";
   }
@@ -128,6 +126,15 @@ bind($("check"), async () => {
     receipt.textContent += "应用验收通过 · "+new Date(confirmed*1000).toLocaleString()+"\n任务 "+ident+"\n归档 "+file.batch;
     await refresh().catch(()=>{receipt.textContent+="\n已确认。状态刷新失败，请稍后刷新，勿重复验收。"});
   } catch (e) {
+    try{
+      const s=await api("handoffStatus");
+      if(s.checked_at){
+        $("check").hidden=true;
+        $("handoffState").textContent="本次会话验收通过 · 回执 "+s.receipt;
+        receipt.textContent+="已从服务器核对本次回执，请勿重复验收。";
+        return;
+      }
+    }catch{}
     $("handoffState").textContent="请刷新状态核对本次会话的回执。";
     receipt.textContent += "未完成 · "+e.message+"\n已登记的测试记录可由本机统一清理。";
   }

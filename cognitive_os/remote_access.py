@@ -46,6 +46,10 @@ class Denied(ValueError):
     pass
 
 
+class LaneBusy(Denied):
+    pass
+
+
 def need(condition, message='Request denied'):
     if not condition:
         raise Denied(message)
@@ -143,6 +147,7 @@ class RemoteAccess:
         self.lock = RLock()
         self.management = RLock()
         self.sessions = {}
+        self.last_contact = None
         self.inflight={'personal':0,'test':0}
         self.attempts = []
         self.http = self.thread = None
@@ -227,7 +232,7 @@ class RemoteAccess:
                         shared_release=bool(db.execute('SELECT shared_release FROM settings').fetchone()[0]),
                         listening=self.http is not None and expiry > now, listener_error=self.listener_error,
                         port=self.http.server_port if self.http else self.port,
-                        tunnel=self.tunnel.status(),vault_cleanup_pending=len(self.transfers.pending_cleanup),
+                        last_contact=self.last_contact, tunnel=self.tunnel.status(),vault_cleanup_pending=len(self.transfers.pending_cleanup),
                         sessions=[dict(name=v[0], role=v[3], expires=min(expiry,v[2]), receipt=v[5].task[:8] if v[5].confirmed else '',
                                        checked_at=v[5].confirmed) for v in self.sessions.values() if expiry > now],
                         audit=[dict(stamp=t, actor=a, action=b, status=c) for t,a,b,c in db.execute(
@@ -414,7 +419,13 @@ class RemoteAccess:
                         uploads_busy=pending,assets_to_review=sorted(self.scoped_ids('asset')),
                         shared_engine_cleanup_requires_owner=True)
 
+    def contact(self, stage):
+        # Owner-only hint. Never store request fields or use this as proof of access.
+        with self.lock:
+            self.last_contact = dict(stage=stage, stamp=int(time.time()))
+
     def start_listener(self):
+        self.last_contact = None
         self.http = make_server(self, self.port)
         self.thread = Thread(target=self.http.serve_forever, name='remote-test-origin')
         self.thread.start()
@@ -534,10 +545,12 @@ class RemoteAccess:
         # Reject contention instead of running it after a long GPU call returns.
         lock = self.control.action_lock if self.control else None
         if lock is not None:
-            need(lock.acquire(blocking=False), 'Local job lane busy')
+            if not lock.acquire(blocking=False):
+                raise LaneBusy('Local job lane busy')
         try:
             if self.control:
-                need(self.control.worker.thread is None and not self.control.worker.closing,'Local job lane busy')
+                if self.control.worker.thread is not None or self.control.worker.closing:
+                    raise LaneBusy('Local job lane busy')
             yield
         finally:
             if lock is not None:lock.release()
@@ -772,13 +785,17 @@ def make_server(access, port):
 
         def host(self):
             hosts=self.headers.get_all('Host',[])
-            return hosts[0] if len(hosts)==1 and access.active(hosts[0]) else None
+            if len(hosts)==1 and access.active(hosts[0]):
+                return hosts[0]
+            access.contact('host')
 
         def identity(self):
             tokens=self.headers.get_all('Cf-Access-Jwt-Assertion',[])
-            if len(tokens)!=1:return None
+            if len(tokens)!=1:
+                access.contact('missing')
+                return None
             try:return access.verified_identity(tokens[0])
-            except Denied:return None
+            except Denied:access.contact('identity')
 
         def token(self):
             try:
@@ -853,6 +870,7 @@ def make_server(access, port):
             if not identity:return self.reply(403)
             session=access.session(self.token(),identity)
             if self.path=='/handoff':
+                access.contact('entry')
                 if session:
                     if session[3]!='test':
                         return self.reply(403,'请在独立浏览器使用测试身份接手。'.encode())
@@ -861,18 +879,24 @@ def make_server(access, port):
             if self.path=='/remote.css':return self.reply(200,Path(__file__).with_name('remote.css').read_bytes(),'text/css; charset=utf-8')
             if self.path=='/' and not session:
                 return self.reply(200,LOGIN.encode(),'text/html; charset=utf-8')
-            if not session: return self.reply(401)
+            if not session:
+                if self.path in ('/remote-control','/remote-chat','/remote-lab','/remote-vault'):
+                    return self.reply(401,REAUTH.encode(),'text/html; charset=utf-8')
+                return self.reply(401)
             content=re.fullmatch(r'/vault-content/([A-Za-z0-9_-]{1,80})/([0-9]{1,16})',self.path)
             if content:
                 if self.headers.get('Sec-Fetch-Site') not in (None,'same-origin','none'):return self.reply(403)
                 return self.send_vault(session,identity,content)
-            assets={'/':('studio.html','text/html'),'/studio.js':('studio.js','application/javascript'),
+            assets={'/remote-recovery.js':('remote_recovery.js','application/javascript'),
+                    '/':('studio.html','text/html'),'/studio.js':('studio.js','application/javascript'),
                     '/studio.css':('studio.css','text/css'),'/remote-vault':('remote_vault.html','text/html'),
                     '/remote-vault.js':('remote_vault.js','application/javascript'),
                     '/remote-chat':('remote_tools.html','text/html'),'/remote-lab':('remote_tools.html','text/html'),
                     '/remote-control':('remote_tools.html','text/html'),'/remote-tools.js':('remote_tools.js','application/javascript')}
             if self.path not in assets:return self.reply(404)
             file,mime=assets[self.path]; body=Path(__file__).with_name(file).read_bytes()
+            if file in ('studio.html','remote_tools.html'):
+                body=body.replace(b'<script ',b'<script src="/remote-recovery.js"></script><script ',1)
             if mime=='text/html':
                 body=body.replace(b'<head>',('<head><meta name="remote-csrf" content="'+escape(session[1],quote=True)+'"><meta name="remote-role" content="'+session[3]+'">').encode(),1)
             self.reply(200,body,mime+'; charset=utf-8')
@@ -892,7 +916,12 @@ def make_server(access, port):
                     form=parse_qs(self.rfile.read(int(length)).decode(),strict_parsing=True,max_num_fields=2)
                     need(set(form)=={'name','password'} and all(len(v)==1 for v in form.values()))
                     handoff=self.path=='/handoff'
-                    token=access.login(form['name'][0],form['password'][0],identity,test_only=handoff)
+                    try:
+                        token=access.login(form['name'][0],form['password'][0],identity,test_only=handoff)
+                    except Denied:
+                        if handoff:access.contact('account')
+                        raise
+                    if handoff:access.contact('login')
                     return self.reply(303,headers=(('Location','/remote-control' if handoff else '/'),
                                    ('Set-Cookie',f'{COOKIE}={token}; Secure; HttpOnly; SameSite=Strict; Path=/')))
                 chunk=re.fullmatch(r'/vault-chunk/([0-9a-f]{32})/([0-9]{1,12})',self.path)
@@ -937,6 +966,8 @@ def make_server(access, port):
                     with access.lock:access.inflight[session[3]]-=1
                 access.log(session[0], action, 'ok')
                 self.json(200,result)
+            except (LaneBusy, studio_tools.ResourceUnavailable):
+                self.json(409,{'error':'模型资源暂不可用，请核对本机占用、驻留模型和显存，稍后从原任务执行。'})
             except Denied:
                 self.json(403,{'error':'Remote request denied; check account, authorization and test scope.'})
             except (OSError,ValueError,RuntimeError,TypeError,KeyError,sqlite3.Error):
@@ -945,6 +976,10 @@ def make_server(access, port):
                 self.json(500,{'error':'Operation not confirmed.'})
     return BoundedServer(('127.0.0.1',port),Handler)
 
+
+REAUTH = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+          '<link rel="stylesheet" href="/remote.css"><body class="remote-login"><main><h1>需要重新登录</h1>'
+          '<p>登录后请先核对原任务和回执，避免重复执行。</p><a href="/handoff">测试接手</a> · <a href="/">工作台登录</a></main></body></html>')
 
 LOGIN_PAGE = '''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cognitive OS · 远程登录</title><link rel="stylesheet" href="/remote.css"></head><body class="remote-login"><main><h1>Cognitive OS</h1><p>{note}</p><form action="{endpoint}" method="post"><label>账号 <input name="name" autocomplete="username" required maxlength="40"></label><p><label>密码 <input name="password" type="password" autocomplete="current-password" required maxlength="256"></label></p><button>登录</button></form></main></body></html>'''
 

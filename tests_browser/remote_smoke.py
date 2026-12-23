@@ -59,6 +59,52 @@ def edge(test,root):
     return http,t
 
 
+def drop_reply(page,action):
+    # Drop a committed response, not the outbound POST. Preserve the TLS
+    # proxy, identity check, real session, server and SQLite transactions.
+    page.evaluate("""action=>{
+      const original=window.fetch;
+      window.fetch=async (url,opts)=>{
+        const response=await original(url,opts);
+        if(url==='/api' && JSON.parse(opts.body).action===action && response.ok){
+          window.fetch=original;
+          await response.arrayBuffer();
+          throw new TypeError('fixture lost response');
+        }
+        return response;
+      };
+    }""",action)
+
+
+def lost_task_replies(page):
+    page.set_viewport_size(dict(width=1280,height=900))
+    page.click("#newProject")
+    page.fill('#title','断线测试')
+    page.click('#create')
+    page.click('[data-kind="report"]')
+    page.click('#sample')
+    drop_reply(page,'submit')
+    page.click('#submit')
+    expect(page.locator('#recovery')).to_contain_text('仍在排队')
+    page.reload()
+    expect(page.locator('#recovery')).to_contain_text('仍在排队')
+    before=page.evaluate("remoteTasks.api('snapshot')")['tasks']
+    assert len(before)==2 and before[0]['state']=='queued'
+    drop_reply(page,'run')
+    page.get_by_role('button',name='执行',exact=True).click()
+    expect(page.locator('#recovery')).to_contain_text('等待验收')
+    page.reload()
+    expect(page.locator('#recovery')).to_contain_text('等待验收')
+    after=page.evaluate("remoteTasks.api('snapshot')")
+    assert len(after['tasks'])==2 and after['tasks'][0]['id']==before[0]['id']
+    assert after['tasks'][0]['state']=='review'
+    assert sum(e['task']==before[0]['id'] and e['action']=='running' for e in after['events'])==1
+    page.locator('#recovery button').click()
+    page.reload()
+    expect(page.locator('#connection')).to_contain_text('远程测试已连接')
+    expect(page.locator('#recovery')).to_be_hidden()
+
+
 def main():
     test=RemoteTests()
     try:
@@ -134,6 +180,7 @@ def main():
                     expect(owner.get_by_label('测试接手地址')).to_have_count(0)
                     assert handoff.reload().status==401
                     assert page.reload().status==401
+                    expect(page.locator('main')).to_contain_text('需要重新登录')
                     test.api(test.personal,'snapshot')
                     test.owner('account',name='company-test',password=PASSWORD,hours=1,role='test',identity='service:fixture.access')
                     page.goto(f'https://127.0.0.1:{http.server_port}/')
@@ -141,10 +188,13 @@ def main():
                     page.locator('input[name=password]').fill(PASSWORD)
                     page.get_by_role('button',name='登录').click()
                     expect(page.locator('#connection')).to_contain_text('远程测试已连接')
+                    lost_task_replies(page)
                     page.goto(f'https://127.0.0.1:{http.server_port}/remote-control')
                     expect(page.locator('#handoffState')).to_contain_text('尚未验收')
+                    drop_reply(page,'handoffConfirm')
                     page.locator('#check').click()
-                    expect(page.locator('#checkResult')).to_contain_text('应用验收通过',timeout=20000)
+                    expect(page.locator('#checkResult')).to_contain_text('已从服务器核对',timeout=20000)
+                    expect(page.locator('#check')).to_be_hidden()
                     test.owner('disable-account',name='company-test')
                     assert page.reload().status==401
                     # Exercise the real first-run owner form and browser login with
