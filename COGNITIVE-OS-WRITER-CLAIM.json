@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "ship-improve-20261223-f374ece3765d",
-  "scope": "Existing Ship PR 6. Prioritize authenticated application handoff, session revocation, deployment readiness, task recovery, model selection and import. No main, live deployment, credentials or private access.",
+  "state": "CLAIMED",
+  "claimId": "ship-setup-20261223-8f402916157f",
+  "scope": "Bounded Windows setup, authenticated handoff UX, offline validation and stability checks for existing Ship. No live host, credentials, main or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "cb42e478c3049f9b3b858735e3c2d1f02ecaebc5",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Stopped writing after guarded fast-forward. Exact candidate and tree verified. GitHub Actions 9/9 workflows and 22/22 jobs successful. Synthetic HTTPS browser handoff, revocation, reconnect, isolated runtime checks, signed update/rollback, task recovery and model intake verified. No private device access or deployment.",
+  "status": "Active single writer. Verified clean candidate and local smoke.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7985380147",
-  "next": "Read acceptance and docs/REMOTE-SHIP.zh-CN.md. Preserve the existing instance. Owner-side installation, protected HTTPS, dedicated test identity, live receiving browser login and matched /handoff receipt remain necessary. Actual local GPU and full-app OS isolation unqualified. No credential disclosure, private data, deployment or main. Only claim via current authorization, active executor, fresh CAS and matching candidate head."
+  "next": "Wait for RELEASED. No concurrent writing."
 }
