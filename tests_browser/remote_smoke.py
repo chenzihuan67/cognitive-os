@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
+import os
 from pathlib import Path
 import ssl
 import sys
@@ -45,10 +46,11 @@ def edge(test,root):
             conn=HTTPConnection('127.0.0.1',test.remote_port,timeout=30)
             try:
                 conn.request(self.command,self.path,body or None,header)
-                response=conn.getresponse();data=response.read();self.send_response(response.status)
+                response=conn.getresponse();self.send_response(response.status)
                 for k,v in response.getheaders():
                     if k.lower() not in ('date','server','connection'):self.send_header(k,v)
-                self.end_headers();self.wfile.write(data)
+                self.end_headers()
+                while data:=response.read(65536):self.wfile.write(data)
             finally:conn.close()
         do_GET=do_POST=proxy
     http=ThreadingHTTPServer(('127.0.0.1',0),Handler)
@@ -65,7 +67,7 @@ def main():
             http,t=edge(test,Path(temp))
             try:
                 with sync_playwright() as p:
-                    browser=p.chromium.launch()
+                    browser=p.chromium.launch(executable_path=os.getenv('STUDIO_CHROMIUM_EXECUTABLE'))
                     context=browser.new_context(ignore_https_errors=True,accept_downloads=True,viewport={'width':390,'height':844})
                     page=context.new_page()
                     page.goto(f'https://127.0.0.1:{http.server_port}/')
@@ -81,10 +83,28 @@ def main():
                     expect(page.locator('#items')).to_contain_text('fixture.txt')
                     with page.expect_download() as download:page.get_by_role('button',name='下载').click()
                     assert Path(download.value.path()).read_bytes()==b'public fixture'
+                    fixture=Path(temp)/'大文件.txt'
+                    fixture.write_bytes((b'line '*200+b'\n')*9000+'last hit in large file\n'.encode())
+                    with page.expect_response(lambda r:'/vault-chunk/' in r.url) as first:
+                        page.locator('#upload').set_input_files(fixture)
+                        page.locator('#send').click()
+                    assert first.value.status==200
+                    expect(page.locator('#items')).to_contain_text(fixture.name,timeout=30000)
+                    row=page.locator('#items article').filter(has_text=fixture.name)
+                    row.locator('input').check()
+                    page.locator('#contentQuery').fill('last hit')
+                    page.locator('#contentSearch').click()
+                    expect(page.locator('#contentResult')).to_contain_text('9001')
+                    with page.expect_download() as download:row.get_by_role('button',name='下载').click()
+                    assert download.value.suggested_filename==fixture.name
+                    assert Path(download.value.path()).read_bytes()==fixture.read_bytes()
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     for route,heading in [('remote-chat','本地 AI 对话'),('remote-lab','多模型实验室'),('remote-control','控制台与资源')]:
                         page.goto(f'https://127.0.0.1:{http.server_port}/{route}')
                         expect(page.locator('#heading')).to_have_text(heading)
                         expect(page.locator('#status')).to_have_text('已更新')
+                    page.locator('#check').click()
+                    expect(page.locator('#checkResult')).to_contain_text('应用验收通过',timeout=20000)
                     test.owner('disable-account',name='company-test')
                     assert page.reload().status==401
                     browser.close()

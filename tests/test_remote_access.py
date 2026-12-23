@@ -213,6 +213,18 @@ class RemoteTests(unittest.TestCase):
         self.api(self.test,'assetUploadCancel',{'id':bad['id']})
         self.assertEqual(self.sentinel.read_text(),'not an uploaded document')
 
+    def test_update_defers_for_nonrestorable_remote_access(self):
+        self.assertEqual(self.api(self.test,'updateStatus')['restart_hold'],'origin_resume_disabled')
+        self.owner('enable',host=HOST,hours=1,models={'test':{},'personal':{}},
+                   protected_transport=True,resume=True,team=TEAM,audience=AUD)
+        session=self.login('company-test',PASSWORD)
+        self.assertIsNone(self.api(session,'updateStatus')['restart_hold'])
+        connector=self.config.parent/'.cognitive-os'/'remote-tunnel'/'connector.json'
+        connector.write_text(json.dumps({'sha':'1'*64,'resume':False}))
+        self.assertEqual(self.api(session,'updateStatus')['restart_hold'],'connector_resume_disabled')
+        self.owner('connectorStop')
+        self.assertIsNone(self.api(session,'updateStatus')['restart_hold'])
+
     def test_reboot_settings_and_session_recovery(self):
         settings=self.owner('enable',host=HOST,hours=1,models={'test':{},'personal':{}},protected_transport=True,resume=True,team=TEAM,audience=AUD)
         self.assertTrue(settings['resume'])
@@ -244,6 +256,143 @@ class RemoteTests(unittest.TestCase):
         new=self.login('company-test',PASSWORD)
         self.assertEqual(self.api(new,'vaultList'),[])
         self.api(new,'vaultDownload',{'batch':t['batch'],'name':'t.txt'},want=403)
+
+    def start_upload(self,session,data,name='file.txt'):
+        from cognitive_os.remote_vault import CHUNK
+        args=dict(id=uuid4().hex,name=name,size=len(data),
+                  chunks=[hashlib.sha256(data[i:i+CHUNK]).hexdigest() for i in range(0,len(data),CHUNK)])
+        self.assertEqual(self.api(session,'vaultStart',args)['received'],0)
+        return args
+
+    def upload_chunk(self,session,ident,offset,data,want=200):
+        cookie,csrf,identity=session
+        status,_,result=self.request(self.remote_port,'POST',f'/vault-chunk/{ident}/{offset}',data,
+            {'Host':HOST,'Cookie':cookie,'Cf-Access-Jwt-Assertion':identity,'Origin':'https://'+HOST,
+             'X-Session':csrf,'Content-Type':'application/octet-stream'})
+        self.assertEqual(status,want)
+        return json.loads(result)
+
+    def download(self,session,item,**headers):
+        cookie,_,identity=session
+        index=item['occurrence'].split(':')[1]
+        return self.request(self.remote_port,'GET',f"/vault-content/{item['batch']}/{index}",headers={
+            'Host':HOST,'Cookie':cookie,'Cf-Access-Jwt-Assertion':identity,**headers})
+
+    def finish_upload(self,session,ident,want='done'):
+        args={'id':ident}
+        state=self.api(session,'vaultFinish',args)
+        deadline=time.monotonic()+25
+        while state['state']=='verifying' and time.monotonic()<deadline:
+            time.sleep(.05)
+            state=self.api(session,'vaultStatus',args)
+        self.assertEqual(state['state'],want)
+        return state
+
+    def test_vault_binary_resume_reboot_replay_and_range(self):
+        from cognitive_os.remote_vault import CHUNK
+        self.owner('enable',host=HOST,hours=1,models={'test':{},'personal':{}},
+                   protected_transport=True,resume=True,team=TEAM,audience=AUD)
+        session=self.login('company-test',PASSWORD)
+        payload=(b'x'*1023+b'\n')*8192+b'final evidence\n'
+        args=self.start_upload(session,payload,'验收.txt')
+        uid=args['id']
+        self.upload_chunk(session,uid,CHUNK,payload[:CHUNK],403)
+        self.upload_chunk(session,uid,0,b'y'*CHUNK,403)
+        self.upload_chunk(session,uid,0,payload[:CHUNK])
+        self.assertEqual(self.upload_chunk(session,uid,0,payload[:CHUNK])['received'],CHUNK)
+        self.api(session,'vaultFinish',{'id':uid},want=403)
+        self.close_ship()
+        # Crash after data write, before commit of the next acknowledged offset.
+        staged=self.config.parent/'.cognitive-os'/'remote-vault-staging'/uid/'验收.txt'
+        with staged.open('ab') as f:f.write(b'partial')
+        self.open_ship()
+        self.remote_port=self.owner('status')['port']
+        session=self.login('company-test',PASSWORD)
+        private=self.login('private-owner',PASSWORD+'p')
+        self.api(private,'vaultStatus',{'id':uid},want=403)
+        self.upload_chunk(private,uid,CHUNK,payload[:CHUNK],403)
+        self.assertEqual(self.api(session,'vaultStart',args)['received'],CHUNK)
+        self.api(session,'vaultStart',{**args,'chunks':['0'*64]*3},want=403)
+        for i in range(CHUNK,len(payload),CHUNK):
+            self.upload_chunk(session,uid,i,payload[i:i+CHUNK])
+        result=self.finish_upload(session,uid)
+        self.assertEqual(result['sha'],hashlib.sha256(payload).hexdigest())
+        self.assertEqual(self.finish_upload(session,uid),result)
+        item,=self.api(session,'vaultList')
+        self.assertEqual(self.download(private,item)[0],403)
+        self.assertEqual(self.download(session,item,Range='bytes=99999999-')[0],416)
+        code,headers,tail=self.download(session,item,Range=f'bytes={2*CHUNK}-')
+        self.assertEqual((code,tail),(206,b'final evidence\n'))
+        self.assertEqual(headers['ETag'],'"'+item['sha']+'"')
+        self.assertEqual(self.download(session,item)[2],payload)
+        self.assertFalse(staged.exists())
+        search=self.api(session,'vaultSearchContent',{'selection':[[item['batch'],item['occurrence']]],'query':'final'})
+        self.assertEqual(search['verified_bytes'],len(payload))
+        self.assertEqual(search['hits'][0]['location'],{'line':8193})
+        self.assertNotIn('history_head',search)
+
+    def test_vault_receipt_recovery_corruption_and_scope_retirement(self):
+        from cognitive_os.remote_vault import VaultTransfers
+        from cognitive_os.vault_cli import opened
+        data=b'one object'
+        uid=self.start_upload(self.test,data)['id']
+        self.upload_chunk(self.test,uid,0,data)
+        with patch.object(VaultTransfers,'complete',side_effect=OSError('interrupted')):
+            self.finish_upload(self.test,uid,'retry')
+        self.api(self.test,'vaultCancel',{'id':uid},want=403)
+        self.finish_upload(self.test,uid)
+        item,=self.api(self.test,'vaultList')
+        with opened(self.config) as vault:
+            p=vault.root/'objects'/'remote-test'/item['sha']
+            p.write_bytes(b'!'*len(data))
+        self.assertEqual(self.download(self.test,item)[0],403)
+        p.write_bytes(data)
+        left=self.start_upload(self.test,data)['id']
+        self.upload_chunk(self.test,left,0,data)
+        private=self.start_upload(self.personal,data)['id']
+        self.upload_chunk(self.personal,private,0,data)
+        result=self.owner('retireTest',confirm='RETIRE_TEST_SCOPE')
+        self.assertEqual(result['vault_transfers_cancelled'],1)
+        self.assertEqual(result['vault_withdrawn'],1)
+        self.assertEqual(self.download(self.test,item)[0],401)
+        self.owner('account',name='company-test',password=PASSWORD,hours=1,role='test',identity='service:fixture.access')
+        other=self.login('company-test',PASSWORD)
+        self.assertEqual(self.api(other,'vaultTransfers'),[])
+        self.api(other,'vaultStatus',{'id':uid},want=403)
+        self.assertEqual(self.download(other,item)[0],403)
+        self.finish_upload(self.personal,private)
+
+    def test_vault_reserved_quota_and_wrong_file(self):
+        from cognitive_os.remote_vault import TEST_LIMIT,CHUNK
+        args=dict(id=uuid4().hex,name='x.dat',size=TEST_LIMIT,chunks=['0'*64]*(TEST_LIMIT//CHUNK))
+        self.api(self.test,'vaultStart',{**args,'name':'../x.dat'},want=403)
+        self.api(self.test,'vaultStart',args)
+        self.api(self.test,'vaultUpload',dict(name='a.txt',data='YQ=='),want=403)
+        self.api(self.test,'vaultCancel',{'id':args['id']})
+        self.api(self.test,'vaultUpload',dict(name='a.txt',data='YQ=='))
+
+    def test_vault_existing_named_private_single_file(self):
+        from cognitive_os.vault_cli import opened
+        with opened(self.config) as vault:
+            vault.ingest('original-one','private',self.sentinel)
+        item,=self.api(self.personal,'vaultList')
+        self.assertEqual(item['name'],self.sentinel.name)
+        self.assertEqual(self.api(self.personal,'vaultList',{'query':'outside'}),[item])
+        self.assertEqual(self.api(self.personal,'vaultList',{'query':str(self.root)}),[])
+        self.assertNotIn(str(self.root),json.dumps(item))
+        self.assertEqual(self.download(self.personal,item)[2],self.sentinel.read_bytes())
+        self.api(self.personal,'vaultVerify',{'batch':'original-one'})
+        self.assertEqual(self.download(self.test,item)[0],403)
+        found=self.api(self.personal,'vaultSearchContent',{'selection':[['original-one',item['occurrence']]],'query':'document'})
+        self.assertEqual(found['matched_units'],1)
+
+    def test_unqualified_complex_file_never_reaches_local_parser(self):
+        self.api(self.test,'vaultUpload',{'name':'sample.pdf','data':'YQ=='})
+        item,=self.api(self.test,'vaultList')
+        with patch('cognitive_os.file_retrieval.worker_extract') as worker:
+            self.api(self.test,'vaultSearchContent',
+                     {'selection':[[item['batch'],item['occurrence']]],'query':'a'},want=403)
+            worker.assert_not_called()
 
     def test_remote_update_requires_local_trust_and_signature(self):
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

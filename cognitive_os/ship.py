@@ -73,6 +73,7 @@ def workspaces(directory, software_root=None, disks=(), remote_port=51191):
             try:app.remote_access = RemoteAccess(config, app, remote_port,control=control)
             except BaseException:studio.server_close();raise
             # Graceful closure waits for HTTP operations before stopping the owned engine.
+            studio.remote_access = app.remote_access
             studio.daemon_threads = False
             control.daemon_threads = False
             thread = Thread(target=control.serve_forever, name="cognitive-control-plane")
@@ -108,6 +109,13 @@ def main(argv=None):
     checkout=Path(__file__).resolve().parents[1]
     if root is None and checkout.parent.name.casefold()=="projects":
         root=checkout.parent.parent
+    image_root=root
+    if args.managed_child and not image_root and os.environ.get('COGNITIVE_SHIP_IMAGE_ROOT'):
+        image_root=Path(os.environ['COGNITIVE_SHIP_IMAGE_ROOT'])
+    if image_root:
+        from . import studio_comfy
+        studio_comfy.ROOT=image_root.absolute()
+        studio_comfy.BASE=studio_comfy.ROOT/'Resources/ComfyUI-Studio'
     try:
         if not 1 <= args.remote_port <= 65535:
             raise ValueError("远程端口无效")
@@ -141,6 +149,9 @@ def main(argv=None):
                 webbrowser.open(url)
             restart=Event()
             if args.managed_child:
+                remote=studio.remote_access
+                if remote.releases.status()['trial'] and (remote.listener_error or remote.tunnel.last_error):
+                    raise RuntimeError("远程入口恢复失败，停止候选版本启动")
                 # Only the stable, local supervisor's private stdin pipe can
                 # trigger a graceful restart. No HTTP command or OS shell.
                 def managed_stop():

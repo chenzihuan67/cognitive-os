@@ -138,7 +138,8 @@ def matches(units, query, backend="auto"):
 
 
 class FileRetrieval:
-    def __init__(self, root, scope, occurrences, *, backend="auto"):
+    def __init__(self, root, scope, occurrences, *, backend="auto", extractor=None):
+        self.extractor=worker_extract if extractor is None else extractor
         self.root=Path(root).absolute()
         self.scope=key(scope)
         self.selection=pin(self.root,self.scope,occurrences)
@@ -160,7 +161,7 @@ class FileRetrieval:
                 data=checked_bytes(vault,self.scope,selected)
                 cache_key=(selected.kind,selected.sha256)
                 if cache_key not in self.cache:
-                    self.cache[cache_key]=worker_extract(selected.kind,data)
+                    self.cache[cache_key]=self.extractor(selected.kind,data)
                 for unit in self.cache[cache_key]:
                     units.append({"file":selected.alias,**unit})
             require(sum(len(u["text"]) for u in units)<=2*MAX_TEXT,"total corpus budget")

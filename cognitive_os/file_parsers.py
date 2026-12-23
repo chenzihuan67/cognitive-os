@@ -200,13 +200,17 @@ def worker_extract(kind, body, *, timeout=15):
 
 
 def main():
-    if sys.argv[1:] != ["--worker"]:
+    if sys.argv[1:] not in (["--worker"], ["--appcontainer-worker"]):
         raise SystemExit(2)
     try:
         # -I removes the source directory from sys.path. Load only our exact
         # sibling code, not cwd, private configuration or an inherited PYTHONPATH.
         from runpy import run_path
         run_path(str(Path(__file__).resolve().with_name("worker_limits.py")))["apply_worker_limits"]()
+        if sys.argv[1:] == ["--appcontainer-worker"]:
+            worker=Path(__file__).resolve()
+            verify=run_path(str(worker.with_name("ocr_worker.py")))["_appcontainer_readonly"]
+            verify([worker.parent,worker,worker.with_name("worker_limits.py"),worker.with_name("ocr_worker.py")])
         payload=json.loads(sys.stdin.buffer.read(2*MAX_BYTES))
         units=extract(payload["kind"],base64.b64decode(payload["body"],validate=True))
         sys.stdout.buffer.write(json.dumps(units,ensure_ascii=False).encode("utf-8"))

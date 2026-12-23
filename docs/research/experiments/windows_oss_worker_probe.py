@@ -294,6 +294,36 @@ def main():
             assert actual==direct and actual
             parser_cases.append({"format":kind,"direct_equal":True,"units":len(actual)})
             if kind=="xlsx": assert "HIDDEN-FIXTURE-CANARY" not in json.dumps(actual)
+        # Validate the actual Ship entry, not only the raw native launcher.
+        # No existing host paths are granted; payloads are the fixtures above.
+        from cognitive_os import windows_documents as bridge
+        from cognitive_os.ship import instance_config
+        from cognitive_os.vault_cli import opened
+        from cognitive_os.remote_access import RemoteAccess, Denied
+        from cognitive_os.vault_candidate import hashfile, put
+        from types import SimpleNamespace
+        config=instance_config(root/"ship-synthetic")
+        digest=hashfile(launcher)
+        assert bridge.UPSTREAM==UPSTREAM
+        fingerprint=bridge.qualify(launcher,digest)
+        put(bridge.setting(config),json.dumps(dict(launcher=str(launcher),sha256=digest,revision=UPSTREAM,runtime=fingerprint)).encode())
+        with opened(config) as scoped:
+            scoped.ingest('existing-batch','remote-test',fixture_root/'source')
+            files={e['path']:e['occurrence'] for e in scoped.manifest('existing-batch')[0]['entries']}
+        selected=[['existing-batch',files[k]] for k in ('invoice.pdf','memo.docx','inventory.xlsx')]
+        def remote_search(role):
+            return RemoteAccess.vault(SimpleNamespace(instance=config),role,'vaultSearchContent',
+                                      {'selection':selected,'query':'invoice total'})
+        result=remote_search('test')
+        assert result['matched_units']==1 and result['hits'][0]['location']=={'page':2}
+        assert result['hits'][0]['occurrence']==files['invoice.pdf'] and 'history_head' not in result
+        try:remote_search('personal')
+        except Denied:pass
+        else:raise AssertionError("foreign scope accepted")
+        bridge.setting(config).unlink()
+        try:remote_search('test')
+        except Denied:pass
+        else:raise AssertionError("isolation fallback after revocation")
         # Every supported OCR language and raster type, plus distinct scanned
         # PDF pages. Evidence comparison is not a truth/transcription claim.
         from PIL import Image
@@ -347,7 +377,7 @@ def main():
             else: raise AssertionError("invalid OCR input accepted by direct worker")
             call("ocr_worker.py","--worker",payload=ocr_payload(kind,body,lang,page),limit=1<<20,reject=True)
             negatives.append(label)
-        report={"synthetic":True,"upstream_revision":UPSTREAM,"native_worker_calls":calls,
+        report={"synthetic":True,"ship_remote_scoped_parser":True,"upstream_revision":UPSTREAM,"native_worker_calls":calls,
                 "token_acl_network_job_checks":access["checks"],"worker_limits":access["limits"],
                 "network_outcome":access["network_outcome"],"network_error":access["network_error"],
                 "parent_positive_accept":True,"unexpected_loopback_connection":False,

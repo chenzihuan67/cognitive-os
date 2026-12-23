@@ -12,19 +12,20 @@ from html import escape
 from http.cookies import SimpleCookie
 import base64
 import json
-from pathlib import Path, PureWindowsPath
+import os
+from pathlib import Path
 import re
 import secrets
 import sqlite3
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore, RLock, Thread
 import time
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote
 from uuid import uuid4
 
 from . import studio_tools, studio_server
 from .private_state import state_database
-from .vault_candidate import plain
+from .vault_candidate import key, plain
 from .vault_cli import opened
 from .remote_identity import AccessVerifier, config as access_config, identity as access_identity
 
@@ -107,7 +108,9 @@ class RemoteAccess:
         from .remote_assets import RemoteAssets
         from .remote_tunnel import Tunnel
         from .ship_update import ReleaseStore
+        from .remote_vault import VaultTransfers
         self.assets=RemoteAssets(self)
+        self.transfers=VaultTransfers(self)
         self.tunnel=Tunnel(self.path.parent)
         self.releases=ReleaseStore(instance)
         # Reboot restoration is opt-in and time-limited; no session survives.
@@ -155,7 +158,7 @@ class RemoteAccess:
                         shared_release=bool(db.execute('SELECT shared_release FROM settings').fetchone()[0]),
                         listening=self.http is not None and expiry > now, listener_error=self.listener_error,
                         port=self.http.server_port if self.http else self.port,
-                        tunnel=self.tunnel.status(),
+                        tunnel=self.tunnel.status(),vault_cleanup_pending=len(self.transfers.pending_cleanup),
                         sessions=[dict(name=v[0], expires=v[2]) for v in self.sessions.values()],
                         audit=[dict(stamp=t, actor=a, action=b, status=c) for t,a,b,c in db.execute(
                             'SELECT stamp,actor,action,status FROM audit ORDER BY id DESC LIMIT 50')])
@@ -279,7 +282,7 @@ class RemoteAccess:
                 db.execute('UPDATE settings SET models=? WHERE id=1',(json.dumps(models),))
                 db.execute("DELETE FROM scope WHERE kind='admitted-asset'")
             for name in names:self.invalidate(name)
-            need(self.inflight['test']==0,'Test accounts revoked; wait for already accepted operations before retirement')
+            need(self.inflight['test']==0 and not self.transfers.busy('test'),'Test accounts revoked; wait for already accepted operations before retirement')
             ids=self.scoped_ids('task');projects=self.scoped_ids('project')
             removed=[];blocked=[]
             with self.app.transaction() as db:
@@ -300,15 +303,20 @@ class RemoteAccess:
             with opened(self.instance) as vault:
                 batches=[r[0] for r in vault.c.execute("SELECT id FROM requests WHERE scope=? AND state='published' AND id NOT IN (SELECT id FROM withdrawn)",(TEST_SCOPE,))]
                 for i in batches:vault.withdraw(i)
-            uploads=self.assets.upload('test','assetUploads',{})
+            transfers_cancelled=self.transfers.retire('test')
+            with self.db() as db:
+                outstanding=db.execute("SELECT id FROM uploads WHERE role='test' AND state NOT IN ('done','cancelled')").fetchall()
+            uploads=[self.assets.sync('test',i) for i, in outstanding]
             cancelled=[];pending=[]
             for u in uploads:
                 if u['state'] in ('receiving','failed','interrupted'):
                     self.assets.upload('test','assetUploadCancel',{'id':u['id']});cancelled.append(u['id'])
                 elif u['state']=='importing':pending.append(u['id'])
+            with self.db() as db:
+                db.execute("DELETE FROM uploads WHERE role='test' AND state IN ('done','cancelled')")
             self.log('owner','retireTest','ok')
             return dict(accounts_revoked=len(names),projects_removed=len(removed),projects_blocked=blocked,
-                        vault_withdrawn=len(batches),vault_history_retained=True,uploads_cancelled=len(cancelled),
+                        vault_withdrawn=len(batches),vault_transfers_cancelled=transfers_cancelled,vault_history_retained=True,uploads_cancelled=len(cancelled),
                         uploads_busy=pending,assets_to_review=sorted(self.scoped_ids('asset')),
                         shared_engine_cleanup_requires_owner=True)
 
@@ -331,6 +339,7 @@ class RemoteAccess:
             server.server_close()
             thread.join()
         self.tunnel.stop()
+        self.transfers.join()
 
     def active(self, host):
         with self.lock:
@@ -541,13 +550,17 @@ class RemoteAccess:
             with self.db() as db:shared=db.execute('SELECT shared_release FROM settings').fetchone()[0]
             need(role=='personal' or shared,'Shared engine-wide release requires local explicit grant')
             with self.gpu_guard():return studio_server.dispatch(app,action,{})
+        if action in ('vaultTransfers','vaultStart','vaultStatus','vaultFinish','vaultCancel'):
+            return self.transfers.dispatch(role,action,args)
         if action in ('vaultList','vaultUpload','vaultVerify','vaultDownload','vaultSearchContent'):
             return self.vault(role,action,args)
         if action in ('assetPage','assetStart','assetStatus','assetCancel','assetUploads',
                       'assetUploadStart','assetUploadChunk','assetUploadStatus','assetUploadFinish','assetUploadCancel'):
             return self.assets.dispatch(role,action,args)
         if action=='updateStatus':
-            fields(args);return self.releases.status()
+            from .ship_update import update_hold
+            fields(args)
+            return dict(self.releases.status(),restart_hold=update_hold(self.instance))
         if action=='updateStage':
             fields(args,('manifest','signature','archive'))
             return self.releases.stage(args['manifest'],base64.b64decode(args['signature'],validate=True),
@@ -556,59 +569,71 @@ class RemoteAccess:
 
     def vault(self, role, action, args):
         # Test data occupies an independent Vault scope within this same instance.
-        scope=TEST_SCOPE if role=='test' else 'private'
-        with self.lock, opened(self.instance) as vault:
+        from .remote_vault import display_name, filename, scope_for, visible
+        scope=scope_for(role)
+        reservation=self.transfers.lock if action=='vaultUpload' else nullcontext()
+        with reservation, opened(self.instance) as vault:
             if action=='vaultList':
-                fields(args,(),('query',)); q=args.get('query','')
+                fields(args,(),('query','offset')); q=args.get('query','')
+                offset=args.get('offset',0);need(type(offset) is int and 0<=offset<=2**31-1)
                 need(isinstance(q,str) and len(q)<=200)
+                # A local single-file batch stores '.' and may have an owner-defined ID.
+                # Match only the displayed basename, never the archived source path.
+                vault.c.create_function('vault_name',2,lambda b,n:display_name(vault,b,n))
                 rows=vault.c.execute('''SELECT o.batch,o.path,o.sha,o.size,o.id FROM occurrences o
                     JOIN requests r ON o.batch=r.id WHERE o.scope=? AND r.scope=? AND r.state='published'
-                    AND o.kind='file' AND instr(o.path,?)>0 AND r.id NOT IN (SELECT id FROM withdrawn)
-                    ORDER BY o.id LIMIT 200''',(scope,scope,q))
-                return [dict(batch=b,name=n,sha=s,size=z,occurrence=i) for b,n,s,z,i in rows]
+                    AND o.kind='file' AND instr(CASE WHEN o.path='.' THEN vault_name(o.batch,o.path) ELSE o.path END,?)>0 AND r.id NOT IN (SELECT id FROM withdrawn)
+                    ORDER BY o.rowid DESC LIMIT 200 OFFSET ?''',(scope,scope,q,offset))
+                return [dict(batch=b,name=display_name(vault,b,n),sha=s,size=z,occurrence=i) for b,n,s,z,i in rows]
             if action=='vaultSearchContent':
                 from .file_retrieval import FileRetrieval
                 fields(args,('selection','query'))
                 selected=args['selection'];need(type(selected) is list and 1<=len(selected)<=8)
+                kinds=[]
                 for pair in selected:
                     need(type(pair) is list and len(pair)==2)
-                    batch=identifier(pair[0]);need(isinstance(pair[1],str) and len(pair[1])<=100)
+                    batch=key(pair[0]);need(isinstance(pair[1],str) and len(pair[1])<=100)
                     row=vault.c.execute('SELECT path,scope FROM occurrences WHERE batch=? AND id=?',(batch,pair[1])).fetchone()
                     need(row and row[1]==scope)
-                    # Existing optional PDF/Office workers are explicitly not
-                    # a hostile-document OS sandbox. Expose bounded plain text
-                    # and CSV now; other formats need the qualified worker gate.
-                    need(Path(row[0]).suffix.lower() in ('.txt','.md','.csv'),'Remote complex-parser isolation not qualified')
-                retrieval=FileRetrieval(vault.root,scope,selected)
-                try:
-                    data=retrieval.search(args['query'])
+                    # Only the owner-qualified AppContainer path may parse complex inputs.
+                    kind=Path(display_name(vault,batch,row[0])).suffix.lower()
+                    need(kind in ('.txt','.md','.csv','.pdf','.docx','.xlsx'))
+                    kinds.append(kind)
+                if all(k=='.txt' for k in kinds):
+                    from .file_stream import search
+                    data=search(vault.root,scope,selected,args['query'])
                     if role=='test':data.pop('history_head',None)
                     return data
-                finally:retrieval.close()
+                complex_input=any(k in ('.pdf','.docx','.xlsx') for k in kinds)
+                if complex_input:
+                    from .windows_documents import configured, setting
+                    need(setting(self.instance).exists(),'Qualified Windows document isolation required')
+                with configured(self.instance) if complex_input else nullcontext() as extractor:
+                    retrieval=FileRetrieval(vault.root,scope,selected,extractor=extractor)
+                    try:
+                        data=retrieval.search(args['query'])
+                        if role=='test':data.pop('history_head',None)
+                        return data
+                    finally:retrieval.close()
             if action=='vaultUpload':
                 fields(args,('name','data')); name=args['name']
-                need(isinstance(name,str) and 0<len(name)<=160 and name not in ('.','..') and
-                     Path(name).name==name and PureWindowsPath(name).name==name and not PureWindowsPath(name).is_reserved() and
-                     name.rstrip(' .')==name and not any(ord(c)<32 or c in ':*?"<>|\\/' for c in name))
+                filename(name)
                 data=base64.b64decode(args['data'],validate=True); need(0<len(data)<=FILE_LIMIT,'File limit')
-                count,size=vault.c.execute('SELECT count(*),coalesce(sum(size),0) FROM occurrences WHERE scope=? AND kind=\'file\'',(scope,)).fetchone()
-                if role=='test':need(count<200 and size+len(data)<=128<<20,'Test Vault quota')
+                self.transfers.capacity(vault,role,len(data),reserve=False)
                 batch=uuid4().hex
                 with TemporaryDirectory(dir=self.path.parent,prefix='remote-upload-') as tmp:
                     p=Path(tmp)/name; p.write_bytes(data)
                     vault.ingest(batch,scope,Path(tmp)); receipt=vault.verify(batch)
                 return dict(batch=batch,sha=sha256(data).hexdigest(),receipt=receipt)
             fields(args,('batch',),('name',) if action=='vaultDownload' else ())
-            batch=identifier(args['batch'])
-            need(vault.c.execute('SELECT scope FROM requests WHERE id=?',(batch,)).fetchone()==(scope,))
-            need(not vault.c.execute('SELECT 1 FROM withdrawn WHERE id=?',(batch,)).fetchone(),'Withdrawn receipt')
+            batch=key(args['batch']);visible(vault,scope,batch)
             if action=='vaultVerify': return dict(receipt=vault.verify(batch))
             manifest,_=vault.manifest(batch)
-            entries=[e for e in manifest['entries'] if e['kind']=='file' and e['path']==args.get('name')]
+            entries=[e for e in manifest['entries'] if e['kind']=='file' and args.get('name') in (e['path'],display_name(vault,batch,e['path']))]
             need(len(entries)==1); e=entries[0]; need(0<e['size']<=FILE_LIMIT)
             p=plain(vault.root/'objects'/scope/e['sha']); need(p.stat().st_size==e['size'])
             data=p.read_bytes(); need(sha256(data).hexdigest()==e['sha'])
-            return dict(name=e['path'],data=base64.b64encode(data).decode(),sha=e['sha'])
+            return dict(name=display_name(vault,batch,e['path']),data=base64.b64encode(data).decode(),sha=e['sha'])
 
 
 class BoundedServer(ThreadingHTTPServer):
@@ -664,6 +689,54 @@ def make_server(access, port):
         def json(self,status,data):
             self.reply(status,json.dumps(data,ensure_ascii=False).encode(),'application/json; charset=utf-8')
 
+        def send_vault(self,session,identity,match):
+            from .remote_vault import download, stamp
+            token=self.token()
+            batch,index=match.groups()
+            alive=lambda: access.session(token,identity)==session
+            with access.lock:
+                if not alive():return self.reply(403)
+                access.inflight[session[3]]+=1
+            sent=False
+            try:
+                with download(access.instance,session[3],batch,batch+':'+index,alive) as info:
+                    source,name,entry,before=info
+                    size=entry['size'];first=0;end=size
+                    ranges=self.headers.get_all('Range',[])
+                    etag='"'+entry['sha']+'"'
+                    if ranges and self.headers.get('If-Range',etag)==etag:
+                        m=re.fullmatch(r'bytes=([0-9]{1,19})-([0-9]{0,19})',ranges[0])
+                        if m and len(ranges)==1:
+                            first=int(m[1])
+                            if m[2]:end=min(size,int(m[2])+1)
+                        if not m or len(ranges)!=1 or first>=end:
+                            return self.reply(416,headers=(('Content-Range',f'bytes */{size}'),))
+                        source.seek(first)
+                    else:ranges=[]
+                    self.close_connection=True
+                    self.send_response(206 if ranges else 200)
+                    if ranges:self.send_header('Content-Range',f'bytes {first}-{end-1}/{size}')
+                    self.send_header('Accept-Ranges','bytes')
+                    self.send_header('Content-Type','application/octet-stream')
+                    self.send_header('Content-Disposition',"attachment; filename*=UTF-8''"+quote(name,safe=''))
+                    self.send_header('Content-Length',str(end-first))
+                    self.send_header('ETag',etag)
+                    self.send_header('Cache-Control','private, no-store, no-transform')
+                    self.send_header('X-Content-Type-Options','nosniff')
+                    self.send_header('Content-Security-Policy',"default-src 'none'; sandbox")
+                    sent=True;self.end_headers()
+                    left=end-first
+                    while left:
+                        data=source.read(min(1<<20,left))
+                        need(data and stamp(os.fstat(source.fileno()))==before and alive())
+                        self.wfile.write(data);left-=len(data)
+                access.log(session[0],'vaultStream','ok')
+            except (OSError,ValueError,RuntimeError,sqlite3.Error):
+                access.log(session[0],'vaultStream','failed')
+                if not sent:self.reply(403)
+            finally:
+                with access.lock:access.inflight[session[3]]-=1
+
         def do_GET(self):
             if not self.host(): return self.reply(403)
             identity=self.identity()
@@ -673,6 +746,10 @@ def make_server(access, port):
             if self.path=='/' and not session:
                 return self.reply(200,LOGIN.encode(),'text/html; charset=utf-8')
             if not session: return self.reply(401)
+            content=re.fullmatch(r'/vault-content/([A-Za-z0-9_-]{1,80})/([0-9]{1,16})',self.path)
+            if content:
+                if self.headers.get('Sec-Fetch-Site') not in (None,'same-origin','none'):return self.reply(403)
+                return self.send_vault(session,identity,content)
             assets={'/':('studio.html','text/html'),'/studio.js':('studio.js','application/javascript'),
                     '/studio.css':('studio.css','text/css'),'/remote-vault':('remote_vault.html','text/html'),
                     '/remote-vault.js':('remote_vault.js','application/javascript'),
@@ -700,12 +777,18 @@ def make_server(access, port):
                     need(set(form)=={'name','password'} and all(len(v)==1 for v in form.values()))
                     token=access.login(form['name'][0],form['password'][0],identity)
                     return self.reply(303,headers=(('Location','/'),('Set-Cookie',f'{COOKIE}={token}; Secure; HttpOnly; SameSite=Strict; Path=/')))
-                if self.path!='/api':return self.reply(404)
+                chunk=re.fullmatch(r'/vault-chunk/([0-9a-f]{32})/([0-9]{1,12})',self.path)
+                if not chunk and self.path!='/api':return self.reply(404)
+                if chunk:
+                    from .remote_vault import CHUNK
+                    need(int(length)<=CHUNK)
                 token=self.token(); session=access.session(token,identity)
                 need(session and self.headers.get_all('X-Session',[])==[session[1]] and
-                     self.headers.get_all('Content-Type',[])==['application/json'])
+                     self.headers.get_all('Content-Type',[])==['application/octet-stream' if chunk else 'application/json'])
                 body=self.rfile.read(int(length)); need(len(body)==int(length))
-                req=json.loads(body); fields(req,('action','args')); action=req['action']
+                if chunk: action='vaultChunk'
+                else:
+                    req=json.loads(body); fields(req,('action','args')); action=req['action']
                 if action=='remoteLogout':
                     fields(req['args']); access.logout(token); return self.json(200,{'logged_out':True})
                 with access.lock:
@@ -713,7 +796,9 @@ def make_server(access, port):
                     access.inflight[session[3]]+=1
                 try:
                     try:
-                        result=access.dispatch(session[3],action,req['args'])
+                        if chunk:result=access.transfers.chunk(session[3],chunk[1],int(chunk[2]),body)
+                        else:result=access.dispatch(session[3],action,req['args'])
+                        if action.startswith('vault'):need(access.session(token,identity)==session)
                     except Exception:
                         access.log(session[0],action if isinstance(action,str) and re.fullmatch(r'[A-Za-z]{1,32}',action) else 'invalid','failed')
                         raise

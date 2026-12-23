@@ -7,7 +7,7 @@ migrates the live instance during staging and never executes unsigned code.
 """
 import argparse
 import base64
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import io
 import json
@@ -22,13 +22,14 @@ import sys
 import tempfile
 from threading import Event, Thread
 import time
-from zipfile import ZipFile
+from zipfile import ZipFile, BadZipFile
 from .private_state import state_database
 from .vault_candidate import plain, syncdir, hashfile
 
 REPOSITORY='chenzihuan67/cognitive-os'
 MAX_ARCHIVE=8<<20
 MAX_EXTRACTED=128<<20
+INVALID_SLOT=(OSError,ValueError,KeyError,TypeError,BadZipFile,RuntimeError,EOFError)
 SHA=re.compile(r'[a-f0-9]{40}\Z')
 
 
@@ -98,7 +99,18 @@ class ReleaseStore:
               CREATE TABLE IF NOT EXISTS selection(id INTEGER PRIMARY KEY CHECK(id=1), active TEXT, previous TEXT,
               automatic INTEGER NOT NULL DEFAULT 0); INSERT OR IGNORE INTO selection VALUES(1,NULL,NULL,0);
               CREATE TABLE IF NOT EXISTS runtime(id INTEGER PRIMARY KEY CHECK(id=1), commit_id TEXT, state TEXT NOT NULL);
-              INSERT OR IGNORE INTO runtime VALUES(1,NULL,'stopped');''')
+              INSERT OR IGNORE INTO runtime VALUES(1,NULL,'stopped');
+              CREATE TABLE IF NOT EXISTS release_intent(id INTEGER PRIMARY KEY CHECK(id=1),
+                pending TEXT,trial TEXT);
+              INSERT OR IGNORE INTO release_intent VALUES(1,NULL,NULL);''')
+            # Import only an unconsumed latest staged row from an old client.
+            # A historical qualification is never itself a request to deploy.
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('''UPDATE release_intent SET pending=(
+                SELECT commit_id FROM releases WHERE rowid=(SELECT max(rowid) FROM releases)
+                AND state IN ('staged','deferred') AND commit_id IS NOT (SELECT active FROM selection)
+                AND commit_id IS NOT (SELECT previous FROM selection))
+                WHERE pending IS NULL AND trial IS NULL''')
 
     def db(self):
         plain(self.root)
@@ -115,14 +127,19 @@ class ReleaseStore:
 
     def status(self):
         with closing(self.db()) as db:
+            db.execute('BEGIN')
+            pending,trial=db.execute('SELECT pending,trial FROM release_intent').fetchone()
             active,previous,automatic=db.execute('SELECT active,previous,automatic FROM selection').fetchone()
             rows=[dict(commit=c,tree=t,state=s) for c,t,s in db.execute('SELECT commit_id,tree,state FROM releases ORDER BY rowid DESC LIMIT 20')]
             live,phase=db.execute('SELECT commit_id,state FROM runtime').fetchone()
-        return dict(active=active,previous=previous,automatic=bool(automatic),trusted=self.key.is_file(),releases=rows,
+        return dict(active=active,previous=previous,pending=pending,trial=trial,automatic=bool(automatic),trusted=self.key.is_file(),releases=rows,
                     last_supervised_start=dict(commit=live,state=phase))
 
     def runtime(self,commit,state):
-        with closing(self.db()) as db,db:db.execute('UPDATE runtime SET commit_id=?,state=? WHERE id=1',(commit,state))
+        with closing(self.db()) as db,db:
+            db.execute('UPDATE runtime SET commit_id=?,state=? WHERE id=1',(commit,state))
+            if state=='ready':
+                db.execute('UPDATE release_intent SET trial=NULL WHERE trial=?',(commit,))
 
     def public_key(self):
         require(self.key.exists(),'Owner has not configured release trust')
@@ -151,6 +168,8 @@ class ReleaseStore:
                 self.extract(p)
                 # All signed material is staged together, not in the live app.
                 os.replace(p,slot);syncdir(self.root)
+            db.execute("UPDATE releases SET state='superseded' WHERE commit_id=(SELECT pending FROM release_intent)")
+            db.execute('UPDATE release_intent SET pending=?',(commit,))
             db.execute('INSERT INTO releases VALUES(?,?,?,\'staged\')',(commit,manifest['tree'],manifest['sha256']))
         return self.status()
 
@@ -195,41 +214,58 @@ class ReleaseStore:
             return p.returncode==0 and p.stdout.strip()==b'SHIP_HEALTH_OK'
 
     def activate(self,commit,automatic=False):
-        # The stable launcher may use this only when the live process is stopped.
+        # A manual activation also consumes one explicit pending intent.
         state=self.status()
         require(not automatic or state['automatic'],'Automatic deployment not approved locally')
-        require(any(r['commit']==commit and r['state'] in ('staged','qualified') for r in state['releases']),'Release not staged')
-        passed=self.qualify(commit)
-        with closing(self.db()) as db,db:
-            db.execute('BEGIN IMMEDIATE')
-            if passed:
-                require(db.execute('SELECT active FROM selection').fetchone()[0]==state['active'],'Active release changed')
-                db.execute('UPDATE selection SET previous=active,active=? WHERE id=1',(commit,))
-        require(passed,'Candidate startup probe failed; active release unchanged')
+        require(state['pending']==commit,'Release not pending')
+        require(self.qualify(commit),'Candidate startup probe failed or was superseded')
+        require(self.select_qualified(commit,state['active'],automatic=automatic),'Selection changed')
         return self.status()
 
     def qualify(self,commit):
+        if self.status()['pending']!=commit:return False
         try:passed=self.probe(commit)
-        except (OSError,ValueError,subprocess.TimeoutExpired):passed=False
+        except (*INVALID_SLOT,subprocess.TimeoutExpired):passed=False
         with closing(self.db()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT pending FROM release_intent').fetchone()!=(commit,):return False
             db.execute('UPDATE releases SET state=? WHERE commit_id=?',('qualified' if passed else 'rejected',commit))
+            if not passed:db.execute('UPDATE release_intent SET pending=NULL')
         return passed
 
-    def select_qualified(self,commit,expected):
-        self.validate(commit)
+    def select_qualified(self,commit,expected,*,automatic=True):
+        try:self.validate(commit)
+        except INVALID_SLOT:
+            with closing(self.db()) as db,db:
+                db.execute('BEGIN IMMEDIATE')
+                if db.execute('SELECT pending FROM release_intent').fetchone()==(commit,):
+                    db.execute("UPDATE releases SET state='rejected' WHERE commit_id=?",(commit,))
+                    db.execute('UPDATE release_intent SET pending=NULL')
+            return False
         with closing(self.db()) as db,db:
             db.execute('BEGIN IMMEDIATE')
             active,allowed=db.execute('SELECT active,automatic FROM selection').fetchone()
-            require(active==expected and allowed,'Release selection changed')
+            if active!=expected or (automatic and not allowed):return False
+            if db.execute('SELECT pending FROM release_intent').fetchone()!=(commit,):return False
             require(db.execute('SELECT state FROM releases WHERE commit_id=?',(commit,)).fetchone()==('qualified',))
             db.execute('UPDATE selection SET previous=active,active=? WHERE id=1',(commit,))
+            db.execute('UPDATE release_intent SET pending=NULL,trial=?',(commit,))
+        return True
 
-    def rollback(self):
+    def rollback(self,*,failed_trial=None):
         state=self.status()
         if state['previous']:self.validate(state['previous'])
         with closing(self.db()) as db,db:
             db.execute('BEGIN IMMEDIATE')
             require(db.execute('SELECT active,previous FROM selection').fetchone()==(state['active'],state['previous']))
+            if failed_trial is not None:
+                require(state['active']==failed_trial and
+                        db.execute('SELECT trial FROM release_intent').fetchone()==(failed_trial,),
+                        'Trial has changed')
+                db.execute('UPDATE release_intent SET trial=NULL')
+            else:
+                db.execute("UPDATE releases SET state='superseded' WHERE commit_id=(SELECT pending FROM release_intent)")
+                db.execute('UPDATE release_intent SET pending=NULL,trial=NULL')
             db.execute('UPDATE selection SET active=previous,previous=NULL WHERE id=1')
             if state['active']:db.execute("UPDATE releases SET state='rejected' WHERE commit_id=?",(state['active'],))
         return self.status()
@@ -246,24 +282,93 @@ def unresolved(instance):
     return False
 
 
-def managed_launch(store,directory,base,*,stop_event=None,no_browser=False):
+def remote_hold(instance):
+    """An unattended restart must not discard a non-restorable remote entry."""
+    path=state_database(instance,'remote-access.sqlite3')
+    if not path.exists():return None
+    with closing(sqlite3.connect(plain(path).as_uri()+'?mode=ro',uri=True)) as db:
+        expires,resume=db.execute('SELECT expires,resume FROM settings').fetchone()
+        if expires<=time.time():return None
+        if not resume:return 'origin_resume_disabled'
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vault_transfers'").fetchone():
+            if db.execute("SELECT 1 FROM vault_transfers WHERE state='verifying'").fetchone():
+                return 'vault_verifying'
+    folder=path.parent/'remote-tunnel'
+    config=folder/'connector.json'
+    if config.exists():
+        settings=json.loads(plain(config).read_bytes())
+        if settings.get('resume') is not True or not (folder/'token.dpapi').is_file():
+            return 'connector_resume_disabled'
+    return None
+
+
+def update_hold(instance):
+    try:
+        if unresolved(instance):return 'unresolved_tasks'
+        return remote_hold(instance)
+    except (OSError,ValueError,sqlite3.Error):
+        return 'state_unavailable'
+
+
+def launch_options(base,software_root=None,disks=(),remote_port=51191):
+    # Paths are supplied only by the stable local launcher. Never derive them
+    # from a signed slot's working directory or accept them in remote requests.
+    require(1<=remote_port<=65535,'Invalid remote port')
+    base=Path(base).resolve()
+    options=[] if remote_port==51191 else ['--remote-port',str(remote_port)]
+    if software_root is None and base.parent.name.casefold()=='projects':
+        software_root=base.parent.parent
+    if software_root is not None:
+        options.extend(['--software-root',str(Path(software_root).absolute())])
+    for disk in disks:options.extend(['--disk',str(Path(disk).absolute())])
+    return options
+
+
+@contextmanager
+def supervisor_lease(store):
+    """Serialize local control across trial, drain and child restart."""
+    lease=store.root/'supervisor.sqlite3'
+    if lease.exists() or lease.is_symlink():require(plain(lease).stat().st_nlink==1)
+    with closing(sqlite3.connect(lease,timeout=0)) as guard:
+        guard.execute('BEGIN IMMEDIATE')
+        studio=state_database(store.instance,'studio-session.sqlite3')
+        if studio.exists():
+            with closing(sqlite3.connect(plain(studio),timeout=0)) as session:
+                session.execute('BEGIN IMMEDIATE')
+        yield
+
+
+def managed_launch(store,directory,base,*,stop_event=None,no_browser=False,
+                   software_root=None,disks=(),remote_port=51191):
+    with supervisor_lease(store):
+        options=launch_options(base,software_root,disks,remote_port)
+        return _supervise(store,directory,base,options,software_root,stop_event,no_browser)
+
+
+def _supervise(store,directory,base,options,software_root,stop_event,no_browser):
     """Opt-in signed update stream, real boot probe, graceful drain and rollback.
 
     Selection is independent of the running process and can only be changed by
     this locally launched stable supervisor or a local owner command.
     """
-    initial=True;new_selection=False
+    initial=True
     while True:
         state=store.status()
-        if state['automatic'] and not unresolved(store.instance):
-            pending=next((r for r in state['releases'] if r['state'] in ('staged','qualified') and r['commit']!=state['active'] and r['commit']!=state['previous']),None)
-            # Handle a pending release after an earlier interrupted supervisor.
-            if pending and store.qualify(pending['commit']):
-                store.select_qualified(pending['commit'],state['active']);new_selection=True;state=store.status()
-        code=store.validate(state['active']) if state['active'] else base
+        pending=state['pending']
+        if pending and not state['trial'] and state['automatic'] and not update_hold(store.instance):
+            if store.qualify(pending) and not update_hold(store.instance):
+                store.select_qualified(pending,state['active'])
+            state=store.status()
+        new_selection=state['trial'] is not None and state['trial']==state['active']
+        try:code=store.validate(state['active']) if state['active'] else base
+        except INVALID_SLOT:
+            if not new_selection:raise
+            store.rollback(failed_trial=state['active'])
+            continue
         env=child_environment()
+        env['COGNITIVE_SHIP_IMAGE_ROOT']=str(Path(software_root).absolute() if software_root else Path(base).resolve().parent.parent)
         if state['active']:env['COGNITIVE_SHIP_RELEASE']=state['active']
-        argv=[sys.executable,'-m','cognitive_os.ship','--instance',str(directory.absolute()),'--managed-child']
+        argv=[sys.executable,'-m','cognitive_os.ship','--instance',str(directory.absolute()),'--managed-child',*options]
         if not initial or no_browser:argv.append('--no-browser')
         store.runtime(state['active'],'starting')
         child=subprocess.Popen(argv,cwd=code,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
@@ -283,13 +388,15 @@ def managed_launch(store,directory,base,*,stop_event=None,no_browser=False):
                     if stop_event is not None and stop_event.is_set():
                         child.stdin.write('STOP\n');child.stdin.flush();break
                     current=store.status()
-                    if current['automatic'] and not unresolved(store.instance):
-                        candidate=next((r for r in current['releases'] if r['state']=='staged' and
-                                        r['commit']!=current['active']),None)
-                        if candidate and store.qualify(candidate['commit']):
-                            child.stdin.write('UPDATE\n');child.stdin.flush()
-                            break
-                        candidate=None
+                    pending=current['pending']
+                    if pending and current['automatic'] and not update_hold(store.instance):
+                        if store.qualify(pending):
+                            now=store.status()
+                            if (now['pending']==pending and now['automatic'] and
+                                    now['active']==state['active'] and not update_hold(store.instance)):
+                                candidate=pending
+                                child.stdin.write('UPDATE\n');child.stdin.flush()
+                                break
                     time.sleep(1)
             code_status=child.wait()
             reader.join(timeout=5)
@@ -304,13 +411,11 @@ def managed_launch(store,directory,base,*,stop_event=None,no_browser=False):
             store.runtime(state['active'],'stopped')
         if candidate and code_status==75:
             # No activation after an unresolved effect or failed shutdown.
-            if unresolved(store.instance):
-                print('Update deferred: unresolved task/effect; restarting previous release.',flush=True)
-                with closing(store.db()) as db,db:db.execute("UPDATE releases SET state='deferred' WHERE commit_id=?",(candidate['commit'],))
-            else:store.select_qualified(candidate['commit'],state['active']);new_selection=True
+            if not update_hold(store.instance):
+                store.select_qualified(candidate,state['active'])
             continue
         if new_selection and not ready.is_set():
-            store.rollback();new_selection=False
+            store.rollback(failed_trial=state['active']);new_selection=False
             print('Candidate failed to start; restored previous code selection.',flush=True)
             continue
         return code_status
@@ -319,6 +424,10 @@ def managed_launch(store,directory,base,*,stop_event=None,no_browser=False):
 def main(argv=None):
     from .ship import default_instance,instance_config
     a=argparse.ArgumentParser(description=__doc__);a.add_argument('--instance',type=Path,default=default_instance())
+    a.add_argument('--software-root',type=Path)
+    a.add_argument('--disk',action='append',type=Path,default=[])
+    a.add_argument('--remote-port',type=int,default=51191)
+    a.add_argument('--no-browser',action='store_true')
     sub=a.add_subparsers(dest='command',required=True)
     trust=sub.add_parser('trust');trust.add_argument('public_key_hex');trust.add_argument('--automatic',action='store_true')
     sub.add_parser('status');sub.add_parser('rollback')
@@ -326,10 +435,14 @@ def main(argv=None):
     sub.add_parser('launch')
     args=a.parse_args(argv);config=instance_config(args.instance);store=ReleaseStore(config)
     if args.command=='trust':store.trust(bytes.fromhex(args.public_key_hex),args.automatic)
-    elif args.command=='activate':store.activate(args.commit)
-    elif args.command=='rollback':store.rollback()
+    elif args.command in ('activate','rollback'):
+        with supervisor_lease(store):
+            if args.command=='activate':store.activate(args.commit)
+            else:store.rollback()
     elif args.command=='launch':
-        return managed_launch(store,args.instance,Path(__file__).resolve().parents[1])
+        return managed_launch(store,args.instance,Path(__file__).resolve().parents[1],
+                              software_root=args.software_root,disks=args.disk,
+                              remote_port=args.remote_port,no_browser=args.no_browser)
     print(json.dumps(store.status(),ensure_ascii=False));return 0
 
 

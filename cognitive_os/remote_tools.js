@@ -13,6 +13,17 @@ async function api(action,args={}){
 }
 function bind(b,fn){b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){$("status").textContent=e.message}finally{b.disabled=false}}}
 let models=[],state;
+async function updateStatus(){
+  const s=await api("updateStatus");
+  const hold={origin_resume_disabled:"远程入口未启用重启恢复",connector_resume_disabled:"连接器无法自动恢复",
+    vault_verifying:"资料库仍在验收",unresolved_tasks:"仍有运行中或待核实的任务",state_unavailable:"状态暂不可读"};
+  const lines=["当前版本  "+(s.active||"本机基础版本"),"上个版本  "+(s.previous||"无"),
+    "待切换  "+(s.pending||"无"),"本机自动更新  "+(s.automatic?"已允许":"未允许"),
+    "受控启动器最近状态  "+s.last_supervised_start.state];
+  if(s.restart_hold)lines.push("自动重启暂缓 · "+(hold[s.restart_hold]||"请在本机核对"));
+  if(s.trial)lines.push("新版本正在等待启动确认");
+  $("releaseStatus").textContent=lines.join("\n");
+}
 async function refresh(){
   const diagnostics=await api("diagnostics");state=await api("snapshot");
   models=diagnostics.models||[];
@@ -20,7 +31,7 @@ async function refresh(){
     const old=$(id).value;$(id).replaceChildren(...rows.map(([v,n])=>new Option(n,v)));if(rows.some(r=>r[0]===old))$(id).value=old;
   }
   $("resources").textContent=JSON.stringify({build:state.build,gpu:diagnostics.gpu,loaded:diagnostics.loaded,models:models.map(m=>m.name)},null,2);
-  if(mode==="control")$("releaseStatus").textContent=JSON.stringify(await api("updateStatus"),null,2);
+  if(mode==="control")await updateStatus();
   const box=$("tasks");box.replaceChildren();
   for(const t of state.tasks.filter(t=>mode==="control"||["text","embedding"].includes(JSON.parse(t.spec).kind)).slice(0,50)){
     const spec=JSON.parse(t.spec),card=node("article","");
@@ -54,7 +65,59 @@ bind($("stage"),async()=>{
   const files=["manifest","signature","archive"].map(id=>$(id).files[0]);
   if(files.some(f=>!f)||files[0].size>16384||files[1].size!==64||files[2].size>8*1024*1024)throw Error("请选择完整的小型签名发布包");
   async function encoded(f){const raw=new Uint8Array(await f.arrayBuffer());let s="";for(let i=0;i<raw.length;i+=32768)s+=String.fromCharCode(...raw.subarray(i,i+32768));return btoa(s)}
-  const result=await api("updateStage",{manifest:JSON.parse(await files[0].text()),signature:await encoded(files[1]),archive:await encoded(files[2])});
-  $("releaseStatus").textContent=JSON.stringify(result,null,2);$("status").textContent="已验证并暂存；等待本机受控启动器";
+  await api("updateStage",{manifest:JSON.parse(await files[0].text()),signature:await encoded(files[1]),archive:await encoded(files[2])});
+  await updateStatus();$("status").textContent="已核对签名，请查看待切换版本及启动条件。";
+});
+const testAccount = document.querySelector('meta[name="remote-role"]').content === "test";
+$("acceptance").hidden = mode !== "control" || !testAccount;
+async function digest(raw) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
+  return Array.from(bytes, b=>b.toString(16).padStart(2,"0")).join("");
+}
+bind($("check"), async () => {
+  const receipt = $("checkResult");
+  receipt.textContent = "";
+  function check(condition, text) {
+    if (!condition) throw Error("未通过 · "+text);
+    receipt.textContent += "✓ "+text+"\n";
+  }
+  try {
+    check(testAccount && isSecureContext && location.protocol==="https:", "当前 HTTPS 测试会话");
+    const snap = await api("snapshot");
+    check(!("companion_port" in snap) && !("remote_configurable" in snap), "测试界面无本机管理入口");
+    const block = await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Session":key},
+      body:JSON.stringify({action:"remoteOwner",args:{operation:"status"}})});
+    check(block.status===403,"本机管理请求被拒绝");
+    const tag = crypto.randomUUID().replaceAll("-","");
+    const project = await api("project",{title:"自动验收 "+tag.slice(0,8)});
+    const ident = await api("submit",{project,request:tag,kind:"report",data:btoa("id,amount\na,9\na,\na,-2\n")});
+    await api("run",{ident});
+    const data = await api("result",{ident,preview:true});
+    const raw = Uint8Array.from(atob(data.data), c=>c.charCodeAt(0));
+    const result = JSON.parse(new TextDecoder().decode(raw));
+    const hash = await digest(raw);
+    const task = (await api("snapshot")).tasks.find(t=>t.id===ident);
+    check(result.a.known_sum===7 && result.a.missing===1 && result.a.rows===3 &&
+      task?.state==="review" && task.hash===hash, "CPU 报表计算与成果摘要");
+    await api("decide",{ident,action:"accept",note:hash});
+    await api("close",{project});
+    check((await api("result",{ident})).data===data.data, "结项后成果回读");
+    const name = "check-"+tag+".txt";
+    const text = "Cognitive OS test "+tag;
+    const file = await api("vaultUpload",{name,data:btoa(text)});
+    const rows = await api("vaultList",{query:name});
+    const item = rows.find(r=>r.batch===file.batch);
+    const search = await api("vaultSearchContent",{query:tag,selection:[[file.batch,item.occurrence]]});
+    check(search.hits[0]?.manifest_sha256===file.receipt && search.hits[0].source_sha256===file.sha &&
+      search.hits[0].location.line===1, "资料归档、来源及定位");
+    const response = await fetch("/vault-content/"+file.batch+"/"+item.occurrence.split(":")[1],
+      {headers:{Range:"bytes=0-"}});
+    check(response.status===206 && await digest(await response.arrayBuffer())===file.sha &&
+      file.sha===await digest(new TextEncoder().encode(text)), "分段下载及原始内容核对");
+    receipt.textContent += "应用验收通过 · "+new Date().toISOString()+"\n任务 "+ident+"\n归档 "+file.batch;
+    await refresh();
+  } catch (e) {
+    receipt.textContent += "未完成 · "+e.message+"\n已登记的测试记录可由本机统一清理。";
+  }
 });
 refresh().catch(e=>{$("status").textContent=e.message});

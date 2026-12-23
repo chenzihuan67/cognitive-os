@@ -12,3 +12,15 @@
 .remote-standalone input,.remote-standalone select,.remote-standalone textarea{max-width:100%;box-sizing:border-box}
 .remote-standalone pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
 .remote-standalone article{border-top:1px solid #d7e1db;padding:12px 0}
+.remote-standalone.vault{overflow:auto;height:auto;min-height:100vh}
+.vault main{grid-template-columns:minmax(0,1fr);max-width:860px}
+.vault header{background:var(--nav);color:white}
+.vault header a{color:white}
+.vault h2,.vault h3,.vault p{overflow-wrap:anywhere;margin-bottom:8px}
+.vault article .row{align-items:center}
+.vault article label{display:flex;align-items:center;flex:1;min-width:0;overflow-wrap:anywhere}
+.vault article small,.vault summary{display:block;color:var(--muted);overflow-wrap:anywhere}
+.vault progress{width:100%;accent-color:var(--accent);margin-top:10px}
+.vault .row input[type=search],.vault #contentQuery{flex:1;min-width:120px}
+.vault #status{margin-top:10px;color:var(--muted)}
+.vault mark{background:#ffedac;color:inherit}
