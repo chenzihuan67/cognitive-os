@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "admin-gateway-20261224-f478a1695c7308",
   "scope": "Optional rate-limited personal admin gateway credential; preserve original gateway identities and independent application login; no credentials in repository; personal Worker only.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "3236592133574868f346bb8ca12c21f90eee400e",
+  "candidateHead": "77ccccc8ab30a3cfc79cfcc1868f0626adb4eb7e",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Exact public tracking parameter canonicalized; 11/11 tests passed; active Worker 18cfd66b. Actual external tracked root link redirected and previous synthetic receipt/report visible. No private credentials recorded; no changes to main, original instance, or company resources. Existing remote test acceptance passed. Owner app role, restart persistence and signing trust not yet configured.",
+  "status": "Optional form-only admin gateway credential with mandatory rate limiter. 10/10 Node tests passed. Personal Worker ea5ecb98 Active, encrypted credential and 5/60s per-location limiter verified. Actual internet admin gateway login successfully reached independent app login; app account not yet authorized. Existing handoff gateway and app login reverified to remote-control after rollout. No credentials in repository, no company/main/original instance changes.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "One-time owner-only local setup for private app account, entry resume and release trust; retain signing key under owner control."
+  "next": "Local owner creates independent personal app account; configure bounded restart recovery and signing trust; do not bypass local-only owner session."
 }
