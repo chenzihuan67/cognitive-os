@@ -1,8 +1,8 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "autonomous-signed-releases-20261224-31e5e7c4f5706",
-  "scope": "Build isolated owner-authorized signed publication workflow and fixed public GitHub release polling in stable supervisor, no secret provision or live deployment without owner trust; no main/company changes.",
+  "state": "CLAIMED",
+  "claimId": "owner-bootstrap-20261224-b199f0d8c89568",
+  "scope": "One-time local owner bootstrap for existing Windows instance, signed release trust and existing dedicated connector recovery, no data deletion or auth expansion; no secret in repository.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "e4cb026961f27ca889e629740ad49370f60e50d6",
   "pr": 6,
