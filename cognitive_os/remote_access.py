@@ -28,7 +28,7 @@ from . import studio_tools, studio_server
 from .private_state import state_database
 from .vault_candidate import key, plain
 from .vault_cli import opened
-from .remote_identity import AccessVerifier, config as access_config, identity as access_identity, role_allowed, GATEWAY_TEAM
+from .remote_identity import AccessVerifier, GatewayAssertionRejected, config as access_config, identity as access_identity, role_allowed, GATEWAY_TEAM
 
 
 COOKIE = '__Host-CognitiveRemote'
@@ -44,6 +44,12 @@ HOST = re.compile(r'(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-
 
 class Denied(ValueError):
     pass
+
+
+class IdentityDenied(Denied):
+    def __init__(self, stage):
+        self.stage=stage
+        super().__init__('Access identity rejected')
 
 
 class LaneBusy(Denied):
@@ -456,6 +462,7 @@ class RemoteAccess:
             verifier=self.verifier
         need(verifier is not None)
         try:return verifier.verify(header)
+        except GatewayAssertionRejected as exc:raise IdentityDenied(exc.stage) from None
         except ValueError:raise Denied('Access identity rejected') from None
 
     def login(self, name, password, identity, *, test_only=False):
@@ -795,6 +802,7 @@ def make_server(access, port):
                 access.contact('missing')
                 return None
             try:return access.verified_identity(tokens[0])
+            except IdentityDenied as exc:access.contact(exc.stage)
             except Denied:access.contact('identity')
 
         def token(self):

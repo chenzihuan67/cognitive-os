@@ -139,6 +139,48 @@ class RemoteTests(unittest.TestCase):
             names={a['name'] for a in self.studio.remote_access.status()['accounts']}
             self.assertTrue({'company-test','private-owner','gateway-test','gateway-owner'}<=names)
 
+    def test_pinned_gateway_reboot_clock_and_local_failure_classification(self):
+        from cognitive_os.remote_identity import GATEWAY_TEAM,GATEWAY_ISSUER
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+        key=ec.generate_private_key(ec.SECP256R1())
+        pub=self.root/'gateway-reboot.pem'
+        pub.write_bytes(key.public_key().public_bytes(Encoding.PEM,PublicFormat.SubjectPublicKeyInfo))
+        with patch.dict('os.environ',{'COGNITIVE_GATEWAY_PUBLIC_KEY_FILE':str(pub)}):
+            self.owner('enable',host=HOST,hours=1,models={'test':{},'personal':{}},
+                       protected_transport=True,resume=True,team=GATEWAY_TEAM,audience=AUD)
+            self.owner('account',name='gateway-owner',password=PASSWORD,hours=1,
+                       role='personal',identity='service:domainless-owner')
+            now=int(time.time())
+            def token(signing=key,**changes):
+                return jwt.encode(dict(iss=GATEWAY_ISSUER,aud=AUD,sub='service:domainless-owner',
+                                       iat=now+2,exp=now+32)|changes,signing,algorithm='ES256')
+            self.tokens['gateway-owner']=token()
+            self.remote_port=self.owner('status')['port']
+            old=self.login('gateway-owner',PASSWORD)
+            self.close_ship();self.open_ship()
+            self.remote_port=self.owner('status')['port']
+            self.api(old,'snapshot',want=403)
+            now=int(time.time())
+            self.tokens['gateway-owner']=token()
+            session=self.login('gateway-owner',PASSWORD)
+            self.api(session,'snapshot')
+            for assertion,stage in (
+                (token(iat=now+15,exp=now+45),'identity-future'),
+                (token(iat=now-31,exp=now-1),'identity-expired'),
+                (token(aud='b'*64),'identity-audience'),
+                (token(iss='urn:invalid'),'identity-issuer'),
+                (token(ec.generate_private_key(ec.SECP256R1())),'identity-signature'),
+                (token(iat=now,exp=now+100),'identity-format')):
+                code,_,body=self.request(self.remote_port,'GET','/',headers=
+                    {'Host':HOST,'Cf-Access-Jwt-Assertion':assertion})
+                self.assertEqual((code,body),(403,b''))
+                contact=self.owner('status')['last_contact']
+                self.assertEqual(set(contact),{'stage','stamp'})
+                self.assertEqual(contact['stage'],stage)
+                self.assertNotIn(assertion,json.dumps(contact))
+            self.api(session,'snapshot')
+
     def test_first_handoff_is_atomic_local_only_and_never_replaces_roles(self):
         from cognitive_os.remote_access import Denied
         args=dict(host=HOST,team=TEAM,audience=AUD,hours=8,identity='email:operator@example.invalid',

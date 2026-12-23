@@ -716,6 +716,12 @@ function handoffPanel(status){
       host:"入口域名不符或已过期，核对隧道转发的 Host 和入口有效期。",
       missing:"未收到唯一的 Access 身份凭证，核对该域名和路径的 Access 保护。",
       identity:"Access 身份校验失败，核对团队域名、AUD、系统时间和公钥网络连接。",
+      "identity-signature":"网关签名与本机固定公钥不匹配；不要删除或自动替换公钥。",
+      "identity-audience":"网关签名的 AUD 与本机配置不匹配。",
+      "identity-issuer":"网关签名的签发方与本机配置不匹配。",
+      "identity-expired":"网关签名已过期；核对本机 UTC 时间和转发延迟。",
+      "identity-future":"网关签发时间比本机时间超前超过 5 秒；核对本机 UTC 时间。",
+      "identity-format":"网关身份凭证格式或有效期无效。",
       entry:"已通过 Access 到达接手页，等待测试登录或恢复会话。",
       account:"测试登录未通过，核对身份绑定、账号有效期和密码。多次失败请稍候。",
       login:"已通过测试登录，请以当前有效会话和回执为准。"

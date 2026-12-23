@@ -5,10 +5,22 @@ key/audience is trusted. Unverified user-supplied headers never establish an app
 """
 import re
 import os
+import time
 from pathlib import Path
 
 GATEWAY_TEAM = "cognitive-local-gateway"
 GATEWAY_ISSUER = "urn:cognitive-os:domainless-gateway:v1"
+# Allow a small difference between the edge and Windows clocks on issuance
+# only. Expiration, the exact audience, issuer and pinned signature remain strict.
+GATEWAY_FUTURE_IAT_SECONDS = 5
+
+
+class GatewayAssertionRejected(ValueError):
+    """Fixed owner-local diagnostic code; never include assertion contents."""
+
+    def __init__(self, stage):
+        self.stage = stage
+        super().__init__('Access token rejected')
 
 
 def config(team, audience):
@@ -61,13 +73,21 @@ class AccessVerifier:
             header=self.jwt.get_unverified_header(token)
             if self.gateway:
                 if header != {'alg':'ES256','typ':'JWT'}:
-                    raise ValueError('Invalid gateway assertion header')
+                    raise GatewayAssertionRejected('identity-format')
                 claims=self.jwt.decode(token,self.key,algorithms=['ES256'],audience=self.audience,
-                    issuer=self.issuer, options={'require':['exp','iat','iss','aud','sub'],'strict_aud':True})
+                    issuer=self.issuer, options={'require':['exp','iat','iss','aud','sub'],'strict_aud':True,
+                                                'verify_iat':False})
+                # PyJWT's global leeway would also extend expiry. Check only iat
+                # here, after signature and strict issuer/audience verification.
                 if type(claims['iat']) is not int or type(claims['exp']) is not int or not 0 < claims['exp']-claims['iat'] <= 60:
-                    raise ValueError('Invalid gateway assertion lifetime')
+                    raise GatewayAssertionRejected('identity-format')
+                now=time.time()
+                if claims['iat'] > now + GATEWAY_FUTURE_IAT_SECONDS:
+                    raise GatewayAssertionRejected('identity-future')
+                if claims['exp'] <= now:
+                    raise GatewayAssertionRejected('identity-expired')
                 if not claims['sub'].startswith('service:'):
-                    raise ValueError('Gateway service identity required')
+                    raise GatewayAssertionRejected('identity-format')
                 return identity(claims['sub'])
             if header.get('alg')!='RS256' or not re.fullmatch(r'[a-fA-F0-9]{64}',header.get('kid','')):
                 raise ValueError('Invalid signing key')
@@ -79,6 +99,17 @@ class AccessVerifier:
                 return identity('email:'+claims['email'])
             if claims['sub']=='' and claims.get('common_name'):
                 return identity('service:'+claims['common_name'])
+        except GatewayAssertionRejected:
+            raise
         except Exception as exc:
+            if self.gateway:
+                errors=self.jwt.exceptions
+                stage = ('identity-signature' if isinstance(exc,errors.InvalidSignatureError) else
+                         'identity-audience' if isinstance(exc,errors.InvalidAudienceError) else
+                         'identity-issuer' if isinstance(exc,errors.InvalidIssuerError) else
+                         'identity-expired' if isinstance(exc,errors.ExpiredSignatureError) else
+                         'identity-future' if isinstance(exc,errors.ImmatureSignatureError) else
+                         'identity-format')
+                raise GatewayAssertionRejected(stage) from None
             raise ValueError('Access token rejected') from exc
         raise ValueError('Access identity unavailable')
