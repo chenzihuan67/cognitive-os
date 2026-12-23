@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "remote-test-dev-20261223-0517-b299244b",
-  "scope": "Public development of opt-in authenticated remote application testing and restricted update handoff; no actual private host, credentials, external deployment, arbitrary host command or filesystem access; preserve the Ship candidate",
+  "state": "CLAIMED",
+  "claimId": "ship-continuation-20261223-1554-41e486badb",
+  "scope": "Continue PR #6 on the existing Ship candidate. Authenticated Vault streaming, remote workbench, isolated processing, owner-controlled deployment and acceptance on synthetic fixtures only. No main, private instance access, live deployment or credentials.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "f71f2ea83740a1438cd767c779b0c37627e069c7",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Public remote Ship candidate and real Windows/Linux Ship CI accepted; 8/9 workflows, 21/22 jobs success, 1 existing public CPU semantic Windows job in progress, 0 failures at last check. Execution environment offline, stopped writing.",
+  "status": "Single writer active. Prior head 9/9 Actions successful, executor checked out exact tree; both Ship launcher tests passed.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7968106053",
-  "next": "Read final acceptance and docs/REMOTE-SHIP.zh-CN.md; check last run 51170275568. Resume only with actual executor, explicit current user authorization, RELEASED plus matching HEAD and conditional exclusive CAS. No private environment, no main, no deployment."
+  "next": "No concurrent writers. Wait for explicit RELEASED state and matching candidateHead."
 }
