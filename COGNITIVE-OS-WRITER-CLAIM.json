@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "reboot-auth-20261224",
   "scope": "Reboot authentication failure: narrowly bounded signed gateway clock drift and safe local reject classifications; tests only, no permission changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "d02605b745352a5027d5de4b96ad350e086adf90",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "21 local RemoteTests passed, pinned verifier fixture passed and JS syntax valid; real 403 independently reproduced, exact cause not yet verified. Windows/Linux CI running.",
-  "acceptance": "",
-  "next": "Await CI before signing through existing signer. No manual configuration or credential rotation."
+  "status": "Windows/Linux Practical Ship acceptance passed; local 21 remote access and 8 update tests passed. Exact real-world authentication root cause and deployment remain unconfirmed. Sign request already points to candidate; initial signer correctly refused unreleased claim.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51436364308",
+  "next": "Retry isolated signer after release; do not modify main or original instance."
 }
