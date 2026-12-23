@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "canonical-entrance-20261224-31889b00ec7dd",
   "scope": "Canonicalize only ChatGPT-added utm_source parameter on exact root/handoff GET public entry; preserve all other validation, auth and local data. Personal Worker only; inspect unattended owner setup.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "887d496fa03b88c2626b095bcf90b048dc091226",
+  "candidateHead": "3236592133574868f346bb8ca12c21f90eee400e",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "User screenshot confirms chat link appends utm_source=chatgpt.com and Worker rejects.",
+  "status": "Exact public tracking parameter canonicalized; 11/11 tests passed; active Worker 18cfd66b. Actual external tracked root link redirected and previous synthetic receipt/report visible. No private credentials recorded; no changes to main, original instance, or company resources. Existing remote test acceptance passed. Owner app role, restart persistence and signing trust not yet configured.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Freeze current candidate, no unrelated iteration. Owner may independently compare current short receipt in local Remote Access Settings. Test credentials should be rotated after acceptance; preserve origin keys/AUD and remote connector. Future code work requires fresh claim CAS."
+  "next": "One-time owner-only local setup for private app account, entry resume and release trust; retain signing key under owner control."
 }
