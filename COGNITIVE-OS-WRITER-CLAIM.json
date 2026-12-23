@@ -2,12 +2,12 @@
   "schema": "cognitive-os-single-writer:1",
   "state": "CLAIMED",
   "claimId": "ship-improve-20261223-f374ece3765d",
-  "scope": "Improve existing Ship candidate model decisions, task recovery and model import. Public code and synthetic validation only. No private instance, deployment, credentials or main.",
+  "scope": "Existing Ship PR 6. Prioritize authenticated application handoff, session revocation, deployment readiness, task recovery, model selection and import. No main, live deployment, credentials or private access.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5b0dc1f6bb20277a236a1aa220de19fd2468a3bf",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Single writer active. Local checkout and PR head verified. Ship smoke passed.",
+  "status": "Single writer active. Implementing browser handoff with existing account and role checks. Public code and synthetic tests only.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7983917224",
   "next": "Wait for explicit RELEASED. No concurrent writes."
 }
