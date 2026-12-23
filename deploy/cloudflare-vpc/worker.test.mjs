@@ -91,11 +91,13 @@ test('HTTPS form issues only a short lived authenticated gateway cookie, preserv
   GATEWAY_SIGNING_KEY:keys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')});
  const initial=await f.call('/handoff',{},{}); assert.equal(initial.status,401);
  assert.equal(initial.headers.has('www-authenticate'),false);
+ assert.equal(initial.headers.get('referrer-policy'),'same-origin');
  assert.match(await initial.text(),/action="\/_gateway\/login"/);
  assert.match(initial.headers.get('content-security-policy'),/frame-ancestors 'none'/);
  const login=(body,origin=base,headers={})=>f.call('/_gateway/login',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded',...headers},body},{});
  assert.equal((await login('username=handoff&password='+'Y'.repeat(43))).status,401);
  assert.equal((await login('username=handoff&password='+secret,'https://evil.invalid')).status,403);
+ assert.equal((await login('username=handoff&password='+secret,'null')).status,403);
  assert.equal((await login('username=handoff&password='+secret,base,{'sec-fetch-site':'cross-site'})).status,403);
  assert.equal((await login('username=handoff&username=owner&password='+secret)).status,401);
  assert.equal(f.seen.length,0);
