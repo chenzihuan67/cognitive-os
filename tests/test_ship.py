@@ -31,6 +31,8 @@ class ShipTests(unittest.TestCase):
             return subprocess.run(["cmd.exe","/d","/c",script,option],cwd=root,env=env,
                                   capture_output=True,timeout=30).returncode
         self.assertEqual(run("start-remote-prerequisites.cmd","--check"),1)
+        self.assertEqual(run("start-existing-ship.cmd","--check"),1)
+        self.assertEqual(run("start-existing-ship.cmd","--help"),0)
         self.assertEqual(run("start-managed-ship.cmd","--help"),0)
         self.assertNotEqual(run("start-managed-ship.cmd","--invalid-option"),0)
         runtime=local/"CognitiveOS-Runtime"/"remote-v1"
@@ -38,6 +40,67 @@ class ShipTests(unittest.TestCase):
         runtime.mkdir(parents=True)
         self.assertEqual(run("start-managed-ship.cmd","--help"),1)
         self.assertFalse((local/"CognitiveOS-Ship-v1").exists())
+        directory=local/"CognitiveOS-Ship-v1"
+        directory.mkdir()
+        cfg=directory/"instance.toml"
+        cfg.write_text('schema_version=1')
+        self.assertEqual(run("start-existing-ship.cmd","--check"),1)
+        self.assertEqual(list(directory.iterdir()),[cfg])
+
+    def test_existing_entry_does_not_initialize_or_install_during_inspection(self):
+        from cognitive_os import existing_ship as entry
+        with patch.object(entry,'prerequisites',return_value=2) as prep:
+            args=['--instance',str(self.instance),'--check']
+            self.assertEqual(entry.main(args),1)
+            self.assertFalse(self.instance.exists())
+            prep.assert_not_called()
+            self.instance.mkdir()
+            cfg=self.instance/'instance.toml'
+            cfg.write_text('schema_version = 2')
+            self.assertEqual(entry.main(args),1)
+            prep.assert_not_called()
+            cfg.write_text('schema_version = 1')
+            self.assertEqual(entry.main(args),2)
+            prep.assert_called_once_with('--check')
+            self.assertEqual(list(self.instance.iterdir()),[cfg])
+            self.assertFalse((self.base/'Ship.ship-versions').exists())
+
+    def test_existing_entry_detects_selected_release_and_stops_on_change(self):
+        from cognitive_os import existing_ship as entry
+        from cognitive_os.ship_update import ReleaseStore
+        from contextlib import closing
+        store=ReleaseStore(ship.instance_config(self.instance))
+        def select(value):
+            with closing(store.db()) as db, db:
+                db.execute("UPDATE selection SET active=?", (value,))
+            return True
+        select('a'*40)
+        self.assertEqual(entry.inspect_instance(self.instance),'a'*40)
+        with patch.object(entry,'confirm',side_effect=lambda *a:select('b'*40)), \
+             patch.object(entry,'prerequisites',return_value=0), patch.object(entry.subprocess,'run') as run:
+            self.assertEqual(entry.main(['--instance',str(self.instance)]),1)
+            run.assert_not_called()
+
+    def test_existing_entry_rechecks_dependencies_and_preserves_paths(self):
+        from cognitive_os import existing_ship as entry
+        directory=self.base/'旧版 & Space'
+        ship.instance_config(directory)
+        args=['--instance',str(directory),'--remote-port','51432','--software-root',str(self.base),
+              '--disk',str(self.base)]
+        with patch.dict(os.environ,LOCALAPPDATA=str(self.base)), patch.object(entry,'confirm',return_value=True), \
+             patch.object(entry,'prerequisites',side_effect=[1,0,2,1,0,0]) as prep, \
+             patch.object(entry.subprocess,'run') as run:
+            self.assertEqual(entry.main(args),1)
+            run.assert_not_called()
+            run.return_value.returncode=27
+            self.assertEqual(entry.main(args),27)
+            self.assertEqual([a.args[0] for a in prep.call_args_list],['--check','--prepare','--check']*2)
+            self.assertEqual(run.call_args.args[0][1:],['-m','cognitive_os.ship_update',*args,'launch'])
+            self.assertNotIn('shell',run.call_args.kwargs)
+        with patch.object(entry,'confirm',return_value=False),patch.object(entry,'prerequisites',return_value=0), \
+             patch.object(entry.subprocess,'run') as run:
+            self.assertEqual(entry.main(args),0)
+            run.assert_not_called()
 
     def test_clean_instance_preserves_old_and_reopens(self):
         previous=self.base/"old"

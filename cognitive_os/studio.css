@@ -157,6 +157,10 @@ th{background:var(--paper)}
 .handoffPanel .ok{color:var(--good)}
 .handoffPanel input[readonly]{flex:1;min-width:min(210px,100%);width:100%}
 .handoffPanel small{display:block;color:var(--muted)}
+#firstHandoff{background:white;margin-top:14px}
+#firstHandoff label{display:block;margin:10px 0}
+#firstHandoff input:not([type=checkbox]){display:block;width:100%;margin-top:4px}
+#firstHandoff button{white-space:normal}
 @media(min-width:1550px){:root{--side:275px}main{padding-top:45px}}
 @media(max-width:1030px){:root{--side:210px}aside{padding:18px 10px}.brand{font-size:17px}.brand svg{width:29px}.fields{grid-template-columns:1fr 1fr}main{padding:22px}.buttons{gap:3px}.machine>.row{gap:2px}.machine small{font-size:11px}#system{padding:10px}}
 @media(max-width:850px){

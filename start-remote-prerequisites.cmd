@@ -21,10 +21,12 @@ if errorlevel 1 goto failed
 :install
 "%VENV_PY%" -I -c "import sys; sys.exit(0 if sys.prefix != sys.base_prefix and sys.version_info >= (3,11) else 1)"
 if errorlevel 1 goto failed
+echo Checking and installing authentication packages in the dedicated environment...
 "%VENV_PY%" -I -m pip --require-virtualenv install -r requirements-remote.txt
 if errorlevel 1 goto failed
 :check
 if not exist "%VENV_PY%" goto failed
+echo Checking dependencies, Tk, JWT, signature support and the Ship entry...
 "%VENV_PY%" -I -m pip check
 if errorlevel 1 goto failed
 "%VENV_PY%" -I -c "from jwt import PyJWKClient; from jwt.algorithms import RSAAlgorithm; from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey; import tkinter"
@@ -41,24 +43,25 @@ if errorlevel 1 goto manual
 echo Installing official Cloudflare connector through Windows Package Manager...
 winget install --id Cloudflare.cloudflared --exact --source winget --accept-source-agreements --accept-package-agreements
 if errorlevel 1 goto manual
-echo Installation reported success. Reopen this window and run with --check to verify PATH.
-goto finish
+echo Rechecking installed connector...
+call "%~f0" --check
+exit /b %ERRORLEVEL%
 :manual
 echo The Cloudflare connector was not verified. Install it and check PATH.
 echo https://developers.cloudflare.com/tunnel/downloads/
 if /i "%~1"=="--check" exit /b 2
-if not defined GITHUB_ACTIONS pause
+if /i not "%~1"=="--prepare" if not defined GITHUB_ACTIONS pause
 exit /b 2
 :ready
 echo Authentication dependencies and connector executable found. Public access is not verified.
 :finish
 echo Use start-managed-ship.cmd with the existing instance. No remote listener was enabled.
 if /i "%~1"=="--check" exit /b 0
-if not defined GITHUB_ACTIONS pause
+if /i not "%~1"=="--prepare" if not defined GITHUB_ACTIONS pause
 exit /b 0
 :failed
 echo Remote runtime unavailable. Check Python 3.11+, Tk and dependency installation.
 echo No remote listener was enabled.
 if /i "%~1"=="--check" exit /b 1
-if not defined GITHUB_ACTIONS pause
+if /i not "%~1"=="--prepare" if not defined GITHUB_ACTIONS pause
 exit /b 1

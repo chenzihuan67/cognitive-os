@@ -50,6 +50,8 @@ def dispatch(app, action, args):
         except Denied as exc:
             # Only the local owner can see setup guidance. Never echo supplied values.
             hints = {
+                "Already configured": "已有远程配置，请刷新后使用账号和入口管理，原设置未覆盖。",
+                "Listener unavailable": "本机监听端口不可用。请检查是否已有工作台占用，或核对远程端口设置。",
                 "Install requirements-remote.txt before enabling": "请先运行 start-remote-prerequisites.cmd，再重新启动工作台。",
                 "Password must contain 16–256 characters": "密码长度需在 16 到 256 个字符之间。",
                 "One application account per Access identity": "该 Access 身份已绑定其他账号，请为测试使用独立身份。",

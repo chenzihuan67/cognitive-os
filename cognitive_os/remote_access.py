@@ -316,7 +316,17 @@ class RemoteAccess:
                     self.register('admitted-asset',ident)
                 else:
                     with self.db() as db:db.execute("DELETE FROM scope WHERE kind='admitted-asset' AND id=?",(ident,))
-            elif operation == 'enable':
+            elif operation in ('enable','firstTest'):
+                # Only an unconfigured local instance is eligible. No replacement
+                # of existing accounts, test data, model pins or restart settings.
+                first = operation == 'firstTest'
+                if first:
+                    fields(args, ('host','team','audience','hours','protected_transport','identity','password'))
+                    identity = access_identity(args.pop('identity'))
+                    need(identity.startswith('email:') and type(args['hours']) is int and 1 <= args['hours'] <= 168)
+                    salt = secrets.token_bytes(32)
+                    proof = password_hash(args.pop('password'), salt)
+                    args.update(models={'test':{},'personal':{}}, resume=False)
                 fields(args, ('host','hours','models','protected_transport','resume','team','audience'),('self_models','shared_release'))
                 host, hours, pins = args['host'], args['hours'], args['models']
                 fields(pins,('test','personal')); pins={k:model_pins(v) for k,v in pins.items()}
@@ -328,10 +338,19 @@ class RemoteAccess:
                 try: verifier=AccessVerifier(args['team'],args['audience'])
                 except ImportError: raise Denied('Install requirements-remote.txt before enabling') from None
                 with self.db() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    if first:
+                        need(self.http is None and not db.execute('SELECT 1 FROM accounts').fetchone()
+                             and not db.execute('SELECT 1 FROM scope').fetchone()
+                             and db.execute("SELECT 1 FROM settings WHERE host='' AND expires=0").fetchone(),
+                             'Already configured')
+                        db.execute("INSERT INTO accounts VALUES('handoff',?,?,?,1,'test',?)",
+                                   (salt,proof,int(time.time())+hours*3600,identity))
                     need(db.execute('SELECT 1 FROM accounts WHERE enabled=1 AND expires>?',
                                     (int(time.time()),)).fetchone(), 'Create an active test account first')
-                if self.http is None: self.start_listener()
-                with self.db() as db:
+                    if self.http is None:
+                        try:self.start_listener()
+                        except OSError:raise Denied('Listener unavailable') from None
                     db.execute('UPDATE settings SET host=?,expires=?,models=?,resume=?,team=?,audience=?,self_models=?,shared_release=? WHERE id=1',
                                (host,int(time.time())+hours*3600,json.dumps(pins),int(args['resume']),args['team'],args['audience'],int(args.get('self_models',False)),int(args.get('shared_release',False))))
                 self.verifier=verifier
@@ -511,10 +530,17 @@ class RemoteAccess:
     def gpu_guard(self):
         # Same instance as the existing local dashboard. Remote GPU work may
         # not start another model process while that worker is active.
-        with self.control.action_lock if self.control else nullcontext():
+        # A queued HTTP request can outlive its browser session or model grant.
+        # Reject contention instead of running it after a long GPU call returns.
+        lock = self.control.action_lock if self.control else None
+        if lock is not None:
+            need(lock.acquire(blocking=False), 'Local job lane busy')
+        try:
             if self.control:
                 need(self.control.worker.thread is None and not self.control.worker.closing,'Local job lane busy')
             yield
+        finally:
+            if lock is not None:lock.release()
 
     def model_info(self, role, kind, name, lora=''):
         pins = self.pins(role)

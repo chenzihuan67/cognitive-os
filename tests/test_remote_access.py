@@ -111,6 +111,49 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(self.api(session,'result',{'ident':task})['data'],data['data'])
         return task
 
+    def test_first_handoff_is_atomic_local_only_and_never_replaces_roles(self):
+        from cognitive_os.remote_access import Denied
+        args=dict(host=HOST,team=TEAM,audience=AUD,hours=8,identity='email:operator@example.invalid',
+                  password=PASSWORD,protected_transport=True)
+        self.api(self.test,'remoteOwner',dict(operation='firstTest',**args),want=403)
+        with self.assertRaises(Denied):
+            self.studio.remote_access.owner('firstTest',**args)
+        self.api(self.personal,'snapshot')
+        with ship.workspaces(self.root/'new',remote_port=0) as (studio,*_):
+            access=studio.remote_access
+            for invalid in (dict(protected_transport=False),dict(identity='service:abc'),dict(hours=169),
+                            dict(password='short'),dict(models={'personal':{},'test':{}}),dict(resume=True)):
+                with self.assertRaises(ValueError):
+                    access.owner('firstTest',**(args|invalid))
+            with patch.object(access,'start_listener',side_effect=OSError('port in use')):
+                with self.assertRaises(Denied):
+                    access.owner('firstTest',**args)
+            self.assertFalse(access.status()['listening'])
+            self.assertEqual(access.status()['accounts'],[])
+            state=access.owner('firstTest',**args)
+            self.assertNotIn(PASSWORD,json.dumps(state))
+            self.assertEqual(state['models'],{'personal':{},'test':{}})
+            self.assertFalse(state['self_models'] or state['shared_release'] or state['resume'])
+            self.assertEqual([(a['name'],a['role']) for a in state['accounts']],[('handoff','test')])
+            with self.assertRaises(Denied):
+                access.owner('firstTest',**dict(args,password=PASSWORD+'2'))
+            self.assertTrue(access.login('handoff',PASSWORD,args['identity'],test_only=True))
+
+    def test_busy_gpu_refuses_request_without_queueing_for_later(self):
+        from cognitive_os.remote_access import Denied
+        from concurrent.futures import ThreadPoolExecutor
+        access=self.studio.remote_access
+        def attempt():
+            with access.gpu_guard():
+                return True
+        with ThreadPoolExecutor(1) as pool:
+            with self.control.action_lock:
+                with self.assertRaises(Denied):
+                    pool.submit(attempt).result(timeout=2)
+            with patch.object(self.control.worker,'closing',True):
+                with self.assertRaises(Denied):attempt()
+            self.assertTrue(attempt())
+
     def test_handoff_is_test_only_and_stops_without_retiring_data(self):
         headers={'Host':HOST,'Origin':'https://'+HOST,'Content-Type':'application/x-www-form-urlencoded',
                  'Cf-Access-Jwt-Assertion':self.personal[2]}

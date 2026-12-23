@@ -10,6 +10,7 @@ import re
 import shutil
 import struct
 import subprocess
+from time import sleep
 import zlib
 
 from . import inventory, ollama_adapter, sd_adapter, studio_comfy as comfy
@@ -84,8 +85,12 @@ def describe(kind, name):
     model = matches[0]
     if kind != "image":
         meta = api("/api/show", {"model": name})
-        require(isinstance(meta.get("capabilities"),list) and not meta.get("remote_host") and not meta.get("remote_model") and
-                ("embedding" if kind=="embedding" else "completion") in meta.get("capabilities", []), "不支持远程模型或能力未知")
+        capabilities = meta.get("capabilities")
+        required = ("embedding",) if kind=="embedding" else ("completion",)
+        if kind=="unload":
+            required = ("completion","embedding")
+        require(isinstance(capabilities,list) and not meta.get("remote_host") and not meta.get("remote_model") and
+                any(c in capabilities for c in required), "不支持远程模型或能力未知")
         model = dict(model, license=meta.get("license"), version=api("/api/version")["version"])
     return model
 
@@ -247,6 +252,14 @@ def execute(spec, raw):
             output = text_result(result)
         else:
             live = resident()
+            # The engine can acknowledge unload before /api/ps changes.
+            # Poll only the read endpoint, never replay the model operation.
+            if kind=="unload":
+                for delay in (0.1,0.2,0.4,0.8,1.5):
+                    if name not in live or live[name].get("digest") != spec["model"]["digest"]:
+                        break
+                    sleep(delay)
+                    live = resident()
             require((name not in live) if kind == "unload" else
                     live.get(name,{}).get("digest") == spec["model"]["digest"], "驻留变化尚未确认")
             output = json.dumps({"action":kind,"model":name,"resident":live}).encode()

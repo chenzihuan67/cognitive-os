@@ -21,7 +21,7 @@ from cryptography.x509.oid import NameOID
 from playwright.sync_api import sync_playwright,expect
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tests'))
-from test_remote_access import RemoteTests,HOST,PASSWORD
+from test_remote_access import RemoteTests,HOST,PASSWORD,TEAM,AUD
 
 
 def edge(test,root):
@@ -147,6 +147,37 @@ def main():
                     expect(page.locator('#checkResult')).to_contain_text('应用验收通过',timeout=20000)
                     test.owner('disable-account',name='company-test')
                     assert page.reload().status==401
+                    # Exercise the real first-run owner form and browser login with
+                    # a synthetic email identity in a separate blank instance.
+                    test.close_ship()
+                    test.instance=test.root/'new setup'
+                    test.open_ship()
+                    admin=browser.new_page(viewport={'width':1280,'height':840})
+                    admin.goto(test.addr.geturl())
+                    admin.locator('#remoteSettings').click()
+                    form=admin.locator('#firstHandoff')
+                    form.get_by_label('受保护的 HTTPS 地址').fill('https://'+HOST+'/')
+                    form.get_by_label('Access 团队名').fill('https://'+TEAM+'.cloudflareaccess.com/')
+                    form.get_by_label('Access 应用 AUD').fill(AUD)
+                    form.get_by_label('测试身份邮箱').fill('operator@example.invalid')
+                    form.get_by_label('独立测试密码').fill(PASSWORD)
+                    form.get_by_role('button').click()
+                    expect(admin.locator('#preview .error')).to_contain_text('请先核对')
+                    assert not test.owner('status')['accounts']
+                    form.get_by_role('checkbox').check()
+                    form.get_by_role('button').click()
+                    expect(admin.get_by_label('测试接手地址')).to_have_value('https://'+HOST+'/handoff')
+                    test.remote_port=test.owner('status')['port']
+                    test.tokens['company-test']=test.token('personal',sub='test-email',email='operator@example.invalid')
+                    handoff.goto(f'https://127.0.0.1:{http.server_port}/handoff')
+                    handoff.locator('input[name=name]').fill('handoff')
+                    handoff.locator('input[name=password]').fill(PASSWORD)
+                    handoff.get_by_role('button',name='登录').click()
+                    expect(handoff.locator('#handoffState')).to_contain_text('尚未验收')
+                    handoff.locator('#check').click()
+                    expect(handoff.locator('#checkResult')).to_contain_text('应用验收通过',timeout=20000)
+                    admin.get_by_role('button',name='刷新接手状态').click()
+                    expect(admin.locator('#handoff')).to_contain_text('1 / 1')
                     browser.close()
             finally:http.shutdown();t.join();http.server_close()
     finally:test.doCleanups()

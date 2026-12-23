@@ -649,6 +649,43 @@ if(remote){
   bind($("remoteLogout"),async()=>{await api("remoteLogout");location.assign("/")});
 }
 
+function firstHandoff(status){
+  const form=el("section","","handoffPanel");
+  form.id="firstHandoff";
+  const [hostRow,host]=remoteInput("受保护的 HTTPS 地址");
+  const [teamRow,team]=remoteInput("Access 团队名或团队网址");
+  const [audRow,aud]=remoteInput("Access 应用 AUD（64 位）");
+  const [emailRow,email]=remoteInput("测试身份邮箱","","email");
+  const [passRow,pass]=remoteInput("独立测试密码（16 至 256 字符）","","password");
+  const [hoursRow,hours]=remoteInput("有效小时数（最多 168）","8","number");
+  pass.autocomplete="new-password";
+  hours.min=1;hours.max=168;
+  const consent=el("input");consent.type="checkbox";
+  const consentRow=el("label","我已配置专用 HTTPS、Access 默认拒绝策略和指定测试身份，并核对了源站。");
+  consentRow.prepend(consent);
+  function domain(raw){
+    const m=/^(?:https:\/\/)?([a-z0-9.-]+)\/?$/i.exec(raw.trim());
+    if(!m)throw Error("请输入域名或 HTTPS 根地址，不要包含账号、端口、参数或路径。");
+    return m[1].toLowerCase();
+  }
+  const start=button("创建测试账号并启用入口",async()=>{
+    const hostname=domain(host.value),slug=domain(team.value).replace(/\.cloudflareaccess\.com$/,"");
+    if(!hostname.includes(".")||!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug))throw Error("请核对域名和团队名。");
+    if(!/^[a-f0-9]{64}$/i.test(aud.value.trim()))throw Error("请核对 Access 应用 AUD。");
+    if(!email.value.trim()||!email.validity.valid)throw Error("请输入有效的独立测试邮箱。");
+    if(!hours.value||!hours.validity.valid)throw Error("有效时间为 1 至 168 个整小时。");
+    if(!consent.checked)throw Error("请先核对 HTTPS 和 Access 配置。");
+    await api("remoteOwner",{operation:"firstTest",host:hostname,team:slug,audience:aud.value.trim().toLowerCase(),
+      identity:"email:"+email.value.trim(),hours:Number(hours.value),password:pass.value,protected_transport:true});
+    pass.value="";
+    await remoteSettings();
+  },"primary");
+  start.disabled=!status.auth_ready;
+  form.append(el("h2","首次接手设置"),el("p","创建限时测试账号 handoff。默认不授权模型、自动恢复或共享引擎释放。已有配置请使用下方管理项。"),
+    el("p","Tunnel 目标 http://127.0.0.1:"+status.port+"。请先配置外部身份策略，启用后在下方连接专用 Tunnel。"),
+    hostRow,teamRow,audRow,emailRow,passRow,hoursRow,consentRow,start);
+  return form;
+}
 function handoffPanel(status){
   const box=el("section","","handoffPanel"), now=Date.now()/1000;
   box.id="handoff";
@@ -756,11 +793,15 @@ async function remoteSettings(){
     const r=await api("remoteOwner",{operation:"releaseTrust",public_key:publicKey.value,automatic:autoUpdate.checked});
     modal("已设置发布信任",details("版本状态",r));
   });
-  modal("远程访问设置",handoffPanel(status),el("p",status.listening?`本机认证入口已启用 · Tunnel 目标 127.0.0.1:${status.port} · https://${status.host}`:`远程入口关闭 · Tunnel 目标 127.0.0.1:${status.port}`),
+  const first=!status.host&&!status.accounts.length;
+  const connector=[el("h3","公网连接器"),el("p",status.tunnel.edge_connected?"连接器已连接边缘；仍需从外网实际登录验证":status.tunnel.process_running?"连接器启动中":"连接器未运行"),tokenRow,shaRow,saveRow,tunnelControls];
+  modal("远程访问设置",handoffPanel(status),...(first?[firstHandoff(status)]:[]),
+    el("p",status.listening?`本机认证入口已启用 · Tunnel 目标 127.0.0.1:${status.port} · https://${status.host}`:`远程入口关闭 · Tunnel 目标 127.0.0.1:${status.port}`),
+    ...(status.listening?connector:[]),
     el("p","私人和公司测试账号相互独立。公网入口需实际配置 Cloudflare Access / Tunnel；此处不会自动开通外网。模型名称和摘要仅留本机。"),
     el("h3","账号管理"),nameRow,identityRow,passRow,expiryRow,role,actions,accountList,
     el("h3","访问入口"),hostRow,teamRow,audRow,hoursRow,resumeRow,el("label","角色模型许可（名称 → 精确摘要）"),pickModels,picker,pins,selfModelsRow,sharedReleaseRow,protection,network,
-    el("h3","公网连接器"),el("p",status.tunnel.edge_connected?"连接器已连接边缘；仍需从外网实际登录验证":status.tunnel.process_running?"连接器启动中":"连接器未运行"),tokenRow,shaRow,saveRow,tunnelControls,
+    ...(status.listening?[]:connector),
     el("h3","受控版本更新"),el("p",status.trusted?"已设置本机签名信任":"尚未设置签名信任，暂不能接收签名更新。"),publicRow,autoRow,setTrust,retire,details("当前会话",status.sessions),details("最近访问记录",status.audit));
 }
 bind($("remoteSettings"),remoteSettings);
