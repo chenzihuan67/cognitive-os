@@ -150,8 +150,9 @@ def main(argv=None):
             restart=Event()
             if args.managed_child:
                 remote=studio.remote_access
-                if remote.releases.status()['trial'] and (remote.listener_error or remote.tunnel.last_error):
-                    raise RuntimeError("远程入口恢复失败，停止候选版本启动")
+                if remote.releases.status()['trial']:
+                    from .remote_tunnel import verify_trial_transport
+                    verify_trial_transport(remote)
                 # Only the stable, local supervisor's private stdin pipe can
                 # trigger a graceful restart. No HTTP command or OS shell.
                 def managed_stop():
