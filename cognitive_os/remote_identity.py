@@ -1,7 +1,7 @@
-"""Cloudflare Access origin JWT validation using the maintained PyJWT library.
+"""Origin JWT validation using the maintained PyJWT library.
 
-Only explicitly configured Cloudflare team issuer and application audience are
-trusted. Unverified user-supplied headers never establish an application role.
+Only the configured Cloudflare issuer/audience or explicit pinned local gateway
+key/audience is trusted. Unverified user-supplied headers never establish an application role.
 """
 import re
 import os
@@ -24,6 +24,14 @@ def identity(value):
     if value.startswith('email:') and re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',value[6:]):return value.lower()
     if value.startswith('service:') and re.fullmatch(r'[A-Za-z0-9._-]{1,128}',value[8:]):return value
     raise ValueError('Use an exact Access email or service client ID')
+
+
+def role_allowed(team, role, ident):
+    # Reserved possession credentials are deliberately distinct from verified email identities.
+    if team == GATEWAY_TEAM:
+        return (role, ident) in (("personal", "service:domainless-owner"),
+                                 ("test", "service:domainless-handoff"))
+    return role == "test" or (role == "personal" and ident.startswith("email:"))
 
 
 class AccessVerifier:

@@ -28,7 +28,7 @@ from . import studio_tools, studio_server
 from .private_state import state_database
 from .vault_candidate import key, plain
 from .vault_cli import opened
-from .remote_identity import AccessVerifier, config as access_config, identity as access_identity
+from .remote_identity import AccessVerifier, config as access_config, identity as access_identity, role_allowed, GATEWAY_TEAM
 
 
 COOKIE = '__Host-CognitiveRemote'
@@ -291,7 +291,7 @@ class RemoteAccess:
                 identity=access_identity(args['identity'])
                 need(role in ('test','personal') and isinstance(name,str) and USER.fullmatch(name) and
                      type(hours) is int and 1 <= hours <= (168 if role=='test' else 8760))
-                need(role!='personal' or identity.startswith('email:'),'Personal access requires verified user identity')
+                need(role_allowed(self.config()[4],role,identity),'Identity is not allowed for this role and transport')
                 salt = secrets.token_bytes(32)
                 proof = password_hash(args['password'], salt)
                 with self.db() as db:
@@ -328,7 +328,7 @@ class RemoteAccess:
                 if first:
                     fields(args, ('host','team','audience','hours','protected_transport','identity','password'))
                     identity = access_identity(args.pop('identity'))
-                    need(identity.startswith('email:') and type(args['hours']) is int and 1 <= args['hours'] <= 168)
+                    need((role_allowed(args['team'],'test',identity) if args['team']==GATEWAY_TEAM else identity.startswith('email:')) and type(args['hours']) is int and 1 <= args['hours'] <= 168)
                     salt = secrets.token_bytes(32)
                     proof = password_hash(args.pop('password'), salt)
                     args.update(models={'test':{},'personal':{}}, resume=False)
@@ -469,7 +469,7 @@ class RemoteAccess:
                 row = db.execute('SELECT salt,proof,expires,enabled,role,identity FROM accounts WHERE name=?',(name,)).fetchone()
             salt, proof, expiry, enabled, role, expected = row or (b'\0'*32,b'\0'*32,0,0,'test','')
             valid = secrets.compare_digest(password_hash(password,salt),proof)
-            if not (valid and enabled and expiry > now and identity==expected and (not test_only or role=='test')):
+            if not (valid and enabled and expiry > now and identity==expected and role_allowed(self.config()[4],role,identity) and (not test_only or role=='test')):
                 self.log('anonymous','login','denied')
                 raise Denied('Invalid account or password')
             self.sessions = {k:v for k,v in self.sessions.items() if v[2]>now}
@@ -484,7 +484,7 @@ class RemoteAccess:
             return None
         with self.lock:
             value = self.sessions.get(sha256(token.encode()).digest())
-            if value and value[4]==identity and value[2]>time.time() and self.http is not None and self.config()[1]>time.time():
+            if value and value[4]==identity and value[2]>time.time() and self.http is not None and self.config()[1]>time.time() and role_allowed(self.config()[4],value[3],identity):
                 return value
             return None
 

@@ -8,9 +8,19 @@ from unittest.mock import patch
 import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from cognitive_os.remote_identity import AccessVerifier, GATEWAY_TEAM, GATEWAY_ISSUER
+from cognitive_os.remote_identity import AccessVerifier, GATEWAY_TEAM, GATEWAY_ISSUER, role_allowed
 
 class PinnedGateway(unittest.TestCase):
+    def test_role_mapping(self):
+        for role,ident,ok in [
+            ("personal","service:domainless-owner",True),("test","service:domainless-handoff",True),
+            ("personal","service:domainless-handoff",False),("test","service:domainless-owner",False),
+            ("personal","email:fixture@example.invalid",False),("test","service:other",False)]:
+            self.assertEqual(role_allowed(GATEWAY_TEAM,role,ident),ok)
+        self.assertTrue(role_allowed("legacy","personal","email:fixture@example.invalid"))
+        self.assertFalse(role_allowed("legacy","personal","service:domainless-owner"))
+        self.assertTrue(role_allowed("legacy","test","service:fixture"))
+
     def test_verify(self):
         key = ec.generate_private_key(ec.SECP256R1())
         aud = "a" * 64

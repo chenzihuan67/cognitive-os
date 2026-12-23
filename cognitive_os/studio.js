@@ -656,13 +656,13 @@ function firstHandoff(status){
   const [hostRow,host]=remoteInput("受保护的 HTTPS 地址");
   const [teamRow,team]=remoteInput("Access 团队名或团队网址");
   const [audRow,aud]=remoteInput("Access 应用 AUD（64 位）");
-  const [emailRow,email]=remoteInput("测试身份邮箱","","email");
+  const [emailRow,email]=remoteInput("测试身份邮箱（固定公钥网关留空）","","email");
   const [passRow,pass]=remoteInput("独立测试密码（16 至 256 字符）","","password");
   const [hoursRow,hours]=remoteInput("有效小时数（最多 168）","8","number");
   pass.autocomplete="new-password";
   hours.min=1;hours.max=168;
   const consent=el("input");consent.type="checkbox";
-  const consentRow=el("label","我已配置专用 HTTPS、Access 默认拒绝策略和指定测试身份，并核对了源站。");
+  const consentRow=el("label","我已配置专用 HTTPS、外层认证与指定测试身份，并核对了源站。");
   consentRow.prepend(consent);
   function domain(raw){
     const m=/^(?:https:\/\/)?([a-z0-9.-]+)\/?$/i.exec(raw.trim());
@@ -673,11 +673,12 @@ function firstHandoff(status){
     const hostname=domain(host.value),slug=domain(team.value).replace(/\.cloudflareaccess\.com$/,"");
     if(!hostname.includes(".")||!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug))throw Error("请核对域名和团队名。");
     if(!/^[a-f0-9]{64}$/i.test(aud.value.trim()))throw Error("请核对 Access 应用 AUD。");
-    if(!email.value.trim()||!email.validity.valid)throw Error("请输入有效的独立测试邮箱。");
+    const pinned=slug==="cognitive-local-gateway";
+    if(!pinned&&(!email.value.trim()||!email.validity.valid))throw Error("请输入有效的独立测试邮箱。");
     if(!hours.value||!hours.validity.valid)throw Error("有效时间为 1 至 168 个整小时。");
     if(!consent.checked)throw Error("请先核对 HTTPS 和 Access 配置。");
     await api("remoteOwner",{operation:"firstTest",host:hostname,team:slug,audience:aud.value.trim().toLowerCase(),
-      identity:"email:"+email.value.trim(),hours:Number(hours.value),password:pass.value,protected_transport:true});
+      identity:pinned?"service:domainless-handoff":"email:"+email.value.trim(),hours:Number(hours.value),password:pass.value,protected_transport:true});
     pass.value="";
     await remoteSettings();
   },"primary");
@@ -773,7 +774,7 @@ async function remoteSettings(){
   const selfModelsRow=el("label","允许公司测试账号使用其自行上传、校验并实际导入的模型（不开放其他模型）");selfModelsRow.prepend(selfModels);
   const sharedRelease=el("input");sharedRelease.type="checkbox";sharedRelease.checked=status.shared_release;
   const sharedReleaseRow=el("label","允许公司测试释放共享图片引擎显存（空白测试阶段）");sharedReleaseRow.prepend(sharedRelease);
-  const protection=el("label","我已配置 HTTPS、Access 身份策略与源站 token 校验（不得裸露本机端口）");protection.prepend(protectedTransport);
+  const protection=el("label","我已配置 HTTPS、外层身份策略与源站 token 校验（不得裸露本机端口）");protection.prepend(protectedTransport);
   const accountList=el("div");
   for(const a of status.accounts){
     const row=el("div",`${a.name} · ${a.role} · ${a.identity} · ${a.enabled?"启用":"禁用"} · ${new Date(a.expires*1000).toLocaleString()}`,"assetRow");

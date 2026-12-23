@@ -111,6 +111,34 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(self.api(session,'result',{'ident':task})['data'],data['data'])
         return task
 
+    def test_pinned_gateway_keeps_role_isolation_and_existing_accounts(self):
+        from cognitive_os.remote_identity import GATEWAY_TEAM,GATEWAY_ISSUER
+        from cognitive_os.remote_access import Denied
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+        key=ec.generate_private_key(ec.SECP256R1())
+        pub=self.root/'gateway-public.pem'
+        pub.write_bytes(key.public_key().public_bytes(Encoding.PEM,PublicFormat.SubjectPublicKeyInfo))
+        self.owner('account',name='gateway-test',password=PASSWORD,hours=1,role='test',identity='service:domainless-handoff')
+        with patch.dict('os.environ',{'COGNITIVE_GATEWAY_PUBLIC_KEY_FILE':str(pub)}):
+            self.owner('enable',host=HOST,hours=1,models={'test':{},'personal':{}},protected_transport=True,
+                       resume=False,team=GATEWAY_TEAM,audience=AUD)
+            self.owner('account',name='gateway-owner',password=PASSWORD+'p',hours=1,role='personal',identity='service:domainless-owner')
+            with self.assertRaises(Denied):
+                self.studio.remote_access.owner('account',name='wrong-role',password=PASSWORD,hours=1,role='personal',identity='service:domainless-handoff')
+            with self.assertRaises(Denied):
+                self.studio.remote_access.owner('account',name='wrong-test',password=PASSWORD,hours=1,role='test',identity='service:domainless-owner')
+            now=int(time.time())
+            for name,ident in [('gateway-test','service:domainless-handoff'),('gateway-owner','service:domainless-owner')]:
+                self.tokens[name]=jwt.encode(dict(iss=GATEWAY_ISSUER,aud=AUD,sub=ident,iat=now,exp=now+30),key,algorithm='ES256')
+            self.login('gateway-test',PASSWORD)
+            self.login('gateway-owner',PASSWORD+'p')
+            # Existing Access account records are preserved; previous credentials no longer reach the origin.
+            status,_,_=self.request(self.remote_port,'GET','/',headers={'Host':HOST,'Cf-Access-Jwt-Assertion':self.tokens['private-owner']})
+            self.assertEqual(status,403)
+            names={a['name'] for a in self.studio.remote_access.status()['accounts']}
+            self.assertTrue({'company-test','private-owner','gateway-test','gateway-owner'}<=names)
+
     def test_first_handoff_is_atomic_local_only_and_never_replaces_roles(self):
         from cognitive_os.remote_access import Denied
         args=dict(host=HOST,team=TEAM,audience=AUD,hours=8,identity='email:operator@example.invalid',
