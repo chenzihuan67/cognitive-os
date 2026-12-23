@@ -39,7 +39,7 @@ Workers VPC 是 Beta，当前官方文档说明 Beta 期间可免费使用，后
    此脚本只更新指定 Worker 的四个 secrets，不写入 GitHub、公司账户、磁盘私钥或付款操作；它打印两份随机凭据和 audience 供本人保管，不要把窗口输出传给对话。保留本机公钥。若失败，先查 Worker 实际状态，不自动重复轮换。已存在公钥时拒绝覆盖。
 3. 在同一 CMD 按脚本给出的 set 命令设置 COGNITIVE_GATEWAY_PUBLIC_KEY_FILE，再从精确候选程序目录执行 start-existing-ship.cmd。必须保留已有实例；如旧实例已经选择签名版本，按原签名升级流程，不绕过。
 4. 仅本机所有者设置 team 为 cognitive-local-gateway、audience 为脚本新值、host 为实际 Worker 的 workers.dev 地址。从未配置过的实例可使用首次接手设置，测试邮箱留空，自动绑定 service:domainless-handoff。已有实例先按原管理页启用新认证，创建新限时接手账号（不覆盖旧账号）。启用后才创建独立个人账号 service:domainless-owner；网关模式拒绝反向角色绑定，旧 Access 模式仍仅允许 verified email 个人身份。不要覆盖已有账号或在不知情时更改旧 Access 配置。连接专用 Tunnel，确认唯一 loopback 服务。公钥环境变量必须随以后启动提供；没有公钥时拒绝远程启用。
-5. 接收方独立浏览器先进行外层 Basic 登录，再进行原应用测试角色登录；不要保存凭据到第三方浏览器。验证匿名 401、错误凭据 401、正确凭据但未通过应用登录不能使用功能；真实 /handoff 回执及本机核对、分块上传与 Range 下载。撤销时本机暂停测试访问并从专用 Worker 移除或轮换相应网关凭据；浏览器 Basic 凭据可能缓存，退出应用并不清除外层凭据。实际换密钥时必须同步本机公钥与 AUD，失败时停用入口，不能退回未认证模式。
+5. 接收方独立浏览器先在 HTTPS 网页输入外层网关凭据，再进行原应用测试角色登录；无需修改本机公钥、AUD、Tunnel 或账号。网关签名会话仅有效 30 分钟（Secure、HttpOnly、SameSite=Strict、无续期），网关凭据轮换立即使相应旧会话失效，新的网关登录清除旧应用 Cookie。兼容现有显式 Basic 客户端，但匿名访问仅返回网页登录（401，无 Basic 弹窗）。不要保存凭据到第三方浏览器。验证匿名 401、错误凭据 401、正确网关凭据但未通过应用登录不能使用功能；真实 /handoff 回执及本机核对、分块上传与 Range 下载。撤销时本机暂停测试访问并从专用 Worker 移除或轮换相应网关凭据；退出应用并不清除外层会话，外层会话限时失效。实际换密钥时必须同步本机公钥与 AUD，失败时停用入口，不能退回未认证模式。
 6. 只在个人 Workers Free 配额内使用。Workers VPC 目前是免费 Beta，Cloudflare 后续更改定价时先停止并复核。不需要 Zero Trust 付款激活。此模式未完成实机公网认证；其安全验证只限本地合成签名与固定代理测试。
 
 额外离线测试：`node --test deploy/cloudflare-vpc/worker.test.mjs`，从仓库根目录
