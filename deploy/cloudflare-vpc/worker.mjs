@@ -24,6 +24,7 @@ const same = (a,b) => { let d = a.length ^ b.length; for(let i=0;i<a.length;i++)
 const GATEWAY_COOKIE = "__Host-CognitiveGateway";
 const GATEWAY_LOGIN = "/_gateway/login";
 const GATEWAY_TTL = 1800;
+const gatewayTTL = identity => identity.username === "admin" ? 8*3600 : GATEWAY_TTL;
 const formHeaders = {
   "Cache-Control":"no-store", "Content-Type":"text/html; charset=utf-8",
   // Native HTML form POSTs under no-referrer can serialize Origin as null.
@@ -37,7 +38,7 @@ const challenge = (message="请输入专用网关凭据。") => new Response(
   <main><h1>Cognitive OS</h1><h2>安全网关登录</h2><p>${message}</p>
   <form method="post" action="${GATEWAY_LOGIN}"><label for="gateway-user">网关用户名</label><input id="gateway-user" name="username" autocomplete="username" required maxlength="32">
   <label for="gateway-password">网关密码</label><input id="gateway-password" name="password" type="password" autocomplete="current-password" required maxlength="43">
-  <button type="submit">登录网关</button></form><p>随后仍需通过独立应用账号认证。</p></main></html>`,
+  <button type="submit">登录</button></form><p>私人账号将同时验证网关和本机应用；独立密码不同时可继续第二步登录。</p></main></html>`,
   {status:401,headers:formHeaders});
 const readCookie = (request,name) => {
   const found=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(name+"="));
@@ -49,7 +50,7 @@ async function sessionMac(env, payload, identity) {
   return b64url(await crypto.subtle.sign("HMAC",key,encoder.encode(payload+"."+identity.sha256+"."+identity.identity)));
 }
 async function issueSession(env,identity) {
-  const payload=jwtPart({u:identity.username,exp:Math.floor(Date.now()/1000)+GATEWAY_TTL,n:b64url(crypto.getRandomValues(new Uint8Array(16)))});
+  const payload=jwtPart({u:identity.username,exp:Math.floor(Date.now()/1000)+gatewayTTL(identity),n:b64url(crypto.getRandomValues(new Uint8Array(16)))});
   return payload+"."+await sessionMac(env,payload,identity);
 }
 async function verifySession(request,env,identities) {
@@ -59,7 +60,7 @@ async function verifySession(request,env,identities) {
     const [payload,sig]=cookie.split(".");
     const claim=JSON.parse(atob(payload.replace(/-/g,"+").replace(/_/g,"/")));
     const now=Math.floor(Date.now()/1000), identity=identities.find(x=>x.username===claim.u);
-    if (!identity || !Number.isSafeInteger(claim.exp) || claim.exp<=now || claim.exp>now+GATEWAY_TTL || !/^[A-Za-z0-9_-]{22}$/.test(claim.n)) return null;
+    if (!identity || !Number.isSafeInteger(claim.exp) || claim.exp<=now || claim.exp>now+gatewayTTL(identity) || !/^[A-Za-z0-9_-]{22}$/.test(claim.n)) return null;
     return same(sig,await sessionMac(env,payload,identity)) ? identity : null;
   } catch {return null;}
 }
@@ -69,7 +70,7 @@ async function credentialMatch(identities,user,secret) {
   return identities.find(x=>same(digest,x.sha256)&&x.username===user)||null;
 }
 // Optional, separately throttled human login. It only grants the existing
-// owner identity at the gateway, never an application session. Existing
+// owner identity at the gateway; the origin must independently authenticate. Existing
 // high-entropy owner/handoff credentials and their cookies remain unchanged.
 function adminCredential(env, identities) {
   if (!env.GATEWAY_ADMIN_CREDENTIAL || typeof env.GATEWAY_ADMIN_LIMIT?.limit !== "function" ||
@@ -91,6 +92,32 @@ async function adminMatch(env, admin, password) {
   const proof=hex(await crypto.subtle.sign("HMAC",key,encoder.encode(password)));
   return same(proof,admin.sha256)?admin:null;
 }
+async function signOrigin(env,aud,identity) {
+  const key=await crypto.subtle.importKey("pkcs8",Uint8Array.from(atob(env.GATEWAY_SIGNING_KEY),c=>c.charCodeAt(0)),
+    {name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+  const iat=Math.floor(Date.now()/1000);
+  const unsigned=jwtPart({alg:"ES256",typ:"JWT"})+"."+jwtPart({iss:gatewayIssuer,aud,sub:identity.identity,iat,exp:iat+30});
+  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,encoder.encode(unsigned));
+  return unsigned+"."+b64url(signature);
+}
+// The password lives only in a single authorized form request. The origin
+// performs its existing password, expiry, role, identity and throttle checks.
+// Never forward an existing app cookie, mint an app session, or retry a POST.
+async function adminAppCookie(env,aud,url,identity,password) {
+  const body=encoder.encode(new URLSearchParams({name:"admin",password}).toString());
+  const headers=new Headers({"cf-access-jwt-assertion":await signOrigin(env,aud,identity),
+    "origin":url.origin,"sec-fetch-site":"same-origin","content-type":"application/x-www-form-urlencoded",
+    "content-length":String(body.byteLength)});
+  const response=await env.COGNITIVE_ORIGIN.fetch(new Request("http://"+url.host+"/login",
+    {method:"POST",headers,body,redirect:"manual"}));
+  // With independent credentials, retain the normal second login screen.
+  if(response.status===403)return null;
+  if(response.status!==303 || response.headers.get("location")!=="/")throw Error("Unexpected origin login result");
+  const cookies=response.headers.getSetCookie().filter(c=>c.startsWith(APP_COOKIE+"="));
+  if(cookies.length!==1 || !/^__Host-CognitiveRemote=[A-Za-z0-9_-]{43}; Secure; HttpOnly; SameSite=Strict; Path=\/$/.test(cookies[0]))
+    throw Error("Invalid origin session");
+  return cookies[0];
+}
 async function gatewayAuth(request,env,aud,url) {
   if (!env.GATEWAY_IDENTITIES || !env.GATEWAY_SIGNING_KEY) return {error:fail(503,"Gateway not configured")};
   let identities;
@@ -108,21 +135,27 @@ async function gatewayAuth(request,env,aud,url) {
     if (request.method!=="POST")return {error:fail(405,"Method rejected")};
     if (request.headers.get("origin")!==url.origin || request.headers.get("sec-fetch-site")==="cross-site")return {error:fail(403,"Origin rejected")};
     if ((request.headers.get("content-type")||"").split(";")[0]!=="application/x-www-form-urlencoded")return {error:fail(415,"Unsupported form")};
-    let matched;
+    let matched,password;
     try {
       const body=await boundedBody(request,1024);
       if(!body)return {error:fail(413,"Invalid body size")};
       const params=new URLSearchParams(new TextDecoder().decode(body));
       if ([...params].length!==2 || params.getAll("username").length!==1 || params.getAll("password").length!==1)return {error:challenge("网关凭据无效。")};
-      matched=params.get("username")==="admin" ? await adminMatch(env,admin,params.get("password")) :
-        await credentialMatch(identities,params.get("username"),params.get("password"));
+      password=params.get("password");
+      matched=params.get("username")==="admin" ? await adminMatch(env,admin,password) :
+        await credentialMatch(identities,params.get("username"),password);
     }catch{return {error:challenge("网关凭据无效。")};}
     if(!matched)return {error:challenge("网关凭据无效。")};
+    let appCookie=null;
+    if(matched.username==="admin"){
+      try { appCookie=await adminAppCookie(env,aud,url,matched,password); }
+      catch { return {error:challenge("本机认证暂时不可用，请稍后重试。")}; }
+    }
     const session=await issueSession(env,matched);
     const headers=new Headers({"Cache-Control":"no-store","Location":matched.identity==="service:domainless-handoff"?"/handoff":"/"});
-    headers.append("Set-Cookie",GATEWAY_COOKIE+"="+session+"; Max-Age="+GATEWAY_TTL+"; Path=/; Secure; HttpOnly; SameSite=Strict");
+    headers.append("Set-Cookie",GATEWAY_COOKIE+"="+session+"; Max-Age="+gatewayTTL(matched)+"; Path=/; Secure; HttpOnly; SameSite=Strict");
     // A new first-layer login must not inherit an app session from a different role.
-    headers.append("Set-Cookie",APP_COOKIE+"=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict");
+    headers.append("Set-Cookie",appCookie || APP_COOKIE+"=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict");
     return {error:new Response(null,{status:303,headers})};
   }
   let matched;
@@ -138,12 +171,7 @@ async function gatewayAuth(request,env,aud,url) {
   } else matched=await verifySession(request,env,admin?[...identities,admin]:identities);
   if (!matched)return {error:challenge()};
   try {
-    const key=await crypto.subtle.importKey("pkcs8",Uint8Array.from(atob(env.GATEWAY_SIGNING_KEY),c=>c.charCodeAt(0)),
-      {name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
-    const iat=Math.floor(Date.now()/1000);
-    const unsigned=jwtPart({alg:"ES256",typ:"JWT"})+"."+jwtPart({iss:gatewayIssuer,aud,sub:matched.identity,iat,exp:iat+30});
-    const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,encoder.encode(unsigned));
-    return {jwt:unsigned+"."+b64url(signature)};
+    return {jwt:await signOrigin(env,aud,matched)};
   } catch {return {error:fail(503,"Gateway not configured")};}
 }
 
@@ -243,6 +271,18 @@ export default {
       }
       for (const cookie of upstream.headers.getSetCookie()) {
         if (cookie.startsWith(APP_COOKIE + "=")) out.append("set-cookie", cookie);
+      }
+      // Clear both browser credentials only after the existing authenticated
+      // origin has accepted an explicit logout. Never turn another API into logout.
+      if(request.method==="POST" && url.pathname==="/api" && upstream.status===200 && body?.byteLength<=1024){
+        try {
+          const req=JSON.parse(new TextDecoder().decode(body));
+          if(req.action==="remoteLogout" && req.args && typeof req.args==="object" &&
+             !Array.isArray(req.args) && Object.keys(req.args).length===0){
+            out.append("Set-Cookie",APP_COOKIE+"=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict");
+            out.append("Set-Cookie",GATEWAY_COOKIE+"=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict");
+          }
+        } catch {}
       }
       return new Response(upstream.body, {status: upstream.status, headers: out});
     } catch {
