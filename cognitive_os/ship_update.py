@@ -150,10 +150,14 @@ class ReleaseStore:
         require(isinstance(commit,str) and SHA.fullmatch(commit))
         return self.root/commit
 
-    def stage(self,manifest,signature,archive):
+    def stage(self,manifest,signature,archive,*,only_if_idle=False):
         verified_manifest(self.public_key(),manifest,signature,archive);commit=manifest['commit'];slot=self.slot(commit)
         with closing(self.db()) as db,db:
             db.execute('BEGIN IMMEDIATE')
+            if only_if_idle:
+                automatic,=db.execute('SELECT automatic FROM selection WHERE id=1').fetchone()
+                pending,trial=db.execute('SELECT pending,trial FROM release_intent').fetchone()
+                require(automatic and pending is None and trial is None,'Automatic publication no longer authorized or idle')
             existing=db.execute('SELECT tree,sha FROM releases WHERE commit_id=?',(commit,)).fetchone()
             if existing:
                 require(existing==(manifest['tree'],manifest['sha256']),'Conflicting release for commit')
@@ -346,18 +350,22 @@ def supervisor_lease(store):
 
 
 def managed_launch(store,directory,base,*,stop_event=None,no_browser=False,
-                   software_root=None,disks=(),remote_port=51191):
+                   software_root=None,disks=(),remote_port=51191,follow_signed_releases=False):
     with supervisor_lease(store):
         options=launch_options(base,software_root,disks,remote_port)
-        return _supervise(store,directory,base,options,software_root,stop_event,no_browser)
+        return _supervise(store,directory,base,options,software_root,stop_event,no_browser,follow_signed_releases)
 
 
-def _supervise(store,directory,base,options,software_root,stop_event,no_browser):
+def _supervise(store,directory,base,options,software_root,stop_event,no_browser,follow_signed_releases=False):
     """Opt-in signed update stream, real boot probe, graceful drain and rollback.
 
     Selection is independent of the running process and can only be changed by
     this locally launched stable supervisor or a local owner command.
     """
+    feed=None
+    if follow_signed_releases:
+        from .signed_feed import SignedFeed
+        feed=SignedFeed()
     initial=True
     while True:
         state=store.status()
@@ -394,6 +402,8 @@ def _supervise(store,directory,base,options,software_root,stop_event,no_browser)
                     new_selection=False
                     if stop_event is not None and stop_event.is_set():
                         child.stdin.write('STOP\n');child.stdin.flush();break
+                    if feed is not None:
+                        feed.poll(store)
                     current=store.status()
                     pending=current['pending']
                     if pending and current['automatic'] and not update_hold(store.instance):
@@ -435,6 +445,7 @@ def main(argv=None):
     a.add_argument('--disk',action='append',type=Path,default=[])
     a.add_argument('--remote-port',type=int,default=51191)
     a.add_argument('--no-browser',action='store_true')
+    a.add_argument('--follow-signed-releases',action='store_true',help='Owner opt-in to fixed signed GitHub publication channel')
     sub=a.add_subparsers(dest='command',required=True)
     trust=sub.add_parser('trust');trust.add_argument('public_key_hex');trust.add_argument('--automatic',action='store_true')
     sub.add_parser('status');sub.add_parser('rollback')
@@ -449,7 +460,7 @@ def main(argv=None):
     elif args.command=='launch':
         return managed_launch(store,args.instance,Path(__file__).resolve().parents[1],
                               software_root=args.software_root,disks=args.disk,
-                              remote_port=args.remote_port,no_browser=args.no_browser)
+                              remote_port=args.remote_port,no_browser=args.no_browser,follow_signed_releases=args.follow_signed_releases)
     print(json.dumps(store.status(),ensure_ascii=False));return 0
 
 
