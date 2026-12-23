@@ -12,6 +12,12 @@
 .remote-standalone input,.remote-standalone select,.remote-standalone textarea{max-width:100%;box-sizing:border-box}
 .remote-standalone pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
 .remote-standalone article{border-top:1px solid #d7e1db;padding:12px 0}
+.remote-standalone main{grid-template-columns:minmax(0,1fr)}
+.remote-standalone article,.remote-standalone #acceptance{overflow-wrap:anywhere}
+#acceptance p{margin:8px 0 14px}
+#acceptance #handoffState{background:var(--tint);color:var(--ink);padding:10px;border-radius:8px}
+#checkResult:not(:empty){margin-top:12px}
+#acceptance a{color:var(--accent)}
 .remote-standalone.vault{overflow:auto;height:auto;min-height:100vh}
 .vault main{grid-template-columns:minmax(0,1fr);max-width:860px}
 .vault header{background:var(--nav);color:white}

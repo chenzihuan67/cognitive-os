@@ -9,7 +9,7 @@ if(mode==="lab")$("text").textContent="文本样本实测";
 function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
 async function api(action,args={}){
   const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Session":key},body:JSON.stringify({action,args})});
-  if(!r.ok)throw Error("请求未确认完成，请核对任务状态、模型许可或登录会话。");return r.json();
+  if(!r.ok)throw Error("请求未确认完成，请先核对任务状态和权限。若已重启或会话失效，请从原入口重新登录。");return r.json();
 }
 function bind(b,fn){b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){$("status").textContent=e.message}finally{b.disabled=false}}}
 let models=[],state;
@@ -25,6 +25,11 @@ async function updateStatus(){
   $("releaseStatus").textContent=lines.join("\n");
 }
 async function refresh(){
+  if(mode==="control" && testAccount){
+    const s=await api("handoffStatus");
+    $("handoffState").textContent=(s.checked_at ? "本次会话验收通过 · 回执 "+s.receipt+" · "+new Date(s.checked_at*1000).toLocaleString() : "已登录 · 本次会话尚未验收")+
+      "。会话最晚于 "+new Date(s.expires*1000).toLocaleString()+" 结束。";
+  }
   const diagnostics=await api("diagnostics");state=await api("snapshot");
   models=diagnostics.models||[];
   for(const [id,rows] of [["model",models.map(m=>[m.name,m.name])],["project",state.projects.filter(p=>!p.closed).map(p=>[p.id,p.title])]]){
@@ -70,6 +75,10 @@ bind($("stage"),async()=>{
 });
 const testAccount = document.querySelector('meta[name="remote-role"]').content === "test";
 $("acceptance").hidden = mode !== "control" || !testAccount;
+bind($("disconnect"),async()=>{
+  await api("remoteLogout");
+  location.replace("/handoff");
+});
 async function digest(raw) {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
   return Array.from(bytes, b=>b.toString(16).padStart(2,"0")).join("");
@@ -88,7 +97,8 @@ bind($("check"), async () => {
     const block = await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Session":key},
       body:JSON.stringify({action:"remoteOwner",args:{operation:"status"}})});
     check(block.status===403,"本机管理请求被拒绝");
-    const tag = crypto.randomUUID().replaceAll("-","");
+    const {task:tag} = await api("handoffStart");
+    $("handoffState").textContent="正在验证本次会话，请勿重复提交。";
     const project = await api("project",{title:"自动验收 "+tag.slice(0,8)});
     const ident = await api("submit",{project,request:tag,kind:"report",data:btoa("id,amount\na,9\na,\na,-2\n")});
     await api("run",{ident});
@@ -114,9 +124,11 @@ bind($("check"), async () => {
       {headers:{Range:"bytes=0-"}});
     check(response.status===206 && await digest(await response.arrayBuffer())===file.sha &&
       file.sha===await digest(new TextEncoder().encode(text)), "分段下载及原始内容核对");
-    receipt.textContent += "应用验收通过 · "+new Date().toISOString()+"\n任务 "+ident+"\n归档 "+file.batch;
-    await refresh();
+    const {confirmed}=await api("handoffConfirm",{task:ident,batch:file.batch});
+    receipt.textContent += "应用验收通过 · "+new Date(confirmed*1000).toLocaleString()+"\n任务 "+ident+"\n归档 "+file.batch;
+    await refresh().catch(()=>{receipt.textContent+="\n已确认。状态刷新失败，请稍后刷新，勿重复验收。"});
   } catch (e) {
+    $("handoffState").textContent="请刷新状态核对本次会话的回执。";
     receipt.textContent += "未完成 · "+e.message+"\n已登记的测试记录可由本机统一清理。";
   }
 });

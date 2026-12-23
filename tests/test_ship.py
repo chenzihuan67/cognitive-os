@@ -1,7 +1,9 @@
 """Actual loopback launch and shared private-instance continuity, no model inference."""
 from http.client import HTTPConnection
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 from threading import Thread
 import unittest
@@ -18,6 +20,24 @@ class ShipTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.base=Path(self.tmp.name)
         self.instance=self.base/"Ship"
+
+    @unittest.skipUnless(os.name=="nt", "Windows host entry only")
+    def test_managed_entry_and_read_only_prerequisite_check(self):
+        root=Path(__file__).resolve().parents[1]
+        local=self.base/"host runtime"
+        local.mkdir()
+        env=dict(os.environ,LOCALAPPDATA=str(local),GITHUB_ACTIONS="true")
+        def run(script, option):
+            return subprocess.run(["cmd.exe","/d","/c",script,option],cwd=root,env=env,
+                                  capture_output=True,timeout=30).returncode
+        self.assertEqual(run("start-remote-prerequisites.cmd","--check"),1)
+        self.assertEqual(run("start-managed-ship.cmd","--help"),0)
+        self.assertNotEqual(run("start-managed-ship.cmd","--invalid-option"),0)
+        runtime=local/"CognitiveOS-Runtime"/"remote-v1"
+        self.assertFalse(runtime.exists())
+        runtime.mkdir(parents=True)
+        self.assertEqual(run("start-managed-ship.cmd","--help"),1)
+        self.assertFalse((local/"CognitiveOS-Ship-v1").exists())
 
     def test_clean_instance_preserves_old_and_reopens(self):
         previous=self.base/"old"

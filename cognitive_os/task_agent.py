@@ -220,7 +220,8 @@ def validate_state(state, plan, anchor):
     outcomes = {}
     for result, task in zip(state["results"], plan["tasks"]):
         require(type(result) is dict and set(result) == {"id", "status", "sha"}
-                and result["id"] == task["id"] and type(result["sha"]) is str and wf.HEX.fullmatch(result["sha"]),
+                and result["id"] == task["id"] and type(result["status"]) is str
+                and type(result["sha"]) is str and wf.HEX.fullmatch(result["sha"]),
                 "task result mismatch")
         blocked = any(outcomes[d] not in OK for d in task["depends"])
         require(result["status"] == "blocked" if blocked else result["status"] in STATUSES[task["kind"]],
@@ -352,13 +353,21 @@ def advance(root, ident, anchor, quantum=MAX_QUANTUM):
     with opened(root, ident, anchor) as (_, directory, plan, _, graph, config):
         with ledger(directory, anchor) as (_, phase, _, _):
             require(phase == "pending", "task no longer collecting")
+        state = graph.get_state(config).values
+        result = describe(state, plan, anchor)
         for _ in range(quantum):
-            state = graph.get_state(config).values
-            if state and describe(state, plan, anchor)["phase"] == "ready":
+            if result["phase"] == "ready":
                 break
+            prior = result.get("results", [])
             graph.invoke(None if state else {"anchor": anchor, "results": [], "phase": "collecting"},
                          config, durability="sync", interrupt_after=["collect"])
-        return describe(graph.get_state(config).values, plan, anchor)
+            state = graph.get_state(config).values
+            result = describe(state, plan, anchor)
+            # A stalled graph must not look like progress to a supervisor or
+            # keep the explicit --drain loop running forever.
+            require(result["completed"] == len(prior) + 1 and result["results"][:-1] == prior,
+                    "task checkpoint did not advance one step")
+        return result
 
 
 def report(root, plan, state, anchor, retrieval):

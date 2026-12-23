@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import json
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 from cognitive_os import studio_tools as tools
@@ -37,7 +37,32 @@ def test(page,app):
     with patch("cognitive_os.model_assets.pick",return_value=[source]):
         page.click("#assetFiles")
         expect(page.locator("#assetCommit")).to_be_visible()
-        page.click("#assetCommit")
+        page.fill("#assetSource","fixture")
+        page.fill("#assetLicense","demo")
+        with patch.object(app.assets,"require_space",side_effect=ValueError("fixture full")):
+            page.click("#assetCommit")
+            retry=page.get_by_role("button",name="重新核对未完成的 1 项")
+            expect(retry).to_be_visible()
+        retry.click()
+        expect(page.locator("#assetSource")).to_have_value("fixture")
+        expect(page.locator("#assetLicense")).to_have_value("demo")
+        assert not app.assets.page()["items"]
+        gate=Event()
+        check=app.assets.check
+        def slow_disk():
+            if app.assets.status().get("phase_bytes")==3:
+                gate.wait(15)
+            check()
+        with patch("cognitive_os.model_assets.CHUNK",3),patch.object(app.assets,"check",slow_disk):
+            try:
+                page.click("#assetCommit")
+                bar=page.get_by_role("progressbar",name="暂存新副本")
+                expect(bar).to_have_attribute("value","3")
+                expect(bar).to_have_attribute("max","7")
+                expect(page.locator("#assetJob")).to_contain_text("3 B / 7 B")
+                check_width(page)
+            finally:
+                gate.set()
         rows=page.locator("#assetRows")
         expect(rows).to_contain_text("结构异常")
         check_width(page)

@@ -25,6 +25,10 @@ class GoalTests(unittest.TestCase):
             self.assertIsNone(r["candidate"])
             self.assertTrue(r["owner_confirmation_required"])
         self.assertEqual(goal.preview("探す",c,o)["status"],"ambiguous")
+        for text in ("探す", "unknown request"):
+            abstention = goal.preview(text,c,o,'{"choice":"X"}')
+            self.assertTrue(abstention["syntax_valid"])
+            self.assertFalse(abstention["model_agrees"])
 
     def test_reject_invalid_model_and_unicode(self):
         for v in ('{"choice":"A","choice":"B"}','{"choice":"A","tool":"shell"}','{"choice":1}',None,

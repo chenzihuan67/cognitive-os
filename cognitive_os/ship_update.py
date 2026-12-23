@@ -277,7 +277,14 @@ def unresolved(instance):
                            ('jobs.sqlite3',"SELECT 1 FROM jobs WHERE state IN ('running','interrupted') LIMIT 1")):
         p=state_database(instance,filename)
         if p.exists():
-            with closing(sqlite3.connect(plain(p))) as db:
+            with closing(sqlite3.connect(plain(p).as_uri()+'?mode=ro',uri=True)) as db:
+                db.execute('BEGIN')
+                if filename=='jobs.sqlite3' and db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stopped_workers'").fetchone():
+                    query="""SELECT 1 FROM jobs j WHERE j.state='running' OR
+                        (j.state='interrupted' AND NOT EXISTS (
+                            SELECT 1 FROM stopped_workers s WHERE s.job=j.id AND s.started=j.started_at
+                              AND s.finished=j.finished_at AND length(s.confirmed)>0)) LIMIT 1"""
                 if db.execute(query).fetchone():return True
     return False
 

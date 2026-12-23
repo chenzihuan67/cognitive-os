@@ -87,6 +87,102 @@ class ModelAssets(unittest.TestCase):
         self.assertEqual(self.a.page()['size'],size)
         self.assertEqual(self.a.blob(x['sha']).read_bytes(),self.file.read_bytes())
 
+    def test_dual_pass_progress_is_live_without_counting_the_file_twice(self):
+        self.add()
+        token = self.select(self.file)
+        samples = {}
+        clock = [10.0]
+        original = self.a.check
+
+        def sample():
+            original()
+            job = self.a.status()
+            phase = job.get('phase')
+            if phase in ('hash','reuse') and job.get('phase_bytes') == 16:
+                clock[0] += 2
+                current = self.a.status()
+                clock[0] += 5
+                samples[phase] = current, self.a.page()['job']
+
+        with patch.object(ma, 'CHUNK', 16), patch.object(ma, 'monotonic', lambda: clock[0]), \
+                patch.object(self.a, 'check', sample):
+            result = self.runjob('import',token=token)
+        self.assertEqual(set(samples),{'hash','reuse'})
+        for current, stalled in samples.values():
+            self.assertEqual((current['phase_bytes'],current['phase_total'],current['bytes']),(16,35,0))
+            self.assertEqual((current['bytes_per_second'],current['eta_seconds']),(8,3))
+            self.assertEqual(stalled['wait_seconds'],7)
+            self.assertNotIn('eta_seconds',stalled)
+        self.assertEqual((result['bytes'],result['reused_bytes'],result['staged_bytes']),(35,35,0))
+
+    def test_retry_reviews_only_failed_and_unfinished_files(self):
+        paths = [self.root / ('part%d.bin' % i) for i in range(4)]
+        for i,path in enumerate(paths):
+            path.write_bytes(bytes([i]) * 10)
+        token = self.select(*paths)
+        ingest = self.a.ingest
+
+        def interrupt(path,*args):
+            if path == paths[1]:
+                raise PermissionError
+            if path == paths[2]:
+                self.a.cancel(self.a.status()['token'])
+            return ingest(path,*args)
+
+        with patch.object(self.a,'ingest',interrupt):
+            first = self.runjob('import','cancelled',token=token,source='fixture',license='demo')
+        self.assertEqual((first['added'],first['failed'],first['retry_count']),(1,1,3))
+        with self.assertRaises(ValueError):
+            self.a.start('retry',token=token)
+        ready = dispatch(self.app,'assetStart',dict(action='retry',token=first['token']))
+        self.assertEqual((ready['state'],ready['source'],ready['license']),('ready','fixture','demo'))
+        self.assertEqual(ready['preview'],[path.name for path in paths[1:]])
+        self.assertNotIn(str(self.root),json.dumps(ready))
+        self.assertEqual(self.a.page()['total'],1)
+        with self.assertRaises(ValueError):
+            self.a.start('import',token=first['token'])
+        result = self.runjob('import',token=ready['token'],source=ready['source'],license=ready['license'])
+        self.assertEqual((result['added'],result['duplicates']),(3,0))
+        self.assertEqual(self.a.page()['total'],4)
+        self.assertTrue(all(item['source']=='fixture' for item in self.a.page()['items']))
+
+    def test_retry_retains_original_file_identity_and_expires(self):
+        token = self.select(self.file)
+        with patch.object(self.a,'require_space',side_effect=ValueError('no space')):
+            failed = self.runjob('import','failed',token=token)
+        self.file.write_bytes(b'changed')
+        review = self.a.start('retry',token=failed['token'])
+        self.assertEqual(review['total'],35)
+        stopped = self.runjob('import','failed',token=review['token'])
+        self.assertIn('文件已改变',stopped['errors'][0])
+        self.assertEqual(self.a.page()['total'],0)
+        self.runjob('cleanup')
+        with self.assertRaises(ValueError):
+            self.a.start('retry',token=stopped['token'])
+
+    def test_completion_during_page_read_requests_one_more_poll(self):
+        from contextlib import contextmanager
+        original = self.a.db
+        self.a.job = dict(state='busy',action='import')
+        @contextmanager
+        def finish_during_read():
+            with original() as db:
+                yield db
+            self.a.job['state'] = 'done'
+        with patch.object(self.a,'db',finish_during_read):
+            self.assertEqual(self.a.page()['job']['state'],'busy')
+        self.assertEqual(self.a.page()['job']['state'],'done')
+
+    def test_remote_pinned_intake_cannot_become_a_desktop_retry(self):
+        self.a.start_verified_upload(self.file,self.file.name,ma.stamp(self.file.stat()),
+                                     'fixture','demo','0'*64)
+        failed = wait(self.a)
+        self.assertEqual(failed['state'],'failed')
+        self.assertNotIn('retry_count',failed)
+        with self.assertRaises(ValueError):
+            self.a.start('retry',token=failed['token'])
+        self.assertEqual(self.a.page()['total'],0)
+
     def test_same_size_different_payload_must_copy(self):
         self.add()
         other = self.root/'other.gguf'
@@ -161,9 +257,16 @@ class ModelAssets(unittest.TestCase):
             try:
                 self.assertTrue(entered.wait(3))
                 self.a.cancel(job['token'])
+                self.assertTrue(self.a.status()['cancelling'])
             finally:
                 gate.set()
             self.assertEqual(wait(self.a)['state'],'cancelled')
+        self.assertEqual(self.a.status()['retry_count'],1)
+        self.a.cancel(job['token'])
+        self.assertNotIn('retry_count',self.a.status())
+        self.assertIsNone(self.a.retry_batch)
+        with self.assertRaises(ValueError):
+            self.a.start('retry',token=job['token'])
         self.assertEqual(self.a.page()['total'],1)
         self.assertFalse((self.a.root/'copy.part').exists())
 

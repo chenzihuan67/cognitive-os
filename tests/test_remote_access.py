@@ -111,6 +111,73 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(self.api(session,'result',{'ident':task})['data'],data['data'])
         return task
 
+    def test_handoff_is_test_only_and_stops_without_retiring_data(self):
+        headers={'Host':HOST,'Origin':'https://'+HOST,'Content-Type':'application/x-www-form-urlencoded',
+                 'Cf-Access-Jwt-Assertion':self.personal[2]}
+        body=urlencode({'name':'private-owner','password':PASSWORD+'p'})
+        before=self.owner('status')['sessions']
+        self.assertEqual(self.request(self.remote_port,'POST','/handoff',body,headers)[0],403)
+        self.assertEqual(self.owner('status')['sessions'],before)
+        self.assertEqual(self.request(self.remote_port,'GET','/handoff',
+                                     headers={**headers,'Cookie':self.personal[0]})[0],403)
+        headers['Cf-Access-Jwt-Assertion']=self.test[2]
+        self.assertEqual(self.request(self.remote_port,'GET','/handoff',
+                                     headers={**headers,'Cookie':self.test[0]})[1]['Location'],'/remote-control')
+        for action in ('handoffStart','handoffStatus','handoffConfirm'):
+            self.api(self.personal,action,want=403)
+        extra=self.login('company-test',PASSWORD)
+        project=self.api(self.test,'project',{'title':'retained'})
+        self.api(self.test,'remoteOwner',{'operation':'pauseTest'},want=403)
+        state=self.owner('pauseTest')
+        self.assertTrue(state['listening'])
+        self.assertEqual([r['role'] for r in state['sessions']],['personal'])
+        for session in (self.test,extra):
+            self.api(session,'snapshot',want=403)
+        self.assertEqual(self.request(self.remote_port,'POST','/handoff',
+                         urlencode({'name':'company-test','password':PASSWORD}),headers)[0],403)
+        self.assertIn(project,[r['id'] for r in self.api(self.personal,'snapshot')['projects']])
+        self.owner('account',name='company-test',password=PASSWORD+'2',hours=1,role='test',identity='service:fixture.access')
+        self.api(self.test,'snapshot',want=403)
+        fresh=self.login('company-test',PASSWORD+'2')
+        self.assertEqual(self.api(fresh,'snapshot')['projects'][0]['id'],project)
+
+    def test_handoff_receipt_requires_same_session_real_work_and_fresh_nonce(self):
+        other=self.login('company-test',PASSWORD)
+        proof=self.api(self.test,'handoffStart')
+        task=proof['task']
+        self.api(self.test,'handoffConfirm',dict(proof,batch='0'*32),want=403)
+        project=self.api(self.test,'project',{'title':'fixture'})
+        self.api(self.test,'submit',dict(project=project,request=task,kind='report',
+                      data=base64.b64encode(b'id,amount\na,9\na,\na,-2\n').decode()))
+        self.api(self.test,'run',{'ident':task})
+        data=self.api(self.test,'result',{'ident':task,'preview':True})
+        self.api(self.test,'decide',dict(ident=task,action='accept',
+                 note=hashlib.sha256(base64.b64decode(data['data'])).hexdigest()))
+        self.api(self.test,'close',{'project':project})
+        self.api(self.test,'result',{'ident':task})
+        uploaded=self.api(self.test,'vaultUpload',dict(name='check.txt',
+                          data=base64.b64encode(('Cognitive OS test '+task).encode()).decode()))
+        args=dict(proof,batch=uploaded['batch'])
+        self.api(self.test,'handoffConfirm',args,want=403)
+        item,=self.api(self.test,'vaultList')
+        self.api(self.test,'vaultSearchContent',dict(query=task,selection=[[item['batch'],item['occurrence']]]))
+        self.assertEqual(self.download(other,item,Range='bytes=0-')[0],206)
+        self.assertEqual(self.download(self.test,item,Range='bytes=0-2')[0],206)
+        self.api(self.test,'handoffConfirm',args,want=403)
+        self.assertEqual(self.download(self.test,item,Range='bytes=0-')[0],206)
+        self.api(other,'handoffConfirm',args,want=403)
+        self.api(self.test,'handoffConfirm',dict(proof,batch='0'*32),want=403)
+        receipt=self.api(self.test,'handoffConfirm',args)
+        self.assertTrue(receipt['confirmed'])
+        self.assertEqual(self.api(self.test,'handoffStatus')['receipt'],task[:8])
+        self.api(self.test,'handoffConfirm',args,want=403)
+        self.assertEqual(self.api(other,'handoffStatus')['checked_at'],0)
+        self.assertEqual([s['checked_at'] for s in self.owner('status')['sessions'] if s['checked_at']],
+                         [receipt['confirmed']])
+        self.api(self.test,'handoffStart')
+        self.api(self.test,'handoffConfirm',args,want=403)
+        self.assertEqual(self.api(self.test,'handoffStatus')['checked_at'],0)
+
     def test_real_role_isolation_and_studio_report_workflow(self):
         private=self.api(self.personal,'project',{'title':'private synthetic project'})
         private_task=self.report(self.personal,private)

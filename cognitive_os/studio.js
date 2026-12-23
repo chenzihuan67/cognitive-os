@@ -649,6 +649,43 @@ if(remote){
   bind($("remoteLogout"),async()=>{await api("remoteLogout");location.assign("/")});
 }
 
+function handoffPanel(status){
+  const box=el("section","","handoffPanel"), now=Date.now()/1000;
+  box.id="handoff";
+  const active=status.accounts.some(a=>a.role==="test" && a.enabled && a.expires>now);
+  const sessions=status.sessions.filter(s=>s.role==="test" && s.expires>now);
+  const checks=el("ol"), controls=el("div","","assetRow");
+  const checked=sessions.filter(s=>s.checked_at).sort((a,b)=>b.checked_at-a.checked_at);
+  const add=(ok,msg)=>checks.append(el("li",msg,ok?"ok":"wait"));
+  box.append(el("h2","远程接手 · 测试工作区"),checks);
+  add(status.auth_ready,status.auth_ready?"认证组件已就绪":"先运行 start-remote-prerequisites.cmd，完成后重新启动本机程序。");
+  add(active,active?"测试账号有效":"在下方创建测试账号，使用独立的 Access 身份。");
+  add(status.listening,status.listening?"本机认证入口已开启":status.listener_error?"入口恢复失败，请核实依赖和端口后重新启用。":"确认 HTTPS 保护后启用独立远程入口。");
+  const t=status.tunnel;
+  add(t.edge_connected,t.edge_connected?"连接器已连接边缘":t.error?"连接器启动失败，请核实程序摘要和配置。":
+    t.process_running?"连接器启动中，稍后刷新。":"本机连接器未运行。若另有专用连接器，请从外网检查。");
+  add(checked.length>0,checked.length?`有效测试会话中 ${checked.length} / ${sessions.length} 已完成应用验收，请核对回执编号。`:
+    sessions.length?"测试账号已登录，尚未在当前会话完成验收。":"等待测试账号登录并验收。");
+  for(const s of checked)box.append(el("small",`回执 ${s.receipt} · ${s.name} · ${new Date(s.checked_at*1000).toLocaleString()}`));
+  if(status.listening && active){
+    const address=el("input");address.readOnly=true;address.value="https://"+status.host+"/handoff";
+    address.setAttribute("aria-label","测试接手地址");
+    const copied=el("span");copied.setAttribute("role","status");
+    controls.append(address,button("复制接手地址",async()=>{
+      try{await navigator.clipboard.writeText(address.value);copied.textContent="已复制，仅包含网址。"}
+      catch{address.select();copied.textContent="已选中地址，请复制。"}
+    },"primary"),copied);
+    box.append(el("p","仅分享下方地址。本人在接收方浏览器完成 Access 和测试账号登录，再交还浏览器。接手方进入控制台运行自动验收。"));
+  }
+  const actions=el("div","","assetRow");
+  actions.append(button("刷新接手状态",remoteSettings));
+  if(active||sessions.length)actions.append(button("暂停全部测试访问",async()=>{
+    if(!confirm("禁用所有测试账号并撤销测试会话。保留测试数据和私人访问。在途操作可能完成。再次接手需要本机重设测试账号。"))return;
+    await api("remoteOwner",{operation:"pauseTest"});await remoteSettings();
+  },"destroy"));
+  box.append(controls,actions,el("small","回执仅说明本次会话的应用操作结果。请在独立外网环境验收实际线路。"));
+  return box;
+}
 function remoteInput(label,value="",type="text"){
   const row=el("label",label),input=el("input");input.type=type;input.value=value;
   row.append(input);return [row,input];
@@ -712,26 +749,26 @@ async function remoteSettings(){
     modal("测试环境退出回执",details("实际清理及待处理项",r));
   },"destroy");
   const [publicRow,publicKey]=remoteInput("发布签名公钥（64 位十六进制）");
-  const autoUpdate=el("input");autoUpdate.type="checkbox";
+  const autoUpdate=el("input");autoUpdate.type="checkbox";autoUpdate.checked=status.automatic;
   const autoRow=el("label","允许受信签名版本自动试运行、排空任务和切换");autoRow.prepend(autoUpdate);
   const setTrust=button("设置本机版本信任",async()=>{
     if(!confirm("只信任本人控制且已审核的签名密钥。签名发布将运行新版应用代码；不得使用远程测试账号可任意签名的密钥。继续？"))return;
     const r=await api("remoteOwner",{operation:"releaseTrust",public_key:publicKey.value,automatic:autoUpdate.checked});
     modal("已设置发布信任",details("版本状态",r));
   });
-  modal("远程访问设置",el("p",status.listening?`本机认证入口已启用 · Tunnel 目标 127.0.0.1:${status.port} · https://${status.host}`:`远程入口关闭 · Tunnel 目标 127.0.0.1:${status.port}`),
+  modal("远程访问设置",handoffPanel(status),el("p",status.listening?`本机认证入口已启用 · Tunnel 目标 127.0.0.1:${status.port} · https://${status.host}`:`远程入口关闭 · Tunnel 目标 127.0.0.1:${status.port}`),
     el("p","私人和公司测试账号相互独立。公网入口需实际配置 Cloudflare Access / Tunnel；此处不会自动开通外网。模型名称和摘要仅留本机。"),
     el("h3","账号管理"),nameRow,identityRow,passRow,expiryRow,role,actions,accountList,
     el("h3","访问入口"),hostRow,teamRow,audRow,hoursRow,resumeRow,el("label","角色模型许可（名称 → 精确摘要）"),pickModels,picker,pins,selfModelsRow,sharedReleaseRow,protection,network,
     el("h3","公网连接器"),el("p",status.tunnel.edge_connected?"连接器已连接边缘；仍需从外网实际登录验证":status.tunnel.process_running?"连接器启动中":"连接器未运行"),tokenRow,shaRow,saveRow,tunnelControls,
-    el("h3","受控版本更新"),publicRow,autoRow,setTrust,retire,details("当前会话",status.sessions),details("最近访问记录",status.audit));
+    el("h3","受控版本更新"),el("p",status.trusted?"已设置本机签名信任":"尚未设置签名信任，暂不能接收签名更新。"),publicRow,autoRow,setTrust,retire,details("当前会话",status.sessions),details("最近访问记录",status.audit));
 }
 bind($("remoteSettings"),remoteSettings);
 
-let lastBinding="", assetOffset=0, assetBin=false, assetSeq=0, assetTimer, assetToken, assetSearch;
+let lastBinding="", assetReviewToken="", assetOffset=0, assetBin=false, assetSeq=0, assetTimer, assetToken, assetSearch;
 const assetBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":
   n<1073741824?(n/1048576).toFixed(1)+" MiB":(n/1073741824).toFixed(2)+" GiB";
-const assetLabels={deploy:"部署到 ComfyUI",detach:"移除部署",detect:"重新识别",cleanup:"重试清理",files:"选择文件",folder:"扫描目录",import:"批量导入",trash:"移入回收站",
+const assetLabels={retry:"重新核对剩余文件",deploy:"部署到 ComfyUI",detach:"移除部署",detect:"重新识别",cleanup:"重试清理",files:"选择文件",folder:"扫描目录",import:"批量导入",trash:"移入回收站",
   restore:"校验并恢复",verify:"校验副本",purge:"永久删除"};
 async function assetPreview(token,offset=0){
   const page=await api("assetPreview",{token,offset});
@@ -741,34 +778,62 @@ async function assetPreview(token,offset=0){
   modal("待导入清单 · "+(offset+1)+"–"+(offset+page.files.length)+" / "+page.count,
     ...page.files.map(f=>el("p",f.name+" · "+assetBytes(f.size))),list);
 }
+function importProgress(box,j){
+  const phase={hash:"核对原文件",reuse:"校验已有副本",copy:"暂存新副本",sync:"正在写入磁盘",register:"登记资产"}[j.phase];
+  if(!phase)return;
+  const bar=el("progress");
+  bar.setAttribute("aria-label",phase);
+  const info=[phase];
+  if(j.phase_total){
+    bar.max=j.phase_total;bar.value=j.phase_bytes;
+    info.push(assetBytes(j.phase_bytes)+" / "+assetBytes(j.phase_total));
+    if(j.bytes_per_second){
+      const t=j.eta_seconds;
+      info.push(assetBytes(j.bytes_per_second)+"/秒","本步骤预计还需 "+(t<60?t+" 秒":Math.floor(t/60)+" 分 "+t%60+" 秒"));
+    }
+  }
+  if(j.wait_seconds)info.push("已连续 "+j.wait_seconds+" 秒没有新的进度");
+  box.append(bar,el("small",info.join(" · ")));
+}
 function assetProgress(j){
   const box=$("assetJob"), busy=j.state==="busy", ready=j.state==="ready";
   assetToken=j.token;
   box.replaceChildren();
-  $("assetStop").hidden=!ready&&!(busy&&["import","folder","verify","restore","deploy"].includes(j.action));
+  $("assetStop").hidden=!ready&&!(busy&&!j.cancelling&&["import","folder","verify","restore","deploy"].includes(j.action));
   $("assetReview").hidden=!ready||Boolean(remote);
   $("assetFiles").disabled=$("assetFolder").disabled=busy||ready;
   if(!j.state)return;
+  if(ready&&j.token!==assetReviewToken){
+    assetReviewToken=j.token;
+    $("assetSource").value=j.source||"";
+    $("assetLicense").value=j.license||"";
+  }
   const label={busy:"进行中",ready:"待确认",done:"完成",partial:"部分完成",failed:"失败",
     empty:"未选择可导入文件",cancelled:"已取消，已提交的副本保留",interrupted:"上次中断，请核对已登记项"}[j.state];
   box.append(el("strong",[assetLabels[j.action],label].filter(Boolean).join(" · ")));
   if(j.count)box.append(el("p",j.count+" 个文件 · "+assetBytes(j.total)));
+  if(j.cancelling)box.append(el("p","正在取消，等待当前读写结束…"));
   if(j.action==="deploy"&&j.state==="done")box.append(el("p","在创作台的图片页选择已部署的检查点。LoRA 需搭配 SDXL 底模。"));
   if(ready&&j.new_copy_budget<j.total)box.append(el("p","可用空间 "+assetBytes(j.space)+"，安全余量外可用于新副本 "+assetBytes(j.new_copy_budget)+"；内容校验后会复用相同副本。"));
   if(ready)box.append(el("p",j.preview.join("、")+(j.count>10?" 等，仅显示前 10 项":"")));
   if(ready&&j.count>10)box.append(button("查看完整清单",()=>assetPreview(j.token)));
-  if(j.action==="import")box.append(el("p","已处理 "+j.done+" · 新增 "+j.added+" · 已登记 "+j.duplicates));
+  if(j.action==="import")box.append(el("p","已处理 "+j.done+" / "+j.count+" · 新增 "+j.added+" · 已登记 "+j.duplicates));
   if(j.action==="import"){
     box.append(el("p","实际暂存逻辑量 "+assetBytes(j.staged_bytes||0)+" · 原样复用 "+assetBytes(j.reused_bytes||0)));
-    if(busy&&j.phase)box.append(el("small",({hash:"校验内容",reuse:"校验已有副本",copy:"暂存新副本",register:"登记资产"})[j.phase]||""));
   }
   if(busy&&j.current)box.append(el("p",j.current));
-  if(busy&&j.total){
+  if(busy&&j.action==="import")importProgress(box,j);
+  else if(busy&&j.total&&j.action!=="folder"&&j.action!=="files"){
     const bar=el("progress");bar.max=j.total;bar.value=j.bytes;
     box.append(bar,el("small",assetBytes(j.bytes)+" / "+assetBytes(j.total)));
   }
   if(j.skipped||j.failed)box.append(el("p","跳过 "+j.skipped+" · 失败 "+j.failed));
   for(const msg of j.errors||[])box.append(el("div",msg,"error"));
+  if(!remote&&j.retry_count){
+    box.append(el("p","已登记的文件会保留。未完成的文件会从头校验。原件改动、开始其他资产操作或重启后需重新选择。"),
+      button("重新核对未完成的 "+j.retry_count+" 项",()=>assetStart({action:"retry",token:j.token})),
+      button("清除重试清单",async()=>{await api("assetCancel",{token:j.token});await assetList()}));
+  }
 }
 async function assetList(poll=false){
   clearTimeout(assetTimer);

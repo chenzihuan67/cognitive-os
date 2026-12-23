@@ -55,7 +55,7 @@ def preview(goal, catalog, occurrences, model_output=None, *, structured=True):
     return {"schema": SCHEMA, "goal": goal, "catalog_sha256": wf.digest([catalog,occurrences]),
             "status": "unique_alias" if deterministic else "ambiguous" if matches else "unresolved",
             "candidate": deterministic, "model_suggestion": proposal,
-            "syntax_valid": choice is not None, "model_agrees": proposal == deterministic if choice is not None else False,
+            "syntax_valid": choice is not None, "model_agrees": deterministic is not None and proposal == deterministic,
             "options": [{"id": i["id"], "description": i["description"], "tasks_sha256": wf.digest(i["tasks"])}
                         for i in catalog], "authority": "none", "owner_confirmation_required": True}
 

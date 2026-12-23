@@ -151,6 +151,12 @@ dialog::backdrop{background:#10172d75;backdrop-filter:blur(3px)}
 td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line)}
 th{background:var(--paper)}
 #preview .error{color:#ac3030}
+.handoffPanel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.handoffPanel ol{padding-left:22px;margin:8px 0}
+.handoffPanel .wait{color:var(--warn)}
+.handoffPanel .ok{color:var(--good)}
+.handoffPanel input[readonly]{flex:1;min-width:min(210px,100%);width:100%}
+.handoffPanel small{display:block;color:var(--muted)}
 @media(min-width:1550px){:root{--side:275px}main{padding-top:45px}}
 @media(max-width:1030px){:root{--side:210px}aside{padding:18px 10px}.brand{font-size:17px}.brand svg{width:29px}.fields{grid-template-columns:1fr 1fr}main{padding:22px}.buttons{gap:3px}.machine>.row{gap:2px}.machine small{font-size:11px}#system{padding:10px}}
 @media(max-width:850px){

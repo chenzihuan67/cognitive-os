@@ -6,6 +6,7 @@ The local owner controls the listener, accounts and model pins. Requests can
 only reach typed, scoped application operations; there is no shell or path API.
 """
 from contextlib import closing, contextmanager, nullcontext
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from hashlib import pbkdf2_hmac, sha256
 from html import escape
@@ -71,6 +72,65 @@ def model_pins(value):
         need(isinstance(name, str) and 0 < len(name) <= 160 and
              all(c.isprintable() for c in name) and isinstance(pin, str) and PIN.fullmatch(pin))
     return value
+
+
+@dataclass
+class Handoff:
+    """Per-login observations, never an authorization grant or bearer token.
+
+    Only successful, scoped calls can advance the check. The short-lived job
+    ID is public to the test client. It cannot resume or identify a session.
+    """
+    task: str = ''
+    deadline: float = 0
+    stage: str = ''
+    project: str = ''
+    batch: str = ''
+    confirmed: int = 0
+
+    def start(self):
+        self.task, self.deadline = uuid4().hex, time.monotonic()+300
+        self.stage, self.project, self.batch, self.confirmed = 'project', '', '', 0
+        return {'task':self.task}
+
+    def observe(self, action, args, result):
+        if not self.task or self.stage != action or time.monotonic() >= self.deadline:
+            return
+        if action == 'project':
+            self.project = result
+            self.stage = 'submit'
+        elif (action == 'submit' and result == self.task and args.get('kind') == 'report'
+              and args.get('project') == self.project):
+            self.stage = 'run'
+        elif action == 'run' and args.get('ident') == self.task:
+            self.stage = 'decide'
+        elif action == 'decide' and args.get('ident') == self.task and args.get('action') == 'accept':
+            self.stage = 'close'
+        elif action == 'close' and args.get('project') == self.project:
+            self.stage = 'result'
+        elif action == 'result' and args.get('ident') == self.task:
+            expected = studio_tools.report(b'id,amount\na,9\na,\na,-2\n')
+            if result['data'] == base64.b64encode(expected).decode():
+                self.stage = 'vaultUpload'
+        elif action == 'vaultUpload' and result['sha'] == sha256(('Cognitive OS test '+self.task).encode()).hexdigest():
+            self.batch = result['batch']
+            self.stage = 'vaultSearchContent'
+        elif (action == 'vaultSearchContent' and args.get('query') == self.task
+              and len(args['selection']) == 1 and args['selection'][0][0] == self.batch
+              and result.get('hits')):
+            self.stage = 'download'
+
+    def downloaded(self, batch):
+        if self.stage == 'download' and batch == self.batch:
+            self.stage = 'confirm'
+
+    def confirm(self, args):
+        fields(args, ('task','batch'))
+        need(self.stage == 'confirm' and time.monotonic() < self.deadline
+             and args['task'] == self.task and args['batch'] == self.batch)
+        self.stage = 'done'
+        self.confirmed = int(time.time())
+        return {'confirmed': self.confirmed}
 
 
 class RemoteAccess:
@@ -153,13 +213,23 @@ class RemoteAccess:
                 'SELECT name,expires,enabled,role,identity FROM accounts ORDER BY name')]
             now = int(time.time())
             self.sessions = {k: v for k, v in self.sessions.items() if v[2] > now}
+            versions = self.releases.status()
+            try:
+                from jwt import PyJWKClient
+                from jwt.algorithms import RSAAlgorithm
+                from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+                auth_ready = all((PyJWKClient, RSAAlgorithm, Ed25519PublicKey))
+            except (ImportError, OSError):
+                auth_ready = False
             return dict(host=host, expires=expiry, models=models, accounts=accounts,resume=resume,team=team,audience=audience,
+                        automatic=versions['automatic'], trusted=versions['trusted'], auth_ready=auth_ready,
                         self_models=bool(db.execute('SELECT self_models FROM settings').fetchone()[0]),
                         shared_release=bool(db.execute('SELECT shared_release FROM settings').fetchone()[0]),
                         listening=self.http is not None and expiry > now, listener_error=self.listener_error,
                         port=self.http.server_port if self.http else self.port,
                         tunnel=self.tunnel.status(),vault_cleanup_pending=len(self.transfers.pending_cleanup),
-                        sessions=[dict(name=v[0], expires=v[2]) for v in self.sessions.values()],
+                        sessions=[dict(name=v[0], role=v[3], expires=min(expiry,v[2]), receipt=v[5].task[:8] if v[5].confirmed else '',
+                                       checked_at=v[5].confirmed) for v in self.sessions.values() if expiry > now],
                         audit=[dict(stamp=t, actor=a, action=b, status=c) for t,a,b,c in db.execute(
                             'SELECT stamp,actor,action,status FROM audit ORDER BY id DESC LIMIT 50')])
 
@@ -205,7 +275,12 @@ class RemoteAccess:
             self.log('owner', 'disable', 'ok')
             return self.status()
         with self.lock:
-            if operation == 'account':
+            if operation == 'pauseTest':
+                fields(args)
+                with self.db() as db:
+                    db.execute("UPDATE accounts SET enabled=0 WHERE role='test'")
+                self.sessions = {k:v for k,v in self.sessions.items() if v[3]!='test'}
+            elif operation == 'account':
                 fields(args, ('name','password','hours','role','identity'))
                 name, hours, role = args['name'], args['hours'], args['role']
                 identity=access_identity(args['identity'])
@@ -353,7 +428,7 @@ class RemoteAccess:
         try:return verifier.verify(header)
         except ValueError:raise Denied('Access identity rejected') from None
 
-    def login(self, name, password, identity):
+    def login(self, name, password, identity, *, test_only=False):
         need(isinstance(name,str) and USER.fullmatch(name) and isinstance(password,str) and 16<=len(password)<=256)
         with self.lock:
             now = time.time()
@@ -364,13 +439,13 @@ class RemoteAccess:
                 row = db.execute('SELECT salt,proof,expires,enabled,role,identity FROM accounts WHERE name=?',(name,)).fetchone()
             salt, proof, expiry, enabled, role, expected = row or (b'\0'*32,b'\0'*32,0,0,'test','')
             valid = secrets.compare_digest(password_hash(password,salt),proof)
-            if not (valid and enabled and expiry > now and identity==expected):
+            if not (valid and enabled and expiry > now and identity==expected and (not test_only or role=='test')):
                 self.log('anonymous','login','denied')
                 raise Denied('Invalid account or password')
             self.sessions = {k:v for k,v in self.sessions.items() if v[2]>now}
             need(len(self.sessions)<32, 'Session limit')
             token = secrets.token_urlsafe(32)
-            self.sessions[sha256(token.encode()).digest()] = (name,secrets.token_urlsafe(32),min(expiry,int(now)+8*3600),role,identity)
+            self.sessions[sha256(token.encode()).digest()] = (name,secrets.token_urlsafe(32),min(expiry,int(now)+8*3600),role,identity,Handoff())
             self.log(name, 'login', 'ok')
             return token
 
@@ -729,7 +804,16 @@ def make_server(access, port):
                     while left:
                         data=source.read(min(1<<20,left))
                         need(data and stamp(os.fstat(source.fileno()))==before and alive())
-                        self.wfile.write(data);left-=len(data)
+                        if ranges and first==0 and end==size and size<=128 and session[3]=='test':
+                            # Serialize completion of the tiny fixture with the following
+                            # confirmation request. Do not hold the lock on bulk transfers.
+                            with access.lock:
+                                need(alive())
+                                self.wfile.write(data)
+                                if left==len(data):session[5].downloaded(batch)
+                        else:
+                            self.wfile.write(data)
+                        left-=len(data)
                 access.log(session[0],'vaultStream','ok')
             except (OSError,ValueError,RuntimeError,sqlite3.Error):
                 access.log(session[0],'vaultStream','failed')
@@ -742,6 +826,12 @@ def make_server(access, port):
             identity=self.identity()
             if not identity:return self.reply(403)
             session=access.session(self.token(),identity)
+            if self.path=='/handoff':
+                if session:
+                    if session[3]!='test':
+                        return self.reply(403,'请在独立浏览器使用测试身份接手。'.encode())
+                    return self.reply(303,headers=(('Location','/remote-control'),))
+                return self.reply(200,HANDOFF_LOGIN.encode(),'text/html; charset=utf-8')
             if self.path=='/remote.css':return self.reply(200,Path(__file__).with_name('remote.css').read_bytes(),'text/css; charset=utf-8')
             if self.path=='/' and not session:
                 return self.reply(200,LOGIN.encode(),'text/html; charset=utf-8')
@@ -771,12 +861,14 @@ def make_server(access, port):
                 need(not self.headers.get_all('Transfer-Encoding',[]))
                 length,=self.headers.get_all('Content-Length',[])
                 need(length.isdecimal() and 0<int(length)<=BODY_LIMIT)
-                if self.path=='/login':
+                if self.path in ('/login','/handoff'):
                     need(int(length)<=4096 and self.headers.get_content_type()=='application/x-www-form-urlencoded')
                     form=parse_qs(self.rfile.read(int(length)).decode(),strict_parsing=True,max_num_fields=2)
                     need(set(form)=={'name','password'} and all(len(v)==1 for v in form.values()))
-                    token=access.login(form['name'][0],form['password'][0],identity)
-                    return self.reply(303,headers=(('Location','/'),('Set-Cookie',f'{COOKIE}={token}; Secure; HttpOnly; SameSite=Strict; Path=/')))
+                    handoff=self.path=='/handoff'
+                    token=access.login(form['name'][0],form['password'][0],identity,test_only=handoff)
+                    return self.reply(303,headers=(('Location','/remote-control' if handoff else '/'),
+                                   ('Set-Cookie',f'{COOKIE}={token}; Secure; HttpOnly; SameSite=Strict; Path=/')))
                 chunk=re.fullmatch(r'/vault-chunk/([0-9a-f]{32})/([0-9]{1,12})',self.path)
                 if not chunk and self.path!='/api':return self.reply(404)
                 if chunk:
@@ -797,8 +889,21 @@ def make_server(access, port):
                 try:
                     try:
                         if chunk:result=access.transfers.chunk(session[3],chunk[1],int(chunk[2]),body)
+                        elif action in ('handoffStart','handoffConfirm','handoffStatus'):
+                            with access.lock:
+                                need(session[3]=='test' and access.session(token,identity)==session)
+                                if action=='handoffConfirm':
+                                    result=session[5].confirm(req['args'])
+                                else:
+                                    fields(req['args'])
+                                    result=session[5].start() if action=='handoffStart' else dict(
+                                        receipt=session[5].task[:8] if session[5].confirmed else '',
+                                        checked_at=session[5].confirmed,expires=min(session[2],access.config()[1]))
                         else:result=access.dispatch(session[3],action,req['args'])
-                        if action.startswith('vault'):need(access.session(token,identity)==session)
+                        with access.lock:
+                            need(access.session(token,identity)==session)
+                            if session[3]=='test' and not chunk:
+                                session[5].observe(action,req['args'],result)
                     except Exception:
                         access.log(session[0],action if isinstance(action,str) and re.fullmatch(r'[A-Za-z]{1,32}',action) else 'invalid','failed')
                         raise
@@ -815,4 +920,9 @@ def make_server(access, port):
     return BoundedServer(('127.0.0.1',port),Handler)
 
 
-LOGIN = '''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cognitive OS · 远程登录</title><link rel="stylesheet" href="/remote.css"></head><body class="remote-login"><main><h1>Cognitive OS</h1><p>通过已授权身份进入自己的私人工作台或测试工作台。</p><form action="/login" method="post"><label>账号 <input name="name" autocomplete="username" required maxlength="40"></label><p><label>密码 <input name="password" type="password" autocomplete="current-password" required maxlength="256"></label></p><button>登录</button></form></main></body></html>'''
+LOGIN_PAGE = '''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cognitive OS · 远程登录</title><link rel="stylesheet" href="/remote.css"></head><body class="remote-login"><main><h1>Cognitive OS</h1><p>{note}</p><form action="{endpoint}" method="post"><label>账号 <input name="name" autocomplete="username" required maxlength="40"></label><p><label>密码 <input name="password" type="password" autocomplete="current-password" required maxlength="256"></label></p><button>登录</button></form></main></body></html>'''
+
+LOGIN = LOGIN_PAGE.format(note='通过已授权身份进入自己的私人工作台或测试工作台。',endpoint='/login')
+HANDOFF_LOGIN = LOGIN_PAGE.format(
+    note='远程接手仅限测试账号。请本人在独立浏览器使用专用测试身份登录，再交还浏览器。不要保存密码或在此登录私人邮箱和私人工作台。',
+    endpoint='/handoff')

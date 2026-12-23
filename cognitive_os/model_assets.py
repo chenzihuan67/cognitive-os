@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import sys
 from threading import Event, Lock, Thread
+from time import monotonic
 from uuid import uuid4
 
 from .studio_comfy import FILES
@@ -130,6 +131,8 @@ class Assets:
         self.stop = Event()
         self.job = {}
         self.verified = {}
+        self.retry_batch = None
+        self.phase_start = self.last_chunk = 0.0
         self.pending = []
         with self.db() as db:
             require(db.execute("PRAGMA user_version").fetchone()[0] in (0,1), '不支持此资产库版本')
@@ -203,6 +206,9 @@ class Assets:
     def page(self, trash=False, offset=0, query=''):
         require(type(trash) is bool and type(offset) is int and offset>=0 and
                 isinstance(query,str) and len(query)<=200, '筛选参数错误')
+        # Take the job snapshot first. If registration completes while reading
+        # the page, the client must still poll once to get the newly added rows.
+        job = self.status()
         with self.db() as db:
             where = ' FROM assets a WHERE trash=?'
             args = (trash,)
@@ -230,8 +236,7 @@ class Assets:
             history = [dict(r) for r in db.execute(
                 'SELECT action,state,started,done,failed FROM operations ORDER BY rowid DESC LIMIT 10')]
             size = db.execute('SELECT coalesce(sum(size),0) FROM (SELECT size FROM assets GROUP BY sha)').fetchone()[0]
-        with self.lock:
-            return dict(items=items,total=total,size=size,cleanup=cleanup,job=dict(self.job),history=history)
+        return dict(items=items,total=total,size=size,cleanup=cleanup,job=job,history=history)
 
     def preview(self,token,offset=0):
         with self.lock:
@@ -240,13 +245,38 @@ class Assets:
             return dict(count=len(self.pending), files=[
                 dict(name=name,size=identity[2]) for _,name,identity in self.pending[offset:offset+40]])
 
+    def _snapshot_locked(self):
+        job = dict(self.job)
+        if job.get('state') == 'busy' and self.stop.is_set():
+            job['cancelling'] = True
+        if job.get('state') == 'busy' and job.get('phase') in ('hash','copy','reuse','sync','register'):
+            now = monotonic()
+            elapsed = now - self.phase_start
+            received = job['phase_bytes']
+            remaining = job['phase_total'] - received
+            # Report only this pass. Deduplication can require another complete read.
+            if now - self.last_chunk >= 5:
+                job['wait_seconds'] = int(now - self.last_chunk)
+            elif elapsed >= 1 and 0 < received and remaining > 0:
+                job['bytes_per_second'] = max(1, int(received / elapsed))
+                job['eta_seconds'] = math.ceil(remaining * elapsed / received)
+        return job
+
     def status(self):
         with self.lock:
-            return dict(self.job)
+            return self._snapshot_locked()
+
+    def _phase(self, phase, size=0):
+        with self.lock:
+            self.phase_start = self.last_chunk = monotonic()
+            self.job.update(phase=phase, phase_bytes=0, phase_total=size)
 
     def cancel(self, token):
         with self.lock:
             require(self.job.get('token') == token, '任务已改变')
+            if self.job.pop('retry_count',None):
+                self.retry_batch = None
+                return
             self.stop.set()
             if self.job['state']=='ready':
                 self.pending = []
@@ -257,8 +287,18 @@ class Assets:
             return self._start_locked(action,token,source,license,ident,confirm)
 
     def _start_locked(self, action, token='', source='', license='', ident='', confirm=''):
-        require(action in ('files','folder','import','trash','restore','purge','verify','cleanup','detect','deploy','detach'), '操作错误')
+        require(action in ('files','folder','retry','import','trash','restore','purge','verify','cleanup','detect','deploy','detach'), '操作错误')
         require(self.job.get('state')!='busy', '已有资产任务')
+        if action=='retry':
+            require(self.retry_batch and token == self.job['token'], '重试清单已变化，请重新选择')
+            pending, original_source, original_license = self.retry_batch
+            # Keep picker paths and original identity stamps in memory only. A new
+            # review token, then an explicit import, are required before any read.
+            self.job = dict(state='ready', action='retry', token=uuid4().hex,
+                            source=original_source, license=original_license, **self._summary(pending))
+            self.pending = pending
+            self.retry_batch = None
+            return dict(self.job)
         if action=='import':
             require(self.job.get('state')=='ready' and token==self.job['token'], '请重新选择')
             require(all(isinstance(x,str) and len(x)<=256 for x in (source,license)), '登记信息过长')
@@ -271,13 +311,15 @@ class Assets:
             require(1<=len(ids)<=40 and all(isinstance(i,str) and re.fullmatch('[0-9a-f]{32}',i)
                     for i in ids) and len(set(ids))==len(ids),'选择无效')
             ident = ids
+        selection = action == 'import' and self.job.get('action') in ('files','folder','retry')
+        self.retry_batch = None
         self.stop.clear()
         self.job = dict(state='busy',token=uuid4().hex,action=action,done=0,errors=[],failed=0,
                         skipped=0,bytes=0,total=0,added=0,duplicates=0,
                         staged_bytes=0,reused_bytes=0,phase='')
         if action=='import':
             self.job.update(count=len(self.pending), total=sum(item[2][2] for item in self.pending))
-        Thread(target=self.run,args=(action,source,license,ident),daemon=True).start()
+        Thread(target=self.run,args=(action,source,license,ident,selection),daemon=True).start()
         return dict(self.job)
 
     def start_verified_upload(self,path,name,identity,source,license,expected_sha):
@@ -302,8 +344,9 @@ class Assets:
         if self.stop.is_set():
             raise InterruptedError
 
-    def run(self, action, source, license, ident):
+    def run(self, action, source, license, ident, selection=False):
         job = self.job
+        failed_items = []
         state = 'done'
         recorded = False
         try:
@@ -318,13 +361,16 @@ class Assets:
                 for item in self.pending:
                     path,name,identity,*pins=item
                     self.check()
-                    job['current'] = name
+                    job.update(current=name, phase='')
+                    registered = job['added'] + job['duplicates']
                     try:
                         self.ingest(path,name,identity,source.strip(),license.strip(),*pins)
                     except InterruptedError:
                         raise
                     except (OSError,ValueError,sqlite3.Error) as exc:
                         self.error(name,exc)
+                        if registered == job['added'] + job['duplicates']:
+                            failed_items.append(item)
                     job['done'] += 1
                 if job['failed']:
                     state = 'partial' if job['added'] or job['duplicates'] else 'failed'
@@ -347,6 +393,13 @@ class Assets:
             state = 'failed'
         finally:
             with self.lock:
+                # Remote pinned uploads have their own recovery receipts. Never
+                # turn them into a desktop-picker selection or discard their pin.
+                if selection and state in ('failed','partial','cancelled'):
+                    remaining = failed_items + self.pending[job['done']:]
+                    if remaining:
+                        self.retry_batch = (remaining, source, license)
+                        job['retry_count'] = len(remaining)
                 if state!='ready' or self.stop.is_set():
                     self.pending = []
                     if state=='ready':
@@ -398,10 +451,13 @@ class Assets:
             job['count'] = len(self.pending)
         for p in paths:
             visit(p,p.parent)
+        job.update(self._summary(self.pending))
+
+    def _summary(self, pending):
         usage = shutil.disk_usage(self.root)
-        job['space'] = usage.free
-        job['new_copy_budget'] = max(0, usage.free - reserve_bytes(usage.total))
-        job['preview'] = [name for _,name,_ in self.pending[:10]]
+        return dict(count=len(pending), total=sum(item[2][2] for item in pending),
+                    space=usage.free, new_copy_budget=max(0, usage.free - reserve_bytes(usage.total)),
+                    preview=[name for _,name,_ in pending[:10]])
 
     def require_space(self, remaining, *, metadata_only=False):
         usage = shutil.disk_usage(self.root)
@@ -429,6 +485,10 @@ class Assets:
                         target.write(data)
                     self.job["staged_bytes"] += len(data)
                 transferred += len(data)
+                if self.job.get('phase') in ('hash','copy','reuse'):
+                    with self.lock:
+                        self.job['phase_bytes'] = transferred
+                        self.last_chunk = monotonic()
                 if count:
                     self.job["bytes"] += len(data)
             require(transferred == identity[2], '文件长度已改变')
@@ -447,30 +507,32 @@ class Assets:
             with self.db() as db:
                 candidate = db.execute('SELECT 1 FROM assets WHERE size=? LIMIT 1', (identity[2],)).fetchone()
             if candidate:
-                self.job['phase'] = 'hash'
+                self._phase('hash', identity[2])
                 prehash = self.transfer(path,identity,None,False)
                 dest = self.blob(prehash)
                 if os.path.lexists(dest):
-                    self.job['phase'] = 'reuse'
                     require(plain(dest).is_file() and dest.stat().st_nlink==1, '对象类型异常')
                     reuse = stamp(dest.stat())
+                    require(reuse[2]==identity[2], '已有副本损坏')
+                    self._phase('reuse', reuse[2])
                     require(self.transfer(dest,reuse,None,False)==prehash, '已有副本损坏')
                     self.require_space(0, metadata_only=True)
             if reuse is not None:
                 sha, inspected = prehash, dest
                 self.job['bytes'] += identity[2]
             else:
-                self.job['phase'] = 'copy'
+                self._phase('copy', identity[2])
                 self.require_space(identity[2])
                 with temp.open('xb') as out:
                     sha = self.transfer(path,identity,out)
                     require(prehash is None or prehash==sha, '文件内容已改变')
+                    self._phase('sync')
                     out.flush()
                     os.fsync(out.fileno())
                 self.require_space(0)
                 inspected = temp
             require(expected_sha is None or sha==expected_sha,'上传内容与发布方摘要不一致')
-            self.job['phase'] = 'register'
+            self._phase('register')
             roles = []
             fmt,note = inspect_model(inspected,name,sha,roles)
             shards = []
@@ -501,7 +563,10 @@ class Assets:
                 elif os.path.lexists(dest):
                     require(plain(dest).is_file() and dest.stat().st_nlink==1, '对象类型异常')
                     current = stamp(dest.stat())
+                    require(current[2]==identity[2], '已有副本损坏')
+                    self._phase('reuse', current[2])
                     require(self.transfer(dest,current,None,False)==sha, '已有副本损坏')
+                    self._phase('register')
                 else:
                     db.execute('INSERT INTO cleanup VALUES(?)',(sha,))
                     db.commit()

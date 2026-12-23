@@ -52,6 +52,36 @@ class QueueTests(unittest.TestCase):
         reopened.finish(first, "interrupted")
         self.assertEqual(reopened.claim()["id"], second)
 
+    def test_restart_hold_requires_local_stopped_receipt_without_replay(self):
+        from cognitive_os.cli import main
+        from cognitive_os.ship_update import update_hold
+        first, second = self.enqueue(), self.enqueue()
+        with self.assertRaises(ValueError):
+            self.queue.confirm_stopped(first)
+        self.queue.claim(first)
+        self.queue.finish(first, "interrupted")
+        review = self.queue.review(first, dict(outcome="failed", evidence="operator review",
+                                               constraints=[], expected_revision=0))
+        self.assertEqual(update_hold(self.config), "unresolved_tasks")
+        confirm = ["mark-interrupted", str(self.config), first, "--confirm-worker-stopped"]
+        self.assertEqual(main(confirm), 0)
+        self.assertEqual(main(confirm), 0)
+        reopened = JobQueue(self.config)
+        self.assertIsNone(update_hold(self.config))
+        self.assertEqual(reopened.review(first), [review])
+        self.assertEqual(reopened.claim()["id"], second)
+        self.assertEqual(update_hold(self.config), "unresolved_tasks")
+        reopened.confirm_stopped(second)
+        self.assertIsNone(update_hold(self.config))
+        self.assertEqual([x["state"] for x in reopened.jobs()], ["interrupted"]*2)
+        self.assertIsNone(reopened.claim())
+        from contextlib import closing
+        with closing(reopened.connect()) as db, db:
+            db.execute("UPDATE stopped_workers SET started='stale' WHERE job=?", (first,))
+        self.assertEqual(update_hold(self.config), "unresolved_tasks")
+        with self.assertRaises(ValueError):
+            reopened.confirm_stopped(first)
+
     def test_reject_unknown_and_checkout(self):
         with self.assertRaisesRegex(ValueError, "unknown project"):
             self.queue.enqueue("missing", [sys.executable, "-c", "pass"])

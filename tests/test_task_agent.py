@@ -2,6 +2,8 @@ from contextlib import closing
 from importlib.util import find_spec
 from pathlib import Path
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -206,6 +208,106 @@ class TaskIntegration(unittest.TestCase):
         with closing(Vault(self.root/"vault")) as v:
             v.withdraw("a")
         self.assertEqual({s["outcome"] for s in supervisor.pump(self.root,anchor)["outcomes"]},{"blocked"})
+
+    def test_stalled_checkpoint_blocks_without_restarting(self):
+        p = self.create([search("first", "ORCHID"), table("second", "MAPLE")])
+        agent.advance(*p, quantum=1)
+        original = agent.graph_for
+
+        def stalled(*args):
+            graph = original(*args)
+            graph.invoke = lambda *a, **kw: None
+            return graph
+
+        with patch.object(agent, "graph_for", side_effect=stalled):
+            with self.assertRaisesRegex(ValueError, "checkpoint did not advance"):
+                agent.advance(*p)
+        self.assertEqual(agent.status(*p)["completed"], 1)
+        self.assertEqual(agent.advance(*p)["completed"], 2)
+
+    def test_supervisor_survives_exit_after_checkpoint_and_publication(self):
+        from cognitive_os import task_supervisor as supervisor
+        left = self.create([search("first", "ORCHID"), table("second", "MAPLE")])
+        right = self.create([table("other", "ORCHID")])
+        runs = [{"id": p[1], "anchor": p[2]} for p in (left, right)]
+        anchor = supervisor.initialize(self.root, runs)["supervisor_sha256"]
+        crash = """
+import os, sys
+from pathlib import Path
+from cognitive_os import task_supervisor as s
+action = getattr(s.task, sys.argv[3])
+def exit_after_commit(*args, **kwargs):
+    action(*args, **kwargs)
+    os._exit(73)
+setattr(s.task, sys.argv[3], exit_after_commit)
+s.pump(Path(sys.argv[1]), sys.argv[2], ticks=1)
+"""
+
+        def interrupt(action):
+            child = subprocess.run([sys.executable, "-c", crash, str(self.root), anchor, action],
+                                   cwd=Path(__file__).resolve().parents[1], timeout=90)
+            self.assertEqual(child.returncode, 73)
+
+        def next_run():
+            return supervisor.pump(self.root, anchor, ticks=1)["outcomes"][0]
+
+        interrupt("advance")
+        self.assertEqual(agent.status(*left)["completed"], 1)
+        self.assertEqual(next_run()["run_id"], right[1])
+        self.assertEqual(next_run(), {"run_id": left[1], "completed": 2, "total": 2,
+                                      "outcome": "awaiting_owner"})
+        agent.approve(*left, agent.preview(*left)["approval_binding"])
+        self.assertEqual(next_run()["run_id"], right[1])
+        interrupt("publish")
+        self.assertEqual(agent.status(*left)["effect_phase"], "published")
+        with patch.object(agent, "publish", side_effect=AssertionError("duplicate publication")):
+            self.assertEqual(next_run()["run_id"], right[1])
+            self.assertEqual(next_run()["outcome"], "published")
+        self.assertEqual(agent.status(*right)["effect_phase"], "pending")
+        self.assertEqual(hashfile(self.root / "vault" / "vault.db"), self.before)
+
+    def test_supervisor_defers_blockers_and_distinguishes_missing_evidence(self):
+        from cognitive_os import task_supervisor as supervisor
+        broken = self.create([search("s", "ORCHID")])
+        missing = self.create([search("m", "NONEXISTENT")])
+        active = self.create([search("n"+str(i), "MAPLE") for i in range(3)])
+        runs = [{"id": p[1], "anchor": p[2]} for p in (broken, missing, active)]
+        anchor = supervisor.initialize(self.root, runs)["supervisor_sha256"]
+        path = self.root / agent.PARENT / broken[1] / "checkpoint.sqlite3"
+        path.unlink()
+        result = supervisor.pump(self.root, anchor)
+        self.assertEqual([item["outcome"] for item in result["outcomes"]],
+                         ["blocked", "unresolved", "progress", "progress", "awaiting_owner"])
+        self.assertEqual(result["stop_reason"], "idle")
+        self.assertFalse(path.exists())
+        self.assertNotIn("NONEXISTENT", str(result))
+        self.assertNotIn(str(self.root), str(result))
+        self.assertEqual(agent.status(*missing)["effect_phase"], "pending")
+
+    def test_supervisor_exclusive_lease_and_cooperative_budget(self):
+        from cognitive_os import task_supervisor as supervisor
+        children = [self.create([search("s", "ORCHID")]) for _ in range(2)]
+        runs = [{"id": p[1], "anchor": p[2]} for p in children]
+        anchor = supervisor.initialize(self.root, runs)["supervisor_sha256"]
+        for bad in (0, True, 3601):
+            with self.assertRaises(ValueError):
+                supervisor.pump(self.root, anchor, seconds=bad)
+        advance = agent.advance
+
+        def checked_advance(*args, **kwargs):
+            # The cursor is already committed. The scheduler lease must
+            # still exclude another caller during the child action.
+            with self.assertRaises(sqlite3.OperationalError):
+                supervisor.pump(self.root, anchor, ticks=1)
+            return advance(*args, **kwargs)
+
+        with patch.object(supervisor, "monotonic", side_effect=[10, 10, 16]), \
+                patch.object(agent, "advance", side_effect=checked_advance):
+            result = supervisor.pump(self.root, anchor, seconds=5)
+        self.assertEqual((result["stop_reason"], result["ticks"]), ("time_budget", 1))
+        self.assertEqual(agent.status(*children[1])["completed"], 0)
+        next_result = supervisor.pump(self.root, anchor, ticks=1)
+        self.assertEqual(next_result["outcomes"][0]["run_id"], children[1][1])
 
     def test_lease(self):
         p=self.create([table("left","ORCHID")])
