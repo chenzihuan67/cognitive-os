@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "private-domainless-20261224-54334c2aa955",
-  "scope": "Personal domainless authenticated Worker VPC gateway, bounded local synthetic tests and owner-assisted Windows deployment; no main or company resources; no credentials in GitHub.",
+  "state": "CLAIMED",
+  "claimId": "private-free-gateway-20261224-2e02a0faa1491",
+  "scope": "Bounded free alternative: explicit opt-in dedicated gateway possession credential and pinned origin assertion, retain Access path and app role/session/CSRF; no main or company resources.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "84e46e14e46275ded4750cdc6deabc6d65b5f2d5",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Candidate ref CAS and PR #6 head verified. Domainless Worker gateway code, six synthetic Node tests passing; personal Worker deployed, VPC Service bound to loopback via dedicated inactive Tunnel, public URL HTTP 503 fail closed before Access activation. Zero Trust checkout requires payment method and recurring excess usage authorization; not activated or accepted. New CI partially complete; no real Windows install, live authenticated tunnel or remote-control acceptance claimed. Existing instance/data, main and company resources unchanged.",
+  "status": "In progress",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Owner decision on payment conditions or zero-cost authentication alternative. Reclaim writer via current blob CAS before any new change. Complete Access allowlist and audience configuration, owner starts existing Windows instance and dedicated cloudflared connector, confirm live authentication, isolation and reversible remote acceptance; do not publish credentials."
+  "next": "Test fail-closed alternative and document owner local configuration."
 }
