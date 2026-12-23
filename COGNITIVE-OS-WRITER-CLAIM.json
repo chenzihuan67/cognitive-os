@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "ship-continuation-20261223-1554-41e486badb",
-  "scope": "Continue PR #6 on the existing Ship candidate. Authenticated Vault streaming, remote workbench, isolated processing, owner-controlled deployment and acceptance on synthetic fixtures only. No main, private instance access, live deployment or credentials.",
+  "state": "CLAIMED",
+  "claimId": "ship-improve-20261223-f374ece3765d",
+  "scope": "Improve existing Ship candidate model decisions, task recovery and model import. Public code and synthetic validation only. No private instance, deployment, credentials or main.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5b0dc1f6bb20277a236a1aa220de19fd2468a3bf",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Candidate verified. 9/9 GitHub Actions workflows and 22/22 jobs successful on exact SHA. Windows and Linux Ship, scoped AppContainer document workers, synthetic HTTPS browser, resumable Vault and signed supervised update/rollback qualified. No private host, public deployment or real GPU acceptance. Stopped writing.",
+  "status": "Single writer active. Local checkout and PR head verified. Ship smoke passed.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7983917224",
-  "next": "Read final acceptance and docs/REMOTE-SHIP.zh-CN.md. Preserve current instance. Target-host owner setup, external HTTPS and actual GPU qualification remain private. Full-app OS isolation including long agents and broader signing remains unqualified. No main, auto-merge, private data, deployment or secrets. Claim only with current authorization, active executor, matching candidateHead and conditional file CAS."
+  "next": "Wait for explicit RELEASED. No concurrent writes."
 }
