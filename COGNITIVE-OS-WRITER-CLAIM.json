@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "owner-bootstrap-20261224-b199f0d8c89568",
   "scope": "One-time local owner bootstrap for existing Windows instance, signed release trust and existing dedicated connector recovery, no data deletion or auth expansion; no secret in repository.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "e4cb026961f27ca889e629740ad49370f60e50d6",
+  "candidateHead": "1bd7537486595607bf433a7436834a196463dad2",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Separate signer branch release/cognitive-os-signer created with independent workflow, fixed public Git archive, exact released CAS PR #6 verification, Ed25519 signing and GitHub prerelease assets; no candidate code executes in signing job. Personal public repository environment cognitive-os-release-signing created and visibly restricted to exactly 1 branch and 0 tags; no secret configured and request commit null. Stable supervisor now optionally polls fixed signed publication channel, verifies using original ReleaseStore, and refuses to overwrite pending manual update. Six signed-feed tests and one real Git archive/OpenSSL signature-to-ReleaseStore test passed on Linux; no actual GitHub signature or Windows deployment yet. No main, company, existing local instance or Cloudflare changes.",
+  "status": "Existing-instance local owner bootstrap candidate implemented: checks exact existing hostname/identity, owner release public key, verified cloudflared, instance and supervisor exclusion; preserves test account, model pins, old instance and data; renews explicit owner period, enables recovery, saves token under DPAPI only if required, registers limited current-user logon task and launches signed feed. Seven focused tests on Linux passed using connector/DPAPI fixtures and task command assertions. Actual GitHub environment secret and Windows setup/restart still require owner. No release request, main, company, live instance or Cloudflare modifications.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Owner generates one dedicated Ed25519 seed, stores only in restricted environment secret and trusts matching public key on existing Windows instance; enable origin and DPAPI recovery and launch updated stable supervisor once with --follow-signed-releases. Only then publish explicit released candidate and verify real signed update, reboot and external reconnect. Keep signer branch workflow untouched during release; only request.json CAS update. Repo administrators remain trusted."
+  "next": "Owner pastes existing locally generated signing seed only into restricted GitHub environment and runs consolidated Windows bootstrap after graceful old shutdown. Never reproduce secrets in repo/chat. After user confirms environment and local setup, issue signed request CAS and validate publication, restart, rollback, actual public acceptance."
 }
