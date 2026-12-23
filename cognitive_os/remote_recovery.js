@@ -38,14 +38,27 @@ const remoteTasks = (() => {
     }
     box.hidden=!box.childElementCount;
   }
-  async function send(action,args){
+  const retryableReads=new Set(["snapshot","diagnostics","updateStatus"]);
+  async function request(action,args){
     const res=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Session":key},
       body:JSON.stringify({action,args}),redirect:"error"});
+    if([502,503,504].includes(res.status)){
+      const error=Error("连接暂不可用，请稍后刷新；写入操作请先核对回执。");error.transient=true;throw error;
+    }
     if(res.status===409)throw Error("模型资源暂不可用，请核对本机占用、驻留模型和显存。");
     if(res.status===401||res.status===403||!res.headers.get("content-type")?.includes("application/json"))
       throw Error("请核对工作区权限和登录状态。若已过期，请从原入口重新登录。");
     if(!res.ok)throw Error("操作未确认，请先核对任务或回执。");
     return res.json();
+  }
+  async function send(action,args){
+    try{return await request(action,args)}
+    catch(error){
+      // Only explicitly read-only operations may be retried; never replay a write.
+      if(!retryableReads.has(action)||!(error instanceof TypeError||error.transient))throw error;
+      await new Promise(resolve=>setTimeout(resolve,250));
+      return request(action,args);
+    }
   }
   async function api(action,args={}){
     const id=action==="submit"?args.request:action==="run"?args.ident:null;
