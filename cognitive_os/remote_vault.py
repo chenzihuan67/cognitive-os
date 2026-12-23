@@ -75,10 +75,17 @@ def download(instance, role, batch, occurrence, alive):
         name = PureWindowsPath(display_name(vault, batch, entry['path'])).name
         need(name and DIGEST.fullmatch(entry['sha']))
         path = vault.root / 'objects' / scope / entry['sha']
-        before = stamp(regular(path))
-        need(before[2] == entry['size'])
+        original = regular(path)
+        before = stamp(original)
+        need(original.st_size == entry['size'])
     with path.open('rb') as source:
-        need(stamp(os.fstat(source.fileno())) == before)
+        # Keep path and handle clocks in their own domains (as file_stream.scan
+        # does). Use volume/file ID for cross-view identity, then check both
+        # complete stamps independently, including change time and link count.
+        handle = os.fstat(source.fileno())
+        need(os.path.samestat(original, handle) and handle.st_size == entry['size']
+             and stat.S_ISREG(handle.st_mode) and handle.st_nlink == 1)
+        opened_stamp = stamp(handle)
         digest = sha256()
         while block := source.read(1 << 20):
             digest.update(block)
@@ -88,8 +95,9 @@ def download(instance, role, batch, occurrence, alive):
             visible(vault, scope, batch)
             need(vault.manifest(batch)[1] == receipt)
         source.seek(0)
-        need(alive() and stamp(os.fstat(source.fileno())) == before)
-        yield source, name, entry, before
+        need(alive() and stamp(os.fstat(source.fileno())) == opened_stamp
+             and stamp(regular(path)) == before)
+        yield source, name, entry, opened_stamp
 
 
 class VaultTransfers:

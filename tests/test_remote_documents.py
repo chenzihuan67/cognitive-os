@@ -32,3 +32,40 @@ class IsolatedDocumentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             with bridge.isolated_parser('missing','a'*64):
                 self.fail('unavailable backend should not run')
+
+
+class TransferIntegrityTests(unittest.TestCase):
+    def test_different_path_and_handle_clocks_are_checked_independently(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from cognitive_os import remote_vault as rv
+        from cognitive_os.ship import instance_config
+        from cognitive_os.vault_cli import opened
+        from cognitive_os.remote_access import Denied
+        with TemporaryDirectory() as temp:
+            root=Path(temp)
+            config=instance_config(root/'instance')
+            payload=root/'source.txt'
+            payload.write_bytes(b'original')
+            with opened(config) as vault:
+                vault.ingest('named','private',payload)
+            real=os.fstat
+            change=0
+            def handle_view(fd):
+                nonlocal change
+                s=real(fd)
+                out=SimpleNamespace(**{k:getattr(s,k) for k in (
+                    'st_dev','st_ino','st_mode','st_size','st_mtime_ns','st_nlink','st_ctime_ns')})
+                out.st_ctime_ns+=1+change
+                return out
+            with patch.object(rv.os,'fstat',handle_view):
+                with rv.download(config,'personal','named','named:0',lambda:True) as info:
+                    self.assertEqual(info[0].read(),b'original')
+                def mutate():
+                    nonlocal change
+                    change+=1
+                    return True
+                with self.assertRaises(Denied):
+                    with rv.download(config,'personal','named','named:0',mutate):
+                        self.fail('changed handle was accepted')
