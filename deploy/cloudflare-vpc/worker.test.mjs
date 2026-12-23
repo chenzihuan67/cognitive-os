@@ -81,3 +81,44 @@ test('pinned free gateway signs exact local identity, rejects spoofing and strip
  delete f.env.GATEWAY_SIGNING_KEY;
  assert.equal((await f.call('/',{headers:{authorization:'Basic '+btoa('owner:'+secret)}},{})).status,503);
 });
+test('HTTPS form issues only a short lived authenticated gateway cookie, preserving app isolation',async()=>{
+ const {generateKeyPairSync,createHash,verify}=await import('node:crypto');
+ const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const f=fixture(), secret='X'.repeat(43), hash=x=>createHash('sha256').update(x).digest('hex');
+ const identities=[{username:'owner',sha256:hash('Y'.repeat(43)),identity:'service:domainless-owner'},
+  {username:'handoff',sha256:hash(secret),identity:'service:domainless-handoff'}];
+ Object.assign(f.env,{GATEWAY_MODE:'pinned-v1',GATEWAY_AUD:aud,GATEWAY_IDENTITIES:JSON.stringify(identities),
+  GATEWAY_SIGNING_KEY:keys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')});
+ const initial=await f.call('/handoff',{},{}); assert.equal(initial.status,401);
+ assert.equal(initial.headers.has('www-authenticate'),false);
+ assert.match(await initial.text(),/action="\/_gateway\/login"/);
+ assert.match(initial.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+ const login=(body,origin=base,headers={})=>f.call('/_gateway/login',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded',...headers},body},{});
+ assert.equal((await login('username=handoff&password='+'Y'.repeat(43))).status,401);
+ assert.equal((await login('username=handoff&password='+secret,'https://evil.invalid')).status,403);
+ assert.equal((await login('username=handoff&password='+secret,base,{'sec-fetch-site':'cross-site'})).status,403);
+ assert.equal((await login('username=handoff&username=owner&password='+secret)).status,401);
+ assert.equal(f.seen.length,0);
+ const valid=await login('username=handoff&password='+secret);
+ assert.equal(valid.status,303);assert.equal(valid.headers.get('location'),'/handoff');
+ const [set,clear]=valid.headers.getSetCookie();
+ assert.match(set,/Max-Age=1800; Path=\/; Secure; HttpOnly; SameSite=Strict/);
+ assert.match(clear,/__Host-CognitiveRemote=; Max-Age=0/);
+ const cookie=set.split(';')[0], call=(c)=>f.call('/handoff',{headers:{cookie:c}}, {});
+ assert.equal((await call(cookie+'; __Host-CognitiveRemote=fixture')).status,200);
+ let out=f.seen[0];assert.equal(out.headers.get('cookie'),'__Host-CognitiveRemote=fixture');
+ const [h,b,s]=out.headers.get('cf-access-jwt-assertion').split('.');
+ assert.equal(JSON.parse(Buffer.from(b,'base64url')).sub,'service:domainless-handoff');
+ assert.equal(verify('sha256',Buffer.from(h+'.'+b),{key:keys.publicKey,dsaEncoding:'ieee-p1363'},Buffer.from(s,'base64url')),true);
+ assert.equal((await call(cookie+'; '+cookie)).status,401);
+ const [payload,mac]=cookie.split('=')[1].split('.');
+ const forged=Buffer.from(JSON.stringify({...JSON.parse(Buffer.from(payload,'base64url')),u:'owner'})).toString('base64url');
+ assert.equal((await call('__Host-CognitiveGateway='+forged+'.'+mac)).status,401);
+ assert.equal((await call(cookie.slice(0,-1)+(cookie.endsWith('A')?'B':'A'))).status,401);
+ const originalNow=Date.now;
+ try {Date.now=()=>originalNow()+1801*1000; assert.equal((await call(cookie)).status,401);}
+ finally {Date.now=originalNow;}
+ identities[1].sha256=hash('Z'.repeat(43));f.env.GATEWAY_IDENTITIES=JSON.stringify(identities);
+ assert.equal((await call(cookie)).status,401);
+ assert.equal(f.seen.length,1);
+});
