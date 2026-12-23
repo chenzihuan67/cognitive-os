@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "https-gateway-origin-20261224-5072c270b3af2",
   "scope": "Correct gateway form same-origin referrer policy; preserve exact Origin rejection, credentials and app isolation; real Chromium and public test, personal Worker only.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "d4fc9e7b21c361d4e276fd134f68face64440414",
+  "candidateHead": "887d496fa03b88c2626b095bcf90b048dc091226",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Observed deployed 36a117d5 shows HTML login but form POST returned Origin rejected; reproducing before fix.",
+  "status": "Personal Worker standard HTTPS form deployed, active version b3c3f20a. Exact 13,220-character deployed editor contents read back against candidate source. Native form same-origin referrer policy repaired without weakening Origin validation; Node 8/8, Python verifier/role 2/2; local Chromium executable unavailable, actual independent cloud Chromium external test succeeded. Real two-layer handoff session through existing VPC/Tunnel/Windows origin passed application auto-acceptance: HTTPS session, no management UI, management denied, CPU report, finalized artifact readback, vault retrieval/source/location, partial download and original bytes. Original instance/config preserved; no main/company changes or new paid resources. GPU device status visible, GPU inference and arbitrary desktop/OS management not tested or authorized. No credentials or private actual receipts recorded.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Complete publishing the already prepared personal Worker, independently confirm active version and external dual-layer handoff acceptance; re-claim before code edits. No sensitive credentials in repository."
+  "next": "Freeze current candidate, no unrelated iteration. Owner may independently compare current short receipt in local Remote Access Settings. Test credentials should be rotated after acceptance; preserve origin keys/AUD and remote connector. Future code work requires fresh claim CAS."
 }
