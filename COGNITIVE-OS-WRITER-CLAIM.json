@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "admin-single-submit-20261224-81ea0678c0ebe",
   "scope": "Single-submit personal admin web login using existing gateway and app password validation, align gateway session to existing app expiry, clear both cookies on explicit successful logout. Preserve credentials, test separation, origin and main. Bounded follow-up: read-only reconnection resilience and verified model asset import usability; no Windows deployment without owner trust.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "b0ca8e0c4c8f79b851a0fcae27809f111b0a01ce",
+  "candidateHead": "a3d8d099aae4d831ae8071a3fab00e4c85859381",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Optional form-only admin gateway credential with mandatory rate limiter. 10/10 Node tests passed. Personal Worker ea5ecb98 Active, encrypted credential and 5/60s per-location limiter verified. Actual internet admin gateway login successfully reached independent app login; app account not yet authorized. Existing handoff gateway and app login reverified to remote-control after rollout. No credentials in repository, no company/main/original instance changes.",
+  "status": "Personal Worker 97fc543e active; actual single-submit admin login, explicit logout and fresh login to private workbench verified from external browser; RTX 3090 detected. Gateway 12 Node + 2 Python regression checks passed. Candidate adds six passing mocked remote recovery tests, read-only retries, model asset UX and bounded import polling; JS syntax checked. Windows candidate not deployed, full regression and real model inference not verified. Existing instance has no approved remote models reported; signed release trust and restart recovery not enabled. No main/company/original instance changes.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Local owner creates independent personal app account; configure bounded restart recovery and signing trust; do not bypass local-only owner session."
+  "next": "One-time local owner trust and bounded restart recovery before any Windows signed release. Verify genuine model inventory and approve specific model digests; no automatic task replays or privileges outside scoped app. New writes require fresh CAS claim."
 }
