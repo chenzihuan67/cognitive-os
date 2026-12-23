@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "autonomous-signed-releases-20261224-31e5e7c4f5706",
   "scope": "Build isolated owner-authorized signed publication workflow and fixed public GitHub release polling in stable supervisor, no secret provision or live deployment without owner trust; no main/company changes.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "6cfd53c53a40c8d71774d0e87789a47d2bfe0e5c",
+  "candidateHead": "e4cb026961f27ca889e629740ad49370f60e50d6",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Live external personal control page confirmed original managed supervisor ready, automatic update not allowed, origin resume disabled, RTX 3090 detected. Candidate requires restored authenticated origin and locally managed connector edge readiness before signed trial acknowledgement, reports signing trust state. Five targeted Linux checks passed (including real local synthetic connector process) and one Windows-only DPAPI skipped; Python and JS syntax valid. Candidate not installed; no real Windows restart, signed deployment, or GPU inference claimed. No main, company, instance data or Cloudflare changes.",
+  "status": "Separate signer branch release/cognitive-os-signer created with independent workflow, fixed public Git archive, exact released CAS PR #6 verification, Ed25519 signing and GitHub prerelease assets; no candidate code executes in signing job. Personal public repository environment cognitive-os-release-signing created and visibly restricted to exactly 1 branch and 0 tags; no secret configured and request commit null. Stable supervisor now optionally polls fixed signed publication channel, verifies using original ReleaseStore, and refuses to overwrite pending manual update. Six signed-feed tests and one real Git archive/OpenSSL signature-to-ReleaseStore test passed on Linux; no actual GitHub signature or Windows deployment yet. No main, company, existing local instance or Cloudflare changes.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Owner must explicitly enable existing origin resume and DPAPI connector recovery locally; retain original gateway public-key environment and authorize trusted release signing. No remote owner privilege bypass. Verify signed Windows deployment and external reconnect before advancing core features. New candidate writes require fresh CAS claim."
+  "next": "Owner generates one dedicated Ed25519 seed, stores only in restricted environment secret and trusts matching public key on existing Windows instance; enable origin and DPAPI recovery and launch updated stable supervisor once with --follow-signed-releases. Only then publish explicit released candidate and verify real signed update, reboot and external reconnect. Keep signer branch workflow untouched during release; only request.json CAS update. Repo administrators remain trusted."
 }
