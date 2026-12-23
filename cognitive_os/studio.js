@@ -43,6 +43,7 @@ const calls={comfy:"生成图片",text:"生成文本",image:"生成图片",repor
 let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text";
 let limit=30, currentURL, toast, scanning, sending=false, showing="", lastScan="", selected=null;
 let revision=0, change=0, syncSeq=0;
+let remoteUploadTimer, remoteUploadBusy=false, remoteUploadSeq=0;
 const drafts=new Map(), edits=new Map(), running=new Set();
 const project=()=>state.projects.find(p=>p.id===pid);
 const own=()=>state.tasks.filter(t=>t.project===pid);
@@ -350,7 +351,8 @@ function navigate(next,k,switching=false){
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
   $("filter").value="";$("search").value="";
   $("assetPane").hidden=view!=="models";
-  if(view==="models")assetList().catch(problem);
+  if(view==="models"){assetList().catch(problem);if(remote)remotePending().catch(problem);}
+  else clearTimeout(remoteUploadTimer);
   $("welcome").hidden=Boolean(project())||view==="models";
   $("cancelCreate").hidden=!project();
   $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
@@ -1016,41 +1018,83 @@ $("assetFolder").onclick=()=>assetStart({action:"folder"}).catch(problem);
 bind($("assetCommit"),()=>assetStart({action:"import",token:assetToken,source:$("assetSource").value,license:$("assetLicense").value}));
 bind($("assetStop"),async()=>{await api("assetCancel",{token:assetToken});await assetList()});
 bind($("assetTrash"),()=>{assetBin=!assetBin;assetOffset=0;return assetList()});
+
+const remoteUploadLabels={receiving:"等待续传",importing:"正在校验与登记",done:"已校验并登记",failed:"校验或登记失败",interrupted:"中断，待恢复",cancelled:"已取消"};
+function canFinishUpload(row){
+  return ["receiving","failed","interrupted"].includes(row.state)&&row.received===row.size;
+}
+function resumableUpload(rows,file,sha){
+  const matches=rows.filter(r=>r.name===file.name&&r.sha===sha&&r.size===file.size&&
+    (["receiving","importing"].includes(r.state)||canFinishUpload(r)));
+  if(matches.length>1)throw Error("存在多个同名同摘要暂存记录，请先核对上传列表。");
+  return matches[0];
+}
+function uploadStatus(row){
+  return (remoteUploadLabels[row.state]||"状态待核实")+" · "+assetBytes(row.received)+" / "+assetBytes(row.size);
+}
 async function remotePending(){
-  const rows=await api("assetUploads"), box=$("remoteAssetPending");box.replaceChildren();
-  for(const r of rows.filter(r=>!["done","cancelled"].includes(r.state))){
-    const line=el("p",r.name+" · "+r.state+" · "+assetBytes(r.received)+" / "+assetBytes(r.size));
-    if(r.state!=="importing")line.append(button("取消暂存",async()=>{
-      await api("assetUploadCancel",{id:r.id});await remotePending();
-    }));
+  if(!remote)return [];
+  clearTimeout(remoteUploadTimer);
+  const seq=++remoteUploadSeq,rows=await api("assetUploads");
+  if(seq!==remoteUploadSeq)return rows;
+  const box=$("remoteAssetPending");box.replaceChildren();
+  const pending=rows.filter(r=>!["done","cancelled"].includes(r.state));
+  if(!pending.length)box.append(el("p","暂无未完成的上传"));
+  for(const r of [...pending,...rows.filter(r=>r.state==="done").slice(0,5)]){
+    const line=el("div","","assetRow");
+    line.append(el("strong",r.name),el("span",uploadStatus(r)));
+    if(!remoteUploadBusy){
+      if(canFinishUpload(r))line.append(button(r.state==="receiving"?"校验并登记":"重新校验并登记",()=>remoteUploadOperation(async()=>{
+        await finishRemoteUpload(r);
+      })));
+      else if(r.state==="receiving")line.append(el("small","重新选择原文件、填写相同摘要，点击上传 / 续传；沿用原记录来源和许可。"));
+      if(!["importing","done"].includes(r.state))line.append(button("取消暂存",()=>remoteUploadOperation(async()=>{
+        if(confirm("取消此上传暂存？已登记模型不受影响。"))await api("assetUploadCancel",{id:r.id});
+      })));
+    }
     box.append(line);
+  }
+  if(!remoteUploadBusy&&view==="models"&&pending.some(r=>r.state==="importing")){
+    remoteUploadTimer=setTimeout(()=>remotePending().then(()=>assetList()).catch(problem),2500);
   }
   return rows;
 }
-bind($("remoteAssetStart"),async()=>{
+async function remoteUploadOperation(fn){
+  if(remoteUploadBusy)throw Error("已有模型上传操作，请先等待当前回执。");
+  remoteUploadBusy=true;clearTimeout(remoteUploadTimer);
+  $("remoteAssetStart").disabled=true;
+  $("remoteAssetRefresh").disabled=true;
+  try{await fn()}
+  catch(e){
+    $("remoteAssetStatus").textContent="操作未确认：请刷新暂存列表，按服务器记录继续，不要重复创建上传。";
+    throw e;
+  }finally{
+    remoteUploadBusy=false;$("remoteAssetStart").disabled=false;$("remoteAssetRefresh").disabled=false;
+    try{await remotePending();await assetList()}catch(e){problem(e)}
+  }
+}
+async function finishRemoteUpload(row){
+  if(canFinishUpload(row))row=await api("assetUploadFinish",{id:row.id});
+  $("remoteAssetStatus").textContent=uploadStatus(row)+(row.state==="importing"?"；服务器继续校验，无需保持此页面。":"");
+  return row;
+}
+bind($("remoteAssetRefresh"),async()=>{await remotePending();await assetList()});
+bind($("remoteAssetStart"),()=>remoteUploadOperation(async()=>{
   const f=$("remoteAssetFile").files[0],sha=$("remoteAssetSha").value.trim().toLowerCase(),
     source=$("remoteAssetSource").value.trim(),license=$("remoteAssetLicense").value.trim();
   if(!f||!(/^[a-f0-9]{64}$/.test(sha))||!source||!license)throw Error("请选择文件并填写可信发布方摘要、来源和许可");
-  const matches=(await remotePending()).filter(r=>r.name===f.name&&r.sha===sha&&r.size===f.size&&["receiving","importing"].includes(r.state));
-  if(matches.length>1)throw Error("存在多个同名同摘要暂存记录，请先核对上传列表。");
-  let row=matches[0];
+  let row=resumableUpload(await remotePending(),f,sha);
   if(!row)row=await api("assetUploadStart",{id:crypto.randomUUID().replaceAll("-",""),name:f.name,sha,size:f.size,source,license});
+  else $("remoteAssetStatus").textContent="已恢复原上传记录 · "+uploadStatus(row);
   while(row.state==="receiving"&&row.received<f.size){
-    const bytes=new Uint8Array(await f.slice(row.received,row.received+4*1024*1024).arrayBuffer());
+    const offset=row.received,bytes=new Uint8Array(await f.slice(offset,offset+4*1024*1024).arrayBuffer());
     let raw="";for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));
-    row=await api("assetUploadChunk",{id:row.id,offset:row.received,data:btoa(raw)});
-    $("remoteAssetStatus").textContent=assetBytes(row.received)+" / "+assetBytes(f.size);
+    row=await api("assetUploadChunk",{id:row.id,offset,data:btoa(raw)});
+    if(row.received!==offset+bytes.length)throw Error("上传回执偏移不一致，请核对服务器暂存记录。");
+    $("remoteAssetStatus").textContent=uploadStatus(row);
   }
-  if(row.state==="receiving")row=await api("assetUploadFinish",{id:row.id});
-  const deadline=Date.now()+120000;
-  while(row.state==="importing"&&Date.now()<deadline){
-    $("remoteAssetStatus").textContent="正在进行原有资产校验与登记";
-    await new Promise(resolve=>setTimeout(resolve,700));
-    row=await api("assetUploadStatus",{id:row.id});
-  }
-  $("remoteAssetStatus").textContent=row.state==="done"?"已校验并登记":row.state==="importing"?"服务器仍在校验；稍后刷新上传列表，勿重复上传。":"未登记："+row.state;
-  await remotePending();await assetList();
-});
+  await finishRemoteUpload(row);
+}));
 $("assetQuery").oninput=()=>{
   clearTimeout(assetSearch);
   assetSearch=setTimeout(()=>{assetOffset=0;assetList().catch(problem)},200);

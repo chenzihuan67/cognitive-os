@@ -6,6 +6,7 @@ claim a real Cloudflare tunnel, a private host or GPU acceptance.
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
 import ipaddress
 import os
 from pathlib import Path
@@ -105,6 +106,32 @@ def lost_task_replies(page):
     expect(page.locator('#recovery')).to_be_hidden()
 
 
+
+def lost_model_upload_reply(page):
+    """Real browser + TLS origin: lost final chunk response, no duplicate upload."""
+    payload=b'GGUF'+bytes([3])+bytes(30)
+    name='resume-fixture.gguf'
+    page.get_by_role('button',name='模型管理',exact=True).click()
+    expect(page.locator('#remoteAssetPending')).to_contain_text('暂无未完成的上传')
+    page.locator('#remoteAssetFile').set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':payload})
+    page.locator('#remoteAssetSha').fill(hashlib.sha256(payload).hexdigest())
+    page.locator('#remoteAssetSource').fill('synthetic recovery fixture')
+    page.locator('#remoteAssetLicense').fill('test fixture')
+    drop_reply(page,'assetUploadChunk')
+    page.locator('#remoteAssetStart').click()
+    expect(page.locator('#remoteAssetPending')).to_contain_text(name)
+    expect(page.locator('#remoteAssetPending')).to_contain_text('等待续传')
+    page.reload()
+    expect(page.locator('#connection')).to_contain_text('远程测试已连接')
+    page.get_by_role('button',name='模型管理',exact=True).click()
+    expect(page.locator('#remoteAssetPending')).to_contain_text(name)
+    page.locator('#remoteAssetPending').get_by_role('button',name='校验并登记',exact=True).click()
+    expect(page.locator('#remoteAssetPending')).to_contain_text('已校验并登记',timeout=20000)
+    expect(page.locator('#assetRows')).to_contain_text(name)
+    rows=page.evaluate("remoteTasks.api('assetUploads')")
+    assert len([r for r in rows if r['name']==name])==1
+    assert next(r for r in rows if r['name']==name)['state']=='done'
+
 def main():
     test=RemoteTests()
     try:
@@ -189,6 +216,7 @@ def main():
                     page.get_by_role('button',name='登录').click()
                     expect(page.locator('#connection')).to_contain_text('远程测试已连接')
                     lost_task_replies(page)
+                    lost_model_upload_reply(page)
                     page.goto(f'https://127.0.0.1:{http.server_port}/remote-control')
                     expect(page.locator('#handoffState')).to_contain_text('尚未验收')
                     drop_reply(page,'handoffConfirm')
