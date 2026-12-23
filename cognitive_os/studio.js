@@ -258,6 +258,8 @@ function controls(){
   let hint="";
   if(missing) hint=!lastScan?"正在检测本机服务…":kind==="comfy"?(device.comfy_note||"请双击 start-image.cmd，启动后刷新设备。"):kind==="image"?"没有可用的图片模型。请检查本机 WebUI 的 API 和当前 safetensors 模型。":
     !device.models?"未连接到本机 Ollama。请启动服务后刷新设备。":kind==="unload"?"没有确认可卸载的驻留模型。":"未发现文本模型。请检查模型目录或导入 GGUF。";
+  if(remote&&missing&&lastScan&&["text","load"].includes(kind))
+    hint="当前工作区没有可用的已授权文本模型。请核对本机模型服务、资产登记和模型许可。";
   if(other)hint="已有其他模型驻留。切换前请先核对并卸载。";
   const gpu=device.gpu?.devices?.[0];
   if(!hint&&selected&&kind!=="unload"&&needsModel(kind)&&Number.isFinite(gpu?.memory_free_mib)&&
@@ -266,6 +268,8 @@ function controls(){
   $("availability").hidden=!hint;$("availability").textContent=hint;
   if(other)$("availability").append(button("查看驻留模型",()=>navigate("models","unload")));
   if(missing&&lastScan)$("availability").append(button("重新检测",()=>scan(true)));
+  if(remote&&missing&&lastScan&&["text","load"].includes(kind)&&view!=="models")
+    $("availability").append(button("打开模型资产库",()=>navigate("models")));
   $("inspect").disabled=!selected;
   $("inventory").hidden=!managed(kind);
   if(managed(kind))modelCards();
@@ -935,7 +939,7 @@ async function assetList(poll=false){
   for(const h of d.history)log.append(el("p",h.started+" · "+assetLabels[h.action]+" · "+({
     ready:"扫描完成",done:"完成",partial:"部分完成",failed:"失败",empty:"空",busy:"进行中",cancelled:"取消",interrupted:"中断"
   }[h.state]||h.state)+" · 处理 "+h.done+" / 失败 "+h.failed));
-  if(!d.total)rows.append(el("p",$("assetQuery").value?"没有匹配项":assetBin?"回收站为空":"尚未登记模型，可多选文件或导入整个模型目录。"));
+  if(!d.total)rows.append(el("p",$("assetQuery").value?"没有匹配项":assetBin?"回收站为空":remote?"尚未登记模型，可上传单个模型文件并校验；分片请逐个登记。":"尚未登记模型，可多选文件或导入整个模型目录。"));
   for(const r of d.items){
     const card=el("article"), head=el("div","","assetRow"), details=el("details");
     const check=el("input");check.type="checkbox";check.value=r.id;check.setAttribute("aria-label",r.name);
@@ -981,7 +985,7 @@ async function assetList(poll=false){
         navigate("models","import");
         $("managedName").textContent="托管副本 · "+r.name;
         $("managedName").dataset.asset=r.id;
-        $("pin").value="";fill({source:r.source,license_note:r.license});
+        $("pin").value=/^[a-f0-9]{64}$/.test(r.sha)?r.sha:"";fill({source:r.source,license_note:r.license});
         $("grant").open=true;$("pin").focus();
       }));
     }
@@ -1027,21 +1031,24 @@ bind($("remoteAssetStart"),async()=>{
   const f=$("remoteAssetFile").files[0],sha=$("remoteAssetSha").value.trim().toLowerCase(),
     source=$("remoteAssetSource").value.trim(),license=$("remoteAssetLicense").value.trim();
   if(!f||!(/^[a-f0-9]{64}$/.test(sha))||!source||!license)throw Error("请选择文件并填写可信发布方摘要、来源和许可");
-  let row=(await remotePending()).find(r=>r.name===f.name&&r.sha===sha&&r.size===f.size&&r.state==="receiving");
+  const matches=(await remotePending()).filter(r=>r.name===f.name&&r.sha===sha&&r.size===f.size&&["receiving","importing"].includes(r.state));
+  if(matches.length>1)throw Error("存在多个同名同摘要暂存记录，请先核对上传列表。");
+  let row=matches[0];
   if(!row)row=await api("assetUploadStart",{id:crypto.randomUUID().replaceAll("-",""),name:f.name,sha,size:f.size,source,license});
-  while(row.received<f.size){
+  while(row.state==="receiving"&&row.received<f.size){
     const bytes=new Uint8Array(await f.slice(row.received,row.received+4*1024*1024).arrayBuffer());
     let raw="";for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));
     row=await api("assetUploadChunk",{id:row.id,offset:row.received,data:btoa(raw)});
     $("remoteAssetStatus").textContent=assetBytes(row.received)+" / "+assetBytes(f.size);
   }
-  row=await api("assetUploadFinish",{id:row.id});
-  while(row.state==="importing"){
+  if(row.state==="receiving")row=await api("assetUploadFinish",{id:row.id});
+  const deadline=Date.now()+120000;
+  while(row.state==="importing"&&Date.now()<deadline){
     $("remoteAssetStatus").textContent="正在进行原有资产校验与登记";
     await new Promise(resolve=>setTimeout(resolve,700));
     row=await api("assetUploadStatus",{id:row.id});
   }
-  $("remoteAssetStatus").textContent=row.state==="done"?"已校验并登记":"未登记："+row.state;
+  $("remoteAssetStatus").textContent=row.state==="done"?"已校验并登记":row.state==="importing"?"服务器仍在校验；稍后刷新上传列表，勿重复上传。":"未登记："+row.state;
   await remotePending();await assetList();
 });
 $("assetQuery").oninput=()=>{
