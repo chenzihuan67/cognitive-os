@@ -4,10 +4,10 @@
   "claimId": "reboot-auth-20261224",
   "scope": "Reboot authentication failure: narrowly bounded signed gateway clock drift and safe local reject classifications; tests only, no permission changes.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "a6588b3a3f1da7796f7eb6d929f2fe9f964f079c",
+  "candidateHead": "d02605b745352a5027d5de4b96ad350e086adf90",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Investigating actual 403 after Windows reboot; no claim of real-world repair.",
+  "status": "21 local RemoteTests passed, pinned verifier fixture passed and JS syntax valid; real 403 independently reproduced, exact cause not yet verified. Windows/Linux CI running.",
   "acceptance": "",
-  "next": "Regression test and CAS candidate; do not sign until qualifications pass."
+  "next": "Await CI before signing through existing signer. No manual configuration or credential rotation."
 }
