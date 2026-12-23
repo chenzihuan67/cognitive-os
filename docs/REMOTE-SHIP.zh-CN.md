@@ -1,6 +1,14 @@
 # Cognitive OS · 远程 Ship 候选与实机接续（2026-12-23）
 
 
+
+## 所有者一次授权后的自动签名发布通道（2026-12-24）
+
+* 独立分支 [release/cognitive-os-signer](https://github.com/chenzihuan67/cognitive-os/tree/release/cognitive-os-signer) 仅包含签名代码、发布 workflow 和 `request.json`，不包含普通开发 workflow。签名器只读取完整 commit，要求 PR #6 协调记录已 RELEASED、候选分支头和当前请求完全一致；不 checkout 或执行待签代码。签名后发布 `ship-signed-<commit>` prerelease 的三个公开源码发布资产（不设为正式 latest，不改 main）。
+* 所有者一次配置 GitHub 公开仓库 environment `cognitive-os-release-signing`，部署分支限制为 **精确** `release/cognitive-os-signer`、无 tag，不设每次人工审核；在该 environment（不是 repo secrets）设置 `COGNITIVE_SHIP_SIGNING_SEED`，值为 32 字节 Ed25519 seed 的 64 位小写 hex。匹配公钥设置在本机现有发布信任中。签名 seed 不在源码、日志、聊天或 Windows Ship 版本目录中。普通候选分支不能读取 environment secret；GitHub 仓库管理员仍是信任主体，独立签名分支的程序不得在普通发布中变更。
+* 使用本次稳定启动器并显式传入 `--follow-signed-releases`，例如 `start-managed-ship.cmd --instance "<原实例目录>" --follow-signed-releases`。只在本机已经允许自动更新、存在信任且没有待切换/试启动版本时，每 60 秒最多查询一次固定公开 GitHub 通道。只从固定 HTTPS GitHub 资源读取小型请求、清单、签名和最多 8 MiB 压缩包，经过现有签名与归档核验后暂存；原启动器负责排空、试启动、确认、回滚。无需远程上传三文件或再次输入密钥。删除该参数或关闭本机自动更新即可停止跟随。原有手动签名更新兼容。
+* 安全边界：发布权限代表能签署在当前 Ship Windows 用户权限下执行的代码；不可将该信任交给公司、测试账号或任意第三方。公开仓库 Actions 标准 runner 无额外订阅费用，但用户仍应保留现有费用上限。尚需实配 environment、信任公钥、恢复许可，并从真实 Windows 验证至少一次发布、连接恢复、回滚。没有实际签名密钥前不会发送有效发布请求。
+
 ## 签名试启动与重连验收（2026-12-24）
 
 * 受控启动器在候选进程报告就绪前，若本机设置中仍有有效的已授权远程入口，须核对已恢复的 listener 和身份校验器。对于已有本机托管连接器配置，还须等待其 loopback `/ready` 返回边缘就绪（最多 30 秒）；连接器退出、凭据未保存或超时均拒绝该次试启动，沿用签名版本选择的原回滚逻辑。独立外置连接器仅核对本机入口，不假称外网已恢复。
