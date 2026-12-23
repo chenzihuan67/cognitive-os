@@ -4,10 +4,10 @@
   "claimId": "ship-continuation-20261223-1554-41e486badb",
   "scope": "Continue PR #6 on the existing Ship candidate. Authenticated Vault streaming, remote workbench, isolated processing, owner-controlled deployment and acceptance on synthetic fixtures only. No main, private instance access, live deployment or credentials.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "f71f2ea83740a1438cd767c779b0c37627e069c7",
+  "candidateHead": "cedf052d58fce995e38dc2a399ab1ca2f746174d",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Single writer active. Prior head 9/9 Actions successful, executor checked out exact tree; both Ship launcher tests passed.",
+  "status": "Single writer active. Candidate tree d561c408a5dad7ecbf0899e5f6ae705e415953b9 matches locally staged tree. Candidate CI and regressions in progress.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7968106053",
   "next": "No concurrent writers. Wait for explicit RELEASED state and matching candidateHead."
 }
