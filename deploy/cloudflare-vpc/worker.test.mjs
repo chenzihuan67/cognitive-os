@@ -124,3 +124,17 @@ test('HTTPS form issues only a short lived authenticated gateway cookie, preserv
  assert.equal((await call(cookie)).status,401);
  assert.equal(f.seen.length,1);
 });
+
+test('only exact chat link attribution on entry GET is redirected; no query reaches origin',async()=>{
+ const f=fixture();
+ for (const path of ['/','/handoff']) {
+   const res=await f.call(path+'?utm_source=chatgpt.com',{},{});
+   assert.equal(res.status,303);assert.equal(res.headers.get('location'),path);
+ }
+ for(const [path,method] of [
+  ['/?utm_source=chatgpt.com&token=x','GET'],['/?utm_source=chatgpt.com&utm_source=chatgpt.com','GET'],
+  ['/?utm_source=another','GET'],['/remote-control?utm_source=chatgpt.com','GET'],
+  ['/?utm_source=chatgpt.com','POST'],['/handoff?utm_source=chatgpt.com','HEAD']
+ ])assert.equal((await f.call(path,{method},{})).status,403);
+ assert.equal(f.seen.length,0);
+});
