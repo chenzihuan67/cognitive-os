@@ -21,10 +21,52 @@ const b64url = input => btoa(String.fromCharCode(...new Uint8Array(input))).repl
 const jwtPart = obj => b64url(encoder.encode(JSON.stringify(obj)));
 const hex = buf => Array.from(new Uint8Array(buf), x => x.toString(16).padStart(2,"0")).join("");
 const same = (a,b) => { let d = a.length ^ b.length; for(let i=0;i<a.length;i++) d |= a.charCodeAt(i) ^ (b.charCodeAt(i)||0); return d===0; };
-const challenge = () => new Response("Private gateway credentials required", {status:401,headers:{
-  "WWW-Authenticate":'Basic realm="Cognitive OS private gateway", charset="UTF-8"',
-  "Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Type":"text/plain; charset=utf-8"}});
-async function gatewayAuth(request,env,aud) {
+const GATEWAY_COOKIE = "__Host-CognitiveGateway";
+const GATEWAY_LOGIN = "/_gateway/login";
+const GATEWAY_TTL = 1800;
+const formHeaders = {
+  "Cache-Control":"no-store", "Content-Type":"text/html; charset=utf-8",
+  "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer",
+  "Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'"
+};
+const challenge = (message="请输入专用网关凭据。") => new Response(
+  `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cognitive OS · 安全访问</title>
+  <style>body{font:16px system-ui,sans-serif;background:#eff6f3;color:#17332f;margin:0;display:grid;min-height:100vh;place-items:center}main{box-sizing:border-box;background:white;padding:2rem;border-radius:16px;width:min(90vw,420px);box-shadow:0 8px 30px #1232}label,input,button{display:block;box-sizing:border-box;width:100%}input,button{font:inherit;padding:12px;border:1px solid #b9cec8;border-radius:8px;margin:8px 0 18px}button{background:#126c5d;color:white;border:0}p{line-height:1.5}</style>
+  <main><h1>Cognitive OS</h1><h2>安全网关登录</h2><p>${message}</p>
+  <form method="post" action="${GATEWAY_LOGIN}"><label for="gateway-user">网关用户名</label><input id="gateway-user" name="username" autocomplete="username" required maxlength="32">
+  <label for="gateway-password">网关密码</label><input id="gateway-password" name="password" type="password" autocomplete="current-password" required maxlength="43">
+  <button type="submit">登录网关</button></form><p>随后仍需通过独立应用账号认证。</p></main></html>`,
+  {status:401,headers:formHeaders});
+const readCookie = (request,name) => {
+  const found=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(name+"="));
+  return found.length===1 ? found[0].slice(name.length+1) : null;
+};
+async function sessionMac(env, payload, identity) {
+  const key=await crypto.subtle.importKey("raw",
+    await crypto.subtle.digest("SHA-256",encoder.encode("cognitive-os:gateway-session:v1:"+env.GATEWAY_SIGNING_KEY)),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return b64url(await crypto.subtle.sign("HMAC",key,encoder.encode(payload+"."+identity.sha256+"."+identity.identity)));
+}
+async function issueSession(env,identity) {
+  const payload=jwtPart({u:identity.username,exp:Math.floor(Date.now()/1000)+GATEWAY_TTL,n:b64url(crypto.getRandomValues(new Uint8Array(16)))});
+  return payload+"."+await sessionMac(env,payload,identity);
+}
+async function verifySession(request,env,identities) {
+  const cookie=readCookie(request,GATEWAY_COOKIE);
+  if (!cookie || !/^[A-Za-z0-9_-]{1,400}\.[A-Za-z0-9_-]{43}$/.test(cookie)) return null;
+  try {
+    const [payload,sig]=cookie.split(".");
+    const claim=JSON.parse(atob(payload.replace(/-/g,"+").replace(/_/g,"/")));
+    const now=Math.floor(Date.now()/1000), identity=identities.find(x=>x.username===claim.u);
+    if (!identity || !Number.isSafeInteger(claim.exp) || claim.exp<=now || claim.exp>now+GATEWAY_TTL || !/^[A-Za-z0-9_-]{22}$/.test(claim.n)) return null;
+    return same(sig,await sessionMac(env,payload,identity)) ? identity : null;
+  } catch {return null;}
+}
+async function credentialMatch(identities,user,secret) {
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(user)||!(/^[A-Za-z0-9_-]{43}$/.test(secret)))return null;
+  const digest=hex(await crypto.subtle.digest("SHA-256",encoder.encode(secret)));
+  return identities.find(x=>same(digest,x.sha256)&&x.username===user)||null;
+}
+async function gatewayAuth(request,env,aud,url) {
   if (!env.GATEWAY_IDENTITIES || !env.GATEWAY_SIGNING_KEY) return {error:fail(503,"Gateway not configured")};
   let identities;
   try {
@@ -35,17 +77,38 @@ async function gatewayAuth(request,env,aud) {
       new Set(identities.map(x=>x.username)).size!==identities.length ||
       new Set(identities.map(x=>x.identity)).size!==identities.length) throw Error();
   } catch { return {error:fail(503,"Gateway not configured")}; }
-  const header=request.headers.get("authorization")||"";
-  let user,secret;
-  try {
-    if (!/^Basic [A-Za-z0-9+/]{1,128}={0,2}$/.test(header)) throw Error();
-    const [u,p,...tail]=atob(header.slice(6)).split(":");
-    if (tail.length || !/^[A-Za-z0-9_-]{1,32}$/.test(u)||!(/^[A-Za-z0-9_-]{43}$/.test(p)))throw Error();
-    user=u; secret=p;
-  } catch {return {error:challenge()};}
-  const digest=hex(await crypto.subtle.digest("SHA-256",encoder.encode(secret)));
+  if (url.pathname===GATEWAY_LOGIN) {
+    if (request.method==="GET")return {error:challenge()};
+    if (request.method!=="POST")return {error:fail(405,"Method rejected")};
+    if (request.headers.get("origin")!==url.origin || request.headers.get("sec-fetch-site")==="cross-site")return {error:fail(403,"Origin rejected")};
+    if ((request.headers.get("content-type")||"").split(";")[0]!=="application/x-www-form-urlencoded")return {error:fail(415,"Unsupported form")};
+    let matched;
+    try {
+      const body=await boundedBody(request,1024);
+      if(!body)return {error:fail(413,"Invalid body size")};
+      const params=new URLSearchParams(new TextDecoder().decode(body));
+      if ([...params].length!==2 || params.getAll("username").length!==1 || params.getAll("password").length!==1)return {error:challenge("网关凭据无效。")};
+      matched=await credentialMatch(identities,params.get("username"),params.get("password"));
+    }catch{return {error:challenge("网关凭据无效。")};}
+    if(!matched)return {error:challenge("网关凭据无效。")};
+    const session=await issueSession(env,matched);
+    const headers=new Headers({"Cache-Control":"no-store","Location":matched.identity==="service:domainless-handoff"?"/handoff":"/"});
+    headers.append("Set-Cookie",GATEWAY_COOKIE+"="+session+"; Max-Age="+GATEWAY_TTL+"; Path=/; Secure; HttpOnly; SameSite=Strict");
+    // A new first-layer login must not inherit an app session from a different role.
+    headers.append("Set-Cookie",APP_COOKIE+"=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict");
+    return {error:new Response(null,{status:303,headers})};
+  }
   let matched;
-  for (const x of identities) if (same(digest,x.sha256)&&x.username===user) matched=x;
+  const header=request.headers.get("authorization")||"";
+  // Retain explicitly supplied Basic credentials for existing non-browser clients.
+  if (header) {
+    try {
+      if (!/^Basic [A-Za-z0-9+/]{1,128}={0,2}$/.test(header)) throw Error();
+      const [u,p,...tail]=atob(header.slice(6)).split(":");
+      if(tail.length)throw Error();
+      matched=await credentialMatch(identities,u,p);
+    }catch{return {error:challenge()};}
+  } else matched=await verifySession(request,env,identities);
   if (!matched)return {error:challenge()};
   try {
     const key=await crypto.subtle.importKey("pkcs8",Uint8Array.from(atob(env.GATEWAY_SIGNING_KEY),c=>c.charCodeAt(0)),
@@ -94,7 +157,7 @@ export default {
       return fail(403, "Host or URL rejected");
     let jwt;
     if (env.GATEWAY_MODE === "pinned-v1") {
-      const auth=await gatewayAuth(request,env,aud);
+      const auth=await gatewayAuth(request,env,aud,url);
       if(auth.error)return auth.error;
       jwt=auth.jwt;
     } else if (env.GATEWAY_MODE === undefined || env.GATEWAY_MODE === "access") {
