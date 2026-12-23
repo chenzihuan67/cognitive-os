@@ -2,6 +2,17 @@
 
 
 
+
+## Windows 一次性本机所有者接续
+
+在确认原任务结束、正常停止旧工作台，并已由所有者把发布 seed 录入专用 GitHub environment 的前提下，使用本次候选的独立程序目录和既有 Python 环境。
+
+```powershell
+python -m cognitive_os.owner_bootstrap --instance "<原实例目录>" --public-key "<发布公钥 hex>" --gateway-key "<原网关 PEM>" --expected-host "<原 HTTPS 主机名>" --software-root "<原软件根>" --hours 8760 --launch-and-logon
+```
+
+本命令只允许 Windows 本机运行，核对既有独立实例、专用已验证连接器、个人 admin 及原始固定网关身份设置，并取得现有受控启动器排他锁；不覆盖不同的原发布公钥。不改变角色、账号密码、模型范围、网关或测试账号期限。明确传入的小时数仅更新原个人 admin 和入口有效期，默认调用者须显式决定，最大 8760。若已持久保存连接器 token 则直接复用；否则隐藏输入原专用 token 一次，验证边缘就绪后 DPAPI 保存，不打印 token。注册当前用户登录触发、Limited 权限、无保存登录密码的任务（已存在不同任务则拒绝覆盖），随后以更新过的稳定受控启动器运行原实例并跟随签名发布。任务注册失败只报告并启动当前会话，不声称 Windows 重启恢复已验收。Windows 登入前不会启动。真实 Windows 尚需单独验收。
+
 ## 所有者一次授权后的自动签名发布通道（2026-12-24）
 
 * 独立分支 [release/cognitive-os-signer](https://github.com/chenzihuan67/cognitive-os/tree/release/cognitive-os-signer) 仅包含签名代码、发布 workflow 和 `request.json`，不包含普通开发 workflow。签名器只读取完整 commit，要求 PR #6 协调记录已 RELEASED、候选分支头和当前请求完全一致；不 checkout 或执行待签代码。签名后发布 `ship-signed-<commit>` prerelease 的三个公开源码发布资产（不设为正式 latest，不改 main）。
