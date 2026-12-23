@@ -136,3 +136,33 @@ class Tunnel:
                 except subprocess.TimeoutExpired:process.kill();process.wait(timeout=5)
             self.process=None
             if forget:self.secret.unlink(missing_ok=True);self.config.unlink(missing_ok=True)
+
+
+def verify_trial_transport(remote, timeout=30):
+    """Do not mark a signed trial ready until its opted-in transport returns.
+
+    Locally managed connector readiness is only a loopback metrics check, not
+    proof of public authentication. External connectors remain independently
+    managed; for them this checks the authenticated origin only.
+    """
+    import time
+    host, expires, _, resume, _, _ = remote.config()
+    if remote.listener_error or remote.tunnel.last_error:
+        raise RuntimeError("远程入口恢复失败，停止候选版本启动")
+    if not host or expires <= time.time():
+        return
+    if not resume or remote.http is None or remote.verifier is None:
+        raise RuntimeError("已授权远程入口未恢复，停止候选版本启动")
+    settings = remote.tunnel.settings()
+    if not settings:
+        return
+    if not settings.get("resume") or not remote.tunnel.secret.is_file():
+        raise RuntimeError("专用连接器未配置重启恢复，停止候选版本启动")
+    deadline = time.monotonic() + timeout
+    while True:
+        status = remote.tunnel.status()
+        if status["edge_connected"] and status["process_running"] and not status["error"]:
+            return
+        if status["error"] or not status["process_running"] or time.monotonic() >= deadline:
+            raise RuntimeError("专用连接器未恢复边缘连接，停止候选版本启动")
+        time.sleep(.25)
