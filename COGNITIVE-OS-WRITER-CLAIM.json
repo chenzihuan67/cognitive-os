@@ -1,8 +1,8 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "canonical-entrance-20261224-31889b00ec7dd",
-  "scope": "Canonicalize only ChatGPT-added utm_source parameter on exact root/handoff GET public entry; preserve all other validation, auth and local data. Personal Worker only; inspect unattended owner setup.",
+  "state": "CLAIMED",
+  "claimId": "admin-gateway-20261224-f478a1695c7308",
+  "scope": "Optional rate-limited personal admin gateway credential; preserve original gateway identities and independent application login; no credentials in repository; personal Worker only.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "3236592133574868f346bb8ca12c21f90eee400e",
   "pr": 6,
