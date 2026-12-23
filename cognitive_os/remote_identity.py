@@ -4,13 +4,18 @@ Only explicitly configured Cloudflare team issuer and application audience are
 trusted. Unverified user-supplied headers never establish an application role.
 """
 import re
+import os
+from pathlib import Path
+
+GATEWAY_TEAM = "cognitive-local-gateway"
+GATEWAY_ISSUER = "urn:cognitive-os:domainless-gateway:v1"
 
 
 def config(team, audience):
     if not (isinstance(team,str) and re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',team)
             and isinstance(audience,str) and re.fullmatch(r'[a-f0-9]{64}',audience)):
         raise ValueError('Invalid Cloudflare Access team or audience')
-    return 'https://'+team+'.cloudflareaccess.com', audience
+    return (GATEWAY_ISSUER if team == GATEWAY_TEAM else 'https://'+team+'.cloudflareaccess.com'), audience
 
 
 def identity(value):
@@ -26,12 +31,36 @@ class AccessVerifier:
         import jwt
         self.jwt=jwt
         self.issuer,self.audience=config(team,audience)
-        self.keys=jwt.PyJWKClient(self.issuer+'/cdn-cgi/access/certs',cache_keys=False,lifespan=300,timeout=5)
+        self.gateway = team == GATEWAY_TEAM
+        if self.gateway:
+            from cryptography.hazmat.primitives.serialization import load_pem_public_key
+            from cryptography.hazmat.primitives.asymmetric import ec
+            path = os.environ.get('COGNITIVE_GATEWAY_PUBLIC_KEY_FILE')
+            if not path:
+                raise ValueError('Local gateway public key not configured')
+            pem = Path(path).read_bytes()
+            if len(pem) > 4096:
+                raise ValueError('Invalid local gateway public key')
+            self.key = load_pem_public_key(pem)
+            if not isinstance(self.key, ec.EllipticCurvePublicKey) or not isinstance(self.key.curve, ec.SECP256R1):
+                raise ValueError('Local gateway requires a pinned P-256 public key')
+        else:
+            self.keys=jwt.PyJWKClient(self.issuer+'/cdn-cgi/access/certs',cache_keys=False,lifespan=300,timeout=5)
 
     def verify(self, token):
         if not isinstance(token,str) or not 0<len(token)<=16384:raise ValueError('Missing Access token')
         try:
             header=self.jwt.get_unverified_header(token)
+            if self.gateway:
+                if header != {'alg':'ES256','typ':'JWT'}:
+                    raise ValueError('Invalid gateway assertion header')
+                claims=self.jwt.decode(token,self.key,algorithms=['ES256'],audience=self.audience,
+                    issuer=self.issuer, options={'require':['exp','iat','iss','aud','sub'],'strict_aud':True})
+                if type(claims['iat']) is not int or type(claims['exp']) is not int or not 0 < claims['exp']-claims['iat'] <= 60:
+                    raise ValueError('Invalid gateway assertion lifetime')
+                if not claims['sub'].startswith('service:'):
+                    raise ValueError('Gateway service identity required')
+                return identity(claims['sub'])
             if header.get('alg')!='RS256' or not re.fullmatch(r'[a-fA-F0-9]{64}',header.get('kid','')):
                 raise ValueError('Invalid signing key')
             key=self.keys.get_signing_key_from_jwt(token).key

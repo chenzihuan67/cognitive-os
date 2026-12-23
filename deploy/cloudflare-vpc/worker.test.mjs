@@ -60,3 +60,24 @@ test('binary chunk forwarded exactly',async()=>{
  assert.equal((await f.call('/vault-chunk/'+'a'.repeat(32)+'/0',{method:'POST',headers:{origin:base,'content-type':'application/octet-stream','x-session':'x'},body})).status,200);
  assert.deepEqual(new Uint8Array(await f.seen[0].arrayBuffer()),body);
 });
+test('pinned free gateway signs exact local identity, rejects spoofing and strips credentials',async()=>{
+ const {generateKeyPairSync,createHash,verify}=await import('node:crypto');
+ const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const f=fixture(), secret='X'.repeat(43);
+ Object.assign(f.env,{GATEWAY_MODE:'pinned-v1',GATEWAY_AUD:aud,
+  GATEWAY_IDENTITIES:JSON.stringify([{username:'owner',sha256:createHash('sha256').update(secret).digest('hex'),identity:'service:domainless-owner'}]),
+  GATEWAY_SIGNING_KEY:keys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')});
+ assert.equal((await f.call('/',{},{})).status,401);
+ assert.equal((await f.call('/',{headers:{authorization:'Basic '+btoa('owner:'+'Y'.repeat(43))}},{})).status,401);
+ assert.equal(f.seen.length,0);
+ const res=await f.call('/',{headers:{authorization:'Basic '+btoa('owner:'+secret)}},{});
+ assert.equal(res.status,200); const out=f.seen[0]; assert.equal(out.headers.has('authorization'),false);
+ const [h,b,s]=out.headers.get('cf-access-jwt-assertion').split('.');
+ const c=JSON.parse(Buffer.from(b,'base64url')); assert.equal(c.sub,'service:domainless-owner');assert.equal(c.aud,aud);
+ assert.equal(c.iss,'urn:cognitive-os:domainless-gateway:v1');assert.equal(c.exp-c.iat,30);
+ assert.equal(verify('sha256',Buffer.from(h+'.'+b),{key:keys.publicKey,dsaEncoding:'ieee-p1363'},Buffer.from(s,'base64url')),true);
+ assert.equal((await f.call('/api',{method:'POST',headers:{authorization:'Basic '+btoa('owner:'+secret),origin:'https://evil.invalid'},body:'x'},{})).status,403);
+ assert.equal(f.seen.length,1);
+ delete f.env.GATEWAY_SIGNING_KEY;
+ assert.equal((await f.call('/',{headers:{authorization:'Basic '+btoa('owner:'+secret)}},{})).status,503);
+});

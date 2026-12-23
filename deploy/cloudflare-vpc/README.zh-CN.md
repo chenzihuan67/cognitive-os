@@ -22,3 +22,25 @@ Workers VPC 是 Beta，当前官方文档说明 Beta 期间可免费使用，后
 - https://developers.cloudflare.com/workers-vpc/api/
 - https://developers.cloudflare.com/workers/configuration/cloudflare-access/
 - https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
+
+## 零付费备选：固定公钥身份网关（2026-12-24）
+
+仅当个人 Zero Trust 免费开通要求支付方式而本人不接受时使用。本路径保留上述 Access
+模式，默认关闭。它不是外部邮箱 OTP/MFA；是每个人独立的 256 位随机 HTTPS Basic
+访问凭据，加现有 Cognitive OS 应用密码与绑定身份的角色、CSRF、会话和撤销。
+不要把普通自选密码用于外层，不允许未知用户、匿名转发、客户端自行提供 JWT 或共享账户。
+网关每次签发 30 秒 ES256 JWT；本机只信任本人固定 P-256 公钥及精确 audience、
+精确服务身份，不访问自定义 JWKS 地址，不读取任何外部身份头或原有 Access 证书。
+两层凭据均为知识/持有类，不宣称 MFA。Cognitive OS 仍是唯一业务权限判断来源。
+
+1. 个人 Worker 部署本目录 worker.mjs，保留 PUBLIC_HOST、COGNITIVE_ORIGIN；预览 URL 保持关闭。未设置 GATEWAY_MODE 等配置时仍默认拒绝（503）。
+2. 在自己 Windows 的可信独立 CMD 中，准备官方 Wrangler 并登录个人账户，先在个人控制台确认专用 Worker 已存在。使用装有 cryptography 的现有 Python 启动：
+   `python deploy/cloudflare-vpc/provision-local.py --account-id <个人账号ID> --public-key "%LOCALAPPDATA%\CognitiveOS-Runtime\gateway-v1\public.pem"`。
+   此脚本只更新指定 Worker 的四个 secrets，不写入 GitHub、公司账户、磁盘私钥或付款操作；它打印两份随机凭据和 audience 供本人保管，不要把窗口输出传给对话。保留本机公钥。若失败，先查 Worker 实际状态，不自动重复轮换。已存在公钥时拒绝覆盖。
+3. 在同一 CMD 按脚本给出的 set 命令设置 COGNITIVE_GATEWAY_PUBLIC_KEY_FILE，再从精确候选程序目录执行 start-existing-ship.cmd。必须保留已有实例；如旧实例已经选择签名版本，按原签名升级流程，不绕过。
+4. 仅本机所有者设置 team 为 cognitive-local-gateway、audience 为脚本新值、host 为实际 Worker 的 workers.dev 地址。分别绑定个人与限时接手账号到 service:domainless-owner 和 service:domainless-handoff。不要覆盖已有账号或在不知情时更改旧 Access 配置。连接专用 Tunnel，确认唯一 loopback 服务。公钥环境变量必须随以后启动提供；没有公钥时拒绝远程启用。
+5. 接收方独立浏览器先进行外层 Basic 登录，再进行原应用测试角色登录；不要保存凭据到第三方浏览器。验证匿名 401、错误凭据 401、正确凭据但未通过应用登录不能使用功能；真实 /handoff 回执及本机核对、分块上传与 Range 下载。撤销时本机暂停测试访问并从专用 Worker 移除或轮换相应网关凭据；浏览器 Basic 凭据可能缓存，退出应用并不清除外层凭据。实际换密钥时必须同步本机公钥与 AUD，失败时停用入口，不能退回未认证模式。
+6. 只在个人 Workers Free 配额内使用。Workers VPC 目前是免费 Beta，Cloudflare 后续更改定价时先停止并复核。不需要 Zero Trust 付款激活。此模式未完成实机公网认证；其安全验证只限本地合成签名与固定代理测试。
+
+额外离线测试：`node --test deploy/cloudflare-vpc/worker.test.mjs`，从仓库根目录
+`python -m unittest discover -s deploy/cloudflare-vpc -p test_pinned_gateway.py`。
