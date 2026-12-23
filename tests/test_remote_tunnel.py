@@ -48,3 +48,47 @@ HTTPServer(('127.0.0.1',int(sys.argv[1])),H).serve_forever()
         protected=dpapi(public_fixture)
         self.assertNotEqual(protected,public_fixture)
         self.assertEqual(dpapi(protected,True),public_fixture)
+
+
+class TrialTransportTests(unittest.TestCase):
+    def fixture(self, *, enabled=True, resumed=True, managed=True):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        tunnel=Mock()
+        tunnel.last_error=False
+        tunnel.settings.return_value={"resume":resumed} if managed else {}
+        tunnel.secret.is_file.return_value=True
+        tunnel.status.return_value=dict(process_running=True,edge_connected=True,error=False)
+        remote=SimpleNamespace(config=lambda:("fixture.example", time.time()+60,{},resumed,"","") if enabled else ("",0,{},False,"",""),
+                               listener_error=False,http=object(),verifier=object(),tunnel=tunnel)
+        return remote
+
+    def test_trial_waits_for_edge(self):
+        from cognitive_os.remote_tunnel import verify_trial_transport
+        r=self.fixture()
+        r.tunnel.status.side_effect=[dict(process_running=True,edge_connected=False,error=False),dict(process_running=True,edge_connected=True,error=False)]
+        with patch("time.sleep"):
+            verify_trial_transport(r)
+        self.assertEqual(r.tunnel.status.call_count,2)
+
+    def test_timeout_or_stopped_connector_rejects_trial(self):
+        from cognitive_os.remote_tunnel import verify_trial_transport
+        r=self.fixture()
+        for running in (True,False):
+            r.tunnel.status.return_value=dict(process_running=running,edge_connected=False,error=False)
+            with self.assertRaises(RuntimeError):
+                verify_trial_transport(r,timeout=0)
+
+    def test_unrestored_origin_or_credential_rejects_trial(self):
+        from cognitive_os.remote_tunnel import verify_trial_transport
+        missing=self.fixture();missing.tunnel.secret.is_file.return_value=False
+        origin=self.fixture();origin.http=None
+        for r in (self.fixture(resumed=False),missing,origin):
+            with self.assertRaises(RuntimeError):
+                verify_trial_transport(r)
+
+    def test_external_and_disabled_connector_not_claimed_as_edge_ready(self):
+        from cognitive_os.remote_tunnel import verify_trial_transport
+        for r in (self.fixture(managed=False),self.fixture(enabled=False)):
+            verify_trial_transport(r)
+            r.tunnel.status.assert_not_called()
