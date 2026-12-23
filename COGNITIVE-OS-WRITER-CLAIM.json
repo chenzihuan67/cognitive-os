@@ -4,10 +4,10 @@
   "claimId": "ship-setup-20261223-8f402916157f",
   "scope": "Bounded Windows setup, authenticated handoff UX, offline validation and stability checks for existing Ship. No live host, credentials, main or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "cb42e478c3049f9b3b858735e3c2d1f02ecaebc5",
+  "candidateHead": "1c70412066666a1c06e9d11ded332d36869ae42d",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Active single writer. Verified clean candidate and local smoke.",
+  "status": "Candidate pushed by CAS fast-forward. Waiting for Windows and Linux CI. No live host or deployment.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7985380147",
   "next": "Wait for RELEASED. No concurrent writing."
 }
