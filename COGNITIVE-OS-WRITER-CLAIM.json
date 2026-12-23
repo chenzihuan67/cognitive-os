@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "private-free-gateway-20261224-2e02a0faa1491",
-  "scope": "Bounded free alternative: explicit opt-in dedicated gateway possession credential and pinned origin assertion, retain Access path and app role/session/CSRF; no main or company resources.",
+  "state": "CLAIMED",
+  "claimId": "private-https-form-20261224-5b8a92c5efd2e8",
+  "scope": "Personal Worker-only authenticated HTML form and short-lived secure gateway session; preserve identity, signed origin, app-layer authentication, role isolation, no main/company/local changes; user expressly authorized deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "ef38fd411c2fc7cb7afc71d02cd2e22591bfed3d",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "PR #6 ref CAS verified. Free domainless option implemented with independent random possession credentials, pinned ES256 assertions, exact personal/handoff identity-role mapping, legacy Access retained. 7 Node gateway and 2 Python verifier/role tests passed; actual Worker WebCrypto to PyJWT fixture interoperability passed; integration test added to existing suite, newest CI not yet complete. Personal Worker version 54f6534a deployed from exact candidate worker source, checked length and checksum, real HTTPS returns 503 fail closed while keys absent. VPC fixed loopback binding and dedicated inactive connector retained. No card, purchases, company resources, main changes or existing instance changes. Owner local provisioning and actual Windows/remote acceptance still outstanding; this is not MFA or arbitrary desktop control.",
+  "status": "Claimed for focused gateway compatibility repair and independent acceptance.",
   "acceptance": "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-7993184298",
-  "next": "Owner must access own Windows PC, verify exact candidate CI, preserve old instance and sign if applicable. Run owner-only local provisioning using official Wrangler personal account, configure public key and origin mapped roles, start existing Ship and dedicated Tunnel; then actual independent browser authentication and matching handoff receipt. Reclaim writer via blob CAS before any code writes. Do not publish credentials."
+  "next": "Validate tests, CAS candidate and deploy exact Worker only with existing personal bindings and secrets."
 }
