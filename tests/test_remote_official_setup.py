@@ -113,6 +113,17 @@ class OfficialSetupFiles(unittest.TestCase):
             raw=json.dumps({'layers':[{'mediaType':'application/vnd.ollama.image.model','digest':'sha256:'+digest,'size':len(data)}]}).encode()
             manifest.write_bytes(raw);model=dict(name=setup.MODEL_NAME,digest=sha(raw))
             self.assertEqual(setup.pinned_model(root,model,lambda:None),sha(raw))
+            modern=base/'manifests-v2/ollama.com/library'/setup.MODEL_NAME.split(':')[0]/'latest'
+            modern.parent.mkdir(parents=True)
+            manifest.rename(modern)
+            with patch.object(setup.studio_tools,'catalog',return_value=[model]), \
+                 patch.object(setup,'download',side_effect=AssertionError('unexpected download')):
+                self.assertEqual(setup.import_model(root,lambda:None,lambda *_:None),sha(raw))
+            # A conflicting active manifest must never fall back to a valid legacy copy.
+            manifest.write_bytes(raw)
+            modern.write_bytes(b'{}')
+            with self.assertRaises(setup.SetupError):setup.pinned_model(root,model,lambda:None)
+            modern.write_bytes(raw)
             blob.write_bytes(b'GGUFtamper!')
             with self.assertRaises(setup.SetupError):setup.pinned_model(root,model,lambda:None)
             with self.assertRaises(setup.SetupError):setup.pinned_model(root,dict(model,digest='0'*64),lambda:None)

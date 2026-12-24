@@ -208,7 +208,20 @@ def pinned_model(root, item, authorized):
     """Check the exact local manifest AND weight bytes, not just a tag name."""
     require(item['name']==MODEL_NAME and DIGEST.fullmatch(item.get('digest','')),'model_identity')
     base=folder(root,'Resources','Models','Ollama')
-    manifest=plain(base/'manifests'/'registry.ollama.ai'/'library'/MODEL_NAME.split(':')[0]/'latest')
+    # Match Ollama's resolveManifestPath priority. Only an absent path
+    # permits fallback. Never ignore a redirected or mismatched active file.
+    for directory, host in (('manifests-v2','ollama.com'),
+                            ('manifests','registry.ollama.ai'),
+                            ('manifests','ollama.com')):
+        manifest=base
+        try:
+            for part in (directory,host,'library',MODEL_NAME.split(':')[0],'latest'):
+                manifest=plain(manifest/part)
+        except FileNotFoundError:
+            continue
+        break
+    else:
+        raise SetupError('model_manifest')
     require(manifest.is_file() and manifest.stat().st_size<=1<<20,'model_manifest')
     raw=manifest.read_bytes()
     require(hashlib.sha256(raw).hexdigest()==item['digest'].removeprefix('sha256:'),'model_manifest')
