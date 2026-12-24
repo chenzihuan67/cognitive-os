@@ -1,11 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "core-model-readiness-20261224",
   "scope": "Practical core model readiness: authenticated personal-only management of existing local Ollama service, no installation/download, existing model pin/test isolation retained; safe diagnostics and UI.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "d02605b745352a5027d5de4b96ad350e086adf90",
+  "candidateHead": "e9f0c1b8143d7b8750bfaeed2a29df17e0728328",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Actual physical reboot passed with fresh remote authentication, retained artifact, GPU readback, active d02605b and launcher ready. Starting core model usability work."
+  "status": "9/9 hosted CI workflows passed including Windows and Linux Practical Ship; local 22 authenticated remote, 8 update, 17 Studio and 10 JS passed. Synthetic engine readiness, test isolation, and no replay checked. Real reboot verified on prior active d02605b. New candidate not yet deployed.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51517735214",
+  "next": "Request existing isolated signer for exact released candidate; verify real runtime version, engine readiness and preserved data without manual configuration."
 }
