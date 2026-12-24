@@ -10,6 +10,17 @@ function node(tag,text){const e=document.createElement(tag);e.textContent=text;r
 const api=remoteTasks.api;
 function bind(b,fn){b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){$("status").textContent=e.message}finally{b.disabled=false}}}
 let models=[],state;
+const engineLabels={unavailable:"本机服务管理未连接",missing:"配置的本机目录中未发现 Ollama，尚未启动引擎。",stopped:"已安装，尚未启动。",exited:"上次启动已退出，可重新启动。",starting:"本机引擎启动中或尚未通过 API 检查，请稍后刷新。",port_busy:"本机端口已被其他服务占用，未确认 Ollama；不会接管或终止它。",ready:"本机托管引擎已连接。",external_ready:"已有本地引擎响应；不会接管其进程。"};
+function enginePanel(engine){
+  $("enginePanel").hidden=!engine||testAccount;
+  if(!engine||testAccount)return;
+  let message=engineLabels[engine.state]||"本机服务状态未确认。";
+  if(engine.available!==null)message+=` 可识别本地模型 ${engine.available} 个，当前账号已批准 ${engine.approved} 个。`;
+  if(engine.available===0)message+=" 请在模型管理导入已核实来源与许可的模型。";
+  else if(engine.available>0&&engine.approved===0)message+=" 已安装的模型尚未获得当前远程账号许可。";
+  $("engineState").textContent=message;
+  $("engineStart").hidden=!engine.can_start;
+}
 async function updateStatus(){
   const s=await api("updateStatus");
   const hold={origin_resume_disabled:"远程入口未启用重启恢复",connector_resume_disabled:"连接器无法自动恢复",
@@ -30,10 +41,11 @@ async function refresh(){
   }
   const diagnostics=await api("diagnostics");state=await api("snapshot");
   models=diagnostics.models||[];
+  enginePanel(diagnostics.engine);
   for(const [id,rows] of [["model",models.map(m=>[m.name,m.name])],["project",state.projects.filter(p=>!p.closed).map(p=>[p.id,p.title])]]){
     const old=$(id).value;$(id).replaceChildren(...rows.map(([v,n])=>new Option(n,v)));if(rows.some(r=>r[0]===old))$(id).value=old;
   }
-  $("resources").textContent=JSON.stringify({build:state.build,gpu:diagnostics.gpu,loaded:diagnostics.loaded,models:models.map(m=>m.name)},null,2);
+  $("resources").textContent=JSON.stringify({build:state.build,gpu:diagnostics.gpu,loaded:diagnostics.loaded,models:diagnostics.models===null?null:models.map(m=>m.name)},null,2);
   if(mode==="control")await updateStatus();
   const box=$("tasks");box.replaceChildren();
   for(const t of state.tasks.filter(t=>mode==="control"||["text","embedding"].includes(JSON.parse(t.spec).kind)).slice(0,50)){
@@ -53,6 +65,11 @@ async function refresh(){
   $("status").textContent="已更新";
 }
 bind($("refresh"),refresh);
+bind($("engineStart"),async()=>{
+  try{enginePanel(await api("engineStart"))}
+  catch(e){$("engineState").textContent="启动未确认，请刷新服务状态；不会自动重复启动。";throw e}
+  await refresh();
+});
 bind($("create"),async()=>{const id=await api("project",{title:$("newProject").value});await refresh();$("project").value=id});
 async function submit(kind){
   const model=models.find(m=>m.name===$("model").value),project=$("project").value;

@@ -266,6 +266,46 @@ class RemoteTests(unittest.TestCase):
                 with self.assertRaises(Denied):attempt()
             self.assertTrue(attempt())
 
+    def test_private_engine_readiness_and_start_never_grants_test_access(self):
+        from cognitive_os import studio_tools as tools
+        installed=dict(installed=True,owned=False,state='stopped',port_busy=False,pid=123)
+        private_model=dict(name='unapproved-private-model',digest='a'*64,bytes=8)
+        info=dict(gpu={'status':'not_found','devices':[]},models=None,loaded=None,comfy=None,images=None)
+        with patch.object(self.control.services,'status',return_value=installed), \
+             patch.object(self.control.runtime,'manual_start') as start, \
+             patch.object(tools,'diagnostics',return_value=info), \
+             patch.object(tools,'catalog',side_effect=ValueError('offline')) as catalog:
+            self.assertEqual(self.api(self.personal,'diagnostics')['engine'],
+                             dict(state='stopped',can_start=True,available=None,approved=None))
+            self.assertNotIn('engine',self.api(self.test,'diagnostics'))
+            self.api(self.test,'engineStart',want=403)
+            self.api(self.personal,'engineStart',{'path':'external.exe'},want=403)
+            with self.control.action_lock:self.api(self.personal,'engineStart',want=409)
+            start.assert_not_called()
+            for state,updates in [('missing',dict(installed=False)),('port_busy',dict(port_busy=True)),
+                                  ('starting',dict(owned=True))]:
+                current=dict(installed);installed.update(updates)
+                self.assertEqual(self.api(self.personal,'engineStart')['state'],state)
+                installed.clear();installed.update(current)
+            start.assert_not_called()
+            def started():installed.update(owned=True,state='starting')
+            start.side_effect=started
+            self.assertEqual(self.api(self.personal,'engineStart')['state'],'starting')
+            self.assertEqual(self.api(self.personal,'engineStart')['state'],'starting')
+            start.assert_called_once_with()
+            info['models']=[]; catalog.side_effect=None;catalog.return_value=[]
+            ready=self.api(self.personal,'diagnostics')['engine']
+            self.assertEqual(ready,dict(state='ready',can_start=False,available=0,approved=0))
+            info['models']=[private_model];catalog.return_value=[private_model]
+            personal=self.api(self.personal,'diagnostics')
+            self.assertEqual(personal['engine']['available'],1)
+            self.assertEqual(personal['engine']['approved'],0)
+            self.assertEqual(personal['models'],[])
+            self.assertNotIn(private_model['name'],str(personal))
+            self.assertNotIn(private_model['name'],str(self.api(self.test,'diagnostics')))
+            self.assertEqual(self.api(self.personal,'engineStart')['state'],'ready')
+            start.assert_called_once_with()
+
     def test_handoff_is_test_only_and_stops_without_retiring_data(self):
         headers={'Host':HOST,'Origin':'https://'+HOST,'Content-Type':'application/x-www-form-urlencoded',
                  'Cf-Access-Jwt-Assertion':self.personal[2]}
@@ -416,6 +456,14 @@ class RemoteTests(unittest.TestCase):
             self.fail('Import worker timed out')
         private=stage(self.personal,digest)
         self.assertEqual(private['state'],'done')
+        project=self.api(self.personal,'project',dict(title='Model readiness fixture'))
+        pending=self.api(self.personal,'submit',dict(project=project,request=uuid4().hex,kind='import',
+                         data='',asset=private['asset'],pin=digest,source='synthetic',license_note='fixture'))
+        with patch('cognitive_os.studio_tools.catalog',side_effect=ValueError('offline')), \
+             patch('cognitive_os.studio_import.install') as install:
+            self.api(self.personal,'run',dict(ident=pending),want=409)
+            install.assert_not_called()
+        self.assertEqual(next(t for t in self.api(self.personal,'snapshot')['tasks'] if t['id']==pending)['state'],'queued')
         self.assertEqual(self.api(self.test,'assetPage')['total'],0)
         self.api(self.test,'assetUploadStatus',{'id':private['id']},want=403)
         self.api(self.test,'assetStart',{'action':'trash','ident':private['asset']},want=403)

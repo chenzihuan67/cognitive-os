@@ -252,6 +252,20 @@ function modelCards(){
 function laneBlock(){
   return state.tasks.find(t=>["running","unknown"].includes(t.state)&&t.spec.lane===(["video","report"].includes(kind)?"cpu":"gpu"));
 }
+function engineHint(engine){
+  if(!engine)return "尚未确认本地语言模型服务。";
+  const messages={missing:"配置的本机目录中未发现 Ollama。",stopped:"Ollama 已安装，尚未启动。",exited:"Ollama 上次启动已退出。",starting:"Ollama 正在启动或尚未通过 API 检查，请稍后刷新。",port_busy:"本机端口已占用，暂不能确认 Ollama；不会接管其他进程。",unavailable:"本机服务管理未连接。",ready:"本机托管引擎已连接。",external_ready:"已有本地引擎响应。"};
+  let hint=messages[engine.state]||"本机服务状态未确认。";
+  if(engine.available===0)hint+=" 尚无可识别的本地模型，可导入已核实的 GGUF。";
+  else if(engine.available>0)hint+=` 本地模型 ${engine.available} 个，当前账号已批准 ${engine.approved} 个。`;
+  return hint;
+}
+async function startEngine(){
+  try{await api("engineStart")}
+  catch(e){await scan().catch(()=>{});throw Error("启动未确认，请查看刷新后的服务状态，勿重复启动。")}
+  await scan(true);
+  tell(engineHint(device.engine));
+}
 function controls(){
   const block=laneBlock(), modelRequired=needsModel(kind);
   const missing=modelRequired&&!choices().length;
@@ -260,7 +274,9 @@ function controls(){
   if(missing) hint=!lastScan?"正在检测本机服务…":kind==="comfy"?(device.comfy_note||"请双击 start-image.cmd，启动后刷新设备。"):kind==="image"?"没有可用的图片模型。请检查本机 WebUI 的 API 和当前 safetensors 模型。":
     !device.models?"未连接到本机 Ollama。请启动服务后刷新设备。":kind==="unload"?"没有确认可卸载的驻留模型。":"未发现文本模型。请检查模型目录或导入 GGUF。";
   if(remote&&missing&&lastScan&&["text","load"].includes(kind))
-    hint="当前工作区没有可用的已授权文本模型。请核对本机模型服务、资产登记和模型许可。";
+    hint=remote==="personal"&&device.engine?engineHint(device.engine):"当前工作区没有可用的已授权文本模型。请核对本机模型服务、资产登记和模型许可。";
+  if(remote==="personal"&&lastScan&&kind==="import"&&device.engine?.available===null)
+    hint=engineHint(device.engine);
   if(other)hint="已有其他模型驻留。切换前请先核对并卸载。";
   const gpu=device.gpu?.devices?.[0];
   if(!hint&&selected&&kind!=="unload"&&needsModel(kind)&&Number.isFinite(gpu?.memory_free_mib)&&
@@ -269,6 +285,8 @@ function controls(){
   $("availability").hidden=!hint;$("availability").textContent=hint;
   if(other)$("availability").append(button("查看驻留模型",()=>navigate("models","unload")));
   if(missing&&lastScan)$("availability").append(button("重新检测",()=>scan(true)));
+  if(remote==="personal"&&device.engine?.can_start&&["text","load","import"].includes(kind))
+    $("availability").append(button("启动已安装引擎",startEngine));
   if(remote&&missing&&lastScan&&["text","load"].includes(kind)&&view!=="models")
     $("availability").append(button("打开模型资产库",()=>navigate("models")));
   $("inspect").disabled=!selected;
@@ -278,7 +296,7 @@ function controls(){
   $("fileNotice").hidden=!noEncoder;
   $("fileNotice").textContent=noEncoder?"当前未找到 FFmpeg，需将可信的 FFmpeg 加入 PATH 后重启工作台。":"";
   const blocked=sending||!project()||project().closed||missing||noEncoder;
-  $("submit").disabled=Boolean(blocked||block||other);
+  $("submit").disabled=Boolean(blocked||block||other||(remote==="personal"&&kind==="import"&&device.engine?.available===null));
   $("queue").disabled=Boolean(blocked);
   const box=$("blocker");box.hidden=!block||$("compose").hidden;
   if(!box.hidden){
@@ -330,11 +348,14 @@ function devices(){
   const gpu=device.gpu?.devices?.[0],live=Object.entries(device.loaded||{});
   modal("设备与服务",el("h3",gpu?.name||"未确认可用显卡"),
     el("p","可用 "+memory(gpu?.memory_free_mib)+" / "+memory(gpu?.memory_total_mib)+" · 快照 "+(lastScan||"尚未完成")),
-    el("h3","Ollama · "+(device.models?device.models.length+" 个模型":"未连接")),
+    el("h3","Ollama · "+(device.models?device.models.length+(remote?" 个已授权模型":" 个模型"):"未连接")),
+    ...(remote==="personal"&&device.engine?[el("p",engineHint(device.engine))]:[]),
     el("p",device.loaded?live.map(([n,m])=>n+"　"+memory(m.bytes/1048576)).join("\n")||"暂无驻留模型":"驻留状态未知"),
     el("h3","图片与短片"),el("p","ComfyUI "+(device.comfy?.length?"已连接":"未就绪")+"　·　旧版 WebUI "+(device.images?.length?"已连接":"未确认")+"　·　FFmpeg "+(device.ffmpeg?"可用":"未检测到")),
     details("原始检测数据",device));
   $("decisions").append(button("刷新设备",async()=>{await scan();if($("panel").open)devices()},"primary"));
+  if(remote==="personal"&&device.engine?.can_start)
+    $("decisions").append(button("启动已安装引擎",async()=>{await startEngine();if($("panel").open)devices()}));
 }
 $("topDevice").onclick=$("system").onclick=devices;
 bind($("inspect"),async()=>{

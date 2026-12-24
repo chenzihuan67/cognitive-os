@@ -9,6 +9,10 @@
 <a href="/remote-vault">储物间</a><a href="/">打开工作台</a>
 <button id="disconnect">退出当前测试会话</button></div>
 <pre id="checkResult" role="status"></pre></section>
+<section class="card" id="enginePanel" hidden><h2>本地语言模型服务</h2>
+<p id="engineState" role="status"></p>
+<div class="row"><button id="engineStart" hidden>启动已安装引擎</button><a href="/">打开工作台</a></div>
+</section>
 <section class="card" id="compose"><label>项目 <select id="project"></select></label>
 <div class="row"><input id="newProject" maxlength="80" placeholder="新项目名称"><button id="create">新建项目</button></div>
 <label>已批准本地模型 <select id="model"></select></label>

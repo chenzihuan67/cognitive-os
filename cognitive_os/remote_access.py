@@ -582,6 +582,57 @@ class RemoteAccess:
         if role=='test': self.scoped('project',row['project'])
         return json.loads(row['spec'])
 
+    def engine_readiness(self, models, pins):
+        """Owner-only summary of the existing managed Ollama, never paths/PIDs.
+
+        `None` means the API could not be verified; an empty list means a
+        successful local catalog with no eligible model. Do not confuse either
+        with the independent role allowlist.
+        """
+        if self.control is None:
+            return dict(state='unavailable',can_start=False,available=None,approved=None)
+        service = self.control.services.status(api_ready=models is not None)
+        ready = models is not None
+        if ready:
+            state = 'ready' if service['owned'] else 'external_ready'
+        elif service['owned']:
+            state = 'starting'
+        elif service['port_busy']:
+            state = 'port_busy'
+        elif not service['installed']:
+            state = 'missing'
+        elif service['state']=='exited':
+            state = 'exited'
+        else:
+            state = 'stopped'
+        return dict(state=state,can_start=state in ('stopped','exited'),
+                    available=len(models) if ready else None,
+                    approved=sum(m['name'] in pins and pins[m['name']]==m.get('digest') for m in models) if ready else None)
+
+    def engine_start(self):
+        """Start only the previously configured, loopback-only engine.
+
+        No arguments, installer, model downloads, model grants, PID adoption,
+        process kill or persistent startup changes. Use the existing companion
+        ownership and action lock; never replay a startup automatically.
+        """
+        need(self.control is not None)
+        def read():
+            try: models = studio_tools.catalog()
+            except Exception: models = None
+            return self.engine_readiness(models,self.pins('personal'))
+        with self.gpu_guard():
+            current=read()
+            if not current['can_start']:
+                return current
+            with self.app.transaction(False) as db:
+                if db.execute("SELECT 1 FROM tasks WHERE lane='gpu' AND state IN ('running','unknown')").fetchone():
+                    raise LaneBusy('Studio GPU lane busy')
+            # The existing manual start pins the engine, so the companion's
+            # idle timer cannot stop it during a Studio operation.
+            self.control.runtime.manual_start()
+            return read()
+
     def dispatch(self, role, action, args):
         """Strict application capability boundary; never forwards arbitrary URLs."""
         need(role in ('test','personal') and isinstance(action,str) and type(args) is dict)
@@ -643,6 +694,11 @@ class RemoteAccess:
             if action=='draft' and role=='test': self.scoped('project',args['project'])
             if action=='run' and spec['lane']=='gpu':
                 with self.gpu_guard():
+                    if spec['kind']=='import':
+                        # A missing engine is a preflight failure, not an
+                        # ambiguous upload. Keep the original task queued.
+                        try:studio_tools.catalog()
+                        except Exception:raise studio_tools.ResourceUnavailable('Local model engine unavailable') from None
                     return studio_server.dispatch(app,action,dict(args))
             return studio_server.dispatch(app,action,dict(args))
         if action=='close':
@@ -659,11 +715,17 @@ class RemoteAccess:
             info=studio_server.dispatch(app,'diagnostics',dict(args))
             with self.db() as db:shared=db.execute('SELECT shared_release FROM settings').fetchone()[0]
             def filtered(items):return None if items is None else [m for m in items if pins.get(m['name'])==m.get('digest')]
-            return dict(gpu=info['gpu'],models=filtered(info.get('models')),
+            result = dict(gpu=info['gpu'],models=filtered(info.get('models')),
                         loaded=None if info.get('loaded') is None else {n:m for n,m in info['loaded'].items() if pins.get(n)==m.get('digest')},
                         comfy=filtered(info.get('comfy')),images=filtered(info.get('images')),loras=filtered(info.get('loras')),
                         ffmpeg=info.get('ffmpeg',False),comfy_note='No approved image model is available',
                         shared_release=role=='personal' or bool(shared))
+            if role=='personal':
+                result['engine']=self.engine_readiness(info.get('models'),pins)
+            return result
+        if action=='engineStart':
+            fields(args);need(role=='personal')
+            return self.engine_start()
         if action=='describe':
             fields(args,('kind','name'),('lora',)); return self.model_info(role,args['kind'],args['name'],args.get('lora',''))
         if action=='freeComfy':

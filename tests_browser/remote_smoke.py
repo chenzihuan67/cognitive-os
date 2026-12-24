@@ -14,6 +14,7 @@ import ssl
 import sys
 from threading import Thread
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes,serialization
@@ -25,7 +26,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tests'))
 from test_remote_access import RemoteTests,HOST,PASSWORD,TEAM,AUD
 
 
-def edge(test,root):
+def edge(test,root,identity='company-test'):
     key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
     name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,'localhost')]);now=datetime.now(timezone.utc)
     cert=(x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
@@ -41,7 +42,7 @@ def edge(test,root):
         def proxy(self):
             header={k:v for k,v in self.headers.items() if k.lower() not in
                     ('host','origin','connection','cf-access-jwt-assertion','accept-encoding')}
-            header['Host']=HOST;header['Cf-Access-Jwt-Assertion']=test.tokens['company-test']
+            header['Host']=HOST;header['Cf-Access-Jwt-Assertion']=test.tokens[identity]
             if self.headers.get('Origin')==f'https://127.0.0.1:{self.server.server_port}':header['Origin']='https://'+HOST
             body=self.rfile.read(int(self.headers.get('Content-Length','0')))
             conn=HTTPConnection('127.0.0.1',test.remote_port,timeout=30)
@@ -58,6 +59,34 @@ def edge(test,root):
     tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(crt,pem);http.socket=tls.wrap_socket(http.socket,server_side=True)
     t=Thread(target=http.serve_forever);t.start()
     return http,t
+
+
+def owner_engine_readiness(browser,test,root):
+    root.mkdir()
+    http,thread=edge(test,root,'private-owner')
+    service=dict(installed=True,owned=False,state='stopped',port_busy=False)
+    def started():service.update(owned=True,state='starting')
+    context=browser.new_context(ignore_https_errors=True,viewport={'width':390,'height':844})
+    try:
+        with patch.object(test.control.services,'status',return_value=service), \
+             patch.object(test.control.runtime,'manual_start',side_effect=started) as start, \
+             patch('cognitive_os.studio_tools.catalog',side_effect=ValueError('fixture offline')):
+            page=context.new_page()
+            page.goto(f'https://127.0.0.1:{http.server_port}/')
+            page.locator('input[name=name]').fill('private-owner')
+            page.locator('input[name=password]').fill(PASSWORD+'p')
+            page.get_by_role('button',name='登录').click()
+            expect(page.locator('#connection')).to_contain_text('私人远程已连接')
+            page.goto(f'https://127.0.0.1:{http.server_port}/remote-chat')
+            expect(page.locator('#engineState')).to_contain_text('已安装，尚未启动')
+            page.locator('#engineStart').click()
+            expect(page.locator('#engineState')).to_contain_text('启动中')
+            expect(page.locator('#engineStart')).to_be_hidden()
+            expect(page.locator('#status')).to_have_text('已更新')
+            start.assert_called_once_with()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    finally:
+        context.close();http.shutdown();thread.join();http.server_close()
 
 
 def drop_reply(page,action):
@@ -141,6 +170,7 @@ def main():
             try:
                 with sync_playwright() as p:
                     browser=p.chromium.launch(executable_path=os.getenv('STUDIO_CHROMIUM_EXECUTABLE'))
+                    owner_engine_readiness(browser,test,Path(temp)/'owner-edge')
                     context=browser.new_context(ignore_https_errors=True,accept_downloads=True,viewport={'width':390,'height':844})
                     page=context.new_page()
                     page.goto(f'https://127.0.0.1:{http.server_port}/')
@@ -176,6 +206,7 @@ def main():
                         page.goto(f'https://127.0.0.1:{http.server_port}/{route}')
                         expect(page.locator('#heading')).to_have_text(heading)
                         expect(page.locator('#status')).to_have_text('已更新')
+                        expect(page.locator('#enginePanel')).to_be_hidden()
                     # A clean receiving browser must authenticate, never inherit the owner's cookie.
                     receiver=browser.new_context(ignore_https_errors=True,viewport={'width':390,'height':844})
                     handoff=receiver.new_page()
