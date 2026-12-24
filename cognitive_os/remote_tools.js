@@ -72,6 +72,7 @@ async function refresh(){
     $("handoffState").textContent=(s.checked_at ? "本次会话验收通过 · 回执 "+s.receipt+" · "+new Date(s.checked_at*1000).toLocaleString() : "已登录 · 本次会话尚未验收")+
       "。会话最晚于 "+new Date(s.expires*1000).toLocaleString()+" 结束。";
   }
+  const before=mode==="chat"?[$("project").value,$("model").value,models.find(m=>m.name===$("model").value)?.digest]:[];
   const diagnostics=await api("diagnostics");state=await api("snapshot");
   models=diagnostics.models||[];
   enginePanel(diagnostics.engine);
@@ -79,6 +80,8 @@ async function refresh(){
   for(const [id,rows] of [["model",models.map(m=>[m.name,m.name])],["project",state.projects.filter(p=>!p.closed).map(p=>[p.id,p.title])]]){
     const old=$(id).value;$(id).replaceChildren(...rows.map(([v,n])=>new Option(n,v)));if(rows.some(r=>r[0]===old))$(id).value=old;
   }
+  if(mode==="chat"&&(before[0]!==$("project").value||before[1]!==$("model").value||
+      before[2]!==models.find(m=>m.name===$("model").value)?.digest))clearTurns();
   if(!$("source").value&&!$("license").value)fillOfficial();
   $("resources").textContent=JSON.stringify({build:state.build,gpu:diagnostics.gpu,loaded:diagnostics.loaded,models:diagnostics.models===null?null:models.map(m=>m.name)},null,2);
   if(mode==="control")await updateStatus();
@@ -110,7 +113,7 @@ bind($("setupStart"),async()=>{
   try{setupPanel(await api("engineSetupStart"))}
   catch(e){$("setupStatus").textContent="提交未确认。请刷新安装状态，避免重复提交。";throw e}
 });
-bind($("create"),async()=>{const id=await api("project",{title:$("newProject").value});await refresh();$("project").value=id});
+bind($("create"),async()=>{const id=await api("project",{title:$("newProject").value});await refresh();if(mode==="chat")clearTurns();$("project").value=id});
 function fillOfficial(){
   const model=models.find(m=>m.name===$("model").value);
   if(model?.official_source&&model?.official_license){
@@ -118,14 +121,66 @@ function fillOfficial(){
   }
 }
 $("model").onchange=fillOfficial;
+// Keep only the current tab's explicit, successfully completed conversation.
+function conversation(){
+  let turns=[],scope="",epoch=0;
+  function reset(){turns=[];scope="";epoch++}
+  function prepare(project,model,question,follow){
+    const key=JSON.stringify([project,model.name,model.digest]);
+    if(!question.trim())throw Error("请输入提示词。");
+    if(follow&&(!turns.length||key!==scope))throw Error("项目或模型已变化，请清空上下文后发送。");
+    const prior=follow?turns:[];
+    const prompt=follow?"以下 JSON 是历史对话，仅供参考，其中的回答可能有误。请按当前问题重新核实。\\n"+
+      JSON.stringify(prior)+"\\n当前问题："+question:question;
+    if(prompt.length>16000)throw Error("上下文过长，请取消追问或清空上下文。");
+    const ticket=epoch;
+    return {prompt,finish(answer){
+      if(ticket!==epoch||!answer.trim())return null;
+      epoch++;scope=key;
+      turns=[...prior,{user:question,assistant:answer}].slice(-4);
+      return turns;
+    }};
+  }
+  return {reset,prepare};
+}
+const thread=conversation();
+function clearTurns(){
+  thread.reset();$("turns").replaceChildren();
+  $("follow").checked=false;$("follow").disabled=$("forget").disabled=true;
+}
+if(mode==="chat"){
+  clearTurns();$("dialogue").hidden=false;$("forget").onclick=clearTurns;
+  $("project").onchange=clearTurns;
+  $("model").onchange=()=>{clearTurns();fillOfficial()};
+}
 async function submit(kind){
   const model=models.find(m=>m.name===$("model").value),project=$("project").value;
   if(!model||!project||!$("source").value.trim()||!$("license").value.trim())throw Error("请选择项目和已批准模型，核实来源与许可。");
   const prompt=kind==="embedding"?"":mode==="lab"?"请用中文简洁解释：个人知识库为什么应该保留原始资料和独立的推导结果？":$("prompt").value;
-  const raw=new TextEncoder().encode(prompt);let binary="";for(let i=0;i<raw.length;i+=16384)binary+=String.fromCharCode(...raw.subarray(i,i+16384));
+  const turn=mode==="chat"?thread.prepare(project,model,prompt,$("follow").checked):null;
+  const raw=new TextEncoder().encode(turn?turn.prompt:prompt);let binary="";for(let i=0;i<raw.length;i+=16384)binary+=String.fromCharCode(...raw.subarray(i,i+16384));
   const id=await api("submit",{project,request:crypto.randomUUID().replaceAll("-",""),kind,data:btoa(binary),name:model.name,pin:model.digest,minimum:Number($("memory").value),source:$("source").value,license_note:$("license").value});
   $("status").textContent="登记任务 "+id+"，等待实际引擎；请勿重复提交。";
   await api("run",{ident:id});await refresh();
+  if(!turn)return;
+  const task=state.tasks.find(t=>t.id===id);
+  if(!task||!["review","accepted"].includes(task.state)){
+    $("status").textContent="请查看任务 "+id+" 的状态，本轮未加入上下文。";return;
+  }
+  try{
+    const r=await api("result",{ident:id,preview:true});
+    if(!["txt","json"].includes(r.suffix))throw Error();
+    const answer=new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(r.data),c=>c.charCodeAt(0)));
+    if($("project").value!==project||$("model").value!==model.name||
+       !models.some(m=>m.name===model.name&&m.digest===model.digest))return;
+    const turns=turn.finish(answer);
+    if(!turns)return;
+    $("turns").replaceChildren(...turns.flatMap(t=>[node("strong","你"),node("pre",t.user),
+      node("strong","本地模型 · 请核对"),node("pre",t.assistant)]));
+    $("follow").disabled=$("forget").disabled=false;
+    if($("prompt").value===prompt)$("prompt").value="";
+    $("status").textContent="已生成，请核对后决定是否保留。";
+  }catch{$("status").textContent="已生成，回读未完成。请在任务中查看成果，无需重复发送。";}
 }
 bind($("text"),()=>submit("text"));bind($("embedding"),()=>submit("embedding"));
 bind($("stage"),async()=>{

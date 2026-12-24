@@ -51,3 +51,32 @@ test("official setup progress may retry once, setup operation never retries",asy
   const start=setup([503,200]);
   await assert.rejects(start.api("engineSetupStart"));assert.deepEqual(start.calls,["engineSetupStart"]);
 });
+
+const toolsSource=readFileSync(new URL("../cognitive_os/remote_tools.js",import.meta.url),"utf8");
+const makeThread=vm.runInNewContext(toolsSource.slice(toolsSource.indexOf("function conversation()"),toolsSource.indexOf("const thread="))+";conversation");
+const model={name:"local",digest:"a"};
+test("chat includes replies only on explicit follow-up and never nests old prompts",()=>{
+  const c=makeThread();
+  c.prepare("p",model,"first",false).finish("answer");
+  const q=c.prepare("p",model,"second",true);
+  assert.match(q.prompt,/answer/);q.finish("reply");
+  assert.equal(c.prepare("p",model,"third",true).prompt.split("first").length,2);
+  const single=c.prepare("p",model,"fresh",false);
+  assert.equal(single.prompt,"fresh");single.finish("ok");
+  assert.doesNotMatch(c.prepare("p",model,"next",true).prompt,/answer/);
+});
+test("chat rejects crossing projects, model names and pins or restoring after reset",()=>{
+  const c=makeThread();c.prepare("p",model,"a",false).finish("b");
+  for(const [p,m] of [["q",model],["p",{...model,name:"other"}],["p",{...model,digest:"b"}]])
+    assert.throws(()=>c.prepare(p,m,"q",true));
+  const pending=c.prepare("p",model,"continue",true);c.reset();
+  assert.equal(pending.finish("late"),null);assert.throws(()=>c.prepare("p",model,"q",true));
+});
+test("chat bounds history, refuses oversized and blank input",()=>{
+  const c=makeThread();
+  for(let i=0;i<6;i++)c.prepare("p",model,"turn"+i,i>0).finish("ok");
+  const q=c.prepare("p",model,"next",true);
+  assert.doesNotMatch(q.prompt,/turn[01]/);assert.match(q.prompt,/turn2/);
+  assert.throws(()=>c.prepare("p",model,"x".repeat(16000),true));
+  assert.throws(()=>c.prepare("p",model,"  ",false));
+});

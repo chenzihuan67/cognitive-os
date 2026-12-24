@@ -25,6 +25,13 @@
 <label>已批准本地模型 <select id="model"></select></label>
 <label>最低空闲显存 MiB <input id="memory" type="number" min="1" max="100000" value="2048"></label>
 <label>来源 <input id="source" required maxlength="256"></label><label>已核对许可 <input id="license" required maxlength="256"></label>
+<section id="dialogue" hidden>
+<h2>本页对话</h2>
+<p>只在本页显示最近 4 轮。刷新页面、切换项目或模型会清空上下文，原任务仍保留。</p>
+<div id="turns" aria-live="polite"></div>
+<div class="row"><label><input type="checkbox" id="follow" disabled> 带上以上对话追问</label>
+<button id="forget" disabled>清空上下文</button></div>
+</section>
 <label id="promptLabel">提示词 <textarea id="prompt" rows="6" maxlength="16000"></textarea></label>
 <div class="row"><button id="text" class="primary">发送</button><button id="embedding">向量样本对照</button></div>
 </section><section class="card"><div class="row"><button id="refresh">刷新</button><span id="status" role="status"></span></div><pre id="resources" hidden></pre><div id="tasks"></div></section>
