@@ -52,9 +52,16 @@ class OfficialSetupFiles(unittest.TestCase):
         out.seek(0);return out
 
     def test_archive_rejects_traversal_links_conflicts(self):
-        for invalid in ('../bad.exe','/outside.exe','C:/outside.exe','lib/a:stream','lib/COM1','lib/a.','lib\\bad'):
+        for invalid in ('../bad.exe','/outside.exe','C:/outside.exe','lib/a:stream','lib/COM1','lib/a.'):
             with self.subTest(invalid=invalid),ZipFile(self.archive([('ollama.exe',b'ok'),(invalid,b'bad')])) as z:
                 with self.assertRaises(setup.SetupError):setup.archive_entries(z)
+        # Patch both ZIP headers so even Windows' ZipInfo writer cannot
+        # quietly normalize the intentionally invalid fixture before reading.
+        raw=self.archive([('ollama.exe',b'ok'),('lib/bad',b'bad')]).getvalue()
+        raw=raw.replace(b'lib/bad',b'lib\\bad')
+        with ZipFile(io.BytesIO(raw)) as z:
+            self.assertEqual(z.infolist()[1].orig_filename,'lib\\bad')
+            with self.assertRaises(setup.SetupError):setup.archive_entries(z)
         symlink=ZipInfo('lib/link');symlink.create_system=3;symlink.external_attr=0o120777<<16
         for entries in ([('ollama.exe',b'ok'),(symlink,b'target')],
                         [('ollama.exe',b'ok'),('OLLAMA.EXE',b'bad')],

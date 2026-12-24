@@ -119,7 +119,10 @@ def download(url, expected, cap, hosts, target, authorized, progress):
 def archive_entries(z):
     result, names, total = [], {}, 0
     for entry in z.infolist():
-        name = entry.filename.rstrip('/')
+        # ZipInfo normalizes host separators and truncates NUL in filename.
+        # Validate the raw decoded archive name, before either transformation.
+        require(entry.orig_filename == entry.filename,'unsafe_archive_path')
+        name = entry.orig_filename.rstrip('/')
         parts = name.split('/')
         require(name and all(part not in ('','.','..') and part.rstrip(' .') == part and
             not PureWindowsPath(part).is_reserved() and not any(ord(c)<32 or c in '\\:*?"<>|' for c in part)
