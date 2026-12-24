@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "qwen-v2-manifest-20261224-d53b5f8e",
   "scope": "Support canonical Ollama manifests-v2 for fixed Qwen3, retain digest and path checks; targeted regression.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "3aa3bad2e9456836c354c3d6b10b3e6d54aeabd3",
+  "candidateHead": "bf16a932d1d84ebfe7c43a0dfca2445810d3a881",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Local Python baseline 6 passed. No deployment under claim.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51526346426",
-  "next": "Sign exact candidate, verify automatic update then retry fixed model only."
+  "status": "9/9 workflows, 22/22 jobs passed. Reproduced missing legacy manifest, local 6 tests passed after v2 fix. Real GPU acceptance pending.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51555640177",
+  "next": "Sign and verify existing model on original instance."
 }
