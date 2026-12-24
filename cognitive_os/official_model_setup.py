@@ -33,8 +33,18 @@ MODEL_SOURCE = 'https://huggingface.co/Qwen/Qwen3-4B-GGUF'
 MODEL_LICENSE = 'Apache-2.0'
 MODEL_PROMPT = '请只用阿拉伯数字回答：7 加 5 等于多少？'
 ENGINE_HOSTS = {'github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'}
-MODEL_HOSTS = {'huggingface.co','cas-bridge.xethub.hf.co','cdn-lfs.huggingface.co','cdn-lfs.hf.co',
-               'cdn-lfs-us-1.hf.co','cdn-lfs-eu-1.hf.co'}
+# Exact official Hub/Xet/CDN hostnames documented in the Hub's download guide
+# and https://huggingface.co/.well-known/meta.json (2026-12-24).
+# No wildcard, generic cloud-storage host, arbitrary URL or token. Only the
+# fixed Qwen URL can start a transfer, and the complete pinned SHA is required.
+MODEL_HOSTS = {'huggingface.co','hf.co','cas-bridge.xethub.hf.co','cdn-lfs.huggingface.co','cdn-lfs.hf.co',
+               'cdn-lfs-us-1.hf.co','cdn-lfs-eu-1.hf.co',
+               'cas-server.xethub.hf.co','cas-server.xethub-eu.hf.co',
+               'transfer.xethub.hf.co','transfer.xethub-eu.hf.co',
+               'aws.cdn.hf.co','us.aws.cdn.hf.co','us-east-1.aws.cdn.hf.co',
+               'us-west-2.aws.cdn.hf.co','eu-west-3.aws.cdn.hf.co','ap-southeast-1.aws.cdn.hf.co',
+               'us.gcp.cdn.hf.co','us-east1.us.gcp.cdn.hf.co','us-central1.us.gcp.cdn.hf.co',
+               'us-west4.us.gcp.cdn.hf.co','europe-west4.us.gcp.cdn.hf.co','asia-southeast1.us.gcp.cdn.hf.co'}
 ACTIVE = ('checking','engine_download','engine_extract','engine_start','model_download','model_import','inference')
 TERMINAL = ('idle','completed','failed','interrupted')
 DIGEST = re.compile(r'(?:sha256:)?[a-f0-9]{64}\Z')

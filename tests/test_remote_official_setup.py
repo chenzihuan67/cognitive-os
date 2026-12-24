@@ -45,6 +45,18 @@ class OfficialSetupFiles(unittest.TestCase):
             with self.assertRaisesRegex(setup.SetupError,'unexpected_download_origin'):
                 setup.FixedRedirect(setup.MODEL_HOSTS).redirect_request(None,None,302,None,{},'https://other.invalid/x')
 
+    def test_documented_xet_and_regional_cdn_redirects_only(self):
+        for host in ('transfer.xethub.hf.co','transfer.xethub-eu.hf.co',
+                     'us.aws.cdn.hf.co','ap-southeast-1.aws.cdn.hf.co',
+                     'us.gcp.cdn.hf.co','asia-southeast1.us.gcp.cdn.hf.co'):
+            with self.subTest(host=host):
+                self.assertTrue(setup.allowed_url('https://'+host+'/file',setup.MODEL_HOSTS))
+                self.assertFalse(setup.allowed_url('https://'+host+'/file',setup.ENGINE_HOSTS))
+        for url in ('https://evil.hf.co/file','https://us.aws.cdn.hf.co.evil.invalid/file',
+                    'https://s3.us-east-1.amazonaws.com/file','http://transfer.xethub.hf.co/file',
+                    'https://user@us.aws.cdn.hf.co/file'):
+            self.assertFalse(setup.allowed_url(url,setup.MODEL_HOSTS))
+
     def archive(self,entries):
         out=io.BytesIO()
         with ZipFile(out,'w') as z:
