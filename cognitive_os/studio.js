@@ -172,7 +172,8 @@ function populate(preferred=selected){
     (["comfy","image"].includes(kind)?t.spec.kind===kind:["text","load"].includes(t.spec.kind))&&
     items.some(m=>m.name===t.spec.name&&m.digest===t.spec.pin));
   const keep=items.find(m=>m.name===preferred?.name&&m.digest===preferred?.digest);
-  const chosen=keep||(kind==="comfy"&&!preferred&&items.length===1&&items[0])||(!preferred&&prior&&items.find(m=>m.name===prior.spec.name))||null;
+  const chosen=keep||(kind==="comfy"&&!preferred&&items.length===1&&items[0])||(!preferred&&prior&&items.find(m=>m.name===prior.spec.name))||
+    (!preferred&&kind==="text"&&items.length===1&&items[0].official_source&&items[0])||null;
   const select=$("model");
   select.replaceChildren(new Option(items.length?"选择模型":"暂无可选模型",""),
     ...items.map(m=>new Option((m.label||m.name)+(m.bytes?"  ·  "+memory(m.bytes/1048576):""),m.name)));
@@ -219,7 +220,7 @@ function choose(m,keep=false){
     const recent=m&&own().find(t=>["review","accepted"].includes(t.state)&&!t.revoked&&
       t.spec.name===m.name&&t.spec.pin===m.digest&&
       (["comfy","image"].includes(k)?t.spec.kind===k:["text","load"].includes(t.spec.kind)));
-    const preset=xl?{source:m.source,license_note:m.license,minimum:12288}:k==="comfy"&&m?{source:m.source,license_note:"Apache-2.0 · 个人本机试用",minimum:16384}:null;
+    const preset=xl?{source:m.source,license_note:m.license,minimum:12288}:k==="comfy"&&m?{source:m.source,license_note:"Apache-2.0 · 个人本机试用",minimum:16384}:m?.official_source&&m?.official_license?{source:m.official_source,license_note:m.official_license,minimum:4096}:null;
     const info=edited||recent?.spec||preset||{};
     fill(info);$("grant").open=!ready(fields())||k==="import"||Boolean(preset&&!edited&&!recent);
     $("reuse").textContent=edited?"本次编辑":recent?"沿用本项目登记 · 请核对用途":xl?"资产登记 · 请核对底模及 LoRA 许可":preset?"官方预设 · 请核对许可和用途":"首次使用请填写";
@@ -287,6 +288,11 @@ function controls(){
   if(missing&&lastScan)$("availability").append(button("重新检测",()=>scan(true)));
   if(remote==="personal"&&device.engine?.can_start&&["text","load","import"].includes(kind))
     $("availability").append(button("启动已安装引擎",startEngine));
+  if(remote==="personal"&&lastScan&&device.engine&&
+      (device.engine.state==="missing"||device.engine.available===0)&&["text","load","import"].includes(kind)){
+    const link=el("a","初始化官方模型");link.href="/remote-control";link.target="_blank";link.rel="noreferrer";
+    $("availability").append(link);
+  }
   if(remote&&missing&&lastScan&&["text","load"].includes(kind)&&view!=="models")
     $("availability").append(button("打开模型资产库",()=>navigate("models")));
   $("inspect").disabled=!selected;

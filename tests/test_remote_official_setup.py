@@ -1,0 +1,114 @@
+"""Bounded official installer, real filesystem and synthetic network/GPU fixtures."""
+from contextlib import contextmanager
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch, Mock
+from zipfile import ZipFile, ZipInfo
+from cognitive_os import official_model_setup as setup
+
+def sha(data):return hashlib.sha256(data).hexdigest()
+
+class Response(io.BytesIO):
+    status=200
+    def __init__(self, data,url,length=None):
+        super().__init__(data);self.url=url
+        self.headers={'Content-Length':str(len(data) if length is None else length)}
+    def geturl(self):return self.url
+
+class OfficialSetupFiles(unittest.TestCase):
+    def test_download_requires_origin_size_and_full_sha(self):
+        data=b'fixture weight'
+        with tempfile.TemporaryDirectory() as temp:
+            base=Path(temp);progress=[]
+            for label,url,source,checksum,cap,code in (
+                ('ok',setup.MODEL_URL,setup.MODEL_URL,sha(data),100,None),
+                ('bad-redirect',setup.MODEL_URL,'https://example.invalid/weight',sha(data),100,'download_response'),
+                ('bad-sha',setup.MODEL_URL,setup.MODEL_URL,'0'*64,100,'download_checksum'),
+                ('too-big',setup.MODEL_URL,setup.MODEL_URL,sha(data),1,'download_size')):
+                with patch.object(setup,'build_opener') as opener:
+                    opener.return_value.open.return_value=Response(data,source)
+                    args=(url,checksum,cap,setup.MODEL_HOSTS,base/label,lambda:None,
+                          lambda n,t:progress.append((n,t)))
+                    if code:
+                        with self.assertRaisesRegex(setup.SetupError,code):setup.download(*args)
+                    else:
+                        setup.download(*args)
+                        self.assertEqual((base/label).read_bytes(),data)
+                        self.assertEqual(progress[-1],(len(data),len(data)))
+            self.assertFalse(setup.allowed_url('https://user@huggingface.co/path',setup.MODEL_HOSTS))
+            self.assertFalse(setup.allowed_url('https://huggingface.co:444/path',setup.MODEL_HOSTS))
+            self.assertFalse(setup.allowed_url('http://huggingface.co/path',setup.MODEL_HOSTS))
+            with self.assertRaisesRegex(setup.SetupError,'unexpected_download_origin'):
+                setup.FixedRedirect(setup.MODEL_HOSTS).redirect_request(None,None,302,None,{},'https://other.invalid/x')
+
+    def archive(self,entries):
+        out=io.BytesIO()
+        with ZipFile(out,'w') as z:
+            for name,body in entries:z.writestr(name,body)
+        out.seek(0);return out
+
+    def test_archive_rejects_traversal_links_conflicts(self):
+        for invalid in ('../bad.exe','/outside.exe','C:/outside.exe','lib/a:stream','lib/COM1','lib/a.','lib\\bad'):
+            with self.subTest(invalid=invalid),ZipFile(self.archive([('ollama.exe',b'ok'),(invalid,b'bad')])) as z:
+                with self.assertRaises(setup.SetupError):setup.archive_entries(z)
+        symlink=ZipInfo('lib/link');symlink.create_system=3;symlink.external_attr=0o120777<<16
+        for entries in ([('ollama.exe',b'ok'),(symlink,b'target')],
+                        [('ollama.exe',b'ok'),('OLLAMA.EXE',b'bad')],
+                        [('ollama.exe',b'ok'),('lib',b'file'),('lib/x',b'bad')],
+                        [('not-ollama.exe',b'bad')]):
+            with ZipFile(self.archive(entries)) as z:
+                with self.assertRaises(setup.SetupError):setup.archive_entries(z)
+
+    def test_atomic_install_and_never_overwrite(self):
+        data=self.archive([('ollama.exe',b'official'),('lib/ollama/test.dll',b'fixture')]).getvalue()
+        def dl(url,digest,cap,hosts,target,authorized,progress):
+            target.write_bytes(data);progress(len(data),len(data))
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            with patch.object(setup,'download',side_effect=dl) as download, \
+                 patch.object(setup.shutil,'disk_usage',return_value=Mock(free=100*setup.GIB)):
+                dest=root/'Software/Ollama';dest.mkdir(parents=True)
+                (dest/'user-file.txt').write_text('keep')
+                with self.assertRaisesRegex(setup.SetupError,'engine_path_conflict'):
+                    setup.install_engine(root,lambda:None,lambda *a:None)
+                self.assertEqual((dest/'user-file.txt').read_text(),'keep');download.assert_not_called()
+                (dest/'user-file.txt').unlink()
+                self.assertTrue(setup.install_engine(root,lambda:None,lambda *a:None))
+                self.assertEqual((dest/'ollama.exe').read_bytes(),b'official')
+                self.assertEqual((dest/'lib/ollama/test.dll').read_bytes(),b'fixture')
+                self.assertFalse(setup.install_engine(root,lambda:None,lambda *a:None))
+                download.assert_called_once()
+                self.assertFalse(list((root/'Software').glob('.cos-engine-setup-*')))
+
+    def test_existing_model_requires_weight_and_manifest_checks(self):
+        data=b'GGUFfixture';digest=sha(data)
+        with tempfile.TemporaryDirectory() as temp,patch.object(setup,'MODEL_SHA',digest):
+            root=Path(temp);base=root/'Resources/Models/Ollama'
+            manifest=base/'manifests/registry.ollama.ai/library'/setup.MODEL_NAME.split(':')[0]/'latest'
+            manifest.parent.mkdir(parents=True);(base/'blobs').mkdir()
+            blob=base/'blobs'/('sha256-'+digest);blob.write_bytes(data)
+            raw=json.dumps({'layers':[{'mediaType':'application/vnd.ollama.image.model','digest':'sha256:'+digest,'size':len(data)}]}).encode()
+            manifest.write_bytes(raw);model=dict(name=setup.MODEL_NAME,digest=sha(raw))
+            self.assertEqual(setup.pinned_model(root,model,lambda:None),sha(raw))
+            blob.write_bytes(b'GGUFtamper!')
+            with self.assertRaises(setup.SetupError):setup.pinned_model(root,model,lambda:None)
+            with self.assertRaises(setup.SetupError):setup.pinned_model(root,dict(model,digest='0'*64),lambda:None)
+
+    def test_real_receipt_requires_completed_exact_answer_and_gpu(self):
+        pin='a'*64
+        output=dict(model=setup.MODEL_NAME,done=True,response='12',eval_count=2)
+        for answer,vram,pass_ in [('12',2048,True),('13',2048,False),('12',0,False)]:
+            with patch.object(setup.studio_tools,'describe',return_value=dict(digest=pin,version='fixture')), \
+                 patch.object(setup.studio_tools,'resident',side_effect=[{}, {setup.MODEL_NAME:dict(digest=pin,bytes=vram)}]), \
+                 patch.object(setup.inventory,'probe_nvidia',return_value=dict(status='ok',devices=[dict(memory_free_mib=8192)])), \
+                 patch.object(setup.ollama_adapter,'request_json',side_effect=[dict(output,response=answer),{}]) as api:
+                if pass_:
+                    self.assertEqual(setup.inference(pin,lambda:None)['gpu_bytes'],vram)
+                else:
+                    with self.assertRaises(setup.SetupError):setup.inference(pin,lambda:None)
+                self.assertEqual(api.call_count,2)
+                self.assertEqual(api.call_args.args[1],dict(model=setup.MODEL_NAME,keep_alive=0))

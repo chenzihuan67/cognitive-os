@@ -151,7 +151,7 @@ class Studio:
             spec["seed"] = int(request[:13],16)
         if kind == "text":
             spec["max_tokens"] = 4096
-            if name.split(":")[0] == "qwen3.5":
+            if name.split(":")[0] == "qwen3.5" or name=="cos-qwen3-4b-7485fe6f:latest":
                 spec["think"] = False
         if kind == "video":
             spec["binary"] = digest(Path(tools.ffmpeg()).read_bytes())

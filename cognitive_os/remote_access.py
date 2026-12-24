@@ -180,10 +180,12 @@ class RemoteAccess:
         from .remote_tunnel import Tunnel
         from .ship_update import ReleaseStore
         from .remote_vault import VaultTransfers
+        from .official_model_setup import OfficialSetup
         self.assets=RemoteAssets(self)
         self.transfers=VaultTransfers(self)
         self.tunnel=Tunnel(self.path.parent)
         self.releases=ReleaseStore(instance)
+        self.setup=OfficialSetup(self)
         # Reboot restoration is opt-in and time-limited; no session survives.
         host, expiry, _, resume, team, audience = self.config()
         if host and resume and expiry > time.time():
@@ -451,6 +453,7 @@ class RemoteAccess:
             thread.join()
         self.tunnel.stop()
         self.transfers.join()
+        self.setup.join()
 
     def active(self, host):
         with self.lock:
@@ -722,7 +725,18 @@ class RemoteAccess:
                         shared_release=role=='personal' or bool(shared))
             if role=='personal':
                 result['engine']=self.engine_readiness(info.get('models'),pins)
+                # Only attach known provenance to the exact already-approved
+                # digest with a persisted successful installation receipt.
+                receipt=self.setup.status().get('receipt')
+                if receipt and result['models']:
+                    from .official_model_setup import MODEL_SOURCE,MODEL_LICENSE,MODEL_NAME
+                    result['models']=[dict(m,official_source=MODEL_SOURCE,official_license=MODEL_LICENSE)
+                        if m['name']==MODEL_NAME and m.get('digest')==receipt.get('digest') else m
+                        for m in result['models']]
             return result
+        if action=='engineSetupStatus':
+            fields(args);need(role=='personal')
+            return self.setup.status()
         if action=='engineStart':
             fields(args);need(role=='personal')
             return self.engine_start()
@@ -1024,6 +1038,11 @@ def make_server(access, port):
                                     result=session[5].start() if action=='handoffStart' else dict(
                                         receipt=session[5].task[:8] if session[5].confirmed else '',
                                         checked_at=session[5].confirmed,expires=min(session[2],access.config()[1]))
+                        elif action=='engineSetupStart':
+                            fields(req['args']);need(session[3]=='personal')
+                            def authorized():
+                                need(access.session(token,identity)==session,'Setup authorization ended')
+                            result=access.setup.start(authorized)
                         else:result=access.dispatch(session[3],action,req['args'])
                         with access.lock:
                             need(access.session(token,identity)==session)

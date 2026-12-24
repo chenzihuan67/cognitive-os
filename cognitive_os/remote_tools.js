@@ -21,6 +21,39 @@ function enginePanel(engine){
   $("engineState").textContent=message;
   $("engineStart").hidden=!engine.can_start;
 }
+const setupStages={idle:"尚未执行",checking:"检查磁盘、权限和任务状态",engine_download:"正在下载并校验官方引擎",
+  engine_extract:"正在安全解压引擎",engine_start:"正在连接本机引擎",model_download:"正在下载并校验 Qwen3 模型",
+  model_import:"正在导入模型并核验权重",inference:"正在进行一次真实 GPU 推理",completed:"安装与 GPU 推理验收通过",
+  failed:"未通过",interrupted:"上次启动中断，需核对后明确重试"};
+const setupErrors={disk_space:"磁盘空间不足（先检查空间，不删除任何数据）",engine_path_conflict:"已有引擎目录内容冲突，未覆盖",
+  unmanaged_engine:"已存在不受管理的服务，未接管",download_checksum:"官方文件摘要不符，已停止",
+  unexpected_download_origin:"下载来源不在许可范围内",gpu_unavailable:"显存不足或无法可靠确认 RTX GPU",
+  owner_model_policy:"本机执行者策略未批准该模型",gpu_lane_busy:"已有 GPU 任务需先处理",another_model_resident:"其他模型仍驻留，未卸载",
+  model_source_mismatch:"模型权重与已核实来源不符",gpu_execution_unverified:"推理后未确认 GPU 驻留",
+  inference_answer:"真实推理未通过固定答案检查",operation_failed_Denied:"本次会话授权已结束"};
+let setupTimer=null;
+function setupPanel(s){
+  const running=!["idle","completed","failed","interrupted"].includes(s.stage);
+  $("officialSetup").hidden=testAccount||!s.supported;
+  $("setupStart").hidden=running||s.stage==="completed";
+  $("setupStart").textContent=s.stage==="failed"||s.stage==="interrupted"?"明确重试初始化":"安装并实测官方模型";
+  $("setupStatus").textContent=(setupStages[s.stage]||"状态未知")+(s.error?" · "+(setupErrors[s.error]||s.error):"")+
+    (s.bytes?" · 已接收 "+(s.bytes/1048576).toFixed(0)+" MiB"+(s.total?" / "+(s.total/1048576).toFixed(0)+" MiB":""):"");
+  $("setupProgress").hidden=!(running&&s.total>0);
+  if(s.total>0)$("setupProgress").value=Math.min(100,100*s.bytes/s.total);
+  $("setupReceipt").hidden=!s.receipt;
+  $("setupReceipt").textContent=s.receipt?JSON.stringify(s.receipt,null,2):"";
+  if(setupTimer!==null){clearTimeout(setupTimer);setupTimer=null}
+  if(running)setupTimer=setTimeout(async()=>{
+    try{const next=await setupRefresh();if(next?.stage==="completed")await refresh()}
+    catch(e){$("setupStatus").textContent="连接中断；刷新后查看原安装状态，不会自动再次提交。"}
+  },3000);
+}
+async function setupRefresh(){
+  if(testAccount)return;
+  const s=await api("engineSetupStatus");setupPanel(s);
+  return s;
+}
 async function updateStatus(){
   const s=await api("updateStatus");
   const hold={origin_resume_disabled:"远程入口未启用重启恢复",connector_resume_disabled:"连接器无法自动恢复",
@@ -42,9 +75,11 @@ async function refresh(){
   const diagnostics=await api("diagnostics");state=await api("snapshot");
   models=diagnostics.models||[];
   enginePanel(diagnostics.engine);
+  if(!testAccount&&mode==="control")await setupRefresh();
   for(const [id,rows] of [["model",models.map(m=>[m.name,m.name])],["project",state.projects.filter(p=>!p.closed).map(p=>[p.id,p.title])]]){
     const old=$(id).value;$(id).replaceChildren(...rows.map(([v,n])=>new Option(n,v)));if(rows.some(r=>r[0]===old))$(id).value=old;
   }
+  if(!$("source").value&&!$("license").value)fillOfficial();
   $("resources").textContent=JSON.stringify({build:state.build,gpu:diagnostics.gpu,loaded:diagnostics.loaded,models:diagnostics.models===null?null:models.map(m=>m.name)},null,2);
   if(mode==="control")await updateStatus();
   const box=$("tasks");box.replaceChildren();
@@ -70,7 +105,19 @@ bind($("engineStart"),async()=>{
   catch(e){$("engineState").textContent="启动未确认，请刷新服务状态；不会自动重复启动。";throw e}
   await refresh();
 });
+bind($("setupRefresh"),setupRefresh);
+bind($("setupStart"),async()=>{
+  try{setupPanel(await api("engineSetupStart"))}
+  catch(e){$("setupStatus").textContent="提交未确认。请刷新安装状态，避免重复提交。";throw e}
+});
 bind($("create"),async()=>{const id=await api("project",{title:$("newProject").value});await refresh();$("project").value=id});
+function fillOfficial(){
+  const model=models.find(m=>m.name===$("model").value);
+  if(model?.official_source&&model?.official_license){
+    $("source").value=model.official_source;$("license").value=model.official_license;$("memory").value=4096;
+  }
+}
+$("model").onchange=fillOfficial;
 async function submit(kind){
   const model=models.find(m=>m.name===$("model").value),project=$("project").value;
   if(!model||!project||!$("source").value.trim()||!$("license").value.trim())throw Error("请选择项目和已批准模型，核实来源与许可。");

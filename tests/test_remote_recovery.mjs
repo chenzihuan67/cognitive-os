@@ -44,3 +44,10 @@ test("uncertain submit only reconciles via bounded read",async()=>{
   await assert.rejects(api("submit",{request:"12345678901234567890123456789012"}));
   assert.deepEqual(calls,["submit","snapshot","snapshot"]);
 });
+
+test("official setup progress may retry once, setup operation never retries",async()=>{
+  const read=setup([503,200]);
+  await read.api("engineSetupStatus");assert.deepEqual(read.calls,["engineSetupStatus","engineSetupStatus"]);
+  const start=setup([503,200]);
+  await assert.rejects(start.api("engineSetupStart"));assert.deepEqual(start.calls,["engineSetupStart"]);
+});

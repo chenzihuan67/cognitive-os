@@ -70,7 +70,8 @@ def owner_engine_readiness(browser,test,root):
     try:
         with patch.object(test.control.services,'status',return_value=service), \
              patch.object(test.control.runtime,'manual_start',side_effect=started) as start, \
-             patch('cognitive_os.studio_tools.catalog',side_effect=ValueError('fixture offline')):
+             patch('cognitive_os.studio_tools.catalog',side_effect=ValueError('fixture offline')), \
+             patch('cognitive_os.official_model_setup.supported',return_value=True):
             page=context.new_page()
             page.goto(f'https://127.0.0.1:{http.server_port}/')
             page.locator('input[name=name]').fill('private-owner')
@@ -84,6 +85,17 @@ def owner_engine_readiness(browser,test,root):
             expect(page.locator('#engineStart')).to_be_hidden()
             expect(page.locator('#status')).to_have_text('已更新')
             start.assert_called_once_with()
+            page.goto(f'https://127.0.0.1:{http.server_port}/remote-control')
+            expect(page.locator('#officialSetup')).to_be_visible()
+            expect(page.locator('#setupStatus')).to_contain_text('尚未执行')
+            fixture=dict(supported=True,stage='completed',bytes=0,total=0,error='',
+                         receipt=dict(answer='12',gpu_bytes=4096))
+            with patch.object(test.studio.remote_access.setup,'start',return_value=fixture) as setup_start:
+                page.locator('#setupStart').click()
+                expect(page.locator('#setupStatus')).to_contain_text('GPU 推理验收通过')
+                expect(page.locator('#setupReceipt')).to_contain_text('4096')
+                expect(page.locator('#setupStart')).to_be_hidden()
+                setup_start.assert_called_once()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     finally:
         context.close();http.shutdown();thread.join();http.server_close()
@@ -207,6 +219,7 @@ def main():
                         expect(page.locator('#heading')).to_have_text(heading)
                         expect(page.locator('#status')).to_have_text('已更新')
                         expect(page.locator('#enginePanel')).to_be_hidden()
+                        expect(page.locator('#officialSetup')).to_be_hidden()
                     # A clean receiving browser must authenticate, never inherit the owner's cookie.
                     receiver=browser.new_context(ignore_https_errors=True,viewport={'width':390,'height':844})
                     handoff=receiver.new_page()

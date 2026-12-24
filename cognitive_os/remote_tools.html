@@ -12,6 +12,13 @@
 <section class="card" id="enginePanel" hidden><h2>本地语言模型服务</h2>
 <p id="engineState" role="status"></p>
 <div class="row"><button id="engineStart" hidden>启动已安装引擎</button><a href="/">打开工作台</a></div>
+<div id="officialSetup" hidden>
+<h3>官方模型初始化</h3>
+<p>仅安装已校验的 Windows Ollama 便携版和 Qwen3 4B 官方量化模型。可能下载约 4.1 GB；保留已有文件，检查磁盘和显存。成功后仅批准私人账号使用此模型。</p>
+<p id="setupStatus" role="status"></p><progress id="setupProgress" max="100" hidden></progress>
+<div class="row"><button id="setupStart" class="primary">安装并实测官方模型</button><button id="setupRefresh">刷新安装状态</button></div>
+<pre id="setupReceipt" hidden></pre>
+</div>
 </section>
 <section class="card" id="compose"><label>项目 <select id="project"></select></label>
 <div class="row"><input id="newProject" maxlength="80" placeholder="新项目名称"><button id="create">新建项目</button></div>

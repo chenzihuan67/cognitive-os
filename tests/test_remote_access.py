@@ -306,6 +306,83 @@ class RemoteTests(unittest.TestCase):
             self.assertEqual(self.api(self.personal,'engineStart')['state'],'ready')
             start.assert_called_once_with()
 
+    def test_official_setup_accepts_only_personal_session_and_persists_one_pin(self):
+        from threading import Event
+        from cognitive_os import official_model_setup as setup
+        access=self.studio.remote_access
+        pin='c'*64
+        service=dict(installed=True,owned=True,state='ready',port_busy=True)
+        prior={'test':{'test-existing':'a'*64},'personal':{'owner-existing':'b'*64}}
+        with access.db() as db:
+            db.execute('UPDATE settings SET models=? WHERE id=1',(json.dumps(prior),))
+        self.control.services.root=self.root
+        fixture={'model':setup.MODEL_NAME,'source_sha256':setup.MODEL_SHA,'digest':pin,
+                 'answer':'12','eval_count':2,'gpu_bytes':1024,'engine_version':'fixture'}
+        entered,release=Event(),Event()
+        def install(root,authorized,stage):
+            entered.set()
+            if not release.wait(8):raise ValueError('fixture timeout')
+            authorized()
+            return False
+        with patch.object(setup,'supported',return_value=True), \
+             patch.object(setup,'install_engine',side_effect=install) as installed, \
+             patch.object(setup,'import_model',return_value=pin), \
+             patch.object(setup,'inference',return_value=fixture), \
+             patch.object(setup.ollama_adapter,'status',return_value={'api':'ready'}), \
+             patch.object(setup.studio_tools,'resident',return_value={}), \
+             patch.object(self.control.services,'status',return_value=service), \
+             patch.object(self.control.runtime,'manual_start'):
+            self.api(self.test,'engineSetupStatus',want=403)
+            self.api(self.test,'engineSetupStart',want=403)
+            self.api(self.personal,'engineSetupStart',{'url':'https://outside.invalid'},want=403)
+            self.assertEqual(self.api(self.personal,'engineSetupStatus')['stage'],'idle')
+            try:
+                first=self.api(self.personal,'engineSetupStart')
+                self.assertEqual(first['stage'],'checking')
+                self.assertTrue(entered.wait(2))
+                self.assertEqual(self.api(self.personal,'engineSetupStart')['stage'],'checking')
+                installed.assert_called_once()
+            finally:release.set()
+            access.setup.join()
+            finished=self.api(self.personal,'engineSetupStatus')
+            self.assertEqual(finished['stage'],'completed')
+            self.assertEqual(finished['receipt'],fixture)
+            self.assertEqual(self.api(self.personal,'engineSetupStart'),finished)
+            installed.assert_called_once()
+            self.assertEqual(access.config()[2],{'test':prior['test'],
+                'personal':dict(prior['personal'])|{setup.MODEL_NAME:pin}})
+            self.api(self.test,'submit',dict(project='a'*32,request='b'*32,kind='text',data='',
+                      name=setup.MODEL_NAME,pin=pin),want=403)
+            # Reopening the journal neither retries nor alters the receipt.
+            self.assertEqual(setup.OfficialSetup(access).status(),finished)
+
+    def test_official_setup_stops_on_revocation_and_preserves_grants(self):
+        from threading import Event
+        from cognitive_os import official_model_setup as setup
+        access=self.studio.remote_access
+        self.control.services.root=self.root
+        entered,release=Event(),Event()
+        def install(root,authorized,stage):
+            entered.set()
+            if not release.wait(8):raise ValueError('fixture timeout')
+            authorized()
+        with patch.object(setup,'supported',return_value=True), \
+             patch.object(setup,'install_engine',side_effect=install), \
+             patch.object(self.control.services,'status',return_value=dict(owned=False,port_busy=False)), \
+             patch.object(self.control.runtime,'manual_start') as start:
+            try:
+                self.api(self.personal,'engineSetupStart')
+                self.assertTrue(entered.wait(2))
+                self.owner('revoke',name='private-owner')
+            finally:release.set()
+            access.setup.join();start.assert_not_called()
+            self.assertEqual(access.setup.status()['stage'],'failed')
+            self.assertEqual(access.config()[2],{'test':{},'personal':{}})
+            self.api(self.personal,'engineSetupStatus',want=403)
+        with access.db() as db:
+            db.execute("UPDATE official_model_setup SET stage='model_download' WHERE id=1")
+        self.assertEqual(setup.OfficialSetup(access).status()['stage'],'interrupted')
+
     def test_handoff_is_test_only_and_stops_without_retiring_data(self):
         headers={'Host':HOST,'Origin':'https://'+HOST,'Content-Type':'application/x-www-form-urlencoded',
                  'Cf-Access-Jwt-Assertion':self.personal[2]}

@@ -38,7 +38,7 @@ const remoteTasks = (() => {
     }
     box.hidden=!box.childElementCount;
   }
-  const retryableReads=new Set(["snapshot","diagnostics","updateStatus"]);
+  const retryableReads=new Set(["snapshot","diagnostics","updateStatus","engineSetupStatus"]);
   async function request(action,args){
     const res=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Session":key},
       body:JSON.stringify({action,args}),redirect:"error"});
