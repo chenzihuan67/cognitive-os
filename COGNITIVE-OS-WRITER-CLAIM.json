@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "chat-followup-20261224-d53b5f8e",
   "scope": "Optional session-only follow-up in local AI chat, project and digest isolation, regression tests.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "bf16a932d1d84ebfe7c43a0dfca2445810d3a881",
+  "candidateHead": "2e35fb804c0f904a9ecc09415f02e06a42511fad",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Original instance GPU verified. No deployment under claim.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51555640177",
-  "next": "Sign and verify existing model on original instance."
+  "status": "Paused per owner. 10 local Node tests passed; hosted CI pending. NOT signed or deployed. Prior bf16a93 signed and real GPU acceptance passed.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51559771130",
+  "next": "Check all 9 CI before signing. Validate chat follow-up and reset on original instance. No automatic publication."
 }
