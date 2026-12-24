@@ -1,13 +1,11 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "reboot-auth-20261224",
-  "scope": "Reboot authentication failure: narrowly bounded signed gateway clock drift and safe local reject classifications; tests only, no permission changes.",
+  "state": "CLAIMED",
+  "claimId": "core-model-readiness-20261224",
+  "scope": "Practical core model readiness: authenticated personal-only management of existing local Ollama service, no installation/download, existing model pin/test isolation retained; safe diagnostics and UI.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "d02605b745352a5027d5de4b96ad350e086adf90",
   "pr": 6,
   "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "Windows/Linux Practical Ship acceptance passed; local 21 remote access and 8 update tests passed. Exact real-world authentication root cause and deployment remain unconfirmed. Sign request already points to candidate; initial signer correctly refused unreleased claim.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51436364308",
-  "next": "Retry isolated signer after release; do not modify main or original instance."
+  "status": "Actual physical reboot passed with fresh remote authentication, retained artifact, GPU readback, active d02605b and launcher ready. Starting core model usability work."
 }
