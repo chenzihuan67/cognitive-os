@@ -1,10 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "core-official-hf-download-20261224",
   "scope": "Repair observed fixed official Qwen download redirect rejection using exact documented Hugging Face CDN and Xet hosts, retaining HTTPS, fixed bytes/hash, personal-only consent and no engine replacement. No main or company resources.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "cbeeaf45b49111ff5a9d62fc29b04682f640d9cf",
+  "candidateHead": "3aa3bad2e9456836c354c3d6b10b3e6d54aeabd3",
   "pr": 6,
-  "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access."
+  "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
+  "status": "9/9 hosted CI succeeded. Real Ollama installed on cbeeaf4; fixed official Xet/CDN host validation for model download. Actual model import and GPU inference still pending.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51526346426",
+  "next": "Sign exact candidate, verify automatic update then retry fixed model only."
 }
