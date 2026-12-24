@@ -1,13 +1,10 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "core-official-ollama-setup-20261224",
-  "scope": "Explicitly owner-approved fixed official local Ollama portable installation, one bounded Qwen model import and personal-only inference acceptance; no arbitrary executable, model/tag/URL input or privilege expansion; preserve data and test isolation.",
+  "state": "CLAIMED",
+  "claimId": "core-official-hf-download-20261224",
+  "scope": "Repair observed fixed official Qwen download redirect rejection using exact documented Hugging Face CDN and Xet hosts, retaining HTTPS, fixed bytes/hash, personal-only consent and no engine replacement. No main or company resources.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "cbeeaf45b49111ff5a9d62fc29b04682f640d9cf",
   "pr": 6,
-  "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access.",
-  "status": "9/9 hosted CI passed including Windows and Linux Practical Ship; Linux browser fixture upload timeout passed on one failed-job rerun. Windows raw ZIP archive-name test fixed and verified. Live e9f0c1b remote diagnostics and prior receipt confirmed; official installation and real inference pending.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51522353359",
-  "next": "Request isolated signer for exact released candidate; verify real version, then run explicitly authorized fixed-source official model setup once and inspect actual GPU receipt."
+  "rule": "Only transition RELEASED to an exclusive CLAIMED with current file blob CAS; read back claimId before changing candidate; no timeout-based takeover; candidate ref CAS required; no main/deploy/private access."
 }
