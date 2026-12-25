@@ -195,3 +195,48 @@ class ShipTests(unittest.TestCase):
         with ship.workspaces(self.instance) as (_,_,_,config):
             with opened(config) as vault:
                 self.assertTrue(vault.verify("receipt"))
+
+    def test_offline_diagnostics_fails_fast_without_redundant_resident_probe(self):
+        import socket, time
+        from cognitive_os import ollama_adapter, studio_comfy, studio_tools
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        closed_port = sock.getsockname()[1]
+        sock.close()
+        with patch.object(ollama_adapter, "PORT", closed_port), \
+             patch.object(studio_comfy, "BASE", self.base / "missing-comfy"), \
+             patch.object(studio_tools.inventory, "probe_nvidia", return_value={"status": "not_found", "devices": []}), \
+             patch.object(studio_tools, "resident", side_effect=AssertionError("resident should be skipped when offline")):
+            started = time.perf_counter()
+            data = studio_tools.diagnostics()
+            elapsed = time.perf_counter() - started
+        self.assertIsNone(data["models"])
+        self.assertIsNone(data["loaded"])
+        self.assertLess(elapsed, 1.5)
+
+    def test_loopback_http_timeout_preserved_after_fast_connect(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import time
+        from cognitive_os import ollama_adapter, studio_tools
+        class SlowHandler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+            def do_GET(self):
+                time.sleep(0.45)
+                body = b'{"models": []}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        http = ThreadingHTTPServer(("127.0.0.1", 0), SlowHandler)
+        t = Thread(target=http.serve_forever, daemon=True)
+        t.start()
+        try:
+            with patch.object(ollama_adapter, "PORT", http.server_port):
+                self.assertEqual(ollama_adapter.request_json("/api/tags", timeout=2), {"models": []})
+                self.assertEqual(studio_tools.api("/api/ps"), {"models": []})
+        finally:
+            http.shutdown()
+            t.join()
+            http.server_close()

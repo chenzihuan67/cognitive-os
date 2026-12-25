@@ -34,8 +34,12 @@ def digest(data):
 
 def api(path, data=None):
     engine = sd_adapter if path.startswith('/sdapi/') else ollama_adapter
-    conn = HTTPConnection("127.0.0.1", engine.PORT, timeout=300 if data else 8)
+    timeout = 300 if data else 8
+    conn = HTTPConnection("127.0.0.1", engine.PORT, timeout=min(timeout, ollama_adapter.CONNECT_TIMEOUT))
     try:
+        conn.connect()
+        conn.timeout = timeout
+        conn.sock.settimeout(timeout)
         body = json.dumps(data).encode() if data is not None else None
         conn.request("POST" if body else "GET", path, body, {"Content-Type": "application/json"})
         response = conn.getresponse()
@@ -98,7 +102,7 @@ def describe(kind, name):
 def diagnostics(legacy=False):
     result = {"gpu": inventory.probe_nvidia(), "ffmpeg": bool(shutil.which("ffmpeg"))}
     for label, func in (("models", catalog), ("images", lambda: catalog(True)), ("loaded", resident)):
-        if label=="images" and not legacy:
+        if (label=="images" and not legacy) or (label=="loaded" and result["models"] is None):
             result[label]=None
             continue
         try:

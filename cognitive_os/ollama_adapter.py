@@ -10,11 +10,16 @@ MODEL = "qwen3.5:9b"
 HOST = "127.0.0.1"
 PORT = 11434
 LIMIT = 4 * 1024 * 1024
+CONNECT_TIMEOUT = 0.3
 
 
 def request_json(path, payload=None, timeout=2):
-    conn = HTTPConnection(HOST, PORT, timeout=timeout)
+    connect_timeout = CONNECT_TIMEOUT if timeout is None else min(timeout, CONNECT_TIMEOUT)
+    conn = HTTPConnection(HOST, PORT, timeout=connect_timeout)
     try:
+        conn.connect()
+        conn.timeout = timeout
+        conn.sock.settimeout(timeout)
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
         conn.request("POST" if body is not None else "GET", path, body,
                      {"Content-Type": "application/json"} if body is not None else {})
