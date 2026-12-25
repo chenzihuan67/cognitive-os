@@ -1,13 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "three-ai-collaboration-handoff-20261226",
   "scope": "Documentation-only collaboration handoff for personal ChatGPT, ZeroNorth Work AI, and Gemini Antigravity. No code changes, deployment, or main changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "2e35fb804c0f904a9ecc09415f02e06a42511fad",
   "pr": 6,
   "rule": "Exclusive writer claim by current lock blob CAS. Documentation branch only. No candidate code ref movement. Release after handoff branch and readback.",
-  "status": "Creating shared collaboration protocol and Gemini start packet. Existing implementation remains bf16a93; latest dev candidate 2e35fb8 has failing hosted practical browser CI and is not deployed.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51559771130",
-  "next": "Publish documentation-only handoff branch and release claim. No merge or deployment."
+  "status": "Documentation-only handoff committed to handoff/three-ai-collaboration-20261226 at 245dab4060b5cb0ab42451d2d7d8b4aa3bb000bb. No code changed; no deployment; main unchanged. Three collaborators: personal ChatGPT, ZeroNorth Work AI, Gemini Antigravity.",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/tree/handoff/three-ai-collaboration-20261226",
+  "next": "Gemini performs read-only local handoff audit per docs/COLLABORATION-THREE-AI.zh-CN.md. Future code work requires a fresh CAS claim."
 }
