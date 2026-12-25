@@ -1,13 +1,14 @@
 {
-  "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "three-ai-collaboration-handoff-20261226",
-  "scope": "Documentation-only collaboration handoff for personal ChatGPT, ZeroNorth Work AI, and Gemini Antigravity. No code changes, deployment, or main changes.",
-  "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "2e35fb804c0f904a9ecc09415f02e06a42511fad",
-  "pr": 6,
-  "rule": "Exclusive writer claim by current lock blob CAS. Documentation branch only. No candidate code ref movement. Release after handoff branch and readback.",
-  "status": "Documentation-only handoff committed to handoff/three-ai-collaboration-20261226 at 245dab4060b5cb0ab42451d2d7d8b4aa3bb000bb. No code changed; no deployment; main unchanged. Three collaborators: personal ChatGPT, ZeroNorth Work AI, Gemini Antigravity.",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/tree/handoff/three-ai-collaboration-20261226",
-  "next": "Gemini performs read-only local handoff audit per docs/COLLABORATION-THREE-AI.zh-CN.md. Future code work requires a fresh CAS claim."
+    "schema":  "cognitive-os-single-writer:1",
+    "state":  "CLAIMED",
+    "claimId":  "gemini-antigravity-win-remote-smoke-20261226",
+    "collaborator":  "Gemini Antigravity (Windows local)",
+    "claimedAt":  "2026-12-26T03:05:00+09:00",
+    "scope":  "Diagnose and minimally fix PR #6 Windows Practical Ship acceptance failure (tests_browser/remote_smoke.py:220) on candidate 2e35fb804c0f904a9ecc09415f02e06a42511fad. No new features, no main changes, no signing, no deployment.",
+    "candidateBranch":  "work/oss-adoption-20261220",
+    "candidateHead":  "2e35fb804c0f904a9ecc09415f02e06a42511fad",
+    "pr":  6,
+    "rule":  "Exclusive writer claim by current lock blob CAS (prev sha 1bbed0d58bf71aaed3c015617ccbe794504a4069). Update candidate ref with CAS against 2e35fb804c0f904a9ecc09415f02e06a42511fad only. Release after CI verification and PR #6 report.",
+    "status":  "Claimed by Gemini Antigravity (Windows local) to reproduce, diagnose, and minimally fix Windows remote_smoke.py:220 failure on 2e35fb804c0f904a9ecc09415f02e06a42511fad.",
+    "next":  "Reproduce locally in D:/AI/Projects/cognitive-os-dev, verify root cause, apply minimal fix, run Windows regressions and hosted Linux/Windows CI, report on PR #6, and release lock."
 }
