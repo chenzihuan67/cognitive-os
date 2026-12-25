@@ -119,6 +119,28 @@ class JobQueue:
             if result.rowcount != 1:
                 raise ValueError("job is not running")
 
+    def confirm_stopped(self, identifier):
+        """Only the local operator may attest that a worker and its children have stopped.
+
+        An old interrupted row alone does not attest to quiescence. Keep its
+        execution status and any operator reviews intact, including on repeat.
+        """
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("UPDATE jobs SET state='interrupted', finished_at=? WHERE id=? AND state='running'",
+                       (now(), identifier))
+            row = db.execute("SELECT started_at,finished_at FROM jobs WHERE id=? AND state='interrupted'",
+                             (identifier,)).fetchone()
+            if not row or not all(row):
+                raise ValueError("expected an interrupted or running job")
+            db.execute("""CREATE TABLE IF NOT EXISTS stopped_workers (
+                          job TEXT PRIMARY KEY, started TEXT NOT NULL, finished TEXT NOT NULL,
+                          confirmed TEXT NOT NULL)""")
+            db.execute("INSERT OR IGNORE INTO stopped_workers VALUES(?,?,?,?)", (identifier,*row,now()))
+            if not db.execute("SELECT 1 FROM stopped_workers WHERE job=? AND started=? AND finished=?",
+                              (identifier,*row)).fetchone():
+                raise ValueError("worker confirmation mismatch")
+
     def cancel(self, identifier):
         with closing(self.connect()) as db, db:
             result = db.execute(

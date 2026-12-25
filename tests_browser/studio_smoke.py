@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import json
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 from cognitive_os import studio_tools as tools
@@ -29,13 +29,40 @@ def test(page,app):
     page.set_default_timeout(8000)
     page.on("dialog",lambda dialog:dialog.accept())
     expect(page.locator("#connection")).to_contain_text("已连接")
+    expect(page.locator("#vaultLink")).to_have_attribute("href","http://127.0.0.1:8765/vault")
+    expect(page.locator("#labLink")).to_have_attribute("href","http://127.0.0.1:8765/model-lab")
     page.click('[data-view="models"]')
     source=app.root.parent/"候选.safetensors"
     source.write_bytes(b"invalid")
     with patch("cognitive_os.model_assets.pick",return_value=[source]):
         page.click("#assetFiles")
         expect(page.locator("#assetCommit")).to_be_visible()
-        page.click("#assetCommit")
+        page.fill("#assetSource","fixture")
+        page.fill("#assetLicense","demo")
+        with patch.object(app.assets,"require_space",side_effect=ValueError("fixture full")):
+            page.click("#assetCommit")
+            retry=page.get_by_role("button",name="重新核对未完成的 1 项")
+            expect(retry).to_be_visible()
+        retry.click()
+        expect(page.locator("#assetSource")).to_have_value("fixture")
+        expect(page.locator("#assetLicense")).to_have_value("demo")
+        assert not app.assets.page()["items"]
+        gate=Event()
+        check=app.assets.check
+        def slow_disk():
+            if app.assets.status().get("phase_bytes")==3:
+                gate.wait(15)
+            check()
+        with patch("cognitive_os.model_assets.CHUNK",3),patch.object(app.assets,"check",slow_disk):
+            try:
+                page.click("#assetCommit")
+                bar=page.get_by_role("progressbar",name="暂存新副本")
+                expect(bar).to_have_attribute("value","3")
+                expect(bar).to_have_attribute("max","7")
+                expect(page.locator("#assetJob")).to_contain_text("3 B / 7 B")
+                check_width(page)
+            finally:
+                gate.set()
         rows=page.locator("#assetRows")
         expect(rows).to_contain_text("结构异常")
         check_width(page)
@@ -252,10 +279,11 @@ def image_library(page,app,url):
 
 with TemporaryDirectory() as tmp,sync_playwright() as pw:
     app=Studio(initialize(Path(tmp)/"demo"))
-    http,url=server(app)
+    http,url=server(app, companion_port=8765)
     Thread(target=http.serve_forever,daemon=True).start()
     try:
-        browser=pw.chromium.launch()
+        local_exe=os.getenv("STUDIO_CHROMIUM_EXECUTABLE")
+        browser=pw.chromium.launch(**({"executable_path":local_exe} if local_exe else {}))
         page=browser.new_page()
         page.goto(url)
         # No dependency on the runner's own local services or TCP refusal latency.

@@ -1,6 +1,10 @@
 # cognitive-os
 An extensible local platform for independent AI applications and private data.
 
+## Ship 实装入口（Windows）
+
+[当前实装指南与历史需求对应表](docs/SHIP-RELEASE.zh-CN.md) · 双击 `start-ship.cmd`，同一私人实例统一入口访问工作台、资料、模型资产、对话和多模型实验室。不需要先下载模型，不会自动清理旧目录。实际版本及 CI 以 PR #6 验收记录为准。
+
 ## 开始使用
 
 需要 Python 3.11 或更高版本，依赖均来自标准库。在 Windows CMD 中进入刚克隆的 cognitive-os 目录，执行：

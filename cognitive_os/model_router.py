@@ -18,6 +18,37 @@ HINTS = {
 }
 
 
+def selection_schema(allowed):
+    """Constrain generation to the current executor menu, then check it again locally."""
+    return {"type": "object", "additionalProperties": False, "required": ["model", "reason"],
+            "properties": {"model": {"type": "string", "enum": sorted(allowed)},
+                           "reason": {"type": "string", "minLength": 1, "maxLength": 500}}}
+
+
+def parse_selection(result, router, allowed):
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate selection key")
+        return obj
+
+    if (not isinstance(result, dict) or result.get("done") is not True
+            or result.get("done_reason", "stop") != "stop" or result.get("model", router) != router):
+        raise ValueError("incomplete or mismatched routing")
+    raw = result.get("response")
+    if type(raw) is not str or len(raw) > 8192:
+        raise ValueError("invalid routing response")
+    decision = json.loads(raw, object_pairs_hook=unique)
+    if type(decision) is not dict or set(decision) != {"model", "reason"}:
+        raise ValueError("unexpected routing fields")
+    chosen, reason = decision["model"], decision["reason"]
+    if (type(chosen) is not str or chosen not in allowed or type(reason) is not str
+            or not reason.strip() or len(reason) > 500):
+        raise ValueError("invalid route")
+    reason.encode("utf-8")
+    return chosen, reason.strip()
+
+
 def choose_text_model(prompt, hub_model=None, hub_pool=None, owner=None):
     candidates = []
     installed = {item["name"]: item for item in status()["installed"]}
@@ -72,20 +103,24 @@ def choose_text_model(prompt, hub_model=None, hub_pool=None, owner=None):
         instruction += " Owner-defined task goal: " + json.dumps(owner["goal"], ensure_ascii=False)
     try:
         payload = {"model": router, "system": instruction, "prompt": prompt,
-                   "format": "json", "stream": False, "keep_alive": 0,
-                   "options": {"num_ctx": 8192, "num_predict": 256, "temperature": 0.1}}
+                   "format": selection_schema(allowed), "stream": False, "keep_alive": 0,
+                   "options": {"num_ctx": 8192, "num_predict": 256, "temperature": 0}}
         caps = hub["capabilities"] if owner else next(m["capabilities"] for m in candidates if m["name"] == router)
         if "thinking" in caps:
             payload["think"] = "low" if router.startswith("gpt-oss:") else False
         result = request_json("/api/generate", payload, timeout=180)
-        decision = json.loads(result["response"])
-        if result.get("done") is not True or not isinstance(decision, dict):
-            raise ValueError("incomplete routing")
-        chosen, reason = decision.get("model"), decision.get("reason")
-        if not isinstance(chosen, str) or chosen not in allowed or not isinstance(reason, str):
-            raise ValueError("invalid route")
-        return chosen, {**route, "method": "model", "reason": reason[:500]}
-    except (OSError, HTTPException, ValueError, TypeError, KeyError) as exc:
+        chosen, reason = parse_selection(result, router, allowed)
+    except (OSError, HTTPException, ValueError, TypeError, KeyError, RecursionError) as exc:
         if owner:
             raise ValueError("authorized hub returned no valid proposal") from exc
-        return default, {**route, "method": "fallback", "reason": "router unavailable or invalid selection"}
+        chosen, reason, method = default, "router unavailable or invalid selection", "fallback"
+    else:
+        method = "model"
+    # An expensive hub call gives the installed catalog time to change. Never
+    # hand a stale choice or a newly retagged fallback to the text generator.
+    pinned = {n: installed[n]["digest"] for n in (router, chosen) if installed[n].get("digest")}
+    if pinned:
+        current = {item["name"]: item.get("digest") for item in status()["installed"]}
+        if any(current.get(n) != digest for n, digest in pinned.items()):
+            raise ValueError("local model changed during routing")
+    return chosen, {**route, "method": method, "reason": reason}

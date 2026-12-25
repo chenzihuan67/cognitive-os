@@ -1,0 +1,3 @@
+# Separate disposable OpenAI Agents SDK actual-inference environment.
+-r requirements-agents-lab.txt
+openai==3.74.1

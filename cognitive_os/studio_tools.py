@@ -10,6 +10,7 @@ import re
 import shutil
 import struct
 import subprocess
+from time import sleep
 import zlib
 
 from . import inventory, ollama_adapter, sd_adapter, studio_comfy as comfy
@@ -18,7 +19,8 @@ LIMIT = 16 << 20
 SUFFIX = dict(report="json", video="mp4", text="txt", image="png", comfy="png",
               load="json", unload="json")
 SUFFIX["import"] = "json"
-GPU = {"comfy","text", "image", "load", "unload"}
+SUFFIX["embedding"] = "json"
+GPU = {"comfy","text", "image", "load", "unload","embedding"}
 
 
 def require(ok, reason):
@@ -32,8 +34,12 @@ def digest(data):
 
 def api(path, data=None):
     engine = sd_adapter if path.startswith('/sdapi/') else ollama_adapter
-    conn = HTTPConnection("127.0.0.1", engine.PORT, timeout=300 if data else 8)
+    timeout = 300 if data else 8
+    conn = HTTPConnection("127.0.0.1", engine.PORT, timeout=min(timeout, ollama_adapter.CONNECT_TIMEOUT))
     try:
+        conn.connect()
+        conn.timeout = timeout
+        conn.sock.settimeout(timeout)
         body = json.dumps(data).encode() if data is not None else None
         conn.request("POST" if body else "GET", path, body, {"Content-Type": "application/json"})
         response = conn.getresponse()
@@ -83,8 +89,12 @@ def describe(kind, name):
     model = matches[0]
     if kind != "image":
         meta = api("/api/show", {"model": name})
-        require(isinstance(meta.get("capabilities"),list) and not meta.get("remote_host") and not meta.get("remote_model") and
-                "completion" in meta.get("capabilities", []), "不支持远程模型或能力未知")
+        capabilities = meta.get("capabilities")
+        required = ("embedding",) if kind=="embedding" else ("completion",)
+        if kind=="unload":
+            required = ("completion","embedding")
+        require(isinstance(capabilities,list) and not meta.get("remote_host") and not meta.get("remote_model") and
+                any(c in capabilities for c in required), "不支持远程模型或能力未知")
         model = dict(model, license=meta.get("license"), version=api("/api/version")["version"])
     return model
 
@@ -92,7 +102,7 @@ def describe(kind, name):
 def diagnostics(legacy=False):
     result = {"gpu": inventory.probe_nvidia(), "ffmpeg": bool(shutil.which("ffmpeg"))}
     for label, func in (("models", catalog), ("images", lambda: catalog(True)), ("loaded", resident)):
-        if label=="images" and not legacy:
+        if (label=="images" and not legacy) or (label=="loaded" and result["models"] is None):
             result[label]=None
             continue
         try:
@@ -172,6 +182,10 @@ def clip(raw, tool):
     return media
 
 
+class ResourceUnavailable(ValueError):
+    """A resource check prevented execution before the task left the queue."""
+
+
 def preflight(spec, checked_xl=None):
     kind = spec["kind"]
     if kind == "video":
@@ -186,12 +200,15 @@ def preflight(spec, checked_xl=None):
         if kind == "unload":
             require(live.get(spec["name"], {}).get("digest") == spec["model"]["digest"], "未确认目标驻留")
         else:
-            require(not live or (list(live) == [spec["name"]] and
-                    live[spec["name"]]["digest"] == spec["model"]["digest"]), "请先核对并卸载其他模型")
+            if live and (list(live) != [spec["name"]] or
+                         live[spec["name"]]["digest"] != spec["model"]["digest"]):
+                raise ResourceUnavailable("请先核对并卸载其他模型")
     if kind != "unload":
         gpu = inventory.probe_nvidia()
-        require(gpu["status"] == "ok" and len(gpu["devices"]) == 1 and
-                (gpu["devices"][0]["memory_free_mib"] or 0) >= spec["minimum"], "单卡可用显存未知或不足")
+        if (gpu["status"] != "ok" or len(gpu["devices"]) != 1 or
+                gpu["devices"][0]["memory_free_mib"] is None or
+                gpu["devices"][0]["memory_free_mib"] < spec["minimum"]):
+            raise ResourceUnavailable("单卡可用显存未知或不足")
 
 
 class FinishedTextError(ValueError):
@@ -219,6 +236,10 @@ def execute(spec, raw):
         return report(raw)
     if kind == "video":
         return clip(raw, ffmpeg())
+    if kind == "embedding":
+        output=ollama_adapter.model_test_data(name,"embedding")
+        require(describe(kind,name)==spec["model"],"执行后模型变化")
+        return json.dumps(output,ensure_ascii=False).encode()
     if kind == "image":
         result = api("/sdapi/v1/txt2img", dict(prompt=raw.decode(), width=512, height=512,
                      steps=16, batch_size=1, n_iter=1, save_images=False, do_not_save_samples=True,
@@ -242,6 +263,14 @@ def execute(spec, raw):
             output = text_result(result)
         else:
             live = resident()
+            # The engine can acknowledge unload before /api/ps changes.
+            # Poll only the read endpoint, never replay the model operation.
+            if kind=="unload":
+                for delay in (0.1,0.2,0.4,0.8,1.5):
+                    if name not in live or live[name].get("digest") != spec["model"]["digest"]:
+                        break
+                    sleep(delay)
+                    live = resident()
             require((name not in live) if kind == "unload" else
                     live.get(name,{}).get("digest") == spec["model"]["digest"], "驻留变化尚未确认")
             output = json.dumps({"action":kind,"model":name,"resident":live}).encode()

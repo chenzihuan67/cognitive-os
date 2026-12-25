@@ -33,9 +33,39 @@ class OwnerTests(unittest.TestCase):
         request.return_value = {"response": '{"model":"writer","reason":"fit"}', "done": True}
         model, route = choose_text_model("hello", owner=owner)
         self.assertEqual((model, route["router"], route["candidates"]), ("writer", "hub", ["writer"]))
+        schema = request.call_args.args[1]["format"]
+        self.assertEqual(schema["properties"]["model"]["enum"], ["writer"])
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(request.call_args.args[1]["options"]["temperature"], 0)
         request.return_value["response"] = '{"model":"other","reason":"fit"}'
         with self.assertRaisesRegex(ValueError, "no valid proposal"):
             choose_text_model("hello", owner=owner)
+
+    @patch("cognitive_os.model_router.request_json")
+    @patch("cognitive_os.model_router.model_details", return_value=["completion"])
+    @patch("cognitive_os.model_router.status")
+    def test_reject_ambiguous_truncated_or_stale_selection(self, status, details, request):
+        owner = read_policy(self.root)
+        models = [{"name": m, "bytes": 8, "digest": m+"-v1"} for m in ("hub", "writer", "other")]
+        status.return_value = {"installed": models}
+        good = dict(done=True, model="hub", response='{"model":"writer","reason":"fit"}')
+        for bad in (dict(done=False), dict(done_reason="length"), dict(model="other"),
+                    dict(response='{"model":"other","model":"writer","reason":"fit"}'),
+                    dict(response='{"model":"writer","reason":"fit","tool":"extra"}'),
+                    dict(response='{"model":"writer","reason":"  "}'),
+                    dict(response='['*1500+']'*1500), dict(response="x"*8193)):
+            with self.subTest(field=list(bad)):
+                request.return_value = good | bad
+                with self.assertRaisesRegex(ValueError, "no valid proposal"):
+                    choose_text_model("hello", owner=owner)
+        request.return_value = good
+        for name in ("hub","writer"):
+            status.side_effect = [{"installed":models}, {"installed":[
+                dict(m,digest="changed") if m["name"]==name else m for m in models]}]
+            with self.assertRaisesRegex(ValueError, "model changed"):
+                choose_text_model("hello", owner=owner)
+        status.side_effect = None
+        self.assertEqual(choose_text_model("hello", owner=owner)[0],"writer")
 
     @patch("cognitive_os.chat_page.generate_text")
     def test_manual_and_queued_revocation(self, generate):

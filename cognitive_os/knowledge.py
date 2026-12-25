@@ -16,6 +16,17 @@ def field(document, name):
     return value
 
 
+def prepare_schema(db):
+    """Shared source/revision schema; caller owns the transaction and authority."""
+    db.execute("""CREATE TABLE IF NOT EXISTS sources (
+        id INTEGER PRIMARY KEY, origin TEXT NOT NULL, original TEXT NOT NULL,
+        created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS revisions (
+        entry TEXT NOT NULL, revision INTEGER NOT NULL, source INTEGER NOT NULL REFERENCES sources,
+        body TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(entry, revision))""")
+
+
 def knowledge(instance, action, data):
     if not isinstance(data, dict):
         raise ValueError("expected a JSON object")
@@ -24,13 +35,7 @@ def knowledge(instance, action, data):
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN IMMEDIATE")
-        db.execute("""CREATE TABLE IF NOT EXISTS sources (
-            id INTEGER PRIMARY KEY, origin TEXT NOT NULL, original TEXT NOT NULL,
-            created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-        db.execute("""CREATE TABLE IF NOT EXISTS revisions (
-            entry TEXT NOT NULL, revision INTEGER NOT NULL, source INTEGER NOT NULL REFERENCES sources,
-            body TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY(entry, revision))""")
+        prepare_schema(db)
         if action == "source":
             cursor = db.execute("INSERT INTO sources(origin, original) VALUES(?,?)",
                                 (field(data, "origin"), field(data, "original")))

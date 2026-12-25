@@ -233,6 +233,34 @@ Studio(sys.argv[1]).run(sys.argv[2])"""
                 self.app.run(submit("text",b"wait"))
             self.app.run(self.submit())
 
+    def test_embedding_only_can_unload_without_text_permission_or_replay(self):
+        model = dict(name="embed:latest",digest=PIN,bytes=123)
+        name = model["name"]
+        calls=[]
+        def api(path,data=None):
+            if path=="/api/show":return {"capabilities":["embedding"]}
+            if path=="/api/version":return {"version":"fixture"}
+            self.assertEqual(path,"/api/generate")
+            self.assertEqual(data,dict(model=name,stream=False,keep_alive=0))
+            calls.append(path)
+            return dict(done=True,model=name,done_reason="unload")
+        live={name:dict(digest=PIN,bytes=123)}
+        with patch.object(tools,"api",side_effect=api),patch.object(tools,"catalog",return_value=[model]), \
+             patch.object(tools,"resident",side_effect=[live,live,live,{}]),patch.object(tools,"sleep") as wait:
+            for action in ("load","text"):
+                with self.assertRaises(ValueError):tools.describe(action,name)
+            spec=dict(kind="unload",name=name,model=tools.describe("unload",name))
+            tools.preflight(spec)
+            self.assertEqual(json.loads(tools.execute(spec,b""))["resident"],{})
+            self.assertEqual(wait.call_count,2)
+            self.assertEqual(len(calls),1)
+        for current in (live,{name:dict(digest="b"*64,bytes=1)}):
+            with patch.object(tools,"api",side_effect=api),patch.object(tools,"resident",return_value=current), \
+                 patch.object(tools,"sleep") as wait:
+                with self.assertRaisesRegex(ValueError,"驻留变化"):tools.execute(spec,b"")
+                self.assertEqual(wait.call_count,5 if current==live else 0)
+        self.assertEqual(len(calls),3)
+
     def test_image_binding(self):
         import base64
         spec=dict(kind="image",name="local",model=dict(digest=PIN))

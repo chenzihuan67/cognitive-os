@@ -21,6 +21,8 @@ from .private_state import state_database
 
 def build_label():
     """Expose only a short checkout revision, never a repository or user path."""
+    release=os.environ.get("COGNITIVE_SHIP_RELEASE","")
+    if re.fullmatch(r"[0-9a-f]{40}",release):return release[:7]
     git = Path(__file__).resolve().parents[1] / ".git"
     try:
         head = (git/"HEAD").read_text(encoding="ascii").strip()
@@ -38,12 +40,34 @@ BUILD = build_label()
 
 
 def dispatch(app, action, args):
+    if action == "remoteOwner":
+        # Only the original local Studio owner token may reach this dispatcher
+        # directly. The remote origin has an independent allowlisted dispatcher.
+        tools.require(hasattr(app, "remote_access"), "仅统一启动入口支持远程设置")
+        from .remote_access import Denied
+        try:
+            return app.remote_access.owner(**args)
+        except Denied as exc:
+            # Only the local owner can see setup guidance. Never echo supplied values.
+            hints = {
+                "Already configured": "已有远程配置，请刷新后使用账号和入口管理，原设置未覆盖。",
+                "Listener unavailable": "本机监听端口不可用。请检查是否已有工作台占用，或核对远程端口设置。",
+                "Install requirements-remote.txt before enabling": "请先运行 start-remote-prerequisites.cmd，再重新启动工作台。",
+                "Password must contain 16–256 characters": "密码长度需在 16 到 256 个字符之间。",
+                "One application account per Access identity": "该 Access 身份已绑定其他账号，请为测试使用独立身份。",
+                "Personal access requires verified user identity": "私人账号需要独立的邮箱身份。",
+                "Create an active test account first": "请先创建至少一个有效的访问账号。",
+                "Enable authenticated origin first": "请先启用独立远程入口。",
+                "Require a protected HTTPS hostname, limited expiry and local owner confirmation":
+                    "请核对主机名、入口有效期和 HTTPS 保护确认框。",
+            }
+            raise ValueError(hints.get(str(exc), "请检查账号、授权时长和模型摘要后重试。")) from None
     if action in ("assetPage","assetStart","assetCancel","assetStatus","assetPreview"):
         manager = app.assets
         return {"assetPage":manager.page, "assetStart":manager.start,
                 "assetPreview":manager.preview,"assetCancel":manager.cancel, "assetStatus":manager.status}[action](**args)
     if action == "snapshot":
-        return {**app.snapshot(),"build":BUILD}
+        return {**app.snapshot(),"build":BUILD,"remote_configurable":hasattr(app,"remote_access")}
     if action == "diagnostics":
         data = tools.diagnostics(legacy=True) if args.get("legacy") is True else tools.diagnostics()
         with app.assets.db() as db:
@@ -73,7 +97,9 @@ def dispatch(app, action, args):
     return methods[action](**args)
 
 
-def server(app):
+def server(app, companion_port=None):
+    if companion_port is not None and (type(companion_port) is not int or not 1 <= companion_port <= 65535):
+        raise ValueError("invalid companion port")
     app.assets = Assets(app.path.parent, app)
     key = secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
@@ -119,6 +145,8 @@ def server(app):
                 tools.require(0 < int(length) <= 12<<20,"请求过大")
                 request = json.loads(self.rfile.read(int(length)))
                 result = dispatch(app,request["action"],request["args"])
+                if request["action"] == "snapshot" and companion_port is not None:
+                    result["companion_port"] = companion_port
                 body = json.dumps(result,ensure_ascii=False).encode()
             except Exception as exc:
                 msg = str(exc)[:180] if type(exc) in (ValueError, tools.FinishedTextError, tools.comfy.EngineFailed) else type(exc).__name__

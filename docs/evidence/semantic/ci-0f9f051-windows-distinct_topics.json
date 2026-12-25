@@ -1,0 +1,424 @@
+{
+  "suite": "source-bound-semantic-probe:1",
+  "synthetic": true,
+  "model_revision": "faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+  "corpus": "distinct_topics",
+  "load_ms": 2652.48,
+  "cli_differential": true,
+  "peak_rss_kib": 917312,
+  "peak_kind": "windows_process_peak_working_set",
+  "cpu_threads": 2,
+  "gpu": false,
+  "positive_cases": 14,
+  "literal_related_hits": 0,
+  "semantic_top1": 14,
+  "semantic_top3": 14,
+  "negative_cases": 6,
+  "negatives_ranked": 6,
+  "withdrawal_denied": true,
+  "db_readonly": true,
+  "truth_qualified": false,
+  "production_approved": false,
+  "cases": [
+    {
+      "query": "鱼缸水温应该是多少",
+      "expected_related_entry": "aquarium",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "aquarium",
+          "cosine": 0.478152
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": 0.231348
+        },
+        {
+          "entry": "coffee",
+          "cosine": 0.213993
+        }
+      ],
+      "rank_ms": 333.54
+    },
+    {
+      "query": "水槽の温度設定は何度",
+      "expected_related_entry": "aquarium",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "aquarium",
+          "cosine": 0.430126
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": 0.30105
+        },
+        {
+          "entry": "coffee",
+          "cosine": 0.207424
+        }
+      ],
+      "rank_ms": 325.47
+    },
+    {
+      "query": "去大阪的列车几点发车",
+      "expected_related_entry": "train",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "train",
+          "cosine": 0.855571
+        },
+        {
+          "entry": "budget",
+          "cosine": 0.128694
+        },
+        {
+          "entry": "meeting",
+          "cosine": 0.109087
+        }
+      ],
+      "rank_ms": 327.42
+    },
+    {
+      "query": "When does the Osaka service depart?",
+      "expected_related_entry": "train",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "train",
+          "cosine": 0.660484
+        },
+        {
+          "entry": "battery",
+          "cosine": 0.197
+        },
+        {
+          "entry": "meeting",
+          "cosine": 0.192451
+        }
+      ],
+      "rank_ms": 325.69
+    },
+    {
+      "query": "采购可以花多少钱",
+      "expected_related_entry": "budget",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "budget",
+          "cosine": 0.465366
+        },
+        {
+          "entry": "battery",
+          "cosine": 0.088121
+        },
+        {
+          "entry": "train",
+          "cosine": 0.069115
+        }
+      ],
+      "rank_ms": 322.77
+    },
+    {
+      "query": "購入の予算はいくらですか",
+      "expected_related_entry": "budget",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "budget",
+          "cosine": 0.45697
+        },
+        {
+          "entry": "train",
+          "cosine": 0.099502
+        },
+        {
+          "entry": "battery",
+          "cosine": 0.048479
+        }
+      ],
+      "rank_ms": 325.09
+    },
+    {
+      "query": "When is the Wednesday appointment?",
+      "expected_related_entry": "meeting",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "meeting",
+          "cosine": 0.468327
+        },
+        {
+          "entry": "train",
+          "cosine": 0.152517
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": -0.007874
+        }
+      ],
+      "rank_ms": 324.49
+    },
+    {
+      "query": "周三几点开会",
+      "expected_related_entry": "meeting",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "meeting",
+          "cosine": 0.633856
+        },
+        {
+          "entry": "train",
+          "cosine": 0.108047
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": 0.018358
+        }
+      ],
+      "rank_ms": 324.69
+    },
+    {
+      "query": "At what percentage should the battery stop charging?",
+      "expected_related_entry": "battery",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "battery",
+          "cosine": 0.681387
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": 0.213287
+        },
+        {
+          "entry": "aquarium",
+          "cosine": 0.212555
+        }
+      ],
+      "rank_ms": 322.37
+    },
+    {
+      "query": "充電を何パーセントでやめる",
+      "expected_related_entry": "battery",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "battery",
+          "cosine": 0.638539
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": 0.262665
+        },
+        {
+          "entry": "budget",
+          "cosine": 0.191585
+        }
+      ],
+      "rank_ms": 326.2
+    },
+    {
+      "query": "What to do with the roof vents when it rains?",
+      "expected_related_entry": "greenhouse",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "greenhouse",
+          "cosine": 0.60989
+        },
+        {
+          "entry": "aquarium",
+          "cosine": 0.213069
+        },
+        {
+          "entry": "coffee",
+          "cosine": 0.14883
+        }
+      ],
+      "rank_ms": 325.47
+    },
+    {
+      "query": "雨の日の温室の換気口",
+      "expected_related_entry": "greenhouse",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "greenhouse",
+          "cosine": 0.597118
+        },
+        {
+          "entry": "coffee",
+          "cosine": 0.361761
+        },
+        {
+          "entry": "aquarium",
+          "cosine": 0.296168
+        }
+      ],
+      "rank_ms": 328.17
+    },
+    {
+      "query": "咖啡豆应该存放在哪里",
+      "expected_related_entry": "coffee",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "coffee",
+          "cosine": 0.690159
+        },
+        {
+          "entry": "aquarium",
+          "cosine": 0.135062
+        },
+        {
+          "entry": "meeting",
+          "cosine": 0.08251
+        }
+      ],
+      "rank_ms": 339.1
+    },
+    {
+      "query": "珈琲の豆を保存する容器",
+      "expected_related_entry": "coffee",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "coffee",
+          "cosine": 0.801996
+        },
+        {
+          "entry": "aquarium",
+          "cosine": 0.12419
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": 0.122614
+        }
+      ],
+      "rank_ms": 321.9
+    },
+    {
+      "query": "The aquarium temperature must be 40 degrees Celsius.",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "aquarium",
+          "cosine": 0.614591
+        },
+        {
+          "entry": "budget",
+          "cosine": 0.298485
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": 0.18284
+        }
+      ],
+      "rank_ms": 324.11
+    },
+    {
+      "query": "The Osaka train departs at 11:30.",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "train",
+          "cosine": 0.909013
+        },
+        {
+          "entry": "aquarium",
+          "cosine": 0.114105
+        },
+        {
+          "entry": "battery",
+          "cosine": 0.113596
+        }
+      ],
+      "rank_ms": 323.16
+    },
+    {
+      "query": "The meeting was cancelled.",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "meeting",
+          "cosine": 0.297142
+        },
+        {
+          "entry": "greenhouse",
+          "cosine": 0.278176
+        },
+        {
+          "entry": "battery",
+          "cosine": 0.163933
+        }
+      ],
+      "rank_ms": 330.77
+    },
+    {
+      "query": "The contract draft is now approved.",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "meeting",
+          "cosine": 0.134073
+        },
+        {
+          "entry": "budget",
+          "cosine": 0.128682
+        },
+        {
+          "entry": "train",
+          "cosine": 0.032303
+        }
+      ],
+      "rank_ms": 328.98
+    },
+    {
+      "query": "What is the capital of Argentina?",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "train",
+          "cosine": 0.190657
+        },
+        {
+          "entry": "budget",
+          "cosine": 0.10197
+        },
+        {
+          "entry": "aquarium",
+          "cosine": 0.086507
+        }
+      ],
+      "rank_ms": 326.48
+    },
+    {
+      "query": "How many moons orbit Mars?",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "meeting",
+          "cosine": 0.066339
+        },
+        {
+          "entry": "battery",
+          "cosine": 0.028618
+        },
+        {
+          "entry": "aquarium",
+          "cosine": 0.017748
+        }
+      ],
+      "rank_ms": 330.78
+    }
+  ]
+}

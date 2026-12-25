@@ -1,0 +1,3 @@
+# Separate environment for actual agent/tool integration and optional real local inference.
+-r requirements-file-lab.txt
+-r requirements-local-agents-model-lab.txt

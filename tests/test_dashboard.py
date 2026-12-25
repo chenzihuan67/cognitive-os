@@ -1,6 +1,7 @@
 import http.client
 import json
 import re
+import sqlite3
 from urllib.parse import urlencode
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -82,11 +83,21 @@ class DashboardTests(unittest.TestCase):
                         self.assertEqual(data["queue"]["counts"]["pending"], 1)
                         self.assertEqual(post("work"), 303)
                         deadline = monotonic() + 5
+                        succeeded = False
                         while monotonic() < deadline:
-                            data = json.loads(request("/api/status")[1])
+                            code, body = request("/api/status")
+                            data = json.loads(body)
+                            if code == 503 and data.get("retryable") is True:
+                                self.assertIn(data["reason"], ("sqlite_busy","file_sharing"))
+                                sleep(0.05)
+                                continue
+                            # Never treat a permanent or unidentified failure as success.
+                            self.assertEqual(code,200,data.get("reason","unexpected status"))
                             if data["queue"]["counts"].get("succeeded") == 1:
+                                succeeded = True
                                 break
                             sleep(0.05)
+                        self.assertTrue(succeeded,"approved smoke task did not reach a verified success snapshot")
                         self.assertEqual(data["queue"]["counts"]["succeeded"], 1)
                         artifacts = list((root / "projects/smoke_test").glob("smoke-*.txt"))
                         self.assertEqual(len(artifacts), 1)
@@ -95,3 +106,52 @@ class DashboardTests(unittest.TestCase):
                     finally:
                         server.shutdown()
                         thread.join(timeout=5)
+
+
+    def test_snapshot_http_error_contract_and_bounded_read_retry(self):
+        with TemporaryDirectory() as temp:
+            instance=Path(temp)/"instance.toml"
+            instance.write_text("schema_version = 1\n",encoding="utf-8")
+            busy=sqlite3.OperationalError("private internal path must not be exposed")
+            busy.sqlite_errorcode=sqlite3.SQLITE_BUSY
+            permanent=OSError("private internal path must not be exposed")
+            share=OSError("private internal path must not be exposed")
+            share.winerror=32
+            with make_server(instance,port=0) as server:
+                thread=Thread(target=server.serve_forever,daemon=True)
+                thread.start()
+                def get():
+                    c=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=5)
+                    try:
+                        c.request("GET","/api/status")
+                        r=c.getresponse()
+                        self.assertIn("application/json",r.getheader("Content-Type"))
+                        return r.status,json.loads(r.read())
+                    finally:
+                        c.close()
+                try:
+                    with patch("cognitive_os.dashboard.snapshot",side_effect=[busy,share,{"schema_version":1,"fixture":"ok"}]) as fn:
+                        self.assertEqual(get(),(200,{"schema_version":1,"fixture":"ok"}))
+                        self.assertEqual(fn.call_count,3)
+                    with patch("cognitive_os.dashboard.snapshot",side_effect=busy) as fn:
+                        status,body=get()
+                        self.assertEqual(status,503)
+                        self.assertEqual(body,{"schema_version":1,"status":"unavailable","error":"snapshot_unavailable",
+                                               "reason":"sqlite_busy","retryable":True})
+                        self.assertEqual(fn.call_count,3)
+                    with patch("cognitive_os.dashboard.snapshot",side_effect=permanent) as fn:
+                        status,body=get()
+                        self.assertEqual(status,503)
+                        self.assertEqual(body["reason"],"instance_io_unavailable")
+                        self.assertFalse(body["retryable"])
+                        self.assertNotIn("private internal",json.dumps(body))
+                        self.assertEqual(fn.call_count,1)
+                    with patch("cognitive_os.dashboard.snapshot",side_effect=ValueError("private config")) as fn:
+                        status,body=get()
+                        self.assertEqual(status,503)
+                        self.assertEqual(body["reason"],"instance_invalid")
+                        self.assertFalse(body["retryable"])
+                        self.assertEqual(fn.call_count,1)
+                finally:
+                    server.shutdown()
+                    thread.join(timeout=5)

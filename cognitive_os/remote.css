@@ -1,0 +1,32 @@
+.remote-login{margin:0;background:#f2f5f3;color:#1e322b;font:16px/1.6 system-ui,sans-serif;min-height:100vh;display:grid;place-items:center}
+.remote-login main{box-sizing:border-box;background:white;border:1px solid #d3ded8;border-radius:18px;width:min(460px,calc(100% - 32px));padding:32px;box-shadow:0 12px 40px #1835240d}
+.remote-login h1{margin:0 0 8px;font-size:30px}
+.remote-login label{display:grid;gap:5px}
+.remote-login input{width:100%;box-sizing:border-box;border:1px solid #b7c9c0;border-radius:8px;padding:12px;font:inherit}
+.remote-login button{width:100%;border:0;border-radius:8px;background:#22634b;color:white;padding:12px;font:inherit;cursor:pointer}
+.remote-standalone main{width:min(100%,1050px);box-sizing:border-box;margin:auto;padding:16px;display:grid;gap:16px}
+.remote-standalone header{height:auto;flex-wrap:wrap;white-space:normal;padding:16px;border-radius:12px}
+.remote-standalone nav,.remote-standalone .row{flex-wrap:wrap}
+.remote-standalone .card{padding:18px;min-width:0}
+.remote-standalone label{display:grid;gap:4px;margin:8px 0}
+.remote-standalone input,.remote-standalone select,.remote-standalone textarea{max-width:100%;box-sizing:border-box}
+.remote-standalone pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.remote-standalone article{border-top:1px solid #d7e1db;padding:12px 0}
+.remote-standalone main{grid-template-columns:minmax(0,1fr)}
+.remote-standalone article,.remote-standalone #acceptance{overflow-wrap:anywhere}
+#acceptance p{margin:8px 0 14px}
+#acceptance #handoffState{background:var(--tint);color:var(--ink);padding:10px;border-radius:8px}
+#checkResult:not(:empty){margin-top:12px}
+#acceptance a{color:var(--accent)}
+.remote-standalone.vault{overflow:auto;height:auto;min-height:100vh}
+.vault main{grid-template-columns:minmax(0,1fr);max-width:860px}
+.vault header{background:var(--nav);color:white}
+.vault header a{color:white}
+.vault h2,.vault h3,.vault p{overflow-wrap:anywhere;margin-bottom:8px}
+.vault article .row{align-items:center}
+.vault article label{display:flex;align-items:center;flex:1;min-width:0;overflow-wrap:anywhere}
+.vault article small,.vault summary{display:block;color:var(--muted);overflow-wrap:anywhere}
+.vault progress{width:100%;accent-color:var(--accent);margin-top:10px}
+.vault .row input[type=search],.vault #contentQuery{flex:1;min-width:120px}
+.vault #status{margin-top:10px;color:var(--muted)}
+.vault mark{background:#ffedac;color:inherit}
