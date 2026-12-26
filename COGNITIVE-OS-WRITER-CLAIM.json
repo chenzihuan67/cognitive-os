@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-oauth-format-ebb7a83",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 14:12:25 UTC",
@@ -9,7 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Match documented personal Google OAuth login display for a local-only unsent echo. Strict identity and quota checks. No edits to any existing receipts, no request from cloud.",
+  "status": "Experiment only. Personal login display compatibility and strict local preconditions. Both hosted Windows jobs succeeded. 170 plugin tests passed on Linux and hosted Windows. No remote command, live inference or deployment from cloud.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "ebb7a83d127b67cea7452b6faae2d4ea34111cc3"
+  "experimentHead": "10717b1f9e6a6840c920d385f0037d489f6ddf86",
+  "releasedAt": "2026-12-26 14:21:13 UTC",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51959683137",
+  "next": "No relay tasks, receipt edits or model retries. The separate local echo path handles only a fixed optional status. Future source changes need a new CAS claim."
 }
