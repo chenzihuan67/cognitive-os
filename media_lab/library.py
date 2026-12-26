@@ -191,6 +191,14 @@ def search(doc, q, *, suggest=False, limit=20):
         return [rows[i - 1] for (i,) in matches]
 
 
+def append_review(doc, key, n, revision, text, *, teach):
+    """Apply the same edit to an authorized transaction or a disposable copy."""
+    require(number(n) and number(revision) and label(text) and type(teach) is bool)
+    u = doc["items"][key]["units"][n]
+    require(len(u["history"]) == revision, "revision conflict")
+    u["history"].append(dict(revision=revision + 1, value=text, teach=teach))
+
+
 def _empty():
     return dict(
         format="cos-media-public/1",
@@ -214,13 +222,18 @@ class _Review:
     """Shared evidence operations. Only the persistent owner has file methods."""
 
     def _checked(self, db):
-        head, raw = db.execute("SELECT head,manifest FROM live WHERE id=1").fetchone()
+        row = db.execute(
+            "SELECT head,manifest FROM live WHERE id=1 "
+            "AND typeof(manifest)='blob' AND length(manifest)<=?",
+            (MAX_MANIFEST,),
+        ).fetchone()
+        require(row is not None, "missing or oversized manifest")
+        head, raw = row
         require(
             db.execute("SELECT head,active FROM gate.authority WHERE id=1").fetchone()
             == (head, 1),
             "missing, retired or divergent authority",
         )
-        require(len(raw) <= MAX_MANIFEST)
         doc = validate(json.loads(raw, object_pairs_hook=unique))
         require(
             self.identity == doc["library"] and head == receipt(doc),
@@ -288,11 +301,8 @@ class _Review:
             return k
 
     def correct(self, key, n, revision, text, *, teach=False):
-        require(number(n) and number(revision) and label(text) and type(teach) is bool)
         with self.transaction() as (db, doc):
-            u = doc["items"][key]["units"][n]
-            require(len(u["history"]) == revision, "revision conflict")
-            u["history"].append(dict(revision=revision + 1, value=text, teach=teach))
+            append_review(doc, key, n, revision, text, teach=teach)
             return self.commit(db, doc)
 
     def withdraw(self, key):
@@ -307,11 +317,12 @@ class _Review:
 
     @staticmethod
     def asset(db, a):
-        blob = db.execute(
-            "SELECT data FROM assets WHERE sha=?", (a["sha"],)
-        ).fetchone()[0]
-        require(digest(blob) == a["sha"] and len(blob) == a["size"], "corrupt asset")
-        return blob
+        row = db.execute(
+            "SELECT data FROM assets WHERE sha=? AND typeof(data)='blob' AND length(data)=?",
+            (a["sha"], a["size"]),
+        ).fetchone()
+        require(row is not None and digest(row[0]) == a["sha"], "corrupt asset")
+        return row[0]
 
 
 class _FileReview(_Review):

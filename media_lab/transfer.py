@@ -1,5 +1,7 @@
 """Owner-requested, scoped generalization to unseen sentences with traceable counterexamples."""
 
+from itertools import islice
+
 from .library import hit, transferable, independent
 from .portable import label, require, number, receipt
 
@@ -16,6 +18,12 @@ def propose_term(lib, term):
 
 
 def _proposals(doc, term):
+    return list(islice(iter_proposals(doc, term), 20))
+
+
+def iter_proposals(doc, term):
+    """All candidates on a validated snapshot, including those beyond the UI cap."""
+    require(label(term, 48) and len(term) >= 2)
     stamp = receipt(doc)
     groups = {}
     pending = []
@@ -42,7 +50,6 @@ def _proposals(doc, term):
             refs = groups.setdefault(group, {}).setdefault(replacement, [])
             if h["teach"] and transferable(raw) and transferable(answer):
                 refs.append((key, n, h["revision"], left, right))
-    results = []
     for g, k, n, u in pending:
         options = groups.get(g, {})
         if None in options or len(options) != 1:
@@ -54,22 +61,17 @@ def _proposals(doc, term):
             continue
         text = u["raw"].replace(term, replacement)
         if label(text):
-            results.append(
-                hit(
-                    k,
-                    n,
-                    u,
-                    text,
-                    "suggestion",
-                    support=[r[:3] for r in active],
-                    receipt=stamp,
-                    term=term,
-                    replacement=replacement,
-                )
+            yield hit(
+                k,
+                n,
+                u,
+                text,
+                "suggestion",
+                support=[r[:3] for r in active],
+                receipt=stamp,
+                term=term,
+                replacement=replacement,
             )
-            if len(results) == 20:
-                break
-    return results
 
 
 def confirm(lib, term, key, n, text, *, expected):

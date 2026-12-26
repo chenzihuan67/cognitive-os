@@ -34,12 +34,18 @@ def run(argv=None):
     c = cmd("find")
     c.add_argument("text")
     c.add_argument("--suggest", action="store_true")
-    c = cmd("correct")
+    for name in ("correct", "preview"):
+        c = cmd(name)
+        c.add_argument("key")
+        c.add_argument("unit", type=int)
+        c.add_argument("revision", type=int)
+        c.add_argument("text")
+        c.add_argument("--teach", action="store_true")
+        if name == "preview":
+            c.add_argument("--term")
+    c = cmd("preview-removal")
     c.add_argument("key")
-    c.add_argument("unit", type=int)
-    c.add_argument("revision", type=int)
-    c.add_argument("text")
-    c.add_argument("--teach", action="store_true")
+    c.add_argument("--term")
     cmd("propose").add_argument("term")
     c = cmd("confirm")
     c.add_argument("term")
@@ -136,6 +142,17 @@ def run(argv=None):
         return project.propose(args.term)
     if args.cmd == "confirm":
         return dict(head=project.confirm(args.term, args.key, args.unit, args.text))
+    if args.cmd == "preview":
+        return project.preview(
+            args.key,
+            args.unit,
+            args.revision,
+            args.text,
+            teach=args.teach,
+            term=args.term,
+        )
+    if args.cmd == "preview-removal":
+        return project.preview_removal(args.key, term=args.term)
     if args.cmd == "correct":
         return dict(
             head=project.correct(

@@ -29,12 +29,20 @@ def _retained(db, doc):
     """Check the whole project against the same budgets as a single catalog."""
     hidden = {}
     reserved = set()
+    # Bound the entire set before SQLite returns any bodies to Python.
+    sizes = db.execute(
+        "SELECT typeof(body),length(body) FROM retained LIMIT 129"
+    ).fetchall()
+    require(
+        len(sizes) <= 128
+        and all(t == "blob" for t, _ in sizes)
+        and sum(n for _, n in sizes) <= MAX_MANIFEST,
+        "retained evidence budget",
+    )
     for key, body in db.execute(
         "SELECT item,body FROM retained ORDER BY item LIMIT 129"
     ):
-        require(
-            len(hidden) < 128 and len(body) <= MAX_MANIFEST and key not in doc["items"]
-        )
+        require(key not in doc["items"])
         item = json.loads(body, object_pairs_hook=unique)
         require(encoded(item) == body, "invalid retained evidence")
         hidden[key] = item
@@ -125,6 +133,7 @@ class Project:
 
     def add(self, files, scope="public", *, speech=None, speech_model_id=None):
         """The media loader rechecks the bound version after decoding."""
+        self._view.current()
         return self._view.add(
             files, scope=scope, speech=speech, speech_model_id=speech_model_id
         )
@@ -144,6 +153,16 @@ class Project:
 
     def correct(self, key, unit, revision, text, *, teach=False):
         return self._view.correct(key, unit, revision, text, teach=teach)
+
+    def preview(self, key, unit, revision, text, *, teach=False, term=None):
+        from .impact import preview
+
+        return preview(self._view, key, edit=(unit, revision, text, teach), term=term)
+
+    def preview_removal(self, key, *, term=None):
+        from .impact import preview
+
+        return preview(self._view, key, edit=None, term=term)
 
     def changes(self, key, *, threshold=10, offset=0, limit=32):
         from media_lab.changes import inspect

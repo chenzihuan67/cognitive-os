@@ -225,3 +225,28 @@ class Cases(unittest.TestCase):
         self.assertTrue(p.find("after"))
         p.withdraw(key)
         self.assertFalse(self.current().find("after"))
+
+    def test_stale_rejected_before_input_is_read(self):
+        old = self.current()
+        self.add("moved")
+        with (
+            patch(
+                "media_lab.library.read", side_effect=AssertionError("stale file read")
+            ),
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            old.add([self.path])
+
+    def test_oversized_retained_and_live_rejected_before_parsing(self):
+        from media_lab.portable import MAX_MANIFEST
+
+        k = self.add("first")
+        self.current().trash(k)
+        with closing(sqlite3.connect(self.a / "catalog.sqlite3")) as db, db:
+            db.execute("UPDATE retained SET body=zeroblob(?)", (MAX_MANIFEST + 1,))
+        with self.assertRaisesRegex(ValueError, "retained evidence budget"):
+            head(self.a)
+        with closing(sqlite3.connect(self.b / "catalog.sqlite3")) as db, db:
+            db.execute("UPDATE live SET manifest=zeroblob(?)", (MAX_MANIFEST + 1,))
+        with self.assertRaisesRegex(ValueError, "oversized"):
+            head(self.b)
