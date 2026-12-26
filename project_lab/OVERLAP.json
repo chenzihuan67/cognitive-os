@@ -1,0 +1,462 @@
+{
+  "baseline": "1037ea4cccd9de75d13902d91248cf545c04169a",
+  "revision": "91353fd1eae530f85176fa95dc93b73f5d9d1a8c",
+  "baseline_trials": {
+    "1-ubuntu-windows": [
+      {
+        "job": 160858053833,
+        "name": "public (windows-2022, 3.14)",
+        "proof": {
+          "overlap_controls": 9,
+          "cli": 2,
+          "paused_denied": true,
+          "temporary_removed": true,
+          "cv": "5.1.0",
+          "model_calls": 0
+        }
+      },
+      {
+        "job": 160858054182,
+        "name": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "overlap_controls": 9,
+          "cli": 2,
+          "paused_denied": true,
+          "temporary_removed": true,
+          "cv": "5.1.0",
+          "model_calls": 0
+        }
+      }
+    ],
+    "images": {
+      "backend": "5.1.0.95",
+      "inputs": 44,
+      "measurements": {
+        "crop": {
+          "repeated": 25,
+          "located": 19
+        },
+        "jpeg_crop": {
+          "repeated": 25,
+          "located": 19
+        },
+        "resized_unsupported": {
+          "weak": 44
+        },
+        "next_recording": {
+          "weak": 44
+        }
+      },
+      "model_calls": 0,
+      "committed": false
+    },
+    "peaks": {
+      "competing": 25,
+      "within_5_pixels": 25,
+      "one_local_peak": 25,
+      "one_component": 25,
+      "checked": 44
+    },
+    "audio": {
+      "backend": "1.18.1",
+      "inputs": 24,
+      "measurements": {
+        "crop": {
+          "located": 16,
+          "sparse": 7,
+          "quiet": 1
+        },
+        "gain_crop": {
+          "located": 16,
+          "sparse": 6,
+          "quiet": 2
+        },
+        "reversed": {
+          "weak": 23,
+          "quiet": 1
+        },
+        "next_recording": {
+          "weak": 23,
+          "quiet": 1
+        }
+      },
+      "model_calls": 0,
+      "committed": false
+    }
+  },
+  "cpu_baseline": {
+    "media_lab": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "project_lab": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 13946,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 131,
+          "skipped": 1,
+          "total": 132
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    }
+  },
+  "correction": {
+    "fixed-controls": {
+      "overlap_controls": 9,
+      "cli": 2,
+      "paused_denied": true,
+      "temporary_removed": true,
+      "cv": "5.1.0",
+      "model_calls": 0
+    },
+    "fixed-images": {
+      "backend": "5.1.0.95",
+      "inputs": 44,
+      "measurements": {
+        "crop": {
+          "located": 44
+        },
+        "jpeg_crop": {
+          "located": 44
+        },
+        "resized_unsupported": {
+          "weak": 44
+        },
+        "next_recording": {
+          "weak": 44
+        }
+      },
+      "model_calls": 0,
+      "committed": false
+    },
+    "fixed-held-images": {
+      "backend": "5.1.0.95",
+      "inputs": 24,
+      "measurements": {
+        "offcenter": {
+          "located": 24
+        },
+        "jpeg80": {
+          "located": 24
+        },
+        "twice": {
+          "repeated": 24
+        },
+        "next_recording": {
+          "weak": 24
+        }
+      },
+      "model_calls": 0,
+      "committed": false
+    },
+    "2-ubuntu-windows": [
+      {
+        "job": 160858910677,
+        "name": "public (windows-2022, 3.14)",
+        "proof": {
+          "overlap_controls": 9,
+          "cli": 2,
+          "paused_denied": true,
+          "temporary_removed": true,
+          "cv": "5.1.0",
+          "model_calls": 0
+        }
+      },
+      {
+        "job": 160858911117,
+        "name": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "overlap_controls": 9,
+          "cli": 2,
+          "paused_denied": true,
+          "temporary_removed": true,
+          "cv": "5.1.0",
+          "model_calls": 0
+        }
+      }
+    ],
+    "ci": {
+      "run": 52025338337,
+      "jobs": [
+        {
+          "name": "public (windows-2022, 3.14)",
+          "id": 160858910677,
+          "conclusion": "success"
+        },
+        {
+          "name": "public (ubuntu-24.04, 3.12)",
+          "id": 160858911117,
+          "conclusion": "success"
+        },
+        {
+          "name": "isolated-video",
+          "id": 160860470592,
+          "conclusion": "success"
+        }
+      ],
+      "camera": [
+        {
+          "runner": "public (windows-2022, 3.14)",
+          "proof": {
+            "cases": {
+              "pan": true,
+              "rotated": true,
+              "brief": true,
+              "static": false,
+              "foreground": false,
+              "shake": false,
+              "cut": false,
+              "blank": null
+            },
+            "removed": true,
+            "opencv": "5.1.0"
+          }
+        },
+        {
+          "runner": "public (ubuntu-24.04, 3.12)",
+          "proof": {
+            "cases": {
+              "pan": true,
+              "rotated": true,
+              "brief": true,
+              "static": false,
+              "foreground": false,
+              "shake": false,
+              "cut": false,
+              "blank": null
+            },
+            "removed": true,
+            "opencv": "5.1.0"
+          }
+        }
+      ],
+      "transients": [
+        {
+          "runner": "public (windows-2022, 3.14)",
+          "proof": {
+            "hits": 4,
+            "max_error_samples": 80,
+            "frames": 80,
+            "model_calls": 0,
+            "removed": true,
+            "scipy": "1.18.1"
+          }
+        },
+        {
+          "runner": "public (ubuntu-24.04, 3.12)",
+          "proof": {
+            "hits": 4,
+            "max_error_samples": 80,
+            "frames": 80,
+            "model_calls": 0,
+            "removed": true,
+            "scipy": "1.18.1"
+          }
+        }
+      ],
+      "hosted_windows": {
+        "sessions": [
+          {
+            "checks": {
+              "appcontainer_token": true,
+              "zero_capabilities": true,
+              "positive_read": true,
+              "job_membership": true,
+              "single_process": true,
+              "denied_read": true,
+              "denied_write": true,
+              "loopback_not_connected": true,
+              "extra_process_denied": true
+            },
+            "loopback": "bounded_timeout",
+            "matched": 7,
+            "cpu_verified": true,
+            "reviewed_frames": 48,
+            "correction_and_withdrawal": true,
+            "other_subtitles_denied": true,
+            "subtitles_read_only": true,
+            "post_inference_denied": true,
+            "source_read_only": true,
+            "in_memory_lessons": 5,
+            "lesson_read_only": true,
+            "cross_lesson_denied": true,
+            "lesson_withdrawal": true
+          },
+          {
+            "checks": {
+              "appcontainer_token": true,
+              "zero_capabilities": true,
+              "positive_read": true,
+              "job_membership": true,
+              "single_process": true,
+              "denied_read": true,
+              "denied_write": true,
+              "loopback_not_connected": true,
+              "extra_process_denied": true
+            },
+            "loopback": "bounded_timeout",
+            "matched": 7,
+            "cpu_verified": true,
+            "reviewed_frames": 48,
+            "correction_and_withdrawal": true,
+            "other_subtitles_denied": true,
+            "subtitles_read_only": true,
+            "post_inference_denied": true,
+            "source_read_only": true,
+            "in_memory_lessons": 5,
+            "lesson_read_only": true,
+            "cross_lesson_denied": true,
+            "lesson_withdrawal": true
+          }
+        ],
+        "matched": 14,
+        "distinct": true,
+        "temporary_removed": true,
+        "private_approved": false
+      }
+    },
+    "suites": [
+      {
+        "job": 160858910677,
+        "suites": [
+          "Ran 113 tests in 36.556s",
+          "Ran 132 tests in 104.432s"
+        ],
+        "test": [
+          "test_portable_group_and_incomplete_transition (test_origins.Origins.test_portable_group_and_incomplete_transition) ... ok"
+        ]
+      },
+      {
+        "job": 160858911117,
+        "suites": [
+          "Ran 113 tests in 4.600s",
+          "Ran 132 tests in 12.237s"
+        ],
+        "test": [
+          "test_portable_group_and_incomplete_transition (test_origins.Origins.test_portable_group_and_incomplete_transition) ... ok"
+        ]
+      }
+    ],
+    "ubuntu": [
+      {
+        "reel_frames": 407,
+        "rate": 245760,
+        "seconds": [
+          713,
+          5
+        ],
+        "reopened_parts": 3,
+        "seams": 2,
+        "version": "0.18.1",
+        "temporary_removed": true,
+        "model_calls": 0
+      },
+      {
+        "abi": 8,
+        "overlapped": true,
+        "workers": 2,
+        "checks": [
+          "allowed",
+          "other_denied",
+          "input_read_only",
+          "creation_denied",
+          "thread_denied",
+          "socket_denied",
+          "filter_loaded",
+          "no_new_privileges"
+        ],
+        "opposite_conventions": true,
+        "images": 10,
+        "withdrawals": 2,
+        "temporary_removed": true,
+        "private_approved": false
+      }
+    ]
+  },
+  "ffmpeg_chromaprint_local": {
+    "base": {
+      "keys": 116,
+      "distinct": 111,
+      "distance": 0.0,
+      "cosine": 0.9999999999999998
+    },
+    "gain75": {
+      "keys": 116,
+      "distinct": 111,
+      "distance": 0.0,
+      "cosine": 0.9999999972059976
+    },
+    "gain50": {
+      "keys": 116,
+      "distinct": 111,
+      "distance": 0.012392,
+      "cosine": 0.9999999916430217
+    },
+    "small_noise": {
+      "keys": 116,
+      "distinct": 115,
+      "distance": 0.181573,
+      "cosine": 0.9999619814357644
+    },
+    "offset": {
+      "keys": 112,
+      "distinct": 107,
+      "distance": 0.387835,
+      "cosine": -0.004837461188643392
+    },
+    "crop": {
+      "keys": 59,
+      "distinct": 59,
+      "distance": 0.472987,
+      "cosine": 5.580279607625919e-10
+    },
+    "other_order": {
+      "keys": 116,
+      "distinct": 101,
+      "distance": 0.484644,
+      "cosine": 0.007251438649118316
+    },
+    "reverse": {
+      "keys": 116,
+      "distinct": 109,
+      "distance": 0.459321,
+      "cosine": -0.002387684256118985
+    },
+    "two_seconds": {
+      "keys": 0,
+      "distinct": 0,
+      "distance": null,
+      "cosine": 1.0
+    },
+    "all_silent": {
+      "keys": 116,
+      "distinct": 1,
+      "distance": 0.466056,
+      "cosine": null
+    }
+  },
+  "dataset": "Perception Test validation, DeepMind Technologies Limited (2022), CC BY 4.0, sample definitions in transfer.json and impact.json",
+  "private_approved": false
+}

@@ -47,6 +47,7 @@ with TemporaryDirectory() as td:
 | 操作 | 能得到什么 |
 |---|---|
 | `add-recording ORIGINAL.frames --part A.mp4 --part B.mp4` | 按完整原片参照一次核对并保存。同一录像的分段只作为一个来源 |
+| `overlap A B` 或 `overlap A B --units 0 0` | 复核疑似音频片段或裁图的位置。[比对试验](OVERLAP.md)只给线索，不自动分组 |
 | `origins ITEM`、`relate A B`、`separate A B` | 查看同源组、声明同源或解组。先用 `--preview` 检查变动，详见[来源规则](ORIGINS.md) |
 | `add FILE --scope rail` | 返回来源 ID。单独可加文本、图片、音频或短视频。视频可选 `--subtitles WORDS.srt`，语音模型目录和参数见视听插件 |
 | `find TEXT` | 原件或当前校对，附来源、单元、版本和时间。加 `--suggest` 才显示同句复用建议 |
