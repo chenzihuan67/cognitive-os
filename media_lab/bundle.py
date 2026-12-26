@@ -39,6 +39,23 @@ def bundle(output, wheels, model):
     (output / "Check-Windows.cmd").write_bytes(
         b'@echo off\r\nsetlocal\r\nif not exist "%~dp0wheels\\*.whl" exit /b 2\r\ncall "%~dp0media_lab\\Check-Windows.cmd" %1\r\nexit /b %errorlevel%\r\n'
     )
+    # Reuse only the modules needed to import the personal Mailbox client.
+    common = output / "compute_lab"
+    common.mkdir()
+    for name in ("__init__", "relay", "clients", "local", "providers", "pair"):
+        shutil.copyfile(
+            src.parent / "compute_lab" / (name + ".py"), common / (name + ".py")
+        )
+    (output / "Check-and-Report.cmd").write_bytes(
+        (
+            '@echo off\r\nsetlocal\r\ncd /d "%~dp0"\r\n'
+            "echo Cognitive OS - synthetic video check. No private files or model services.\r\n"
+            "echo Posts ONLY suite, CPU, GPU and cleanup status to your public personal GitHub.\r\n"
+            "echo For offline checks use Check-Windows.cmd instead.\r\n"
+            "py -3.14 -I -B -X utf8 media_lab\\windows_accept.py --personal-summary\r\n"
+            'set "rc=%errorlevel%"\r\npause\r\nexit /b %rc%\r\n'
+        ).encode("ascii")
+    )
     lines = [
         digest(p.read_bytes()) + "  " + p.relative_to(output).as_posix()
         for p in sorted(output.rglob("*"))

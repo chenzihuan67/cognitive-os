@@ -140,6 +140,17 @@ _WINDOW = re.compile(
 _TRAJECTORY = re.compile(
     r"(?:紫色)?方块(?:(进入|离开)(?:了)?(?:盒子|框)(几次|的时间|是什么时候)|(?:第([1-9][0-9]?)次|最后一次)(进入|离开)(?:盒子|框)(?:的时间|是什么时候|在哪一段))"
 )
+_CUE = re.compile(r"听到「([^「」\r\n]{1,48})」后[，, ]?(.+)")
+_LIGHTS = ("哪盏灯先亮", "先出现哪种灯", "黄灯和绿灯谁先亮", "绿灯和黄灯谁先亮")
+
+
+def cue_query(q):
+    match = _CUE.fullmatch(q)
+    if match and (match[2] in _LIGHTS or _TRAJECTORY.fullmatch(match[2])):
+        return match
+    return None
+
+
 _TIMED = re.compile(
     r"(?:紫色)?方块进入还是离开(?:盒子|框)|背包是否(?:已)?放进汽车|(?:出发后)?哪段把包放进车内|"
     r"(?:两盏灯|黄灯和绿灯|绿灯和黄灯)谁先亮|(?:结束播报后)?先出现哪种灯|"
@@ -163,7 +174,7 @@ def parse_window(question):
 
 def measurements_only(question):
     q, _ = parse_window(question)
-    return bool(_TRAJECTORY.fullmatch(q) or _TIMED.fullmatch(q))
+    return bool(_TRAJECTORY.fullmatch(q) or _TIMED.fullmatch(q) or cue_query(q))
 
 
 def windowed(obs, bounds):
@@ -174,7 +185,7 @@ def windowed(obs, bounds):
         return a * den <= start * num * 1000 and end * num * 1000 <= b * den
 
     result = {}
-    for name in ("speech", "subs", "records"):
+    for name in ("speech", "subs", "records", "spoken"):
         if name in obs:
             result[name] = [row for row in obs[name] if included(row["span"])]
     if "rows" in obs:
@@ -224,6 +235,80 @@ def motion_question(match, rows):
     )
 
 
+def after_speech(match, rows, spoken):
+    """A complete transcript segment anchors a local, time-ordered visual query."""
+    from fractions import Fraction
+
+    def clock(span, i):
+        return Fraction(span[i] * span[2], span[3])
+
+    # Never count a substring inside a negated or merged phrase as a cue.
+    candidates = [
+        s for s in spoken if s["text"].strip().rstrip("。！？!?，,.") == match[1]
+    ]
+    if len(candidates) != 1 or not rows:
+        return abstain()
+    cue = candidates[0]
+    start, end = (clock(cue["span"], i) for i in (0, 1))
+    if start < clock(rows[0][0], 0) or end >= clock(rows[-1][0], 1):
+        return abstain()
+    if any(
+        s is not cue and clock(s["span"], 0) < end and clock(s["span"], 1) > start
+        for s in spoken
+    ):
+        return abstain()
+    # scan() checks continuity. Keep only complete frames after the cue.
+    following = [r for r in rows if clock(r[0], 0) >= end]
+    if len(following) < 3:
+        return abstain()
+    trajectory = _TRAJECTORY.fullmatch(match[2])
+    if trajectory:
+        result = motion_question(trajectory, following)
+        if result["status"] != "candidate":
+            return result
+    else:
+        # Require visible unlit frames after speech. Do not silently skip an
+        # already-lit lamp, a flash, or an ambiguous simultaneous onset.
+        spans = sorted(
+            [
+                (run["span"], col, run["frames"])
+                for col in ("green", "yellow")
+                for run in intervals(following, col)
+            ],
+            key=lambda s: s[0][0],
+        )
+        if not spans:
+            return abstain()
+        first, color, count = spans[0]
+        if (
+            count < 2
+            or first[0] < following[1][0][0]
+            or (len(spans) > 1 and first[1] > spans[1][0][0])
+        ):
+            return abstain()
+        if "谁先亮" in match[2] and (
+            len(spans) != 2 or spans[1][1] == color or spans[1][2] < 2
+        ):
+            return abstain()
+        result = found(
+            first,
+            {"green": "绿", "yellow": "黄"}[color],
+            "signal_onset",
+            frames=count,
+            first_span=first,
+        )
+        if "谁先亮" in match[2]:
+            result["evidence"]["second_span"] = spans[1][0]
+    result["evidence"]["cue"] = dict(
+        channel="speech",
+        unit=cue["unit"],
+        revision=cue["revision"],
+        basis="correction" if cue["revision"] else "transcript",
+        span=cue["span"],
+    )
+    return result
+
+
 def solve(q, obs, encoder=None, ocr_dir=None):
     q, bounds = parse_window(q)
     if bounds:
@@ -244,6 +329,9 @@ def _query(q, obs, encoder, ocr_dir):
     pics = obs.get("pics", [])
     speech = obs.get("speech", [])
     records = obs.get("records", [])
+    trigger = cue_query(q)
+    if trigger:
+        return after_speech(trigger, rows, obs.get("spoken", []))
     terms = {"red": "红", "blue": "蓝", "yellow": "黄", "green": "绿"}
     if re.fullmatch(
         r"(?:人工确认|最新版|目前可用)的(?:站名|编号|标题|标注)是什么|当前甲库的标注是什么|关于名称有哪些分歧",

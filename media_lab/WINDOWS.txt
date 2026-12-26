@@ -1,13 +1,21 @@
 Cognitive OS / local visual test / Windows x64 + CPython 3.14 + pip
 
-解压到独立可写目录，双击 Check-Windows.cmd 一次。没有账号、私有视频、远程指令或状态回传。
+解压到独立可写目录，双击 Check-Windows.cmd 一次。这个入口不使用账号、不接收远程指令、不回传状态。
 完整的 GitHub Actions 压缩包已含所有依赖。若使用 GitHub 源码压缩包，请进入 media_lab 目录，
 首次运行会从官方 PyPI 和 Hugging Face 下载按固定 SHA-256 核验的公开测试依赖和 MobileNetV2。
-不改全局安装。脚本会运行合成短片测试，再在 6 个实际解码帧上跑 ImageNet 图像分类模型。
+不改全局安装。脚本会运行合成短片测试，再在 32 个连续解码帧上跑 ImageNet 图像分类模型。
 只有唯一匹配的 RTX 3090、显存有余量、负荷较低才尝试 DirectML。
 GPU 结果必须有节点执行记录，并与 CPU 结果对照一致。脚本不会终止游戏或其他进程。
-结果只保存在本地 media-result-*.json。gpu_verified 为 true 才确认本次显卡推理。
+完整结果始终只保存在本地 media-result-*.json。gpu_verified 为 true 才确认本次显卡推理。
 该包不包含个人视频、云服务、训练、语音、在线图文模型或常驻程序，也不启用生产版功能。
+
+个人回传入口（仅完整包）为 Check-and-Report.cmd。两种入口选一个即可。
+此入口自动等待显卡空闲，最多 20 分钟。使用已登录个人账号的 GitHub CLI，只将本次固定测试、
+CPU、RTX 3090、临时目录清理四个状态码及汇总结论发送至 chenzihuan67/cognitive-os 的公开分支
+coordination/media-checks-v1，文件为 vision-result.json。只允许替换指定的初始回执一次。
+不会发送原始报告、用量、路径或媒体内容，不会调用商业模型。不会读取旧报告。
+若已有结果、账号不符或不能确认回传，仅保留本地结果。不会重发，也无需粘贴日志。
+这份检查没有安装常驻程序。它只验证固定样片和测试代码，不授予远程控制或私人视频访问权限。
 
 The unchanged mobilenetv2-7.onnx weight file is from the ONNX Model Zoo.
 https://huggingface.co/onnxmodelzoo/mobilenetv2-7/tree/b055c14ebe95ca2df473547484e4d447867951ed

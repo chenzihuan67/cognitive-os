@@ -18,7 +18,13 @@ def snapshot(lib, key):
             for u in item["units"]
             if u["channel"] == "subtitle"
         ]
-    return head, blob, subs
+        # Only the selected video's own speech can serve as an audio cue.
+        spoken = [
+            dict(span=u["span"], text=value(u), unit=i, revision=len(u["history"]))
+            for i, u in enumerate(item["units"])
+            if u["channel"] == "speech" and u["asset"] == 0
+        ]
+    return head, blob, subs, spoken
 
 
 def timeline(lib, key, questions):
@@ -28,9 +34,9 @@ def timeline(lib, key, questions):
         all(label(q, 200) and measurements_only(q) for q in questions),
         "timeline accepts only calibrated measurement queries",
     )
-    head, blob, subs = snapshot(lib, key)
+    head, blob, subs, spoken = snapshot(lib, key)
     rows = scan(blob)
-    obs = dict(rows=rows, subs=subs)
+    obs = dict(rows=rows, subs=subs, spoken=spoken)
     answers = [solve(question, obs) for question in questions]
     with lib.transaction() as (_, doc):
         require(receipt(doc) == head, "changed during query")
@@ -54,11 +60,11 @@ def locate(
     reference=None,
 ):
     require(label(question, 200))
-    head, blob, subs = snapshot(lib, key)
+    head, blob, subs, spoken = snapshot(lib, key)
     # Routes using colour, timed subtitles or motion only keep measurements.
     pics = []
     rows = scan(blob, pictures=None if measurements_only(question) else pics)
-    obs = dict(rows=rows, pics=pics, subs=subs)
+    obs = dict(rows=rows, pics=pics, subs=subs, spoken=spoken)
     if reference:
         kind = reference.suffix[1:].lower()
         require(kind in ("jpg", "jpeg", "png"))

@@ -7,6 +7,7 @@ import tempfile
 from .portable import require, digest, read
 from .device import adapters, select
 
+FRAMES = 32
 NAME = "mobilenetv2-7.onnx"
 SHA = "c1c513582d56afceff8516c73804e484c81c6a830712ab6d682253f4a3cd042f"
 SIZE = 14246826
@@ -41,10 +42,13 @@ def inputs(work):
     for tag, start, end in (("T03", 0, 2000), ("V02", 1000, 2000)):
         path = work / (tag + ".mp4")
         movie(path, [scene(tag, t, start, end, None) for t in range(0, 2000, 125)])
-        for n, (_, frame) in enumerate(video(read(path), continuous=True)):
-            if n in (4, 8, 12):
-                batch.append(tensor(frame))
-    require(len(batch) == 6)
+        first = len(batch)
+        for n, (span, frame) in enumerate(video(read(path), continuous=True)):
+            a, b, num, den = span
+            require(a * num * 8 == n * den and b * num * 8 == (n + 1) * den)
+            batch.append(tensor(frame))
+        require(len(batch) - first == 16)
+    require(len(batch) == FRAMES)
     return batch
 
 
@@ -88,17 +92,18 @@ def predict(data, batch, work, device=None):
     pred = np.stack([session.run(None, {"data": x})[0][0] for x in batch])
     elapsed = time.monotonic() - t
     require(
-        pred.shape == (6, 1000)
+        pred.shape == (FRAMES, 1000)
         and np.isfinite(pred).all()
         and np.max(np.ptp(pred, axis=0)) > 0.01
     )
     profile = Path(session.end_profiling())
     require(profile.parent == work)
     nodes = verify_profile(json.loads(read(profile, 16 << 20)), provider)
+    require(nodes >= FRAMES, "missing runtime profile")
     stats = dict(
         provider=provider,
         profiled_nodes=nodes,
-        frames=6,
+        frames=FRAMES,
         classes=1000,
         load_ms=round(prep * 1000),
         infer_ms=round(elapsed * 1000, 1),
@@ -138,7 +143,9 @@ def check(path, use_gpu=False):
                 gpu=gpu,
                 min_cosine=minimum,
                 top1_matches=agreement,
-                rtx3090="pass" if minimum >= 0.999 and agreement == 6 else "mismatch",
+                rtx3090="pass"
+                if minimum >= 0.999 and agreement == FRAMES
+                else "mismatch",
             )
     require(not work.exists())
     return result

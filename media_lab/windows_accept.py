@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import tempfile
 from pathlib import Path
 
@@ -111,7 +112,29 @@ def invoke(stage, code, *args):
     return json.loads(reply.stdout)
 
 
-def run():
+def available(read_device, wait_seconds=0, *, sleep=time.sleep, now=time.monotonic):
+    """Bounded wait for a quiet adapter. No changes to other applications."""
+    deadline = now() + wait_seconds
+    for attempt in range(61):
+        value = read_device()
+        if value.get("rtx3090") != "detected":
+            return False
+        if value.get("free_mib", 0) >= 4096 and value.get("gpu_utilization", 100) < 60:
+            return True
+        remaining = deadline - now()
+        if remaining <= 0 or attempt == 60:
+            return False
+        if not attempt:
+            print(
+                "GPU busy. Waiting up to 20 minutes for a quiet interval.",
+                flush=True,
+                file=sys.stderr,
+            )
+        sleep(min(20, remaining))
+    return False
+
+
+def run(*, wait_seconds=0):
     if (
         sys.platform != "win32"
         or sys.version_info[:2] != (3, 14)
@@ -145,16 +168,16 @@ def run():
         try:
             report["tests"] = invoke(
                 stage,
-                "import json,unittest;from media_lab import test_learning,test_media,test_swap,test_pilot,test_reliability,test_speech_review;"
-                "suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromModule(m) for m in (test_learning,test_media,test_swap,test_pilot,test_reliability,test_speech_review));"
+                "import json,unittest;from media_lab import test_learning,test_media,test_swap,test_pilot,test_reliability,test_speech_review,test_cues,test_vision_receipt;"
+                "suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromModule(m) for m in (test_learning,test_media,test_swap,test_pilot,test_reliability,test_speech_review,test_cues,test_vision_receipt));"
                 "r=unittest.TextTestRunner(verbosity=2).run(suite);"
                 "print(json.dumps(dict(total=r.testsRun,skipped=len(r.skipped),failed=len(r.errors)+len(r.failures),"
-                "passed=r.wasSuccessful() and r.testsRun>=81 and not r.skipped)))",
+                "passed=r.wasSuccessful() and r.testsRun>=93 and not r.skipped)))",
             )
         except (ValueError, OSError, subprocess.SubprocessError):
             report["tests"] = {"status": "unconfirmed"}
         print(
-            "3/3  Real MobileNetV2 on six decoded frames, CPU reference and optional RTX 3090",
+            "3/3  Real MobileNetV2 on 32 consecutive decoded frames, CPU reference and optional RTX 3090",
             flush=True,
         )
         sys.path.insert(0, str(ROOT))
@@ -175,11 +198,7 @@ def run():
                     devices = adapters()
                     report["dxgi_enumerated"] = True
                     select(devices)
-                    now = inventory()
-                    can_use_gpu = (
-                        now.get("free_mib", 0) >= 4096
-                        and now.get("gpu_utilization", 100) < 60
-                    )
+                    can_use_gpu = available(inventory, wait_seconds)
                     if not can_use_gpu:
                         report["gpu_limit"] = "busy_or_unmeasured"
                 except (OSError, ValueError, subprocess.SubprocessError):
@@ -198,7 +217,7 @@ def run():
         except (OSError, ValueError, subprocess.SubprocessError):
             report["vision"] = {"status": "unconfirmed"}
     report["gpu_verified"] = report["vision"].get("rtx3090") == "pass"
-    report["cpu_vision_verified"] = report["vision"].get("cpu", {}).get("frames") == 6
+    report["cpu_vision_verified"] = report["vision"].get("cpu", {}).get("frames") == 32
     report["removed"] = not stage.exists()
     report["public_suite_passed"] = bool(
         ready and report["tests"].get("passed") and report["removed"]
@@ -207,10 +226,15 @@ def run():
 
 
 if __name__ == "__main__":
-    result = run()
+    send = sys.argv[1:] == ["--personal-summary"]
+    if sys.argv[1:] and not send:
+        raise SystemExit(2)
+    if send and (os.environ.get("CI") or not (ROOT / "wheels").is_dir()):
+        raise SystemExit("Personal summary requires the offline home package")
+    result = run(wait_seconds=1200 if send else 0)
     out = json.dumps(result, indent=2)
     print(out, flush=True)
-    # Local receipt only, never transmitted. Preserve older receipts.
+    # The full receipt is always local. Preserve older receipts.
     with tempfile.NamedTemporaryFile(
         dir=ROOT,
         mode="w",
@@ -221,12 +245,17 @@ if __name__ == "__main__":
     ) as f:
         f.write(out + "\n")
         print("Saved locally:", f.name)
+    if send:
+        sys.path.insert(0, str(ROOT))
+        from media_lab.vision_receipt import submit
+
+        print("Public fixed checks:", submit(result), flush=True)
     hardware = result["hardware"].get("rtx3090")
     if not (result["public_suite_passed"] and result["cpu_vision_verified"]):
         print("INCOMPLETE - check the local report")
         raise SystemExit(2)
     if result["gpu_verified"]:
-        print("PASS - RTX 3090 matched the CPU reference on 6 frames")
+        print("PASS - RTX 3090 matched the CPU reference on 32 frames")
     else:
         print("CPU verified. RTX 3090 not confirmed. No GPU pass recorded.")
         if hardware == "detected":
