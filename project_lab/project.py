@@ -185,6 +185,11 @@ class Project:
             limit=limit,
         )
 
+    def impacts(self, key, *, model=None, offset=0, limit=32):
+        from media_lab.impacts import inspect
+
+        return inspect(self._view, key, model=model, offset=offset, limit=limit)
+
     def camera(self, key):
         from media_lab.camera import inspect
 

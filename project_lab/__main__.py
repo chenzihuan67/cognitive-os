@@ -111,6 +111,11 @@ def run(argv=None):
     c.add_argument("--select", nargs=2, type=int, metavar=("UNIT", "REV"))
     c.add_argument("--context-ms", type=int, default=1000)
     c.add_argument("--limit", type=int, default=16)
+    c = cmd("impacts")
+    c.add_argument("key")
+    c.add_argument("--yamnet", type=Path)
+    c.add_argument("--offset", type=int, default=0)
+    c.add_argument("--limit", type=int, default=32)
     cmd("camera").add_argument("key")
     c = cmd("changes")
     c.add_argument("key")
@@ -191,6 +196,13 @@ def run(argv=None):
             revision=revision,
             context_ms=args.context_ms,
             limit=args.limit,
+        )
+    if args.cmd == "impacts":
+        from media_lab.impacts import YamNet
+
+        model = YamNet(args.yamnet) if args.yamnet else None
+        return project.impacts(
+            args.key, model=model, offset=args.offset, limit=args.limit
         )
     if args.cmd == "camera":
         return project.camera(args.key)
