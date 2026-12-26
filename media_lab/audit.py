@@ -8,7 +8,8 @@ from pathlib import Path
 from .portable import require
 
 
-def run():
+def run(suite="media_lab"):
+    require(suite in ("media_lab", "project_lab"))
     from compute_lab.independent import run as batch
     from compute_lab.iterate import assess
     from compute_lab.providers import environment, invoke
@@ -29,7 +30,7 @@ def run():
                 "import sys,unittest;sys.path.insert(0,'.');unittest.main(module=None,verbosity=2)",
                 "discover",
                 "-s",
-                "media_lab",
+                suite,
             ],
             b"",
             source,
@@ -67,7 +68,11 @@ def run():
 
 
 if __name__ == "__main__":
-    info = run()
+    import argparse
+
+    p = argparse.ArgumentParser(allow_abbrev=False)
+    p.add_argument("--suite", choices=("media_lab", "project_lab"), default="media_lab")
+    info = run(p.parse_args().suite)
     print(json.dumps(info, indent=2))
     if info["suite"]["status"] != "ok" or info["suite"]["counts"]["skipped"]:
         raise SystemExit(2)

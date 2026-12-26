@@ -1,0 +1,213 @@
+"""Single-owner synthetic project. Two SQLite files reuse the existing commit gate.
+
+The owner chooses a root and a version before a bounded operation. No project
+registry, service, model or media input gets to discover neighboring roots.
+"""
+
+from contextlib import contextmanager
+import json
+
+from media_lab.library import Library, _FileReview
+from media_lab.portable import (
+    MAX_MANIFEST,
+    digest,
+    encoded,
+    label,
+    receipt,
+    require,
+    unique,
+    validate,
+)
+
+
+class _Store(Library):
+    # Do not allow the ordinary media CLI to bypass retention checks.
+    _identity_file = "project.id"
+
+
+def _retained(db, doc):
+    """Check the whole project against the same budgets as a single catalog."""
+    hidden = {}
+    reserved = set()
+    for key, body in db.execute(
+        "SELECT item,body FROM retained ORDER BY item LIMIT 129"
+    ):
+        require(
+            len(hidden) < 128 and len(body) <= MAX_MANIFEST and key not in doc["items"]
+        )
+        item = json.loads(body, object_pairs_hook=unique)
+        require(encoded(item) == body, "invalid retained evidence")
+        hidden[key] = item
+        for asset in item["assets"]:
+            sha = asset["sha"]
+            require(sha in doc["denied"] and sha not in reserved, "unreserved asset")
+            reserved.add(sha)
+    combined = dict(
+        doc,
+        items={**doc["items"], **hidden},
+        denied=sorted(set(doc["denied"]) - reserved),
+    )
+    validate(combined)
+    sizes = {
+        a["sha"]: a["size"] for i in combined["items"].values() for a in i["assets"]
+    }
+    require(
+        dict(db.execute("SELECT sha,length(data) FROM assets LIMIT 257")) == sizes,
+        "asset inventory mismatch",
+    )
+    return hidden
+
+
+def _seal(doc, hidden):
+    return digest(encoded(["project-public/1", receipt(doc), hidden]))
+
+
+def _check(db, doc):
+    hidden = _retained(db, doc)
+    require(
+        db.execute("SELECT seal FROM gate.retention WHERE id=1").fetchone()
+        == (_seal(doc, hidden),),
+        "retention checkpoint mismatch",
+    )
+    return hidden
+
+
+def create(root):
+    """An interrupted initialization is unusable. Never initialize over a project."""
+    store = _Store.create(root)
+    with store.transaction() as (db, doc):
+        db.execute("CREATE TABLE retained(item TEXT PRIMARY KEY, body BLOB NOT NULL)")
+        db.execute(
+            "CREATE TABLE gate.retention(id INTEGER PRIMARY KEY CHECK(id=1),seal TEXT NOT NULL)"
+        )
+        db.execute("INSERT INTO gate.retention VALUES(1,?)", (_seal(doc, {}),))
+    return head(root)
+
+
+def head(root):
+    """Owner observation, not an authentication token or a grant to another process."""
+    with _Store(root).transaction() as (db, doc):
+        _check(db, doc)
+        return receipt(doc)
+
+
+class _View(_FileReview):
+    def __init__(self, store, expected):
+        self._store = store
+        self.expected = expected
+
+    @contextmanager
+    def transaction(self):
+        with self._store.transaction() as (db, doc):
+            require(self.expected == receipt(doc), "wrong project or stale revision")
+            _check(db, doc)
+            yield db, doc
+
+    @staticmethod
+    def commit(db, doc):
+        token = Library.commit(db, doc)
+        seal = _seal(doc, _retained(db, doc))
+        require(
+            db.execute("UPDATE gate.retention SET seal=? WHERE id=1", (seal,)).rowcount
+            == 1
+        )
+        return token
+
+
+class Project:
+    """Version-bound owner API. Reopen explicitly after any persistent change."""
+
+    def __init__(self, root, expected):
+        require(label(expected, 128), "expected version required")
+        self._view = _View(_Store(root), expected)
+        self._view.current()
+
+    def add(self, files, scope="public", *, speech=None, speech_model_id=None):
+        """The media loader rechecks the bound version after decoding."""
+        return self._view.add(
+            files, scope=scope, speech=speech, speech_model_id=speech_model_id
+        )
+
+    def propose(self, term):
+        from media_lab.transfer import propose_term
+
+        return propose_term(self._view, term)
+
+    def confirm(self, term, key, unit, text):
+        from media_lab.transfer import confirm
+
+        return confirm(self._view, term, key, unit, text, expected=self._view.expected)
+
+    def find(self, text, *, suggest=False):
+        return self._view.find(text, suggest=suggest)
+
+    def correct(self, key, unit, revision, text, *, teach=False):
+        return self._view.correct(key, unit, revision, text, teach=teach)
+
+    def timeline(self, key, questions, *, suggest=False):
+        from media_lab.locate import timeline
+
+        return timeline(
+            self._view, key, questions, suggest=suggest, expected=self._view.expected
+        )
+
+    def pending(self):
+        """Only opaque local item IDs. No retained text, titles, snippets or paths."""
+        with self._view.transaction() as (db, _):
+            return [k for (k,) in db.execute("SELECT item FROM retained ORDER BY item")]
+
+    def trash(self, key):
+        """Pause all uses, including new imports with the same asset digests."""
+        with self._view.transaction() as (db, doc):
+            item = doc["items"].pop(key)
+            for asset in item["assets"]:
+                self._view.asset(db, asset)
+                doc["denied"].append(asset["sha"])
+            doc["denied"].sort()
+            db.execute("DELETE FROM cache WHERE item=?", (key,))
+            # Append the loss of teaching permission without changing the audit
+            # trail. Budget or history overflow rolls back the entire move.
+            for u in item["units"]:
+                history = u["history"]
+                if history and history[-1]["teach"]:
+                    require(len(history) < 64, "no room for teaching suspension")
+                    history.append(
+                        dict(
+                            revision=len(history) + 1,
+                            value=history[-1]["value"],
+                            teach=False,
+                        )
+                    )
+            db.execute("INSERT INTO retained VALUES(?,?)", (key, encoded(item)))
+            return self._view.commit(db, doc)
+
+    def restore(self, key):
+        """Restore to the same project and item ID. Never restore teaching grants."""
+        with self._view.transaction() as (db, doc):
+            item = _retained(db, doc)[key]
+            for asset in item["assets"]:
+                self._view.asset(db, asset)
+                doc["denied"].remove(asset["sha"])
+            doc["items"][key] = item
+            db.execute("DELETE FROM retained WHERE item=?", (key,))
+            return self._view.commit(db, doc)
+
+    def withdraw(self, key):
+        """Permanently veto this project's exact hashes. No claim of physical erasure."""
+        with self._view.transaction() as (db, doc):
+            if key in doc["items"]:
+                item = doc["items"].pop(key)
+                doc["denied"].extend(a["sha"] for a in item["assets"])
+                doc["denied"].sort()
+            else:
+                item = _retained(db, doc)[key]
+                db.execute("DELETE FROM retained WHERE item=?", (key,))
+            db.execute("DELETE FROM cache WHERE item=?", (key,))
+            for asset in item["assets"]:
+                require(
+                    db.execute(
+                        "DELETE FROM assets WHERE sha=?", (asset["sha"],)
+                    ).rowcount
+                    == 1
+                )
+            return self._view.commit(db, doc)

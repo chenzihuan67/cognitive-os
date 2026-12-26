@@ -314,14 +314,32 @@ class _Review:
         return blob
 
 
-class Library(_Review):
+class _FileReview(_Review):
+    """Explicit owner-selected inputs for disk-backed catalogs only."""
+
+    def add(self, files, scope="public", **options):
+        require(1 <= len(files) <= 2 and label(scope, 64))
+        assets = []
+        blobs = []
+        for f in files:
+            path = Path(f)
+            kind = path.suffix[1:].lower()
+            data = read(path)
+            assets.append(dict(sha=digest(data), size=len(data), kind=kind))
+            blobs.append(data)
+        return self._ingest(scope, assets, blobs, **options)
+
+
+class Library(_FileReview):
     """Caller holds an owner-selected root. Neither models nor media select a root."""
+
+    _identity_file = "library.id"
 
     def __init__(self, root):
         self.root = path_check(root, True)
         self.db = path_check(self.root / "catalog.sqlite3")
         self.guard = path_check(self.root.with_name(self.root.name + ".head.sqlite3"))
-        self.identity = read(self.root / "library.id", 32).decode("ascii")
+        self.identity = read(self.root / self._identity_file, 32).decode("ascii")
 
     @classmethod
     def create(cls, root, *, restore=None, expected=None, _pending=False):
@@ -352,7 +370,7 @@ class Library(_Review):
             db.execute(
                 "INSERT INTO authority VALUES(1,?,?)", (receipt(doc), int(not _pending))
             )
-        publish_file(p / "library.id", doc["library"].encode())
+        publish_file(p / cls._identity_file, doc["library"].encode())
         return cls(p)
 
     @contextmanager
@@ -426,18 +444,6 @@ class Library(_Review):
                 == 1
             )
         return next_lib
-
-    def add(self, files, scope="public", **options):
-        require(1 <= len(files) <= 2 and label(scope, 64))
-        assets = []
-        blobs = []
-        for f in files:
-            path = Path(f)
-            kind = path.suffix[1:].lower()
-            data = read(path)
-            assets.append(dict(sha=digest(data), size=len(data), kind=kind))
-            blobs.append(data)
-        return self._ingest(scope, assets, blobs, **options)
 
     def export(self, out):
         base = Path(out).absolute()

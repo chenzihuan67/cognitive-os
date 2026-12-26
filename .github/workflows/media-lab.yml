@@ -2,7 +2,7 @@ name: Public media lab qualification
 on:
   push:
     branches: [experiment/video-understanding-20261227]
-    paths: ['media_lab/**', '.github/workflows/media-lab.yml']
+    paths: ['project_lab/**', 'media_lab/**', '.github/workflows/media-lab.yml']
 permissions:
   contents: read
 jobs:
@@ -37,6 +37,8 @@ jobs:
         run: python -I -B -c "import av, PIL, numpy, pysubs2"
       - name: Exercise public evidence and model-free recovery
         run: python -B -m unittest discover -s media_lab -v
+      - name: Exercise disposable project lifecycle and video evidence
+        run: python -B -m unittest discover -s project_lab -v
       - name: Read an export with Node after removing the original host
         run: python -B -m media_lab.reader_trial
       - name: Measure predictions before revealing corrections
