@@ -90,6 +90,41 @@ class WindowsOnce(unittest.TestCase):
                 app.install_temp_codex(root, b"invalid")
             self.assertEqual(list(root.iterdir()), [])
 
+    def test_existing_client_only_reused_if_exact(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "fixture.exe"
+            source.write_bytes(b"local-only")
+            with (
+                patch.object(app, "binary", return_value=str(source)),
+                patch.object(app, "CLIENT_SIZE", source.stat().st_size),
+                patch.object(
+                    app, "CLIENT_SHA", hashlib.sha256(source.read_bytes()).hexdigest()
+                ),
+                patch.object(app, "fetch", return_value=b"invalid") as fetch,
+            ):
+                app.install_temp_codex(root)
+                fetch.assert_not_called()
+                self.assertTrue(app.matches_client(root / "codex.exe"))
+                source.write_bytes(b"modified!!")
+                with self.assertRaises(ValueError):
+                    app.install_temp_codex(root)
+                fetch.assert_called_once()
+
+    def test_staging_failure_does_not_skip_gpu(self):
+        with (
+            patch.object(
+                app, "clients", side_effect=OSError("temporary folder locked")
+            ),
+            patch.object(app, "gpu", return_value=dict.fromkeys(app.GPU, "pass")),
+        ):
+            checks = app.qualify(False)["checks"]
+            self.assertEqual(checks["vram"], "pass")
+            self.assertEqual(checks["cleanup"], "fail")
+            self.assertEqual(checks["codex"], "unavailable")
+
     def test_account_hold_does_not_block_local_receipt(self):
         with (
             tempfile.TemporaryDirectory() as temp,

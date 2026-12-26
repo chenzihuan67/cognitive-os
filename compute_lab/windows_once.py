@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import ctypes
+import hashlib
 import io
 import json
 import os
@@ -32,6 +33,10 @@ GPU = ("rtx3090", "inference", "vram")
 GROUPS = (DEV, ("recovery",), ("agy_mcp",), ("offline_ab",), GPU)
 KEYS = tuple(k for group in GROUPS for k in group)
 CODEX = "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-win32-x64.tgz"
+ARCHIVE_SIZE = 173_135_347
+CLIENT_SIZE = 412_357_936
+CLIENT_PATH = "package/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
+CLIENT_SHA = "1ced3037c27ab68bd7e53e7ef5801293fea743ec7474b6318d2788c8d0bbf9a2"
 DIGEST = base64.b64decode(
     "d2lvL89PG2IqUOoF66EeGOUP9swhXcXDrjcEUqf0oEwa6jUWbGGpi6pnZWugr4UsqsHNcPgMlA5JnHINRH6g0Q=="
 ).hex()
@@ -98,18 +103,31 @@ def deliver(box, doc, wait=time.sleep):
     return False
 
 
+def matches_client(path):
+    if not path or not path.is_file() or path.stat().st_size != CLIENT_SIZE:
+        return False
+    with path.open("rb") as src:
+        return hashlib.file_digest(src, "sha256").hexdigest() == CLIENT_SHA
+
+
 def install_temp_codex(folder, archive=None):
     """Only unpack the pinned native client to scratch. Never run npm or installers."""
-    import hashlib
-
-    size = 160 * 1024**2
-    data = archive if archive is not None else fetch(CODEX, size, DIGEST, "sha512")
-    require(len(data) <= size and hashlib.sha512(data).hexdigest() == DIGEST)
+    target = folder / "codex.exe"
+    if archive is None:
+        installed = binary("codex")
+        if installed and matches_client(Path(installed)):
+            shutil.copyfile(installed, target)
+            require(matches_client(target))
+            return
+        archive = fetch(CODEX, ARCHIVE_SIZE, DIGEST, "sha512")
+    data = archive
+    require(len(data) == ARCHIVE_SIZE and hashlib.sha512(data).hexdigest() == DIGEST)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tgz:
-        hits = [m for m in tgz if m.isfile() and m.name.split("/")[-1] == "codex.exe"]
-        require(len(hits) == 1 and 0 < hits[0].size <= 512 * 1024**2)
-        with tgz.extractfile(hits[0]) as src, (folder / "codex.exe").open("xb") as dest:
+        hits = [m for m in tgz if m.isfile() and m.name == CLIENT_PATH]
+        require(len(hits) == 1 and hits[0].size == CLIENT_SIZE)
+        with tgz.extractfile(hits[0]) as src, target.open("xb") as dest:
             shutil.copyfileobj(src, dest)
+    require(matches_client(target))
 
 
 @contextmanager
