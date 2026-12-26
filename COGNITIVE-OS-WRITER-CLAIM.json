@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-single-windows-check-25b03ca",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 15:00:53 UTC",
@@ -9,7 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Consolidate independent Windows acceptance in a single optional local run, with existing echo reservation, no commercial work or external deployment. Experiment only.",
+  "status": "One portable Windows check, guarded existing echo, offline clients and recovery. agy slow MCP result decoding verified. 194 plugin tests per platform, hosted Windows CI green. No deployment or current home account success claimed.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "25b03ca5cb667e5e47b687e62f7e5ae27cd04d9a"
+  "experimentHead": "0dffdc3657b7ba72162b191d65d65a063811f795",
+  "releasedAt": "2026-12-26 15:28:17 UTC",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51967799224",
+  "next": "No old task or generation retries. Only read the two fixed diagnostic receipts. Claim by new CAS before any further source changes."
 }
