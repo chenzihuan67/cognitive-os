@@ -1,6 +1,6 @@
 # Cognitive OS · 多模态资料实验插件
 
-最新进度见 [PILOT-REPORT.md](PILOT-REPORT.md)，之前的数据保存在 [HANDOFF.md](HANDOFF.md)。
+最新复测见 [连续事件与反例](RELIABILITY.md)，首轮与历史数据见 [原测评](PILOT-REPORT.md) 和 [交接](HANDOFF.md)。
 
 只供受信的公开测试文件和合成样本使用。请勿导入私人或来源不明的文件。所有目录都由本机操作者选定，不提供网络服务或后台任务。独立目录隔离不了同一系统账户的权限。未接入生产实例。
 
@@ -81,8 +81,27 @@ python -B -m media_lab /tmp/new-lab restore /tmp/portable-copy --expected CURREN
 
 ### 连续画面及例子学习
 
+在同一个已选合成视频中按原始时钟查询。下例使用紫色标记和青色边框，较长的纯测量查询可用 `timeline` 一次提交 1 至 16 个问题，整个批次共享一次解码。结束前检查当前版本，期间有修改就丢弃整批结果。左闭右开窗口只保留完整的证据片段，未观察到完整进出不能推断次数为零。没有跨请求缓存。
+
+```sh
+python -B -m media_lab ROOT timeline ITEM "方块进入盒子几次" "方块第2次进入盒子是什么时候" "前48秒，方块第2次进入盒子是什么时候" "第72秒到第96秒，方块进入还是离开盒子"
+```
+
+可选语音匹配使用 `dtaidistance==2.5.1`，单声道、16 kHz、16 位 PCM WAV。仅在独立环境中明确提供可信公开文件。每条示例只含一段短音，提供 2 至 24 种不同标签、最多 16 个反例。反例和正例只作用于本次声学候选比较，不写库。命中需要同时满足距离及竞争差距。此命令不输出自由转写。
+
+```sh
+python -B -m media_lab.speech_events demo.wav --example 开始 begin.wav --example 结束 end.wav --reject similar.wav
+```
+
+开发复现使用固定合成文件、模型及字体，条件见 [实验记录](RELIABILITY.md)。命令从源码根目录执行，使用已准备的本地绝对路径。只读输入，结果文件必须尚不存在。请逐项核对 JSON 中的命中和缺证结果，运行完成不代表所有题目通过。
+
+```sh
+python -B -m media_lab.window_trial SUITE REFS SIGLIP OCR WHISPER_TINY FONT NEW_JSON
+```
+
+
 - `trace ITEM purple --zone cyan` 使用可见色标查看进入或离开。必须看到同一稳定边界与连续轨迹。颜色、几何变化、跳帧或突然跳位可导致拒答。这是校准场景工具，普通背包、人与车未做通用追踪。
-- `locate ITEM "两盏灯谁先亮"` 在一个显式选择的短片上执行有限中文查询。可选参数为 `--model siglip --folder DIR`、`--image QUERY.png`、`--tessdata DIR` 和 `--alphabet-font FILE.ttc`。要求已验证的公开资源。上限 240 帧、累计 3200 万像素。此入口用于画面、字幕、受限 OCR 和校准轨迹。跨声道评估使用单独的 pilot 入口。所有文本仅作数据。连续画面和单帧检索的置信度不可直接互换。
+- `locate ITEM "两盏灯谁先亮"` 在一个显式选择的短片上执行有限中文查询。可选参数为 `--model siglip --folder DIR`、`--image QUERY.png`、`--tessdata DIR` 和 `--alphabet-font FILE.ttc`。要求已验证的公开资源。需要保留原图的查询上限 240 帧、累计 3200 万像素。校准运动与颜色顺序查询仅保留逐帧测量，仍遵守 120 秒和解码预算。此入口用于画面、字幕、受限 OCR 和校准轨迹。跨声道评估使用单独的 pilot 入口。所有文本仅作数据。连续画面和单帧检索的置信度不可直接互换。
 - `suggest-image siglip DIR ITEM UNIT --expected HEAD --example ID,UNIT,REV --example ID,UNIT,REV --example ID,UNIT,REV` 只以本次选定的视觉单元人工修订为样例。要求至少两个不同来源支持同一标签，并与至少一种竞争标签比较。近乎相同的向量不重复投票。换编码器后需重新索引。阈值是实验参数，不保证普适，不能解释成概率。
 - `propose-term TERM` 返回当前依据与版本。所有者确认时执行 `confirm-term TERM ITEM UNIT TEXT --expected HEAD`。在提交事务内重新计算建议，过期、撤回或内容不符会被拒绝。采纳不会自动变成下一次推广的支持票。
 - `node media_lab/read-export.mjs ABSOLUTE_EXPORT CURRENT_HEAD TEXT` 仅用 Node 内置模块读取可信的规范化导出，不依赖 Python 或原数据库。外部最新凭据仍必需。它只执行只读查询及摘要、版本和修订检查，不能替代权限系统或完整导入校验。
