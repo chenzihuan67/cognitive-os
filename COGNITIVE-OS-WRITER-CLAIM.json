@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-ephemeral-6af6dbe-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 22:44:35 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "6af6dbeb8c587585efb585cb099114c93114a353",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "cba1aaa1ec51d8d4373d7211652ecfad9f1d6815",
+  "status": "478fa26 hosted run 52020500515 all 3 jobs passed. Opposing tile lessons in two Windows AppContainers with MobileNet CPU and two overlapping Ubuntu Landlock + seccomp workers with RGB. Local 113+103 passed plus isolated exception test. No private or home input.",
+  "releasedAt": "2026-12-26 22:54:45 UTC",
+  "next": "Private data and home GPU not approved or tested here. No main, core, stable, relay or user config changes. New writer must claim via CAS."
 }
