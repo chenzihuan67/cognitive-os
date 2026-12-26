@@ -23,6 +23,7 @@ def run(argv=None):
     cmd("init")
     cmd("head")
     cmd("pending")
+    cmd("coverage")
     for name in ("export-active", "handover"):
         cmd(name).add_argument("destination", type=Path)
     c = cmd("add")
@@ -120,6 +121,10 @@ def run(argv=None):
         return dict(snapshot=project.export_active(args.destination))
     if args.cmd == "handover":
         return dict(head=project.handover(args.destination))
+    if args.cmd == "coverage":
+        from .coverage import check_project
+
+        return check_project(project)
     if args.cmd == "pending":
         return project.pending()
     if args.cmd in ("index", "rank", "drop-index", "contrast", "examples"):
