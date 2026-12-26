@@ -1,0 +1,49 @@
+"""Local owner CLI. MCP clients cannot call this entry point."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .jobs import Lab
+from .local import compute, require
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "action",
+        choices=["cpu", "submit", "work", "status", "cancel", "confirm-stopped"],
+    )
+    parser.add_argument("key", help="CPU operation or 32 lowercase hex task ID")
+    parser.add_argument("--root", type=Path)
+    parser.add_argument("--model")
+    parser.add_argument("--permit", type=Path)
+    args = parser.parse_args()
+    if args.action in ("cpu", "submit"):
+        raw = sys.stdin.buffer.read(512001)
+        require(len(raw) <= 512000)
+        data = json.loads(raw)
+    if args.action == "cpu":
+        return compute(args.key, data)
+    require(args.root is not None)
+    lab = Lab(args.root)
+    if args.action == "submit":
+        return lab.submit(args.key, data)
+    if args.action == "work":
+        permit = json.loads(args.permit.read_bytes()) if args.permit else None
+        return lab.work(args.key, permit=permit, model=args.model)
+    if args.action == "cancel":
+        return lab.cancel(args.key)
+    if args.action == "confirm-stopped":
+        lab.queue.confirm_stopped(args.key)
+    return lab.status(args.key)
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(main(), ensure_ascii=True))
+    except (ValueError, KeyError, TypeError, OSError, RuntimeError, RecursionError):
+        sys.exit(
+            "Rejected or interrupted. Inspect task state before any further action."
+        )
