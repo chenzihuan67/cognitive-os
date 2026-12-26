@@ -185,6 +185,11 @@ class Project:
             limit=limit,
         )
 
+    def camera(self, key):
+        from media_lab.camera import inspect
+
+        return inspect(self._view, key)
+
     def changes(self, key, *, threshold=10, offset=0, limit=32):
         from media_lab.changes import inspect
 

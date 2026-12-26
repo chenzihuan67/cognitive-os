@@ -94,6 +94,7 @@ def run(argv=None):
     c.add_argument("--select", nargs=2, type=int, metavar=("UNIT", "REV"))
     c.add_argument("--context-ms", type=int, default=1000)
     c.add_argument("--limit", type=int, default=16)
+    cmd("camera").add_argument("key")
     c = cmd("changes")
     c.add_argument("key")
     c.add_argument("--threshold", type=int, default=10)
@@ -164,6 +165,8 @@ def run(argv=None):
             context_ms=args.context_ms,
             limit=args.limit,
         )
+    if args.cmd == "camera":
+        return project.camera(args.key)
     if args.cmd == "changes":
         return project.changes(
             args.key, threshold=args.threshold, offset=args.offset, limit=args.limit

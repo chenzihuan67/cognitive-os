@@ -73,6 +73,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 1
+      - name: Exercise separate pinned CPU camera adapter on eight synthetic clips
+        run: |
+          python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r project_lab/requirements-camera.txt
+          python -B -m project_lab.camera_trial
   isolated-video:
     needs: public
     if: github.repository == 'chenzihuan67/cognitive-os' && github.event.repository.private == false
