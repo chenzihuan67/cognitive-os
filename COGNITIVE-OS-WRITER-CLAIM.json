@@ -1,18 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-single-windows-check-25b03ca",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-p5-bounded-pairs-0dffdc3",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 15:00:53 UTC",
-  "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
+  "claimedAt": "2026-12-26 15:38:35 UTC",
+  "scope": "Only experiment compute_lab, test CI and dedicated redacted P5 result. No edits to prior test slots, main, release or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "One portable Windows check, guarded existing echo, offline clients and recovery. agy slow MCP result decoding verified. 194 plugin tests per platform, hosted Windows CI green. No deployment or current home account success claimed.",
+  "status": "Isolate bounded personal subscription qualification on fixed public samples. No real delegated work, purchases or new API billing.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "0dffdc3657b7ba72162b191d65d65a063811f795",
-  "releasedAt": "2026-12-26 15:28:17 UTC",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51967799224",
-  "next": "No old task or generation retries. Only read the two fixed diagnostic receipts. Claim by new CAS before any further source changes."
+  "experimentHead": "0dffdc3657b7ba72162b191d65d65a063811f795"
 }
