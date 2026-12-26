@@ -1,0 +1,113 @@
+"""Owner CLI for bounded public fixtures only. No private or untrusted inputs."""
+
+import argparse
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+from .evidence import after, answer, replay
+from .library import Library
+
+
+def run(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.add_argument("root", type=Path)
+    cmds = p.add_subparsers(required=True, dest="cmd")
+    cmds.add_parser("init")
+    cmds.add_parser("head")
+    c = cmds.add_parser("restore")
+    c.add_argument("folder", type=Path)
+    c.add_argument("--expected", required=True)
+    c = cmds.add_parser("add")
+    c.add_argument("input", type=Path)
+    c.add_argument("--subtitles", type=Path)
+    c.add_argument("--scope", default="public")
+    c.add_argument("--speech", type=Path)
+    c = cmds.add_parser("find")
+    c.add_argument("text")
+    c.add_argument("--suggest", action="store_true")
+    cmds.add_parser("quote").add_argument("text")
+    c = cmds.add_parser("after")
+    c.add_argument("first")
+    c.add_argument("second")
+    c = cmds.add_parser("correct")
+    c.add_argument("item")
+    c.add_argument("unit", type=int)
+    c.add_argument("revision", type=int)
+    c.add_argument("text")
+    c.add_argument("--teach", action="store_true")
+    c = cmds.add_parser("replay")
+    c.add_argument("item")
+    c.add_argument("unit", type=int)
+    c.add_argument("png", type=Path)
+    cmds.add_parser("withdraw").add_argument("item")
+    cmds.add_parser("export").add_argument("folder", type=Path)
+    for name in ("index", "rank", "drop"):
+        c = cmds.add_parser(name)
+        c.add_argument("model", choices=["openclip32", "siglip"])
+        c.add_argument("folder", type=Path)
+        if name == "rank":
+            g = c.add_mutually_exclusive_group(required=True)
+            g.add_argument("--query")
+            g.add_argument("--image", type=Path)
+        if name == "index":
+            c.add_argument("--limit", type=int, default=1024)
+    a = p.parse_args(argv)
+    if a.cmd == "init":
+        return Library.create(a.root).current()
+    if a.cmd == "restore":
+        return Library.create(a.root, restore=a.folder, expected=a.expected).current()
+    lib = Library(a.root)
+    if a.cmd == "head":
+        return lib.current()
+    if a.cmd == "add":
+        return lib.add(
+            [a.input] + ([a.subtitles] if a.subtitles else []),
+            scope=a.scope,
+            speech=a.speech,
+        )
+    if a.cmd == "find":
+        return lib.find(a.text, suggest=a.suggest)
+    if a.cmd == "quote":
+        return answer(lib, a.text)
+    if a.cmd == "after":
+        return after(lib, a.first, a.second)
+    if a.cmd == "correct":
+        return lib.correct(a.item, a.unit, a.revision, a.text, teach=a.teach)
+    if a.cmd == "replay":
+        return replay(lib, a.item, a.unit, a.png)
+    if a.cmd == "withdraw":
+        return lib.withdraw(a.item)
+    if a.cmd == "export":
+        return lib.export(a.folder)
+    from .vision import Onnx, build, drop, rank
+
+    m = Onnx(a.model, a.folder)
+    if a.cmd == "index":
+        return build(lib, m, limit=a.limit)
+    if a.cmd == "rank":
+        return rank(lib, m, query=a.query, image=a.image)
+    if a.cmd == "drop":
+        return drop(lib, m)
+    raise ValueError("unknown command")
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(run(), ensure_ascii=True))
+    except (
+        ValueError,
+        TypeError,
+        OSError,
+        KeyError,
+        IndexError,
+        RuntimeError,
+        ImportError,
+        sqlite3.Error,
+    ) as e:
+        print(
+            json.dumps({"status": "rejected", "kind": type(e).__name__}),
+            file=sys.stderr,
+        )
+        raise SystemExit(2)

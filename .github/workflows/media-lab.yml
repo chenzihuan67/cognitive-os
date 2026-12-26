@@ -1,0 +1,37 @@
+name: Public media lab qualification
+on:
+  push:
+    branches: [experiment/video-understanding-20261227]
+    paths: ['media_lab/**', '.github/workflows/media-lab.yml']
+permissions:
+  contents: read
+jobs:
+  public:
+    if: github.repository == 'chenzihuan67/cognitive-os' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            python: '3.14'
+          - os: ubuntu-24.04
+            python: '3.12'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install hash-pinned wheels for synthetic inputs
+        run: python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r media_lab/requirements-public.txt
+      - name: Require video dependencies
+        run: python -I -B -c "import av, PIL, numpy, pysubs2"
+      - name: Exercise public evidence and model-free recovery
+        run: python -B -m unittest discover -s media_lab -v
+      - name: Measure predictions before revealing corrections
+        run: python -B -m media_lab.progressive
