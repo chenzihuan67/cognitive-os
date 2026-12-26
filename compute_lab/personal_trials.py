@@ -6,6 +6,7 @@ import time
 from hashlib import sha256
 from pathlib import Path
 
+from .agy_output import tool_output
 from .clients import NAME, spec
 from .local import compute, require
 from .pair import METRICS, measure, prompts, unique
@@ -83,8 +84,9 @@ def check_layout_tool(step, pending, completed):
         pending.add(idx)
         return
     require(step["state"] == "DONE" and not tool.get("error"))
-    output = json.loads(tool["output"], object_pairs_hook=unique)
-    require(output == {"result": compute("layout_report", {"rows": ROWS})})
+    tool_output(
+        tool["output"], expected={"result": compute("layout_report", {"rows": ROWS})}
+    )
     pending.discard(idx)
     completed.append(idx)
 

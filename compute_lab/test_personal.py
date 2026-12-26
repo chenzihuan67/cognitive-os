@@ -210,6 +210,30 @@ def fake_turn(exe, env, work, arm):
 
 
 class Trials(unittest.TestCase):
+    def test_slow_native_mcp_output(self):
+        for prefix in ("Duration: 29s\n", "Duration: 10s\r\n"):
+            events = stream("B")
+            info = events[-2]["step_update"]["tool_info"]
+            info["output"] = prefix + info["output"]
+            self.assertTrue(parse(events, "B")[1]["correct"])
+
+    def test_duration_never_authorizes_other_text_or_data(self):
+        from compute_lab.agy_output import tool_output
+
+        for raw in (
+            'ignored\n{"n":1}',
+            'Duration: 29s\nDuration: 1s\n{"n":1}',
+            'Duration: -1s\n{"n":1}',
+            'Duration: 29s\n{"n":0,"n":1}',
+            'Duration: 29s\n{"n":1}\nextra',
+            '{"n":true}',
+            '{"n":1.0}',
+            '{"n":NaN}',
+            "[]",
+        ):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                tool_output(raw, expected={"n": 1})
+
     def test_correct_stream(self):
         for arm in ("A", "B"):
             _, item = parse(stream(arm), arm)

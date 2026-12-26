@@ -10,6 +10,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+from .agy_output import tool_output
 from .clients import NAME, binary
 from .local import require
 from .providers import environment, invoke
@@ -32,7 +33,7 @@ class Exchange:
             require(len(parts) == 1)
             result = parts[0]["functionResponse"]
             require(result["name"] == "call_mcp_tool")
-            require(json.loads(result["response"]["output"]) == self.calls[i - 1][2])
+            tool_output(result["response"]["output"], expected=self.calls[i - 1][2])
         else:
             require(len(contents) == 1)
         self.step += 1
