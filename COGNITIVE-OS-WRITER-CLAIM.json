@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-media-embedded-80d229d-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-media-vault-2ba4693-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 20:12:49 UTC",
-  "scope": "Isolated media_lab plugin, tests, handoff and dedicated public synthetic CI only. No private data, stable installation, core, candidate, main or paid services. Separate coordination/media-checks-v1 enum receipt only for explicit one-click return of user-requested fixed public checks. Existing compute-relay untouched.",
+  "claimedAt": "2026-12-26 20:38:34 UTC",
+  "scope": "Isolated media_lab and dedicated public CI. Synthetic windows library and audio/vision isolation, ASR evaluation, evidence and handoff. No private files, core, main, stable, receipts or home PC changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "2ba469352979535f663ca82d7db03c41286f85b5",
-  "status": "Public video lab ec904dc with embedded speech and deduplicated teaching. CI 52003978111 Windows and Linux 102 each. Isolated CPU 14, Windows standalone CPU 32. CUES.md and CUES.json at 2ba4693.",
-  "releasedAt": "2026-12-26 20:33:19 UTC",
-  "next": "Fresh CAS required for further code. Dedicated vision-result slot reserved for personal Windows self-report only. No home GPU verdict from hosted jobs. M01 and complete private isolation unresolved. Core, main, stable and old relay unchanged."
+  "status": "Verified the existing home GPU status without issuing new tests. Extend offline processing and private boundary tests using public fixtures only."
 }
