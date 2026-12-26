@@ -7,7 +7,7 @@ from .decode import video
 from .portable import number, receipt, require
 
 
-def changes(blob, *, threshold=10):
+def changes(blob, *, threshold=10, include_clock=False):
     """Use the installed FFmpeg filter via PyAV. Never accept a graph string."""
     import av
 
@@ -16,6 +16,7 @@ def changes(blob, *, threshold=10):
     graph = None
     last = None
     edges = []
+    clock = []
     count = 0
     for span, frame in video(blob, continuous=True):
         left, right, num, den = span
@@ -67,11 +68,14 @@ def changes(blob, *, threshold=10):
                         else "adjacent_change",
                     )
                 )
+        if include_clock:
+            clock.append(span)
         last = span
         count += 1
     require(count > 0)
     return dict(
         decoded=count,
+        **({"clock": clock} if include_clock else {}),
         candidates=edges,
         threshold=threshold,
         filter="scdet",

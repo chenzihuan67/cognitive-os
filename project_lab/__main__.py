@@ -81,6 +81,13 @@ def run(argv=None):
             c.add_argument("--limit", type=int, default=5)
         elif name == "index":
             c.add_argument("--limit", type=int, default=1024)
+    c = cmd("align")
+    c.add_argument("key")
+    c.add_argument("channel", choices=("subtitle", "speech", "ocr", "frame"))
+    c.add_argument("text")
+    c.add_argument("--select", nargs=2, type=int, metavar=("UNIT", "REV"))
+    c.add_argument("--context-ms", type=int, default=1000)
+    c.add_argument("--limit", type=int, default=16)
     c = cmd("changes")
     c.add_argument("key")
     c.add_argument("--threshold", type=int, default=10)
@@ -132,6 +139,17 @@ def run(argv=None):
                 window=args.window,
             )
         return dict(removed=project.drop_index(model))
+    if args.cmd == "align":
+        unit, revision = args.select or (None, None)
+        return project.align(
+            args.key,
+            args.channel,
+            args.text,
+            unit=unit,
+            revision=revision,
+            context_ms=args.context_ms,
+            limit=args.limit,
+        )
     if args.cmd == "changes":
         return project.changes(
             args.key, threshold=args.threshold, offset=args.offset, limit=args.limit

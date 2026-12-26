@@ -258,17 +258,30 @@ def waveform(blob, kind):
 
     samples = []
     length = 0
+    source_samples = 0
+    source_rate = None
     with opened(blob, "mov" if kind in VIDEO else kind) as c:
         require(len(c.streams.audio) == 1, "one audio stream")
         s = c.streams.audio[0]
         require(s.start_time in (0, None))
         rs = av.AudioResampler(format="fltp", layout="mono", rate=16000)
         for f in c.decode(s):
+            # The resampler can buffer samples. Check original timestamps
+            # against the input sample count, never the emitted 16 kHz chunks.
+            if source_rate is None:
+                source_rate = f.sample_rate
             require(
                 f.pts is not None
-                and abs(float(f.pts * f.time_base) - length / 16000) < 0.05,
-                "audio gap",
+                and f.time_base is not None
+                and f.time_base > 0
+                and f.samples > 0
+                and f.sample_rate == source_rate
+                and source_rate > 0
+                and f.pts * f.time_base * source_rate == source_samples,
+                "audio gap or ambiguous sample clock",
             )
+            source_samples += f.samples
+            require(source_samples <= 120 * source_rate, "audio duration budget")
             for chunk in rs.resample(f):
                 samples.append(chunk.to_ndarray().flatten())
                 length += chunk.samples

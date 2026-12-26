@@ -164,6 +164,22 @@ class Project:
 
         return preview(self._view, key, edit=None, term=term)
 
+    def align(
+        self, key, channel, text, *, unit=None, revision=None, context_ms=1000, limit=16
+    ):
+        from media_lab.align import align
+
+        return align(
+            self._view,
+            key,
+            channel,
+            text,
+            unit=unit,
+            revision=revision,
+            context_ms=context_ms,
+            limit=limit,
+        )
+
     def changes(self, key, *, threshold=10, offset=0, limit=32):
         from media_lab.changes import inspect
 
