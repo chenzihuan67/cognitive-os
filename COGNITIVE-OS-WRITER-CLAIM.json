@@ -1,9 +1,9 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-media-contained-ac22898-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-media-embedded-80d229d-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 19:52:24 UTC",
+  "claimedAt": "2026-12-26 20:12:49 UTC",
   "scope": "Isolated media_lab plugin, tests, handoff and dedicated public synthetic CI only. No private data, stable installation, core, candidate, main or paid services.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
@@ -11,7 +11,5 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "80d229db1b922ab47c416809a9b335457e4184e1",
-  "status": "Media lab 5ccaa8f synthetic CPU AppContainer double-run check, read-only speech review and conservative crossing counts after gaps. CI 52001570511 Windows and Linux public checks 88 each. See media_lab/ISOLATION.md and ISOLATION.json.",
-  "releasedAt": "2026-12-26 20:10:16 UTC",
-  "next": "Acquire a fresh CAS before writing. No private media or home GPU verification. M01 unaided ASR remains unresolved. No changes to core, main, stable or relay."
+  "status": "Public media_lab only. Embedded local speech evidence on the video timeline, query controls, model swap and synthetic regression. No changes to core, main, stable, relay or home PC."
 }
