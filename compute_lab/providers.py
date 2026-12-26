@@ -155,7 +155,8 @@ def stop(proc):
 
 
 def invoke(argv, payload, cwd, env, seconds, cancelled, *, binary=False):
-    """Bound both pipes without buffering arbitrary output or writing logs."""
+    """Bound stdin and both output pipes under one cancellation deadline."""
+    require(type(payload) is bytes and len(payload) <= LIMIT and seconds > 0)
     if cancelled():
         return ("cancelled", b"", b"") if binary else ("cancelled", "", "")
     proc = subprocess.Popen(
@@ -187,15 +188,20 @@ def invoke(argv, payload, cwd, env, seconds, cancelled, *, binary=False):
         threading.Thread(target=read, args=pair, daemon=True)
         for pair in zip((proc.stdout, proc.stderr), buffers)
     ]
-    for reader in readers:
-        reader.start()
-    end = time.monotonic() + seconds
-    try:
+    rejected = threading.Event()
+
+    def write():
         try:
             with proc.stdin:
                 proc.stdin.write(payload)
-        except BrokenPipeError:
-            pass
+        except OSError:
+            rejected.set()
+
+    workers = [*readers, threading.Thread(target=write, daemon=True)]
+    end = time.monotonic() + seconds
+    try:
+        for worker in workers:
+            worker.start()
         state = None
         while proc.poll() is None:
             if overflow.is_set():
@@ -213,12 +219,14 @@ def invoke(argv, payload, cwd, env, seconds, cancelled, *, binary=False):
                 stop(proc)
         finally:
             stopped.set()
-    for reader in readers:
-        reader.join(2)
-        if reader.is_alive():
+    for worker in workers:
+        worker.join(2)
+        if worker.is_alive():
             raise RuntimeError("unconfirmed worker")
     if overflow.is_set():
         state = "output_limit"
+    elif rejected.is_set() and not state and not proc.returncode:
+        state = "input_rejected"
     return (
         state or ("failed" if proc.returncode else "ok"),
         *(bytes(b) if binary else bytes(b).decode("utf8", "replace") for b in buffers),

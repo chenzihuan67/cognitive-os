@@ -274,3 +274,52 @@ class PermissionChecks(unittest.TestCase):
             options = local_spec(Path(tmp) / "state", "cos-absent-" + KEY, "check")
             reply = asyncio.run(asyncio.wait_for(sdk(options), 30))
             self.assertEqual(reply, {"status": "unavailable"})
+
+
+class Backpressure(unittest.TestCase):
+    def test_blocked_input_obeys_deadline(self):
+        import sys
+
+        from compute_lab.providers import LIMIT, environment, invoke
+
+        with tempfile.TemporaryDirectory() as cwd:
+            cmd = [sys.executable, "-I", "-S", "-c", "import time;time.sleep(3)"]
+            result = invoke(
+                cmd, b"x" * LIMIT, cwd, environment(cwd), 0.25, lambda: False
+            )
+            self.assertEqual(result[0], "timeout")
+            with self.assertRaises(ValueError):
+                invoke(cmd, b"x" * (LIMIT + 1), cwd, environment(cwd), 1, lambda: False)
+
+    def test_cancel_real_child_through_reopened_queue(self):
+        import sys
+
+        from compute_lab.providers import LIMIT, environment, invoke
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "queue"
+            owner = Lab(root)
+            owner.submit(KEY, {"op": "tests", "data": {}})
+
+            def blocked(cancelled):
+                sent = [False]
+
+                def check():
+                    if not sent[0] and (Path(tmp) / "started").exists():
+                        Lab(root).cancel(KEY)
+                        sent[0] = True
+                    return cancelled()
+
+                argv = [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    "-c",
+                    "import time;open('started','w').close();time.sleep(6)",
+                ]
+                state, *_ = invoke(argv, b"y" * LIMIT, tmp, environment(tmp), 4, check)
+                return {"status": state}
+
+            with patch("compute_lab.jobs.run_suite", side_effect=blocked):
+                self.assertEqual(owner.work(KEY)["result"]["status"], "cancelled")
+            self.assertEqual(owner.work(KEY)["result"]["status"], "cancelled")
