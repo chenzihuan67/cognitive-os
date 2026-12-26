@@ -7,15 +7,33 @@ CODES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 ORDINALS = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥上下左右东南西北中"
 
 
-def norm(mask):
+def norm(mask, *, preserve=False):
     import numpy as np
     from PIL import Image
 
     im = Image.fromarray(mask.astype(np.uint8) * 255)
     box = im.getbbox()
     require(box)
-    z = np.asarray(im.crop(box).resize((28, 32)), float).ravel()
+    im = im.crop(box)
+    if preserve:
+        # Squashing each character to the same width loses the difference
+        # between a narrow zero and a wide O. Keep both shape descriptors.
+        from PIL import ImageOps
+
+        im = ImageOps.pad(im, (32, 32), color=0)
+    else:
+        im = im.resize((28, 32))
+    z = np.asarray(im, float).ravel()
     return z / np.linalg.norm(z)
+
+
+def descriptor(mask, alphabet):
+    import numpy as np
+
+    shape = norm(mask)
+    if alphabet != CODES:
+        return shape
+    return np.concatenate((shape, norm(mask, preserve=True))) / np.sqrt(2)
 
 
 @lru_cache(maxsize=4)
@@ -29,7 +47,7 @@ def bank(font, alphabet):
     def glyph(c):
         im = Image.new("L", (160, 160))
         ImageDraw.Draw(im).text((80, 80), c, anchor="mm", font=face, fill=255)
-        return norm(np.asarray(im) > 127)
+        return descriptor(np.asarray(im) > 127, alphabet)
 
     return np.stack([glyph(c) for c in alphabet])
 
@@ -53,7 +71,7 @@ def recognize(image, font, alphabet):
     text = ""
     sims = []
     for part in parts:
-        v = bank(font, alphabet) @ norm(part)
+        v = bank(font, alphabet) @ descriptor(part, alphabet)
         idx = int(v.argmax())
         if v[idx] < 0.74 or v[idx] - np.partition(v, -2)[-2] < 0.022:
             return None

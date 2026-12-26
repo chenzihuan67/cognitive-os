@@ -76,6 +76,9 @@ def run(argv=None):
     c.add_argument("--image", type=Path)
     c.add_argument("--tessdata", type=Path)
     c.add_argument("--alphabet-font", type=Path)
+    c = cmds.add_parser("timeline")
+    c.add_argument("item")
+    c.add_argument("questions", nargs="+")
     c = cmds.add_parser("trace")
     c.add_argument("item")
     c.add_argument("color", choices=COLORS)
@@ -122,6 +125,10 @@ def run(argv=None):
             alphabet_font=a.alphabet_font,
             reference=a.image,
         )
+    if a.cmd == "timeline":
+        from .locate import timeline
+
+        return timeline(lib, a.item, a.questions)
     if a.cmd == "trace":
         from .motion import trace
 

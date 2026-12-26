@@ -145,11 +145,11 @@ def run():
         try:
             report["tests"] = invoke(
                 stage,
-                "import json,unittest;from media_lab import test_learning,test_media,test_swap,test_pilot;"
-                "suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromModule(m) for m in (test_learning,test_media,test_swap,test_pilot));"
+                "import json,unittest;from media_lab import test_learning,test_media,test_swap,test_pilot,test_reliability;"
+                "suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromModule(m) for m in (test_learning,test_media,test_swap,test_pilot,test_reliability));"
                 "r=unittest.TextTestRunner(verbosity=2).run(suite);"
                 "print(json.dumps(dict(total=r.testsRun,skipped=len(r.skipped),failed=len(r.errors)+len(r.failures),"
-                "passed=r.wasSuccessful() and r.testsRun>=62 and not r.skipped)))",
+                "passed=r.wasSuccessful() and r.testsRun>=74 and not r.skipped)))",
             )
         except (ValueError, OSError, subprocess.SubprocessError):
             report["tests"] = {"status": "unconfirmed"}

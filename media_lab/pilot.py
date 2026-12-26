@@ -11,7 +11,7 @@ from .assessment import grade
 from .queries import solve, millis
 from .library import Library, hit
 from .motion import scan
-from .decode import video, photo, captions
+from .decode import photo, captions
 from .speech_events import Mandarin, ByExample
 from .vision import Onnx
 
@@ -102,10 +102,8 @@ def observe(source, mic, whisper):
     obs = {}
     if (source / "clip.mp4").exists():
         blob = read(source / "clip.mp4")
-        rows = scan(blob)
-        frames = list(video(blob, continuous=True))
-        require([a for a, b in frames] == [a for a, b in rows])
-        obs.update(rows=rows, pics=[f.to_image() for _, f in frames])
+        pictures = []
+        obs.update(rows=scan(blob, pictures=pictures), pics=pictures)
     if (source / "query.png").exists():
         obs["reference"] = photo(read(source / "query.png"), "png")
     if (source / "words.srt").exists():

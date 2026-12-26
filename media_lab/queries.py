@@ -5,6 +5,7 @@ questions explicitly abstain. Callers must restrict input channels themselves.
 """
 
 import io
+import re
 from .motion import groups, extent, crossing, intervals
 
 
@@ -130,7 +131,108 @@ def visible_structure(image):
     return bool(np.max(hi - lo) >= 12)
 
 
+# A bounded interval contains only complete source observations. Never join
+# records across edges, use future frames, or change the original time base.
+_NUMBER = r"[0-9]{1,3}(?:\.[0-9]{1,3})?"
+_WINDOW = re.compile(
+    rf"(?:从?第?({_NUMBER})秒(?:到|至)第?({_NUMBER})秒|前({_NUMBER})秒)(?:内|之间)?[，, ]*(.+)"
+)
+_TRAJECTORY = re.compile(
+    r"(?:紫色)?方块(?:(进入|离开)(?:了)?(?:盒子|框)(几次|的时间|是什么时候)|(?:第([1-9][0-9]?)次|最后一次)(进入|离开)(?:盒子|框)(?:的时间|是什么时候|在哪一段))"
+)
+_TIMED = re.compile(
+    r"(?:紫色)?方块进入还是离开(?:盒子|框)|背包是否(?:已)?放进汽车|(?:出发后)?哪段把包放进车内|"
+    r"(?:两盏灯|黄灯和绿灯|绿灯和黄灯)谁先亮|(?:结束播报后)?先出现哪种灯|"
+    r"(?:这时)?字幕和画面分别是什么颜色|字幕说门外时箱子什么颜色|"
+    r"(?:正常显示时)?右边是什么颜色的盒子|红圆什么时候出现"
+)
+
+
+def parse_window(question):
+    from decimal import Decimal
+
+    text = question.strip().rstrip("？?").strip()
+    match = _WINDOW.fullmatch(text)
+    if not match:
+        return text, None
+    begin, end, first, text = match.groups()
+    a = int(Decimal(begin or "0") * 1000)
+    b = int(Decimal(end or first) * 1000)
+    return text, (a, b)
+
+
+def measurements_only(question):
+    q, _ = parse_window(question)
+    return bool(_TRAJECTORY.fullmatch(q) or _TIMED.fullmatch(q))
+
+
+def windowed(obs, bounds):
+    a, b = bounds
+
+    def included(span):
+        start, end, num, den = span
+        return a * den <= start * num * 1000 and end * num * 1000 <= b * den
+
+    result = {}
+    for name in ("speech", "subs", "records"):
+        if name in obs:
+            result[name] = [row for row in obs[name] if included(row["span"])]
+    if "rows" in obs:
+        rows = obs["rows"]
+        indices = [i for i, row in enumerate(rows) if included(row[0])]
+        result["rows"] = [rows[i] for i in indices]
+        if obs.get("pics"):
+            result["pics"] = [obs["pics"][i] for i in indices]
+    if "reference" in obs:
+        result["reference"] = obs["reference"]
+    return result
+
+
+def motion_question(match, rows):
+    kind, request, number, ordinal_kind = match.groups()
+    target = "enter" if (kind or ordinal_kind) == "进入" else "exit"
+    events = [e for e in crossing(rows, "purple", "cyan") if e["direction"] == target]
+    # Absence of a full marker path is insufficient even for a count.
+    if not events:
+        return abstain()
+    if request == "几次":
+        return found(
+            extent(rows),
+            str(len(events)),
+            "observed_crossings",
+            direction=target,
+            crossings=[millis(e["transition"]) for e in events],
+        )
+    if kind and len(events) != 1:
+        return abstain()
+    index = int(number) if number else len(events)
+    if index > len(events):
+        return abstain()
+    event = events[index - 1]
+    return found(
+        event["transition"],
+        target,
+        "calibrated_track",
+        anchors=event["anchors"],
+        occurrence=index,
+        frames=event["frames"],
+        context=millis(event["span"]),
+    )
+
+
 def solve(q, obs, encoder=None, ocr_dir=None):
+    q, bounds = parse_window(q)
+    if bounds:
+        if not 0 <= bounds[0] < bounds[1] <= 120000:
+            return abstain("invalid_window")
+        obs = windowed(obs, bounds)
+    result = _query(q, obs, encoder, ocr_dir)
+    if bounds:
+        result["window"] = list(bounds)
+    return result
+
+
+def _query(q, obs, encoder, ocr_dir):
     from .vision import normalized
     from .glyphs import CODES, ORDINALS
 
@@ -139,12 +241,9 @@ def solve(q, obs, encoder=None, ocr_dir=None):
     speech = obs.get("speech", [])
     records = obs.get("records", [])
     terms = {"red": "红", "blue": "蓝", "yellow": "黄", "green": "绿"}
-    if (
-        q.startswith("人工确认")
-        or "最新版" in q
-        or "目前可用" in q
-        or "甲库" in q
-        or "分歧" in q
+    if re.fullmatch(
+        r"(?:人工确认|最新版|目前可用)的(?:站名|编号|标题|标注)是什么|当前甲库的标注是什么|关于名称有哪些分歧",
+        q,
     ):
         if not records:
             return abstain()
@@ -170,23 +269,23 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             revision=r["revision"],
             reviewed=r["status"] == "reviewed",
         )
-    if (
-        q.startswith("哪一段听到")
-        or "在哪一秒" in q
-        or "第二次" in q
-        or "原话" in q
-        or "几点开门" in q
-    ):
+    phrase = re.fullmatch(
+        r"哪一段听到了(.{1,48})|(.{1,48})在哪一秒|第二次说(.{1,48})是什么时候|"
+        r"找到(.{1,48})这句原话|(?:语音里说)?几点开门",
+        q,
+    )
+    if phrase:
+        word = next((w for w in phrase.groups() if w), None)
         matches = [
             r
             for r in speech
             if r["match"]
             and (
-                r["match"]["candidate"] in q
-                or ("几点开门" in q and r["match"]["candidate"].endswith("开门"))
+                r["match"]["candidate"] == word
+                or (word is None and r["match"]["candidate"].endswith("开门"))
             )
         ]
-        pos = 1 if "第二次" in q else 0
+        pos = 1 if phrase.group(3) else 0
         if len(matches) <= pos:
             return abstain()
         s = matches[pos]
@@ -197,10 +296,16 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             match=s["match"],
             occurrence=pos + 1,
         )
-    if not rows:
-        return abstain("unsupported_intent")
-    if "进入还是离开" in q or "放进" in q:
+    track = _TRAJECTORY.fullmatch(q)
+    if track:
+        return motion_question(track, rows)
+    timed = bool(_TIMED.fullmatch(q))
+    if not rows and not timed:
+        return abstain() if "rows" in obs else abstain("unsupported_intent")
+    if timed and ("进入还是离开" in q or "放进" in q):
         tracks = crossing(rows, "purple", "cyan")
+        if "放进" in q:
+            tracks = [e for e in tracks if e["direction"] == "enter"]
         if "出发后" in q:
             tracks = [
                 ev
@@ -222,7 +327,7 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             anchors=tr["anchors"],
             frames=tr["frames"],
         )
-    if "谁先亮" in q or "先出现哪种灯" in q:
+    if timed and ("谁先亮" in q or "先出现哪种灯" in q):
         signals = sorted(
             [
                 (s["span"], col)
@@ -246,7 +351,7 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             or signals[0][1] == signals[1][1]
         ):
             return abstain()
-        if not signals:
+        if not signals or (len(signals) > 1 and signals[0][0][1] > signals[1][0][0]):
             return abstain()
         a, col = signals[0]
         return found(
@@ -255,7 +360,7 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             "signal_order",
             ordered=signals,
         )
-    if "字幕" in q:
+    if timed and "字幕" in q:
         for sub in obs.get("subs", []):
             a, b = millis(sub["span"])
             during = [m for span, m in rows if a <= millis(span)[0] < b]
@@ -280,29 +385,30 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             if "门外" in q and "门外" in sub["raw"]:
                 return found(sub["span"], col, "channel_check", frames=len(during))
         return abstain()
-    if "右边" in q:
+    if timed and "右边" in q:
         for run in groups(rows, lambda m: len(colors(m)) >= 2):
-            c = max(colors(run[0][1]), key=lambda k: run[0][1][k][0])
+            choices = set()
+            for _, m in run:
+                ordered = sorted(colors(m), key=lambda k: m[k][0])
+                if m[ordered[-2]][2] >= m[ordered[-1]][0]:
+                    return abstain()
+                choices.add(ordered[-1])
+            if len(choices) != 1:
+                return abstain()
+            c = choices.pop()
             return found(
                 extent(run), terms[c], "display_geometry", region=run[0][1][c][:4]
             )
         return abstain()
-    if "红圆" in q and "什么时候" in q:
+    if timed and "红圆" in q:
         for run in groups(rows, lambda m: "red" in m and 0.67 < m["red"][-1] < 0.87):
             return found(
                 extent(run), "红圆", "color_and_fill", region=run[0][1]["red"][:4]
             )
         return abstain()
-    if any(
-        v in q
-        for v in (
-            "编号在哪段",
-            "完整编号",
-            "写的什么",
-            "显示的数字",
-            "写了什么",
-            "指定的柜子",
-        )
+    if re.fullmatch(
+        r"(?:画面中的)?编号在哪段出现|(?:角落的)?完整编号是什么|蓝色站牌写的什么|(?:最后)?显示的数字是多少|画面上写了什么|纸条指定的柜子在哪个位置",
+        q,
     ):
         import numpy as np
 
@@ -373,7 +479,12 @@ def solve(q, obs, encoder=None, ocr_dir=None):
         if output:
             return output[-1] if "最后" in q else output[0]
         return abstain()
-    if any(v in q for v in ("参考图", "黄信封", "红背包", "同框")) and encoder is None:
+    if not re.fullmatch(
+        r"(?:这张)?参考图对应哪段视频|(?:找到|查找|寻找)(?:黄信封|红背包)|(?:黄信封|红背包)在哪一段|背包和车在哪段同框",
+        q,
+    ):
+        return abstain("unsupported_intent")
+    if encoder is None:
         return abstain("missing_encoder")
     if "参考图" in q and obs.get("reference") is None:
         return abstain("missing_reference")
@@ -385,14 +496,25 @@ def solve(q, obs, encoder=None, ocr_dir=None):
         def norm(v):
             return normalized(v, encoder.dimension)
 
-        reference = obs.get("reference")
-        query = (
-            norm(encoder.image(reference))
-            if reference is not None
-            else norm(encoder.text(q))
-        )
-        if reference is not None and not visible_structure(reference):
-            return abstain()
+        reference = obs.get("reference") if "参考图" in q else None
+        rivals = []
+        if reference is not None:
+            if not visible_structure(reference):
+                return abstain()
+            query = norm(encoder.image(reference))
+        else:
+            # A nearest neighbour always exists. Demand positive support
+            # over plausible same-colour alternatives, including an empty view.
+            names = (
+                ("a red backpack", "a red mug", "a red box")
+                if "红背包" in q
+                else ("a yellow envelope", "a yellow sign", "a yellow box")
+            )
+            query = norm(encoder.text(names[0]))
+            rivals = [
+                norm(encoder.text(name))
+                for name in (*names[1:], "a plain colored shape", "an empty background")
+            ]
         ranked = []
         for i, j in shots(rows, pics):
             img = pics[(i + j) // 2]
@@ -406,10 +528,16 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             if "红背包" in q and "red" not in masks:
                 continue
             v = norm(encoder.image(img))
-            ranked.append((float(query @ v), i, j))
+            cosine = float(query @ v)
+            margin = (
+                cosine - max(float(other @ v) for other in rivals) if rivals else None
+            )
+            if margin is not None and margin <= 0:
+                continue
+            ranked.append((cosine, i, j, margin))
         if not ranked:
             return abstain()
-        score, i, j = max(ranked)
+        score, i, j, margin = max(ranked)
         if reference is not None and score < 0.75:
             return abstain()
         return found(
@@ -417,6 +545,7 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             "候选片段",
             "reference" if reference is not None else "semantic_search",
             cosine=score,
+            margin=margin,
             frame=rows[(i + j) // 2][0],
         )
     return abstain("unsupported_intent")

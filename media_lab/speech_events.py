@@ -90,16 +90,23 @@ def features(sound):
 class ByExample:
     """Closed vocabulary acoustic retrieval, not a transcript. Operator-supplied examples."""
 
-    def __init__(self, refs, *, maximum=0.56, separation=0.045):
+    def __init__(self, refs, *, negatives=(), maximum=0.46, separation=0.07):
         from .portable import label
 
         require(2 <= len(refs) <= 24 and all(label(k, 48) for k in refs))
         require(0 < maximum <= 1 and 0 < separation <= 1)
         self.maximum, self.separation = maximum, separation
-        self.refs = {}
-        for name, blob in refs.items():
+        require(type(negatives) in (tuple, list) and len(negatives) <= 16)
+
+        def reference(blob):
             ((_, x),) = bursts(blob)
-            self.refs[name] = features(x)
+            require(len(x) <= 8 * 16000)
+            return features(x)
+
+        self.refs = {name: reference(blob) for name, blob in refs.items()}
+        # These are explicitly supplied counterexamples. They can veto a match,
+        # never supply an answer or become part of the next request.
+        self.negatives = [reference(blob) for blob in negatives]
 
     def query(self, sound):
         from dtaidistance import dtw_ndim
@@ -112,7 +119,7 @@ class ByExample:
         # A rate conversion changes pitch and duration together. Search a fixed
         # bounded grid before DTW, with the same grid for every competing word.
         signals = []
-        for ratio in np.arange(0.45, 1.31, 0.05):
+        for ratio in np.arange(6, 27) / 20:
             n = round(ratio * len(sound))
             if n > 8 * 16000:
                 continue
@@ -130,27 +137,84 @@ class ByExample:
                 continue
         if not signals:
             return None
-        scores = sorted(
-            (
-                min(
-                    dtw_ndim.distance_fast(x, y, window=35)
-                    / math.sqrt(max(len(x), len(y)))
-                    for x in signals
-                ),
-                tag,
+
+        def distance(y):
+            return min(
+                dtw_ndim.distance_fast(x, y, window=35) / math.sqrt(max(len(x), len(y)))
+                for x in signals
             )
-            for tag, y in self.refs.items()
-        )
+
+        scores = sorted((distance(y), tag) for tag, y in self.refs.items())
         best, tag = scores[0]
+        rival = scores[1][0]
         if (
             not math.isfinite(best)
             or best > self.maximum
-            or scores[1][0] - best < self.separation
+            or rival - best < self.separation
         ):
             return None
+        for y in self.negatives:
+            other = distance(y)
+            if not math.isfinite(other) or other - best < self.separation:
+                return None
+            rival = min(rival, other)
         return dict(
-            candidate=tag, distance=round(best, 4), margin=round(scores[1][0] - best, 4)
+            candidate=tag,
+            distance=round(best, 4),
+            margin=round(rival - best, 4),
+            counterexamples=len(self.negatives),
         )
 
     def __call__(self, blob):
-        return [dict(span=span, match=self.query(x)) for span, x in bursts(blob)]
+        parts = list(bursts(blob))
+        require(len(parts) <= 32, "short speech event budget")
+        return [dict(span=span, match=self.query(x)) for span, x in parts]
+
+
+def compare(path, examples, negatives):
+    """Compare only the current, explicitly selected set of public WAVs."""
+    from pathlib import Path
+    from .portable import read, label, digest
+
+    require(2 <= len(examples) <= 24 and len(negatives) <= 16)
+    tags = [tag for tag, _ in examples]
+    require(all(label(tag, 48) for tag in tags) and len(set(tags)) == len(tags))
+    seen = set()
+
+    def audio(value):
+        name = Path(value)
+        require(name.suffix.lower() == ".wav")
+        data = read(name, 4 << 20)
+        stamp = digest(data)
+        require(stamp not in seen, "duplicate query or reference")
+        seen.add(stamp)
+        return data
+
+    blob = audio(path)
+    refs = {k: audio(f) for k, f in examples}
+    veto = [audio(f) for f in negatives]
+    search = ByExample(refs, negatives=veto)
+    return dict(
+        mode="closed_vocabulary",
+        examples=len(refs),
+        counterexamples=len(veto),
+        events=search(blob),
+    )
+
+
+def main():
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("clip")
+    parser.add_argument(
+        "--example", action="append", nargs=2, metavar=("LABEL", "WAV"), required=True
+    )
+    parser.add_argument("--reject", action="append", default=[], metavar="WAV")
+    args = parser.parse_args()
+    print(json.dumps(compare(args.clip, args.example, args.reject), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

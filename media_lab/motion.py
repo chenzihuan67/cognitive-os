@@ -33,9 +33,17 @@ def measure(rgb):
     return out
 
 
-def scan(blob):
+def scan(blob, *, pictures=None):
+    """Decode once. Only queries that need raw images keep a bounded filmstrip."""
+    pixels = 0
     rows = []
     for span, f in video(blob, continuous=True):
+        if pictures is not None:
+            pixels += f.width * f.height
+            require(
+                len(pictures) < 240 and pixels <= 32_000_000, "clip budget exceeded"
+            )
+            pictures.append(f.to_image())
         w = min(320, f.width)
         h = max(1, round(f.height * w / f.width))
         require(h <= 640)
@@ -81,7 +89,11 @@ def crossing(rows, marker, zone):
         left, t, r, b = boundary
         states = []
         last = None
-        for span, m in part:
+        for index, (span, m) in enumerate(part):
+            if index:
+                previous = part[index - 1][0]
+                if previous[1] != span[0] or previous[2:] != span[2:]:
+                    break
             x, y, u, v, density = m[marker]
             w, h = u - x, v - y
             if (
@@ -110,25 +122,37 @@ def crossing(rows, marker, zone):
         else:
             from itertools import groupby
 
-            phases = [(state, len(list(run))) for state, run in groupby(states)]
-            seq = [s for s, n in phases]
-            if (
-                seq not in (["out", "edge", "in"], ["in", "edge", "out"])
-                or min(n for s, n in phases) < 2
-            ):
-                continue
-            steps = [0, phases[0][1], len(part) - 1]
-            output.append(
-                dict(
-                    direction="enter" if seq[-1] == "in" else "exit",
-                    span=extent(part),
-                    frames=len(part),
-                    phases=phases,
-                    anchors=[
-                        dict(span=part[i][0], box=part[i][1][marker][:4]) for i in steps
-                    ],
+            # Adjacent transitions can share a stable inside/outside dwell.
+            # Count a full crossing once and never bridge a missing marker.
+            runs = [(state, len(list(run))) for state, run in groupby(states)]
+            offset = 0
+            for phase in range(len(runs) - 2):
+                phases = runs[phase : phase + 3]
+                start = offset
+                offset += phases[0][1]
+                seq = [s for s, n in phases]
+                if (
+                    seq not in (["out", "edge", "in"], ["in", "edge", "out"])
+                    or min(n for s, n in phases) < 2
+                ):
+                    continue
+                stop = start + sum(n for s, n in phases)
+                # A dwell may last minutes. Keep its clock but report a
+                # separate crossing time for unambiguous ordering.
+                steps = [start, offset, stop - 1]
+                output.append(
+                    dict(
+                        direction="enter" if seq[-1] == "in" else "exit",
+                        span=extent(part[start:stop]),
+                        transition=extent(part[offset : offset + phases[1][1]]),
+                        frames=stop - start,
+                        phases=phases,
+                        anchors=[
+                            dict(span=part[i][0], box=part[i][1][marker][:4])
+                            for i in steps
+                        ],
+                    )
                 )
-            )
     return output
 
 
