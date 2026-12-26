@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-media-pilot-88e9af7-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 18:39:33 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "88e9af750a466ff9462f9639fe40b06cc2ffcaf6",
-  "status": "Implement and verify bounded temporal retrieval, transferable learning, adapter tests, 30-scene pilot and isolated offline real-vision GPU qualification. No private data or production changes."
+  "experimentHead": "d0bca132a780db59702c557af7312c9e8fe31be9",
+  "status": "Isolated media_lab f247c13 passed public CI 51994243176 on Windows and Linux (62 tests) plus isolated decode. Synthetic pilot first 12/18 reserved, 17/18 after review. Altered fixtures 16/18 first, 18/18 replay. No production or core changes. See media_lab/PILOT-REPORT.md and PILOT-RESULTS.json.",
+  "releasedAt": "2026-12-26 19:10:49 UTC",
+  "next": "Acquire fresh CAS before writing. Keep private use closed. GPU verification pending one offline test. Tiny Mandarin, B08 and open-ended abstention incomplete."
 }
