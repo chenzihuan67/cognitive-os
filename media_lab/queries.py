@@ -244,7 +244,10 @@ def after_speech(match, rows, spoken):
 
     # Never count a substring inside a negated or merged phrase as a cue.
     candidates = [
-        s for s in spoken if s["text"].strip().rstrip("。！？!?，,.") == match[1]
+        s
+        for s in spoken
+        if s["text"].strip().rstrip("。！？!?，,.") == match[1]
+        or s.get("suggestion") == match[1]
     ]
     if len(candidates) != 1 or not rows:
         return abstain()
@@ -306,6 +309,9 @@ def after_speech(match, rows, spoken):
         basis="correction" if cue["revision"] else "transcript",
         span=cue["span"],
     )
+    if cue.get("suggestion") == match[1]:
+        result["status"] = "suggestion"
+        result["evidence"]["cue"].update(basis="suggestion", support=cue["support"])
     return result
 
 

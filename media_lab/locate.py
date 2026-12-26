@@ -6,9 +6,11 @@ from .portable import label, require, read, value, receipt
 from .queries import solve, measurements_only
 
 
-def snapshot(lib, key):
+def snapshot(lib, key, *, suggest=False, expected=None):
     with lib.transaction() as (db, doc):
         head = receipt(doc)
+        require(expected is None or expected == head, "outdated library")
+        require(not suggest or expected == head, "teaching requires current receipt")
         item = doc["items"][key]
         asset = item["assets"][0]
         require(asset["kind"] in ("mov", "mp4"))
@@ -24,17 +26,24 @@ def snapshot(lib, key):
             for i, u in enumerate(item["units"])
             if u["channel"] == "speech" and u["asset"] == 0
         ]
+        if suggest:
+            from .library import proposals
+
+            cues = {c["unit"]: c for c in spoken}
+            for source, n, text, refs in proposals(doc):
+                if key == source and n in cues:
+                    cues[n].update(suggestion=text, support=refs)
     return head, blob, subs, spoken
 
 
-def timeline(lib, key, questions):
+def timeline(lib, key, questions, *, suggest=False, expected=None):
     """One read, one clock, one final authority check for the entire batch."""
     require(type(questions) is list and 1 <= len(questions) <= 16)
     require(
         all(label(q, 200) and measurements_only(q) for q in questions),
         "timeline accepts only calibrated measurement queries",
     )
-    head, blob, subs, spoken = snapshot(lib, key)
+    head, blob, subs, spoken = snapshot(lib, key, suggest=suggest, expected=expected)
     rows = scan(blob)
     obs = dict(rows=rows, subs=subs, spoken=spoken)
     answers = [solve(question, obs) for question in questions]

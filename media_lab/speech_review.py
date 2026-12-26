@@ -2,6 +2,7 @@
 
 from fractions import Fraction
 
+from .library import TRACK
 from .decode import AUDIO, VIDEO, profile, transcribe, speech_tag, PINS
 from .portable import MAX_UNITS, number, label, receipt, require, value
 
@@ -77,12 +78,13 @@ def review(lib, key, folder, model_id, *, expected=None):
     result = align(item["units"], rows)
     with lib.transaction() as (_, doc):
         require(receipt(doc) == head, "changed during review")
+    original = item["profile"].partition(TRACK)[0]
     return dict(
         item=key,
         receipt=head,
-        original_profile=item["profile"],
+        original_profile=original,
         alternate_profile=target,
-        distinct_profile=target != item["profile"],
+        distinct_profile=target != original,
         model_revision=PINS[tag]["rev"],
         has_alternate_segments=bool(rows),
         segments=result,

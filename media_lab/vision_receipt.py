@@ -39,7 +39,7 @@ def summary(r):
         and r.get("private_authorized") is False
         and tests.get("passed") is True
         and type(tests.get("total")) is int
-        and tests["total"] >= 93
+        and tests["total"] >= 97
         and tests.get("skipped") == 0
         and tests.get("failed") == 0
     )

@@ -172,7 +172,7 @@ def run(*, wait_seconds=0):
                 "suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromModule(m) for m in (test_learning,test_media,test_swap,test_pilot,test_reliability,test_speech_review,test_cues,test_vision_receipt));"
                 "r=unittest.TextTestRunner(verbosity=2).run(suite);"
                 "print(json.dumps(dict(total=r.testsRun,skipped=len(r.skipped),failed=len(r.errors)+len(r.failures),"
-                "passed=r.wasSuccessful() and r.testsRun>=93 and not r.skipped)))",
+                "passed=r.wasSuccessful() and r.testsRun>=97 and not r.skipped)))",
             )
         except (ValueError, OSError, subprocess.SubprocessError):
             report["tests"] = {"status": "unconfirmed"}

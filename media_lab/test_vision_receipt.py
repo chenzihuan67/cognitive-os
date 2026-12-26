@@ -16,7 +16,7 @@ def sample():
         wheels=True,
         public_fixtures=True,
         private_authorized=False,
-        tests=dict(total=94, skipped=0, failed=0, passed=True),
+        tests=dict(total=97, skipped=0, failed=0, passed=True),
         removed=True,
         cpu_vision_verified=True,
         gpu_verified=True,

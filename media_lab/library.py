@@ -50,6 +50,36 @@ def transferable(text):
     )
 
 
+TRACK = "|pcm16="
+
+
+def recording(item):
+    """Legacy speech has no proof of independence and cannot supply votes."""
+    profile, sep, key = item["profile"].partition(TRACK)
+    if (
+        sep
+        and re.fullmatch(r"media-extract/2:[a-f0-9]{64}", profile)
+        and re.fullmatch(r"[a-f0-9]{64}", key)
+    ):
+        return key
+    return None
+
+
+def independent(doc, target, channel, keys):
+    """Choose a single representative per recorded track, excluding the target."""
+    if channel != "speech":
+        return {key for key in keys if key != target}
+    own = recording(doc["items"][target])
+    if own is None:
+        return set()
+    chosen = {}
+    for key in sorted(set(keys)):
+        track = recording(doc["items"][key])
+        if track is not None and track != own:
+            chosen.setdefault(track, key)
+    return set(chosen.values())
+
+
 def rules(doc):
     """Derive suggestions only from two independent, compatible, owner-taught sources.
 
@@ -84,7 +114,9 @@ def proposals(doc):
             if u["history"] or group not in validated:
                 continue
             candidate, refs = validated[group]
-            support = {k: v for k, v in refs.items() if k != key}
+            support = {
+                k: refs[k] for k in sorted(independent(doc, key, u["channel"], refs))
+            }
             if len(support) >= 2:
                 yield key, n, candidate, support
 
@@ -341,7 +373,7 @@ class Library:
                 if (
                     i["assets"] == assets
                     and i["scope"] == scope
-                    and i["profile"] == recipe
+                    and i["profile"].partition(TRACK)[0] == recipe
                 ):
                     return k
             existing = {a["sha"] for i in doc["items"].values() for a in i["assets"]}
@@ -350,7 +382,11 @@ class Library:
                 "duplicate or revoked",
             )
         # No transaction or write privilege while a decoder/model is working.
-        records = extract(assets, blobs, **options)
+        track = []
+        records = extract(assets, blobs, track=track, **options)
+        if track:
+            require(len(track) == 1)
+            recipe += TRACK + track[0]
         with self.transaction() as (db, doc):
             require(receipt(doc) == old, "stale extraction")
             k = uuid.uuid4().hex

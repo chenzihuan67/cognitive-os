@@ -117,3 +117,102 @@ class Cue(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "changed"),
             ):
                 timeline(lib, key, [Q.replace("出发", "开始")])
+
+
+class TaughtSpeech(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.lib = Library.create(self.root / "library")
+        self.n = 0
+
+    def add(self, track, word="启程", scope="class", teach=False):
+        self.n += 1
+        f = self.root / f"v{self.n}.mp4"
+        f.write_bytes(bytes([self.n]))
+
+        def cropped(*args, **kwargs):
+            if track is not None:
+                kwargs["track"].append(track * 64)
+            return [unit("frame", span=[0, 1, 1, 8]), unit("speech", word, CUE["span"])]
+
+        with (
+            patch("media_lab.decode.extract", side_effect=cropped),
+            patch("importlib.metadata.version", return_value="fixture"),
+        ):
+            key = self.lib.add([f], scope, speech=self.root)
+            self.assertEqual(key, self.lib.add([f], scope, speech=self.root))
+        if teach:
+            self.lib.correct(key, 1, 0, word.replace("启程", "出发"), teach=True)
+        return key
+
+    def suggestions(self):
+        return [
+            h
+            for h in self.lib.find("出发", suggest=True)
+            if h["status"] == "suggestion"
+        ]
+
+    def test_same_audio_distinct_mux_and_unknown_sources(self):
+        self.add("a", teach=True)
+        self.add("a", teach=True)
+        self.add(None, teach=True)
+        self.add("b", scope="other", teach=True)
+        same = self.add("a")
+        other = self.add("c")
+        self.assertEqual(self.suggestions(), [])
+        self.add("b", teach=True)
+        self.assertEqual([h["item"] for h in self.suggestions()], [other])
+        self.assertNotEqual(same, other)
+        self.assertEqual(len(self.suggestions()[0]["support"]), 2)
+
+    def test_no_term_votes_from_same_track(self):
+        from media_lab.transfer import propose_term
+
+        self.add("a", "请启程", teach=True)
+        self.add("a", "准备启程", teach=True)
+        self.add("c", "启程了")
+        self.assertEqual(propose_term(self.lib, "启程"), [])
+        self.add("b", "可以启程", teach=True)
+        self.assertEqual(
+            [p["text"] for p in propose_term(self.lib, "启程")], ["出发了"]
+        )
+
+    def test_proposal_opt_in_and_withdrawal(self):
+        self.add("a", teach=True)
+        other = self.add("b", teach=True)
+        item = self.add("c")
+        stamp = self.lib.current()
+        with patch("media_lab.locate.scan", return_value=frames()):
+            with self.assertRaises(ValueError):
+                timeline(self.lib, item, [Q], suggest=True)
+            self.assertEqual(
+                timeline(self.lib, item, [Q])["results"][0]["status"], "insufficient"
+            )
+            result = timeline(self.lib, item, [Q], suggest=True, expected=stamp)[
+                "results"
+            ][0]
+            self.assertEqual(result["status"], "suggestion")
+            self.assertEqual(len(result["evidence"]["cue"]["support"]), 2)
+            self.assertEqual(self.lib.current(), stamp)
+            self.lib = self.lib.handover(self.root / "restored")
+            self.assertEqual(self.lib.current(), stamp)
+            self.lib.withdraw(other)
+            with self.assertRaises(ValueError):
+                timeline(self.lib, item, [Q], suggest=True, expected=stamp)
+            self.assertEqual(
+                timeline(
+                    self.lib, item, [Q], suggest=True, expected=self.lib.current()
+                )["results"][0]["status"],
+                "insufficient",
+            )
+
+    def test_dissent_stops_all_votes(self):
+        self.add("a", teach=True)
+        self.add("b", teach=True)
+        self.add("c")
+        self.assertEqual(len(self.suggestions()), 1)
+        other = self.add("b")
+        self.lib.correct(other, 1, 0, "暂停")
+        self.assertEqual(self.suggestions(), [])

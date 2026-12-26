@@ -87,6 +87,8 @@ def run(argv=None):
     c = cmds.add_parser("timeline")
     c.add_argument("item")
     c.add_argument("questions", nargs="+")
+    c.add_argument("--suggest", action="store_true")
+    c.add_argument("--expected")
     c = cmds.add_parser("trace")
     c.add_argument("item")
     c.add_argument("color", choices=COLORS)
@@ -136,7 +138,9 @@ def run(argv=None):
     if a.cmd == "timeline":
         from .locate import timeline
 
-        return timeline(lib, a.item, a.questions)
+        return timeline(
+            lib, a.item, a.questions, suggest=a.suggest, expected=a.expected
+        )
     if a.cmd == "trace":
         from .motion import trace
 

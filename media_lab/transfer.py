@@ -1,6 +1,6 @@
 """Owner-requested, scoped generalization to unseen sentences with traceable counterexamples."""
 
-from .library import hit, transferable
+from .library import hit, transferable, independent
 from .portable import label, require, number, receipt
 
 
@@ -48,7 +48,8 @@ def _proposals(doc, term):
         if None in options or len(options) != 1:
             continue
         ((replacement, refs),) = options.items()
-        active = [ref for ref in refs if ref[0] != k]
+        keys = independent(doc, k, u["channel"], (ref[0] for ref in refs))
+        active = [ref for ref in refs if ref[0] in keys]
         if len({r[0] for r in active}) < 2 or len({r[3:] for r in active}) < 2:
             continue
         text = u["raw"].replace(term, replacement)

@@ -252,7 +252,7 @@ def frames(asset, blob, units):
         require(not todo, "missing frame")
 
 
-def transcribe(blob, kind, folder, *, model_id=None):
+def transcribe(blob, kind, folder, *, model_id=None, track=None):
     import av
     import numpy as np
 
@@ -277,6 +277,11 @@ def transcribe(blob, kind, folder, *, model_id=None):
     require(samples)
     pcm = np.concatenate(samples)
     require(np.isfinite(pcm).all() and len(pcm) <= 121 * 16000)
+    if track is not None:
+        # One canonical digest for the full track, independent of the mux,
+        # model, language and transcript boundaries. No second decode.
+        sample = np.rint(np.clip(pcm * 32768, -32768, 32767)).astype("<i2")
+        track.append(digest(sample.tobytes()))
     if np.max(np.abs(pcm)) < 1e-6:
         return []
     model = speech_model(folder, model_id)
@@ -297,7 +302,7 @@ def transcribe(blob, kind, folder, *, model_id=None):
     return result
 
 
-def extract(assets, blobs, *, speech=None, speech_model_id=None):
+def extract(assets, blobs, *, speech=None, speech_model_id=None, track=None):
     kind = assets[0]["kind"]
     blob = blobs[0]
     result = []
@@ -318,6 +323,8 @@ def extract(assets, blobs, *, speech=None, speech_model_id=None):
     elif kind not in AUDIO:
         result = captions(kind, blob, 0)
     if speech:
-        result.extend(transcribe(blob, kind, speech, model_id=speech_model_id))
+        result.extend(
+            transcribe(blob, kind, speech, model_id=speech_model_id, track=track)
+        )
     require(0 < len(result) <= MAX_UNITS, "no evidence or over budget")
     return result
