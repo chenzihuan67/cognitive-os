@@ -44,6 +44,17 @@ jobs:
           $env:COS_SMOKE_PYTHON = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
           & .\compute_lab\Connect-Windows.cmd --smoke
           exit $LASTEXITCODE
+      - name: Build the one-time handoff and verify real agy A and B offline
+        shell: pwsh
+        run: |
+          $env:COS_SMOKE_PYTHON = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
+          $zip = Join-Path $env:RUNNER_TEMP 'cos-checks.zip'
+          $handoff = Join-Path $env:RUNNER_TEMP 'cos checks'
+          python -I -B compute_lab/build_personal.py $zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive -Path $zip -DestinationPath $handoff
+          & (Join-Path $handoff 'Run-Checks.cmd') --smoke
+          exit $LASTEXITCODE
       - name: Exercise the standalone offline batch without input
         shell: cmd
         env:

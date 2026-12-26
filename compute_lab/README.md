@@ -215,3 +215,16 @@ entry. Close the visible worker to stop it. Retain the journal until the
 mailbox is terminal. Remove the dedicated folder under LOCALAPPDATA when
 uninstalling. The --smoke option uses a temporary profile without changing
 real startup settings or contacting the mailbox.
+
+### 家庭 Windows 一次性验收
+
+第 4、5 号固定测试已经回传。第 4 号识别 RTX 3090 并完成本地推理，未确认当次显存。第 5 号确认自动领取。两次 agy_mcp 使用真实 CLI、回环模拟模型与真实 CPU 工具。旧桥仅执行固定测试，不能接收提示、程序、更新或商业调用。以下程序必须在个人 Windows 会话本地启动一次。保持原桥、全局配置、写锁和稳定版不变。
+
+- 从实验分支干净检出目录用 python -I -B compute_lab/build_personal.py ../checks.zip 构建。解压交付包后以普通用户双击 Run-Checks.cmd，保留旁边的 application.zip。启动器在临时目录校验并解包，复用既有 mcp 1.29.0 环境和官方 1.6.4 Windows x64 agy。没有安装、开机任务或云端下发。不要删除进度目录重跑。
+- 电脑空闲时，用已安装的本地 Qwen 回显 COS_READY。保留模型 12 秒并立即核对 /api/ps 的名称、摘要和显存。多卡、模型占用、采样缺失或零值均不签发显存通过。等待 Ollama 自身释放，避免卸载其他作业。
+- 真实调用只经 agy 原生登录。检查程序摘要、用户设置、全局定制、登录状态、个人 Google AI Pro 或 Ultra 标识和一致的个人 Gmail，以及 Gemini 五小时和周两个窗口。每次提交前两者均须至少剩余 20%，且不临近重置。额外扣费开启、API 凭据环境、身份或用量无法确认时停止。每次使用临时 --settings 显式禁用 useG1Credits。仅调用现有订阅，仍会消耗订阅额度。CLI 可能保留自己的会话历史和正常的系统元数据。工具策略拒绝文件读写、命令、网址访问，工作目录不含仓库或私人文件。该入口不开放给队列、MCP 或其他模型。
+- 总上限四个独立会话，按 AB、BA 依次运行相同 110 行样本（公开回归标题重复十次），固定 gemini-4-neon-high 和 high。A 直接计数，B 仅一次 cos_cpu/cpu 的 layout_report。检查原生 stream-json 的许可模式、模型、工具、参数、真实工具返回和最终答案。SQLite 先预留再执行，中断或结果不明时拒绝重试。初次结束后再次打开只尝试投递已有结论。
+- 本地 %LOCALAPPDATA%\CognitiveOS-Personal-1\report.json 保存显存字节、正确率、耗时、Token、缓存和面板变化。SQLite 保存断点和会话摘要。外部并发、计量延迟不受控制。跨重置不计差，不推断订阅节省。程序仅以个人 gh 身份对 coordination/compute-relay-v1 上独立的 compute-personal.json 用最新 blob 做条件写入。公开层只有固定检查状态与原因码，无账号、原文、路径、Token、额度或原始回执。退出码 0 为全部通过且回读确认，2 为部分通过或受阻且回读确认，3 为尚未确认投递。
+- 验证用例见 test_personal.py。Windows CI 在临时用户目录执行同一压缩包 --smoke，使用真实 agy 和本地模拟响应端，不接触家庭登录、显卡或回传文件。使用结束后可移除解压目录。保留本地记录可防止重复消费。停用旧桥仍按原有 Disable-Windows.cmd 说明操作。
+
+参考 [Antigravity 计费规则](https://antigravity.google/docs/plans/)、[无头执行与事件](https://antigravity.google/docs/cli/headless/)、[权限](https://antigravity.google/docs/permissions/)、[定制加载路径](https://antigravity.google/docs/customization-discovery/)。用量结构与公开的 [TaskbarQuota 用例](https://github.com/zioder/TaskbarQuota/blob/HEAD/tests/TaskbarQuota.Tests/AntigravityProviderTests.cs) 和 [agy-hud 用例](https://github.com/franksde/agy-hud/blob/HEAD/test/usageCommand.test.ts) 交叉核对，未引入其代码或依赖。真实账户字段仍须在家庭机器验证。
