@@ -1,1 +1,1 @@
-{"catalog":"cos-media-1","state":"awaiting_local"}
+{"catalog":"cos-media-1","checks":{"cleanup":"pass","cpu":"pass","rtx3090":"pass","suite":"pass"},"state":"verified"}
