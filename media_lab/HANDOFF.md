@@ -1,4 +1,4 @@
-> 历史版本 cd56447 的记录。当前交付见 [PILOT-REPORT.md](PILOT-REPORT.md)。
+> 历史版本 cd56447 的记录。原测评见 [PILOT-REPORT.md](PILOT-REPORT.md)。当前交付见 [隔离与复测](VAULT.md) 和 [并行开发调查](PARALLEL.md)。
 
 # Cognitive OS 视频理解实验版交付核对
 
