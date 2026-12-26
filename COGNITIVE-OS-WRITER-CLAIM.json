@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-windows-preflight-7770686",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 06:32:28 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Windows feedback: local Qwen discovery, CLI help byte accounting, unittest discovery and acceptance checks. Only compute_lab.",
+  "status": "Personal Codex verified official model selection, binary help stream counts, unittest discovery and nonzero missing inference exit. Linux 23/23 incl MCP, stdlib 21 passed 2 skipped. No deployment, main or candidate changes.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "777068639ef0137fb16b478e85aa540baa1ecf68",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/blob/777068639ef0137fb16b478e85aa540baa1ecf68/compute_lab/README.md"
+  "experimentHead": "66e91b984cc79e7a4cd3c6a16518873d579fc381",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/blob/66e91b984cc79e7a4cd3c6a16518873d579fc381/compute_lab/README.md",
+  "releasedAt": "2026-12-26 06:34:27 UTC",
+  "next": "Recheck --model auto and agy stderr on Windows. No live commercial inference or quota proof. Fresh CAS required."
 }
