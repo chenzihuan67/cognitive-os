@@ -36,6 +36,16 @@ def run(argv=None):
     c.add_argument("checksums", type=Path)
     c.add_argument("--part", type=Path, nargs="+", action="append", required=True)
     c.add_argument("--scope", default="public")
+    from .action import CHOICES
+
+    c = cmd("action")
+    c.add_argument("key")
+    c.add_argument("start_ms", type=int)
+    c.add_argument("end_ms", type=int)
+    c.add_argument("task", choices=tuple(CHOICES))
+    model = c.add_mutually_exclusive_group(required=True)
+    for option in ("xclip", "openclip32", "siglip"):
+        model.add_argument("--" + option, type=Path)
     c = cmd("overlap")
     c.add_argument("first")
     c.add_argument("second")
@@ -158,6 +168,23 @@ def run(argv=None):
     if args.cmd in ("init", "head"):
         require(args.expected is None, "unexpected binding")
         return {"head": (create if args.cmd == "init" else head)(args.root)}
+    if args.cmd == "action":
+        from .xclip import confine, XClip
+
+        confine()
+
+        def load_encoder():
+            if args.xclip is not None:
+                return XClip(args.xclip)
+            from .pooled import Pooled
+            from media_lab.vision import Onnx
+
+            tag = "openclip32" if args.openclip32 is not None else "siglip"
+            return Pooled(Onnx(tag, getattr(args, tag)))
+
+        return Project(args.root, args.expected).action(
+            args.key, args.start_ms, args.end_ms, args.task, load_encoder
+        )
     project = Project(args.root, args.expected)
     if args.cmd == "add":
         files = [args.input] + ([args.subtitles] if args.subtitles else [])

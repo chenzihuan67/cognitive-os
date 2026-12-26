@@ -153,6 +153,11 @@ class Project:
 
         return add_recording(self._view, parts, reference, scope)
 
+    def action(self, key, start_ms, end_ms, task, make_model):
+        from .action import review
+
+        return review(self._view, key, start_ms, end_ms, task, make_model)
+
     def overlap(self, first, second, *, positions=None):
         from .overlap import review
 
