@@ -1,1 +1,1 @@
-{"catalog":"cos-once-1","state":"awaiting_local"}
+{"catalog":"cos-once-1","checks":{"acp":"pass","agy_mcp":"pass","cleanup":"pass","codex":"pass","cpu":"pass","inference":"pass","offline_ab":"pass","queue":"pass","recovery":"pass","regression":"pass","rtx3090":"pass","sdk":"pass","vram":"pass"},"state":"done"}
