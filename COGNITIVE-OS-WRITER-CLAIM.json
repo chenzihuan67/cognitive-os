@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-offline-resilience-c0287c4",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 13:09:17 UTC",
@@ -9,7 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Isolated local reliability run, quota report compatibility and safe one-shot diagnostic. No old receipts modified. No cloud generation or remote jobs.",
+  "status": "Only experiment changed. Offline CLI receipt checks and bounded queue and log handling. Hosted Windows stdio and core-regression passed. Linux 167 plugin tests passed. Independent longer runs use exported copies. No commercial request or remote command from this environment.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "c0287c464013418be9e8ee878c8aed283f1d193d"
+  "experimentHead": "ebb7a83d127b67cea7452b6faae2d4ea34111cc3",
+  "releasedAt": "2026-12-26 13:41:21 UTC",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51955149157",
+  "next": "No relay task or echo retry. The separate optional local receipt is status only. A new owner must CAS claim before source changes."
 }
