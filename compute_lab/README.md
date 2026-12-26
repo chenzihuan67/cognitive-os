@@ -8,7 +8,7 @@
 py -3 -B -m compute_lab.accept --model auto
 ```
 
-Linux 可用 python 替换 py -3。默认不带 --model 时只读 Ollama 目录。auto 在已有本地目录中选首个文件体积小于 8 GB 的 Qwen 模型，发送固定的 COS_READY 测试，可能占用 GPU，沿用原有 generate_text 的 keep_alive=0。也可传本人确认的准确本地标签。请在模型服务空闲时运行。不会下载权重。检查 JSON 中每项 status、skipped、local_inference_ok、max_vram_bytes 和 GPU 名称。退出 0 只说明必需测试完成。采样未命中并不证明使用了 CPU，显存驻留也不足以证明所有层使用了 GPU。
+Linux 可用 python 替换 py -3。默认不带 --model 时只读 Ollama 目录。auto 在已有本地目录中选首个文件体积小于 8 GB 的 Qwen 模型（含 official_model_setup.MODEL_NAME 定义的 Cognitive OS 导入标签），发送固定的 COS_READY 测试，可能占用 GPU，沿用原有 generate_text 的 keep_alive=0。也可传本人确认的准确本地标签。请在模型服务空闲时运行。不会下载权重。检查 JSON 中每项 status、skipped、local_inference_ok、max_vram_bytes 和 GPU 名称。指定 --model 后，推理没有成功会保留 JSON 并退出 2。退出 0 不要求 GPU 采样命中、可选 MCP SDK 已安装或商业 CLI 已就绪。probe 中 help_bytes 为 stdout_bytes 与 stderr_bytes 的总和，包含诊断信息，不表示已经登录。采样未命中并不证明使用了 CPU，显存驻留也不足以证明所有层使用了 GPU。
 
 ## 给商业 AI 使用
 
@@ -44,6 +44,10 @@ python -B -m compute_lab status "$key" --root "$state"
 
 ## 验收记录与卸载
 
-基线和边界见 docs/architecture.md 与三方交接。代码提交 b3c48fdbf10cce664218328da376c1337750b5e8。Linux Python 3.12.14 和 MCP 1.29.0 下 18 项通过，纯标准库 16 项通过、2 项 MCP 跳过。原有 Python 回归 574 项跳过 77，零错误和失败，Node 14/14。真实 MCP 客户端调用固定测试通过。另用临时模拟可执行程序验证两类 CLI 回传和重复抑制。只实际调用 Codex 帮助。真实商业推理、订阅用量、Antigravity 版本兼容、Windows 进程清理与 3090 推理尚未验收。未更改 main 或 PR 分支，未签名部署。
+基线和边界见 docs/architecture.md 与三方交接。首版代码提交 b3c48fdbf10cce664218328da376c1337750b5e8。Linux Python 3.12.14 和 MCP 1.29.0 下 18 项通过，纯标准库 16 项通过、2 项 MCP 跳过。原有 Python 回归 574 项跳过 77，零错误和失败，Node 14/14。真实 MCP 客户端调用固定测试通过。另用临时模拟可执行程序验证两类 CLI 回传和重复抑制。只实际调用 Codex 帮助。首版 Linux 验收不覆盖真实商业推理、订阅用量、Windows 和 3090。未更改 main 或 PR 分支，未签名部署。
 
 停用客户端条目，确认队列和进程已停止，撤销专用授权，保留待核对回执。移走 compute_lab 并按需归档独立状态目录。已在临时导出副本移走插件，原队列与运行时 10 项测试通过。无核心迁移。
+
+## Windows 反馈修正
+
+7770686 的 Windows 交接报告确认精确标签可完成本地回显，自动选择漏掉官方导入标签，且 agy 帮助写入标准错误。修正后可从仓库根目录使用 python -B -m unittest discover -s compute_lab -v 或上方一次验收命令。Linux 23 项通过，纯标准库 21 项通过、2 项可选协议测试跳过。修正后的 Windows 实机自动选择和 agy 输出分流仍需复验。

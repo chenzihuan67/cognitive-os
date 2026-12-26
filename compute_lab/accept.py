@@ -16,6 +16,24 @@ from cognitive_os import ollama_adapter as api
 from .jobs import Lab
 
 
+def auto_model(installed):
+    from cognitive_os.official_model_setup import MODEL_NAME
+
+    for item in installed:
+        name, size = item.get("name"), item.get("bytes")
+        if (
+            not isinstance(name, str)
+            or type(size) is not int
+            or not 0 < size < 8_000_000_000
+        ):
+            continue
+        if name.casefold() == MODEL_NAME.casefold() or name.casefold().startswith(
+            "qwen"
+        ):
+            return name
+    return None
+
+
 def gpu_probe():
     path = shutil.which("nvidia-smi")
     if path:
@@ -83,15 +101,8 @@ def main():
         if args.model:
             model = args.model
             if model == "auto":
-                model = next(
-                    (
-                        m["name"]
-                        for m in catalog["installed"]
-                        if m["name"].lower().startswith("qwen")
-                        and 0 < m["bytes"] < 8_000_000_000
-                    ),
-                    None,
-                )
+                model = auto_model(catalog["installed"])
+            report["model_selected"] = model is not None
             stats = {"max_vram_bytes": 0, "sampling_errors": 0}
             stop = threading.Event()
             sampler = threading.Thread(
@@ -116,7 +127,11 @@ def main():
             report["observation"] = stats
     report["temporary_state_removed"] = not root.exists()
     print(json.dumps(report, ensure_ascii=True, indent=2))
-    return int(cpu.get("value") != 28 or root.exists())
+    if cpu.get("value") != 28 or root.exists():
+        return 1
+    if args.model and not report["observation"]["local_inference_ok"]:
+        return 2
+    return 0
 
 
 if __name__ == "__main__":

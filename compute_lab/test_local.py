@@ -1,6 +1,6 @@
 import unittest
 
-from .local import ROOT, compute
+from compute_lab.local import ROOT, compute
 
 
 class CPU(unittest.TestCase):

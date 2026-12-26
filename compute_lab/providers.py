@@ -130,10 +130,10 @@ def stop(proc):
     proc.wait(timeout=10)
 
 
-def invoke(argv, payload, cwd, env, seconds, cancelled):
+def invoke(argv, payload, cwd, env, seconds, cancelled, *, binary=False):
     """Bound both pipes without buffering arbitrary output or writing logs."""
     if cancelled():
-        return "cancelled", "", ""
+        return ("cancelled", b"", b"") if binary else ("cancelled", "", "")
     proc = subprocess.Popen(
         argv,
         cwd=cwd,
@@ -191,7 +191,7 @@ def invoke(argv, payload, cwd, env, seconds, cancelled):
         state = "output_limit"
     return (
         state or ("failed" if proc.returncode else "ok"),
-        *(bytes(b).decode("utf8", "replace") for b in buffers),
+        *(bytes(b) if binary else bytes(b).decode("utf8", "replace") for b in buffers),
     )
 
 
@@ -237,10 +237,21 @@ def external(provider, task, cancelled, profile=None, probe=False):
             env["CODEX_HOME"] = str(profile / ".codex")
             args, payload = adapter.args(PROMPTS[task])
         state, out, err = invoke(
-            [path, *args], payload, home, env, 15 if probe else 75, cancelled
+            [path, *args],
+            payload,
+            home,
+            env,
+            15 if probe else 75,
+            cancelled,
+            binary=probe,
         )
     if probe:
-        return {"status": state, "help_bytes": len(out.encode())}
+        return {
+            "status": state,
+            "help_bytes": len(out) + len(err),
+            "stdout_bytes": len(out),
+            "stderr_bytes": len(err),
+        }
     diagnostic = (err + "\n" + out).lower()
     if any(
         word in diagnostic

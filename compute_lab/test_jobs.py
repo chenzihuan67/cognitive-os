@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from .jobs import Lab, route
-from .providers import Antigravity, Codex, environment, external, invoke
+from compute_lab.jobs import Lab, route
+from compute_lab.providers import Antigravity, Codex, environment, external, invoke
 
 KEY = "a" * 32
 CPU = {"op": "difference", "data": {"values": [37, 9]}}
@@ -233,3 +233,91 @@ class Jobs(unittest.TestCase):
                 self.assertEqual(call(), "quota_exhausted")
                 child.return_value = ("ok", "{}", "")
                 self.assertEqual(call(), "needs_review")
+
+
+class WindowsFeedback(unittest.TestCase):
+    def test_auto_official_and_standard_tags(self):
+        from compute_lab.accept import auto_model
+
+        tag = "cos-qwen3-4b-7485fe6f:latest"
+        self.assertEqual(auto_model([{"name": tag, "bytes": 2500000000}]), tag)
+        self.assertEqual(auto_model([{"name": "Qwen3:4b", "bytes": 2000}]), "Qwen3:4b")
+
+    def test_auto_rejects_unrelated_or_oversized_models(self):
+        from compute_lab.accept import auto_model
+
+        self.assertIsNone(
+            auto_model(
+                [
+                    {"name": "cos-qwen3-4b-7485fe6f:latest", "bytes": 8000000000},
+                    {"name": "not-qwen", "bytes": 1},
+                    {"name": "qwen", "bytes": 0},
+                    {"name": "qwen", "bytes": True},
+                    {"name": "qwen", "bytes": "bad"},
+                ]
+            )
+        )
+
+    def test_help_on_either_stream(self):
+        with (
+            patch("compute_lab.providers.shutil.which", return_value="/fake/agy.exe"),
+            patch("compute_lab.providers.invoke") as run,
+        ):
+            for out, err in [(b"", b"x" * 4251), (b"help", b""), (b"\xff", b"\x80!")]:
+                run.return_value = ("ok", out, err)
+                result = external("antigravity", "check", lambda: False, probe=True)
+                self.assertTrue(run.call_args.kwargs["binary"])
+                self.assertEqual(
+                    result,
+                    {
+                        "status": "ok",
+                        "help_bytes": len(out) + len(err),
+                        "stdout_bytes": len(out),
+                        "stderr_bytes": len(err),
+                    },
+                )
+
+    def test_raw_pipes(self):
+        with tempfile.TemporaryDirectory() as home:
+            state, out, err = invoke(
+                [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    "-c",
+                    "import sys;sys.stderr.buffer.write(bytes([255])*4251)",
+                ],
+                b"",
+                home,
+                environment(home),
+                10,
+                lambda: False,
+                binary=True,
+            )
+            self.assertEqual((state, len(out), len(err)), ("ok", 0, 4251))
+
+    def test_requested_model_exit_codes(self):
+        import io
+
+        from compute_lab import accept
+
+        tag = "cos-qwen3-4b-7485fe6f:latest"
+        catalog = {"api": "ready", "installed": [{"name": tag, "bytes": 2500000000}]}
+        with (
+            patch.object(sys, "argv", ["accept", "--model", "auto"]),
+            patch.object(accept.api, "status", return_value=catalog),
+            patch.object(accept, "gpu_probe", return_value="test"),
+            patch.object(accept.unittest.TextTestRunner, "run") as runner,
+            patch("compute_lab.jobs.external", return_value={"status": "unavailable"}),
+            patch("compute_lab.jobs.infer") as infer,
+        ):
+            runner.return_value.testsRun = 0
+            runner.return_value.skipped = []
+            for status, code in [("ok", 0), ("unavailable", 2)]:
+                infer.return_value = {"status": status}
+                with patch.object(sys, "stdout", new_callable=io.StringIO) as output:
+                    self.assertEqual(accept.main(), code)
+                    report = json.loads(output.getvalue())
+                self.assertEqual(infer.call_args.args[1], tag)
+                self.assertEqual(report["observation"]["local_inference_ok"], code == 0)
+                self.assertTrue(report["temporary_state_removed"])
