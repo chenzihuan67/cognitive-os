@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-selftest-quota-a409990",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 16:33:23 UTC",
@@ -9,7 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Read P5 final and PR 6. No live submissions, private metrics, accounts or billing changes.",
+  "status": "Offline iteration CLI uses JobQueue to assess real suites and locate failures. Fixed exit-only false positives and isolated Windows Python path after test_ship failure at 0bed2c5. Linux and hosted Windows plugin 218/218 each. Windows core 443 passed 131 skipped, Node 14 passed. Linux core 482 passed 92 skipped plus 86 optional cases verified separately. No commercial calls or household changes.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "a409990800019ab7e95f123d50827de0901c76e4"
+  "experimentHead": "bd3475de02bc3968ee8344ce8f89c4ead85e2515",
+  "releasedAt": "2026-12-26 16:50:44 UTC",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51977331790",
+  "next": "Trusted experiment checkout only: python -B -m compute_lab.iterate. Earlier P5 terminal verified separately. No replay or remote tasks. No subscription savings conclusion. Claim by CAS before any new code."
 }
