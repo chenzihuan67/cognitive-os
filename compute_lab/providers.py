@@ -295,7 +295,22 @@ def run_suite(cancelled):
         summary = compute(
             "classify", {"text": (out + err).encode()[:LIMIT].decode("utf8", "ignore")}
         )
-        return {"status": state, "errors": summary, "summary": err.splitlines()[-3:]}
+        # A zero exit alone does not establish that the ten baseline
+        # queue/runtime cases actually ran. Never copy arbitrary stderr.
+        lines = []
+        try:
+            counts = compute("triage", {"text": out + "\n" + err})
+            require(counts["format"] == "unittest")
+            lines = [
+                f"Ran {counts['total']} tests",
+                f"passed={counts['passed']} skipped={counts['skipped']}",
+                f"failed={counts['failed']}",
+            ]
+            require(counts["passed"] == counts["total"] >= 10)
+        except ValueError:
+            if state == "ok":
+                state = "invalid_evidence"
+        return {"status": state, "errors": summary, "summary": lines}
 
 
 def quota_failure(text):

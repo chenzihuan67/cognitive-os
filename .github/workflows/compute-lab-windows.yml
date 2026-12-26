@@ -199,35 +199,5 @@ jobs:
       - name: Core Python and Node regression with experimental plugin present
         shell: pwsh
         run: |
-          @'
-          import json, subprocess, sys
-          from compute_lab.local import compute
-          suites = {
-              'python': [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-v'],
-              'node': ['node', '--test', '--test-reporter=tap', 'tests/test_model_intake_recovery.mjs', 'tests/test_remote_recovery.mjs']
-          }
-          failed = False
-          for label, command in suites.items():
-              child = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
-              text = child.stdout.decode('utf-8', 'replace').replace('\r\n','\n')
-              # Keep generated URLs, paths and all raw application output off the CI log.
-              summary = compute('triage', {'text': text})
-              print(label, json.dumps(summary, sort_keys=True), flush=True)
-              if label == 'python':
-                  for case in ('test_actual_windows_dpapi', 'test_managed_entry_and_read_only_prerequisite_check',
-                               'test_native_offline_preparation_stops_before_connector', 'test_titled_process_with_spaced_path',
-                               'test_job_cpu_limit_terminates_synthetic_worker', 'test_job_membership_memory_and_child_creation_limits'):
-                      lines = [row for row in text.splitlines() if row.startswith(case + ' (')]
-                      verdict = 'not_confirmed'
-                      if len(lines) == 1:
-                          if lines[0].endswith('... ok'):
-                              verdict = 'pass'
-                          elif '... skipped ' in lines[0]:
-                              verdict = 'skipped'
-                      print('Native Windows', case, verdict, flush=True)
-              failed |= bool(child.returncode or summary['failed'] or not summary['passed'])
-              if child.returncode and label == 'python':
-                  print('Failed modules:', compute('classify', {'text':text})['counts'])
-          sys.exit(int(failed))
-          '@ | python -B -
+          python -B -m compute_lab.iterate --group core
           exit $LASTEXITCODE
