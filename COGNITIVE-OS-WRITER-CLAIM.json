@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-compute-20261226-0005",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-windows-preflight-7770686",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 00:05:37 UTC",
+  "claimedAt": "2026-12-26 06:32:28 UTC",
   "scope": "Only optional compute plugin, tests and documentation on experiment/personal-compute-20261226. No main, candidate, deployment or signing.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Personal Codex optional compute_lab only. Linux 18/18 with MCP, baseline regression 574 (77 skips, 0 errors/failures), Node 14/14. CLI inference fixtures only. No deployment, signing, merging or candidate movement.",
-  "releasedAt": "2026-12-26 00:20:41 UTC",
+  "status": "Windows feedback: local Qwen discovery, CLI help byte accounting, unittest discovery and acceptance checks. Only compute_lab.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "777068639ef0137fb16b478e85aa540baa1ecf68",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/blob/777068639ef0137fb16b478e85aa540baa1ecf68/compute_lab/README.md",
-  "next": "Windows owner preflight, GPU evidence and separate review of subscription controls before live CLI testing. Fresh CAS required."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/blob/777068639ef0137fb16b478e85aa540baa1ecf68/compute_lab/README.md"
 }
