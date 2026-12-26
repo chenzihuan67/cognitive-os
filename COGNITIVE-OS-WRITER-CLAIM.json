@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-media-contained-ac22898-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 19:52:24 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "ac22898cb947f823429cb88b266208326fb4cd9c",
-  "status": "Public synthetic AppContainer decode, inference and cross-library denial qualification, speech recovery and model portability. media_lab and dedicated CI only. No private media, production, relay or home PC writes."
+  "experimentHead": "80d229db1b922ab47c416809a9b335457e4184e1",
+  "status": "Media lab 5ccaa8f synthetic CPU AppContainer double-run check, read-only speech review and conservative crossing counts after gaps. CI 52001570511 Windows and Linux public checks 88 each. See media_lab/ISOLATION.md and ISOLATION.json.",
+  "releasedAt": "2026-12-26 20:10:16 UTC",
+  "next": "Acquire a fresh CAS before writing. No private media or home GPU verification. M01 unaided ASR remains unresolved. No changes to core, main, stable or relay."
 }
