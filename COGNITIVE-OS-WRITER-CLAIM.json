@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-relay-installer-b9de312",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 08:26:20 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Personal Codex: publish verified ZIP and current-user Windows opt-in launcher",
+  "status": "Published verified Windows fixed-test ZIP and opt-in current-user sign-in installer. Hosted Windows 42/42; isolated startup marker, disable and collision checks passed. No home deployment.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "b9de312547fb53181b7220d633400eacc10747ef",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51920738181"
+  "experimentHead": "6438731672f5095045db362c2d28a57d3581d146",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51921951497",
+  "releasedAt": "2026-12-26 08:30:50 UTC",
+  "next": "Mailbox slot 3 pending Windows startup. No source changes without fresh CAS. No changes to candidate or stable."
 }
