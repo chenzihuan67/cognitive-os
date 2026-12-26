@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-test-relay-43b317d",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 08:14:26 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Personal Codex: isolated Windows test relay and fixed test receipts. No paid calls.",
+  "status": "Opt-in fixed-test relay v1. Linux and hosted Windows 42 tests OK. Cloud package seq 1 missing fixtures, corrected seq 2 passed via personal connector. No model calls. Home Windows not yet verified.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "43b317d9b417082c449d9edc642016be7c52db3a",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51919615602"
+  "experimentHead": "b9de312547fb53181b7220d633400eacc10747ef",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51920738181",
+  "releasedAt": "2026-12-26 08:21:32 UTC",
+  "next": "Data-only coordination/compute-relay-v1 slot 3 pending personal Windows startup. Do not overwrite. Fresh writer CAS required before source changes. No main, candidate or production changes."
 }
