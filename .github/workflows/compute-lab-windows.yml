@@ -149,6 +149,25 @@ jobs:
           $python = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
           & $python -B -E -s -m compute_lab.develop --strict
           exit $LASTEXITCODE
+      - name: Build and launch the complete portable Windows ZIP without personal services
+        shell: pwsh
+        run: |
+          $env:COS_SMOKE_PYTHON = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
+          $env:COS_SMOKE_ARCHIVE = Join-Path $env:RUNNER_TEMP 'codex-win.tgz'
+          $zip = Join-Path $env:RUNNER_TEMP 'COS-Windows.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'Windows 一次验收'
+          python -B -m unittest compute_lab.test_windows_once
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m compute_lab.build_windows $zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive -Path $zip -DestinationPath $dir
+          & (Join-Path $dir 'Start-Windows.cmd') --smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Encoding Ascii (Join-Path $dir 'files/program.zip') 'tampered'
+          & (Join-Path $dir 'Start-Windows.cmd') --smoke
+          if ($LASTEXITCODE -eq 0) { throw 'Changed payload was accepted' }
+          Write-Output 'Changed Windows payload rejected'
+          exit 0
   core-regression:
     if: github.repository == 'chenzihuan67/cognitive-os' && github.event.repository.private == false
     runs-on: windows-2022
@@ -181,6 +200,18 @@ jobs:
               # Keep generated URLs, paths and all raw application output off the CI log.
               summary = compute('triage', {'text': text})
               print(label, json.dumps(summary, sort_keys=True), flush=True)
+              if label == 'python':
+                  for case in ('test_actual_windows_dpapi', 'test_managed_entry_and_read_only_prerequisite_check',
+                               'test_native_offline_preparation_stops_before_connector', 'test_titled_process_with_spaced_path',
+                               'test_job_cpu_limit_terminates_synthetic_worker', 'test_job_membership_memory_and_child_creation_limits'):
+                      lines = [row for row in text.splitlines() if row.startswith(case + ' (')]
+                      verdict = 'not_confirmed'
+                      if len(lines) == 1:
+                          if lines[0].endswith('... ok'):
+                              verdict = 'pass'
+                          elif '... skipped ' in lines[0]:
+                              verdict = 'skipped'
+                      print('Native Windows', case, verdict, flush=True)
               failed |= bool(child.returncode or summary['failed'] or not summary['passed'])
               if child.returncode and label == 'python':
                   print('Failed modules:', compute('classify', {'text':text})['counts'])
