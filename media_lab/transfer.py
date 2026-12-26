@@ -1,6 +1,7 @@
 """Owner-requested, scoped generalization to unseen sentences with traceable counterexamples."""
 
 from itertools import islice
+import unicodedata
 
 from .library import hit, transferable, independent
 from .portable import label, require, number, receipt
@@ -19,6 +20,27 @@ def propose_term(lib, term):
 
 def _proposals(doc, term):
     return list(islice(iter_proposals(doc, term), 20))
+
+
+def _fold(text):
+    # Only for declining a suggestion or discounting duplicate contexts.
+    # Do not match or rewrite source strings with this representation.
+    return "".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+def _name(c):
+    return c.isascii() and (c.isalnum() or c == "_")
+
+
+def _distinct(raw, term, replacement):
+    left, _, right = raw.partition(term)
+    if (left and _name(left[-1]) and _name(term[0])) or (
+        right and _name(right[0]) and _name(term[-1])
+    ):
+        return False
+    # If both names occur the sentence may be distinguishing them explicitly.
+    other = _fold(replacement)
+    return bool(other) and other not in _fold(left) and other not in _fold(right)
 
 
 def iter_proposals(doc, term):
@@ -48,13 +70,21 @@ def iter_proposals(doc, term):
             ):
                 replacement = None
             refs = groups.setdefault(group, {}).setdefault(replacement, [])
-            if h["teach"] and transferable(raw) and transferable(answer):
-                refs.append((key, n, h["revision"], left, right))
+            if (
+                replacement is not None
+                and h["teach"]
+                and transferable(raw)
+                and transferable(answer)
+                and _distinct(raw, term, replacement)
+            ):
+                refs.append((key, n, h["revision"], _fold(left), _fold(right)))
     for g, k, n, u in pending:
         options = groups.get(g, {})
         if None in options or len(options) != 1:
             continue
         ((replacement, refs),) = options.items()
+        if not _distinct(u["raw"], term, replacement):
+            continue
         keys = independent(doc, k, u["channel"], (ref[0] for ref in refs))
         active = [ref for ref in refs if ref[0] in keys]
         if len({r[0] for r in active}) < 2 or len({r[3:] for r in active}) < 2:

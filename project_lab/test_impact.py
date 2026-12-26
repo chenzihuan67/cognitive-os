@@ -158,3 +158,39 @@ class Impact(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.live().preview(key, 0, rev, new, teach=teach, term=term)
         self.assertEqual(head(self.root), old)
+
+    def test_ambiguous_substitution_and_identifiers(self):
+        for raw in ("Start alpha1", "Install alpha1 locally"):
+            key = self.add(raw)
+            self.live().correct(key, 0, 0, raw.replace("alpha1", "beta2"), teach=True)
+        for raw in (
+            "compare alpha1 with Beta2",
+            "ＢＥＴＡ２ replaces alpha1",
+            "try alpha10",
+            "apply my_alpha1",
+            "take alpha1_branch",
+        ):
+            self.add(raw)
+        positive = self.add("试试 alpha1。")
+        (result,) = self.live().propose("alpha1")
+        self.assertEqual((result["item"], result["text"]), (positive, "试试 beta2。"))
+
+    def test_variants_of_the_same_context_not_two_proofs(self):
+        for raw in ("New 蓝海站", "ＮＥＷ  蓝海站"):
+            key = self.add(raw)
+            self.live().correct(key, 0, 0, raw.replace(TERM, NEW), teach=True)
+        self.add("明天到蓝海站")
+        self.assertFalse(self.live().propose(TERM))
+
+    def test_old_and_new_names_coexist(self):
+        self.teachers()
+        for raw in (
+            "原名蓝海站，后更名南海站",
+            "南海站曾用名蓝海站",
+            "南 海 站与蓝海站不同",
+        ):
+            self.add(raw)
+        self.assertFalse(self.live().propose(TERM))
+        song = self.add("昨天抵达蓝海站")
+        (row,) = self.live().propose(TERM)
+        self.assertEqual(row["item"], song)

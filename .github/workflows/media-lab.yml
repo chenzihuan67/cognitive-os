@@ -43,6 +43,8 @@ jobs:
         run: python -B -m media_lab.reader_trial
       - name: Measure predictions before revealing corrections
         run: python -B -m media_lab.progressive
+      - name: Check new contexts and veto recovery across a project move
+        run: python -B -m project_lab.learning_trial
       - name: Stage the pinned model and DirectML wheels
         if: runner.os == 'Windows'
         shell: pwsh
