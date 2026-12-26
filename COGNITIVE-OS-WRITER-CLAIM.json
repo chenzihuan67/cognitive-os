@@ -1,18 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-direct-echo-c83a769",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-empty-default-5d5bbf5",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 12:09:18 UTC",
+  "claimedAt": "2026-12-26 12:54:23 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "728ebb3 hosted Windows passed 5 direct checks and 134 plugin tests. Core Python 443 passed / 131 skipped, Node 14 passed. 5d5bbf5 only adds Verify-Antigravity.cmd matching hosted SHA256 36eeb6834e5e2a650c0bb8c05b69ca3ff6f32905ce8addb4c52e9e2399d898d5. Offline CLI testing only, no user account turn. Separate status-only receipt. Old relay records unchanged.",
+  "status": "Reproduce and correct the empty native config false positive. Isolated direct check only. Preserve all previous receipts and all attempt records.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "5d5bbf5f1a19c1ac46a5dfd9125eef3081c00296",
-  "releasedAt": "2026-12-26 12:18:35 UTC",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51946160918",
-  "next": "Direct response only, local user invocation. No jobs, benchmark, MCP, remote trigger or generation retry. Read compute-echo.json only for the fixed outcome. Acquire CAS before new source work."
+  "experimentHead": "5d5bbf5f1a19c1ac46a5dfd9125eef3081c00296"
 }
