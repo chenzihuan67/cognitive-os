@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-media-bd3475d-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 17:55:00 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "bd3475de02bc3968ee8344ce8f89c4ead85e2515",
-  "status": "Develop offline evidence retrieval, portable correction learning, adapter evaluation, isolation and one-pass diagnostics."
+  "experimentHead": "88e9af750a466ff9462f9639fe40b06cc2ffcaf6",
+  "status": "Isolated media_lab code cd56447. Public CI 51990530946 passed 46 tests on Windows and Linux plus separate synthetic Windows AppContainer decode. CPU queue verified. Baseline regression 794 pass, 12 skipped. HANDOFF.md and EVIDENCE.json on experiment branch. No main, candidate, production, private or core changes.",
+  "releasedAt": "2026-12-26 18:36:52 UTC",
+  "next": "Read media_lab/HANDOFF.md and acquire a fresh CAS before writing. Retain owner review for label drift. Reversed stills failed once. Independent pilot, end-to-end private isolation and home GPU qualification outstanding. Keep private use closed."
 }
