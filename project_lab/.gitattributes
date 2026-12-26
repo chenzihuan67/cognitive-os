@@ -1,0 +1,2 @@
+# Preserve exact byte digests of the public manifests on Windows.
+*.json text eol=lf
