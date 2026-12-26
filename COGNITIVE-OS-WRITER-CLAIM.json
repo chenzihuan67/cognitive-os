@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-routing-0b3122b",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-audit-5ef5131",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 08:52:51 UTC",
+  "claimedAt": "2026-12-26 09:09:05 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "PR6 handoff 8089048826. Independent offline queue batches, log triage, gated offer selection, client protocols. Linux and hosted Windows 60/60. Optional-layout Linux core 574 incl 77 skipped; node 14/14. Uninstall matched all 409 candidate files. No paid turns, production or relay dispatch.",
+  "status": "Eight-part verification, scoped local model and adapter tests, recovery and offline qualification. No paid calls or relay dispatch.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "5ef5131964d8f435d88bc8f7f20fc5f00be57247",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51925515198",
-  "releasedAt": "2026-12-26 09:05:30 UTC",
-  "next": "Fresh CAS for source edits. Home RTX and commercial account qualification remain separate, no manual message relay or user tasks requested. No quota saving claim."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51925515198"
 }
