@@ -72,3 +72,23 @@ jobs:
               raise ValueError("Unknown slot state")
           print("Windows public mailbox read and decode succeeded without a claim")
           '@ | python -B -
+      - name: Stage checksum-pinned Codex CLI for offline app-server testing
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'codex-win.tgz'
+          $bin = Join-Path $env:RUNNER_TEMP 'cos-offline-codex'
+          New-Item -Type Directory -Path $bin | Out-Null
+          Invoke-WebRequest 'https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-win32-x64.tgz' -OutFile $archive
+          $sha = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $archive -Algorithm SHA512).Hash))
+          if ($sha -cne 'd2lvL89PG2IqUOoF66EeGOUP9swhXcXDrjcEUqf0oEwa6jUWbGGpi6pnZWugr4UsqsHNcPgMlA5JnHINRH6g0Q==') { throw 'Codex package mismatch' }
+          tar -xf $archive -C $bin
+          if ($LASTEXITCODE -ne 0) { throw 'Codex unpack failed' }
+          $exe = @(Get-ChildItem $bin -Recurse -File -Filter 'codex.exe')
+          if ($exe.Count -ne 1) { throw 'Ambiguous Codex executable' }
+          Add-Content -Path $env:GITHUB_PATH -Value $exe[0].DirectoryName
+      - name: Resume queue and check both real CLI protocols without model turns
+        shell: pwsh
+        run: |
+          $python = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
+          & $python -B -E -s -m compute_lab.develop --strict
+          exit $LASTEXITCODE

@@ -13,13 +13,33 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
-        choices=["cpu", "submit", "work", "status", "cancel", "confirm-stopped"],
+        choices=[
+            "drain",
+            "cpu",
+            "submit",
+            "work",
+            "status",
+            "cancel",
+            "confirm-stopped",
+        ],
     )
-    parser.add_argument("key", help="CPU operation or 32 lowercase hex task ID")
+    parser.add_argument("--limit", type=int, default=32)
+    parser.add_argument(
+        "key", nargs="?", help="CPU operation or 32 lowercase hex task ID"
+    )
     parser.add_argument("--root", type=Path)
     parser.add_argument("--model")
     parser.add_argument("--permit", type=Path)
     args = parser.parse_args()
+    if args.action == "drain":
+        require(
+            args.root is not None
+            and args.key is None
+            and args.model is None
+            and args.permit is None
+        )
+        return Lab(args.root).drain(args.limit)
+    require(args.key is not None)
     if args.action in ("cpu", "submit"):
         raw = sys.stdin.buffer.read(512001)
         require(len(raw) <= 512000)

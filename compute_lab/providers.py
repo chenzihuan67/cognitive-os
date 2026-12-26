@@ -45,7 +45,12 @@ def codex_answer(raw):
 
 def agy_answer(raw):
     data = json.loads(raw)
-    require(data["status"] == "SUCCESS" and not data.get("error"))
+    require(
+        data["status"] == "SUCCESS"
+        and not data.get("error")
+        and not data.get("denied_actions")
+        and not data.get("tool_calls")
+    )
     return data["response"], data.get("usage")
 
 
@@ -80,6 +85,8 @@ class Antigravity:
             [
                 "-p",
                 prompt,
+                "--no-server",
+                "--disable-slash-commands",
                 "--output-format",
                 "json",
                 "--sandbox",
@@ -268,6 +275,8 @@ def external(provider, task, cancelled, profile=None, probe=False):
             "stdout_bytes": len(out),
             "stderr_bytes": len(err),
         }
+    if state in ("timeout", "cancelled", "output_limit"):
+        return {"status": state}
     diagnostic = (err + "\n" + out).lower()
     if any(
         word in diagnostic

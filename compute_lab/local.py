@@ -20,6 +20,7 @@ OPS = (
     "filter",
     "classify",
     "compact",
+    "triage",
     "batch",
     "sum",
     "difference",
@@ -59,17 +60,92 @@ def layout_sample(rows=11):
     )
 
 
-def compute(op, data):
+def validate(op, data):
     require(op in OPS and type(data) is dict)
     if op == "layout_report":
-        require(set(data) <= {"rows"})
-        sample = layout_sample(data.get("rows", 11))
-        return compute("classify", {"text": sample})
-    if op in ("sum", "difference", "batch"):
+        rows = data.get("rows", 11)
+        require(set(data) <= {"rows"} and type(rows) is int and rows in SIZES)
+    elif op in ("sum", "difference", "batch"):
         require(set(data) == {"values"})
         values = data["values"]
         require(type(values) is list and 0 < len(values) <= 4096)
         require(all(type(x) is int and abs(x) <= 10**15 for x in values))
+        require(op != "difference" or len(values) == 2)
+    else:
+        keys = (
+            {"query"}
+            if op == "search"
+            else {"query", "text"}
+            if op == "filter"
+            else {"text"}
+        )
+        require(set(data) == keys)
+        if "query" in keys:
+            require(bounded(data["query"], 120).strip())
+        if "text" in keys:
+            bounded(data["text"], 262144)
+
+
+def triage(text):
+    """Extract unittest or Node TAP counts without forwarding raw logs."""
+    runs = re.findall(r"^Ran (\d{1,8}) tests? in [0-9.]+s\s*$", text, re.MULTILINE)
+    end = re.findall(r"^(OK|FAILED)(?: \(([^\r\n]*)\))?\s*$", text, re.MULTILINE)
+    if len(runs) == len(end) == 1:
+        status, fields = end[0]
+        numbers = {}
+        for entry in fields.split(", ") if fields else []:
+            match = re.fullmatch(
+                r"(errors|failures|skipped|expected failures|unexpected successes)=(\d{1,8})",
+                entry,
+            )
+            require(match and match[1] not in numbers)
+            numbers[match[1]] = int(match[2])
+        failed = sum(
+            numbers.get(k, 0) for k in ("errors", "failures", "unexpected successes")
+        )
+        total = int(runs[0])
+        skipped = numbers.get("skipped", 0)
+        expected = numbers.get("expected failures", 0)
+        passed = total - failed - skipped - expected
+        require((status == "OK") == (failed == 0))
+        kind = "unittest"
+    else:
+        require(not runs and not end)
+        pairs = re.findall(
+            r"^(?:#|ℹ) (tests|pass|fail|skipped|todo|cancelled) (\d{1,8})\s*$",
+            text,
+            re.MULTILINE,
+        )
+        summary = {k: int(v) for k, v in pairs}
+        require(
+            len(pairs) == 6
+            and set(summary)
+            == {"tests", "pass", "fail", "skipped", "todo", "cancelled"}
+        )
+        total, passed = summary["tests"], summary["pass"]
+        failed = summary["fail"] + summary["cancelled"]
+        skipped, expected = summary["skipped"], summary["todo"]
+        kind = "tap"
+    require(total > 0 and passed >= 0 and total == passed + failed + skipped + expected)
+    return {
+        "format": kind,
+        "total": total,
+        "passed": passed,
+        "failed": failed,
+        "skipped": skipped,
+        "expected_or_todo": expected,
+    }
+
+
+def compute(op, data):
+    validate(op, data)
+    if op == "triage":
+        return triage(data["text"])
+    if op == "layout_report":
+        sample = layout_sample(data.get("rows", 11))
+        return compute("classify", {"text": sample})
+    if op in ("sum", "difference", "batch"):
+        values = data["values"]
         if op == "batch":
             return {
                 "count": len(values),
@@ -78,7 +154,6 @@ def compute(op, data):
                 "max": max(values),
             }
         if op == "difference":
-            require(len(values) == 2)
             return values[0] - values[1]
         return sum(values)
 

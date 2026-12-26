@@ -7,12 +7,15 @@ import sqlite3
 import sys
 import tempfile
 import time
+from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
 from cognitive_os.queue import JobQueue
 
-from .local import OPS, ROOT, compute, require
+from .dispatch import choose, permitted
+from .local import OPS, ROOT, compute, require, validate
+from .protocol import CLIENTS, client
 from .providers import ADAPTERS, PROMPTS, external, infer, run_suite
 
 INSTANCE = (
@@ -37,11 +40,14 @@ def route(req):
     op, data = req["op"], req["data"]
     require(type(op) is str and type(data) is dict)
     if op in OPS:
-        compute(op, data)  # validate before persistence
+        validate(op, data)
         return "cpu"
     if op == "tests":
         require(not data)
         return "cpu"
+    if op == "client":
+        require(set(data) == {"provider"} and data["provider"] in CLIENTS)
+        return "client"
     if op == "probe":
         require(set(data) == {"provider"} and data["provider"] in ADAPTERS)
         return "probe"
@@ -60,25 +66,6 @@ def route(req):
         return "ollama"
     require(data["privacy"] == "public" and data["provider"] in ADAPTERS)
     return data["provider"]
-
-
-def permitted(permit, key, backend, digest):
-    return (
-        type(permit) is dict
-        and permit.get("id") == key
-        and permit.get("provider") == backend
-        and permit.get("digest") == digest
-        and permit.get("personal_subscription_only") is True
-        and permit.get("paid_fallback_disabled") is True
-        and permit.get("reliable") is True
-        and type(permit.get("remaining")) is int
-        and permit["remaining"] > 0
-        and type(permit.get("expires")) is int
-        and time.time() < permit["expires"] <= time.time() + 300
-        and type(permit.get("profile")) is str
-        and Path(permit["profile"]).is_absolute()
-        and Path(permit["profile"]).is_dir()
-    )
 
 
 class Lab:
@@ -108,14 +95,17 @@ class Lab:
         require(len(body) <= 512000)
         digest = sha256(body).hexdigest()
         path = self.path(key, digest)
+        with closing(self.queue.connect()) as db:
+            previous = db.execute("SELECT argv FROM jobs WHERE id=?", (key,)).fetchone()
+            if previous:
+                require(json.loads(previous[0])[-1] == digest)
+                return {"id": key, "route": backend, "digest": digest}
         save(path, request)
         # Inert marker: an accidental core work-once cannot launch a provider.
         argv = [sys.executable, "-I", "-S", "-c", "raise SystemExit(78)", digest]
         try:
             self.queue.enqueue("compute", argv, key)
         except sqlite3.IntegrityError:
-            from contextlib import closing
-
             with closing(self.queue.connect()) as db:
                 row = db.execute("SELECT argv FROM jobs WHERE id=?", (key,)).fetchone()
                 require(row and json.loads(row[0])[-1] == digest)
@@ -137,6 +127,48 @@ class Lab:
             self.path(key, "cancel").touch()
         return self.status(key)
 
+    def request(self, key, digest):
+        require(re.fullmatch("[0-9a-f]{64}", digest))
+        path = self.path(key, digest)
+        require(path.stat().st_size <= 512000)
+        raw = path.read_bytes()
+        require(sha256(raw).hexdigest() == digest)
+        return json.loads(raw)
+
+    def drain(self, limit=32):
+        """Bounded FIFO batch. Never start an inference or wait on a worker."""
+        require(type(limit) is int and 1 <= limit <= 128)
+        outcomes = []
+        reason = "limit"
+        for _ in range(limit):
+            with closing(self.queue.connect()) as db:
+                row = db.execute(
+                    "SELECT id,argv,state FROM jobs WHERE state IN ('pending','running') ORDER BY rowid LIMIT 1"
+                ).fetchone()
+            if not row:
+                reason = "empty"
+                break
+            if row["state"] == "running":
+                reason = "running"
+                break
+            key = row["id"]
+            req = self.request(key, json.loads(row["argv"])[-1])
+            if route(req) not in ("cpu", "probe", "client"):
+                reason = "owner_required"
+                break
+            job = self.work(key)
+            if job["state"] in ("pending", "running"):
+                reason = "busy"
+                break
+            outcomes.append(
+                {
+                    "id": key,
+                    "state": job["state"],
+                    "status": job.get("result", {}).get("status"),
+                }
+            )
+        return {"stop": reason, "jobs": outcomes}
+
     def work(self, key, *, permit=None, model=None):
         self.path(key, "result")
         job = self.queue.claim(key)
@@ -144,12 +176,18 @@ class Lab:
             return self.status(key)
         start = time.monotonic()
         digest = json.loads(job["argv"])[-1]
-        require(re.fullmatch("[0-9a-f]{64}", digest))
-        raw = self.path(key, digest).read_bytes()
-        require(sha256(raw).hexdigest() == digest)
-        req = json.loads(raw)
+        req = self.request(key, digest)
         backend = route(req)
         data, op = req["data"], req["op"]
+        if (
+            (backend in ADAPTERS or backend == "owner-selection")
+            and isinstance(permit, dict)
+            and "offers" in permit
+        ):
+            try:
+                permit = choose(self.root, key, digest, data, permit)
+            except (TypeError, ValueError, OSError):
+                permit = None
         if backend == "owner-selection":
             selected = permit.get("provider") if type(permit) is dict else None
             if type(selected) is str and selected in ADAPTERS:
@@ -160,12 +198,24 @@ class Lab:
         if cancelled():
             result = {"status": "cancelled"}
         elif op in OPS:
-            result = {"status": "ok", "value": compute(op, data)}
+            try:
+                result = {"status": "ok", "value": compute(op, data)}
+            except (ValueError, OSError):
+                # No child or external side effect exists in these pure operations.
+                result = {"status": "invalid_evidence"}
         elif op == "tests":
             result = run_suite(cancelled)
+        elif backend == "client":
+            result = client(data["provider"], cancelled)
         elif backend == "probe":
             result = external(data["provider"], "check", cancelled, probe=True)
         elif backend == "ollama":
+            if model == "auto":
+                from cognitive_os.ollama_adapter import status
+
+                from .accept import auto_model
+
+                model = auto_model(status()["installed"])
             result = infer(data["task"], model, cancelled)
         elif (self.root / (backend + ".hold")).exists() or not permitted(
             permit, key, backend, digest
