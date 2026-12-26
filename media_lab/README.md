@@ -1,5 +1,7 @@
 # Cognitive OS · 多模态资料实验插件
 
+最新进度见 [PILOT-REPORT.md](PILOT-REPORT.md)，之前的数据保存在 [HANDOFF.md](HANDOFF.md)。
+
 只供受信的公开测试文件和合成样本使用。请勿导入私人或来源不明的文件。所有目录都由本机操作者选定，不提供网络服务或后台任务。独立目录隔离不了同一系统账户的权限。未接入生产实例。
 
 从仓库根目录运行。以 Python 3.12 Linux x64 或 3.14 Windows x64 的独立环境为例，先安装 requirements-public.txt 中固定摘要的四个二进制包。纯文本、人工更正、撤回与冷读取只需 Python 3.11+ 标准库和支持 FTS5 的 SQLite。
@@ -37,7 +39,7 @@ python -B -m media_lab /tmp/new-lab restore /tmp/portable-copy --expected CURREN
 **恢复和换宿主**　库目录含 SQLite 和库标识。父目录同级的 `库名.head.sqlite3` 单独保存活动状态和最新凭据。两个文件使用回滚日志和同步提交。禁止手工替换库文件、改变日志模式、用网络盘或将凭据当秘密口令。保存时需要同步保存可信授权状态。单独退回目录、缺失凭据或交接后再打开旧库会被拒绝。所有文件与凭据同时回滚、同账户恶意直接读写文件、物理擦除和对离线副本追回均不在保护范围内。
 
 - `handover NEW_ROOT` 完成同卷交接。先在单独目录重建停用的新库，再核对旧版本，用一个 SQLite 多数据库事务切换两个活动标志。中途来源改变，旧库继续有效，目标保持停用。目标未通过时不允许人为打开标志。这个路径不迁移旧向量，需按所选模型重新建索引。
-- `export` 产生受控明文副本，包含 evidence.json 和按摘要命名的原件。每个条目有逻辑 ID、范围、提取器标识、原始片段和人工修订链。校验算法为 SHA-256，采用规范化 UTF-8 JSON。原始时间为 [start,end,numerator,denominator]，使用左闭右开区间，秒数等于时间戳乘以后两项之比。OCR 会标明帧和原图区域。当前拒绝非零视频起点、未知时长、旋转与不支持的流。
+- `export` 产生受控明文副本，包含 evidence.json 和按摘要命名的原件。每个条目有逻辑 ID、范围、提取器标识、原始片段和人工修订链。校验算法为 SHA-256，采用规范化 UTF-8 JSON。原始时间为 [start,end,numerator,denominator]，使用左闭右开区间，秒数等于时间戳乘以后两项之比。OCR 会标明帧和原图区域。视频支持恒定的 90 度整数倍旋转。拒绝非零视频起点、未知时长或不支持的流。图像仍要求正常 EXIF 方向。未验证镜像矩阵。
 - `restore` 是给受信操作者做独立副本恢复演练的显式入口，会产生另一套本地状态。日常迁移应使用 handover。历史副本没有自动传播撤权功能。升级到新存储后，必须在新系统中重建最新授权，才能开放。早期无独立凭据的实验目录不自动提权。
 - `portable.py` 单独运行只需要 Python 标准库，可在没有原代码与 SQLite 数据库时验证并读取。独立读取器必须由操作者从另一个可信位置提供当前版本，不能证明提供的版本是最新的。不能把摘要当授权。
 - 移除应用后库、同级凭据与备份仍独立存在。未授权清除之前不会自动擦除这些资料。
@@ -61,19 +63,29 @@ python -B -m media_lab /tmp/new-lab restore /tmp/portable-copy --expected CURREN
 | `describe ITEM UNIT smol DIR` | 只读地给一帧生成未核实的描述，也支持 florence。结果没有记忆、工具或授权接口 |
 | `quote TEXT` | 按有效原词或更正做引用，拒绝越界选择、撤回和陈旧结果 |
 
-研究实测运行环境分别为 Python 3.12、ONNX Runtime 1.32.0、tokenizers 0.23.3、faster-whisper 1.2.1、CTranslate2 4.9.5，以及另一套 CPU PyTorch 2.10.0、torchvision 0.25.0、Transformers 5.27.1、num2words 0.5.14。保持模型环境可独立卸载，不修改基础安装。Windows 离线测试包只包含基础测试依赖和 DirectML 合成检查。
+研究实测运行环境分别为 Python 3.12、ONNX Runtime 1.32.0、tokenizers 0.23.3、faster-whisper 1.2.1、CTranslate2 4.9.5，以及另一套 CPU PyTorch 2.10.0、torchvision 0.25.0、Transformers 5.27.1、num2words 0.5.14。保持模型环境可独立卸载，不修改基础安装。Windows 单次检查包含基础轮子和 MobileNetV2 实际推理，不含这些大型可选模型。
 
 ## 开发回路
 
 `python -B -m media_lab.audit` 通过现有 compute_lab 运行受信的公开测试、统计日志、暂停并恢复任务，再检查结果可重复读取。此命令只给开发者使用。缺少可选媒体依赖或发生跳过时返回非零。它不把模型推理或私人资料交给商业智能体。
 
-公开对照入口分别为 media_lab.compare、media_lab.caption_trial、media_lab.order_trial 和 media_lab.roundtrip，使用 --help 查看路径参数。来源为 [Hugging Face 固定公开夹具](https://huggingface.co/datasets/hf-internal-testing/fixtures_videos/tree/e975b1ee56569c79c512e86560b8dab6812d6739) 的 archery.mp4、tennis.mp4。测试只读取画面，不分发视频。media_lab.assessment 对本地已记录的结果进行离线比较，不自动安装、授权或提升模型。用于预留集的判分函数只允许生成评审意见。未运行完整的 30 场景实测。
+公开对照入口分别为 media_lab.compare、media_lab.caption_trial、media_lab.order_trial 和 media_lab.roundtrip，使用 --help 查看路径参数。来源为 [Hugging Face 固定公开夹具](https://huggingface.co/datasets/hf-internal-testing/fixtures_videos/tree/e975b1ee56569c79c512e86560b8dab6812d6739) 的 archery.mp4、tennis.mp4。测试只读取画面，不分发视频。media_lab.assessment 对本地已记录的结果进行离线比较，不自动安装、授权或提升模型。用于预留集的判分函数只允许生成评审意见。现已用独立脚本完成 30 个受控合成场景的实测。详见最新报告。
 
 学习顺序参考 [River 渐进评估](https://github.com/online-ml/river/blob/main/river/evaluate/progressive_validation.py)，资料版本和处理器出处参考 [OpenLineage](https://github.com/OpenLineage/OpenLineage/blob/main/spec/facets/DatasetVersionDatasetFacet.json)。迁移复用 [SQLite 附加数据库事务](https://www.sqlite.org/lang_attach.html) 和标准 JSON。安全验收复用仓库现有 Convira 固定版本、原生 Windows Job、受限 OCR、GitHub 托管 AppContainer 合成探针。该探针只在一次性 CI 运行，禁止在家庭设备上手工启动。它不会将整个 Python 应用变成沙箱。
 
 ### Windows 一键诊断
 
-使用 Windows 11 x64 上现有 CPython 3.14 和 pip。解压到新目录，运行 Check-Windows.cmd。脚本只在临时目录安装核对过摘要的轮子，单独的离线包从 wheels 读取。源码版无 wheels 时从公共 PyPI 获取。报告仅留本地，不回传。测试退出码对应基础测试，显卡诊断单独记录。若识别到 RTX 3090 并有至少 4096 MiB 空闲显存，会用 DirectML 执行固定的 16 行 RGB 矩阵运算，禁用 CPU 回退。该验证不代表任何视觉大模型的性能，多显卡也不能据此确认所用适配器就是 3090。
+使用 Windows x64 上现有的 CPython 3.14 和 pip。将完整离线包解压至新目录，双击最外层 Check-Windows.cmd 一次。若改用 GitHub 的源码包，只运行 media_lab 目录中的同名脚本。源码模式从 PyPI 和 Hugging Face 分别获取固定摘要的轮子和一个视觉模型，离线包复用内置文件。依赖只安装到本次临时目录。不会注册启动项、上传结果、扫描目录或访问私人视频。停止后检查当前目录的 media-result-*.json。历史报告各自保留。
+
+程序从两段合成视频中解出六帧，以未改动的 MobileNetV2 图像分类器逐帧生成 1,000 类分数。CPU 作对照。Windows 先读 nvidia-smi，再按 DXGI 枚举顺序选择唯一匹配的 RTX 3090。若遥测缺失、显存余量低于 4096 MiB，或 GPU 忙碌度达到 60%，跳过 GPU 计算。DirectML 单独禁用 CPU 回退，核对节点执行记录和适配器。每帧与 CPU 输出的余弦相似度至少 0.999 且第一名完全相同才将 gpu_verified 置为 true。检测出硬件不代表执行过模型。资源读数只反映采样瞬间，未测峰值。两段示例用于设备一致性，不以分类标签评估图片内容。
+
+### 连续画面及例子学习
+
+- `trace ITEM purple --zone cyan` 使用可见色标查看进入或离开。必须看到同一稳定边界与连续轨迹。颜色、几何变化、跳帧或突然跳位可导致拒答。这是校准场景工具，普通背包、人与车未做通用追踪。
+- `locate ITEM "两盏灯谁先亮"` 在一个显式选择的短片上执行有限中文查询。可选参数为 `--model siglip --folder DIR`、`--image QUERY.png`、`--tessdata DIR` 和 `--alphabet-font FILE.ttc`。要求已验证的公开资源。上限 240 帧、累计 3200 万像素。此入口用于画面、字幕、受限 OCR 和校准轨迹。跨声道评估使用单独的 pilot 入口。所有文本仅作数据。连续画面和单帧检索的置信度不可直接互换。
+- `suggest-image siglip DIR ITEM UNIT --expected HEAD --example ID,UNIT,REV --example ID,UNIT,REV --example ID,UNIT,REV` 只以本次选定的视觉单元人工修订为样例。要求至少两个不同来源支持同一标签，并与至少一种竞争标签比较。近乎相同的向量不重复投票。换编码器后需重新索引。阈值是实验参数，不保证普适，不能解释成概率。
+- `propose-term TERM` 返回当前依据与版本。所有者确认时执行 `confirm-term TERM ITEM UNIT TEXT --expected HEAD`。在提交事务内重新计算建议，过期、撤回或内容不符会被拒绝。采纳不会自动变成下一次推广的支持票。
+- `node media_lab/read-export.mjs ABSOLUTE_EXPORT CURRENT_HEAD TEXT` 仅用 Node 内置模块读取可信的规范化导出，不依赖 Python 或原数据库。外部最新凭据仍必需。它只执行只读查询及摘要、版本和修订检查，不能替代权限系统或完整导入校验。
 
 ### 学习和项目的区别
 
