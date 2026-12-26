@@ -1,1 +1,1 @@
-{"catalog":"cos-windows-2","checks":{},"seq":4,"state":"checking"}
+{"catalog":"cos-windows-2","checks":{"acp":"pass","agy_mcp":"pass","codex":"unavailable","commercial":"unavailable","inference":"pass","paired":"unavailable","rtx3090":"pass","vram":"unavailable"},"seq":4,"state":"verified"}
