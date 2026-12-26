@@ -91,3 +91,11 @@ py -3 -I -B .\compute_lab\check_mcp.py --prepare ..\cos-personal-mcp
 2. 确认个人订阅仍有余量、已禁用额外收费回退且不会使用 API 凭据后才做真实测试。不确定时停在离线准备。使用同一账号、版本、模型、推理强度和空白上下文，确保无其他并发请求。每组新建独立会话，仅读取相应提示，禁止访问答案、文件、终端、网络工具或其他智能体。A 无工具，B 仅批准 mcp(cos_cpu/cpu)，实际只调用一次 layout_report。用 CLI 的 JSON 输出保存为 A.json、B.json，保存在配对目录内。不得提交原始回执、设置或会话 ID。
 3. 本地核对实际工具轨迹后填写 notes.json。same_account_model_settings 和 no_concurrent_usage 必须属实。A.tools 为 []，B.tools 为 ["cos_cpu/cpu:layout_report"]。两组 interventions 为实际人工干预次数，remaining_percent 为同一口径的 [开始剩余百分比,结束剩余百分比]。不可见或跨刷新时保留 null。自动评分依赖操作人核实工具轨迹，无法仅靠最终回答证明工具来源。
 4. 运行 python -B -m compute_lab.pair score ../cos-pair-01。只汇总正确性、用时、可见 Token、人工干预和观测到的剩余额度变化。A_minus_B 为有符号差值，quota_used_pp 单位为百分点。负数表示 B 较多。仅在正确性一致且两组正确时讨论效率。模板固定和 SDK 维护成本另记，单个小样本不能推断长期节省。重复时使用独立新目录并交换顺序。
+
+## 离线批处理与额度口径
+
+在 Windows 双击 compute_lab/Offline.cmd，或从仓库根目录运行 python -B -S -m compute_lab.batch。仅需 Python 标准库，报告另存到用户目录 CognitiveOS-reports。不会调用商业模型或读取账号。可显式传 --receipts 指定原有 11 行实验目录进行本机重算，只保存汇总结果。
+
+11 行来自真实测试标题，110、550、1100 行是同一固定样本加批次号的扩增数据，不能当作独立故障。每组在本地 CPU 重复 11 次，报告中位耗时。MCP 的 layout_report 可选 rows 参数，仅接受以上四档。SDK 和 Codex 客户端检查同步覆盖四档。pair prepare 的 --rows 选项只生成材料，没有自动推理、重试或费用。商业实验的输入规模受 CLI 参数与模型限制，未验证大提示时不可使用命令行拼接发送。
+
+A_minus_B.total_tokens 只做供应商总数的差，不重复加缓存读取或思维量。display_delta_A_minus_B_pp 为各组额度表面板变化的差，quota_attributable 恒为 false，A_minus_B.quota_used_pp 留空。notes.order 可记 AB 或 BA，若有首尾读数，display_gap_pp 报告两次会话间的显示漂移。自动评分分别标记缓存读取不一致和结构化回答冲突。不要用额外的 schema 后处理轮次代替原始输出。单轮不能证明额度拐点。对确定性聚合直接采用 CPU，已有摘要时无需再次委派模型。

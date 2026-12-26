@@ -38,3 +38,8 @@ jobs:
           $result = Get-Content (Join-Path $base 'receipt.json') -Raw | ConvertFrom-Json
           if (!$result.clients.agy.config_listed -or !$result.workspace_created) { throw 'CLI configuration unconfirmed' }
           if (!(Test-Path (Join-Path $base 'workspace/.agents/mcp_config.json'))) { throw 'Workspace config missing' }
+      - name: Exercise the standalone offline batch without input
+        shell: cmd
+        env:
+          COS_BATCH_CI: '1'
+        run: call compute_lab\Offline.cmd

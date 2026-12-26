@@ -149,3 +149,42 @@ class Pair(unittest.TestCase):
         self.notes["B"]["tools"] = []
         with self.assertRaises(ValueError):
             compare(self.a, self.b, self.notes)
+
+    def test_observed_gap_and_cache(self):
+        from compute_lab.pair import compare
+
+        self.notes.update(order="BA")
+        self.notes["B"]["remaining_percent"] = [86, 85]
+        self.notes["A"]["remaining_percent"] = [84, 84]
+        self.b["usage"]["cache_read_tokens"] = 31
+        self.a["usage"]["cache_read_tokens"] = 0
+        result = compare(self.a, self.b, self.notes)
+        self.assertEqual(result["display_gap_pp"], 1)
+        self.assertEqual(result["display_delta_A_minus_B_pp"], -1)
+        self.assertIsNone(result["A_minus_B"]["quota_used_pp"])
+        self.assertFalse(result["quota_attributable"])
+        self.assertTrue(result["cache_read_differs"])
+        self.assertEqual(result["A_minus_B"]["total_tokens"], -50)
+
+    def test_conflicting_envelope(self):
+        from compute_lab.pair import compare
+
+        report = compare(self.a, {**self.b, "structured_output": {}}, self.notes)
+        self.assertTrue(report["receipt_conflict"])
+        self.assertFalse(report["both_correct"])
+
+    def test_scale(self):
+        from compute_lab.pair import expected, offline, prompts
+
+        report = offline()
+        self.assertEqual(
+            [item["rows"] for item in report["samples"]], [11, 110, 550, 1100]
+        )
+        self.assertEqual(prompts(550)["A"].count("ERROR:"), 550)
+        self.assertIn('"rows":550', prompts(550)["B"])
+        self.assertEqual(
+            expected(1100), {"test_file_layout": 400, "test_merged_layout": 700}
+        )
+        for rows in (True, "11", 0, 11.0, 1000000):
+            with self.assertRaises(ValueError):
+                compute("layout_report", {"rows": rows})

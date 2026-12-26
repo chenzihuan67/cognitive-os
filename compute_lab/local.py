@@ -36,7 +36,11 @@ def bounded(value, size):
     return value
 
 
-def layout_sample():
+SIZES = (11, 110, 550, 1100)
+
+
+def layout_sample(rows=11):
+    require(type(rows) is int and rows in SIZES)
     source = ROOT / "compute_lab" / "layout-errors.txt"
     require(source.resolve() == source and source.stat().st_size <= 4096)
     sample = source.read_text(encoding="utf8")
@@ -44,14 +48,22 @@ def layout_sample():
         sha256(sample.encode()).hexdigest()
         == "3989d246aaaa03aa87e0a71c47afc9766b772dc895c6b7ab9f07d215ee932a9d"
     )
-    return sample
+    if rows == 11:
+        return sample
+    headers = sample.splitlines()
+    require(len(headers) == 11)
+    return "".join(
+        f"{header} [batch={batch:03d}]\n"
+        for batch in range(rows // 11)
+        for header in headers
+    )
 
 
 def compute(op, data):
     require(op in OPS and type(data) is dict)
     if op == "layout_report":
-        require(not data)
-        sample = layout_sample()
+        require(set(data) <= {"rows"})
+        sample = layout_sample(data.get("rows", 11))
         return compute("classify", {"text": sample})
     if op in ("sum", "difference", "batch"):
         require(set(data) == {"values"})

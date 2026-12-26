@@ -10,7 +10,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from .local import ROOT, require
+from .local import ROOT, SIZES, require
+from .pair import expected
 from .providers import environment
 
 NAME = "cos_cpu"
@@ -88,7 +89,19 @@ async def sdk_check():
         sample = await session.call_tool("cpu", {"op": "layout_report", "data": {}})
         summary = sample.structuredContent["result"]
         require(summary["counts"] == {"test_file_layout": 4, "test_merged_layout": 7})
-        return {"tools": ["cpu"], "value": 28, "layout": summary}
+        sizes = {}
+        for rows in SIZES[1:]:
+            response = await session.call_tool(
+                "cpu", {"op": "layout_report", "data": {"rows": rows}}
+            )
+            result = response.structuredContent["result"]
+            require(
+                not response.isError
+                and result["counts"] == expected(rows)
+                and result["total"] == rows
+            )
+            sizes[str(rows)] = result["total"]
+        return {"tools": ["cpu"], "value": 28, "layout": summary, "expanded": sizes}
 
 
 async def codex_probe(path, home):
@@ -191,7 +204,17 @@ enabled_tools = ["cpu"]
         summary = await call("layout_report", {}, 6)
         seconds = time.perf_counter() - start
         require(summary["counts"] == {"test_file_layout": 4, "test_merged_layout": 7})
+        expanded = []
+        for index, rows in enumerate(SIZES[1:], 7):
+            before = time.perf_counter()
+            result = await call("layout_report", {"rows": rows}, index)
+            elapsed = time.perf_counter() - before
+            require(result["counts"] == expected(rows) and result["total"] == rows)
+            expanded.append(
+                {"rows": rows, "seconds": round(elapsed, 6), "result": result}
+            )
         return {
+            "expanded": expanded,
             "tool_called": True,
             "value": value,
             "work_once_hits": hits["count"],
