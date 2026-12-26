@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-video-local-bd3475d",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 17:03:38 UTC",
@@ -11,5 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "bd3475de02bc3968ee8344ce8f89c4ead85e2515",
-  "status": "Video understanding, domain isolation, local retrieval and evidence. Reuse compute_lab for development."
+  "status": "Owner requested design review first. Reserved video experiment branch at unchanged compute baseline bd3475d. No source changes or private media used. Previous compute CI 51977331790.",
+  "releasedAt": "2026-12-26 17:05:23 UTC",
+  "next": "Design review. Recheck PR and claim via fresh CAS before development. Do not replay household tests."
 }
