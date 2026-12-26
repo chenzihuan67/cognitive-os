@@ -20,8 +20,10 @@ class QueueIO(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name) / "state"
-        self.lab = Lab(self.root)
+        self.lab = Lab(Path(temp.name) / "state")
+        # Windows TEMP may use an 8.3 alias. Compare paths under the same
+        # canonical directory, still requiring exactly one matching payload.
+        self.root = self.lab.root
 
     def test_point_lookup_returns_only_the_original_fields(self):
         self.lab.submit(KEY, SUM)
