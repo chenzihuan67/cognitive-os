@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-coverage-fa5acdd-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 21:55:02 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fa5acdd2c7cafeb0ee4d630b14734c3344cf2c17",
-  "status": "Experimental project isolation, reversible lifecycle and video evidence regression. Public synthetic fixtures only."
+  "experimentHead": "37f7f837ea69686649744f8cd974b2767ef570fe",
+  "status": "Verified 0fe709d scratch Studio, 885ff7d frozen predictions, ab3058c line ending fix, 37c9f27 offline staging. Public Linux CPU 113+82 checks, Windows and Linux 52017072062 green. Camera 25/30 and place 16/30 for each, 41/60 total, independent Studio sums matched.",
+  "releasedAt": "2026-12-26 22:25:06 UTC",
+  "next": "Fresh CAS for new reviewed examples and audio/visual event timing. Place bias, abstention, privacy and private GPU readiness unresolved. No production, core, main, devices, paid services or relays changed."
 }
