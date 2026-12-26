@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-p5-bounded-pairs-0dffdc3",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 15:38:35 UTC",
@@ -9,7 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Isolate bounded personal subscription qualification on fixed public samples. No real delegated work, purchases or new API billing.",
+  "status": "P5 two pairs capped at four fixed public sessions. Offline ABBA and sidecar proofs checked on Windows. Linux / hosted Windows 209 plugin tests each. No fresh personal session claimed. No deployment.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "0dffdc3657b7ba72162b191d65d65a063811f795"
+  "experimentHead": "a409990800019ab7e95f123d50827de0901c76e4",
+  "releasedAt": "2026-12-26 16:00:28 UTC",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51971394975",
+  "next": "Read compute-p5.json status only. Never replay reservations or previous tasks. Claim by new CAS before additional source work."
 }
