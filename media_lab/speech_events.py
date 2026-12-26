@@ -90,7 +90,7 @@ def features(sound):
 class ByExample:
     """Closed vocabulary acoustic retrieval, not a transcript. Operator-supplied examples."""
 
-    def __init__(self, refs, *, maximum=0.74, separation=0.045):
+    def __init__(self, refs, *, maximum=0.56, separation=0.045):
         from .portable import label
 
         require(2 <= len(refs) <= 24 and all(label(k, 48) for k in refs))
@@ -107,14 +107,36 @@ class ByExample:
 
         if len(sound) > 16000 * 8:
             return None
-        try:
-            x = features(sound)
-        except ValueError:
+        import numpy as np
+
+        # A rate conversion changes pitch and duration together. Search a fixed
+        # bounded grid before DTW, with the same grid for every competing word.
+        signals = []
+        for ratio in np.arange(0.45, 1.31, 0.05):
+            n = round(ratio * len(sound))
+            if n > 8 * 16000:
+                continue
+            try:
+                signals.append(
+                    features(
+                        np.interp(
+                            np.linspace(0, len(sound) - 1, n),
+                            np.arange(len(sound)),
+                            sound,
+                        )
+                    )
+                )
+            except ValueError:
+                continue
+        if not signals:
             return None
         scores = sorted(
             (
-                dtw_ndim.distance_fast(x, y, window=35)
-                / math.sqrt(max(len(x), len(y))),
+                min(
+                    dtw_ndim.distance_fast(x, y, window=35)
+                    / math.sqrt(max(len(x), len(y)))
+                    for x in signals
+                ),
                 tag,
             )
             for tag, y in self.refs.items()

@@ -58,6 +58,17 @@ def ocr(img, language, directory, crop=None, *, alphabet=None):
     yy, xx = (np.asarray(mono) < 135).nonzero()
     if len(yy) < 12:
         return None
+    # Printed signs are one line. Discard isolated corner specks outside its
+    # horizontal band. Preserve a multi-line ambiguity as an abstention.
+    if alphabet:
+        lines = np.unique(yy)
+        bands = np.split(lines, np.flatnonzero(np.diff(lines) > 3) + 1)
+        sizes = [int(np.sum((yy >= s[0]) & (yy <= s[-1]))) for s in bands]
+        index = int(np.argmax(sizes))
+        if sum(sizes) - sizes[index] > 0.48 * sizes[index]:
+            return None
+        keep = (yy >= bands[index][0]) & (yy <= bands[index][-1])
+        yy, xx = yy[keep], xx[keep]
     box = (int(xx.min()), int(yy.min()), int(xx.max()) + 1, int(yy.max()) + 1)
     small = ImageOps.autocontrast(mono.crop(box))
     if small.height < 10:
@@ -309,6 +320,7 @@ def solve(q, obs, encoder=None, ocr_dir=None):
                             int((x + 0.10) * w),
                             int(h * 0.52),
                         ),
+                        alphabet=ORDINALS,
                     )
                     if door and door["quote"] in note["quote"]:
                         return found(

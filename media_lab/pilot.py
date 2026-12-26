@@ -75,13 +75,14 @@ def reviewed(source):
         if case in ("M01", "M02"):
             lib.correct(key, 0, 0, "乙站" if case == "M01" else "15号")
         if case == "M03":
+            original = read(path).decode().splitlines()[-1]
             lib.withdraw(key)
             path.write_bytes(read(source / "second.srt"))
             lib.add([path])
-            require(not lib.find("旧题"))
+            require(not lib.find(original))
         if case == "M04":
             Library.create(p / "b").add([source / "second.srt"])
-            require(not lib.find("河谷"))
+            require(not lib.find(read(source / "second.srt").decode().splitlines()[-1]))
         if case == "M05":
             other = lib.add([source / "second.srt"])
             lib.correct(key, 0, 0, "东岸")

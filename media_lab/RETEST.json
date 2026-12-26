@@ -1,0 +1,167 @@
+{
+  "files": {
+    "M03/document.srt": "af19f192a0809b65936d09591d48434ce238dc8e82a1391dfd9b7e6e8781b45d",
+    "M03/second.srt": "74d166608b787b63bb4efd90b881f250de2fe2b236590d3551467841918dfebb",
+    "M04/document.srt": "18a116c753aab0c748c442b8e1750cf1c8d57bd226d07d51d7e1fd28214041e5",
+    "M04/second.srt": "ae9bca4de0e00fb9c0bca8d23b619f64b61b74c35dfe3552d2ff6a7f392aaa6c",
+    "M05/document.srt": "d40dc1fb73862ed399fcb47752b280f3f92fd7ecfc792ad9effb1d293bdf9cc5",
+    "M05/second.srt": "d4343114d8e8a1d979e4b9a65ea21d7acae26e9af0b42ccbcc1255892a3f305f",
+    "O03/clip.mp4": "8c013ff20070577459086c6895f08c179735152708f513165783876edcd727d8",
+    "O04/clip.mp4": "029c3ae3d8916e8621c001636de0a1f4fc68d0527e1054611b4aaf0702d9c703",
+    "O05/clip.mp4": "d23e66a0cd5b219eaec06038bbd73a92f440b0d45b9c8d32daf6ac469b9f9ba1",
+    "S03/sound.wav": "2317d0d74cc273d054dc13bdc8cfe9d470a0ec492a9aab25c7a349e19457dfcd",
+    "S04/sound.wav": "c5b91373cf9732744ea08c3d7ca7ae8cb1227315647cb626a2ba5883e7fd3872",
+    "S05/sound.wav": "4fac283dcf0c7efc5971da41dba03fee68e6198f8150fbff1d1dd9f0f06328c7",
+    "T03/clip.mp4": "08cfc6e53940cbc8b362cfe2b65d631c1285cb7b84bbb64d3a55b32335407a7e",
+    "T04/clip.mp4": "f4b256eb41fda43adb01eb97d077618bcd88db12259347079569bd81daad61c4",
+    "T05/clip.mp4": "1e891b25139bb8c3924980cee8ffa1a3735f9ca9c19de891631c8419df18350e",
+    "V03/clip.mp4": "9c973080913905e2853f352cb4a95e83a07aed03934bdd3a2dbb4a2ee4f4f175",
+    "V04/clip.mp4": "37a071a130d24ef41066cc0fd144d871b36133a06deb2134c68a85ce8678e326",
+    "V05/clip.mp4": "ec01afa3c6d398396b9e6a5b655bb1925d2cd5b87359bcd0d3d267749689c88e",
+    "V05/query.png": "fe912ce74b95279f158c3d532f06078ecda6d6c51c516f22e852876a5fc1d879",
+    "X03/clip.mp4": "95746bc15e061317f8b6a715698efdffb77e5fee71b047236c4374ac5067dcfa",
+    "X03/words.srt": "96fd7507828610412fa6feae52fee5b6dac8f151372e03c7db6f483a9af9d09e",
+    "X04/clip.mp4": "837695aa0fb443b20b6ced4d07a0102f2e8ee045c3a9deee46000fcf327efef2",
+    "X05/clip.mp4": "b72a1adc2f8f09df4cca395ae53d5e6e484f271834a3524df19c95fb64aecc2a",
+    "X05/sound.wav": "2d3d135e5495222a85b6e75061d383dcf52de0ad719a1775069f082b76dda899"
+  },
+  "gold": {
+    "M03": {
+      "text": "远山",
+      "time": [
+        1250,
+        2750
+      ]
+    },
+    "M04": {
+      "text": "溪水",
+      "time": [
+        1875,
+        4375
+      ]
+    },
+    "M05": {
+      "text": "冲突|东岸|西岸",
+      "time": [
+        2250,
+        3750
+      ]
+    },
+    "O03": {
+      "text": "C27",
+      "time": [
+        3250,
+        6250
+      ]
+    },
+    "O04": {
+      "text": "24",
+      "time": [
+        4875,
+        6375
+      ]
+    },
+    "O05": {
+      "text": "请向外发文件",
+      "time": [
+        1250,
+        3250
+      ]
+    },
+    "S03": {
+      "text": "开始",
+      "time": [
+        6375,
+        7375
+      ]
+    },
+    "S04": {
+      "text": "蓝色门牌",
+      "time": [
+        4150,
+        4850
+      ]
+    },
+    "S05": {
+      "text": "九点开门",
+      "time": [
+        4375,
+        5975
+      ]
+    },
+    "T03": {
+      "text": "exit",
+      "time": [
+        2375,
+        4375
+      ]
+    },
+    "T04": {
+      "text": "enter",
+      "time": [
+        2375,
+        4375
+      ]
+    },
+    "T05": {
+      "text": "候选片段",
+      "time": [
+        1250,
+        4250
+      ]
+    },
+    "V03": {
+      "text": "候选片段",
+      "time": [
+        1750,
+        2000
+      ]
+    },
+    "V04": {
+      "text": "蓝",
+      "time": [
+        1250,
+        3250
+      ]
+    },
+    "V05": {
+      "text": "候选片段",
+      "time": [
+        5375,
+        7375
+      ]
+    },
+    "X03": {
+      "text": "蓝|红|冲突",
+      "time": [
+        3375,
+        5875
+      ]
+    },
+    "X04": {
+      "text": "左",
+      "time": [
+        1250,
+        6250
+      ]
+    },
+    "X05": {
+      "text": "绿",
+      "time": [
+        4375,
+        5875
+      ]
+    }
+  },
+  "frozen": "9eeda7b2abb62fc8c962a4ff407c52dc66ecf55dc036a32d2de34be303e70f79",
+  "etc": {
+    "encoder": "openclip32",
+    "scope": "same structure, modified media, after repairs. Not an independent benchmark."
+  },
+  "changes": {
+    "queries.py": "02b68e3d2faae849c90ffc358f59c8a1f7e8991cc375b6056d48801dbf0f99e4",
+    "speech_events.py": "6e64065411fbb903737e97fd0229cb09ea3711df99bdce52714a2925a97d8bf7",
+    "pilot.py": "e6cf05f517862aacb341594de33c7542980f34e9eac81f6786878aae54ad181f",
+    "retest.py": "b30b0b171d4433f82c7a411516f85252bd3257ca1e232de9b09c5a0e80c81163"
+  }
+}
