@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-origin-00b55fa-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-overlap-64977aa-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 23:12:06 UTC",
-  "scope": "Scoped provenance grouping, preview, correction and withdrawal for project- and media-level text, visual and speech suggestions, portable preservation and offline public regression. Modify project_lab/, media_lab/ and dedicated .github/workflows/media-lab.yml only. No core, main, production, home, relay, personal content, extra fees or deployment.",
+  "claimedAt": "2026-12-26 23:25:43 UTC",
+  "scope": "Read-only CPU media overlap candidates, time-aligned evidence and project-scoped review with explicit boundaries and offline fixture studies. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No automatic grouping, kernel changes, core, stable, main, home, private media, relay or extra fees.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "64977aad3aa3f4505639a84122e5fbdd0424e585",
-  "status": "abc6660 public run 52023989611 all 3 jobs passed, 113+129 hosted. Local CPU 113+128 one Node skip covered separately. One-commit 4320 frame import and speech, vision crop, portable group and rollback controls verified.",
-  "releasedAt": "2026-12-26 23:25:35 UTC",
-  "next": "Known origins only. No private or home acceptance, deployment, main, stable, relay or core changes. Fresh claim required."
+  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
 }
