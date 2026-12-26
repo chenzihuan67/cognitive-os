@@ -1,18 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-offline-resilience-c0287c4",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-oauth-format-ebb7a83",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 13:09:17 UTC",
+  "claimedAt": "2026-12-26 14:12:25 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Only experiment changed. Offline CLI receipt checks and bounded queue and log handling. Hosted Windows stdio and core-regression passed. Linux 167 plugin tests passed. Independent longer runs use exported copies. No commercial request or remote command from this environment.",
+  "status": "Match documented personal Google OAuth login display for a local-only unsent echo. Strict identity and quota checks. No edits to any existing receipts, no request from cloud.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "ebb7a83d127b67cea7452b6faae2d4ea34111cc3",
-  "releasedAt": "2026-12-26 13:41:21 UTC",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51955149157",
-  "next": "No relay task or echo retry. The separate optional local receipt is status only. A new owner must CAS claim before source changes."
+  "experimentHead": "ebb7a83d127b67cea7452b6faae2d4ea34111cc3"
 }
