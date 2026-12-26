@@ -1,18 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-p5-bounded-pairs-0dffdc3",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-selftest-quota-a409990",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 15:38:35 UTC",
-  "scope": "Only experiment compute_lab, test CI and dedicated redacted P5 result. No edits to prior test slots, main, release or deployment.",
+  "claimedAt": "2026-12-26 16:33:23 UTC",
+  "scope": "Experiment compute_lab and its existing Windows CI only. Owner-only offline quota review and repeatable CPU self-development regression. No changes to core, candidate, relay, main or stable.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "P5 two pairs capped at four fixed public sessions. Offline ABBA and sidecar proofs checked on Windows. Linux / hosted Windows 209 plugin tests each. No fresh personal session claimed. No deployment.",
+  "status": "Read P5 final and PR 6. No live submissions, private metrics, accounts or billing changes.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "a409990800019ab7e95f123d50827de0901c76e4",
-  "releasedAt": "2026-12-26 16:00:28 UTC",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51971394975",
-  "next": "Read compute-p5.json status only. Never replay reservations or previous tasks. Claim by new CAS before additional source work."
+  "experimentHead": "a409990800019ab7e95f123d50827de0901c76e4"
 }
