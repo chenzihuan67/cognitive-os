@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-multimodal-alignment-a6feadd-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 21:39:44 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "a6feadd788565fd1548222ae8e2d00cdf2669219",
-  "status": "Experimental project isolation, reversible lifecycle and video evidence regression. Public synthetic fixtures only."
+  "experimentHead": "fa5acdd2c7cafeb0ee4d630b14734c3344cf2c17",
+  "status": "Code 54fa4c2. CI 52013694483 successful on Ubuntu and Windows including two sandbox sessions. Media 113 and project 63 passed, six known speech fixtures and FFprobe time coverage agreed, 24 good audio variants, 12 timing errors rejected, Node and independent RDF annotation checks. See project_lab/ALIGNMENT.md.",
+  "releasedAt": "2026-12-26 21:54:51 UTC",
+  "next": "No new home GPU observations. Only synthetic/public evidence. Semantic timing remains unqualified. No stable, core, main or relay changes. Fresh lock and PR read required to continue."
 }
