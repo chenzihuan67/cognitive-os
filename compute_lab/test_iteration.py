@@ -108,3 +108,15 @@ class Iteration(unittest.TestCase):
             [checks[k] for k in (a, b, c)], ["pass", "skipped", "not_confirmed"]
         )
         self.assertNotIn("why", json.dumps(checks))
+
+    def test_windows_batch_keeps_python_but_not_user_path(self):
+        import sys
+        from pathlib import Path
+
+        from compute_lab.iterate import windows_tools
+
+        with patch.dict(os.environ, {"PATH": "unrelated-login-tools"}):
+            tools = windows_tools("SystemRoot")
+        self.assertIn(str(Path(sys.executable).parent), tools["PATH"].split(os.pathsep))
+        self.assertNotIn("unrelated-login-tools", tools["PATH"])
+        self.assertIn(".EXE", tools["PATHEXT"].split(";"))

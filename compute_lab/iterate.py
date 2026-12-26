@@ -72,6 +72,26 @@ def assess(label, state, text, directory):
     return result
 
 
+def windows_tools(system_root):
+    # Legacy .cmd --help probes use "where py" and then "python".
+    # Reuse this interpreter without inheriting login tools or user PATH.
+    system = Path(system_root) / "System32"
+    return {
+        "PATH": os.pathsep.join(
+            map(
+                str,
+                (
+                    system,
+                    system / "WindowsPowerShell/v1.0",
+                    Path(sys.executable).parent,
+                ),
+            )
+        ),
+        "PATHEXT": ".COM;.EXE;.BAT;.CMD",
+        "COMSPEC": str(system / "cmd.exe"),
+    }
+
+
 def execute(label, folder):
     # This is an owner entry point. Test code in a trusted checkout runs as
     # the local user. Never register this runner as a provider or MCP tool.
@@ -79,12 +99,10 @@ def execute(label, folder):
     del env["COS_COMPUTE_CHILD"]
     env.update(COS_ITERATING="1", PYTHONUTF8="1")
     if os.name == "nt":
-        system = Path(env["SystemRoot"]) / "System32"
         env.update(
             APPDATA=str(folder),
             LOCALAPPDATA=str(folder),
-            PATH=os.pathsep.join((str(system), str(system / "WindowsPowerShell/v1.0"))),
-            COMSPEC=str(system / "cmd.exe"),
+            **windows_tools(env["SystemRoot"]),
         )
     if label == "node":
         node = shutil.which("node")
