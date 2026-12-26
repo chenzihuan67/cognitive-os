@@ -65,3 +65,18 @@ py -3 -I -B .\compute_lab\check_mcp.py
 使用随机不存在的本地模型标签验证失败路径，不拉取模型。商业 CLI 仅探测帮助。子进程 missing_model_exit 为 2 是预期结果。外层命令要求套件未跳过、模型不可用、状态与临时虚拟环境均清理后才返回 0。请保留 JSON 和外层退出码。该检查不证明商业客户端已连接或订阅额度有节省。
 
 66e91b9 的 Windows 反馈已确认官方标签自动推理、帮助输出分流和测试发现，标准库环境 21 项通过、2 项可选 MCP 跳过。本次新增独立入口在 Linux Python 3.12.14 实测 23 项全通过，Windows 独立 MCP 结果待回传。
+
+## 独立客户端工作区
+
+在可信的 Windows 实验仓库根目录，选一个尚不存在、仅本人可写的仓库外路径。
+
+```powershell
+py -3 -I -B .\compute_lab\check_mcp.py --prepare ..\cos-personal-mcp
+```
+
+这次保留 venv、receipt.json 和 workspace/.agents/mcp_config.json。不会覆盖已有目录。重复验证可在仓库根目录运行 ..\cos-personal-mcp\venv\Scripts\python.exe -B -m compute_lab.clients，无需重装。卸载时先退出客户端，确认无在途任务，再移走专用目录。配置引用生成时的绝对路径和当前检出代码，移动路径或更新源码需要重新审核。
+
+- SDK 用相同启动参数校验工具仅有 cpu。若本机提供原生 agy，使用临时 HOME 中的独立配置执行 agy mcp list，检查 cos_cpu 是否列为 stdio enabled。该结果不代表日常配置已生效。按[官方说明](https://antigravity.google/docs/mcp/?tab=cli)，只有从专用 workspace 目录开启已信任的个人会话后，才能通过 /mcp 确认工作区注册。1.6.4 的 mcp list 本身可能只显示用户级配置。未修改真实用户设置或提交提示。
+- 若提供支持该协议的原生 Codex，使用临时 HOME 和本地空端点调用 app-server 的 mcpServer/tool/call。只发送固定参数，不发起模型 turn。不可用或不兼容单独标记。工具响应是数据，不能执行返回的指令。
+- layout-errors.txt 为本次开发产生的 11 行公开回归错误标题。cpu 的 layout_report 使用空对象，按固定摘要核验源文件。配对任务 A 读取标题并独立分类，B 只取工具摘要。正确答案为 test_file_layout 4、test_merged_layout 7。工具调用计时不含模型推理。字节不等于 token 或订阅额度。尚未核实个人订阅费用与额度时，不发送商业模型请求。
+- workflow 仅针对本公开实验分支使用标准 Windows 托管机，按官方清单的 SHA512 校验临时 CLI，不登录或部署。临时配置识别、真实 SDK 调用和模型自主选择工具是不同验收项。

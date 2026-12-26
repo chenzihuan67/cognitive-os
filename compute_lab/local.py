@@ -14,7 +14,16 @@ SOURCES = {
     "ollama_adapter": "2a71f6e0e0ae22d1f646308f3f79dcce1789ab0cb2b2d50f1e789fdff42a9bd3",
     "resource_envelope": "046eddad3936aad5b827a17bebeee70c82eb1f50a95ab3713c5a6a4ed754bbe0",
 }
-OPS = ("search", "filter", "classify", "compact", "batch", "sum", "difference")
+OPS = (
+    "layout_report",
+    "search",
+    "filter",
+    "classify",
+    "compact",
+    "batch",
+    "sum",
+    "difference",
+)
 
 
 def require(ok):
@@ -29,6 +38,16 @@ def bounded(value, size):
 
 def compute(op, data):
     require(op in OPS and type(data) is dict)
+    if op == "layout_report":
+        require(not data)
+        source = ROOT / "compute_lab" / "layout-errors.txt"
+        require(source.resolve() == source and source.stat().st_size <= 4096)
+        sample = source.read_text(encoding="utf8")
+        require(
+            sha256(sample.encode()).hexdigest()
+            == "3989d246aaaa03aa87e0a71c47afc9766b772dc895c6b7ab9f07d215ee932a9d"
+        )
+        return compute("classify", {"text": sample})
     if op in ("sum", "difference", "batch"):
         require(set(data) == {"values"})
         values = data["values"]

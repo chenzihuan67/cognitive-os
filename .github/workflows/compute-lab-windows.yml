@@ -19,5 +19,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - name: Disposable stdio and missing-model check without commercial inference
-        run: python -I -B compute_lab/check_mcp.py
+      - name: Stage official Antigravity 1.6.4 on this disposable runner only
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:RUNNER_TEMP 'cos-verified-cli'
+          New-Item -Type Directory -Path $bin | Out-Null
+          $exe = Join-Path $bin 'agy.exe'
+          Invoke-WebRequest -Uri 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/windows-x64/cli_windows_x64.exe' -OutFile $exe
+          $expected = '23a63ac81eac53b55b62f41638b684a38c80a961a875999e71a14279e6e338582264a270c1fa09871006522839c3af8dd1e22a980f14e6e6728c90fced14bb2c'
+          if ((Get-FileHash $exe -Algorithm SHA512).Hash -ne $expected) { throw 'Checksum mismatch' }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+      - name: Prepare isolated workspace and verify SDK plus CLI registration without inference
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP 'cos-prepared'
+          python -I -B compute_lab/check_mcp.py --prepare $base
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $result = Get-Content (Join-Path $base 'receipt.json') -Raw | ConvertFrom-Json
+          if (!$result.clients.agy.config_listed -or !$result.workspace_created) { throw 'CLI configuration unconfirmed' }
+          if (!(Test-Path (Join-Path $base 'workspace/.agents/mcp_config.json'))) { throw 'Workspace config missing' }
