@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-project-evidence-b96d925-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 21:06:08 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b96d9257c51125e8d262c185c2e8f623578c76a3",
-  "status": "Experimental project isolation, reversible lifecycle and video evidence regression. Public synthetic fixtures only."
+  "experimentHead": "a6feadd788565fd1548222ae8e2d00cdf2669219",
+  "status": "Experimental code f517a84. Project-bound review, recovery, withdrawal and cross-project evidence tests. 113 media and 49 project tests passed. Unchanged core 562 passed 12 skipped with pinned dependencies, 218 compute and 14 Node passed. CI run 52012002930 passed all three jobs including hosted Windows AppContainer. See project_lab/FINDINGS.md and EVIDENCE.json.",
+  "releasedAt": "2026-12-26 21:39:28 UTC",
+  "next": "General time alignment and transfer still limited. No private approval or new home GPU test. No changes to main, core, stable builds or relays. Recheck PR and claim a fresh CAS before further code."
 }
