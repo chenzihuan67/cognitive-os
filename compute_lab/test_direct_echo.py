@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import io
 import json
 import os
 import sqlite3
@@ -10,9 +11,9 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, redirect_stdout
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
 from compute_lab import build_echo, model_check, personal_gate, personal_trials
@@ -95,6 +96,89 @@ class Sink:
 
 
 class TestDirect(unittest.TestCase):
+    def test_generated_entry_reopen_and_receipt(self):
+        """Use the real Windows lock on CI. Only synthetic reports and a local sink."""
+        mod = generated()
+        events = stream("A")
+        events[-1]["result"]["response"] = "COS_READY"
+        ok = ("ok", "\n".join(map(json.dumps, events)), "")
+        for reply, expected, code in (
+            (ok, mod.status("verified", "complete"), 0),
+            (("timeout", "", ""), mod.status("unconfirmed", "cli"), 2),
+        ):
+            with tempfile.TemporaryDirectory(prefix="echo path ") as folder:
+                home = Path(folder).resolve()
+                local = home / "Local"
+                state = local / "CognitiveOS-Personal-1"
+                state.mkdir(parents=True)
+                db_path = state / "echo.sqlite"
+                with closing(sqlite3.connect(db_path)) as db:
+                    db.executescript("""
+                        CREATE TABLE direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT);
+                        INSERT INTO direct_result VALUES(1,'held','profile');
+                        INSERT INTO direct_result VALUES(2,'held','usage_table');
+                        CREATE TABLE model_check(id INTEGER PRIMARY KEY, state TEXT);
+                    """)
+                sink = Sink(mod.EMPTY)
+                console = io.StringIO()
+                windows = SimpleNamespace(
+                    name="nt",
+                    environ=os.environ,
+                    pathsep=os.pathsep,
+                    defpath=os.defpath,
+                )
+                shell = Mock()
+                shell.windll.shell32.IsUserAnAdmin.return_value = 0
+                # Never refer to a real account, executable, credential or repository.
+                env = {
+                    "PATH": "",
+                    "PROGRAMFILES": str(home),
+                    "LOCALAPPDATA": str(local),
+                }
+                with (
+                    patch.dict(os.environ, env, clear=True),
+                    patch.dict(
+                        sys.modules, {} if os.name == "nt" else {"msvcrt": Mock()}
+                    ),
+                    patch.object(Path, "home", return_value=home),
+                    patch.object(mod, "os", windows),
+                    patch.object(mod, "ctypes", shell),
+                    patch.object(mod, "Mailbox", return_value=sink),
+                    patch.object(mod, "check_binary"),
+                    patch.object(
+                        mod,
+                        "invoke",
+                        side_effect=[
+                            ("ok", "", LOGIN),
+                            ("ok", json.dumps(native_report()), ""),
+                            reply,
+                        ],
+                    ) as invoke,
+                    redirect_stdout(console),
+                ):
+                    self.assertEqual(mod.run_direct(), code)
+                    self.assertEqual(mod.run_direct(), code)
+                self.assertEqual(sink.doc, expected)
+                self.assertEqual(sink.writes, 1)
+                self.assertEqual(invoke.call_count, 3)
+                self.assertEqual(
+                    invoke.call_args.args[0][1:], mod.command("agy", "echo")[1:]
+                )
+                self.assertNotIn("gmail", console.getvalue())
+                self.assertNotIn("remaining_fraction", console.getvalue())
+                self.assertEqual(
+                    {p.name for p in state.iterdir()}, {"guard", "echo.sqlite"}
+                )
+                with closing(sqlite3.connect(db_path)) as db:
+                    self.assertEqual(
+                        db.execute("SELECT COUNT(*) FROM direct_result").fetchone(),
+                        (3,),
+                    )
+                    self.assertEqual(
+                        db.execute("SELECT state FROM model_check").fetchall(),
+                        [("pass" if code == 0 else "reserved",)],
+                    )
+
     def test_json_receipt_precedes_any_text_display(self):
         mod = generated()
         doc = native_report()
