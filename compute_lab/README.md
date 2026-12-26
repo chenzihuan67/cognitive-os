@@ -51,3 +51,17 @@ python -B -m compute_lab status "$key" --root "$state"
 ## Windows 反馈修正
 
 7770686 的 Windows 交接报告确认精确标签可完成本地回显，自动选择漏掉官方导入标签，且 agy 帮助写入标准错误。修正后可从仓库根目录使用 python -B -m unittest discover -s compute_lab -v 或上方一次验收命令。Linux 23 项通过，纯标准库 21 项通过、2 项可选协议测试跳过。修正后的 Windows 实机自动选择和 agy 输出分流仍需复验。
+
+## Windows MCP 独立验收
+
+在已审核的实验分支仓库根目录使用 Python 3.11+，运行一次即可。
+
+```powershell
+py -3 -I -B .\compute_lab\check_mcp.py
+```
+
+该命令新建临时虚拟环境，从 PyPI 安装 requirements-oss-lab.txt 指定的 mcp==1.29.0 及其依赖（仅二进制轮子，传递依赖未锁定）。需要网络和可用的 venv、pip。系统 Python 与商业客户端配置不变。仅做本地协议验证，不注册常驻服务。标准测试通过 SDK 的真实 stdio 客户端调用 cpu、检查未授权工具拒绝，并在明确启用受信测试时调用固定 regression 套件。只在信任当前源码时执行。
+
+使用随机不存在的本地模型标签验证失败路径，不拉取模型。商业 CLI 仅探测帮助。子进程 missing_model_exit 为 2 是预期结果。外层命令要求套件未跳过、模型不可用、状态与临时虚拟环境均清理后才返回 0。请保留 JSON 和外层退出码。该检查不证明商业客户端已连接或订阅额度有节省。
+
+66e91b9 的 Windows 反馈已确认官方标签自动推理、帮助输出分流和测试发现，标准库环境 21 项通过、2 项可选 MCP 跳过。本次新增独立入口在 Linux Python 3.12.14 实测 23 项全通过，Windows 独立 MCP 结果待回传。
