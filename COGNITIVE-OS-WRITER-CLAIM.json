@@ -1,18 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-oauth-format-ebb7a83",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-independent-cpu-10717b1",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 14:12:25 UTC",
+  "claimedAt": "2026-12-26 14:26:09 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Experiment only. Personal login display compatibility and strict local preconditions. Both hosted Windows jobs succeeded. 170 plugin tests passed on Linux and hosted Windows. No remote command, live inference or deployment from cloud.",
+  "status": "Independent bounded CPU batches and resumable development evidence. No changes to remote jobs, packaged direct echo, model access or original queue.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "10717b1f9e6a6840c920d385f0037d489f6ddf86",
-  "releasedAt": "2026-12-26 14:21:13 UTC",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51959683137",
-  "next": "No relay tasks, receipt edits or model retries. The separate local echo path handles only a fixed optional status. Future source changes need a new CAS claim."
+  "experimentHead": "10717b1f9e6a6840c920d385f0037d489f6ddf86"
 }
