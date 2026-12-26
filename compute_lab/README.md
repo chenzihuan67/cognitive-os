@@ -136,9 +136,9 @@ Never modify a running slot. Example shape (replace expired values):
 - accept combines them. Success requires done and all requested checks pass.
 
 The SQLite journal retries delivery without rerunning tests. After an ambiguous
-crash a matching running claim becomes interrupted. If reservation succeeded
-locally but the claim never reached GitHub, a replay is refused. Inspect the
-slot and use a higher seq after confirming no writer is running. Expired tasks
+crash a matching running claim becomes interrupted. New reservations allow at most three claim attempts
+for the identical pending blob with the same random claim. A durable barrier
+precedes execution. Legacy ambiguous entries still fail closed. Expired tasks
 are never executed. These data records do not authorize source writes. Source
 changes still require the separate project writer lock.
 

@@ -157,19 +157,44 @@ def tick(box, db, run=execute):
     db.execute(
         "CREATE TABLE IF NOT EXISTS jobs(seq INTEGER PRIMARY KEY, claim TEXT, report TEXT)"
     )
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS reservations(seq INTEGER PRIMARY KEY, blob TEXT, attempts INTEGER)"
+    )
     running = doc
     if doc["state"] == "pending":
         if not 0 < doc["expires"] - time.time() <= 8 * 86400:
             return "expired"
-        running = dict(doc, state="running", claim=secrets.token_hex(16))
         with db:
             db.execute("BEGIN IMMEDIATE")
-            if db.execute("SELECT coalesce(max(seq),0) FROM jobs").fetchone()[0] >= seq:
+            latest = db.execute("SELECT coalesce(max(seq),0) FROM jobs").fetchone()[0]
+            if latest > seq:
                 return "replay refused"
+            if latest == seq:
+                record = db.execute(
+                    "SELECT claim,attempts FROM jobs JOIN reservations USING(seq) "
+                    "WHERE seq=? AND blob=? AND report IS NULL",
+                    (seq, str(sha)),
+                ).fetchone()
+                if not record:
+                    return "replay refused"
+                running = request(json.loads(record[0]))
+                if running != dict(doc, state="running", claim=running["claim"]):
+                    return "replay refused"
+                if record[1] >= 3:
+                    return "claim retry limit"
+            else:
+                running = dict(doc, state="running", claim=secrets.token_hex(16))
+                db.execute(
+                    "INSERT INTO jobs(seq,claim) VALUES (?,?)", (seq, encode(running))
+                )
+                db.execute("INSERT INTO reservations VALUES (?,?,0)", (seq, str(sha)))
             db.execute(
-                "INSERT INTO jobs(seq,claim) VALUES (?,?)", (seq, encode(running))
+                "UPDATE reservations SET attempts=attempts+1 WHERE seq=?", (seq,)
             )
         sha = box.replace(sha, running)
+        # Commit the execution fence before any test can start.
+        with db:
+            db.execute("DELETE FROM reservations WHERE seq=?", (seq,))
         results = run(doc["job"])
         require(
             set(results) == set(CHECKS[doc["job"]])
@@ -184,6 +209,8 @@ def tick(box, db, run=execute):
     ).fetchone()
     if not row:
         return "unowned"
+    with db:
+        db.execute("DELETE FROM reservations WHERE seq=?", (seq,))
     if row[0] is None:
         receipt = dict(running, state="interrupted")
     else:
@@ -198,9 +225,73 @@ def tick(box, db, run=execute):
     return encode(receipt).decode().strip()
 
 
+def verify_recovery():
+    """Offline test of first claim failure, restart, lost receipt and second job."""
+
+    class OfflineSlot:
+        def __init__(self):
+            self.sha = 1
+            self.doc = {
+                "seq": 1,
+                "catalog": VERSION,
+                "job": "accept",
+                "state": "pending",
+                "expires": int(time.time()) + 600,
+            }
+            self.failed = set()
+
+        def read(self):
+            return self.doc.copy(), self.sha
+
+        def replace(self, sha, doc):
+            require(self.sha == sha)
+            if doc["state"] not in self.failed:
+                self.failed.add(doc["state"])
+                raise TimeoutError
+            self.doc = doc
+            self.sha += 1
+            return self.sha
+
+    box = OfflineSlot()
+    calls = []
+
+    def run(job):
+        calls.append(job)
+        return execute(job)
+
+    with tempfile.TemporaryDirectory() as temp:
+        for attempt in range(4):
+            db = sqlite3.connect(Path(temp) / "journal.sqlite")
+            try:
+                tick(box, db, run)
+            except TimeoutError:
+                require(attempt in (0, 1))
+            finally:
+                db.close()
+        require(box.doc["state"] == "done" and calls == ["accept"])
+        results = box.doc["results"]
+        box.doc = {
+            "seq": 2,
+            "catalog": VERSION,
+            "job": "regression",
+            "state": "pending",
+            "expires": int(time.time()) + 600,
+        }
+        box.sha += 1
+        db = sqlite3.connect(Path(temp) / "journal.sqlite")
+        try:
+            tick(box, db, run)
+        finally:
+            db.close()
+        require(box.doc["state"] == "done" and calls == ["accept", "regression"])
+        require(box.doc["results"] == {"regression": "pass"})
+    print("Offline claim and receipt recovery, restart and second pickup passed")
+    return results
+
+
 def main():
     if sys.argv[1:] == ["--verify"]:
-        result = execute("accept")
+        result = verify_recovery()
         print(result)
         return int(set(result.values()) != {"pass"})
     require(len(sys.argv) == 1)

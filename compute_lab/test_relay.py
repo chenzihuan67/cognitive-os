@@ -79,6 +79,64 @@ class Relay(unittest.TestCase):
             self.tick()
         self.run_tests.assert_not_called()
 
+    def test_timeout_before_delivery(self):
+        with (
+            patch.object(self.box, "replace", side_effect=TimeoutError) as put,
+            self.assertRaises(TimeoutError),
+        ):
+            self.tick()
+        previous = put.call_args.args[1]
+        with patch.object(self.box, "replace", wraps=self.box.replace) as retry:
+            self.tick()
+            self.assertEqual(retry.call_args_list[0].args[1], previous)
+        self.assertEqual(self.box.doc["state"], "done")
+        self.run_tests.assert_called_once()
+
+    def test_timeout_after_delivery(self):
+        put = self.box.replace
+
+        def lost(sha, doc):
+            put(sha, doc)
+            raise TimeoutError
+
+        with (
+            patch.object(self.box, "replace", side_effect=lost),
+            self.assertRaises(TimeoutError),
+        ):
+            self.tick()
+        self.tick()
+        self.assertEqual(self.box.doc["state"], "interrupted")
+        self.run_tests.assert_not_called()
+
+    def test_claim_limit(self):
+        with patch.object(self.box, "replace", side_effect=TimeoutError) as put:
+            for _ in range(3):
+                with self.assertRaises(TimeoutError):
+                    self.tick()
+            self.assertEqual(self.tick(), "claim retry limit")
+            self.assertEqual(put.call_count, 3)
+        self.run_tests.assert_not_called()
+
+    def test_no_retry_if_blob_changed(self):
+        with (
+            patch.object(self.box, "replace", side_effect=TimeoutError),
+            self.assertRaises(TimeoutError),
+        ):
+            self.tick()
+        self.box.sha += 1
+        self.assertEqual(self.tick(), "replay refused")
+        self.run_tests.assert_not_called()
+
+    def test_no_replay_after_execution_started(self):
+        original = self.box.doc.copy()
+        self.run_tests.side_effect = KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            self.tick()
+        self.box.doc = original
+        self.box.sha = 1
+        self.assertEqual(self.tick(), "replay refused")
+        self.run_tests.assert_called_once()
+
     def test_crash(self):
         self.run_tests.side_effect = KeyboardInterrupt
         with self.assertRaises(KeyboardInterrupt):
