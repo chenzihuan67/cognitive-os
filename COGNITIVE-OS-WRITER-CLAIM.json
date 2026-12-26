@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-independent-cpu-10717b1",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 14:26:09 UTC",
@@ -9,7 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Independent bounded CPU batches and resumable development evidence. No changes to remote jobs, packaged direct echo, model access or original queue.",
+  "status": "Experiment only. Independent CPU queue batches, one-call MCP bundles and verified local Windows package reuse. Hosted Windows checked 182 plugin tests and both workflow jobs passed. No change to existing receipt records, no live inference or deployment from cloud.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "10717b1f9e6a6840c920d385f0037d489f6ddf86"
+  "experimentHead": "25b03ca5cb667e5e47b687e62f7e5ae27cd04d9a",
+  "releasedAt": "2026-12-26 14:38:46 UTC",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51961894015",
+  "next": "No new relay tasks or model retries. Keep account validation local. Future source changes need a new CAS claim."
 }
