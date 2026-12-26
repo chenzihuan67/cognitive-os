@@ -70,7 +70,26 @@ def command(exe, arm):
     ]
 
 
-def checked_result(raw, arm):
+def check_layout_tool(step, pending, completed):
+    require(step["tool_name"] == "call_mcp_tool")
+    tool = step["tool_info"]
+    require(
+        tool["name"] == "call_mcp_tool"
+        and tool["parameters"] == PARAMS
+        and type(tool["parameters"]["Arguments"]["data"]["rows"]) is int
+    )
+    idx = step["step_index"]
+    if step["state"] == "ACTIVE":
+        pending.add(idx)
+        return
+    require(step["state"] == "DONE" and not tool.get("error"))
+    output = json.loads(tool["output"], object_pairs_hook=unique)
+    require(output == {"result": compute("layout_report", {"rows": ROWS})})
+    pending.discard(idx)
+    completed.append(idx)
+
+
+def checked_result(raw, arm, check_tool=None):
     """Check the actual CLI stream, never infer tool use from an answer."""
     events = [
         json.loads(line, object_pairs_hook=unique)
@@ -101,25 +120,15 @@ def checked_result(raw, arm):
         if kind in ("user_input", "agent_response", "thinking", "checkpoint"):
             require(not step.get("tool_name") and not step.get("tool_info"))
             continue
-        require(kind == "tool" and arm == "B" and step["tool_name"] == "call_mcp_tool")
-        tool = step["tool_info"]
-        require(
-            tool["name"] == "call_mcp_tool"
-            and tool["parameters"] == PARAMS
-            and type(tool["parameters"]["Arguments"]["data"]["rows"]) is int
-        )
-        idx = step["step_index"]
-        if step["state"] == "ACTIVE":
-            pending.add(idx)
-            continue
-        require(step["state"] == "DONE" and not tool.get("error"))
-        output = json.loads(tool["output"], object_pairs_hook=unique)
-        require(output == {"result": compute("layout_report", {"rows": ROWS})})
-        pending.discard(idx)
-        completed.append(idx)
+        require(kind == "tool" and arm == "B" and check_tool is not None)
+        check_tool(step, pending, completed)
     require(not pending and len(completed) == int(arm == "B"))
     result = events[-1]["result"]
-    require(result["conversation_id"] == sid and result.get("num_turns") == 1)
+    require(
+        result["conversation_id"] == sid
+        and type(result.get("num_turns")) is int
+        and result["num_turns"] == 1
+    )
     for key in ("model", "model_id"):
         require(result.get(key, MODEL) == MODEL)
     return sid, result, len(completed)
@@ -141,7 +150,7 @@ def echo(exe, env, work):
 
 def parse(raw, arm):
     require(arm in ("A", "B"))
-    sid, result, calls = checked_result(raw, arm)
+    sid, result, calls = checked_result(raw, arm, check_layout_tool)
     item = measure(result, {"interventions": 0}, ROWS)
     require(item["seconds"] is not None and not item["schema_conflict"])
     item.update(arm=arm, tool_calls=calls)

@@ -29,6 +29,16 @@ jobs:
           $expected = '23a63ac81eac53b55b62f41638b684a38c80a961a875999e71a14279e6e338582264a270c1fa09871006522839c3af8dd1e22a980f14e6e6728c90fced14bb2c'
           if ((Get-FileHash $exe -Algorithm SHA512).Hash -ne $expected) { throw 'Checksum mismatch' }
           Add-Content -Path $env:GITHUB_PATH -Value $bin
+      - name: Verify direct echo file with Windows cmd and offline agy without a personal login
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'Check Antigravity.cmd'
+          python -B -m compute_lab.build_echo $file
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $file --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m compute_lab.test_direct_echo
+          exit $LASTEXITCODE
       - name: Prepare isolated workspace and verify SDK plus CLI registration without inference
         shell: pwsh
         run: |

@@ -32,7 +32,7 @@ class Sample(Exchange):
         return result
 
 
-def smoke():
+def smoke(*, direct=None):
     from . import personal
 
     require(personal.CATALOG == "cos-personal-1")
@@ -63,12 +63,14 @@ def smoke():
         try:
             http.script = Exchange({})
             http.script.calls = []
-            echo(exe, env, home / "echo")
+            (direct or echo)(exe, env, home / "echo")
             require(http.script.step == 1 and not (home / "echo/.agents").exists())
             print(
                 "Local model fixture, real agy, direct COS_READY, no tool calls",
                 flush=True,
             )
+            if direct is not None:
+                return
             for arm in "AB":
                 http.script = Sample(arm)
                 sid, row = invoke_arm(exe, env, home / arm, arm)

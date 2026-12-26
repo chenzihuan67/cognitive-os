@@ -151,8 +151,8 @@ def profile(home):
                 guard(name.endswith(".json") and read(f) in ({}, []), "profile")
 
 
-def identity(*sources):
-    """A table can prove available quota, never a personal account or plan."""
+def identity(*sources, native_table=None):
+    """Ordinary jobs always require an explicit plan. Echo may verify both groups."""
 
     def active(obj):
         if type(obj) is dict:
@@ -178,7 +178,7 @@ def identity(*sources):
     info = clean("\n".join(evidence(s) for s in sources))
     guard(
         not re.search(
-            r"workspace|enterprise|pay.as.you.go|business|organization account|api.key|vertex|cloud billing|signed out|not logged|not signed in|gemini team|Google AI (?:Plus|Free)\b",
+            r"workspace|enterprise|pay.as.you.go|business|organization account|api.key|vertex|cloud billing|signed out|not logged|not signed in|gemini team|Google AI (?:Plus|Free)\b|\btrial\b|\bnon.consumer\b",
             info,
             re.IGNORECASE,
         ),
@@ -199,7 +199,38 @@ def identity(*sources):
         and next(iter(emails)).endswith(("@gmail.com", "@googlemail.com")),
         "identity",
     )
-    guard(len(plans) == 1, "plan")
+    if not plans and native_table is not None:
+        # agy 1.6.4 does not always print a plan label. Only the direct echo
+        # can use this narrow form. Team plans have pay-as-you-go partner
+        # models, not both included partner windows. Require a native login
+        # identifying the same personal user independently of the quota table.
+        guard(len(sources) == 2 and sources[1] == native_table, "identity")
+        guard(
+            re.fullmatch(
+                r"(?:Logged in as|Signed in as|Authenticated as)\s+"
+                + re.escape(next(iter(emails)))
+                + r"\.?",
+                clean(sources[0]),
+                re.IGNORECASE,
+            ),
+            "identity",
+        )
+        rows = [
+            " ".join(x.split()) for x in clean(native_table).splitlines() if x.strip()
+        ]
+        guard(len(rows) == 5 and rows[0] == "Quota:", "plan")
+        for group in ("Gemini Models", "Claude and GPT models"):
+            lines = [x for x in rows[1:] if x.startswith(group + " ")]
+            guard(len(lines) == 2, "plan")
+            try:
+                text_meter(
+                    "Quota:\n"
+                    + "\n".join("Gemini Models" + x[len(group) :] for x in lines)
+                )
+            except ValueError:
+                raise Hold("plan") from None
+    else:
+        guard(len(plans) == 1, "plan")
     return next(iter(emails))
 
 

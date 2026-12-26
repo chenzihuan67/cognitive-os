@@ -244,3 +244,11 @@ real startup settings or contacting the mailbox.
 诊断区分 CLI 读取失败（usage_read）、普通表格缺失或无效（usage_table）、数据冲突（usage_conflict）、账号（identity）、订阅（plan）、额外扣费（credits）、余量（reserve）和刷新边界（reset）。旧版 meter 记录保留原义。旧验收包和既有终态不会被源码更新改写。历史调用和配对结果只能说明对应版本及样本的行为。离线回环不证明商业模型实测或订阅节省。
 
 参考 [官方 CLI 用量说明](https://antigravity.google/docs/cli/commands/usage/) 和 [CodexBar 公开用量样例](https://github.com/steipete/CodexBar/blob/HEAD/Tests/CodexBarTests/AntigravityCLIUsageReportTests.swift)。回归测试使用合成时间和数值。
+
+### Windows 单次直调
+
+在实验目录运行 `python -B -m compute_lab.build_echo Verify-Antigravity.cmd` 可生成一个可读文件。构建使用现有校验函数及固定参数，没有网络下载。文件只需在已有个人登录的 Windows 用户下启动一次。它复用 Python 3.11+ 和已校验的 agy 1.6.4，不安装软件、不启动桥接服务、不读取任务、不改变登录、启动项或全局设置。传入 `--self-test` 仅检查封装，不访问账号，也不提交回显。
+
+本机先检查账号、设置及最新额度。直调使用 `agy login --status` 和 `agy usage`。没有显示套餐名称时，仅当原生登录独立标明单一个人 Gmail，且 Gemini 和 Claude/GPT 两组都完整显示按周及五小时的内含额度时，才允许使用这一特征核验。依据 [官方用量页面](https://antigravity.google/docs/cli/commands/usage/) 和 [套餐规则](https://antigravity.google/docs/plans/)，团队版的第三方模型按量结算。百分比本身不能核验身份。拒绝第三方计费、组织账号、额外积分开关和额度不明情形。保留至少 20% 的调用前余量门槛，禁止跨临近刷新窗口启动。只在新空目录进行一次指定模型的 COS_READY 回显，禁用命令、文件、网络工具和 MCP。检查同一个会话内的事件、零工具、单轮、正确回答和正的用量字段。调用不通过调度器，不执行实际工作。
+
+本地 `%LOCALAPPDATA%\CognitiveOS-Personal-1\echo.sqlite` 在请求前占位。任何不明结果均不重放。状态传输发生在检查之后，通过个人 gh 仅向协调分支的 compute-echo.json 写入 catalog、state、reason 三个固定枚举字段。必须匹配空白回执和最新 blob，不覆盖已有终态。网络超时仅重试投递。verified/complete 表示这次本机单轮回显通过，held 表示未提交新请求，unconfirmed 表示无法确认回显。此文件不接受命令，旧任务和旧验收结果均保留。托管测试只使用合成账号与本地回环，不证明订阅实测。
