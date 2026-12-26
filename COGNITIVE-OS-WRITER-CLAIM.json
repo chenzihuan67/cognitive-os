@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-batch-3f78554",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 08:05:10 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Personal Codex: automated offline scale checks and conservative quota reporting. No new paid or authenticated inference.",
+  "status": "Autonomous CPU and MCP scale checks complete. Linux and hosted Windows 32/32 incl standalone batch qualification. No commercial inference or private data publication. No main, candidate, deployment or signing changes.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "3f78554c9ffcc1144042f50ea553e85f961f7c96",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51917940633"
+  "experimentHead": "43b317d9b417082c449d9edc642016be7c52db3a",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51919615602",
+  "releasedAt": "2026-12-26 08:08:35 UTC",
+  "next": "Use CPU directly for deterministic counts. No attributable subscription benefit established. Any future write requires fresh CAS."
 }
