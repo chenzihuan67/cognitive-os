@@ -1,0 +1,23 @@
+name: Compute lab Windows MCP compatibility
+on:
+  push:
+    branches: [experiment/personal-compute-20261226]
+    paths: ['compute_lab/**', '.github/workflows/compute-lab-windows.yml']
+permissions:
+  contents: read
+jobs:
+  stdio:
+    if: github.repository == 'chenzihuan67/cognitive-os' && github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Disposable stdio and missing-model check without commercial inference
+        run: python -I -B compute_lab/check_mcp.py
