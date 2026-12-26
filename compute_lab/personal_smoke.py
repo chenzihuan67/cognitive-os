@@ -33,6 +33,9 @@ class Sample(Exchange):
 
 
 def smoke():
+    from . import personal
+
+    require(personal.CATALOG == "cos-personal-1")
     exe = binary("agy")
     require(exe)
     with (

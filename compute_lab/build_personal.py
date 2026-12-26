@@ -40,7 +40,9 @@ def add(archive, name, data):
 def make(out):
     buf = io.BytesIO()
     names = subprocess.check_output(
-        ["git", "ls-files", "--", "cognitive_os", "compute_lab"], cwd=ROOT, text=True
+        ["git", "ls-files", "--", "cognitive_os", "compute_lab", "check_instance.py"],
+        cwd=ROOT,
+        text=True,
     ).splitlines()
     with zipfile.ZipFile(buf, "w") as payload:
         for name in sorted(names):
