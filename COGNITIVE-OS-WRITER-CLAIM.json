@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-claim-retry-6438731",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 08:38:35 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Investigate pending receipt and prevent pre-claim delivery stalls. Isolated relay plugin and installer only.",
+  "status": "Fixed bounded retry for claims not delivered. Linux 47 tests, hosted Windows CI passed. Personal Windows not confirmed. Unclaimed 3 canceled by CAS, identical acceptance 4 pending.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "6438731672f5095045db362c2d28a57d3581d146",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51921951497"
+  "experimentHead": "0b3122b9b0884ff8f7bdea1b204e1e2ba1f11742",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51923153503",
+  "releasedAt": "2026-12-26 08:42:25 UTC",
+  "next": "Automatic follow-up paused. No duplicate dispatch. New CAS before source writes."
 }
