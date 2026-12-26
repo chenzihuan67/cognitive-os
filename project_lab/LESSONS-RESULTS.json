@@ -1,0 +1,449 @@
+{
+  "base": "37f7f837ea69686649744f8cd974b2767ef570fe",
+  "transfer_protocol": "5d71436734062a068b45914288b9e20c9fed6ee6",
+  "event_protocol": "3f7f10fb97e16fb8011243501bd4b365f5e49145",
+  "input_fix": "01b3262e60ba445bffe80d41279266ed16ca7f38",
+  "transfer_ci": 52018278657,
+  "event_ci": 52018793107,
+  "ci": {
+    "run": 52019271754,
+    "jobs": [
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160839552055,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160839552339,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160840914926,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "local_cpu": {
+    "media_lab": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "project_lab": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 10599,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 98,
+          "skipped": 0,
+          "total": 98
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    }
+  },
+  "source": "Selected validation clips from Perception Test. CC BY 4.0, Copyright 2022 DeepMind Technologies Limited",
+  "transfer": {
+    "siglip": {
+      "cache_removed": 43,
+      "extra_model_calls": 0,
+      "images": 44,
+      "removed": true,
+      "reused": 12,
+      "withdrawal": true,
+      "text": {
+        "correct": 15,
+        "wrong": 9,
+        "withheld": 0,
+        "outside_withheld": 0,
+        "by_class": [
+          3,
+          12
+        ]
+      },
+      "nearest": {
+        "correct": 0,
+        "wrong": 0,
+        "withheld": 24,
+        "outside_withheld": 4,
+        "by_class": [
+          0,
+          0
+        ]
+      },
+      "forced": {
+        "correct": 16,
+        "wrong": 8,
+        "withheld": 0,
+        "outside_withheld": 0,
+        "by_class": [
+          8,
+          8
+        ]
+      },
+      "lesson": {
+        "correct": 4,
+        "wrong": 0,
+        "withheld": 20,
+        "outside_withheld": 4,
+        "by_class": [
+          2,
+          2
+        ]
+      },
+      "refusals": {
+        "weak": 24
+      },
+      "text_to_forced": {
+        "gained": 5,
+        "lost": 4
+      },
+      "prediction_sha": "bef3bd1bff8a4a38790cb6c80d5c91bd908cbfb053b26bb95f42c8cd8d20f2ae",
+      "profile": "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+    },
+    "openclip32": {
+      "cache_removed": 43,
+      "extra_model_calls": 0,
+      "images": 44,
+      "removed": true,
+      "reused": 12,
+      "withdrawal": true,
+      "text": {
+        "correct": 15,
+        "wrong": 9,
+        "withheld": 0,
+        "outside_withheld": 0,
+        "by_class": [
+          3,
+          12
+        ]
+      },
+      "nearest": {
+        "correct": 0,
+        "wrong": 0,
+        "withheld": 24,
+        "outside_withheld": 4,
+        "by_class": [
+          0,
+          0
+        ]
+      },
+      "forced": {
+        "correct": 15,
+        "wrong": 9,
+        "withheld": 0,
+        "outside_withheld": 0,
+        "by_class": [
+          8,
+          7
+        ]
+      },
+      "lesson": {
+        "correct": 6,
+        "wrong": 3,
+        "withheld": 15,
+        "outside_withheld": 4,
+        "by_class": [
+          2,
+          4
+        ]
+      },
+      "refusals": {
+        "weak": 19
+      },
+      "text_to_forced": {
+        "gained": 5,
+        "lost": 5
+      },
+      "prediction_sha": "b18bb04e4ee23b854551f6a005cd3fb1d1e1eda4888f2770eb7a9b766f77fd5c",
+      "profile": "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83"
+    }
+  },
+  "impact": {
+    "original": {
+      "method": [
+        "6ae21ffd21f51d8dba96898fc5b6cf71bdbd878dbae88c58c8e8642ada43b098",
+        "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf",
+        [
+          "2.5.5",
+          "19.1.0",
+          "1.18.1",
+          "2.5.0"
+        ],
+        "c47654b0fc8b2da5237ffefee37f40f647faacfa7a791e39ccdfca5266d7e4b7",
+        "429193e69253a1133e2b42122b746286bf5a26fdb504320ab7bcb57b875c6eb0",
+        "9db32f558a985d656acf4fbdc8fa578539247bde9f0ac0811625a50612bedae3"
+      ],
+      "trial_sha": "5fb4bd1900a31bb3a4edc5d7a30e42b888c5dc3259c0824689407565ab499f10",
+      "totals": {
+        "decode_us": 82879722,
+        "decoded": 10193,
+        "model_us": 2413369,
+        "samples": 5465307,
+        "signal_us": 9289264,
+        "windows": 533,
+        "frame_verified": 23,
+        "frame_mismatch": 1,
+        "actions_excluded": 6
+      },
+      "all": {
+        "peaks": 245,
+        "intervals": 83,
+        "covered": 80,
+        "inside": 85,
+        "outside": 160,
+        "joint": 78,
+        "near_onset": 78,
+        "unmapped": 0,
+        "negatives": 8,
+        "negatives_triggered": 8,
+        "actions": 84,
+        "action_covered": 80,
+        "peaks_with_frame_reference": 233
+      },
+      "gated": {
+        "peaks": 77,
+        "intervals": 83,
+        "covered": 64,
+        "inside": 67,
+        "outside": 10,
+        "joint": 60,
+        "near_onset": 62,
+        "unmapped": 0,
+        "negatives": 8,
+        "negatives_triggered": 0,
+        "actions": 84,
+        "action_covered": 62,
+        "peaks_with_frame_reference": 68
+      }
+    },
+    "repeat": {
+      "method": [
+        "6ae21ffd21f51d8dba96898fc5b6cf71bdbd878dbae88c58c8e8642ada43b098",
+        "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf",
+        [
+          "2.5.5",
+          "19.1.0",
+          "1.18.1",
+          "2.5.0"
+        ],
+        "c47654b0fc8b2da5237ffefee37f40f647faacfa7a791e39ccdfca5266d7e4b7",
+        "429193e69253a1133e2b42122b746286bf5a26fdb504320ab7bcb57b875c6eb0",
+        "5548ef7109ebc75a3581847b06f45f7fb726f8253f54bcce59bc9a357af6a45f"
+      ],
+      "trial_sha": "1fe77d8e0dde23f68d626ad04d2e0d7d5bbb5f0d4054132f2a0c5b47f86f6652",
+      "totals": {
+        "decode_us": 87954455,
+        "decoded": 10193,
+        "model_us": 2494929,
+        "samples": 5465307,
+        "signal_us": 11537964,
+        "windows": 533,
+        "frame_verified": 23,
+        "frame_mismatch": 1,
+        "actions_excluded": 6
+      },
+      "all": {
+        "peaks": 245,
+        "intervals": 83,
+        "covered": 80,
+        "inside": 85,
+        "outside": 160,
+        "joint": 78,
+        "near_onset": 78,
+        "unmapped": 0,
+        "negatives": 8,
+        "negatives_triggered": 8,
+        "actions": 84,
+        "action_covered": 80,
+        "peaks_with_frame_reference": 233
+      },
+      "gated": {
+        "peaks": 77,
+        "intervals": 83,
+        "covered": 64,
+        "inside": 67,
+        "outside": 10,
+        "joint": 60,
+        "near_onset": 62,
+        "unmapped": 0,
+        "negatives": 8,
+        "negatives_triggered": 0,
+        "actions": 84,
+        "action_covered": 62,
+        "peaks_with_frame_reference": 68
+      }
+    },
+    "input_validation": {
+      "max_abs": 1.3661725521087646,
+      "outside_samples": 30,
+      "affected": 6
+    },
+    "changed_scores": 5,
+    "changed_gate": 0,
+    "largest_delta": 0.0859375,
+    "frame_indexes_identical": true,
+    "ffprobe": {
+      "ffprobe_decoded": 10193,
+      "ffprobe_exact_frames": 245,
+      "matched": true,
+      "verified": {
+        "all": {
+          "outside": 160,
+          "covered": 80,
+          "action_covered": 80,
+          "peaks": 245,
+          "negatives_triggered": 8,
+          "inside": 85,
+          "joint": 78,
+          "near_onset": 78
+        },
+        "gated": {
+          "covered": 64,
+          "action_covered": 62,
+          "peaks": 77,
+          "negatives_triggered": 0,
+          "inside": 67,
+          "joint": 60,
+          "near_onset": 62,
+          "outside": 10
+        }
+      }
+    }
+  },
+  "new_home_run": false,
+  "private_approved": false
+}
