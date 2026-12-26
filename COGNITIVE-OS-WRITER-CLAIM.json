@@ -1,9 +1,9 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-media-bd3475d-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-media-pilot-88e9af7-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 17:55:00 UTC",
+  "claimedAt": "2026-12-26 18:39:33 UTC",
   "scope": "Isolated media_lab plugin, tests, handoff and dedicated public synthetic CI only. No private data, stable installation, core, candidate, main or paid services.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
@@ -11,7 +11,5 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "88e9af750a466ff9462f9639fe40b06cc2ffcaf6",
-  "status": "Isolated media_lab code cd56447. Public CI 51990530946 passed 46 tests on Windows and Linux plus separate synthetic Windows AppContainer decode. CPU queue verified. Baseline regression 794 pass, 12 skipped. HANDOFF.md and EVIDENCE.json on experiment branch. No main, candidate, production, private or core changes.",
-  "releasedAt": "2026-12-26 18:36:52 UTC",
-  "next": "Read media_lab/HANDOFF.md and acquire a fresh CAS before writing. Retain owner review for label drift. Reversed stills failed once. Independent pilot, end-to-end private isolation and home GPU qualification outstanding. Keep private use closed."
+  "status": "Implement and verify bounded temporal retrieval, transferable learning, adapter tests, 30-scene pilot and isolated offline real-vision GPU qualification. No private data or production changes."
 }
