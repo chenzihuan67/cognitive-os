@@ -252,7 +252,7 @@ def frames(asset, blob, units):
         require(not todo, "missing frame")
 
 
-def transcribe(blob, kind, folder, *, model_id=None, track=None):
+def waveform(blob, kind):
     import av
     import numpy as np
 
@@ -277,11 +277,23 @@ def transcribe(blob, kind, folder, *, model_id=None, track=None):
     require(samples)
     pcm = np.concatenate(samples)
     require(np.isfinite(pcm).all() and len(pcm) <= 121 * 16000)
+    return pcm
+
+
+def pcm16(pcm):
+    import numpy as np
+
+    return np.rint(np.clip(pcm * 32768, -32768, 32767)).astype("<i2").tobytes()
+
+
+def transcribe(blob, kind, folder, *, model_id=None, track=None):
+    import numpy as np
+
+    pcm = waveform(blob, kind)
     if track is not None:
         # One canonical digest for the full track, independent of the mux,
         # model, language and transcript boundaries. No second decode.
-        sample = np.rint(np.clip(pcm * 32768, -32768, 32767)).astype("<i2")
-        track.append(digest(sample.tobytes()))
+        track.append(digest(pcm16(pcm)))
     if np.max(np.abs(pcm)) < 1e-6:
         return []
     model = speech_model(folder, model_id)

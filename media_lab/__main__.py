@@ -30,7 +30,7 @@ def run(argv=None):
     c.add_argument("--speech-model", choices=tuple(SPEECH_PROFILES))
     c = cmds.add_parser("review-speech")
     c.add_argument("item")
-    c.add_argument("model", choices=tuple(SPEECH_PROFILES))
+    c.add_argument("model", choices=(*SPEECH_PROFILES, "vosk-cn"))
     c.add_argument("folder", type=Path)
     c.add_argument("--expected")
     c = cmds.add_parser("find")

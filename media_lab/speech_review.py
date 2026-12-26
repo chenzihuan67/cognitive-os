@@ -64,7 +64,6 @@ def align(original, proposed):
 
 def review(lib, key, folder, model_id, *, expected=None):
     """No re-ingest, no cache mutation, and no approval or training by consensus."""
-    tag = speech_tag(model_id)
     with lib.transaction() as (db, doc):
         head = receipt(doc)
         require(expected is None or head == expected, "outdated library")
@@ -72,9 +71,18 @@ def review(lib, key, folder, model_id, *, expected=None):
         asset = item["assets"][0]
         require(asset["kind"] in AUDIO + VIDEO)
         blob = lib.asset(db, asset)
-    options = dict(speech=folder, speech_model_id=model_id)
-    target = profile(item["assets"], **options)
-    rows = transcribe(blob, asset["kind"], folder, model_id=model_id)
+    if model_id == "vosk-cn":
+        from .vosk_review import recognize
+        from .decode import pcm16, waveform
+
+        # Only the selected audio is passed over the bounded worker pipe.
+        pcm = pcm16(waveform(blob, asset["kind"]))
+        target, revision, rows = recognize(pcm, folder)
+    else:
+        revision = PINS[speech_tag(model_id)]["rev"]
+        options = dict(speech=folder, speech_model_id=model_id)
+        target = profile(item["assets"], **options)
+        rows = transcribe(blob, asset["kind"], folder, model_id=model_id)
     result = align(item["units"], rows)
     with lib.transaction() as (_, doc):
         require(receipt(doc) == head, "changed during review")
@@ -85,7 +93,7 @@ def review(lib, key, folder, model_id, *, expected=None):
         original_profile=original,
         alternate_profile=target,
         distinct_profile=target != original,
-        model_revision=PINS[tag]["rev"],
+        model_revision=revision,
         has_alternate_segments=bool(rows),
         segments=result,
         automatic_update=False,
