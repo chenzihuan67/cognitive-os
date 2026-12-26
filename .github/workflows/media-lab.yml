@@ -39,18 +39,32 @@ jobs:
         run: python -B -m unittest discover -s media_lab -v
       - name: Measure predictions before revealing corrections
         run: python -B -m media_lab.progressive
-      - name: Verify the one-pass Windows launcher with temporary wheel installation
+      - name: Stage the pinned model and DirectML wheels
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -B -m media_lab.vision_setup .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -I -B -m pip download --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r media_lab/requirements-dml.txt -d wheels
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m media_lab.bundle "$env:RUNNER_TEMP/COS-Vision" wheels mobilenetv2-7.onnx
+      - name: Run the offline launcher and require actual MobileNetV2 inference
         if: runner.os == 'Windows'
         shell: cmd
         run: |
-          mkdir "%RUNNER_TEMP%\public-check"
-          xcopy /e /i /q /y media_lab "%RUNNER_TEMP%\public-check\media_lab"
+          cd /d "%RUNNER_TEMP%\COS-Vision"
+          call Check-Windows.cmd --ci
           if errorlevel 1 exit /b 1
-          xcopy /e /i /q /y wheels "%RUNNER_TEMP%\public-check\wheels"
-          if errorlevel 1 exit /b 1
-          cd /d "%RUNNER_TEMP%\public-check"
-          call media_lab\Check-Windows.cmd --ci
-          exit /b %errorlevel%
+          python -I -B -c "import json,pathlib; p,=pathlib.Path('.').glob('media-result-*.json'); r=json.loads(p.read_text()); assert r['cpu_vision_verified'] and r['public_suite_passed'] and r['removed']; p.unlink()"
+      - name: Provide the tested standalone Windows ZIP
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cognitive-OS-Windows-Vision
+          path: ${{ runner.temp }}/COS-Vision/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 1
   isolated-video:
     if: github.repository == 'chenzihuan67/cognitive-os' && github.event.repository.private == false
     runs-on: windows-2022

@@ -1,0 +1,15 @@
+Cognitive OS / local visual test / Windows x64 + CPython 3.14 + pip
+
+解压到独立可写目录，双击 Check-Windows.cmd 一次。没有账号、私有视频、远程指令或状态回传。
+完整的 GitHub Actions 压缩包已含所有依赖。若使用 GitHub 源码压缩包，请进入 media_lab 目录，
+首次运行会从官方 PyPI 和 Hugging Face 下载按固定 SHA-256 核验的公开测试依赖和 MobileNetV2。
+不改全局安装。脚本会运行合成短片测试，再在 6 个实际解码帧上跑 ImageNet 图像分类模型。
+只有唯一匹配的 RTX 3090、显存有余量、负荷较低才尝试 DirectML。
+GPU 结果必须有节点执行记录，并与 CPU 结果对照一致。脚本不会终止游戏或其他进程。
+结果只保存在本地 media-result-*.json。gpu_verified 为 true 才确认本次显卡推理。
+该包不包含个人视频、云服务、训练、语音、在线图文模型或常驻程序，也不启用生产版功能。
+
+The unchanged mobilenetv2-7.onnx weight file is from the ONNX Model Zoo.
+https://huggingface.co/onnxmodelzoo/mobilenetv2-7/tree/b055c14ebe95ca2df473547484e4d447867951ed
+License Apache-2.0. See LICENSE-MobileNet.txt. Original package files retain their notices.
+DirectML device selection follows https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html
