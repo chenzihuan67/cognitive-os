@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-origin-00b55fa-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 23:12:06 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "00b55fa4ed53574a49a0b96a15433048077a3cf6",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "64977aad3aa3f4505639a84122e5fbdd0424e585",
+  "status": "abc6660 public run 52023989611 all 3 jobs passed, 113+129 hosted. Local CPU 113+128 one Node skip covered separately. One-commit 4320 frame import and speech, vision crop, portable group and rollback controls verified.",
+  "releasedAt": "2026-12-26 23:25:35 UTC",
+  "next": "Known origins only. No private or home acceptance, deployment, main, stable, relay or core changes. Fresh claim required."
 }
