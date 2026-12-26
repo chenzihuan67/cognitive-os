@@ -162,7 +162,7 @@ class Media(unittest.TestCase):
         with wave.open(str(p), "wb") as wavefile:
             wavefile.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
             wavefile.writeframes(bytes(32000))
-        with patch("media_lab.decode.checked_model", side_effect=AssertionError):
+        with patch("media_lab.decode.speech_model", side_effect=AssertionError):
             self.assertEqual(transcribe(p.read_bytes(), "wav", self.p), [])
 
     def test_bad_embeddings(self):

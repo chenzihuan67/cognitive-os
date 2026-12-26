@@ -3,7 +3,7 @@
 import io
 import wave
 from .portable import require
-from .decode import checked_model
+from .decode import speech_model
 
 
 def bursts(blob):
@@ -35,20 +35,8 @@ def bursts(blob):
 
 
 class Mandarin:
-    def __init__(self, folder):
-        checked_model(folder, "asr")
-        import onnxruntime as ort
-
-        ort.disable_telemetry_events()
-        from faster_whisper import WhisperModel
-
-        self.model = WhisperModel(
-            str(folder),
-            device="cpu",
-            compute_type="int8",
-            cpu_threads=2,
-            local_files_only=True,
-        )
+    def __init__(self, folder, *, model_id=None):
+        self.model = speech_model(folder, model_id)
 
     def __call__(self, blob):
         import numpy as np

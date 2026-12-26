@@ -23,7 +23,42 @@ def checked_model(folder, tag):
     return spec
 
 
-def profile(assets, *, speech=None):
+SPEECH_PROFILES = {"tiny": "asr", "base": "asr-base", "small": "asr-small"}
+
+
+def speech_tag(model):
+    tag = "tiny" if model is None else model
+    require(type(tag) is str and tag in SPEECH_PROFILES, "unsupported speech model")
+    return SPEECH_PROFILES[tag]
+
+
+def speech_model(folder, model=None):
+    """Load precisely the verified snapshot. Never consult an accompanying program."""
+    spec = PINS[speech_tag(model)]
+    files = {}
+    for name, (size, sha) in spec["files"].items():
+        blob = read(Path(folder) / name, size)
+        require(len(blob) == size and digest(blob) == sha, "unqualified speech model")
+        files[name] = blob
+    # Use the library defaults for these specific exports. In files mode
+    # faster-whisper may otherwise read a local, unverified preprocessing file.
+    files["preprocessor_config.json"] = b"{}"
+    import onnxruntime as ort
+
+    ort.disable_telemetry_events()
+    from faster_whisper import WhisperModel
+
+    return WhisperModel(
+        "local-verified",
+        files=files,
+        device="cpu",
+        compute_type="int8",
+        cpu_threads=2,
+        local_files_only=True,
+    )
+
+
+def profile(assets, *, speech=None, speech_model_id=None):
     from importlib.metadata import version
 
     kind = assets[0]["kind"]
@@ -39,6 +74,9 @@ def profile(assets, *, speech=None):
         deps.append("Pillow")
     if kind in SUB or len(assets) == 2:
         deps.append("pysubs2")
+    require(
+        speech_model_id is None or speech, "a speech model needs its local directory"
+    )
     if speech:
         require(kind in VIDEO + AUDIO)
         deps += ["faster-whisper", "ctranslate2"]
@@ -46,7 +84,10 @@ def profile(assets, *, speech=None):
         require(speech, "explicit pinned local speech model required")
     return "media-extract/2:" + digest(
         encoded(
-            [[(d, version(d)) for d in deps], PINS["asr"]["rev"] if speech else None]
+            [
+                [(d, version(d)) for d in deps],
+                PINS[speech_tag(speech_model_id)]["rev"] if speech else None,
+            ]
         )
     )
 
@@ -211,7 +252,7 @@ def frames(asset, blob, units):
         require(not todo, "missing frame")
 
 
-def transcribe(blob, kind, folder):
+def transcribe(blob, kind, folder, *, model_id=None):
     import av
     import numpy as np
 
@@ -238,19 +279,7 @@ def transcribe(blob, kind, folder):
     require(np.isfinite(pcm).all() and len(pcm) <= 121 * 16000)
     if np.max(np.abs(pcm)) < 1e-6:
         return []
-    checked_model(folder, "asr")
-    import onnxruntime as ort
-
-    ort.disable_telemetry_events()
-    from faster_whisper import WhisperModel
-
-    model = WhisperModel(
-        str(folder),
-        device="cpu",
-        compute_type="int8",
-        cpu_threads=2,
-        local_files_only=True,
-    )
+    model = speech_model(folder, model_id)
     segments, _ = model.transcribe(
         pcm,
         beam_size=1,
@@ -268,7 +297,7 @@ def transcribe(blob, kind, folder):
     return result
 
 
-def extract(assets, blobs, *, speech=None):
+def extract(assets, blobs, *, speech=None, speech_model_id=None):
     kind = assets[0]["kind"]
     blob = blobs[0]
     result = []
@@ -289,6 +318,6 @@ def extract(assets, blobs, *, speech=None):
     elif kind not in AUDIO:
         result = captions(kind, blob, 0)
     if speech:
-        result.extend(transcribe(blob, kind, speech))
+        result.extend(transcribe(blob, kind, speech, model_id=speech_model_id))
     require(0 < len(result) <= MAX_UNITS, "no evidence or over budget")
     return result

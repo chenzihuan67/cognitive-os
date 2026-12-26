@@ -80,5 +80,49 @@
         "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1"
       ]
     }
+  },
+  "asr-base": {
+    "repo": "Systran/faster-whisper-base",
+    "rev": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+    "files": {
+      "config.json": [
+        2309,
+        "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a"
+      ],
+      "tokenizer.json": [
+        2203239,
+        "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      ],
+      "vocabulary.txt": [
+        459861,
+        "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      ],
+      "model.bin": [
+        145217532,
+        "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9"
+      ]
+    }
+  },
+  "asr-small": {
+    "repo": "Systran/faster-whisper-small",
+    "rev": "536b0662742c02347bc0e980a01041f333bce120",
+    "files": {
+      "config.json": [
+        2370,
+        "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+      ],
+      "tokenizer.json": [
+        2203239,
+        "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      ],
+      "vocabulary.txt": [
+        459861,
+        "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      ],
+      "model.bin": [
+        483546902,
+        "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+      ]
+    }
   }
 }

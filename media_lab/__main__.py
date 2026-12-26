@@ -25,6 +25,14 @@ def run(argv=None):
     c.add_argument("--subtitles", type=Path)
     c.add_argument("--scope", default="public")
     c.add_argument("--speech", type=Path)
+    from .decode import SPEECH_PROFILES
+
+    c.add_argument("--speech-model", choices=tuple(SPEECH_PROFILES))
+    c = cmds.add_parser("review-speech")
+    c.add_argument("item")
+    c.add_argument("model", choices=tuple(SPEECH_PROFILES))
+    c.add_argument("folder", type=Path)
+    c.add_argument("--expected")
     c = cmds.add_parser("find")
     c.add_argument("text")
     c.add_argument("--suggest", action="store_true")
@@ -140,7 +148,12 @@ def run(argv=None):
             [a.input] + ([a.subtitles] if a.subtitles else []),
             scope=a.scope,
             speech=a.speech,
+            speech_model_id=a.speech_model,
         )
+    if a.cmd == "review-speech":
+        from .speech_review import review
+
+        return review(lib, a.item, a.folder, a.model, expected=a.expected)
     if a.cmd == "find":
         return lib.find(a.text, suggest=a.suggest)
     if a.cmd == "propose-term":
