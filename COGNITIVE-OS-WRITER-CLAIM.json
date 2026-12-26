@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-multimodal-alignment-a6feadd-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-coverage-fa5acdd-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 21:39:44 UTC",
-  "scope": "Public experiments only under project_lab/, media_lab/ and the dedicated media-lab workflow. Link time-bounded visual, caption, speech and review evidence. Test replaceable evidence readers, low-risk CPU validation, revision invalidation and privacy on synthetic/public sources only. No production, relays, deployment, real user material or home changes.",
+  "claimedAt": "2026-12-26 21:55:02 UTC",
+  "scope": "Isolated public fixtures under project_lab/, media_lab/ and dedicated media-lab workflow. Reuse unmodified Cognitive OS Studio report tasks in temporary test instances only. Check project ownership, cancellation, failure recovery and aggregated video measurements including out-of-sample controls. No production, private inputs, external model calls, core, main, deployment or relays.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fa5acdd2c7cafeb0ee4d630b14734c3344cf2c17",
-  "status": "Code 54fa4c2. CI 52013694483 successful on Ubuntu and Windows including two sandbox sessions. Media 113 and project 63 passed, six known speech fixtures and FFprobe time coverage agreed, 24 good audio variants, 12 timing errors rejected, Node and independent RDF annotation checks. See project_lab/ALIGNMENT.md.",
-  "releasedAt": "2026-12-26 21:54:51 UTC",
-  "next": "No new home GPU observations. Only synthetic/public evidence. Semantic timing remains unqualified. No stable, core, main or relay changes. Fresh lock and PR read required to continue."
+  "status": "Experimental project isolation, reversible lifecycle and video evidence regression. Public synthetic fixtures only."
 }
