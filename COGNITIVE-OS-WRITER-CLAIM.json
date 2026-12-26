@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-ephemeral-6af6dbe-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-reel-cba1aaa-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 22:44:35 UTC",
-  "scope": "Isolated public synthetic in-memory visual correction, withdrawal and concurrent project checks in project_lab/, media_lab/ and dedicated .github/workflows/media-lab.yml. Use existing process transport and hosted Windows AppContainer, test Linux file restrictions only in disposable workers. Do not change any production ACL, core, main, devices, paid services, relays or persistent user configuration.",
+  "claimedAt": "2026-12-26 22:55:51 UTC",
+  "scope": "Read-only evidence across bounded ordered video segments, exact clocks, seam and cue checks, offline replay and interchange with independent tests. Only project_lab/, media_lab/ and dedicated .github/workflows/media-lab.yml. Trust public or generated fixtures only. No core, stable, main, GPU, ACL, deployment, paid calls, relay or private data.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "cba1aaa1ec51d8d4373d7211652ecfad9f1d6815",
-  "status": "478fa26 hosted run 52020500515 all 3 jobs passed. Opposing tile lessons in two Windows AppContainers with MobileNet CPU and two overlapping Ubuntu Landlock + seccomp workers with RGB. Local 113+103 passed plus isolated exception test. No private or home input.",
-  "releasedAt": "2026-12-26 22:54:45 UTC",
-  "next": "Private data and home GPU not approved or tested here. No main, core, stable, relay or user config changes. New writer must claim via CAS."
+  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
 }
