@@ -1,6 +1,6 @@
 # Cognitive OS · 多模态资料实验插件
 
-本轮交付见 [隔离与复测](VAULT.md)、[并行开发调查与实测](PARALLEL.md) 和 [脱敏证据](VAULT.json)。此前记录见 [视频原声与例子学习](CUES.md)、[隔离推理、语音复核与时序缺口](ISOLATION.md) 和 [连续事件与反例](RELIABILITY.md)。早期数据见 [原测评](PILOT-REPORT.md) 和 [交接](HANDOFF.md)。
+新增[项目内视听证据、纠错影响和撤回](../project_lab/README.md)。隔离与并行阶段见 [隔离与复测](VAULT.md)、[并行开发调查与实测](PARALLEL.md) 和 [脱敏证据](VAULT.json)。此前记录见 [视频原声与例子学习](CUES.md)、[隔离推理、语音复核与时序缺口](ISOLATION.md) 和 [连续事件与反例](RELIABILITY.md)。早期数据见 [原测评](PILOT-REPORT.md) 和 [交接](HANDOFF.md)。
 
 只供受信的公开测试文件和合成样本使用。请勿导入私人或来源不明的文件。所有目录都由本机操作者选定，不提供网络服务或后台任务。独立目录隔离不了同一系统账户的权限。未接入生产实例。
 

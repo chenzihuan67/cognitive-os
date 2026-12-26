@@ -1,0 +1,86 @@
+# Cognitive OS · 项目内的视听证据与纠错
+
+[实测与反例](FINDINGS.md) · [脱敏计数](EVIDENCE.json) · [视听插件](../media_lab/README.md) · [已有并行开发调查](../media_lab/PARALLEL.md)
+
+**只用受信任的公开测试资料。** 这个可单独移除的 Python 插件把一段视频、一条更正和它对其他资料的影响放在同一个项目下。它复用现有解码、SQLite、版本检查、查询、语音与可替换视觉接口。没有注册后台服务、接入核心记忆或自动下载模型。
+
+项目根必须由本机所有者确定。每个项目有独立目录、项目标识和同级 `名称.head.sqlite3` 文件。每次操作都需要指定项目的当前版本。项目之间可以同时使用同一份公开文件，各自的校对和撤回互不影响。项目内的 `scope` 用于划分教学用途，普通搜索会看到本项目全部活动资料。不同隐私域不要靠 `scope` 分隔。
+
+## 无模型演示
+
+在仓库根目录，Python 3.11+ 的标准库即可运行九次合成校对、迁移和撤回。演示在临时目录进行，先保存预测，再提供脚本设定的答案。没有修改测试以外的资料。
+
+```sh
+python -B -m project_lab.learning_trial
+```
+
+下面的示例从两个不同上下文学习一条替换建议，再用新句子检查，最后预览撤走其中一个来源的影响。目录自动清理。
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from project_lab.project import Project, create, head
+
+with TemporaryDirectory() as td:
+    base = Path(td).resolve()
+    root = base / "rail"
+    file = base / "example.txt"
+    create(root)
+    for sentence in ("下一站蓝海站", "蓝海站到了", "到蓝海站换车"):
+        file.write_text(sentence, encoding="utf-8")
+        item = Project(root, head(root)).add([file], scope="rail")
+        if sentence != "到蓝海站换车":
+            owner = Project(root, head(root))
+            owner.correct(item, 0, 0, sentence.replace("蓝", "南"), teach=True)
+            source = item
+    owner = Project(root, head(root))
+    suggestion, = owner.propose("蓝海站")
+    assert suggestion["text"] == "到南海站换车"
+    impact = owner.preview_removal(source, term="蓝海站")
+    assert impact["term"]["counts"]["removed"] == 1
+    owner.trash(source)
+    assert not Project(root, head(root)).propose("蓝海站")
+```
+
+交互命令使用 `python -B -m project_lab ROOT init` 新建，`python -B -m project_lab ROOT head` 核对版本。其余命令均使用 `python -B -m project_lab ROOT --expected VERSION 操作`。项目 ID 与版本用于发现配错目录或过期结果。版本变动需要重新查看相关记录，避免在另一个版本上自动重试原决定。
+
+| 操作 | 能得到什么 |
+|---|---|
+| `add FILE --scope rail` | 返回来源 ID。单独可加文本、图片、音频或短视频。视频可选 `--subtitles WORDS.srt`，语音模型目录和参数见视听插件 |
+| `find TEXT` | 原件或当前校对，附来源、单元、版本和时间。加 `--suggest` 才显示同句复用建议 |
+| `preview ITEM UNIT REV TEXT --teach --term TERM` | 只读模拟一次更正对同句建议和所选词条建议的影响。按新增、移除、内容改变和依据改变计数 |
+| `correct ITEM UNIT REV TEXT` | 明确保存校对。文本需另外加 `--teach` 才可能支持其他单元，画面标签不可设成自动教学 |
+| `propose TERM` | 从同用途、同通道的不同来源和上下文向新句子提建议。最多展示 20 条，附来源与修订 |
+| `confirm TERM ITEM UNIT TEXT` | 在同一版本再次计算。只有仍有支持、内容完全一致的建议才可保存。确认本身不提供新教学票 |
+| `preview-removal ITEM --term TERM` | 模拟资料退出活动集合。撤走一条反对证据可能让先前被否决的建议重新出现 |
+| `trash ITEM`、`pending`、`restore ITEM` | 暂停使用、只看待恢复 ID、原项目恢复。暂停时删除相应视觉向量并追加停教修订。恢复时不重开教学，向量要重建 |
+| `withdraw ITEM --confirm ITEM` | 从活动或暂停状态永久撤回，删除项目内原件记录，拒绝相同字节再次入库。不能擦除外部原件、备份或其他项目副本 |
+| `export-active DEST` | 用便携格式输出明文活动资料和拒绝清单。不会输出暂停原文或模型缓存，仍包含摘要和校对历史 |
+| `handover DEST` | 同卷迁至新的空白位置，同时保留暂停、撤回与修订状态。成功后旧项目失效，视觉缓存不迁移 |
+
+预览只计算建议的实际变化，统计包括展示页以外的结果，每种方式最多列 20 个受影响的单元。两个通道覆盖同一条记录时去重计数。预览不验证磁盘空间或保证写入成功。修订记录每单元最多 64 条，教学记录已满时暂停操作会回滚，仍可明确撤回。检查当前版本后才能执行真实变更。系统不会根据预览自动编辑。
+
+## 视频和可替换的视觉检索
+
+依赖安装和模型文件固定清单见 [视听插件](../media_lab/README.md) 和 [models.json](../media_lab/models.json)。以下是同一项目所有者的操作，`MODEL` 可选 `siglip` 或 `openclip32`，每个模型用自己的只读文件目录。
+
+| 操作 | 行为和限制 |
+|---|---|
+| `changes ITEM --offset 0 --limit 32` | 逐帧读取原时间戳，用固定 FFmpeg 过滤器测量相邻变化。附切点所在的字幕、语音或 OCR 单元及修订。翻页会重新扫描，未保存常驻索引 |
+| `timeline ITEM "两盏灯谁先亮"` | 复用已有有限问法和校准事件检测，需符合其场景，不能任意问答 |
+| `index MODEL DIR --limit 16` | 分批编码，下一次从缺失帧继续。按模型、预处理及依赖版本隔离缓存。切换模型后独立重建 |
+| `rank MODEL DIR QUERY` | 在本项目的活动记录里检索。索引不全时拒绝返回不完整的排名 |
+| `contrast MODEL DIR ITEM archery tennis` | 查两个英文词的相对检索偏好随帧时间的变化，返回可信候选段与证据 |
+| `examples MODEL DIR ITEM --first A 0 1 --second B 0 1` | 显式指定两份在当前项目、同用途下已标记的不同画面。每组依次为来源 ID、单元号和校对修订号。只查缓存向量并复核原片，不再调用编码器 |
+| `drop-index MODEL DIR` | 删除选中模型的派生向量，不动原始证据、其他模型、权重或修订 |
+
+示例检索用图像相似度定位，中文标签只用于区分两个例子。仅接受与目标不同的两个来源。两者标签相同或向量余弦相似度达到 0.98 时拒绝。单帧与示例的最高相似度至少 0.55，两项之差默认至少 0.05。RGB 三通道各自的范围都不超过 4 时不参与判定。文字检索的默认差值阈值为 0.015。这些只是开发集参数。
+
+每段至少要有两次连续有效观测。相邻采样起点间隔超过 1.25 秒、证据不足或偏好改变都会断开。两种目标各只出现一段才给出 `ordered_pair`。重复出现时请逐段看 `runs`。时间表示为 `[起点, 终点, 分子, 分母]`，左闭右开，秒数等于时间戳乘分子再除分母。采样间发生的动作、人物身份和因果关系不能从这些结果推出。
+
+## 隔离、恢复与卸载
+
+- 项目复用 SQLite 附加数据库和回滚日志。迁移先构造未激活的接收端，再一次切换。中断后分别对两个目录运行 `head`，只继续能通过校验的一端。无法确认唯一活动端时保留现场。不要直接激活遗留副本。
+- 项目门禁约束正常接口。它无法阻止同账号进程直接读取明文、管理员访问或整机回滚。暂停资料仍在磁盘，退出项目也不等同于物理擦除。**尚未批准接收私人视频**。托管 Windows 的单片临时沙箱测试只覆盖其明确测试的路径。
+- 不向陌生模型、远程工具或上传内容授予选目录、写权限或凭据。未使用任何原始个人资料。现有稳定版、核心、用户设备和中继均不依赖这个实验。
+- 卸载时退出命令并移除 `project_lab/` 即可。视听插件可以单独使用。自行创建的目录、同级门禁文件、外部原件和明文导出独立保留。无需调整系统服务。
