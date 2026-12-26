@@ -1,1 +1,1 @@
-{"catalog":"cos-personal-1","checks":{"inference":"pass","rtx3090":"pass","vram":"pass"},"state":"gpu_checked"}
+{"catalog":"cos-personal-1","checks":{"commercial":"unavailable","inference":"pass","paired":"unavailable","rtx3090":"pass","vram":"pass"},"reason":"meter","state":"partial"}
