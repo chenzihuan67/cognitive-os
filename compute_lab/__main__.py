@@ -7,11 +7,11 @@ from pathlib import Path
 
 from .jobs import Lab
 from .local import ROOT, compute, require
-from .pair import read
+from .pair import read, unique
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument(
         "action",
         choices=[
@@ -24,7 +24,7 @@ def main():
             "confirm-stopped",
         ],
     )
-    parser.add_argument("--limit", type=int, default=32)
+    parser.add_argument("--limit", type=int)
     parser.add_argument(
         "key", nargs="?", help="CPU operation or 32 lowercase hex task ID"
     )
@@ -39,12 +39,13 @@ def main():
             and args.model is None
             and args.permit is None
         )
-        return Lab(args.root).drain(args.limit)
-    require(args.key is not None)
+        return Lab(args.root).drain(32 if args.limit is None else args.limit)
+    require(args.key is not None and args.limit is None)
+    require(args.action == "work" or (args.model is None and args.permit is None))
     if args.action in ("cpu", "submit"):
         raw = sys.stdin.buffer.read(512001)
         require(len(raw) <= 512000)
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=unique)
     if args.action == "cpu":
         return compute(args.key, data)
     require(args.root is not None)

@@ -622,7 +622,7 @@ def invoke(argv, payload, cwd, env, seconds, cancelled, *, binary=False):
 
 
 def agy_answer(raw):
-    data = json.loads(raw)
+    data = json.loads(raw, object_pairs_hook=unique)
     require(
         data["status"] == "SUCCESS"
         and not data.get("error")

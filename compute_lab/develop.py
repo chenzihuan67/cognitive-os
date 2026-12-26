@@ -59,7 +59,9 @@ def run(logs=()):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--strict", action="store_true", help="Require SDK, Codex and Antigravity"
+        "--strict",
+        action="store_true",
+        help="Require all clients and passing log summaries",
     )
     parser.add_argument("--log", action="append", type=Path, default=[])
     args = parser.parse_args()
@@ -74,9 +76,16 @@ def main():
     print(json.dumps(report, indent=2))
     return int(
         any(
-            r["status"] != "ok"
-            and not (
-                name in CLIENTS and not args.strict and r["status"] == "unavailable"
+            (
+                r["status"] != "ok"
+                and not (
+                    name in CLIENTS and not args.strict and r["status"] == "unavailable"
+                )
+            )
+            or (
+                args.strict
+                and name.startswith("log")
+                and (r["value"]["failed"] or not r["value"]["passed"])
             )
             for name, r in report["jobs"].items()
         )

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -11,6 +12,7 @@ import time
 from pathlib import Path
 
 from .local import ROOT, require
+from .pair import unique
 
 PROMPTS = {
     "layout": "In one sentence, suggest a safe first diagnostic for these two failing unittest modules. Do not assume a cause. No tools or commands.",
@@ -21,10 +23,17 @@ LIMIT = 256 * 1024
 
 
 def codex_answer(raw):
-    events = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    events = [
+        json.loads(line, object_pairs_hook=unique)
+        for line in raw.splitlines()
+        if line.strip()
+    ]
     require(events and events[-1]["type"] == "turn.completed")
+    for kind in ("thread.started", "turn.started", "turn.completed"):
+        require(sum(event["type"] == kind for event in events) <= 1)
     messages = []
     for event in events:
+        require(not event.get("error"))
         require(
             event["type"]
             in (
@@ -35,6 +44,8 @@ def codex_answer(raw):
                 "turn.completed",
             )
         )
+        if event["type"].startswith("item."):
+            require("item" in event)
         if "item" in event:
             item = event["item"]
             require(item["type"] in ("agent_message", "reasoning"))
@@ -45,7 +56,7 @@ def codex_answer(raw):
 
 
 def agy_answer(raw):
-    data = json.loads(raw)
+    data = json.loads(raw, object_pairs_hook=unique)
     require(
         data["status"] == "SUCCESS"
         and not data.get("error")
@@ -287,6 +298,19 @@ def run_suite(cancelled):
         return {"status": state, "errors": summary, "summary": err.splitlines()[-3:]}
 
 
+def quota_failure(text):
+    """Use error diagnostics, never the contents of a valid model answer."""
+    return bool(
+        re.search(
+            r"\b(?:quota(?:[ _-]+(?:is[ _-]+)?(?:exhausted|exceeded|reached|depleted))"
+            r"|(?:insufficient|exceeded)[ _-]+quota|(?:usage|rate)[ _-]+limit(?:ed|[ _-]+(?:reached|exceeded))?"
+            r"|resource[ _-]+exhausted|insufficient[ _-]+credits)\b",
+            text,
+            re.IGNORECASE,
+        )
+    )
+
+
 def external(provider, task, cancelled, profile=None, probe=False):
     adapter = ADAPTERS[provider]
     path = shutil.which(adapter.binary)
@@ -319,20 +343,9 @@ def external(provider, task, cancelled, profile=None, probe=False):
             "stdout_bytes": len(out),
             "stderr_bytes": len(err),
         }
-    if state in ("timeout", "cancelled", "output_limit"):
+    if state not in ("ok", "failed"):
         return {"status": state}
-    diagnostic = (err + "\n" + out).lower()
-    if any(
-        word in diagnostic
-        for word in (
-            "quota",
-            "rate_limit",
-            "rate limit",
-            "usage limit",
-            "resource_exhausted",
-            "insufficient_credits",
-        )
-    ):
+    if quota_failure(err) or (state == "failed" and quota_failure(out)):
         return {"status": "quota_exhausted"}
     if state != "ok":
         return {"status": state}
@@ -340,15 +353,21 @@ def external(provider, task, cancelled, profile=None, probe=False):
         return {"status": "needs_review"}
     try:
         answer, usage = adapter.parse(out)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        if quota_failure(out):
+            return {"status": "quota_exhausted"}
+        return {"status": "needs_review"}
+    try:
         require(type(answer) is str and 0 < len(answer.strip()) <= 8192)
         if task == "check":
             require(answer.strip() == "COS_READY")
+        require(usage is None or type(usage) is dict)
         metrics = {
             k: v
             for k, v in (usage or {}).items()
-            if type(v) is int
-            and k in ("input_tokens", "output_tokens", "cached_input_tokens")
+            if k in ("input_tokens", "output_tokens", "cached_input_tokens")
         }
+        require(all(type(v) is int and v >= 0 for v in metrics.values()))
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return {"status": "needs_review"}
     return {"status": "ok", "text": answer, "usage": metrics}

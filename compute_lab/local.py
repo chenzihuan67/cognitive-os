@@ -86,16 +86,37 @@ def validate(op, data):
             bounded(data["text"], 262144)
 
 
+def log_text(text):
+    # Windows and colour-enabled runners can add a BOM, CRLF and SGR codes.
+    # Other terminal control sequences are not interpreted.
+    return re.sub(r"\x1b\[[0-9;:]{0,64}m", "", text.removeprefix("\ufeff")).replace(
+        "\r\n", "\n"
+    )
+
+
 def triage(text):
     """Extract unittest or Node TAP counts without forwarding raw logs."""
-    runs = re.findall(r"^Ran (\d{1,8}) tests? in [0-9.]+s\s*$", text, re.MULTILINE)
-    end = re.findall(r"^(OK|FAILED)(?: \(([^\r\n]*)\))?\s*$", text, re.MULTILINE)
-    if len(runs) == len(end) == 1:
-        status, fields = end[0]
+    text = log_text(text)
+    # Reject incomplete, duplicated or mixed summaries rather than allowing
+    # a successful run to hide a failure from another runner.
+    python = re.findall(r"^(?:Ran [0-9]|OK\b|FAILED\b)", text, re.MULTILINE)
+    tap = re.findall(
+        r"^(#|ℹ) (?:tests|pass|fail|skipped|todo|cancelled)\b", text, re.MULTILINE
+    )
+    if python:
+        require(len(python) == 2 and not tap)
+        run = re.search(
+            r"^Ran ([0-9]{1,8}) tests? in [0-9]+(?:\.[0-9]+)?s[ \t]*\n"
+            r"(?:[ \t]*\n)*(OK|FAILED)(?: \(([^\r\n]+)\))?[ \t]*$",
+            text,
+            re.MULTILINE,
+        )
+        require(run)
+        count, status, fields = run.groups()
         numbers = {}
         for entry in fields.split(", ") if fields else []:
             match = re.fullmatch(
-                r"(errors|failures|skipped|expected failures|unexpected successes)=(\d{1,8})",
+                r"(errors|failures|skipped|expected failures|unexpected successes)=([0-9]{1,8})",
                 entry,
             )
             require(match and match[1] not in numbers)
@@ -103,16 +124,16 @@ def triage(text):
         failed = sum(
             numbers.get(k, 0) for k in ("errors", "failures", "unexpected successes")
         )
-        total = int(runs[0])
+        total = int(count)
         skipped = numbers.get("skipped", 0)
         expected = numbers.get("expected failures", 0)
         passed = total - failed - skipped - expected
         require((status == "OK") == (failed == 0))
         kind = "unittest"
     else:
-        require(not runs and not end)
+        require(len(tap) == 6 and len(set(tap)) == 1)
         pairs = re.findall(
-            r"^(?:#|ℹ) (tests|pass|fail|skipped|todo|cancelled) (\d{1,8})\s*$",
+            r"^(?:#|ℹ) (tests|pass|fail|skipped|todo|cancelled) ([0-9]{1,8})[ \t]*$",
             text,
             re.MULTILINE,
         )
@@ -135,6 +156,20 @@ def triage(text):
         "skipped": skipped,
         "expected_or_todo": expected,
     }
+
+
+def excerpt(line, needle):
+    """Keep the first match inside the original (not case-folded) text."""
+    if len(line) <= 200 or needle in line[:200].casefold():
+        return line[:200]
+    offset = line.casefold().index(needle)
+    # A single character such as ß may expand during case folding.
+    for index, char in enumerate(line):
+        offset -= len(char.casefold())
+        if offset < 0:
+            start = min(max(0, index - 32), len(line) - 200)
+            return line[start : start + 200]
+    raise ValueError("invalid match offset")
 
 
 def compute(op, data):
@@ -172,29 +207,37 @@ def compute(op, data):
             sources["input"] = bounded(data["text"], 262144)
         hits = []
         count = 0
+        clipped = False
         for source, text in sources.items():
             for n, line in enumerate(text.splitlines(), 1):
                 if needle in line.casefold():
                     count += 1
                     if len(hits) < 20:
-                        hits.append([source, n, line[:200]])
-        return {"count": count, "hits": hits, "truncated": count > len(hits)}
+                        clipped |= len(line) > 200
+                        hits.append([source, n, excerpt(line, needle)])
+        return {"count": count, "hits": hits, "truncated": clipped or count > len(hits)}
 
     require(set(data) == {"text"})
-    lines = bounded(data["text"], 262144).splitlines()
     if op == "compact":
-        unique = list(
-            dict.fromkeys(line.strip()[:240] for line in lines if line.strip())
-        )
+        lines = data["text"].splitlines()
+        unique = dict.fromkeys(clean for line in lines if (clean := line.strip()))
+        sample = []
+        clipped = len(unique) > 16
+        for line in unique:
+            if len(sample) == 16:
+                break
+            if len(line) > 240:
+                clipped = True
+                line = line[:160] + "…" + line[-79:]
+            sample.append(line)
         return {
             "lines": len(lines),
             "unique": len(unique),
-            "sample": unique[:16],
-            "truncated": len(unique) > 16
-            or any(len(line.strip()) > 240 for line in lines),
+            "sample": sample,
+            "truncated": clipped,
         }
     counts = Counter()
-    for line in lines:
+    for line in log_text(data["text"]).splitlines():
         if line.startswith(("ERROR:", "FAIL:")):
             match = re.search(r"\(([a-zA-Z0-9_]{1,80})\.", line)
             counts[match[1] if match else line.partition(":")[0]] += 1

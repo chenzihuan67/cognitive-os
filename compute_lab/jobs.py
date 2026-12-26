@@ -15,6 +15,7 @@ from cognitive_os.queue import JobQueue
 
 from .dispatch import choose, permitted
 from .local import OPS, ROOT, compute, require, validate
+from .pair import unique
 from .protocol import CLIENTS, client
 from .providers import ADAPTERS, PROMPTS, external, infer, run_suite
 
@@ -28,11 +29,20 @@ def encode(obj):
 
 
 def save(path, value):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        f.write(encode(value))
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(f.name, path)
+    payload = encode(value)
+    pending = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+            pending = Path(temp.name)
+            temp.write(payload)
+            temp.flush()
+            os.fsync(temp.fileno())
+        os.replace(pending, path)
+    except BaseException:
+        # A failed flush or rename must not strand another copy of a local log.
+        if pending is not None:
+            pending.unlink(missing_ok=True)
+        raise
 
 
 def route(req):
@@ -110,7 +120,14 @@ class Lab:
         except sqlite3.IntegrityError:
             with closing(self.queue.connect()) as db:
                 row = db.execute("SELECT argv FROM jobs WHERE id=?", (key,)).fetchone()
-                require(row and json.loads(row[0])[-1] == digest)
+                if row and json.loads(row[0])[-1] != digest:
+                    # Immutable queue ID. Only remove the losing request's
+                    # content-addressed file, never the winner or a shared copy.
+                    path.unlink(missing_ok=True)
+                    raise ValueError(
+                        "job already exists with different input"
+                    ) from None
+                require(row)
         return {"id": key, "route": backend, "digest": digest}
 
     @staticmethod
@@ -137,16 +154,21 @@ class Lab:
 
     def status(self, key):
         receipt = self.path(key, "result")
-        job = next((j for j in self.queue.jobs() if j["id"] == key), None)
-        require(job)
+        # Fetch a consistent public projection by primary key. Avoid loading
+        # every other job and never expose the private argv in the response.
+        with closing(self.queue.connect()) as db:
+            row = db.execute(
+                "SELECT id, project, state, created_at, started_at, finished_at, "
+                "exit_code, error, argv FROM jobs WHERE id=? AND project='compute'",
+                (key,),
+            ).fetchone()
+        require(row)
+        job = dict(row)
+        argv = job.pop("argv")
         if receipt.exists():
             require(receipt.stat().st_size <= 1048576)
-            result = json.loads(receipt.read_bytes())
+            result = json.loads(receipt.read_bytes(), object_pairs_hook=unique)
             require(type(result) is dict)
-            with closing(self.queue.connect()) as db:
-                argv = db.execute(
-                    "SELECT argv FROM jobs WHERE id=?", (key,)
-                ).fetchone()[0]
             require(result.get("digest") == json.loads(argv)[-1])
             if "_seal" in result:
                 seal = result.pop("_seal")
@@ -173,7 +195,7 @@ class Lab:
         require(path.stat().st_size <= 512000)
         raw = path.read_bytes()
         require(sha256(raw).hexdigest() == digest)
-        return json.loads(raw)
+        return json.loads(raw, object_pairs_hook=unique)
 
     def drain(self, limit=32):
         """Bounded FIFO batch. Never start an inference or wait on a worker."""
@@ -246,6 +268,7 @@ class Lab:
             else:
                 permit = None
         cancelled = self.path(key, "cancel").exists
+        hold = None
         if cancelled():
             result = {"status": "cancelled"}
         elif op in OPS:
@@ -273,8 +296,6 @@ class Lab:
             result = external(
                 backend, data["task"], cancelled, profile=Path(permit["profile"])
             )
-            if result["status"] == "ok":
-                hold.unlink()
         result.update(
             route=backend,
             elapsed_ms=round(1000 * (time.monotonic() - start)),
@@ -282,4 +303,8 @@ class Lab:
         )
         save(self.path(key, "result"), dict(result, _seal=self.seal(key, result)))
         self.finish(key, result)
+        # Keep the provider blocked if a successful reply cannot be recorded.
+        # An interrupted save is an unknown outcome, never grounds to resubmit.
+        if hold is not None and result["status"] == "ok":
+            hold.unlink()
         return self.status(key)
