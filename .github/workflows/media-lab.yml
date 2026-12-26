@@ -36,3 +36,7 @@ jobs:
         run: python -B -m unittest discover -s media_lab -v
       - name: Measure predictions before revealing corrections
         run: python -B -m media_lab.progressive
+      - name: Verify the one-pass Windows launcher with temporary wheel installation
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: media_lab\Check-Windows.cmd --ci

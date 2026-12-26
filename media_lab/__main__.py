@@ -27,6 +27,7 @@ def run(argv=None):
     c = cmds.add_parser("find")
     c.add_argument("text")
     c.add_argument("--suggest", action="store_true")
+    cmds.add_parser("propose-term").add_argument("term")
     cmds.add_parser("quote").add_argument("text")
     c = cmds.add_parser("after")
     c.add_argument("first")
@@ -37,6 +38,11 @@ def run(argv=None):
     c.add_argument("revision", type=int)
     c.add_argument("text")
     c.add_argument("--teach", action="store_true")
+    c = cmds.add_parser("describe")
+    c.add_argument("item")
+    c.add_argument("unit", type=int)
+    c.add_argument("provider", choices=["smol", "florence"])
+    c.add_argument("folder", type=Path)
     c = cmds.add_parser("replay")
     c.add_argument("item")
     c.add_argument("unit", type=int)
@@ -69,12 +75,20 @@ def run(argv=None):
         )
     if a.cmd == "find":
         return lib.find(a.text, suggest=a.suggest)
+    if a.cmd == "propose-term":
+        from .transfer import propose_term
+
+        return propose_term(lib, a.term)
     if a.cmd == "quote":
         return answer(lib, a.text)
     if a.cmd == "after":
         return after(lib, a.first, a.second)
     if a.cmd == "correct":
         return lib.correct(a.item, a.unit, a.revision, a.text, teach=a.teach)
+    if a.cmd == "describe":
+        from .observations import LocalCaption, observe
+
+        return observe(lib, a.item, a.unit, LocalCaption(a.provider, a.folder))
     if a.cmd == "replay":
         return replay(lib, a.item, a.unit, a.png)
     if a.cmd == "withdraw":

@@ -211,9 +211,13 @@ class Lab(unittest.TestCase):
         with self.assertRaises(ValueError):
             read(f)
 
-    @unittest.skipIf(os.name == "nt", "symlink privileges not assumed")
-    def test_symlinks(self):
-        (self.p / "alias").symlink_to(self.lib.root)
+    def test_linked_directory(self):
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(self.lib.root), str(self.p / "alias"))
+        else:
+            (self.p / "alias").symlink_to(self.lib.root)
         with self.assertRaises(ValueError):
             Library(self.p / "alias")
 
