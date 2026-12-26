@@ -1,6 +1,6 @@
 # Cognitive OS · 多模态资料实验插件
 
-最新复测见 [隔离推理、语音复核与时序缺口](ISOLATION.md) 和 [连续事件与反例](RELIABILITY.md)。早期数据见 [原测评](PILOT-REPORT.md) 和 [交接](HANDOFF.md)。
+最新复测见 [视频原声与例子学习](CUES.md)、[隔离推理、语音复核与时序缺口](ISOLATION.md) 和 [连续事件与反例](RELIABILITY.md)。早期数据见 [原测评](PILOT-REPORT.md) 和 [交接](HANDOFF.md)。
 
 只供受信的公开测试文件和合成样本使用。请勿导入私人或来源不明的文件。所有目录都由本机操作者选定，不提供网络服务或后台任务。独立目录隔离不了同一系统账户的权限。未接入生产实例。
 
@@ -76,9 +76,24 @@ python -B -m media_lab /tmp/new-lab restore /tmp/portable-copy --expected CURREN
 
 ### Windows 一键诊断
 
-使用 Windows x64 上现有的 CPython 3.14 和 pip。将完整离线包解压至新目录，双击最外层 Check-Windows.cmd 一次。若改用 GitHub 的源码包，只运行 media_lab 目录中的同名脚本。源码模式从 PyPI 和 Hugging Face 分别获取固定摘要的轮子和一个视觉模型，离线包复用内置文件。依赖只安装到本次临时目录。不会注册启动项、上传结果、扫描目录或访问私人视频。停止后检查当前目录的 media-result-*.json。历史报告各自保留。
+使用 Windows x64 上现有的 CPython 3.14 和 pip。将完整包解压至新目录。纯本地检查用最外层 Check-Windows.cmd。个人授权回传用 Check-and-Report.cmd。两个入口只选一个。若改用 GitHub 的源码包，只运行 media_lab 目录中的同名脚本。源码模式从 PyPI 和 Hugging Face 分别获取固定摘要的轮子和一个视觉模型，离线包复用内置文件。依赖只安装到本次临时目录。纯本地检查不上传结果。两个入口都不会注册启动项、扫描目录或访问私人视频。停止后检查当前目录的 media-result-*.json。历史报告各自保留。
 
-程序从两段合成视频中解出六帧，以未改动的 MobileNetV2 图像分类器逐帧生成 1,000 类分数。CPU 作对照。Windows 先读 nvidia-smi，再按 DXGI 枚举顺序选择唯一匹配的 RTX 3090。若遥测缺失、显存余量低于 4096 MiB，或 GPU 忙碌度达到 60%，跳过 GPU 计算。DirectML 单独禁用 CPU 回退，核对节点执行记录和适配器。每帧与 CPU 输出的余弦相似度至少 0.999 且第一名完全相同才将 gpu_verified 置为 true。检测出硬件不代表执行过模型。资源读数只反映采样瞬间，未测峰值。两段示例用于设备一致性，不以分类标签评估图片内容。
+个人回传入口只允许 chenzihuan67 的 GitHub CLI 将本次四项状态和汇总结论写入单独的公开回执。实际报告不发送。不接收远程任务。显卡繁忙时最多等待 20 分钟。详见 [Windows 包说明](WINDOWS.txt)。
+
+程序从两段合成视频中解出全部 32 帧，以未改动的 MobileNetV2 图像分类器逐帧生成 1,000 类分数。CPU 作对照。Windows 先读 nvidia-smi，再按 DXGI 枚举顺序选择唯一匹配的 RTX 3090。若遥测缺失、显存余量低于 4096 MiB，或 GPU 忙碌度达到 60%，跳过 GPU 计算。DirectML 单独禁用 CPU 回退，核对节点执行记录和适配器。每帧与 CPU 输出的余弦相似度至少 0.999 且第一名完全相同才将 gpu_verified 置为 true。检测出硬件不代表执行过模型。资源读数只反映采样瞬间，未测峰值。两段示例用于设备一致性，不以分类标签评估图片内容。
+
+### 从视频原声定位后续画面
+
+在明确选择的公开 MP4 或 MOV 上先用 `add` 的 `--speech` 参数录入本机转写。将 ITEM 换成本次来源标识。日常查询只读已存的转写和更正。只接受一处完整匹配的有效转写段，不自动从字幕猜测语音，不在查询期间调用模型。手工缩小时间窗可消除重复口令歧义。
+
+```sh
+python -B -m media_lab ROOT add SOURCE.mp4 --speech TINY_DIR --speech-model tiny
+python -B -m media_lab ROOT timeline ITEM "听到「出发」后，哪盏灯先亮" "听到「开始」后，方块第1次进入盒子是什么时候"
+python -B -m media_lab ROOT head
+python -B -m media_lab ROOT timeline ITEM "听到「九点开门」后，哪盏灯先亮" --suggest --expected CURRENT_HEAD
+```
+
+最后一条才允许使用同库同范围的教学建议。需要两个不同音轨的明确教学，返回 `suggestion`，并列出作为依据的单元和修订。原始转写和已更正记录不受影响。相同音轨的不同封装只占一票。旧记录可继续查阅，缺少音轨摘要时不会用于语音建议。仅能发现解码后值完全一致的音轨。说话人、语义重复、局部拷贝和有损转码均无独立性保证。
 
 ### 连续画面及例子学习
 
@@ -102,7 +117,7 @@ python -B -m media_lab.window_trial SUITE REFS SIGLIP OCR WHISPER_TINY FONT NEW_
 
 
 - `trace ITEM purple --zone cyan` 使用可见色标查看进入或离开。必须看到同一稳定边界与连续轨迹。颜色、几何变化、跳帧或突然跳位可导致拒答。这是校准场景工具，普通背包、人与车未做通用追踪。
-- `locate ITEM "两盏灯谁先亮"` 在一个显式选择的短片上执行有限中文查询。可选参数为 `--model siglip --folder DIR`、`--image QUERY.png`、`--tessdata DIR` 和 `--alphabet-font FILE.ttc`。要求已验证的公开资源。需要保留原图的查询上限 240 帧、累计 3200 万像素。校准运动与颜色顺序查询仅保留逐帧测量，仍遵守 120 秒和解码预算。此入口用于画面、字幕、受限 OCR 和校准轨迹。跨声道评估使用单独的 pilot 入口。所有文本仅作数据。连续画面和单帧检索的置信度不可直接互换。
+- `locate ITEM "两盏灯谁先亮"` 在一个显式选择的短片上执行有限中文查询。可选参数为 `--model siglip --folder DIR`、`--image QUERY.png`、`--tessdata DIR` 和 `--alphabet-font FILE.ttc`。要求已验证的公开资源。需要保留原图的查询上限 240 帧、累计 3200 万像素。校准运动与颜色顺序查询仅保留逐帧测量，仍遵守 120 秒和解码预算。此入口用于画面、字幕、受限 OCR 和校准轨迹。另支持在同一视频内从完整转写段定位后续事件。跨文件合成评估使用单独的 pilot 入口。所有文本仅作数据。连续画面和单帧检索的置信度不可直接互换。
 - `suggest-image siglip DIR ITEM UNIT --expected HEAD --example ID,UNIT,REV --example ID,UNIT,REV --example ID,UNIT,REV` 只以本次选定的视觉单元人工修订为样例。要求至少两个不同来源支持同一标签，并与至少一种竞争标签比较。近乎相同的向量不重复投票。换编码器后需重新索引。阈值是实验参数，不保证普适，不能解释成概率。
 - `propose-term TERM` 返回当前依据与版本。所有者确认时执行 `confirm-term TERM ITEM UNIT TEXT --expected HEAD`。在提交事务内重新计算建议，过期、撤回或内容不符会被拒绝。采纳不会自动变成下一次推广的支持票。
 - `node media_lab/read-export.mjs ABSOLUTE_EXPORT CURRENT_HEAD TEXT` 仅用 Node 内置模块读取可信的规范化导出，不依赖 Python 或原数据库。外部最新凭据仍必需。它只执行只读查询及摘要、版本和修订检查，不能替代权限系统或完整导入校验。

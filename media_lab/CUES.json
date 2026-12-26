@@ -1,0 +1,671 @@
+{
+  "qualification": {
+    "code": "ec904dc9b11a68bbc56778df3cdf69ac6596a0b4",
+    "run": 52003978111,
+    "jobs": [
+      {
+        "id": 160790551471,
+        "name": "public (ubuntu-24.04, 3.12)",
+        "result": "success",
+        "proof": [
+          "Ran 102 tests in 3.898s",
+          "OK"
+        ]
+      },
+      {
+        "id": 160790551774,
+        "name": "public (windows-2022, 3.14)",
+        "result": "success",
+        "proof": [
+          "Ran 102 tests in 34.836s",
+          "OK",
+          "      \"profiled_nodes\": 1824,",
+          "      \"frames\": 32,",
+          "    \"total\": 97,",
+          "    \"skipped\": 0,",
+          "    \"failed\": 0,",
+          "    \"passed\": true",
+          "  \"gpu_verified\": false,",
+          "  \"cpu_vision_verified\": true,",
+          "  \"public_suite_passed\": true"
+        ]
+      },
+      {
+        "id": 160791284438,
+        "name": "isolated-video",
+        "result": "success",
+        "proof": []
+      }
+    ],
+    "isolation": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "cpu_verified": true,
+          "post_inference_denied": true,
+          "source_read_only": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "cpu_verified": true,
+          "post_inference_denied": true,
+          "source_read_only": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "compute_lab": {
+    "suite": {
+      "status": "ok",
+      "log_bytes": 10284,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 102,
+        "skipped": 0,
+        "total": 102
+      }
+    },
+    "completed": 2,
+    "reopened": true,
+    "model_calls": 0,
+    "temporary_removed": true
+  },
+  "host_cpu": {
+    "model": "MobileNetV2 ImageNet",
+    "sha256": "c1c513582d56afceff8516c73804e484c81c6a830712ab6d682253f4a3cd042f",
+    "cpu": {
+      "provider": "CPUExecutionProvider",
+      "profiled_nodes": 1824,
+      "frames": 32,
+      "classes": 1000,
+      "load_ms": 380,
+      "infer_ms": 695.1
+    },
+    "rtx3090": "not_tested"
+  },
+  "synthetic_mp4": {
+    "metrics": "5 cues plus 5 time restrictions per clip. Same synthetic audio, two decoders in one ASR family. Scripted edit per clip.",
+    "code": "c9efbf039e70dff711a181341ee5f98d14e57e4a",
+    "fixtures": [
+      {
+        "name": "cue0.mp4",
+        "sha256": "b4cac213d5c1498523e418ab88e233bf57fd6ceec6e5bb1accc16d3b95d2d642",
+        "colors": [
+          "黄",
+          "绿",
+          "黄",
+          "绿",
+          "黄",
+          "绿"
+        ],
+        "times": [
+          2500,
+          6500,
+          9000,
+          11000,
+          13000,
+          15000
+        ]
+      },
+      {
+        "name": "cue1.mp4",
+        "sha256": "6ae5bf8969f9bd303f6d64ca538e961a1b6b92faf5a11a9dbc2e86cd0b39df1f",
+        "colors": [
+          "绿",
+          "黄",
+          "绿",
+          "黄",
+          "绿",
+          "黄"
+        ],
+        "times": [
+          2500,
+          6500,
+          9000,
+          11000,
+          13000,
+          15000
+        ]
+      },
+      {
+        "name": "cue2.mp4",
+        "sha256": "e69070f8251d78bed08206c74b21fee4030eb9524b38b3619e36b36998e62724",
+        "colors": [
+          "黄",
+          "绿",
+          "黄",
+          "绿",
+          "黄",
+          "绿"
+        ],
+        "times": [
+          2625,
+          6625,
+          9125,
+          11125,
+          13125,
+          15125
+        ]
+      },
+      {
+        "name": "cue3.mp4",
+        "sha256": "9f5b071445e71cab6fb6ac8e7744a8c1c5514dafc25bdd38df6007b9fe678b85",
+        "colors": [
+          "绿",
+          "黄",
+          "绿",
+          "黄",
+          "绿",
+          "黄"
+        ],
+        "times": [
+          2625,
+          6625,
+          9125,
+          11125,
+          13125,
+          15125
+        ]
+      },
+      {
+        "name": "cue4.mp4",
+        "sha256": "290529f6d939d2f491bf05775bc38c34e202dc73ab6bc92969723337503530c9",
+        "colors": [
+          "黄",
+          "绿",
+          "黄",
+          "绿",
+          "黄",
+          "绿"
+        ],
+        "times": [
+          2750,
+          6750,
+          9250,
+          11250,
+          13250,
+          15250
+        ]
+      },
+      {
+        "name": "cue5.mp4",
+        "sha256": "0dd0a16db9a5efa472f40ecc7ffd917228865b0bea132b6ceb990fda65275d32",
+        "colors": [
+          "绿",
+          "黄",
+          "绿",
+          "黄",
+          "绿",
+          "黄"
+        ],
+        "times": [
+          2750,
+          6750,
+          9250,
+          11250,
+          13250,
+          15250
+        ]
+      }
+    ],
+    "observed": {
+      "tiny": [
+        {
+          "clip": "cue0.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue1.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue2.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue3.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue4.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue5.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        }
+      ],
+      "small": [
+        {
+          "clip": "cue0.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue1.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue2.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue3.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue4.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        },
+        {
+          "clip": "cue5.mp4",
+          "before": 4,
+          "after": 5,
+          "negative_refusals": [
+            5,
+            5
+          ],
+          "removed": true,
+          "revocation": true
+        }
+      ]
+    }
+  },
+  "scoped_learning": {
+    "tiny": {
+      "before": {
+        "status": "insufficient",
+        "time": null,
+        "answer": null,
+        "sources": 0,
+        "basis": null
+      },
+      "after_ref": {
+        "status": "insufficient",
+        "time": null,
+        "answer": null,
+        "sources": 0,
+        "basis": null
+      },
+      "after_other": {
+        "status": "suggestion",
+        "time": [
+          11000,
+          11500
+        ],
+        "answer": "绿",
+        "sources": 2,
+        "basis": "suggestion"
+      },
+      "normal_mode": {
+        "status": "insufficient",
+        "time": null,
+        "answer": null,
+        "sources": 0,
+        "basis": null
+      },
+      "after_transfer": {
+        "status": "suggestion",
+        "time": [
+          11000,
+          11500
+        ],
+        "answer": "绿",
+        "sources": 2,
+        "basis": "suggestion"
+      },
+      "after_withdrawal": {
+        "status": "insufficient",
+        "time": null,
+        "answer": null,
+        "sources": 0,
+        "basis": null
+      },
+      "stale_rejected": true
+    },
+    "small": {
+      "before": {
+        "status": "insufficient",
+        "time": null,
+        "answer": null,
+        "sources": 0,
+        "basis": null
+      },
+      "after_ref": {
+        "status": "insufficient",
+        "time": null,
+        "answer": null,
+        "sources": 0,
+        "basis": null
+      },
+      "after_other": {
+        "status": "suggestion",
+        "time": [
+          11000,
+          11500
+        ],
+        "answer": "绿",
+        "sources": 2,
+        "basis": "suggestion"
+      },
+      "normal_mode": {
+        "status": "insufficient",
+        "time": null,
+        "answer": null,
+        "sources": 0,
+        "basis": null
+      },
+      "after_transfer": {
+        "status": "suggestion",
+        "time": [
+          11000,
+          11500
+        ],
+        "answer": "绿",
+        "sources": 2,
+        "basis": "suggestion"
+      },
+      "after_withdrawal": {
+        "status": "insufficient",
+        "time": null,
+        "answer": null,
+        "sources": 0,
+        "basis": null
+      },
+      "stale_rejected": true
+    }
+  },
+  "same_track": {
+    "prior": {
+      "before": 0,
+      "after_two_files_with_same_track": 1,
+      "after_move": 1,
+      "after_revoke": 0,
+      "active_corrections": 1
+    },
+    "current": {
+      "before": 0,
+      "after_two_files_with_same_track": 0,
+      "after_move": 0,
+      "after_revoke": 0,
+      "active_corrections": 1
+    }
+  },
+  "separate_tracks": {
+    "labels": [
+      [
+        "出发",
+        "准备好的",
+        "开始",
+        "南色门牌",
+        "酒店开门",
+        "结束",
+        "加蛋"
+      ],
+      [
+        "出发",
+        "准备好的",
+        "开始",
+        "南粉门排",
+        "酒店开门",
+        "接触",
+        "加蛋"
+      ],
+      [
+        "出发",
+        "准备好的",
+        "开始",
+        "南色门牌",
+        "酒店开门",
+        "结束",
+        "加蛋"
+      ]
+    ],
+    "distinct_tracks": 3,
+    "rule": [
+      "出发",
+      "出发口令"
+    ],
+    "before": 0,
+    "one_example": 0,
+    "two_examples": 1,
+    "not_committed": true,
+    "after_move": 1,
+    "same_profile": true,
+    "after_revoke": 0
+  },
+  "regression": {
+    "original": {
+      "dev": {
+        "total": 24,
+        "positive": 12,
+        "negative": 12,
+        "localized": 11,
+        "unsupported": 0,
+        "decision": "insufficient",
+        "automatic_promotion": false,
+        "hits": 11,
+        "refused": 12,
+        "unsupported_intent": 12,
+        "missed": [
+          "M01"
+        ]
+      },
+      "reserved": {
+        "total": 36,
+        "positive": 18,
+        "negative": 18,
+        "localized": 18,
+        "unsupported": 0,
+        "decision": "review_only",
+        "automatic_promotion": false,
+        "hits": 18,
+        "refused": 18,
+        "unsupported_intent": 17,
+        "missed": []
+      }
+    },
+    "time_controls": 30,
+    "removed": 18,
+    "variants": {
+      "reserved": {
+        "total": 36,
+        "positive": 18,
+        "negative": 18,
+        "localized": 18,
+        "unsupported": 0,
+        "decision": "review_only",
+        "automatic_promotion": false,
+        "hits": 18,
+        "refused": 18,
+        "unsupported_intent": 17,
+        "missed": []
+      }
+    },
+    "missed": {
+      "id": "M01",
+      "split": "dev",
+      "gold": [
+        1000,
+        2500
+      ],
+      "overlap": 1.0,
+      "hit": false,
+      "literal_match": false,
+      "refused": true,
+      "positive": {
+        "status": "candidate",
+        "answer": "乙站",
+        "time": [
+          1000,
+          2500
+        ],
+        "route": "record",
+        "evidence": {
+          "revision": 1,
+          "reviewed": true
+        }
+      },
+      "negative": {
+        "status": "unsupported_intent"
+      },
+      "asr": [
+        {
+          "span": [
+            17600,
+            36160,
+            1,
+            16000
+          ],
+          "text": ""
+        }
+      ],
+      "example": [
+        {
+          "span": [
+            17600,
+            36160,
+            1,
+            16000
+          ],
+          "match": {
+            "candidate": "甲站",
+            "distance": 0.412,
+            "margin": 0.0742,
+            "counterexamples": 0
+          }
+        }
+      ],
+      "seconds": 2.227
+    }
+  },
+  "additional_asr": {
+    "wheel": "25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f",
+    "model": "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba",
+    "text": {
+      "M01": "出啊",
+      "S01": "你说啊",
+      "S02": "准备好的",
+      "S03": "开始很食物",
+      "S04": "蓝色门牌",
+      "S05": "五至开门",
+      "X01": "你啊",
+      "X05": "结束",
+      "native": "出发准备好的开始蓝色门牌酒店开门结束但",
+      "ref": "出发准备好的开始蓝色门派酒店开门接受炸弹",
+      "other": "出发准备好的开始蓝色门牌九点开门结束炸弹"
+    }
+  },
+  "local_windows_bundle": {
+    "package": "COS-Video-3090-One.zip",
+    "sha256": "77c8ed49aec4188751bc7660d6c70a54a28a78a2eeaebf24b4e86a882eb6d5d1",
+    "bytes": 95994257,
+    "files": 90
+  }
+}
