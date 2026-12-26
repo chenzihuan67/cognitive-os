@@ -1,6 +1,6 @@
 # Cognitive OS · 多模态资料实验插件
 
-最新复测见 [连续事件与反例](RELIABILITY.md)，首轮与历史数据见 [原测评](PILOT-REPORT.md) 和 [交接](HANDOFF.md)。
+最新复测见 [隔离推理、语音复核与时序缺口](ISOLATION.md) 和 [连续事件与反例](RELIABILITY.md)。早期数据见 [原测评](PILOT-REPORT.md) 和 [交接](HANDOFF.md)。
 
 只供受信的公开测试文件和合成样本使用。请勿导入私人或来源不明的文件。所有目录都由本机操作者选定，不提供网络服务或后台任务。独立目录隔离不了同一系统账户的权限。未接入生产实例。
 
@@ -53,7 +53,8 @@ python -B -m media_lab /tmp/new-lab restore /tmp/portable-copy --expected CURREN
 | 命令 | 用途 |
 |---|---|
 | `add MOVIE --subtitles CAPTIONS` | 录入一段明确选择的 MP4/MOV 与 SRT/VTT。也可单独导入图片、纯文本或字幕 |
-| `add MOVIE --speech LOCAL_WHISPER_DIR` | 显式选择本地 Tiny 转写，字幕与原声分列。也接受 WAV、FLAC。全静音跳过推理。未通过中文语音精度验收 |
+| `add MOVIE --speech LOCAL_WHISPER_DIR --speech-model tiny` | 模型可选 tiny、base、small。省略型号默认 Tiny。字幕与原声分列。也接受 WAV、FLAC。全静音跳过推理。未通过中文语音精度验收 |
+| `review-speech ITEM small SMALL_DIR --expected CURRENT_HEAD` | 对同一公开原件以指定模型重新转写，按时间重叠列出当前有效文本、修订号与候选。省略版本参数时仍校验处理期间版本未变。只读，不自动更正或教学 |
 | `index siglip DIR --limit 16` | 按帧写入，可重复执行续跑。另一种已验证名称为 openclip32。索引按模型、维度、精度、处理方式及运行依赖版本分别保存 |
 | `rank siglip DIR --query 射箭 --after 出发 --window 6` | 在字幕、语音或 OCR 命中结束后 6 秒内只看同一来源的画面。相似度只用于排序，不自动断言动作 |
 | `rank siglip DIR --image QUERY.png` | 用参考照片寻找相似的画面。drop 命令只移除指定适配器的向量缓存 |
@@ -71,7 +72,7 @@ python -B -m media_lab /tmp/new-lab restore /tmp/portable-copy --expected CURREN
 
 公开对照入口分别为 media_lab.compare、media_lab.caption_trial、media_lab.order_trial 和 media_lab.roundtrip，使用 --help 查看路径参数。来源为 [Hugging Face 固定公开夹具](https://huggingface.co/datasets/hf-internal-testing/fixtures_videos/tree/e975b1ee56569c79c512e86560b8dab6812d6739) 的 archery.mp4、tennis.mp4。测试只读取画面，不分发视频。media_lab.assessment 对本地已记录的结果进行离线比较，不自动安装、授权或提升模型。用于预留集的判分函数只允许生成评审意见。现已用独立脚本完成 30 个受控合成场景的实测。详见最新报告。
 
-学习顺序参考 [River 渐进评估](https://github.com/online-ml/river/blob/main/river/evaluate/progressive_validation.py)，资料版本和处理器出处参考 [OpenLineage](https://github.com/OpenLineage/OpenLineage/blob/main/spec/facets/DatasetVersionDatasetFacet.json)。迁移复用 [SQLite 附加数据库事务](https://www.sqlite.org/lang_attach.html) 和标准 JSON。安全验收复用仓库现有 Convira 固定版本、原生 Windows Job、受限 OCR、GitHub 托管 AppContainer 合成探针。该探针只在一次性 CI 运行，禁止在家庭设备上手工启动。它不会将整个 Python 应用变成沙箱。
+学习顺序参考 [River 渐进评估](https://github.com/online-ml/river/blob/main/river/evaluate/progressive_validation.py)，资料版本和处理器出处参考 [OpenLineage](https://github.com/OpenLineage/OpenLineage/blob/main/spec/facets/DatasetVersionDatasetFacet.json)。迁移复用 [SQLite 附加数据库事务](https://www.sqlite.org/lang_attach.html) 和标准 JSON。安全验收复用仓库现有 Convira 固定版本、原生 Windows Job、受限 OCR、GitHub 托管 AppContainer 合成视频解码与 CPU 推理探针。该探针只在一次性 CI 运行，禁止在家庭设备上手工启动。它不会将整个 Python 应用变成沙箱。
 
 ### Windows 一键诊断
 
@@ -81,7 +82,7 @@ python -B -m media_lab /tmp/new-lab restore /tmp/portable-copy --expected CURREN
 
 ### 连续画面及例子学习
 
-在同一个已选合成视频中按原始时钟查询。下例使用紫色标记和青色边框，较长的纯测量查询可用 `timeline` 一次提交 1 至 16 个问题，整个批次共享一次解码。结束前检查当前版本，期间有修改就丢弃整批结果。左闭右开窗口只保留完整的证据片段，未观察到完整进出不能推断次数为零。没有跨请求缓存。
+在同一个已选合成视频中按原始时钟查询。下例使用紫色标记和青色边框，较长的纯测量查询可用 `timeline` 一次提交 1 至 16 个问题，整个批次共享一次解码。结束前检查当前版本，期间有修改就丢弃整批结果。左闭右开窗口只保留完整的证据片段，查询次数或第几次进出时，时窗内须有完整连续的方块和边框轨迹。丢失标记或边界接触被截断时拒答。可以缩小到证据完整的时段。未观察到完整进出不能推断次数为零。没有跨请求缓存。
 
 ```sh
 python -B -m media_lab ROOT timeline ITEM "方块进入盒子几次" "方块第2次进入盒子是什么时候" "前48秒，方块第2次进入盒子是什么时候" "第72秒到第96秒，方块进入还是离开盒子"
