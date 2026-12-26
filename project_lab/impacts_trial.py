@@ -13,7 +13,7 @@ from project_lab.project import create, head, Project
 POSITIONS = [8000, 24000, 81920, 118400]
 
 
-def make(file):
+def make(file, *, samples=None):
     import av
     import numpy as np
 
@@ -25,7 +25,16 @@ def make(file):
         v.codec_context.time_base = Fraction(1, 10)
         a = out.add_stream("alac", rate=16000)
         a.codec_context.layout = "mono"
-        for tick in range(80):
+        ticks = 80
+        if samples is not None:
+            require(
+                samples.ndim == 1
+                and samples.dtype == np.dtype("<i2")
+                and len(samples) % 1600 == 0
+                and 0 < len(samples) <= 128000
+            )
+            ticks = len(samples) // 1600
+        for tick in range(ticks):
             pixels = np.full((64, 96, 3), tick * 3, dtype=np.uint8)
             frame = av.VideoFrame.from_ndarray(pixels, format="rgb24")
             frame.pts, frame.time_base = tick, Fraction(1, 10)
@@ -35,6 +44,8 @@ def make(file):
             for t in POSITIONS:
                 if t // 1600 == tick:
                     pcm[0, t % 1600] = 22500
+            if samples is not None:
+                pcm[0, :] = samples[tick * 1600 : (tick + 1) * 1600]
             sound = av.AudioFrame.from_ndarray(pcm, format="s16", layout="mono")
             sound.pts, sound.time_base, sound.sample_rate = (
                 tick * 1600,

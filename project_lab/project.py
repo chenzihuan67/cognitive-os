@@ -153,6 +153,11 @@ class Project:
 
         return add_recording(self._view, parts, reference, scope)
 
+    def overlap(self, first, second, *, positions=None):
+        from .overlap import review
+
+        return review(self._view, first, second, positions=positions)
+
     def origins(self, key):
         from .origins import describe
 

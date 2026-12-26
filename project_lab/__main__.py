@@ -36,6 +36,10 @@ def run(argv=None):
     c.add_argument("checksums", type=Path)
     c.add_argument("--part", type=Path, nargs="+", action="append", required=True)
     c.add_argument("--scope", default="public")
+    c = cmd("overlap")
+    c.add_argument("first")
+    c.add_argument("second")
+    c.add_argument("--units", nargs=2, type=int, metavar=("FIRST", "SECOND"))
     cmd("origins").add_argument("key")
     for op in ("relate", "separate"):
         c = cmd(op)
@@ -168,6 +172,8 @@ def run(argv=None):
 
         reference = parse(read(args.checksums, 6 << 20))["reference"]
         return project.add_recording(args.part, reference, scope=args.scope)
+    if args.cmd == "overlap":
+        return project.overlap(args.first, args.second, positions=args.units)
     if args.cmd == "origins":
         return project.origins(args.key)
     if args.cmd == "relate":
