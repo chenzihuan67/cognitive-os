@@ -36,7 +36,17 @@ class YamNet:
         self.output = y["index"]
 
     def clapping(self, window):
-        self.runtime.set_tensor(self.input, window)
+        import numpy as np
+
+        # Bandlimited resampling can overshoot the documented PCM range.
+        # Only constrain the classifier input, never the original signal.
+        require(
+            window.dtype == np.float32
+            and window.shape == (15600,)
+            and np.isfinite(window).all(),
+            "bad sound window",
+        )
+        self.runtime.set_tensor(self.input, np.clip(window, -1.0, 1.0))
         self.runtime.invoke()
         return float(self.runtime.get_tensor(self.output)[0, 58])
 

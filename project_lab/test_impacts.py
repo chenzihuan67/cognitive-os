@@ -41,6 +41,28 @@ class Timing(unittest.TestCase):
 
 @unittest.skipUnless(DEPS, "optional media")
 class Local(unittest.TestCase):
+    def test_normalize_only_at_model_boundary(self):
+        import numpy as np
+        from unittest.mock import Mock
+
+        adapter = YamNet.__new__(YamNet)
+        adapter.input = 4
+        adapter.output = 7
+        adapter.runtime = Mock()
+        adapter.runtime.get_tensor.return_value = np.zeros((1, 521), dtype=np.float32)
+        data = np.zeros(15600, dtype=np.float32)
+        data[:3] = [-1.3, 1.4, 0.5]
+        before = data.copy()
+        self.assertEqual(adapter.clapping(data), 0.0)
+        index, actual = adapter.runtime.set_tensor.call_args.args
+        self.assertEqual(index, 4)
+        np.testing.assert_array_equal(actual[:3], [-1.0, 1.0, 0.5])
+        np.testing.assert_array_equal(data, before)
+        data[4] = np.nan
+        with self.assertRaisesRegex(ValueError, "window"):
+            adapter.clapping(data)
+        self.assertEqual(adapter.runtime.invoke.call_count, 1)
+
     def test_windows_deduplicated_no_edits_to_source(self):
         import numpy as np
 
