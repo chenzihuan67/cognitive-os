@@ -118,7 +118,7 @@ def run():
                     input=blob,
                     cwd=work,
                     env=env,
-                    timeout=65,
+                    timeout=60,
                     stdout_limit=16384,
                 )
                 require(
