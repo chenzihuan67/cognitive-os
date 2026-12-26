@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-local-accept-5a19fc7",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-receipt-recovery-50a6522",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 10:37:07 UTC",
+  "claimedAt": "2026-12-26 10:59:55 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Home #4 and #5 confirmed (real agy with local fixture). #4 GPU and inference observed but no VRAM. Standalone one-shot launcher 130f253, package-only commit 50a6522. 109 plugin tests passed on Linux and Windows, Windows core 443 passed + 131 skipped, Node 14 passed. Windows CI used simulated model. No new home commercial, ABBA or VRAM result yet. No core/production changes.",
+  "status": "Only compute_lab and Windows CI. Add start acknowledgement and bounded idempotent delivery of local results without retrying model work.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "50a6522550e7e99c4d0cd373a9358a361f9f84b9",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51936826526",
-  "releasedAt": "2026-12-26 10:52:52 UTC",
-  "next": "Personal Windows must locally launch Run-Checks.cmd from Personal-Checks-v1.zip once. Passive result monitoring on coordination/compute-relay-v1/compute-personal.json. Do not send code, prompts or changes to the old worker. Acquire fresh CAS before further source work."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51936826526"
 }
