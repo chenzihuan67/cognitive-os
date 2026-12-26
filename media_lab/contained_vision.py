@@ -1,0 +1,116 @@
+"""Fixed synthetic qualification only. Never issue a model response to a caller."""
+
+import json
+from .portable import digest, encoded, require, unique
+
+MAX_CLIP = 1 << 20
+CHECKS = frozenset(
+    {
+        "appcontainer_token",
+        "zero_capabilities",
+        "positive_read",
+        "job_membership",
+        "single_process",
+        "denied_read",
+        "denied_write",
+        "loopback_not_connected",
+        "extra_process_denied",
+    }
+)
+
+
+def qualify(blob, weights):
+    """Compare a deterministic CPU run via a digest, without writable profile output."""
+    from .decode import video
+    from .real_vision import SIZE, SHA, tensor
+
+    require(
+        type(weights) is bytes and len(weights) == SIZE and digest(weights) == SHA,
+        "unqualified weights",
+    )
+    require(
+        type(blob) is bytes and 0 < len(blob) <= MAX_CLIP, "invalid synthetic input"
+    )
+    import numpy as np
+    import onnxruntime as ort
+
+    ort.disable_telemetry_events()
+    settings = ort.SessionOptions()
+    settings.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    settings.intra_op_num_threads = 1
+    settings.inter_op_num_threads = 1
+    settings.enable_profiling = False
+    provider = "CPUExecutionProvider"
+    session = ort.InferenceSession(weights, sess_options=settings, providers=[provider])
+    require(session.get_providers() == [provider])
+    session.disable_fallback()
+    rows = []
+    for time, frame in video(blob):
+        require(len(rows) < 16 and frame.width <= 512 and frame.height <= 512)
+        values = session.run(None, {"data": tensor(frame)})[0]
+        require(values.shape == (1, 1000) and np.isfinite(values).all())
+        rows.append((time, digest(values.astype("<f4").tobytes())))
+    require(
+        6 <= len(rows) <= 16 and len({x[1] for x in rows}) >= 2, "unvarying fixture"
+    )
+    return dict(
+        frames=len(rows),
+        classes=1000,
+        provider=provider,
+        clock=digest(encoded([x[0] for x in rows])),
+        output=digest(encoded(rows)),
+    )
+
+
+def compare(payload, reference):
+    """Only accept a complete typed receipt. Never echo worker-controlled data."""
+    require(type(payload) is bytes and 0 < len(payload) <= 16384)
+    rows = payload.splitlines()
+    require(len(rows) == 2)
+    try:
+        probe, result = [json.loads(line, object_pairs_hook=unique) for line in rows]
+    except (ValueError, RecursionError):
+        raise ValueError("invalid isolation receipt") from None
+    require(
+        type(probe) is dict
+        and set(probe) == {"checks", "limits", "network_error", "network_outcome"}
+    )
+    checks = probe["checks"]
+    require(
+        type(checks) is dict
+        and set(checks) == CHECKS
+        and all(x is True for x in checks.values())
+    )
+    from cognitive_os.worker_limits import MEMORY_BYTES, CPU_SECONDS
+
+    require(
+        encoded(probe["limits"])
+        == encoded(
+            dict(
+                job_assigned=True,
+                process_commit_bytes=MEMORY_BYTES,
+                job_commit_bytes=MEMORY_BYTES,
+                cpu_user_seconds=CPU_SECONDS,
+                active_processes=1,
+                kill_on_job_close=True,
+                os_isolation_verified=False,
+            )
+        )
+    )
+    require(
+        type(probe["network_error"]) is int
+        and (probe["network_outcome"], probe["network_error"])
+        in (("bounded_timeout", 0), ("access_denied", 10013))
+    )
+    expected = dict(reference, post_inference_denied=True, source_read_only=True)
+    require(
+        type(result) is dict and encoded(result) == encoded(expected), "vision mismatch"
+    )
+    return dict(
+        checks=checks,
+        loopback=probe["network_outcome"],
+        matched=reference["frames"],
+        cpu_verified=True,
+        post_inference_denied=True,
+        source_read_only=True,
+    )

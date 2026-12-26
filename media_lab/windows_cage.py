@@ -1,4 +1,4 @@
-"""Hosted synthetic Windows CI only. Never grants access to a real library."""
+"""Two disposable, synthetic-only Windows AppContainers on hosted CI."""
 
 import json
 import os
@@ -10,20 +10,105 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from .contained_vision import compare, qualify
 from .portable import require
+from .real_vision import NAME, verify
 
+# The existing token, process-limit, read, write and network probe runs first.
+# Only a pinned synthetic fixture in the selected directory may be decoded.
 MEDIA = r"""
 stage="load"
 try:
     sys.path.insert(0,str(Path(__file__).parent))
-    from media_lab.decode import video
-    stage="decode"
-    frames=[span for span,_ in video(sys.stdin.buffer.read(1<<20))]
-    print(json.dumps({"frames":frames}),flush=True)
-except Exception as exc:
-    print(json.dumps({"stage":stage,"error":type(exc).__name__,"winerror":getattr(exc,"winerror",None)}),flush=True)
+    from media_lab.contained_vision import qualify,MAX_CLIP
+    from media_lab.real_vision import NAME,SIZE
+    stage="input"
+    def limited(path,n):
+        with path.open("rb") as f:
+            return f.read(n+1)
+    selected=Path(allowed).with_name("scene.mp4")
+    data=limited(selected, MAX_CLIP)
+    weights=limited(Path(__file__).with_name(NAME), SIZE)
+    stage="inference"
+    reply=qualify(data,weights)
+    stage="postcheck"
+    try:
+        with Path(forbidden).open("rb"):
+            pass
+    except PermissionError:
+        reply["post_inference_denied"]=True
+    try:
+        with selected.open("r+b"):
+            pass
+    except PermissionError:
+        reply["source_read_only"]=True
+    print(json.dumps(reply),flush=True)
+except Exception:
+    print(json.dumps({"stage":stage}),flush=True)
     sys.exit(1)
 """
+
+
+def _run_one(root, exe, runtime, work, chosen, other, expected, env):
+    from cognitive_os.worker_transport import run_worker
+    from docs.research.experiments.windows_oss_worker_probe import cleanup_profile
+
+    profile = "CognitiveOS.Media." + uuid.uuid4().hex
+    grants = root / (profile + ".txt")
+    report = root / (profile + ".report")
+    grants.write_text(
+        f"deny\t{other}\nread\t{runtime}\nread\t{work}\nread\t{chosen}\n",
+        encoding="utf-8",
+    )
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(2)
+        address = listener.getsockname()
+        with socket.create_connection(address, timeout=3):
+            peer, _ = listener.accept()
+            peer.close()
+        try:
+            result = run_worker(
+                [
+                    str(exe),
+                    profile,
+                    str(grants),
+                    "--probe-report",
+                    str(report),
+                    "--",
+                    str(runtime / "python.exe"),
+                    "-I",
+                    "-B",
+                    str(work / "probe.py"),
+                    str(chosen / "public.txt"),
+                    str(other / "scene.mp4"),
+                    str(address[1]),
+                ],
+                input=b"",
+                cwd=work,
+                env=env,
+                timeout=60,
+                stdout_limit=16384,
+            )
+            require(
+                report.exists() and report.read_text().splitlines()[0] == "caged=1",
+                "missing pre-resume containment",
+            )
+            require(
+                not select.select([listener], [], [], 0)[0], "child loopback connection"
+            )
+            require(not grants.exists(), "stale grants")
+            if result.returncode:
+                # Never relay a child's arbitrary stdout or traceback into public logs.
+                for stage in ("load", "input", "inference", "postcheck"):
+                    if result.stdout.rstrip().endswith(
+                        json.dumps({"stage": stage}).encode()
+                    ):
+                        raise ValueError("synthetic qualification failed at " + stage)
+                raise ValueError("native isolation or process checks incomplete")
+            return compare(result.stdout, expected)
+        finally:
+            cleanup_profile(profile)
 
 
 def run():
@@ -33,55 +118,55 @@ def run():
         and __debug__
     )
     require(os.environ.get("GITHUB_REPOSITORY") == "chenzihuan67/cognitive-os")
-    from cognitive_os.worker_transport import run_worker
-    from docs.research.experiments.windows_oss_worker_probe import (
-        PROBE,
-        cleanup_profile,
-        stage_runtime,
-    )
-
-    from .decode import video
+    from docs.research.experiments.windows_oss_worker_probe import PROBE, stage_runtime
     from .test_media import video_fixture
+    from .pilot_fixtures import movie, scene
+    from .decode import video
+    from .portable import digest, encoded
 
     repo = Path(__file__).resolve().parents[1]
     exe = repo / "convira_sbx_launch.exe"
+    weights = verify(Path(os.environ["RUNNER_TEMP"]) / "verified-vision" / NAME)
     with tempfile.TemporaryDirectory(prefix="public-media-") as td:
         root = Path(td)
-        work = root / "allow"
-        denied = root / "deny"
         runtime = root / "runtime"
+        work = root / "app"
         work.mkdir()
-        denied.mkdir()
         stage_runtime(Path(sys.base_prefix), runtime)
         package = work / "media_lab"
         package.mkdir()
-        for f in [
+        for f in (
             "__init__.py",
             "portable.py",
             "library.py",
             "decode.py",
             "models.json",
-        ]:
+            "device.py",
+            "real_vision.py",
+            "contained_vision.py",
+        ):
             shutil.copyfile(repo / "media_lab" / f, package / f)
         shutil.copyfile(
             repo / "cognitive_os" / "worker_limits.py", work / "worker_limits.py"
         )
         (work / "probe.py").write_text(PROBE + "\n" + MEDIA, encoding="utf-8")
-        public = work / "public.txt"
-        other = denied / "unrelated.txt"
-        public.write_bytes(b"public synthetic probe")
-        other.write_bytes(b"other public synthetic library")
-        clip = root / "probe.mp4"
-        video_fixture(clip)
-        blob = clip.read_bytes()
-        direct = [span for span, _ in video(blob)]
-        require(len(direct) >= 6 and other.read_bytes())
-        profile = "CognitiveOS.Media." + uuid.uuid4().hex
-        grants = root / "grants.txt"
-        report = root / "launch.txt"
-        grants.write_text(
-            f"deny\t{denied}\nread\t{runtime}\nread\t{work}\n", encoding="utf-8"
+        (work / NAME).write_bytes(weights)
+        a, b = root / "first", root / "second"
+        for folder in (a, b):
+            folder.mkdir()
+            (folder / "public.txt").write_bytes(b"public synthetic probe")
+        video_fixture(a / "scene.mp4")
+        movie(
+            b / "scene.mp4",
+            [scene("T01", t, 0, 6000, None) for t in range(0, 6000, 125)],
         )
+        # The host reference is for these two generated public fixtures only.
+        # There is no caller-supplied path and no fallback after a sandbox failure.
+        fixtures = [(f / "scene.mp4").read_bytes() for f in (a, b)]
+        reference = [qualify(data, weights) for data in fixtures]
+        for data, proof in zip(fixtures, reference):
+            require(proof["clock"] == digest(encoded([s for s, _ in video(data)])))
+        require(reference[0]["output"] != reference[1]["output"])
         env = {k: os.environ[k] for k in ("LOCALAPPDATA", "SystemRoot", "WINDIR")}
         env.update(
             PATH=str(Path(env["SystemRoot"]) / "System32"),
@@ -91,59 +176,25 @@ def run():
             OMP_NUM_THREADS="1",
             OPENBLAS_NUM_THREADS="1",
         )
-        with socket.socket() as listener:
-            listener.bind(("127.0.0.1", 0))
-            listener.listen(2)
-            address = listener.getsockname()
-            with socket.create_connection(address, timeout=3):
-                peer, _ = listener.accept()
-                peer.close()
-            try:
-                result = run_worker(
-                    [
-                        str(exe),
-                        profile,
-                        str(grants),
-                        "--probe-report",
-                        str(report),
-                        "--",
-                        str(runtime / "python.exe"),
-                        "-I",
-                        "-B",
-                        str(work / "probe.py"),
-                        str(public),
-                        str(other),
-                        str(address[1]),
-                    ],
-                    input=blob,
-                    cwd=work,
-                    env=env,
-                    timeout=60,
-                    stdout_limit=16384,
-                )
-                require(
-                    report.exists() and report.read_text().splitlines()[0] == "caged=1",
-                    "missing pre-resume containment",
-                )
-                require(
-                    not select.select([listener], [], [], 0)[0],
-                    "child loopback connection",
-                )
-                require(not grants.exists(), "stale grants")
-                rows = [json.loads(s) for s in result.stdout.splitlines()]
-                if result.returncode or len(rows) != 2:
-                    print(json.dumps({"exit": result.returncode, "diagnostics": rows}))
-                    raise ValueError("public media isolation incomplete")
-                require(all(rows[0]["checks"].values()) and rows[1]["frames"] == direct)
-            finally:
-                cleanup_profile(profile)
+        proofs = []
+        for chosen, other, expected in ((a, b, reference[0]), (b, a, reference[1])):
+            proofs.append(
+                _run_one(root, exe, runtime, work, chosen, other, expected, env)
+            )
+        require(
+            all(
+                (folder / "scene.mp4").read_bytes() == data
+                for folder, data in zip((a, b), fixtures)
+            )
+        )
+    require(not root.exists())
     print(
         json.dumps(
             dict(
-                checks=rows[0]["checks"],
-                loopback=rows[0]["network_outcome"],
-                matched=len(direct),
-                temporary_removed=not root.exists(),
+                sessions=proofs,
+                matched=sum(p["matched"] for p in proofs),
+                distinct=True,
+                temporary_removed=True,
                 private_approved=False,
             )
         )

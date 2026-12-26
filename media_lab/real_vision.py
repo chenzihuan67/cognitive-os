@@ -20,9 +20,19 @@ def verify(path):
     return data
 
 
-def inputs(work):
+def tensor(frame):
     import numpy as np
     from PIL import Image
+
+    im = frame.to_image().resize((224, 224), Image.Resampling.BILINEAR)
+    arr = np.asarray(im, dtype=np.float32) / 255
+    arr = (arr - np.array([0.485, 0.456, 0.406], np.float32)) / np.array(
+        [0.229, 0.224, 0.225], np.float32
+    )
+    return np.ascontiguousarray(arr.transpose(2, 0, 1)[None, ...])
+
+
+def inputs(work):
     from .decode import video
     from .pilot_fixtures import movie, scene
 
@@ -33,12 +43,7 @@ def inputs(work):
         movie(path, [scene(tag, t, start, end, None) for t in range(0, 2000, 125)])
         for n, (_, frame) in enumerate(video(read(path), continuous=True)):
             if n in (4, 8, 12):
-                im = frame.to_image().resize((224, 224), Image.Resampling.BILINEAR)
-                arr = np.asarray(im, dtype=np.float32) / 255
-                arr = (arr - np.array([0.485, 0.456, 0.406], np.float32)) / np.array(
-                    [0.229, 0.224, 0.225], np.float32
-                )
-                batch.append(np.ascontiguousarray(arr.transpose(2, 0, 1)[None, ...]))
+                batch.append(tensor(frame))
     require(len(batch) == 6)
     return batch
 
