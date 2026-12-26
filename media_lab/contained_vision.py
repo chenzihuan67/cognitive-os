@@ -19,19 +19,14 @@ CHECKS = frozenset(
 )
 
 
-def qualify(blob, weights):
-    """Compare a deterministic CPU run via a digest, without writable profile output."""
-    from .decode import video
-    from .real_vision import SIZE, SHA, tensor
+def cpu_session(weights):
+    """Open only the pinned MobileNetV2 export, with the CPU provider."""
+    from .real_vision import SIZE, SHA
 
     require(
         type(weights) is bytes and len(weights) == SIZE and digest(weights) == SHA,
         "unqualified weights",
     )
-    require(
-        type(blob) is bytes and 0 < len(blob) <= MAX_CLIP, "invalid synthetic input"
-    )
-    import numpy as np
     import onnxruntime as ort
 
     ort.disable_telemetry_events()
@@ -44,6 +39,20 @@ def qualify(blob, weights):
     session = ort.InferenceSession(weights, sess_options=settings, providers=[provider])
     require(session.get_providers() == [provider])
     session.disable_fallback()
+    return session
+
+
+def qualify(blob, weights):
+    """Compare a deterministic CPU run via a digest, without writable profile output."""
+    from .decode import video
+    from .real_vision import tensor
+    import numpy as np
+
+    require(
+        type(blob) is bytes and 0 < len(blob) <= MAX_CLIP, "invalid synthetic input"
+    )
+    session = cpu_session(weights)
+    provider = "CPUExecutionProvider"
     rows = []
     for time, frame in video(blob):
         require(len(rows) < 16 and frame.width <= 512 and frame.height <= 512)
@@ -102,6 +111,12 @@ def compare(payload, reference):
         and (probe["network_outcome"], probe["network_error"])
         in (("bounded_timeout", 0), ("access_denied", 10013))
     )
+    if "lesson" in reference:
+        require(
+            reference.get("lesson_denied") is True
+            and reference.get("lesson_read_only") is True
+            and reference["lesson"].get("withdrawal_rejected") is True
+        )
     expected = dict(
         reference,
         post_inference_denied=True,
@@ -123,6 +138,16 @@ def compare(payload, reference):
         subtitles_read_only=True,
         post_inference_denied=True,
         source_read_only=True,
+        **(
+            {
+                "in_memory_lessons": reference["lesson"]["images"],
+                "lesson_read_only": True,
+                "cross_lesson_denied": True,
+                "lesson_withdrawal": True,
+            }
+            if "lesson" in reference
+            else {}
+        ),
     )
 
 

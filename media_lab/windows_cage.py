@@ -34,7 +34,21 @@ try:
     stage="catalog"
     caption=selected.with_name("words.srt")
     reply["review"]=exercise(data,limited(caption,65536))
+    stage="teaching"
+    from project_lab.ephemeral import exercise as teach, Mobile
+    convention=selected.with_name("convention")
+    reply["lesson"]=teach(limited(convention,16),Mobile(weights))
     stage="postcheck"
+    try:
+        with Path(forbidden).with_name("convention").open("rb"):
+            pass
+    except PermissionError:
+        reply["lesson_denied"]=True
+    try:
+        with convention.open("r+b"):
+            pass
+    except PermissionError:
+        reply["lesson_read_only"]=True
     try:
         with Path(forbidden).with_name("words.srt").open("rb"):
             pass
@@ -113,7 +127,14 @@ def _run_one(root, exe, runtime, work, chosen, other, expected, env):
             require(not grants.exists(), "stale grants")
             if result.returncode:
                 # Never relay a child's arbitrary stdout or traceback into public logs.
-                for stage in ("load", "input", "inference", "catalog", "postcheck"):
+                for stage in (
+                    "load",
+                    "input",
+                    "inference",
+                    "catalog",
+                    "teaching",
+                    "postcheck",
+                ):
                     if result.stdout.rstrip().endswith(
                         json.dumps({"stage": stage}).encode()
                     ):
@@ -160,11 +181,16 @@ def run():
             "locate.py",
             "evidence.py",
             "vision.py",
+            "lessons.py",
             "glyphs.py",
             "motion.py",
             "queries.py",
         ):
             shutil.copyfile(repo / "media_lab" / f, package / f)
+        study = work / "project_lab"
+        study.mkdir()
+        for f in ("__init__.py", "visual.py", "ephemeral.py"):
+            shutil.copyfile(repo / "project_lab" / f, study / f)
         shutil.copyfile(
             repo / "cognitive_os" / "worker_limits.py", work / "worker_limits.py"
         )
@@ -173,6 +199,7 @@ def run():
         a, b = root / "first", root / "second"
         for folder in (a, b):
             folder.mkdir()
+            (folder / "convention").write_bytes(folder.name.encode("ascii"))
             (folder / "public.txt").write_bytes(b"public synthetic probe")
         for folder, tag, text in ((a, "T01", "黄灯片段"), (b, "T02", "绿灯片段")):
             movie(
@@ -184,8 +211,15 @@ def run():
         # The host reference is for these two generated public fixtures only.
         # There is no caller-supplied path and no fallback after a sandbox failure.
         fixtures = [(f / "scene.mp4").read_bytes() for f in (a, b)]
+        from project_lab.ephemeral import expected as lesson_result
+
         reference = [qualify(data, weights) for data in fixtures]
         for idx, (data, proof) in enumerate(zip(fixtures, reference, strict=True)):
+            proof.update(
+                lesson=lesson_result(idx == 0),
+                lesson_denied=True,
+                lesson_read_only=True,
+            )
             proof["review"] = dict(
                 first_yellow=idx == 0,
                 continuous=48,
@@ -213,6 +247,7 @@ def run():
             all(
                 (folder / "scene.mp4").read_bytes() == data
                 and (folder / "words.srt").read_bytes() == sub
+                and (folder / "convention").read_bytes() == folder.name.encode("ascii")
                 for folder, data, sub in zip((a, b), fixtures, subtitles, strict=True)
             )
         )
