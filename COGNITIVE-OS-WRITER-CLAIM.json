@@ -1,18 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-empty-default-5d5bbf5",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-offline-resilience-c0287c4",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 12:54:23 UTC",
+  "claimedAt": "2026-12-26 13:09:17 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Stock agy 1.6.4 empty MCP config reproduced and accepted in isolated Windows and Linux. Old error labels both reproduced offline. 9 direct and 134 plugin tests passed. Hosted core regression passed. Single file SHA256 b06fa93e946e89efb09668cc9e870538d07e5f34528d124bb37b84c8cde159b7. No live home model call from this work. No old receipts changed.",
+  "status": "Isolated local reliability run, quota report compatibility and safe one-shot diagnostic. No old receipts modified. No cloud generation or remote jobs.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "c0287c464013418be9e8ee878c8aed283f1d193d",
-  "releasedAt": "2026-12-26 13:02:53 UTC",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51951082894",
-  "next": "Only an interactive local invocation with the old unsubmitted profile hold and intact empty attempt table may recover. No remote tasks or automatic generation retries. Status only in compute-echo-v2.json. New CAS required before further changes."
+  "experimentHead": "c0287c464013418be9e8ee878c8aed283f1d193d"
 }
