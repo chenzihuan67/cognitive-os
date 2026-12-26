@@ -185,6 +185,35 @@ class Project:
             limit=limit,
         )
 
+    def reel(
+        self,
+        keys,
+        *,
+        reference=None,
+        cues=None,
+        window=None,
+        threshold=10,
+        offset=0,
+        limit=32,
+    ):
+        from .reel import play
+
+        return play(
+            self._view,
+            keys,
+            reference=reference,
+            cues=cues,
+            window=window,
+            threshold=threshold,
+            offset=offset,
+            limit=limit,
+        )
+
+    def reel_otio(self, keys, *, reference=None, round_us=False):
+        from .reel_otio import timeline
+
+        return timeline(self._view, keys, reference=reference, round_us=round_us)
+
     def impacts(self, key, *, model=None, offset=0, limit=32):
         from media_lab.impacts import inspect
 

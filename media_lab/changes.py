@@ -9,6 +9,13 @@ from .portable import number, receipt, require
 
 def changes(blob, *, threshold=10, include_clock=False):
     """Use the installed FFmpeg filter via PyAV. Never accept a graph string."""
+    return scan_frames(
+        video(blob, continuous=True), threshold=threshold, include_clock=include_clock
+    )
+
+
+def scan_frames(frames, *, threshold=10, include_clock=False, ordinal=False):
+    """One fixed FFmpeg graph across all frames of a continuous display clock."""
     import av
 
     require(number(threshold, 1) and threshold <= 100)
@@ -18,7 +25,7 @@ def changes(blob, *, threshold=10, include_clock=False):
     edges = []
     clock = []
     count = 0
-    for span, frame in video(blob, continuous=True):
+    for span, frame in frames:
         left, right, num, den = span
         require(
             left < right
@@ -26,9 +33,15 @@ def changes(blob, *, threshold=10, include_clock=False):
             "non-contiguous video",
         )
         # Fixed geometry bounds the cost and keeps the result repeatable.
-        sample = frame.reformat(width=192, height=108, format="yuv420p")
-        sample.pts = left
-        sample.time_base = Fraction(num, den)
+        # PyAV 19 already reuses its reformatter per thread. Bound swscale
+        # separately from decoding to avoid a worker fan-out per small image.
+        sample = frame.reformat(width=192, height=108, format="yuv420p", threads=1)
+        # scdet uses image order for the scores. Its optional log timestamp
+        # is never evidence. Independent segment clocks can have an LCM that
+        # cannot fit in AVRational. Preserve the supplied spans separately.
+        stamp, base = (count, Fraction(1)) if ordinal else (left, Fraction(num, den))
+        sample.pts = stamp
+        sample.time_base = base
         # Ignore any incoming metadata with the same names as the filter keys.
         sample.metadata.clear()
         if graph is None:
@@ -43,7 +56,7 @@ def changes(blob, *, threshold=10, include_clock=False):
         graph.push(sample)
         out = graph.pull()
         require(
-            out.pts == left and out.time_base == sample.time_base,
+            out.pts == stamp and out.time_base == base,
             "filter changed clock",
         )
         if last is not None:

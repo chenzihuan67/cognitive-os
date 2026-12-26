@@ -81,6 +81,11 @@ jobs:
         run: |
           python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r project_lab/requirements-signal.txt
           python -B -m project_lab.impacts_trial
+      - name: Check a mixed-rate reel in an independent OpenTimelineIO reader
+        if: runner.os == 'Linux'
+        run: |
+          python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r project_lab/requirements-otio.txt
+          python -B -m project_lab.reel_trial
       - name: Require overlapping restricted synthetic teaching sessions on Ubuntu
         if: runner.os == 'Linux'
         run: |
