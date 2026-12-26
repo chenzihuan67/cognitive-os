@@ -6,6 +6,7 @@ import json
 import os
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -21,8 +22,36 @@ from compute_lab.providers import environment
 from compute_lab.relay import encode
 from compute_lab.test_personal import stream
 from compute_lab.test_usage import TABLE
+from compute_lab.usage import text_meter
 
 LOGIN = "Logged in as example@gmail.com.\r\n"
+
+
+def native_report():
+    """Fully synthetic usage --json envelope, with an idle partner window."""
+    groups = []
+    for group, prefix in (("Gemini Models", "gemini"), ("Claude and GPT models", "3p")):
+        buckets = []
+        for key, name in (("5h", "Five Hour"), ("weekly", "Weekly")):
+            idle = prefix == "3p" and key == "5h"
+            buckets.append(
+                {
+                    "id": prefix + "-" + key,
+                    "name": name + " Limit Remaining",
+                    "window": key,
+                    "remaining_fraction": 1 if idle else 0.625,
+                    "reset_time": "1970-01-01T00:00:00Z"
+                    if idle
+                    else "2032-08-09T01:42:10.123Z",
+                }
+            )
+        groups.append({"name": group, "buckets": buckets})
+    return {
+        "status": "SUCCESS",
+        "num_turns": 0,
+        "response": "unformatted",
+        "command": {"name": "usage", "data": {"groups": groups}},
+    }
 
 
 def generated():
@@ -66,6 +95,145 @@ class Sink:
 
 
 class TestDirect(unittest.TestCase):
+    def test_json_receipt_precedes_any_text_display(self):
+        mod = generated()
+        doc = native_report()
+        for raw in (doc, doc["command"]["data"]):
+            for output_pipe in ("stdout", "stderr"):
+                line = "\ufeff" + json.dumps(raw) + "\r\n"
+                response = (
+                    ("ok", line, "") if output_pipe == "stdout" else ("ok", "", line)
+                )
+                with (
+                    tempfile.TemporaryDirectory() as temp,
+                    patch.dict(os.environ, {}, clear=True),
+                    patch.object(mod, "check_binary"),
+                    patch.object(
+                        mod, "invoke", side_effect=[("ok", "", LOGIN), response]
+                    ) as cli,
+                ):
+                    root = Path(temp).resolve()
+                    account = mod.DirectAccount("agy", root, root)
+                    self.assertEqual(account.snapshot()["5h"], 62.5)
+                    self.assertEqual(
+                        [call.args[0][1:] for call in cli.call_args_list],
+                        [["login", "--status"], ["usage", "--json"]],
+                    )
+                    self.assertEqual(account.env["AGY_CLI_DISABLE_AUTO_UPDATE"], "true")
+
+    def test_blank_report_allows_one_display_read_only(self):
+        a = app.DirectAccount("agy", Path("."), Path("."))
+        for blank in ("", "{}"):
+            a.query = Mock(side_effect=[blank, TABLE])
+            self.assertEqual(a.read_usage()[1]["weekly"], 63)
+            self.assertEqual(
+                [c.args for c in a.query.call_args_list],
+                [("usage", "--json"), ("usage", "--output-format", "text")],
+            )
+
+    def test_partial_or_conflicting_data_never_falls_back(self):
+        for bad in (
+            "disabled",
+            "duplicate",
+            "wrong_cmd",
+            "error",
+            "turn",
+            "wrong_window",
+            "absolute",
+            "missing",
+            "mismatch",
+            "stale",
+            "low",
+            "unlabelled",
+            "team",
+            "paid",
+        ):
+            doc = native_report()
+            groups = doc["command"]["data"]["groups"]
+            buckets = groups[0]["buckets"]
+            if bad == "disabled":
+                buckets[1]["disabled"] = True
+            elif bad == "duplicate":
+                buckets.append(buckets[1])
+            elif bad == "wrong_cmd":
+                doc["command"]["name"] = "other"
+            elif bad == "error":
+                doc["command"]["data"]["status"] = "ERROR"
+            elif bad == "turn":
+                doc["num_turns"] = 1
+            elif bad == "wrong_window":
+                buckets[0]["window"] = "weekly"
+            elif bad == "absolute":
+                buckets[0]["remaining_amount"] = 41
+            elif bad == "missing":
+                buckets.pop()
+            elif bad == "mismatch":
+                buckets[1]["name"] = "Five Hour Limit Remaining"
+            elif bad == "stale":
+                buckets[0]["reset_time"] = "2020-01-01T00:00:00Z"
+            elif bad == "low":
+                buckets[0]["remaining_fraction"] = 0.19
+            elif bad == "unlabelled":
+                groups.pop()
+            elif bad == "team":
+                groups[1]["description"] = "pay-as-you-go"
+            else:
+                doc["useG1Credits"] = True
+            with (
+                self.subTest(bad=bad),
+                closing(sqlite3.connect(":memory:")) as db,
+                patch.object(app, "profile"),
+                patch.object(app, "check_binary"),
+                patch.object(model_check, "echo") as echo,
+            ):
+                account = app.DirectAccount("agy", Path("."), Path("."))
+                account.query = Mock(side_effect=[LOGIN, json.dumps(doc), TABLE])
+                result = app.outcome(account, db)
+                self.assertEqual(result["state"], "held")
+                self.assertEqual(account.query.call_count, 2)
+                echo.assert_not_called()
+                self.assertEqual(
+                    db.execute("SELECT count(*) FROM model_check").fetchone()[0], 0
+                )
+
+    def test_native_pipes_with_spaces_and_explicit_json_argument(self):
+        # Actual shell-free subprocess launch. No user account or model endpoint.
+        module = generated()
+        stub = """
+import os,sys
+assert os.environ.get("AGY_CLI_DISABLE_AUTO_UPDATE")=="true"
+assert sys.argv[1:] in (["login","--status"],["usage","--json"])
+if sys.argv[1]=="login":
+    print(LOGIN,file=sys.stderr)
+else:
+    print(REPORT,file=sys.stdout)
+"""
+        with (
+            tempfile.TemporaryDirectory(prefix="quota check ") as folder,
+            patch.dict(os.environ, {}, clear=False),
+            patch.object(module, "profile"),
+            patch.object(module, "check_binary"),
+        ):
+            root = Path(folder).resolve()
+            cli = root / "test subprocess.py"
+            cli.write_text(
+                "LOGIN="
+                + repr(LOGIN)
+                + "\nREPORT="
+                + repr(json.dumps(native_report()))
+                + "\n"
+                + stub,
+                encoding="ascii",
+            )
+            invoke = module.invoke
+
+            def fixture(argv, *args):
+                return invoke([sys.executable, "-I", "-B", str(cli), *argv[1:]], *args)
+
+            with patch.object(module, "invoke", side_effect=fixture):
+                result = module.DirectAccount("agy", root, root).snapshot()
+                self.assertEqual(result["weekly"], 62.5)
+
     def test_zero_byte_exception_is_only_for_the_native_default(self):
         mod = generated()
         with (
@@ -135,6 +303,9 @@ class TestDirect(unittest.TestCase):
                 )
                 if first:
                     db.execute("INSERT INTO direct_result VALUES(1,?,?)", first)
+                    db.execute(
+                        "INSERT INTO direct_result VALUES(2,'held','usage_table')"
+                    )
                 if attempt != "missing":
                     db.execute(
                         "CREATE TABLE model_check(id INTEGER PRIMARY KEY, state TEXT)"
@@ -146,7 +317,7 @@ class TestDirect(unittest.TestCase):
                     self.assertIn(res["state"], ("held", "unconfirmed"))
                     invoke.assert_not_called()
 
-    def test_recover_from_exact_unsubmitted_profile_hold(self):
+    def test_recover_from_exact_unsubmitted_holds(self):
         mod = generated()
         events = stream("A")
         events[-1]["result"]["response"] = "COS_READY"
@@ -159,7 +330,7 @@ class TestDirect(unittest.TestCase):
                 "invoke",
                 side_effect=[
                     ("ok", LOGIN, ""),
-                    ("ok", TABLE, ""),
+                    ("ok", json.dumps(native_report()), ""),
                     ("ok", "\n".join(map(json.dumps, events)), ""),
                 ],
             ) as native,
@@ -178,6 +349,9 @@ class TestDirect(unittest.TestCase):
                 )
                 with db:
                     db.execute("INSERT INTO direct_result VALUES(1,'held','profile')")
+                    db.execute(
+                        "INSERT INTO direct_result VALUES(2,'held','usage_table')"
+                    )
             for _ in range(2):
                 with closing(sqlite3.connect(db_path)) as db:
                     doc = mod.outcome(
@@ -188,7 +362,11 @@ class TestDirect(unittest.TestCase):
                         db.execute(
                             "SELECT * FROM direct_result ORDER BY id"
                         ).fetchall(),
-                        [(1, "held", "profile"), (2, "verified", "complete")],
+                        [
+                            (1, "held", "profile"),
+                            (2, "held", "usage_table"),
+                            (3, "verified", "complete"),
+                        ],
                     )
                     self.assertEqual(
                         db.execute("SELECT * FROM model_check").fetchall(),
@@ -196,6 +374,46 @@ class TestDirect(unittest.TestCase):
                     )
             self.assertEqual(native.call_count, 3)
             self.assertEqual(path.stat().st_size, 0)
+
+    def test_missing_or_conflicting_second_hold_cannot_submit(self):
+        mod = generated()
+        for second in (
+            None,
+            ("held", "identity"),
+            ("verified", "complete"),
+            ("unconfirmed", "receipt"),
+        ):
+            with closing(sqlite3.connect(":memory:")) as db:
+                db.execute(
+                    "CREATE TABLE direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
+                )
+                db.execute(
+                    "CREATE TABLE model_check(id INTEGER PRIMARY KEY, state TEXT)"
+                )
+                db.execute("INSERT INTO direct_result VALUES(1,'held','profile')")
+                if second:
+                    db.execute("INSERT INTO direct_result VALUES(2,?,?)", second)
+                with patch.object(mod, "once") as invoke:
+                    self.assertEqual(
+                        mod.outcome(Mock(), db, recovery_only=True),
+                        mod.status("held", "prior"),
+                    )
+                    invoke.assert_not_called()
+
+    def test_conflicting_pipes_are_not_a_valid_allowance(self):
+        mod = generated()
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(
+                mod,
+                "invoke",
+                return_value=("ok", json.dumps(native_report()), "unexpected warning"),
+            ),
+        ):
+            account = mod.DirectAccount("agy", Path(folder), Path(folder))
+            with self.assertRaises(mod.Hold) as exc:
+                account.read_usage()
+            self.assertEqual(exc.exception.code, "usage_conflict")
 
     def test_no_install_or_delegation(self):
         payload = build_echo.render()
@@ -247,7 +465,7 @@ class TestDirect(unittest.TestCase):
                 calls,
                 [
                     ["agy", "login", "--status"],
-                    ["agy", "usage"],
+                    ["agy", "usage", "--json"],
                     mod.command("agy", "echo"),
                 ],
             )
@@ -297,7 +515,7 @@ class TestDirect(unittest.TestCase):
                     )
                     db.execute("INSERT INTO model_check VALUES(1,?)", (old,))
                 account = Mock(temp=Path("."))
-                account.snapshot.return_value = app.text_meter(TABLE)
+                account.snapshot.return_value = text_meter(TABLE)
                 first = app.outcome(account, db)
                 self.assertEqual(
                     first,
@@ -372,7 +590,7 @@ def check_native_default():
         def run(*args):
             return subprocess.run(
                 [exe, *args],
-                env=env,
+                env={**env, "AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
                 cwd=root,
                 capture_output=True,
                 stdin=subprocess.DEVNULL,
@@ -394,6 +612,7 @@ def check_native_default():
         with patch.dict(os.environ, env, clear=True):
             mod.profile(root, detail=True)
         assert default.read_bytes() == b""
+        assert not (root / ".gemini/antigravity-cli/updater/update.lock").exists()
         print(
             "Fresh isolated agy created empty default, listed no MCP servers, profile accepted unchanged file."
         )

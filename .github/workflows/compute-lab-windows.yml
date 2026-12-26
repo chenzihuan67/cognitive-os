@@ -35,6 +35,7 @@ jobs:
           $file = Join-Path $env:RUNNER_TEMP 'Check Antigravity.cmd'
           python -B -m compute_lab.build_echo $file
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $file).Hash -ne (Get-FileHash 'compute_lab/Verify-Antigravity.cmd').Hash) { throw 'Direct file differs from generated code' }
           & $file --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B -m compute_lab.test_direct_echo
@@ -48,6 +49,12 @@ jobs:
           $result = Get-Content (Join-Path $base 'receipt.json') -Raw | ConvertFrom-Json
           if (!$result.clients.agy.config_listed -or !$result.workspace_created) { throw 'CLI configuration unconfirmed' }
           if (!(Test-Path (Join-Path $base 'workspace/.agents/mcp_config.json'))) { throw 'Workspace config missing' }
+      - name: Check local CPU continuity, reopen and interrupted receipt recovery
+        shell: pwsh
+        run: |
+          $python = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
+          & $python -B -E -s -m compute_lab.soak
+          exit $LASTEXITCODE
       - name: Verify pinned personal launcher and real agy MCP calls in a temporary home
         shell: pwsh
         run: |

@@ -10,7 +10,7 @@ if not exist "%COS_PY%" (
  set "COS_PY=py.exe"
  set "COS_PY_FLAGS=-3"
 )
-echo Antigravity - only after an unsubmitted profile hold. One COS_READY reply.
+echo Antigravity - only after two unsubmitted checks. One COS_READY reply.
 echo Credits disabled. Only fixed status codes go to your public GitHub.
 "%COS_PY%" %COS_PY_FLAGS% -I -B -u -x "%COS_SELF%" "%~1"
 set "COS_RC=%ERRORLEVEL%"
@@ -39,7 +39,7 @@ from pathlib import Path
 
 MODEL = 'gemini-4-neon-high'
 
-CODES = ['cli', 'complete', 'credits', 'identity', 'interrupted', 'meter', 'plan', 'profile', 'receipt', 'reserve', 'reset', 'sdk', 'unknown', 'usage_conflict', 'usage_read', 'usage_table']
+CODES = ['cli', 'complete', 'credits', 'identity', 'interrupted', 'meter', 'plan', 'profile', 'receipt', 'reserve', 'reset', 'sdk', 'unknown', 'usage_conflict', 'usage_read', 'usage_shape', 'usage_table', 'usage_windows']
 
 PROFILE_CODES = ('profile_env', 'profile_settings', 'profile_permissions', 'profile_custom', 'profile_mcp')
 
@@ -61,13 +61,13 @@ OWNER = 'chenzihuan67'
 
 BRANCH = 'coordination/compute-relay-v1'
 
-RECEIPT = 'repos/chenzihuan67/cognitive-os/contents/compute-echo-v2.json'
+RECEIPT = 'repos/chenzihuan67/cognitive-os/contents/compute-echo-v3.json'
 
-CATALOG = 'cos-echo-2'
+CATALOG = 'cos-echo-3'
 
-EMPTY = {'catalog': 'cos-echo-2', 'state': 'awaiting_local'}
+EMPTY = {'catalog': 'cos-echo-3', 'state': 'awaiting_local'}
 
-REASONS = {'held': ('identity', 'plan', 'profile', 'profile_env', 'profile_settings', 'profile_permissions', 'profile_custom', 'profile_mcp', 'credits', 'reserve', 'reset', 'usage_read', 'usage_table', 'cli', 'local', 'prior'), 'unconfirmed': ('cli', 'receipt', 'interrupted'), 'verified': ('complete',)}
+REASONS = {'held': ('identity', 'plan', 'profile', 'profile_env', 'profile_settings', 'profile_permissions', 'profile_custom', 'profile_mcp', 'credits', 'reserve', 'reset', 'usage_read', 'usage_table', 'usage_conflict', 'usage_shape', 'usage_windows', 'cli', 'local', 'prior'), 'unconfirmed': ('cli', 'receipt', 'interrupted'), 'verified': ('complete',)}
 
 def require(ok):
     if not ok:
@@ -159,6 +159,117 @@ def text_meter(text):
     return assemble(found)
 
 
+def report_groups(raw):
+    """Unwrap the two native shapes without using the human response as data."""
+    check(
+        type(raw) is dict
+        and not raw.get("error")
+        and raw.get("status", "SUCCESS") == "SUCCESS"
+        and not raw.get("disabled")
+        and type(raw.get("num_turns", 0)) is int
+        and raw.get("num_turns", 0) == 0
+    )
+    if "command" in raw:
+        command = raw["command"]
+        check(
+            type(command) is dict
+            and command.get("name") == "usage"
+            and "groups" not in raw
+            and not command.get("error")
+            and not command.get("disabled")
+            and command.get("status", "SUCCESS") == "SUCCESS"
+        )
+        raw = command.get("data")
+    if type(raw) is not dict or "groups" not in raw:
+        raise UnsupportedReport("unknown usage format")
+    check(
+        not raw.get("disabled")
+        and not raw.get("error")
+        and raw.get("status", "SUCCESS") == "SUCCESS"
+    )
+    groups = raw["groups"]
+    check(type(groups) is list and all(type(g) is dict for g in groups))
+    return groups
+
+
+def group_meter(groups, title, prefix):
+    matching = [g for g in groups if g.get("name") == title]
+    check(len(matching) <= 1)
+    if not matching:
+        raise UnsupportedReport("missing quota group")
+    group = matching[0]
+    check(
+        not group.get("disabled")
+        and not group.get("error")
+        and type(group.get("buckets")) is list
+    )
+    ids = {prefix + "-" + key: key for key in WINDOWS}
+    found = {}
+    for b in group["buckets"]:
+        check(type(b) is dict)
+        ident = b.get("id")
+        check(type(ident) is str)
+        if ident not in ids:
+            check(
+                b.get("window") not in WINDOWS
+                and not (isinstance(b.get("name"), str) and LABEL.fullmatch(b["name"]))
+            )
+            continue
+        key = ids[ident]
+        check(
+            key not in found
+            and not b.get("disabled")
+            and not b.get("error")
+            and b.get("window", key) == key
+            and b.get("remaining_amount") is None
+        )
+        if "name" in b:
+            check(window(b["name"]) == key)
+        fraction = b.get("remaining_fraction")
+        check(type(fraction) in (float, int) and 0 <= fraction <= 1)
+        found[key] = (fraction * 100, b.get("reset_time"))
+    return assemble(found)
+
+
+def structured_meter(raw):
+    return group_meter(report_groups(raw), "Gemini Models", "gemini")
+
+
+def parse_json_report(text):
+    try:
+        return json.loads(text, object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        raise InvalidReport("ambiguous usage JSON") from None
+
+
+def check_included_groups(report):
+    """A second check for the echo-only, unlabelled consumer quota display."""
+    text = clean(report)
+    if text.startswith("{"):
+        groups = report_groups(parse_json_report(text))
+        check(len(groups) == 2)
+        group_meter(groups, "Gemini Models", "gemini")
+        group_meter(groups, "Claude and GPT models", "3p")
+        return
+    rows = [" ".join(x.split()) for x in text.splitlines() if x.strip()]
+    check(len(rows) == 5 and rows[0] == "Quota:")
+    for group in ("Gemini Models", "Claude and GPT models"):
+        lines = [x for x in rows[1:] if x.startswith(group + " ")]
+        check(len(lines) == 2)
+        text_meter(
+            "Quota:\n" + "\n".join("Gemini Models" + x[len(group) :] for x in lines)
+        )
+
+
+def decode_meter(value):
+    text = clean(value)
+    if not text.startswith("{"):
+        if "Quota:" in text:
+            return text_meter(text)
+        raise UnsupportedReport("usage output unavailable")
+    return structured_meter(parse_json_report(text))
+
+
 class Hold(Exception):
     def __init__(self, code):
         require(code in CODES or code in PROFILE_CODES)
@@ -184,7 +295,12 @@ def personal_env(home, scratch):
     ):
         if key in os.environ:
             env[key] = os.environ[key]
-    env.update(TMP=str(scratch), TEMP=str(scratch), TMPDIR=str(scratch))
+    env.update(
+        TMP=str(scratch),
+        TEMP=str(scratch),
+        TMPDIR=str(scratch),
+        AGY_CLI_DISABLE_AUTO_UPDATE="true",
+    )
     return env
 
 
@@ -289,7 +405,7 @@ def profile(home, *, detail=False):
                 guard(name.endswith(".json") and read(f) in ({}, []), category)
 
 
-def identity(*sources, native_table=None):
+def identity(*sources, native_usage=None):
     """Ordinary jobs always require an explicit plan. Echo may verify both groups."""
 
     def active(obj):
@@ -337,12 +453,12 @@ def identity(*sources, native_table=None):
         and next(iter(emails)).endswith(("@gmail.com", "@googlemail.com")),
         "identity",
     )
-    if not plans and native_table is not None:
+    if not plans and native_usage is not None:
         # agy 1.6.4 does not always print a plan label. Only the direct echo
         # can use this narrow form. Team plans have pay-as-you-go partner
         # models, not both included partner windows. Require a native login
         # identifying the same personal user independently of the quota table.
-        guard(len(sources) == 2 and sources[1] == native_table, "identity")
+        guard(len(sources) == 2 and sources[1] == native_usage, "identity")
         guard(
             re.fullmatch(
                 r"(?:Logged in as|Signed in as|Authenticated as)\s+"
@@ -353,20 +469,10 @@ def identity(*sources, native_table=None):
             ),
             "identity",
         )
-        rows = [
-            " ".join(x.split()) for x in clean(native_table).splitlines() if x.strip()
-        ]
-        guard(len(rows) == 5 and rows[0] == "Quota:", "plan")
-        for group in ("Gemini Models", "Claude and GPT models"):
-            lines = [x for x in rows[1:] if x.startswith(group + " ")]
-            guard(len(lines) == 2, "plan")
-            try:
-                text_meter(
-                    "Quota:\n"
-                    + "\n".join("Gemini Models" + x[len(group) :] for x in lines)
-                )
-            except ValueError:
-                raise Hold("plan") from None
+        try:
+            check_included_groups(native_usage)
+        except ValueError:
+            raise Hold("plan") from None
     else:
         guard(len(plans) == 1, "plan")
     return next(iter(emails))
@@ -680,23 +786,38 @@ def once(account, db):
 
 
 class DirectAccount(Account):
+    def read_usage(self):
+        """Acquire a native report. A partial/invalid meter can never authorize fallback."""
+        raw = clean(self.query("usage", "--json"))
+        if raw in ("", "{}"):
+            # This is still a read-only subcommand, never a model prompt.
+            raw = clean(self.query("usage", "--output-format", "text"))
+        if not raw.startswith("{") and "Quota:" not in raw:
+            raise Hold("usage_shape")
+        try:
+            numbers = decode_meter(raw)
+        except UnsupportedReport:
+            raise Hold("usage_windows") from None
+        except InvalidReport:
+            raise Hold(
+                "usage_conflict" if raw.startswith("{") else "usage_table"
+            ) from None
+        return raw, numbers
+
     def snapshot(self):
-        # Read the documented native text display once. Never parse account
-        # files, infer a plan from a percentage or invoke an agent to find it.
+        # Never parse account files, infer a plan from a percentage or
+        # invoke an agent to determine subscription status.
         try:
             profile(self.home, detail=True)
         except (ValueError, OSError, TypeError, AttributeError, KeyError):
             raise Hold("profile") from None
         check_binary(self.exe)
         login = self.query("login", "--status")
-        table = self.query("usage")
-        try:
-            numbers = text_meter(table)
-        except ValueError:
-            raise Hold("usage_table") from None
-        identity(login, table, native_table=table)
+        report, numbers = self.read_usage()
+        identity(login, report, native_usage=report)
         # Native status queries can initialize previously absent files.
         profile(self.home, detail=True)
+        check_binary(self.exe)
         return numbers
 
 
@@ -706,16 +827,18 @@ def status(state, reason):
 
 
 def outcome(account, db, *, recovery_only=False):
-    # Preserve the v1 row. Both versions use the same durable model reservation.
+    # Historical holds stay immutable. All versions share one model reservation.
     db.execute(
         "CREATE TABLE IF NOT EXISTS direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
     )
-    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=2").fetchone()
+    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=3").fetchone()
     if prior:
         return status(*prior)
-    first = db.execute("SELECT state,reason FROM direct_result WHERE id=1").fetchone()
-    if recovery_only or first is not None:
-        if first != ("held", "profile"):
+    history = db.execute(
+        "SELECT id,state,reason FROM direct_result ORDER BY id"
+    ).fetchall()
+    if recovery_only or history:
+        if history != [(1, "held", "profile"), (2, "held", "usage_table")]:
             return status("held", "prior")
         # The original once() created this table before running profile().
         # Never recreate missing attempt evidence to qualify for recovery.
@@ -741,7 +864,7 @@ def outcome(account, db, *, recovery_only=False):
         doc = status(state, reason)
     with db:
         db.execute(
-            "INSERT INTO direct_result VALUES(2,?,?)", (doc["state"], doc["reason"])
+            "INSERT INTO direct_result VALUES(3,?,?)", (doc["state"], doc["reason"])
         )
     return doc
 

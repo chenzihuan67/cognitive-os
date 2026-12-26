@@ -247,12 +247,18 @@ real startup settings or contacting the mailbox.
 
 ### Windows 单次直调与未提交恢复
 
-当前单文件只恢复 v1 在提交前因配置检查停止的情况。必须在同一用户下找到原始 held/profile 记录及完整但为空的 model_check 表。恢复时保留旧行，另存 v2 结果，并继续使用同一张请求占位表。若先前已提交、占位、记录不明或缺失，禁止从恢复入口再次生成。
+当前 v3 单文件只恢复前两次均在提交前停止的情况。必须在同一用户下依次找到 held/profile 和 held/usage_table 两条记录及完整但为空的 model_check 表。恢复时保留旧行，另存 v3 结果，并继续使用同一张请求占位表。若先前已提交、占位、记录不明或缺失，禁止从恢复入口再次生成。
 
 实测 agy 1.6.4 在隔离空目录运行用量查询后，会生成 0 字节的 `~/.gemini/config/mcp_config.json`。此时原生工具报告没有已配置的 MCP 服务。旧封装误将空文件解析为 JSON，在旧综合验收中显示 meter，在 v1 直调中显示 profile。该现象可复现，历史回执不足以唯一确定家庭主机的触发项。现在只对这个默认位置的 0 字节普通文件按无服务处理，不写入或删除配置。拒绝链接、其他位置的空 MCP 文件、无效非空 JSON 和启用的服务。查询前后都核验配置。新增脱敏原因码区分环境、设置、权限、自定义内容与 MCP，分别为 profile_env、profile_settings、profile_permissions、profile_custom、profile_mcp。
 
 在实验目录运行 `python -B -m compute_lab.build_echo Verify-Antigravity.cmd` 可生成一个可读文件。构建使用现有校验函数及固定参数，没有网络下载。文件只需在已有个人登录的 Windows 用户下启动一次。它复用 Python 3.11+ 和已校验的 agy 1.6.4，不安装软件、不启动桥接服务、不读取任务、不改变登录、启动项或全局设置。传入 `--self-test` 仅检查封装，不访问账号，也不提交回显。
 
-本机先检查账号、设置及最新额度。直调使用 `agy login --status` 和 `agy usage`。没有显示套餐名称时，仅当原生登录独立标明单一个人 Gmail，且 Gemini 和 Claude/GPT 两组都完整显示按周及五小时的内含额度时，才允许使用这一特征核验。依据 [官方用量页面](https://antigravity.google/docs/cli/commands/usage/) 和 [套餐规则](https://antigravity.google/docs/plans/)，团队版的第三方模型按量结算。百分比本身不能核验身份。拒绝第三方计费、组织账号、额外积分开关和额度不明情形。保留至少 20% 的调用前余量门槛，禁止跨临近刷新窗口启动。只在新空目录进行一次指定模型的 COS_READY 回显，禁用命令、文件、网络工具和 MCP。检查同一个会话内的事件、零工具、单轮、正确回答和正的用量字段。调用不通过调度器，不执行实际工作。
+本机先检查账号、设置及最新额度。直调使用 `agy login --status` 和官方推荐的脚本接口 `agy usage --json`。依据 JSON 对象中 Gemini 的两个窗口计算余量，不依赖终端列宽和显示时区。对于没有套餐名的个人账户，另核对两个第三方模型窗口作为内含额度证据，不调用这些模型。空输出或空对象仅允许再读一次 `agy usage --output-format text`。如有禁用、重复、矛盾或不完整的数据，停止验证。多流混杂不作为有效 JSON。子进程单独关闭 CLI 自动更新，并在用量查询后再次核对原生文件。没有显示套餐名称时，仅当原生登录独立标明单一个人 Gmail，且 Gemini 和 Claude/GPT 两组都完整显示按周及五小时的内含额度时，才允许使用这一特征核验。依据 [官方用量页面](https://antigravity.google/docs/cli/commands/usage/) 和 [套餐规则](https://antigravity.google/docs/plans/)，团队版的第三方模型按量结算。百分比本身不能核验身份。拒绝第三方计费、组织账号、额外积分开关和额度不明情形。保留至少 20% 的调用前余量门槛，禁止跨临近刷新窗口启动。只在新空目录进行一次指定模型的 COS_READY 回显，禁用命令、文件、网络工具和 MCP。检查同一个会话内的事件、零工具、单轮、正确回答和正的用量字段。调用不通过调度器，不执行实际工作。
 
-本地 `%LOCALAPPDATA%\CognitiveOS-Personal-1\echo.sqlite` 在请求前占位。任何不明结果均不重放。状态传输发生在检查之后，通过个人 gh 仅向协调分支的 compute-echo-v2.json 写入 catalog、state、reason 三个固定枚举字段。必须匹配空白回执和最新 blob，不覆盖已有终态。网络超时仅重试投递。verified/complete 表示这次本机单轮回显通过，held 表示未提交新请求，unconfirmed 表示无法确认回显。此文件不接受命令，旧任务和旧验收结果均保留。托管测试只使用合成账号与本地回环，不证明订阅实测。
+本地 `%LOCALAPPDATA%\CognitiveOS-Personal-1\echo.sqlite` 在请求前占位。任何不明结果均不重放。状态传输发生在检查之后，通过个人 gh 仅向协调分支的 compute-echo-v3.json 写入 catalog、state、reason 三个固定枚举字段。必须匹配空白回执和最新 blob，不覆盖已有终态。网络超时仅重试投递。verified/complete 表示这次本机单轮回显通过，held 表示未提交新请求，unconfirmed 表示无法确认回显。此文件不接受命令，旧任务和旧验收结果均保留。托管测试只使用合成账号与本地回环，不证明订阅实测。
+
+v2 回执中的 usage_table 只表明用量表未被接受，无法据此判断账号、可用额度或原始输出格式。v3 的 usage_shape 表示未识别输出格式，usage_windows 表示找不到完整窗口，usage_conflict 表示读到相互冲突、无效或禁用的信息。结构化输入对照 [Google 官方说明](https://antigravity.google/docs/cli/commands/usage/)、[CodexBar 用例](https://github.com/steipete/CodexBar/blob/HEAD/Tests/CodexBarTests/AntigravityCLIUsageReportTests.swift) 和 [agy-hud 用例](https://github.com/franksde/agy-hud/blob/HEAD/test/usageCommand.test.ts) 验证。单测只包含自行构造的数据，不收集个人账号输出。
+
+### 本地长时间运行验收
+
+准备好已有的 MCP SDK 后，运行 `python -B -m compute_lab.soak` 快速核对 12 个步骤。添加 `--90min` 可在同一条真实 stdio 连接中检验长时间空闲后的响应、跨 5 分钟的合成许可失效、取消持久化、队列重开、封存结果中断后的恢复和状态清理。每一步都对比独立预期值，输出一行 JSON。合成许可只经过资格检查，不用于派发。所有数据、队列与客户端均在本机，禁止推理，未测商业响应时间和订阅费用。

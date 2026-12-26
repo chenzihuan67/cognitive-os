@@ -89,11 +89,15 @@ def text_meter(text):
     return assemble(found)
 
 
-def structured_meter(raw):
+def report_groups(raw):
+    """Unwrap the two native shapes without using the human response as data."""
     check(
         type(raw) is dict
         and not raw.get("error")
         and raw.get("status", "SUCCESS") == "SUCCESS"
+        and not raw.get("disabled")
+        and type(raw.get("num_turns", 0)) is int
+        and raw.get("num_turns", 0) == 0
     )
     if "command" in raw:
         command = raw["command"]
@@ -101,28 +105,53 @@ def structured_meter(raw):
             type(command) is dict
             and command.get("name") == "usage"
             and "groups" not in raw
+            and not command.get("error")
+            and not command.get("disabled")
+            and command.get("status", "SUCCESS") == "SUCCESS"
         )
         raw = command.get("data")
     if type(raw) is not dict or "groups" not in raw:
         raise UnsupportedReport("unknown usage format")
+    check(
+        not raw.get("disabled")
+        and not raw.get("error")
+        and raw.get("status", "SUCCESS") == "SUCCESS"
+    )
     groups = raw["groups"]
     check(type(groups) is list and all(type(g) is dict for g in groups))
-    matching = [g for g in groups if g.get("name") == "Gemini Models"]
+    return groups
+
+
+def group_meter(groups, title, prefix):
+    matching = [g for g in groups if g.get("name") == title]
     check(len(matching) <= 1)
     if not matching:
-        raise UnsupportedReport("no Gemini group")
+        raise UnsupportedReport("missing quota group")
     group = matching[0]
-    check(not group.get("disabled") and type(group.get("buckets")) is list)
+    check(
+        not group.get("disabled")
+        and not group.get("error")
+        and type(group.get("buckets")) is list
+    )
+    ids = {prefix + "-" + key: key for key in WINDOWS}
     found = {}
     for b in group["buckets"]:
         check(type(b) is dict)
         ident = b.get("id")
-        if ident not in ("gemini-5h", "gemini-weekly"):
-            check(not (isinstance(b.get("name"), str) and LABEL.fullmatch(b["name"])))
+        check(type(ident) is str)
+        if ident not in ids:
+            check(
+                b.get("window") not in WINDOWS
+                and not (isinstance(b.get("name"), str) and LABEL.fullmatch(b["name"]))
+            )
             continue
-        key = ident.removeprefix("gemini-")
+        key = ids[ident]
         check(
-            key not in found and not b.get("disabled") and b.get("window", key) == key
+            key not in found
+            and not b.get("disabled")
+            and not b.get("error")
+            and b.get("window", key) == key
+            and b.get("remaining_amount") is None
         )
         if "name" in b:
             check(window(b["name"]) == key)
@@ -132,14 +161,40 @@ def structured_meter(raw):
     return assemble(found)
 
 
+def structured_meter(raw):
+    return group_meter(report_groups(raw), "Gemini Models", "gemini")
+
+
+def parse_json_report(text):
+    try:
+        return json.loads(text, object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        raise InvalidReport("ambiguous usage JSON") from None
+
+
+def check_included_groups(report):
+    """A second check for the echo-only, unlabelled consumer quota display."""
+    text = clean(report)
+    if text.startswith("{"):
+        groups = report_groups(parse_json_report(text))
+        check(len(groups) == 2)
+        group_meter(groups, "Gemini Models", "gemini")
+        group_meter(groups, "Claude and GPT models", "3p")
+        return
+    rows = [" ".join(x.split()) for x in text.splitlines() if x.strip()]
+    check(len(rows) == 5 and rows[0] == "Quota:")
+    for group in ("Gemini Models", "Claude and GPT models"):
+        lines = [x for x in rows[1:] if x.startswith(group + " ")]
+        check(len(lines) == 2)
+        text_meter(
+            "Quota:\n" + "\n".join("Gemini Models" + x[len(group) :] for x in lines)
+        )
+
+
 def decode_meter(value):
     text = clean(value)
     if not text.startswith("{"):
         if "Quota:" in text:
             return text_meter(text)
         raise UnsupportedReport("usage output unavailable")
-    try:
-        obj = json.loads(text, object_pairs_hook=unique)
-    except (ValueError, RecursionError):
-        raise InvalidReport("ambiguous usage JSON") from None
-    return structured_meter(obj)
+    return structured_meter(parse_json_report(text))

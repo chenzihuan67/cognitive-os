@@ -18,10 +18,10 @@ from .model_check import once
 from .pair import unique
 from .personal_gate import PROFILE_CODES, Account, Hold, check_binary, identity, profile
 from .relay import BRANCH, OWNER, Mailbox, encode
-from .usage import text_meter
+from .usage import InvalidReport, UnsupportedReport, clean, decode_meter
 
-RECEIPT = f"repos/{OWNER}/cognitive-os/contents/compute-echo-v2.json"
-CATALOG = "cos-echo-2"
+RECEIPT = f"repos/{OWNER}/cognitive-os/contents/compute-echo-v3.json"
+CATALOG = "cos-echo-3"
 EMPTY = {"catalog": CATALOG, "state": "awaiting_local"}
 REASONS = {
     "held": (
@@ -34,6 +34,9 @@ REASONS = {
         "reset",
         "usage_read",
         "usage_table",
+        "usage_conflict",
+        "usage_shape",
+        "usage_windows",
         "cli",
         "local",
         "prior",
@@ -44,23 +47,38 @@ REASONS = {
 
 
 class DirectAccount(Account):
+    def read_usage(self):
+        """Acquire a native report. A partial/invalid meter can never authorize fallback."""
+        raw = clean(self.query("usage", "--json"))
+        if raw in ("", "{}"):
+            # This is still a read-only subcommand, never a model prompt.
+            raw = clean(self.query("usage", "--output-format", "text"))
+        if not raw.startswith("{") and "Quota:" not in raw:
+            raise Hold("usage_shape")
+        try:
+            numbers = decode_meter(raw)
+        except UnsupportedReport:
+            raise Hold("usage_windows") from None
+        except InvalidReport:
+            raise Hold(
+                "usage_conflict" if raw.startswith("{") else "usage_table"
+            ) from None
+        return raw, numbers
+
     def snapshot(self):
-        # Read the documented native text display once. Never parse account
-        # files, infer a plan from a percentage or invoke an agent to find it.
+        # Never parse account files, infer a plan from a percentage or
+        # invoke an agent to determine subscription status.
         try:
             profile(self.home, detail=True)
         except (ValueError, OSError, TypeError, AttributeError, KeyError):
             raise Hold("profile") from None
         check_binary(self.exe)
         login = self.query("login", "--status")
-        table = self.query("usage")
-        try:
-            numbers = text_meter(table)
-        except ValueError:
-            raise Hold("usage_table") from None
-        identity(login, table, native_table=table)
+        report, numbers = self.read_usage()
+        identity(login, report, native_usage=report)
         # Native status queries can initialize previously absent files.
         profile(self.home, detail=True)
+        check_binary(self.exe)
         return numbers
 
 
@@ -70,16 +88,18 @@ def status(state, reason):
 
 
 def outcome(account, db, *, recovery_only=False):
-    # Preserve the v1 row. Both versions use the same durable model reservation.
+    # Historical holds stay immutable. All versions share one model reservation.
     db.execute(
         "CREATE TABLE IF NOT EXISTS direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
     )
-    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=2").fetchone()
+    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=3").fetchone()
     if prior:
         return status(*prior)
-    first = db.execute("SELECT state,reason FROM direct_result WHERE id=1").fetchone()
-    if recovery_only or first is not None:
-        if first != ("held", "profile"):
+    history = db.execute(
+        "SELECT id,state,reason FROM direct_result ORDER BY id"
+    ).fetchall()
+    if recovery_only or history:
+        if history != [(1, "held", "profile"), (2, "held", "usage_table")]:
             return status("held", "prior")
         # The original once() created this table before running profile().
         # Never recreate missing attempt evidence to qualify for recovery.
@@ -105,7 +125,7 @@ def outcome(account, db, *, recovery_only=False):
         doc = status(state, reason)
     with db:
         db.execute(
-            "INSERT INTO direct_result VALUES(2,?,?)", (doc["state"], doc["reason"])
+            "INSERT INTO direct_result VALUES(3,?,?)", (doc["state"], doc["reason"])
         )
     return doc
 

@@ -22,7 +22,7 @@ if not exist "%COS_PY%" (
  set "COS_PY=py.exe"
  set "COS_PY_FLAGS=-3"
 )
-echo Antigravity - only after an unsubmitted profile hold. One COS_READY reply.
+echo Antigravity - only after two unsubmitted checks. One COS_READY reply.
 echo Credits disabled. Only fixed status codes go to your public GitHub.
 "%COS_PY%" %COS_PY_FLAGS% -I -B -u -x "%COS_SELF%" "%~1"
 set "COS_RC=%ERRORLEVEL%"
@@ -94,6 +94,12 @@ def render():
             usage.reset,
             usage.assemble,
             usage.text_meter,
+            usage.report_groups,
+            usage.group_meter,
+            usage.structured_meter,
+            usage.parse_json_report,
+            usage.check_included_groups,
+            usage.decode_meter,
             gate.Hold,
             gate.guard,
             gate.personal_env,

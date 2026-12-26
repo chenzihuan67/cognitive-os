@@ -14,6 +14,7 @@ from .providers import environment, invoke
 from .usage import (
     InvalidReport,
     UnsupportedReport,
+    check_included_groups,
     clean,
     decode_meter,
     structured_meter,
@@ -29,6 +30,8 @@ CODES = {
     "usage_read",
     "usage_table",
     "usage_conflict",
+    "usage_shape",
+    "usage_windows",
     "plan",
     "reserve",
     "cli",
@@ -75,7 +78,12 @@ def personal_env(home, scratch):
     ):
         if key in os.environ:
             env[key] = os.environ[key]
-    env.update(TMP=str(scratch), TEMP=str(scratch), TMPDIR=str(scratch))
+    env.update(
+        TMP=str(scratch),
+        TEMP=str(scratch),
+        TMPDIR=str(scratch),
+        AGY_CLI_DISABLE_AUTO_UPDATE="true",
+    )
     return env
 
 
@@ -180,7 +188,7 @@ def profile(home, *, detail=False):
                 guard(name.endswith(".json") and read(f) in ({}, []), category)
 
 
-def identity(*sources, native_table=None):
+def identity(*sources, native_usage=None):
     """Ordinary jobs always require an explicit plan. Echo may verify both groups."""
 
     def active(obj):
@@ -228,12 +236,12 @@ def identity(*sources, native_table=None):
         and next(iter(emails)).endswith(("@gmail.com", "@googlemail.com")),
         "identity",
     )
-    if not plans and native_table is not None:
+    if not plans and native_usage is not None:
         # agy 1.6.4 does not always print a plan label. Only the direct echo
         # can use this narrow form. Team plans have pay-as-you-go partner
         # models, not both included partner windows. Require a native login
         # identifying the same personal user independently of the quota table.
-        guard(len(sources) == 2 and sources[1] == native_table, "identity")
+        guard(len(sources) == 2 and sources[1] == native_usage, "identity")
         guard(
             re.fullmatch(
                 r"(?:Logged in as|Signed in as|Authenticated as)\s+"
@@ -244,20 +252,10 @@ def identity(*sources, native_table=None):
             ),
             "identity",
         )
-        rows = [
-            " ".join(x.split()) for x in clean(native_table).splitlines() if x.strip()
-        ]
-        guard(len(rows) == 5 and rows[0] == "Quota:", "plan")
-        for group in ("Gemini Models", "Claude and GPT models"):
-            lines = [x for x in rows[1:] if x.startswith(group + " ")]
-            guard(len(lines) == 2, "plan")
-            try:
-                text_meter(
-                    "Quota:\n"
-                    + "\n".join("Gemini Models" + x[len(group) :] for x in lines)
-                )
-            except ValueError:
-                raise Hold("plan") from None
+        try:
+            check_included_groups(native_usage)
+        except ValueError:
+            raise Hold("plan") from None
     else:
         guard(len(plans) == 1, "plan")
     return next(iter(emails))
