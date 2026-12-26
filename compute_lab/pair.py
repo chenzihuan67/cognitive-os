@@ -181,9 +181,80 @@ def offline():
     }
 
 
+def series(directories):
+    """Re-score complete local receipt pairs, never include raw IDs in output."""
+    require(1 <= len(directories) <= 128)
+    seen = set()
+    model = None
+    groups = {}
+    for path in directories:
+        base = path.resolve()
+        require(base != ROOT and ROOT not in base.parents)
+        notes = read(base / "notes.json")
+        rows = notes.get("rows", 11)
+        require(notes.get("order") in ("AB", "BA"))
+        for arm, prompt in prompts(rows).items():
+            source = base / (arm + ".txt")
+            require(
+                source.stat().st_size <= 512000
+                and source.read_text(encoding="utf8") == prompt
+            )
+        a, b = read(base / "A.json"), read(base / "B.json")
+        report = compare(a, b, notes)
+        for raw in (a, b):
+            sid = raw["conversation_id"].strip()
+            require(sid not in seen)
+            seen.add(sid)
+            current = raw.get("model_id") or raw.get("model")
+            require(
+                type(current) is str
+                and current.strip()
+                and (model is None or model == current)
+            )
+            model = current
+        groups.setdefault(rows, []).append(report)
+    output = []
+    for rows, reports in sorted(groups.items()):
+        orders = {
+            order: sum(r["order"] == order for r in reports) for order in ("AB", "BA")
+        }
+        item = {
+            "rows": rows,
+            "pairs": len(reports),
+            "orders": orders,
+            "balanced": orders["AB"] == orders["BA"],
+            "correct": {
+                arm: sum(r[arm]["correct"] for r in reports) for arm in ("A", "B")
+            },
+            "both_correct": sum(r["both_correct"] for r in reports),
+            "receipt_conflicts": sum(r["receipt_conflict"] for r in reports),
+            "cache_mismatches": sum(r["cache_read_differs"] for r in reports),
+            "display_drift": sum(r["display_gap_pp"] not in (None, 0) for r in reports),
+            "metrics": {},
+        }
+        for metric in (*METRICS, "seconds", "interventions"):
+            values = [
+                r["A_minus_B"][metric]
+                for r in reports
+                if r["A_minus_B"][metric] is not None
+            ]
+            item["metrics"][metric] = {
+                "observations": len(values),
+                "median_A_minus_B": statistics.median(values) if values else None,
+            }
+        output.append(item)
+    return {
+        "groups": output,
+        "sessions": len(seen),
+        "quota_attributable": False,
+        "subscription_savings": None,
+        "trace_source": "operator-confirmed",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["prepare", "score", "offline"])
+    parser.add_argument("action", choices=["prepare", "score", "offline", "series"])
     parser.add_argument("directory", type=Path, nargs="?")
     parser.add_argument("--rows", choices=SIZES, type=int, default=None)
     args = parser.parse_args()
@@ -193,6 +264,13 @@ def main():
     require(args.directory is not None)
     base = args.directory.resolve()
     require(base != ROOT and ROOT not in base.parents)
+    if args.action == "series":
+        print(
+            json.dumps(
+                series(sorted(p for p in base.iterdir() if p.is_dir())), indent=2
+            )
+        )
+        return
     if args.action == "prepare":
         tasks = prompts(args.rows or 11)
         base.mkdir(mode=0o700)

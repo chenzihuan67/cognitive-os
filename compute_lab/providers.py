@@ -13,6 +13,7 @@ from pathlib import Path
 from .local import ROOT, require
 
 PROMPTS = {
+    "layout": "In one sentence, suggest a safe first diagnostic for these two failing unittest modules. Do not assume a cause. No tools or commands.",
     "review": "Without tools, explain why a queue must not retry an unknown outcome. One sentence.",
     "check": "Without tools, reply with exactly COS_READY",
 }

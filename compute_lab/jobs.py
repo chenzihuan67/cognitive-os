@@ -56,6 +56,8 @@ def route(req):
     )
     require(data["task"] in PROMPTS and data["privacy"] in ("local", "public"))
     require(data["difficulty"] in ("low", "high"))
+    if data["task"] == "layout":
+        require(data["provider"] in ("auto", "ollama") and data["difficulty"] == "low")
     if data["provider"] == "auto":
         if data["difficulty"] == "low":
             return "ollama"
@@ -111,12 +113,50 @@ class Lab:
                 require(row and json.loads(row[0])[-1] == digest)
         return {"id": key, "route": backend, "digest": digest}
 
+    @staticmethod
+    def seal(key, result):
+        # Detect corruption and accidental cross-job copies, not malicious owners.
+        return sha256(encode(["compute-receipt-v1", key, result])).hexdigest()
+
+    def finish(self, key, result):
+        ok = result["status"] == "ok"
+        state = "succeeded" if ok else "failed"
+        try:
+            self.queue.finish(key, state, 0 if ok else 1)
+        except ValueError:
+            # A simultaneous recovery may already have finalized this receipt.
+            if self.status(key)["state"] != state:
+                raise
+
+    def recover(self, key):
+        job = self.status(key)
+        if job["state"] == "running" and job.get("checkpoint_verified") is True:
+            self.finish(key, job["result"])
+            return self.status(key)
+        return job
+
     def status(self, key):
         receipt = self.path(key, "result")
         job = next((j for j in self.queue.jobs() if j["id"] == key), None)
         require(job)
         if receipt.exists():
-            job["result"] = json.loads(receipt.read_bytes())
+            require(receipt.stat().st_size <= 1048576)
+            result = json.loads(receipt.read_bytes())
+            require(type(result) is dict)
+            with closing(self.queue.connect()) as db:
+                argv = db.execute(
+                    "SELECT argv FROM jobs WHERE id=?", (key,)
+                ).fetchone()[0]
+            require(result.get("digest") == json.loads(argv)[-1])
+            if "_seal" in result:
+                seal = result.pop("_seal")
+                require(seal == self.seal(key, result))
+                job["checkpoint_verified"] = True
+            else:
+                # Older files are informational only. Never finish a running
+                # job from an unsealed result.
+                require(job["state"] != "running")
+            job["result"] = result
         return job
 
     def cancel(self, key):
@@ -149,6 +189,17 @@ class Lab:
                 reason = "empty"
                 break
             if row["state"] == "running":
+                recovered = self.recover(row["id"])
+                if recovered["state"] in ("succeeded", "failed"):
+                    outcomes.append(
+                        {
+                            "id": row["id"],
+                            "state": recovered["state"],
+                            "status": recovered["result"]["status"],
+                            "recovered": True,
+                        }
+                    )
+                    continue
                 reason = "running"
                 break
             key = row["id"]
@@ -173,7 +224,7 @@ class Lab:
         self.path(key, "result")
         job = self.queue.claim(key)
         if not job:
-            return self.status(key)
+            return self.recover(key)
         start = time.monotonic()
         digest = json.loads(job["argv"])[-1]
         req = self.request(key, digest)
@@ -212,7 +263,7 @@ class Lab:
         elif backend == "ollama":
             result = infer(data["task"], model, cancelled)
         elif (self.root / (backend + ".hold")).exists() or not permitted(
-            permit, key, backend, digest
+            permit, key, backend, digest, data["task"]
         ):
             result = {"status": "blocked"}
         else:
@@ -229,7 +280,6 @@ class Lab:
             elapsed_ms=round(1000 * (time.monotonic() - start)),
             digest=digest,
         )
-        save(self.path(key, "result"), result)
-        ok = result["status"] == "ok"
-        self.queue.finish(key, "succeeded" if ok else "failed", 0 if ok else 1)
+        save(self.path(key, "result"), dict(result, _seal=self.seal(key, result)))
+        self.finish(key, result)
         return self.status(key)

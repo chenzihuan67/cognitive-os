@@ -6,11 +6,34 @@ import shutil
 import time
 from pathlib import Path
 
-from .local import require
+from .local import ROOT, require
 from .providers import ADAPTERS, PROMPTS
 
 
-def permitted(permit, key, backend, digest):
+def isolated(profile):
+    if type(profile) is not str:
+        return False
+    try:
+        path = Path(profile)
+        if not path.is_absolute() or not path.is_dir() or path.is_symlink():
+            return False
+        root = path.resolve(strict=True)
+        if (
+            root == ROOT
+            or root in ROOT.parents
+            or ROOT in root.parents
+            or root == Path.home().resolve()
+        ):
+            return False
+        return all(
+            (root / name).resolve() == root / name
+            for name in (".codex", ".gemini", ".agents")
+        )
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def permitted(permit, key, backend, digest, task=None):
     return (
         type(permit) is dict
         and permit.get("id") == key
@@ -27,9 +50,18 @@ def permitted(permit, key, backend, digest):
         and permit["remaining"] > permit.get("reserve", 0)
         and type(permit.get("expires")) is int
         and time.time() < permit["expires"] <= time.time() + 300
-        and type(permit.get("profile")) is str
-        and Path(permit["profile"]).is_absolute()
-        and Path(permit["profile"]).is_dir()
+        and isolated(permit.get("profile"))
+        and (
+            "tasks" not in permit
+            or (type(permit["tasks"]) is list and task in permit["tasks"])
+        )
+        and (
+            "reliability_percent" not in permit
+            or (
+                type(permit["reliability_percent"]) is int
+                and 0 < permit["reliability_percent"] <= 100
+            )
+        )
     )
 
 
@@ -54,7 +86,7 @@ def choose(root, key, digest, data, permits):
         if data["provider"] not in ("auto", name) or data["privacy"] != "public":
             continue
         if (
-            not permitted(offer, key, name, digest)
+            not permitted(offer, key, name, digest, data["task"])
             or (root / (name + ".hold")).exists()
         ):
             continue

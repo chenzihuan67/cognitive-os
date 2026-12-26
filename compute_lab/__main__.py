@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 from .jobs import Lab
-from .local import compute, require
+from .local import ROOT, compute, require
+from .pair import read
 
 
 def main():
@@ -51,7 +52,11 @@ def main():
     if args.action == "submit":
         return lab.submit(args.key, data)
     if args.action == "work":
-        permit = json.loads(args.permit.read_bytes()) if args.permit else None
+        permit = None
+        if args.permit:
+            path = args.permit.resolve()
+            require(ROOT not in path.parents and not args.permit.is_symlink())
+            permit = read(path)
         return lab.work(args.key, permit=permit, model=args.model)
     if args.action == "cancel":
         return lab.cancel(args.key)

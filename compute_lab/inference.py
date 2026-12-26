@@ -5,6 +5,7 @@ import sys
 
 from cognitive_os import ollama_adapter as api
 
+from .local import compute
 from .providers import PROMPTS
 
 
@@ -44,7 +45,10 @@ def local_model(task, model):
         model = select_installed()
     if not model or model not in {m["name"] for m in api.status()["installed"]}:
         return {"status": "unavailable"}
-    result = api.generate_text(model, PROMPTS[task])
+    prompt = PROMPTS[task]
+    if task == "layout":
+        prompt += "\n" + json.dumps(compute("layout_report", {}), sort_keys=True)
+    result = api.generate_text(model, prompt)
     text = result["response"].strip()
     if (task == "check" and text != "COS_READY") or result.get("done_reason") != "stop":
         return {"status": "needs_review"}

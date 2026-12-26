@@ -104,11 +104,12 @@ async def sdk_check():
         return {"tools": ["cpu"], "value": 28, "layout": summary, "expanded": sizes}
 
 
-async def codex_probe(path, home):
+async def codex_probe(path, home, *, local_spec=None):
     env = environment(home)
     env["CODEX_HOME"] = str(home)
     # No auth, only a local placeholder for app-server prewarm. Never call turn/start.
-    options = spec()
+    options = spec() if local_spec is None else local_spec
+    tools = ["cpu"] if local_spec is None else ["cpu", "advice"]
     (home / "config.toml").write_text(
         f"""check_for_update_on_startup = false
 model_provider = "offline"
@@ -127,7 +128,7 @@ enabled = false
 [mcp_servers.cos_cpu]
 command = {json.dumps(options["command"], ensure_ascii=False)}
 args = {json.dumps(options["args"], ensure_ascii=False)}
-enabled_tools = ["cpu"]
+enabled_tools = {json.dumps(tools)}
 """,
         encoding="utf8",
     )
@@ -182,7 +183,7 @@ enabled_tools = ["cpu"]
         listing = await rpc("mcpServerStatus/list", {"threadId": tid}, 3)
         require(
             any(
-                s["name"] == NAME and list(s["tools"]) == ["cpu"]
+                s["name"] == NAME and set(s["tools"]) == set(tools)
                 for s in listing["data"]
             )
         )
@@ -218,7 +219,28 @@ enabled_tools = ["cpu"]
             expanded.append(
                 {"rows": rows, "seconds": round(elapsed, 6), "result": result}
             )
+        local = {}
+        if local_spec is not None:
+
+            async def consult(number):
+                reply = await rpc(
+                    "mcpServer/tool/call",
+                    {
+                        "threadId": tid,
+                        "server": NAME,
+                        "tool": "advice",
+                        "arguments": {},
+                    },
+                    number,
+                )
+                require(not reply.get("isError"))
+                return reply["structuredContent"]
+
+            answer = await consult(15)
+            require(answer["status"] == "ok" and answer == await consult(16))
+            local = {"local_advice": answer}
         return {
+            **local,
             "expanded": expanded,
             "tool_called": True,
             "value": value,

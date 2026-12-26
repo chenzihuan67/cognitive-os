@@ -92,3 +92,41 @@ jobs:
           $python = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
           & $python -B -E -s -m compute_lab.develop --strict
           exit $LASTEXITCODE
+  core-regression:
+    if: github.repository == 'chenzihuan67/cognitive-os' && github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Core Python and Node regression with experimental plugin present
+        shell: pwsh
+        run: |
+          @'
+          import json, subprocess, sys
+          from compute_lab.local import compute
+          suites = {
+              'python': [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-v'],
+              'node': ['node', '--test', '--test-reporter=tap', 'tests/test_model_intake_recovery.mjs', 'tests/test_remote_recovery.mjs']
+          }
+          failed = False
+          for label, command in suites.items():
+              child = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+              text = child.stdout.decode('utf-8', 'replace').replace('\r\n','\n')
+              # Keep generated URLs, paths and all raw application output off the CI log.
+              summary = compute('triage', {'text': text})
+              print(label, json.dumps(summary, sort_keys=True), flush=True)
+              failed |= bool(child.returncode or summary['failed'] or not summary['passed'])
+              if child.returncode and label == 'python':
+                  print('Failed modules:', compute('classify', {'text':text})['counts'])
+          sys.exit(int(failed))
+          '@ | python -B -
+          exit $LASTEXITCODE
