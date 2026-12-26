@@ -102,9 +102,11 @@ jobs:
         run: python -I -B compute_lab/install_windows.py --smoke
       - name: Read public slot using the Windows transport decoder without claiming it
         shell: pwsh
+        env:
+          COS_SLOT_READ: ${{ github.token }}
         run: |
           @'
-          import json, urllib.request
+          import json, os, urllib.request
           from compute_lab.relay import BRANCH, ENDPOINT, Mailbox, request
           class PublicReader(Mailbox):
               def __init__(self):
@@ -114,7 +116,11 @@ jobs:
               def api(self, path, payload=None):
                   if payload is not None or path != ENDPOINT + "?ref=" + BRANCH:
                       raise ValueError("Read-only diagnostic")
-                  with urllib.request.urlopen("https://api.github.com/" + path, timeout=25) as r:
+                  if path != "repos/chenzihuan67/cognitive-os/contents/compute-relay.json?ref=coordination/compute-relay-v1":
+                      raise ValueError("Unexpected mailbox path")
+                  req = urllib.request.Request("https://api.github.com/" + path)
+                  req.add_unredirected_header("Authorization", "Bearer " + os.environ.pop("COS_SLOT_READ"))
+                  with urllib.request.urlopen(req, timeout=25) as r:
                       return json.loads(r.read(65536))
           doc, _ = PublicReader().read()
           if doc.get("state") in ("pending", "running"):

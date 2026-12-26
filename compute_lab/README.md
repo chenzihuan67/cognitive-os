@@ -218,6 +218,12 @@ log in as the user or ask a model to process a prompt. Running Start.cmd
 
 ### Optional Windows sign-in launch
 
+The experimental Connect-Windows.cmd first checks its pinned local cache,
+then an adjacent Windows-Bridge-v2.zip. Both must match the same SHA-256 as
+the published blob. A bad local copy stops the launcher. With neither copy,
+the single-file launcher reads the pinned blob. Existing installed bridges
+are never updated by this change.
+
 Use a personal, non-elevated Windows session. Download install_windows.py
 from a reviewed commit. Run py -3 -I -B install_windows.py --install-and-start.
 The installer uses the adjacent Windows-Relay-retry1.zip or downloads the
