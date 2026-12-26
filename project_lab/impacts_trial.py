@@ -84,6 +84,20 @@ def verify():
             and first["model"] is None
             and not first["confirmed"]
         )
+        # A constant color sequence cannot provide visual action evidence.
+        # Select one of the four real muxed impulses, with no classifier.
+        focused = Project(root, stamp).action(
+            key, 1000, 3000, "contact", None, peaks=True
+        )
+        (local,) = focused["sound"]["events"]
+        require(
+            focused["reason"] == "blank"
+            and focused["sound_relation"] == "no_support"
+            and focused["sound"]["span"] == [16000, 48000]
+            and focused["sound"]["windows"] == 0
+            and abs(local["sample"] - POSITIONS[1]) <= 160
+            and local["index"] == local["sample"] // 1600
+        )
         points = first["events"] + second["events"]
         errors = [
             abs(p["sample"] - target)
@@ -98,6 +112,7 @@ def verify():
             require(start * num * 16000 <= p["sample"] * den < end * num * 16000)
     return dict(
         hits=len(points),
+        scoped_audio_hits=1,
         max_error_samples=max(errors),
         frames=first["decoded"],
         model_calls=0,

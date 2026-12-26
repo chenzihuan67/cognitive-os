@@ -46,6 +46,9 @@ def run(argv=None):
     model = c.add_mutually_exclusive_group(required=True)
     for option in ("xclip", "openclip32", "siglip"):
         model.add_argument("--" + option, type=Path)
+    audio = c.add_mutually_exclusive_group()
+    audio.add_argument("--peaks", action="store_true")
+    audio.add_argument("--yamnet", type=Path)
     c = cmd("overlap")
     c.add_argument("first")
     c.add_argument("second")
@@ -182,8 +185,18 @@ def run(argv=None):
             tag = "openclip32" if args.openclip32 is not None else "siglip"
             return Pooled(Onnx(tag, getattr(args, tag)))
 
+        from media_lab.impacts import YamNet
+
         return Project(args.root, args.expected).action(
-            args.key, args.start_ms, args.end_ms, args.task, load_encoder
+            args.key,
+            args.start_ms,
+            args.end_ms,
+            args.task,
+            load_encoder,
+            peaks=args.peaks,
+            make_sound=(lambda: YamNet(args.yamnet))
+            if args.yamnet is not None
+            else None,
         )
     project = Project(args.root, args.expected)
     if args.cmd == "add":

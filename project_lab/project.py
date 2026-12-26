@@ -153,10 +153,16 @@ class Project:
 
         return add_recording(self._view, parts, reference, scope)
 
-    def action(self, key, start_ms, end_ms, task, make_model):
-        from .action import review
+    def action(
+        self, key, start_ms, end_ms, task, make_model, *, peaks=False, make_sound=None
+    ):
+        from . import action, action_audio
 
-        return review(self._view, key, start_ms, end_ms, task, make_model)
+        require(type(peaks) is bool)
+        audio = peaks or make_sound is not None
+        require(not audio or task in action_audio.SUPPORTED)
+        result = action.review(self._view, key, start_ms, end_ms, task, make_model)
+        return action_audio.review(self._view, result, make_sound) if audio else result
 
     def overlap(self, first, second, *, positions=None):
         from .overlap import review
