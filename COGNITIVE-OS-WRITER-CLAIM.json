@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-client-bridge-fb6733b",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-log-pair-9b96d81",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 07:20:04 UTC",
-  "scope": "compute_lab and isolated Windows compatibility check only on experiment/personal-compute-20261226",
+  "claimedAt": "2026-12-26 07:48:22 UTC",
+  "scope": "Only compute_lab plugin and docs on experiment/personal-compute-20261226. No candidate, main, deployment, signing or paid calls.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Hosted Windows 2022 Python 3.14.11 MCP 1.29.0 passed 24/24 including exit race, official agy 1.6.4 listed isolated config, SDK invoked CPU. Linux Codex app-server directly called CPU, search and log classification without a model turn. No main, PR ref, signing, merge or deployment.",
+  "status": "Personal Codex compute_lab only. Reproduce and fix missing plain FAIL, offline paired evaluation and tests.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "9b96d81f49b2aa50929f4de38f2aaea0aacdb19c",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51915375864",
-  "releasedAt": "2026-12-26 07:27:19 UTC",
-  "next": "Only personal Windows workspace preparation and actual agent session use remain for live integration. Verify no paid fallback before subscription measurements. Fresh CAS required."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51915375864"
 }
