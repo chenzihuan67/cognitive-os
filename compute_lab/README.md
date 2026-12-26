@@ -147,3 +147,20 @@ use cos_cpu/cpu in %LOCALAPPDATA%\CognitiveOS-TestRelay-v1\workspace.
 The status tool cannot submit tasks. The worker does not control an open chat,
 log in as the user or ask a model to process a prompt. Running Start.cmd
 --verify performs only the offline checks and never accesses GitHub.
+
+### Optional Windows sign-in launch
+
+Use a personal, non-elevated Windows session. Download install_windows.py
+from a reviewed commit. Run py -3 -I -B install_windows.py --install-and-start.
+The installer uses the adjacent Windows-Relay-b9de312.zip or downloads the
+same GitHub snapshot and verifies SHA-256 before extraction. It checks the
+personal gh login, repository permissions and the existing isolated MCP
+environment. It starts a visible console and adds one current-user Startup
+entry named Cognitive OS - fixed tests.cmd. No system service, privileged
+account, unattended model calls or network listener is installed.
+
+Run py -3 -I -B install_windows.py --disable to remove only that matching
+entry. Close the visible worker to stop it. Retain the journal until the
+mailbox is terminal. Remove the dedicated folder under LOCALAPPDATA when
+uninstalling. The --smoke option uses a temporary profile without changing
+real startup settings or contacting the mailbox.
