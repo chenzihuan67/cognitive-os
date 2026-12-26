@@ -4,6 +4,8 @@ import asyncio
 import json
 import sys
 import tempfile
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from .clients import agy_probe, binary, codex_probe, sdk_check
@@ -61,12 +63,29 @@ def verify(name, path, home):
     return asyncio.run(asyncio.wait_for(codex_probe(path, home), 60))
 
 
+@contextmanager
+def private_home():
+    folder = tempfile.TemporaryDirectory()
+    try:
+        yield folder.name
+    finally:
+        for delay in (0, 0.1, 0.3, 1, 2, 4):
+            if delay:
+                time.sleep(delay)
+            try:
+                folder.cleanup()
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32) or delay == 4:
+                    raise
+
+
 def client(name, cancelled):
     require(name in CLIENTS)
     path = "" if name == "sdk" else binary("agy" if name == "antigravity" else name)
     if path is None:
         return {"status": "unavailable"}
-    with tempfile.TemporaryDirectory() as home:
+    with private_home() as home:
         script = "import sys,runpy;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('compute_lab.protocol',run_name='__main__')"
         state, out, _ = invoke(
             [sys.executable, "-I", "-B", "-c", script, str(ROOT), name, path],
@@ -82,5 +101,5 @@ def client(name, cancelled):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as temp:
+    with private_home() as temp:
         print(json.dumps(verify(sys.argv[1], sys.argv[2], Path(temp))))

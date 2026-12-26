@@ -64,6 +64,12 @@ class Codex:
             [
                 "exec",
                 "--ignore-user-config",
+                "--disable",
+                "plugins",
+                "--disable",
+                "apps",
+                "--disable",
+                "remote_plugin",
                 "--sandbox",
                 "read-only",
                 "--skip-git-repo-check",

@@ -112,6 +112,11 @@ async def codex_probe(path, home):
     (home / "config.toml").write_text(
         f"""check_for_update_on_startup = false
 model_provider = "offline"
+[features]
+plugins = false
+remote_plugin = false
+apps = false
+skill_mcp_dependency_install = false
 [model_providers.offline]
 name = "Offline check"
 base_url = "http://127.0.0.1:1/v1"
