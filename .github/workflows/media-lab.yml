@@ -37,6 +37,8 @@ jobs:
         run: python -I -B -c "import av, PIL, numpy, pysubs2"
       - name: Exercise public evidence and model-free recovery
         run: python -B -m unittest discover -s media_lab -v
+      - name: Read an export with Node after removing the original host
+        run: python -B -m media_lab.reader_trial
       - name: Measure predictions before revealing corrections
         run: python -B -m media_lab.progressive
       - name: Stage the pinned model and DirectML wheels

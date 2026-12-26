@@ -146,3 +146,28 @@ class Transfer(unittest.TestCase):
         self.assertFalse(propose_term(self.lib, "蓝海站"))
         found = self.lib.find("南海站", suggest=True)
         self.assertEqual(sorted(r["status"] for r in found), ["reviewed", "reviewed"])
+
+    def test_recheck_support_when_accepting(self):
+        from media_lab.transfer import confirm
+
+        a, _ = self.teach()
+        k = self.sentence("现在到蓝海站")
+        (row,) = propose_term(self.lib, "蓝海站")
+        with self.assertRaises(ValueError):
+            confirm(self.lib, "蓝海站", k, 0, "different", expected=row["receipt"])
+        self.lib.withdraw(a)
+        with self.assertRaises(ValueError):
+            confirm(self.lib, "蓝海站", k, 0, row["text"], expected=row["receipt"])
+        self.assertTrue(self.lib.find("现在到蓝海站"))
+
+    def test_owner_approval_is_not_self_teaching(self):
+        from media_lab.transfer import confirm
+
+        a, _ = self.teach()
+        k = self.sentence("现在到蓝海站")
+        (row,) = propose_term(self.lib, "蓝海站")
+        confirm(self.lib, "蓝海站", k, 0, row["text"], expected=row["receipt"])
+        self.assertTrue(self.lib.find("现在到南海站"))
+        self.sentence("马上到蓝海站")
+        self.lib.withdraw(a)
+        self.assertFalse(propose_term(self.lib, "蓝海站"))

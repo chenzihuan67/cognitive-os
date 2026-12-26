@@ -29,6 +29,12 @@ def run(argv=None):
     c.add_argument("text")
     c.add_argument("--suggest", action="store_true")
     cmds.add_parser("propose-term").add_argument("term")
+    c = cmds.add_parser("confirm-term")
+    c.add_argument("term")
+    c.add_argument("item")
+    c.add_argument("unit", type=int)
+    c.add_argument("text")
+    c.add_argument("--expected", required=True)
     cmds.add_parser("quote").add_argument("text")
     c = cmds.add_parser("after")
     c.add_argument("first")
@@ -62,6 +68,14 @@ def run(argv=None):
     cmds.add_parser("export").add_argument("folder", type=Path)
     from .motion import COLORS
 
+    c = cmds.add_parser("locate")
+    c.add_argument("item")
+    c.add_argument("question")
+    c.add_argument("--model", choices=["siglip", "openclip32"])
+    c.add_argument("--folder", type=Path)
+    c.add_argument("--image", type=Path)
+    c.add_argument("--tessdata", type=Path)
+    c.add_argument("--alphabet-font", type=Path)
     c = cmds.add_parser("trace")
     c.add_argument("item")
     c.add_argument("color", choices=COLORS)
@@ -93,6 +107,21 @@ def run(argv=None):
     lib = Library(a.root)
     if a.cmd == "handover":
         return lib.handover(a.destination).current()
+    if a.cmd == "locate":
+        from .locate import locate
+        from .vision import Onnx
+
+        if bool(a.folder) != bool(a.model):
+            raise ValueError("model and directory must be paired")
+        return locate(
+            lib,
+            a.item,
+            a.question,
+            encoder=Onnx(a.model, a.folder) if a.model else None,
+            tessdata=a.tessdata,
+            alphabet_font=a.alphabet_font,
+            reference=a.image,
+        )
     if a.cmd == "trace":
         from .motion import trace
 
@@ -111,6 +140,10 @@ def run(argv=None):
         from .transfer import propose_term
 
         return propose_term(lib, a.term)
+    if a.cmd == "confirm-term":
+        from .transfer import confirm
+
+        return confirm(lib, a.term, a.item, a.unit, a.text, expected=a.expected)
     if a.cmd == "quote":
         return answer(lib, a.text)
     if a.cmd == "after":

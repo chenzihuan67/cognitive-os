@@ -55,6 +55,13 @@ def ocr(img, language, directory, crop=None, *, alphabet=None):
     pix = np.asarray(mono, dtype=np.int16)
     if np.median(pix) < 150:
         mono = ImageOps.invert(mono)
+    if crop and alphabet:
+        # Ignore a printed border when the whole scan column is dark.
+        fixed = np.array(mono)
+        fixed[:, (fixed < 135).mean(axis=0) > 0.95] = 255
+        from PIL import Image
+
+        mono = Image.fromarray(fixed)
     yy, xx = (np.asarray(mono) < 135).nonzero()
     if len(yy) < 12:
         return None
@@ -286,6 +293,8 @@ def solve(q, obs, encoder=None, ocr_dir=None):
     ):
         import numpy as np
 
+        if not ocr_dir:
+            return abstain("missing_ocr")
         output = []
         for i, j in shots(rows, pics):
             img = pics[(i + j) // 2]
@@ -309,6 +318,7 @@ def solve(q, obs, encoder=None, ocr_dir=None):
                 )
                 if not note:
                     continue
+                matching = []
                 for location, x in (("左", 0.21), ("右", 0.79)):
                     door = ocr(
                         img,
@@ -323,13 +333,16 @@ def solve(q, obs, encoder=None, ocr_dir=None):
                         alphabet=ORDINALS,
                     )
                     if door and door["quote"] in note["quote"]:
-                        return found(
-                            extent(rows[i:j]),
-                            location,
-                            "screen_relation",
-                            note=note,
-                            label=door,
-                        )
+                        matching.append((location, door))
+                if len(matching) == 1:
+                    location, door = matching[0]
+                    return found(
+                        extent(rows[i:j]),
+                        location,
+                        "screen_relation",
+                        note=note,
+                        label=door,
+                    )
                 continue
             else:
                 answer = ocr(
@@ -345,7 +358,13 @@ def solve(q, obs, encoder=None, ocr_dir=None):
         if output:
             return output[-1] if "最后" in q else output[0]
         return abstain()
-    if any(v in q for v in ("参考图", "黄信封", "红背包", "同框")):
+    if any(v in q for v in ("参考图", "黄信封", "红背包", "同框")) and encoder is None:
+        return abstain("missing_encoder")
+    if "参考图" in q and obs.get("reference") is None:
+        return abstain("missing_reference")
+    if "同框" in q and "背包" in q and "车" in q:
+        return side_by_side(rows, pics, encoder, "a backpack", "a car")
+    if any(v in q for v in ("参考图", "黄信封", "红背包")):
         import numpy as np
 
         def norm(v):
@@ -382,3 +401,47 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             frame=rows[(i + j) // 2][0],
         )
     return abstain("unsupported_intent")
+
+
+def side_by_side(rows, pictures, encoder, first, second):
+    """Two non-overlapping views. Unknown or overlapping layout can abstain."""
+    import numpy as np
+    from .vision import normalized
+    from .portable import require, label
+
+    require(first != second and label(first, 64) and label(second, 64))
+
+    def norm(x):
+        return normalized(x, encoder.dimension)
+
+    labels = [norm(encoder.text(s)) for s in (first, second, "an empty background")]
+    candidates = []
+    for i, j in shots(rows, pictures):
+        img = pictures[(i + j) // 2]
+        w, h = img.size
+        edge = round(w * 0.42)
+        regions = [[0, 0, edge, h], [w - edge, 0, w, h]]
+        views = [img.crop(box) for box in regions]
+        if any(np.asarray(v.convert("L")).std() < 6 for v in views):
+            continue
+        scores = np.stack([norm(encoder.image(x)) for x in views]) @ np.stack(labels).T
+        for a, b in ((0, 1), (1, 0)):
+            delta = [
+                float(scores[a, 0] - max(scores[a, 1], scores[a, 2])),
+                float(scores[b, 1] - scores[b, 0]),
+            ]
+            if min(delta) <= 0:
+                continue
+            candidates.append((min(delta), i, j, [regions[a], regions[b]]))
+    if not candidates:
+        return abstain()
+    gap, i, j, locations = max(candidates)
+    return found(
+        extent(rows[i:j]),
+        "候选片段",
+        "spatial_comparison",
+        regions=locations,
+        margin=gap,
+        frame=rows[(i + j) // 2][0],
+        action_confirmed=False,
+    )

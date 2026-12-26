@@ -20,6 +20,7 @@ def bundle(output, wheels, model):
             ".cmd",
             ".b64",
             ".md",
+            ".mjs",
         }:
             shutil.copyfile(p, folder / p.name)
     pins = "".join(

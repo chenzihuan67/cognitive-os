@@ -140,3 +140,50 @@ class Visual(unittest.TestCase):
     def test_missing_marker_refuses_track(self):
         k = self.clip("T05")
         self.assertEqual(trace(self.lib, k, "purple", "cyan")["status"], "insufficient")
+
+    def test_lookup_uses_actual_order_and_no_model(self):
+        from media_lab.__main__ import run
+
+        for tag, result in (("T01", "黄"), ("T02", "绿")):
+            k = self.clip(tag)
+            call = [str(self.lib.root), "locate", k]
+            self.assertEqual(run(call + ["两盏灯谁先亮"])["answer"], result)
+            self.assertEqual(run(call + ["操作者是谁"])["status"], "unsupported_intent")
+            self.assertEqual(run(call + ["找到红背包"])["status"], "missing_encoder")
+
+    def test_revocation_interrupts_visual_question(self):
+        from unittest.mock import patch
+        from media_lab.locate import locate
+
+        k = self.clip("T03")
+        with (
+            patch(
+                "media_lab.locate.solve", side_effect=lambda *a: self.lib.withdraw(k)
+            ),
+            self.assertRaisesRegex(ValueError, "changed during query"),
+        ):
+            locate(self.lib, k, "方块进入还是离开盒子")
+
+    def test_clock_gap_in_continuous_trace(self):
+        from unittest.mock import patch
+        from media_lab.motion import scan
+        from media_lab.decode import video
+
+        k = self.clip("T03")
+        with self.lib.transaction() as (db, d):
+            blob = self.lib.asset(db, d["items"][k]["assets"][0])
+        samples = list(video(blob, continuous=True))
+        del samples[5]
+        with (
+            patch("media_lab.motion.video", return_value=iter(samples)),
+            self.assertRaisesRegex(ValueError, "clock gap"),
+        ):
+            scan(blob)
+
+    def test_reject_transition_without_boundary(self):
+        from media_lab.locate import locate
+
+        k = self.clip("T05")
+        self.assertEqual(
+            locate(self.lib, k, "背包是否已放进汽车")["status"], "insufficient"
+        )
