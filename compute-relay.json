@@ -1,1 +1,1 @@
-{"catalog":"cos-tests-1","expires":1798879272,"job":"accept","results":{"agy":"pass","regression":"pass","sdk":"pass"},"seq":4,"state":"done"}
+{"catalog":"cos-tests-1","seq":5,"job":"mcp","expires":1798367557,"state":"pending"}
