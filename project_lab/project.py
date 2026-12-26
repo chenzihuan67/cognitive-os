@@ -220,6 +220,11 @@ class Project:
 
         return contrast(self._view, key, encoder, terms, margin=margin)
 
+    def visual_lesson(self, key, unit, encoder, examples):
+        from .visual import suggest
+
+        return suggest(self._view, encoder, key, unit, examples)
+
     def contrast_examples(self, key, encoder, examples, *, margin=0.05):
         from media_lab.sequence import contrast_examples
 

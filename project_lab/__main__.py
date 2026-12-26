@@ -60,11 +60,28 @@ def run(argv=None):
     c.add_argument(
         "--confirm", required=True, help="Repeat the exact item ID to revoke"
     )
-    for name in ("index", "rank", "drop-index", "contrast", "examples"):
+    for name in (
+        "index",
+        "rank",
+        "drop-index",
+        "contrast",
+        "examples",
+        "visual-lesson",
+    ):
         c = cmd(name)
         c.add_argument("model", choices=("siglip", "openclip32"))
         c.add_argument("folder", type=Path)
-        if name == "examples":
+        if name == "visual-lesson":
+            c.add_argument("key")
+            c.add_argument("unit", type=int)
+            c.add_argument(
+                "--from-example",
+                action="append",
+                required=True,
+                nargs=3,
+                metavar=("ITEM", "UNIT", "REV"),
+            )
+        elif name == "examples":
             c.add_argument("key")
             for flag in ("--first", "--second"):
                 c.add_argument(
@@ -128,12 +145,22 @@ def run(argv=None):
         return check_project(project)
     if args.cmd == "pending":
         return project.pending()
-    if args.cmd in ("index", "rank", "drop-index", "contrast", "examples"):
+    if args.cmd in (
+        "index",
+        "rank",
+        "drop-index",
+        "contrast",
+        "examples",
+        "visual-lesson",
+    ):
         from media_lab.vision import Onnx
 
         model = Onnx(args.model, args.folder)
         if args.cmd == "index":
             return project.index(model, limit=args.limit)
+        if args.cmd == "visual-lesson":
+            refs = [(k, int(n), int(r)) for k, n, r in args.from_example]
+            return project.visual_lesson(args.key, args.unit, model, refs)
         if args.cmd == "examples":
             examples = [(k, int(n), int(r)) for k, n, r in (args.first, args.second)]
             return project.contrast_examples(

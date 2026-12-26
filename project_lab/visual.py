@@ -1,0 +1,131 @@
+"""Recompute a visual suggestion from explicit active examples. No persistent classifier."""
+
+from collections import defaultdict
+import unicodedata
+
+from media_lab.decode import frames
+from media_lab.lessons import observation
+from media_lab.portable import label, number, receipt, require
+from media_lab.vision import normalized, profile
+
+
+def _scores(q, groups):
+    """Diagnostic ranking is separate from the return gate used by the owner API."""
+    import numpy as np
+
+    def similarity(rows):
+        return float(q @ normalized(np.mean(rows, axis=0), len(q)))
+
+    scores = {term: similarity(rows) for term, rows in groups.items()}
+    ranking = sorted(scores, key=scores.get, reverse=True)
+    first, second = ranking[:2]
+    margin = scores[first] - scores[second]
+    winner = first if margin > 0 else None
+    reason = None
+    if scores[first] < 0.7 or margin < 0.04:
+        reason = "weak"
+    elif sum(float(q @ x) >= 0.55 for x in groups[first]) < 2:
+        reason = "few_neighbors"
+    else:
+        # A suggestion cannot depend on one example, even from a rival class.
+        for term, rows in groups.items():
+            for pos in range(len(rows)):
+                v = similarity(rows[:pos] + rows[pos + 1 :])
+                if (term == first and v <= scores[second]) or (
+                    term != first and v >= scores[first]
+                ):
+                    reason = "unstable"
+                    break
+            if reason:
+                break
+    return winner, reason, scores[first], margin
+
+
+def _check_image(asset, blob, unit):
+    ((slot, picture),) = frames(asset, blob, [unit])
+    require(slot == 0)
+    return max(hi - lo for lo, hi in picture.convert("RGB").getextrema()) > 4
+
+
+def _read(lib, model, key, index, refs, *, pictures):
+    """Read one bounded set of verified vectors and (on first pass) their exact sources."""
+    ident = profile(model)
+    with lib.transaction() as (db, doc):
+        stamp = receipt(doc)
+        scope = doc["items"][key]["scope"]
+        rows = []
+        blobs = []
+        terms = {}
+        for src, n, rev in [(key, index, 0), *refs]:
+            unit, x = observation(db, doc, scope, src, n, ident, model.dimension)
+            require(len(unit["history"]) == rev, "stale or reviewed observation")
+            term = None
+            if rev:
+                term = unit["history"][-1]["value"]
+                require(label(term, 80) and term.strip() == term)
+                canon = unicodedata.normalize("NFKC", term).casefold()
+                require(
+                    terms.setdefault(canon, term) == term, "ambiguous class spellings"
+                )
+            asset = doc["items"][src]["assets"][0]
+            if pictures:
+                blobs.append((asset, lib.asset(db, asset), unit))
+            rows.append((term, x))
+        require(2 <= len(terms) <= 8, "rival examples required")
+    return stamp, ident, rows, blobs
+
+
+def _distinct(vectors):
+    return all(
+        float(x @ y) <= 0.99995 for i, x in enumerate(vectors) for y in vectors[:i]
+    )
+
+
+def suggest(lib, model, key, index, examples):
+    require(type(examples) is list and 4 <= len(examples) <= 32)
+    refs = []
+    seen = {key}
+    for row in examples:
+        require(type(row) in (tuple, list) and len(row) == 3)
+        src, n, rev = row
+        require(
+            label(src, 32) and src not in seen and number(n) and number(rev, 1),
+            "distinct labelled sources required",
+        )
+        seen.add(src)
+        refs.append((src, n, rev))
+    refs.sort()
+    stamp, ident, rows, blobs = _read(lib, model, key, index, refs, pictures=True)
+    q = rows[0][1]
+    groups = defaultdict(list)
+    for term, x in rows[1:]:
+        groups[term].append(x)
+    require(all(len(v) >= 2 for v in groups.values()), "two sources per class required")
+    reason = "duplicate"
+    if _distinct([x for term, x in rows]):
+        reason = "blank"
+        if all(_check_image(*p) for p in blobs):
+            winner, reason, score, gap = _scores(q, groups)
+    # A cache can be dropped without changing the project version.
+    new, again, check, _ = _read(lib, model, key, index, refs, pictures=False)
+    require(
+        stamp == new
+        and again == ident
+        and all(
+            a == b and x.tobytes() == y.tobytes()
+            for (a, x), (b, y) in zip(rows, check, strict=True)
+        ),
+        "examples or model changed",
+    )
+    report = dict(item=key, unit=index, receipt=stamp, profile=ident, confirmed=False)
+    if reason:
+        return dict(report, status="insufficient", reason=reason)
+    return dict(
+        report,
+        status="suggestion",
+        text=winner,
+        similarity=score,
+        margin=gap,
+        references=refs,
+        support=[r for r, (t, _) in zip(refs, rows[1:], strict=True) if t == winner],
+    )
