@@ -170,6 +170,27 @@ class Visual(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "distinct"):
             self.live().visual_lesson(key, 0, self.model, self.data + [(key, 1, 1)])
 
+    def test_relate_and_expire_labels_on_separation(self):
+        import media_lab.lessons as lessons
+
+        ids = [k for k, n, r in self.data[:2]]
+        p = self.live()
+        p.relate(ids)
+        with self.assertRaisesRegex(ValueError, "related visual"):
+            self.live().visual_lesson(self.key, 0, self.model, self.data)
+        v = self.live()._view
+        prior = lessons.suggest(
+            v, self.model, self.key, 0, self.data, expected=v.expected
+        )
+        self.assertEqual(prior["status"], "insufficient")
+        self.assertEqual(self.live().separate(ids)["visual_expired"], 2)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            self.live().visual_lesson(self.key, 0, self.model, self.data)
+        fresh = [(k, n, 2 if k in ids else r) for k, n, r in self.data]
+        self.assertEqual(
+            self.live().visual_lesson(self.key, 0, self.model, fresh)["text"], "日"
+        )
+
     def test_spelling_collision_and_missing_rival(self):
         x = self.tile(33, "Ａ")
         y = self.tile(65, "A")

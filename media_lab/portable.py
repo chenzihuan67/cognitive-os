@@ -132,18 +132,49 @@ def validate(doc):
     require(type(items) is dict and len(items) <= 128)
     total = 0
     hashes = set()
+    events = {}
+    transitions = {}
     for key, item in items.items():
         require(
             re.fullmatch(ID, key)
-            and set(item)
-            in (
-                {"scope", "assets", "units", "profile"},
-                {"scope", "assets", "units", "profile", "empty_ocr"},
-            )
+            and type(item) is dict
+            and set(item) - {"empty_ocr", "origins"}
+            == {"scope", "assets", "units", "profile"}
         )
         require(label(item["scope"], 64) and label(item["profile"], 256))
+        if "origins" in item:
+            history = item["origins"]
+            require(type(history) is list and 1 <= len(history) <= 64)
+            prior = None
+            seen = set()
+            for index, entry in enumerate(history):
+                require(type(entry) is list and len(entry) == 2)
+                kind, group = entry
+                if kind == "separated":
+                    require(group is None and prior is not None)
+                else:
+                    require(
+                        kind in ("declared", "display")
+                        and type(group) is str
+                        and re.fullmatch(ID, group)
+                        and group not in seen
+                    )
+                    context = (kind, item["scope"])
+                    require(
+                        events.setdefault(group, context) == context,
+                        "conflicting origin event",
+                    )
+                    following = history[index + 1] if index + 1 < len(history) else None
+                    require(
+                        transitions.setdefault(group, following) == following,
+                        "incomplete origin transition",
+                    )
+                    seen.add(group)
+                prior = group
         assets = item["assets"]
         require(type(assets) is list and 1 <= len(assets) <= 2)
+        if any(kind == "display" for kind, _ in item.get("origins", [])):
+            require(type(assets[0]) is dict and assets[0].get("kind") in ("mov", "mp4"))
         for asset in assets:
             require(type(asset) is dict and set(asset) == {"sha", "kind", "size"})
             h = asset["sha"]

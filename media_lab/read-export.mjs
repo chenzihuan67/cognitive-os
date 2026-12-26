@@ -1,5 +1,6 @@
 // Independent, read-only consumer for trusted, frozen public exports.
 // node read-export.mjs ABSOLUTE_DIRECTORY EXTERNAL_CURRENT_HEAD LITERAL
+// node read-export.mjs ABSOLUTE_DIRECTORY EXTERNAL_CURRENT_HEAD --origins ITEM
 // node read-export.mjs ABSOLUTE_DIRECTORY EXTERNAL_CURRENT_HEAD --marker ITEM UNIT REV [--include-text]
 import * as fs from 'node:fs'
 import path from 'node:path'
@@ -39,7 +40,8 @@ function marker(doc, head, key, pos, rev, flag) {
 
 function query(dir, head, term, ...args) {
   const asMarker = term === '--marker' && args.length > 0
-  assert(asMarker ? [3,4].includes(args.length) : !args.length)
+  const origins = term === '--origins' && args.length > 0
+  assert(asMarker ? [3,4].includes(args.length) : origins ? args.length === 1 : !args.length)
   assert(path.isAbsolute(dir) && path.resolve(dir) === dir && term?.length && term.length <= 128)
   for (let p = dir; path.dirname(p) !== p; p = path.dirname(p)) {
     assert(fs.lstatSync(p).isDirectory())
@@ -64,10 +66,33 @@ function query(dir, head, term, ...args) {
   for (const h of denied) assert(/^[a-f0-9]{64}$/.test(h))
   const seen = new Set(['evidence.json'])
   const hits = []
+  const events = new Map()
+  const latest = new Map()
   let total = 0
   assert(Object.keys(doc.items).length <= 128)
   for (const [id,item] of Object.entries(doc.items)) {
     assert(/^[a-f0-9]{32}$/.test(id) && item.assets.length >= 1 && item.assets.length <= 2)
+    if (Object.hasOwn(item,'origins')) {
+      const history = item.origins
+      assert(Array.isArray(history) && history.length > 0 && history.length <= 64)
+      const previous = new Set()
+      for (const [i,entry] of history.entries()) {
+        assert(Array.isArray(entry) && entry.length === 2)
+        const [kind,group] = entry
+        if (kind === 'separated') {
+          assert(group === null && i > 0 && history[i-1][1] !== null)
+        } else {
+          assert(kind === 'declared' || kind === 'display')
+          if (kind === 'display') assert(['mp4','mov'].includes(item.assets[0].kind))
+          assert(typeof group === 'string' && /^[a-f0-9]{32}$/.test(group) && !previous.has(group))
+          previous.add(group)
+          const context = JSON.stringify([kind,item.scope,history[i+1] ?? null])
+          if (events.has(group)) assert.equal(events.get(group),context)
+          events.set(group,context)
+        }
+      }
+      latest.set(id,history.at(-1)[1])
+    }
     for (const asset of item.assets) {
       assert(/^[a-f0-9]{64}$/.test(asset.sha) && !seen.has(asset.sha) && !denied.has(asset.sha))
       assert(uint(asset.size) && asset.size <= 32 << 20)
@@ -86,12 +111,20 @@ function query(dir, head, term, ...args) {
         assert(rev.revision === i+1 && typeof rev.value === 'string' && typeof rev.teach === 'boolean')
       }
       const value = u.history.at(-1)?.value ?? u.raw
-      if (!asMarker && value.includes(term) && hits.length < 20) {
+      if (!asMarker && !origins && value.includes(term) && hits.length < 20) {
         hits.push({id,unit,channel:u.channel,span:u.span,revision:u.history.length,value})
       }
     }
   }
   assert.deepEqual(new Set(fs.readdirSync(dir)),seen)
+  if (origins) {
+    const [id] = args
+    assert(/^[a-f0-9]{32}$/.test(id) && Object.hasOwn(doc.items,id))
+    const group = latest.get(id)
+    const members = Object.keys(doc.items).filter(key => key === id || (group && latest.get(key) === group)).sort()
+    return {receipt:head,members,revisions:(doc.items[id].origins || []).map(e => e[0]),
+      linked:Boolean(group),independence_verified:false}
+  }
   if (asMarker) return marker(doc,head,...args)
   return {hits,revoked:denied.size}
 }

@@ -34,6 +34,8 @@ def suggest(lib, model, key, n, examples, *, expected, minimum=0.82, margin=0.08
         and type(margin) in (int, float)
         and 0.04 <= margin <= 1
     )
+    from .library import independent
+
     code = profile(model)
     with lib.transaction() as (db, doc):
         require(receipt(doc) == expected, "changed teaching set")
@@ -56,7 +58,9 @@ def suggest(lib, model, key, n, examples, *, expected, minimum=0.82, margin=0.08
             groups.setdefault(name, []).append((float(x @ q), k, i, rev, x))
         no = dict(status="insufficient", profile=code)
         # A rival class is required. Two nearly identical vectors cannot vote twice.
-        if len(groups) < 2:
+        if len(groups) < 2 or len(independent(doc, key, "frame", sources)) != len(
+            examples
+        ):
             return no
         for name, rows in groups.items():
             rivals = max(

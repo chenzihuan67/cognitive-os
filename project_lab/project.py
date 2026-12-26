@@ -148,6 +148,26 @@ class Project:
 
         return confirm(self._view, term, key, unit, text, expected=self._view.expected)
 
+    def add_recording(self, parts, reference, *, scope="public"):
+        from .origins import add_recording
+
+        return add_recording(self._view, parts, reference, scope)
+
+    def origins(self, key):
+        from .origins import describe
+
+        return describe(self._view, key)
+
+    def relate(self, keys, *, reference=None, preview=False, term=None):
+        from .origins import change
+
+        return change(self._view, keys, reference=reference, preview=preview, term=term)
+
+    def separate(self, keys, *, preview=False, term=None):
+        from .origins import change
+
+        return change(self._view, keys, split=True, preview=preview, term=term)
+
     def find(self, text, *, suggest=False):
         return self._view.find(text, suggest=suggest)
 

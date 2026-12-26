@@ -3,7 +3,7 @@
 from itertools import islice
 import unicodedata
 
-from .library import hit, transferable, independent
+from .library import hit, transferable, independent, source_groups
 from .portable import label, require, number, receipt
 
 
@@ -78,6 +78,7 @@ def iter_proposals(doc, term):
                 and _distinct(raw, term, replacement)
             ):
                 refs.append((key, n, h["revision"], _fold(left), _fold(right)))
+    sources = source_groups(doc)
     for g, k, n, u in pending:
         options = groups.get(g, {})
         if None in options or len(options) != 1:
@@ -85,7 +86,9 @@ def iter_proposals(doc, term):
         ((replacement, refs),) = options.items()
         if not _distinct(u["raw"], term, replacement):
             continue
-        keys = independent(doc, k, u["channel"], (ref[0] for ref in refs))
+        keys = independent(
+            doc, k, u["channel"], (ref[0] for ref in refs), groups=sources
+        )
         active = [ref for ref in refs if ref[0] in keys]
         if len({r[0] for r in active}) < 2 or len({r[3:] for r in active}) < 2:
             continue

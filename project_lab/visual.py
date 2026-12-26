@@ -5,6 +5,7 @@ import unicodedata
 
 from media_lab.decode import frames
 from media_lab.lessons import observation
+from media_lab.library import independent
 from media_lab.portable import label, number, receipt, require
 from media_lab.vision import normalized, profile
 
@@ -53,6 +54,10 @@ def _read(lib, model, key, index, refs, *, pictures):
     with lib.transaction() as (db, doc):
         stamp = receipt(doc)
         scope = doc["items"][key]["scope"]
+        require(
+            len(independent(doc, key, "frame", (s for s, _, _ in refs))) == len(refs),
+            "related visual sources",
+        )
         rows = []
         blobs = []
         terms = {}

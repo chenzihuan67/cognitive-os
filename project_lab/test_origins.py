@@ -1,0 +1,342 @@
+from copy import deepcopy
+import json
+import shutil
+import subprocess
+from pathlib import Path
+import tempfile
+import unittest
+
+from media_lab.library import independent, Library
+from media_lab.portable import validate
+from media_lab.test_media import DEPS
+from project_lab.__main__ import run
+from project_lab.project import Project, create, head
+
+
+class Origins(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name).resolve()
+        self.root = self.folder / "a"
+        create(self.root)
+        self.a = self.add("请到", True)
+        self.b = self.add("经过", True)
+        self.c = self.add("下一站", False)
+
+    def p(self):
+        return Project(self.root, head(self.root))
+
+    def add(self, label, teach=False, scope="demo"):
+        file = self.folder / "public.txt"
+        file.write_text(f"蓝海站\n{label}蓝海站", encoding="utf-8")
+        key = self.p().add([file], scope)
+        if teach:
+            self.p().correct(key, 0, 0, "南海站", teach=True)
+            self.p().correct(key, 1, 0, label + "南海站", teach=True)
+        return key
+
+    def hits(self):
+        return [r for r in self.p().find("南海站", suggest=True) if r["item"] == self.c]
+
+    def test_preview_and_new_independent_support(self):
+        self.assertEqual(len(self.hits()), 1)
+        self.assertEqual(len(self.p().propose("蓝海站")), 2)
+        unchanged = head(self.root)
+        old = self.p()
+        result = old.relate([self.a, self.b], preview=True, term="蓝海站")
+        self.assertFalse(result["committed"])
+        self.assertEqual(result["exact"]["counts"]["removed"], 1)
+        self.assertEqual(result["term"]["counts"]["removed"], 2)
+        self.assertEqual(head(self.root), unchanged)
+        old.relate([self.a, self.b])
+        with self.assertRaises(ValueError):
+            old.confirm("蓝海站", self.c, 0, "南海站")
+        with self.assertRaises(ValueError):
+            self.p().confirm("蓝海站", self.c, 0, "南海站")
+        self.assertFalse(self.hits())
+        self.assertFalse(self.p().propose("蓝海站"))
+        d = self.add("确认", True)
+        (hit,) = self.hits()
+        self.assertEqual(len(hit["support"]), 2)
+        self.assertIn(d, hit["support"])
+        self.assertEqual(len(self.p().propose("蓝海站")), 2)
+        self.p().correct(self.b, 0, 1, "反例")
+        self.assertFalse(self.hits())
+        self.assertFalse(self.p().propose("蓝海站"))
+
+    def test_exclude_query_and_detach_does_not_vote(self):
+        self.p().relate([self.a, self.c])
+        self.assertFalse(self.hits())
+        preview = self.p().separate([self.a, self.c], preview=True, term="蓝海站")
+        self.assertEqual(preview["suspended"], 2)
+        self.assertEqual(preview["after"]["unique"], 0)
+        self.p().separate([self.a, self.c])
+        self.assertEqual(
+            self.p().origins(self.a)["revisions"], ["declared", "separated"]
+        )
+        self.assertFalse(self.hits())
+        self.p().correct(self.a, 0, 2, "南海站", teach=True)
+        self.assertTrue(self.hits())
+
+    def test_pause_export_move_restore_withdraw(self):
+        self.p().relate([self.a, self.b])
+        dest = self.folder / "frozen"
+        snapshot = self.p().export_active(dest)
+        copied = Library.create(self.folder / "clone", restore=dest, expected=snapshot)
+        self.assertFalse(
+            [h for h in copied.find("南海站", suggest=True) if h["item"] == self.c]
+        )
+        self.p().trash(self.a)
+        self.assertNotIn(self.a, str(self.p().origins(self.b)))
+        with self.assertRaises(ValueError):
+            self.p().relate([self.c, self.b])
+        new = self.folder / "b"
+        before = head(self.root)
+        self.assertEqual(self.p().handover(new), before)
+        self.root = new
+        self.p().restore(self.a)
+        self.assertEqual(self.p().origins(self.a)["members"], sorted([self.a, self.b]))
+        self.assertFalse(self.hits())
+        self.p().withdraw(self.b)
+        self.assertEqual(self.p().origins(self.a)["members"], [self.a])
+        self.p().relate([self.a, self.c])
+        self.assertEqual(
+            self.p().origins(self.a)["revisions"], ["declared", "declared"]
+        )
+
+    def test_mixed_scope_stale_subset_and_duplicate(self):
+        d = self.add("另一个", scope="other")
+        with self.assertRaises(ValueError):
+            self.p().relate([self.a, d])
+        self.p().relate([self.a, self.b])
+        before = head(self.root)
+        for keys in (
+            [self.a, self.b],
+            [self.b, self.c],
+            [self.c, self.c],
+            [self.a],
+            ["one", "two"],
+        ):
+            with self.assertRaises(ValueError):
+                self.p().relate(keys)
+        with self.assertRaises(ValueError):
+            self.p().separate([self.a, self.b, self.c])
+        self.assertEqual(before, head(self.root))
+        self.p().relate([self.c, self.b, self.a])
+        self.assertEqual(len(self.p().origins(self.a)["members"]), 3)
+
+    @unittest.skipUnless(shutil.which("node"), "independent Node reader")
+    def test_portable_group_and_incomplete_transition(self):
+        from media_lab.portable import receipt, encoded
+
+        self.p().relate([self.a, self.b])
+        self.p().relate([self.a, self.b, self.c])
+        expected = self.p().origins(self.a)
+        dest = self.folder / "portable"
+        token = self.p().export_active(dest)
+        js = self.folder / "reader.mjs"
+        shutil.copyfile(
+            Path(__file__).resolve().parent.parent / "media_lab" / "read-export.mjs", js
+        )
+
+        def readback(v):
+            return subprocess.run(
+                ["node", str(js), str(dest), v, "--origins", self.a],
+                cwd=self.folder,
+                capture_output=True,
+                timeout=12,
+            )
+
+        valid = readback(token)
+        self.assertEqual(valid.returncode, 0)
+        self.assertEqual(json.loads(valid.stdout), expected)
+        data = dest / "evidence.json"
+        altered = json.loads(data.read_bytes())
+        altered["items"][self.a]["origins"].pop()
+        with self.assertRaisesRegex(ValueError, "incomplete origin transition"):
+            validate(altered)
+        data.write_bytes(encoded(altered))
+        invalid = readback(receipt(altered))
+        self.assertEqual(invalid.returncode, 2)
+        self.assertFalse(invalid.stdout)
+
+    def test_validation(self):
+        with self.p()._view.transaction() as (_, doc):
+            snap = deepcopy(doc)
+        for value in (
+            None,
+            [],
+            [{}],
+            [["wrong", "a" * 32]],
+            [["declared", "x"]],
+            [["separated", None]],
+            [["display", "a" * 32]] * 2,
+            [["declared", f"{n:032x}"] for n in range(65)],
+        ):
+            snap["items"][self.a]["origins"] = value
+            with self.assertRaises(ValueError):
+                validate(snap)
+        snap["items"][self.a]["origins"] = [["display", "a" * 32]]
+        snap["items"][self.b]["origins"] = [["declared", "a" * 32]]
+        with self.assertRaises(ValueError):
+            validate(snap)
+
+    def test_rollback_on_revision_budget(self):
+        self.p().relate([self.a, self.b])
+        view = self.p()._view
+        with view.transaction() as (db, doc):
+            reviews = doc["items"][self.b]["units"][0]["history"]
+            reviews.extend(dict(reviews[0], revision=i) for i in range(2, 65))
+            view.commit(db, doc)
+        before = head(self.root)
+        with self.assertRaisesRegex(ValueError, "suspend"):
+            self.p().separate([self.a, self.b])
+        self.assertEqual(head(self.root), before)
+        self.assertTrue(self.p().origins(self.a)["linked"])
+
+    def test_cli(self):
+        def cli(*args):
+            return run([str(self.root), "--expected", head(self.root), *args])
+
+        self.assertFalse(cli("relate", self.a, self.b, "--preview")["committed"])
+        self.assertTrue(cli("relate", self.a, self.b)["committed"])
+        self.assertTrue(cli("origins", self.a)["linked"])
+        self.assertEqual(cli("separate", self.b, self.a)["suspended"], 4)
+
+    @unittest.skipUnless(DEPS, "public media")
+    def test_source_reference(self):
+        from project_lab.test_changes import film
+
+        keys = []
+        path = self.folder / "shot.mp4"
+        for i in (20, 120):
+            film(path, [0, 1], [i, i])
+            keys.append(self.p().add([path]))
+        shown = self.p().reel(keys)["display_digest"]
+        old = head(self.root)
+        with self.assertRaisesRegex(ValueError, "verification failed"):
+            self.p().relate(keys[::-1], reference=shown)
+        self.assertEqual(head(self.root), old)
+        self.p().relate(keys, reference=shown)
+        self.assertEqual(self.p().origins(keys[0])["revisions"], ["display"])
+
+
+class Audio(unittest.TestCase):
+    def test_transitive_tracks_and_families(self):
+        def src(track=None, group=None):
+            data = dict(scope="sample", profile="media-extract/2:" + "a" * 64)
+            if track:
+                data["profile"] += "|pcm16=" + track * 64
+            if group:
+                data["origins"] = [["declared", group * 32]]
+            return data
+
+        doc = dict(
+            items=dict(
+                a=src("1"),
+                b=src("1", "b"),
+                c=src("2", "b"),
+                d=src("2"),
+                e=src("3"),
+                unknown=src(),
+            )
+        )
+        self.assertEqual(
+            independent(doc, "a", "speech", ["a", "b", "c", "d", "e", "unknown"]), {"e"}
+        )
+        self.assertEqual(
+            independent(doc, "e", "speech", ["a", "b", "c", "d", "unknown"]), {"a"}
+        )
+        self.assertFalse(independent(doc, "unknown", "speech", ["a", "e"]))
+        self.assertEqual(
+            independent(doc, "e", "subtitle", ["a", "b", "c", "d"]), {"a", "b", "d"}
+        )
+
+
+@unittest.skipUnless(DEPS, "public clips")
+class AtomicRecording(unittest.TestCase):
+    def setUp(self):
+        from project_lab.test_changes import film
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.root = self.base / "owner"
+        self.start = create(self.root)
+        self.owner = Project(self.root, self.start)
+        other = self.base / "fixture"
+        create(other)
+        self.parts = []
+        keys = []
+        for n, level in enumerate((16, 223)):
+            f = self.base / (str(n) + ".mp4")
+            film(f, [0, 1, 2], [level] * 3)
+            self.parts.append([f])
+            keys.append(Project(other, head(other)).add([f]))
+        self.digest = Project(other, head(other)).reel(keys)["display_digest"]
+
+    def test_all_or_none_and_denial(self):
+        from unittest.mock import patch
+
+        with self.assertRaisesRegex(ValueError, "verification failed"):
+            self.owner.add_recording(self.parts[::-1], self.digest)
+        self.assertEqual(self.start, head(self.root))
+        with (
+            patch.object(
+                self.owner._view, "commit", side_effect=RuntimeError("before commit")
+            ),
+            self.assertRaisesRegex(RuntimeError, "before commit"),
+        ):
+            self.owner.add_recording(self.parts, self.digest)
+        with self.owner._view.transaction() as (db, doc):
+            self.assertEqual(db.execute("SELECT count(*) FROM assets").fetchone(), (0,))
+            self.assertFalse(doc["items"])
+        whole = self.owner.add_recording(self.parts, self.digest)
+        self.assertEqual(
+            int(whole["head"].split(".")[1]), int(self.start.split(".")[1]) + 1
+        )
+        a, b = whole["items"]
+        current = Project(self.root, whole["head"])
+        self.assertEqual(current.origins(a)["members"], sorted((a, b)))
+        with self.assertRaisesRegex(ValueError, "duplicate or revoked"):
+            current.add_recording(self.parts, self.digest)
+        current.withdraw(a)
+        with self.assertRaisesRegex(ValueError, "duplicate or revoked"):
+            Project(self.root, head(self.root)).add_recording(self.parts, self.digest)
+
+    def test_concurrent_revision(self):
+        from unittest.mock import patch
+        from project_lab.reel import play
+
+        f = self.base / "different.txt"
+        f.write_text("revision")
+
+        def review(*args, **kwargs):
+            result = play(*args, **kwargs)
+            self.owner.add([f])
+            return result
+
+        with (
+            patch("project_lab.reel.play", review),
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            self.owner.add_recording(self.parts, self.digest)
+        with Project(self.root, head(self.root))._view.transaction() as (db, doc):
+            self.assertEqual(len(doc["items"]), 1)
+            self.assertEqual(db.execute("SELECT count(*) FROM assets").fetchone(), (1,))
+
+    def test_bad_references_and_budget(self):
+        from unittest.mock import patch
+
+        for ref in (None, False, "invalid", "a" * 63):
+            with self.assertRaises(ValueError):
+                self.owner.add_recording(self.parts, ref)
+        with (
+            patch("media_lab.portable.MAX_TOTAL", 100),
+            self.assertRaisesRegex(ValueError, "budget"),
+        ):
+            self.owner.add_recording(self.parts, self.digest)
+        with self.assertRaises(ValueError):
+            self.owner.add_recording([self.parts[0], self.parts[0]], self.digest)
+        self.assertEqual(self.start, head(self.root))

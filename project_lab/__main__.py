@@ -32,6 +32,18 @@ def run(argv=None):
     c.add_argument("--scope", default="public")
     c.add_argument("--speech", type=Path)
     c.add_argument("--speech-model", choices=tuple(SPEECH_PROFILES))
+    c = cmd("add-recording")
+    c.add_argument("checksums", type=Path)
+    c.add_argument("--part", type=Path, nargs="+", action="append", required=True)
+    c.add_argument("--scope", default="public")
+    cmd("origins").add_argument("key")
+    for op in ("relate", "separate"):
+        c = cmd(op)
+        c.add_argument("keys", nargs="+")
+        c.add_argument("--preview", action="store_true")
+        c.add_argument("--term")
+        if op == "relate":
+            c.add_argument("--reference")
     c = cmd("find")
     c.add_argument("text")
     c.add_argument("--suggest", action="store_true")
@@ -150,6 +162,20 @@ def run(argv=None):
                 files, args.scope, speech=args.speech, speech_model_id=args.speech_model
             )
         )
+    if args.cmd == "add-recording":
+        from media_lab.portable import read
+        from .framecheck import parse
+
+        reference = parse(read(args.checksums, 6 << 20))["reference"]
+        return project.add_recording(args.part, reference, scope=args.scope)
+    if args.cmd == "origins":
+        return project.origins(args.key)
+    if args.cmd == "relate":
+        return project.relate(
+            args.keys, reference=args.reference, preview=args.preview, term=args.term
+        )
+    if args.cmd == "separate":
+        return project.separate(args.keys, preview=args.preview, term=args.term)
     if args.cmd == "find":
         return project.find(args.text, suggest=args.suggest)
     if args.cmd == "export-active":

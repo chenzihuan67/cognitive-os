@@ -65,18 +65,51 @@ def recording(item):
     return None
 
 
-def independent(doc, target, channel, keys):
-    """Choose a single representative per recorded track, excluding the target."""
-    if channel != "speech":
-        return {key for key in keys if key != target}
-    own = recording(doc["items"][target])
+def origin(item):
+    """One current opaque family, independent of asset or model versions."""
+    return item["origins"][-1][1] if item.get("origins") else None
+
+
+def source_groups(doc):
+    """Conservatively combine same-origin declarations and identical speech tracks.
+
+    Group maps apply to one snapshot only. All channels use owner declarations.
+    Speech also uses transitive track equality and needs a verified PCM identity.
+    """
+    items = doc["items"]
+    groups = {
+        k: ("origin", origin(v)) if origin(v) else ("item", k) for k, v in items.items()
+    }
+    audio = dict(groups)
+    tracks = {}
+    missing = set()
+    for k, item in items.items():
+        track = recording(item)
+        if track is None:
+            missing.add(k)
+            continue
+        other = tracks.setdefault((item["scope"], track), k)
+        a, b = audio[k], audio[other]
+        if a != b:
+            # 128-item catalog cap. Keep the components explicit and local.
+            audio = {i: b if g == a else g for i, g in audio.items()}
+    for k in missing:
+        audio[k] = None
+    return groups, audio
+
+
+def independent(doc, target, channel, keys, *, groups=None):
+    """One representative per origin. Never allow the target's own family."""
+    normal, audio = groups if groups is not None else source_groups(doc)
+    ids = audio if channel == "speech" else normal
+    own = ids[target]
     if own is None:
         return set()
     chosen = {}
     for key in sorted(set(keys)):
-        track = recording(doc["items"][key])
-        if track is not None and track != own:
-            chosen.setdefault(track, key)
+        group = ids[key]
+        if group is not None and group != own:
+            chosen.setdefault(group, key)
     return set(chosen.values())
 
 
@@ -108,6 +141,7 @@ def rules(doc):
 
 def proposals(doc):
     validated = rules(doc)
+    sources = source_groups(doc)
     for key, item in doc["items"].items():
         for n, u in enumerate(item["units"]):
             group = (item["scope"], u["channel"], u["raw"])
@@ -115,7 +149,10 @@ def proposals(doc):
                 continue
             candidate, refs = validated[group]
             support = {
-                k: refs[k] for k in sorted(independent(doc, key, u["channel"], refs))
+                k: refs[k]
+                for k in sorted(
+                    independent(doc, key, u["channel"], refs, groups=sources)
+                )
             }
             if len(support) >= 2:
                 yield key, n, candidate, support
@@ -325,19 +362,26 @@ class _Review:
         return row[0]
 
 
+def file_assets(files):
+    """Read only the owner's bounded local files, no callbacks from media."""
+    require(1 <= len(files) <= 2)
+    assets = []
+    blobs = []
+    for f in files:
+        path = Path(f)
+        kind = path.suffix[1:].lower()
+        data = read(path)
+        assets.append(dict(sha=digest(data), size=len(data), kind=kind))
+        blobs.append(data)
+    return assets, blobs
+
+
 class _FileReview(_Review):
     """Explicit owner-selected inputs for disk-backed catalogs only."""
 
     def add(self, files, scope="public", **options):
         require(1 <= len(files) <= 2 and label(scope, 64))
-        assets = []
-        blobs = []
-        for f in files:
-            path = Path(f)
-            kind = path.suffix[1:].lower()
-            data = read(path)
-            assets.append(dict(sha=digest(data), size=len(data), kind=kind))
-            blobs.append(data)
+        assets, blobs = file_assets(files)
         return self._ingest(scope, assets, blobs, **options)
 
     def export(self, out):

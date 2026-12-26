@@ -61,7 +61,6 @@ def _diff(old, new):
 def preview(view, key, *, edit, term):
     """Read-only what-if for live suggestions. A real operation checks storage separately."""
     with view.transaction() as (_, doc):
-        token = receipt(doc)
         require(key in doc["items"], "no active item")
         candidate = deepcopy(doc)
     if edit is None:
@@ -69,13 +68,20 @@ def preview(view, key, *, edit, term):
     else:
         unit, revision, text, teach = edit
         append_review(candidate, key, unit, revision, text, teach=teach)
+    return compare(
+        view, doc, candidate, term, "remove_from_active" if edit is None else "correct"
+    )
+
+
+def compare(view, doc, candidate, term, operation):
+    token = receipt(doc)
     candidate["epoch"] += 1
     validate(candidate)
     before = _state(doc, term)
     after = _state(candidate, term)
     result = dict(
         receipt=token,
-        operation="remove_from_active" if edit is None else "correct",
+        operation=operation,
         term_evaluated=term is not None,
         before=_measure(before),
         after=_measure(after),
