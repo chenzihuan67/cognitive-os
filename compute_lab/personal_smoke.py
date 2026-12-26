@@ -12,7 +12,7 @@ from .agy_loopback import Exchange, Reply
 from .clients import binary
 from .local import compute, require
 from .pair import expected
-from .personal_trials import ARGS, ROWS, invoke_arm
+from .personal_trials import ARGS, ROWS, echo, invoke_arm
 from .providers import environment
 
 
@@ -61,6 +61,14 @@ def smoke():
         worker.start()
         seen = set()
         try:
+            http.script = Exchange({})
+            http.script.calls = []
+            echo(exe, env, home / "echo")
+            require(http.script.step == 1 and not (home / "echo/.agents").exists())
+            print(
+                "Local model fixture, real agy, direct COS_READY, no tool calls",
+                flush=True,
+            )
             for arm in "AB":
                 http.script = Sample(arm)
                 sid, row = invoke_arm(exe, env, home / arm, arm)

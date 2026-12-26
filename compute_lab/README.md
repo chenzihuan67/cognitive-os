@@ -234,3 +234,13 @@ real startup settings or contacting the mailbox.
 沿用同一个 Windows 用户锁、进度库和 compute-personal.json。运行时先找 v1 或 v2 已保存的终态，找到后只补交相同结果。远端已有终态时也不再启动检查。首次本地执行会先写入 started，经本机确认后再执行。显卡的三个状态码单独回传为 gpu_checked，随后才进入原有个人订阅检查。启动状态的归属不明、终态冲突或身份不符时禁止接管。仅报告状态的网络操作可在 4、12、30 秒后重试，每次重新核对写入人、回执和 blob。没有任何从 GitHub 读取待执行命令的接口。模型请求从不随投递重发。
 
 程序优先使用解压后的 application.zip。单独启动 Run-Checks.cmd 时，若旁边没有该文件，才从个人仓库读取固定 v2 文件，内层压缩包必须匹配启动器内置的 SHA-256 才会解压运行。未安装 SDK 时可用现有 Windows Python 3.11+ 补交现有回执，不会触发安装。CI 同时测试本次从源码构建的包和随附的固定交付件。
+
+### 分开验证额度、商业模型和工具调用
+
+常规计算的默认路径仍是 CPU。读取订阅状态不会启动模型。个人 Windows 入口 `compute_lab.model_check` 默认只检查登录、当前额度及额外扣费开关。只有宿主独立选择 `--echo` 才可能向同一账号发送一次固定的 COS_READY 验证请求。没有仓库内容、日志或待办，禁用全部 MCP、命令、文件和网址权限。接受回显还要求指定模型、单轮、无工具轨迹、有效用量和正确响应。单独记录本地尝试，结果不明时拒绝重放。此入口不接收远程指令，不写家庭回执，不启动 GPU 测试或配对实验，不通过普通任务自动触发。
+
+额度解析支持 `agy usage --json` 的直接 groups 和 command.data.groups 格式、以及 `agy usage` 的 Quota 表。只读取同一 Gemini Models 分组的五小时与每周窗口。模型名由实际会话核对，不依赖用量说明的措辞。表内 JST 使用 UTC+9；其他未知时区不猜测。日期缺失仅在满额时可作尚未开始计时处理。拒绝重复、禁用和矛盾的额度数据。读取失败或不支持的结构最多追加一次普通用量查询，不以生成请求试探。账户与付费条件独立核验，只有百分比不能授权推理。
+
+诊断区分 CLI 读取失败（usage_read）、普通表格缺失或无效（usage_table）、数据冲突（usage_conflict）、账号（identity）、订阅（plan）、额外扣费（credits）、余量（reserve）和刷新边界（reset）。旧版 meter 记录保留原义。旧验收包和既有终态不会被源码更新改写。历史调用和配对结果只能说明对应版本及样本的行为。离线回环不证明商业模型实测或订阅节省。
+
+参考 [官方 CLI 用量说明](https://antigravity.google/docs/cli/commands/usage/) 和 [CodexBar 公开用量样例](https://github.com/steipete/CodexBar/blob/HEAD/Tests/CodexBarTests/AntigravityCLIUsageReportTests.swift)。回归测试使用合成时间和数值。

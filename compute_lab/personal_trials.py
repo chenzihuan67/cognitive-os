@@ -9,8 +9,8 @@ from pathlib import Path
 from .clients import NAME, spec
 from .local import compute, require
 from .pair import METRICS, measure, prompts, unique
-from .personal_gate import DENY, MODEL, Hold, available, guard
-from .providers import invoke
+from .personal_gate import MODEL, Hold, available, guard
+from .providers import PROMPTS, agy_answer, agy_settings, invoke
 
 ORDER = "ABBA"
 ROWS = 110
@@ -49,20 +49,14 @@ def setup(work, arm):
 
 
 def command(exe, arm):
-    settings = {
-        "useG1Credits": False,
-        "permissions": {
-            "allow": [f"mcp({NAME}/cpu)"] if arm == "B" else [],
-            "deny": DENY + ([] if arm == "B" else ["mcp(*)"]),
-        },
-    }
+    require(arm in ("A", "B", "echo"))
     return [
         exe,
         "--no-server",
         "--disable-slash-commands",
         "--sandbox",
         "--settings",
-        json.dumps(settings, separators=(",", ":")),
+        agy_settings(layout_tool=arm == "B"),
         "--print-timeout",
         "90s",
         "--model",
@@ -72,11 +66,11 @@ def command(exe, arm):
         "--output-format",
         "stream-json",
         "-p",
-        prompts(ROWS)[arm],
+        PROMPTS["check"] if arm == "echo" else prompts(ROWS)[arm],
     ]
 
 
-def parse(raw, arm):
+def checked_result(raw, arm):
     """Check the actual CLI stream, never infer tool use from an answer."""
     events = [
         json.loads(line, object_pairs_hook=unique)
@@ -128,9 +122,29 @@ def parse(raw, arm):
     require(result["conversation_id"] == sid and result.get("num_turns") == 1)
     for key in ("model", "model_id"):
         require(result.get(key, MODEL) == MODEL)
+    return sid, result, len(completed)
+
+
+def echo(exe, env, work):
+    """Fixed single response, with no MCP configuration or evaluation sample."""
+    work.mkdir()
+    state, out, err = invoke(command(exe, "echo"), b"", work, env, 105, lambda: False)
+    guard(state == "ok" and not err.strip(), "cli")
+    try:
+        _, result, calls = checked_result(out, "echo")
+        text, usage = agy_answer(json.dumps(result))
+        require(calls == 0 and type(text) is str and text.strip() == "COS_READY")
+        return usage
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Hold("receipt") from None
+
+
+def parse(raw, arm):
+    require(arm in ("A", "B"))
+    sid, result, calls = checked_result(raw, arm)
     item = measure(result, {"interventions": 0}, ROWS)
     require(item["seconds"] is not None and not item["schema_conflict"])
-    item.update(arm=arm, tool_calls=len(completed))
+    item.update(arm=arm, tool_calls=calls)
     return sha256(sid.encode()).hexdigest(), item
 
 

@@ -5,31 +5,31 @@ import json
 import os
 import re
 import time
-from datetime import datetime
 from pathlib import Path
 
 from .home_setup import AG_HASH
 from .local import require
 from .pair import read, unique
 from .providers import environment, invoke
+from .usage import (
+    InvalidReport,
+    UnsupportedReport,
+    clean,
+    decode_meter,
+    structured_meter,
+    text_meter,
+)
 
 MODEL = "gemini-4-neon-high"
-DENY = [
-    f"{k}(*)"
-    for k in (
-        "command",
-        "read_file",
-        "write_file",
-        "read_url",
-        "execute_url",
-        "download_url",
-    )
-]
 CODES = {
     "identity",
     "credits",
     "profile",
     "meter",
+    "usage_read",
+    "usage_table",
+    "usage_conflict",
+    "plan",
     "reserve",
     "cli",
     "sdk",
@@ -151,31 +151,34 @@ def profile(home):
                 guard(name.endswith(".json") and read(f) in ({}, []), "profile")
 
 
-def quota(raw, login, display=""):
-    """Only accept observed consumer-plan labels, both current Gemini buckets."""
-    guard(
-        raw.get("status") == "SUCCESS"
-        and not raw.get("error")
-        and raw.get("command", {}).get("name") == "usage",
-        "meter",
-    )
-    data = raw["command"]["data"]
-    if not isinstance(data, dict):
-        raise Hold("meter")
-    # False/empty flags are common in unified consumer/enterprise schemas.
-    active = {k: v for k, v in data.items() if v}
-    info = "\n".join(
-        (
-            login,
-            display,
-            json.dumps(active, ensure_ascii=False),
-            str(raw.get("response", "")),
-        )
-    )
-    info = re.sub(r"\x1b\[[0-9;]*m", "", info)
+def identity(*sources):
+    """A table can prove available quota, never a personal account or plan."""
+
+    def active(obj):
+        if type(obj) is dict:
+            return {
+                k: active(v)
+                for k, v in obj.items()
+                if v is not False and v is not None and v != ""
+            }
+        if type(obj) is list:
+            return [active(v) for v in obj]
+        return obj
+
+    def evidence(source):
+        if source.lstrip("\ufeff \r\n\t").startswith("{"):
+            try:
+                value = json.loads(clean(source), object_pairs_hook=unique)
+            except (ValueError, RecursionError):
+                raise Hold("usage_conflict") from None
+            if type(value) is dict:
+                return json.dumps(active(value), ensure_ascii=False)
+        return source
+
+    info = clean("\n".join(evidence(s) for s in sources))
     guard(
         not re.search(
-            r"workspace|enterprise|pay.as.you.go|business|organization account|api.key|vertex|cloud billing|signed out|not logged",
+            r"workspace|enterprise|pay.as.you.go|business|organization account|api.key|vertex|cloud billing|signed out|not logged|not signed in|gemini team|Google AI (?:Plus|Free)\b",
             info,
             re.IGNORECASE,
         ),
@@ -189,37 +192,24 @@ def quota(raw, login, display=""):
         ),
         "credits",
     )
-    guard(re.search(r"\bGoogle AI (?:Pro|Ultra)\b", info, re.IGNORECASE), "identity")
+    plans = set(re.findall(r"\bgoogle ai (pro|ultra)\b", info.lower()))
     emails = set(re.findall(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", info.lower()))
     guard(
         len(emails) == 1
         and next(iter(emails)).endswith(("@gmail.com", "@googlemail.com")),
         "identity",
     )
-    groups = [g for g in data["groups"] if g["name"] == "Gemini Models"]
-    guard(len(groups) == 1, "meter")
-    group = groups[0]
-    if group.get("description"):
-        guard("Neon" in group["description"], "meter")
-    result = {}
-    for key in ("5h", "weekly"):
-        matches = [b for b in group["buckets"] if b.get("id") == "gemini-" + key]
-        guard(len(matches) == 1, "meter")
-        b = matches[0]
-        frac = b.get("remaining_fraction")
-        guard(
-            not b.get("disabled")
-            and b.get("window", key) == key
-            and type(frac) in (float, int)
-            and 0 <= frac <= 1,
-            "meter",
-        )
-        reset = datetime.fromisoformat(b["reset_time"])
-        guard(reset.tzinfo is not None, "meter")
-        result[key] = round(frac * 100, 6)
-        result[key + "_reset"] = int(reset.timestamp())
-    # Store no account identifier in reports. Recheck continuity in memory only.
-    return next(iter(emails)), result
+    guard(len(plans) == 1, "plan")
+    return next(iter(emails))
+
+
+def quota(raw, login, display=""):
+    """Validate a structured native usage report and account independently."""
+    try:
+        snapshot = structured_meter(raw)
+    except ValueError:
+        raise Hold("meter") from None
+    return identity(login, json.dumps(raw, ensure_ascii=False), display), snapshot
 
 
 def available(snapshot, now=None):
@@ -251,26 +241,37 @@ class Account:
         state, out, err = invoke(
             [self.exe, *args], b"", self.temp, self.env, 35, lambda: False
         )
-        guard(state == "ok", "identity" if args[0] == "login" else "meter")
-        return (out or err) if "--json" in args else out + "\n" + err
+        guard(state == "ok", "identity" if args[0] == "login" else "usage_read")
+        if "--json" in args:
+            guard(not (out.strip() and err.strip()), "usage_conflict")
+            return out if out.strip() else err
+        return out + "\n" + err
 
     def snapshot(self):
         try:
-            return self._snapshot()
-        except (ValueError, AttributeError, TypeError, KeyError, IndexError):
-            raise Hold("meter") from None
-
-    def _snapshot(self):
-        profile(self.home)
+            profile(self.home)
+        except (OSError, ValueError, AttributeError, TypeError, KeyError, IndexError):
+            raise Hold("profile") from None
         check_binary(self.exe)
         login = self.query("login", "--status")
-        raw = json.loads(self.query("usage", "--json"), object_pairs_hook=unique)
+        structured = ""
         try:
-            email, snapshot = quota(raw, login)
-        except Hold as e:
-            if e.code != "identity":
+            structured = self.query("usage", "--json")
+            snapshot = decode_meter(structured)
+        except (UnsupportedReport, Hold) as exc:
+            # Only retry the account display. Never run a prompt as a fallback.
+            if isinstance(exc, Hold) and exc.code != "usage_read":
                 raise
-            email, snapshot = quota(raw, login, self.query("usage"))
+            display = self.query("usage")
+            try:
+                snapshot = text_meter(display)
+            except ValueError:
+                raise Hold("usage_table") from None
+            email = identity(login, structured, display)
+        except InvalidReport:
+            raise Hold("usage_conflict") from None
+        else:
+            email = identity(login, structured)
         guard(self.identity in (None, email), "identity")
         self.identity = email
         return snapshot

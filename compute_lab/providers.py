@@ -82,6 +82,33 @@ class Codex:
         )
 
 
+DENY = [
+    f"{k}(*)"
+    for k in (
+        "command",
+        "read_file",
+        "write_file",
+        "read_url",
+        "execute_url",
+        "download_url",
+    )
+]
+
+
+def agy_settings(*, layout_tool=False):
+    """Only an explicit B arm may use the one fixed MCP tool."""
+    return json.dumps(
+        {
+            "useG1Credits": False,
+            "permissions": {
+                "allow": ["mcp(cos_cpu/cpu)"] if layout_tool else [],
+                "deny": DENY + ([] if layout_tool else ["mcp(*)"]),
+            },
+        },
+        separators=(",", ":"),
+    )
+
+
 class Antigravity:
     binary = "agy"
     parse = staticmethod(agy_answer)
@@ -94,6 +121,8 @@ class Antigravity:
                 prompt,
                 "--no-server",
                 "--disable-slash-commands",
+                "--settings",
+                agy_settings(),
                 "--output-format",
                 "json",
                 "--sandbox",
