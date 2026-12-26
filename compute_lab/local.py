@@ -36,17 +36,22 @@ def bounded(value, size):
     return value
 
 
+def layout_sample():
+    source = ROOT / "compute_lab" / "layout-errors.txt"
+    require(source.resolve() == source and source.stat().st_size <= 4096)
+    sample = source.read_text(encoding="utf8")
+    require(
+        sha256(sample.encode()).hexdigest()
+        == "3989d246aaaa03aa87e0a71c47afc9766b772dc895c6b7ab9f07d215ee932a9d"
+    )
+    return sample
+
+
 def compute(op, data):
     require(op in OPS and type(data) is dict)
     if op == "layout_report":
         require(not data)
-        source = ROOT / "compute_lab" / "layout-errors.txt"
-        require(source.resolve() == source and source.stat().st_size <= 4096)
-        sample = source.read_text(encoding="utf8")
-        require(
-            sha256(sample.encode()).hexdigest()
-            == "3989d246aaaa03aa87e0a71c47afc9766b772dc895c6b7ab9f07d215ee932a9d"
-        )
+        sample = layout_sample()
         return compute("classify", {"text": sample})
     if op in ("sum", "difference", "batch"):
         require(set(data) == {"values"})
@@ -106,8 +111,8 @@ def compute(op, data):
         if line.startswith(("ERROR:", "FAIL:")):
             match = re.search(r"\(([a-zA-Z0-9_]{1,80})\.", line)
             counts[match[1] if match else line.partition(":")[0]] += 1
-        elif line.startswith(("WARNING ", "ERROR ", "FATAL ")):
-            counts[line.split()[0]] += 1
+        elif level := re.match(r"^(ERROR|FAIL|WARNING|FATAL)(?=[:\s]|$)", line):
+            counts[level[1]] += 1
     return {
         "total": counts.total(),
         "counts": dict(counts.most_common(50)),

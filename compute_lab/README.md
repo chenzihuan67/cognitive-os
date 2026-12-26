@@ -80,3 +80,14 @@ py -3 -I -B .\compute_lab\check_mcp.py --prepare ..\cos-personal-mcp
 - 若提供支持该协议的原生 Codex，使用临时 HOME 和本地空端点调用 app-server 的 mcpServer/tool/call。只发送固定参数，不发起模型 turn。不可用或不兼容单独标记。工具响应是数据，不能执行返回的指令。
 - layout-errors.txt 为本次开发产生的 11 行公开回归错误标题。cpu 的 layout_report 使用空对象，按固定摘要核验源文件。配对任务 A 读取标题并独立分类，B 只取工具摘要。正确答案为 test_file_layout 4、test_merged_layout 7。工具调用计时不含模型推理。字节不等于 token 或订阅额度。尚未核实个人订阅费用与额度时，不发送商业模型请求。
 - workflow 仅针对本公开实验分支使用标准 Windows 托管机，按官方清单的 SHA512 校验临时 CLI，不登录或部署。临时配置识别、真实 SDK 调用和模型自主选择工具是不同验收项。
+
+## 实机回执与配对实验
+
+9b96d81 的个人 Windows 交接确认 Antigravity 1.6.4 在专用工作区通过一次性最小授权调用了 4 次 cpu。默认拒绝有效。原通用分类漏掉了空格分隔的 FAIL。修正后 ERROR、FAIL、WARNING、FATAL 在行首且后接分隔符或行末时计入，FAILED 和 FAILURE 不作为单独错误标题，unittest 标题仍按模块计数。
+
+以下命令均离线运行，不启动商业客户端。已准备过 MCP 的机器可继续使用原专用环境。切换版本后需重启对应的 MCP 会话以加载新源码。
+
+1. 在实验仓库根目录运行 python -B -m compute_lab.pair prepare ../cos-pair-01。目录必须是新的。生成固定公开样本的两份提示和空白观测表。不能把提示目录放在模型可浏览的工作区中。
+2. 确认个人订阅仍有余量、已禁用额外收费回退且不会使用 API 凭据后才做真实测试。不确定时停在离线准备。使用同一账号、版本、模型、推理强度和空白上下文，确保无其他并发请求。每组新建独立会话，仅读取相应提示，禁止访问答案、文件、终端、网络工具或其他智能体。A 无工具，B 仅批准 mcp(cos_cpu/cpu)，实际只调用一次 layout_report。用 CLI 的 JSON 输出保存为 A.json、B.json，保存在配对目录内。不得提交原始回执、设置或会话 ID。
+3. 本地核对实际工具轨迹后填写 notes.json。same_account_model_settings 和 no_concurrent_usage 必须属实。A.tools 为 []，B.tools 为 ["cos_cpu/cpu:layout_report"]。两组 interventions 为实际人工干预次数，remaining_percent 为同一口径的 [开始剩余百分比,结束剩余百分比]。不可见或跨刷新时保留 null。自动评分依赖操作人核实工具轨迹，无法仅靠最终回答证明工具来源。
+4. 运行 python -B -m compute_lab.pair score ../cos-pair-01。只汇总正确性、用时、可见 Token、人工干预和观测到的剩余额度变化。A_minus_B 为有符号差值，quota_used_pp 单位为百分点。负数表示 B 较多。仅在正确性一致且两组正确时讨论效率。模板固定和 SDK 维护成本另记，单个小样本不能推断长期节省。重复时使用独立新目录并交换顺序。
