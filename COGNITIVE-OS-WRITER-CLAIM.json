@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-media-vault-2ba4693-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 20:38:34 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "2ba469352979535f663ca82d7db03c41286f85b5",
-  "status": "Verified the existing home GPU status without issuing new tests. Extend offline processing and private boundary tests using public fixtures only."
+  "experimentHead": "b96d9257c51125e8d262c185c2e8f623578c76a3",
+  "status": "fc330cc lab suite 113 passed. CI 52006683463 success 3/3 including 2 AppContainer catalogs and 96 continuous frames. Home summary previously verified. d889dcd originals 29/30 positive. Evidence at media_lab/VAULT.md and PARALLEL.md.",
+  "releasedAt": "2026-12-26 21:05:37 UTC",
+  "next": "Fresh CAS required for adjacent test-only experiments. No home rerun needed. M01 remains unresolved. Core, main, stable and relays unchanged."
 }
