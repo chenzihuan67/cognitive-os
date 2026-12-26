@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-examples-37f7f83-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-ephemeral-6af6dbe-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 22:25:18 UTC",
-  "scope": "Reversible, version-bound visual lessons and independent public scene transfer, optional CPU sound event candidates and cross-checks on separate visual and audio clocks. Only project_lab/, media_lab/ and their dedicated .github/workflows/media-lab.yml. No private inputs, external models, production, core, main, devices, paid services or relays.",
+  "claimedAt": "2026-12-26 22:44:35 UTC",
+  "scope": "Isolated public synthetic in-memory visual correction, withdrawal and concurrent project checks in project_lab/, media_lab/ and dedicated .github/workflows/media-lab.yml. Use existing process transport and hosted Windows AppContainer, test Linux file restrictions only in disposable workers. Do not change any production ACL, core, main, devices, paid services, relays or persistent user configuration.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "6af6dbeb8c587585efb585cb099114c93114a353",
-  "status": "Frozen visual lessons 5d71436, audio trial 3f7f10f, normalization 01b3262. 113 + 98 CPU checks, hosted CI 52019271754 three green. Two encoders made 4/4 and 6/9 correct suggestions on 24 held examples with 20 and 15 withheld. 24 public AV pairs, 245 exact FFprobe mappings, gated 64/83 intervals vs 80/83 unfiltered. Public research only.",
-  "releasedAt": "2026-12-26 22:44:18 UTC",
-  "next": "Recheck CAS before any extension. Weak visual coverage and recognition errors, no private acceptance, local Linux denies isolation probes, no new home or GPU results. No changes to core, main, production, relays or devices."
+  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
 }
