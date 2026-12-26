@@ -12,7 +12,7 @@ from media_lab.test_media import DEPS
 from project_lab.project import Project, head, create
 
 
-def film(path, times, values, rotation=0):
+def film(path, times, values, rotation=0, *, patterned=False):
     import av
     import numpy as np
 
@@ -27,6 +27,8 @@ def film(path, times, values, rotation=0):
             stream.set_display_rotation(rotation)
         for tick, value in zip(times, values, strict=True):
             pixels = np.full((64, 96, 3), value, dtype=np.uint8)
+            if patterned and value != 120:
+                pixels[16:48, 24:72, :] = 255 - value
             frame = av.VideoFrame.from_ndarray(pixels, format="rgb24")
             frame.pts, frame.time_base = tick, Fraction(1, 16)
             for packet in stream.encode(frame):

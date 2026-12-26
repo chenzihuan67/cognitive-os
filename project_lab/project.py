@@ -175,6 +175,11 @@ class Project:
 
         return contrast(self._view, key, encoder, terms, margin=margin)
 
+    def contrast_examples(self, key, encoder, examples, *, margin=0.05):
+        from media_lab.sequence import contrast_examples
+
+        return contrast_examples(self._view, key, encoder, examples, margin=margin)
+
     def drop_index(self, encoder):
         from media_lab.vision import drop
 

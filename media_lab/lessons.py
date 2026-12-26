@@ -4,9 +4,29 @@ from .portable import label, number, require, receipt, digest
 from .vision import profile, normalized
 
 
-def suggest(lib, model, key, n, examples, *, expected, minimum=0.82, margin=0.08):
+def vector(raw, checksum, dim):
     import numpy as np
 
+    require(digest(raw) == checksum, "damaged cache")
+    return normalized(np.frombuffer(raw, dtype="<f4"), dim)
+
+
+def observation(db, doc, scope, key, n, ident, dim):
+    """Read a scoped visual observation without running either encoder."""
+    item = doc["items"][key]
+    require(item["scope"] == scope, "wrong example scope")
+    require(number(n) and n < len(item["units"]))
+    unit = item["units"][n]
+    require(unit["channel"] in ("frame", "image"))
+    row = db.execute(
+        "SELECT vec,checksum FROM cache WHERE item=? AND n=? AND profile=?",
+        (key, n, ident),
+    ).fetchone()
+    require(row is not None, "missing example index")
+    return unit, vector(*row, dim)
+
+
+def suggest(lib, model, key, n, examples, *, expected, minimum=0.82, margin=0.08):
     require(type(examples) is list and 2 <= len(examples) <= 32)
     require(
         type(minimum) in (int, float)
@@ -20,20 +40,7 @@ def suggest(lib, model, key, n, examples, *, expected, minimum=0.82, margin=0.08
         target = doc["items"][key]
 
         def get(k, i):
-            item = doc["items"][k]
-            require(
-                item["scope"] == target["scope"]
-                and number(i)
-                and i < len(item["units"])
-            )
-            unit = item["units"][i]
-            require(unit["channel"] in ("frame", "image"))
-            row = db.execute(
-                "SELECT vec,checksum FROM cache WHERE item=? AND n=? AND profile=?",
-                (k, i, code),
-            ).fetchone()
-            require(row and digest(row[0]) == row[1], "stale or missing model index")
-            return unit, normalized(np.frombuffer(row[0], dtype="<f4"), model.dimension)
+            return observation(db, doc, target["scope"], k, i, code, model.dimension)
 
         unit, q = get(key, n)
         require(not unit["history"], "already reviewed")

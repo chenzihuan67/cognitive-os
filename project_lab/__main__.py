@@ -53,11 +53,18 @@ def run(argv=None):
     c.add_argument(
         "--confirm", required=True, help="Repeat the exact item ID to revoke"
     )
-    for name in ("index", "rank", "drop-index", "contrast"):
+    for name in ("index", "rank", "drop-index", "contrast", "examples"):
         c = cmd(name)
         c.add_argument("model", choices=("siglip", "openclip32"))
         c.add_argument("folder", type=Path)
-        if name == "contrast":
+        if name == "examples":
+            c.add_argument("key")
+            for flag in ("--first", "--second"):
+                c.add_argument(
+                    flag, nargs=3, required=True, metavar=("ITEM", "UNIT", "REV")
+                )
+            c.add_argument("--margin", type=float, default=0.05)
+        elif name == "contrast":
             c.add_argument("key")
             c.add_argument("terms", nargs=2)
             c.add_argument("--margin", type=float, default=0.015)
@@ -97,12 +104,17 @@ def run(argv=None):
         return dict(head=project.handover(args.destination))
     if args.cmd == "pending":
         return project.pending()
-    if args.cmd in ("index", "rank", "drop-index", "contrast"):
+    if args.cmd in ("index", "rank", "drop-index", "contrast", "examples"):
         from media_lab.vision import Onnx
 
         model = Onnx(args.model, args.folder)
         if args.cmd == "index":
             return project.index(model, limit=args.limit)
+        if args.cmd == "examples":
+            examples = [(k, int(n), int(r)) for k, n, r in (args.first, args.second)]
+            return project.contrast_examples(
+                args.key, model, examples, margin=args.margin
+            )
         if args.cmd == "contrast":
             return project.contrast(args.key, model, args.terms, margin=args.margin)
         if args.cmd == "rank":
