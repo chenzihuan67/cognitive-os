@@ -38,6 +38,12 @@ jobs:
           $result = Get-Content (Join-Path $base 'receipt.json') -Raw | ConvertFrom-Json
           if (!$result.clients.agy.config_listed -or !$result.workspace_created) { throw 'CLI configuration unconfirmed' }
           if (!(Test-Path (Join-Path $base 'workspace/.agents/mcp_config.json'))) { throw 'Workspace config missing' }
+      - name: Verify pinned personal launcher and real agy MCP calls in a temporary home
+        shell: pwsh
+        run: |
+          $env:COS_SMOKE_PYTHON = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
+          & .\compute_lab\Connect-Windows.cmd --smoke
+          exit $LASTEXITCODE
       - name: Exercise the standalone offline batch without input
         shell: cmd
         env:

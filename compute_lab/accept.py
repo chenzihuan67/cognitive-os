@@ -74,6 +74,7 @@ def main():
             "compute_lab.test_relay",
             "compute_lab.test_dispatch",
             "compute_lab.test_audit",
+            "compute_lab.test_home",
         ]
     )
     outcome = unittest.TextTestRunner().run(tests)
