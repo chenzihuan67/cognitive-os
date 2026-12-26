@@ -52,10 +52,10 @@ def binary(name):
     return str(Path(path).absolute())
 
 
-def agy_probe(path, home):
+def agy_probe(path, home, configuration=None):
     folder = home / ".gemini" / "config"
     folder.mkdir(parents=True)
-    (folder / "mcp_config.json").write_text(config(), encoding="utf8")
+    (folder / "mcp_config.json").write_text(configuration or config(), encoding="utf8")
     env = environment(home)
     p = subprocess.run(
         [path, "mcp", "list"],

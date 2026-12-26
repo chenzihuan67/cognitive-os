@@ -43,3 +43,6 @@ jobs:
         env:
           COS_BATCH_CI: '1'
         run: call compute_lab\Offline.cmd
+      - name: Verify fixed relay checks without account access
+        shell: cmd
+        run: call compute_lab\Start.cmd --verify

@@ -99,3 +99,51 @@ py -3 -I -B .\compute_lab\check_mcp.py --prepare ..\cos-personal-mcp
 11 行来自真实测试标题，110、550、1100 行是同一固定样本加批次号的扩增数据，不能当作独立故障。每组在本地 CPU 重复 11 次，报告中位耗时。MCP 的 layout_report 可选 rows 参数，仅接受以上四档。SDK 和 Codex 客户端检查同步覆盖四档。pair prepare 的 --rows 选项只生成材料，没有自动推理、重试或费用。商业实验的输入规模受 CLI 参数与模型限制，未验证大提示时不可使用命令行拼接发送。
 
 A_minus_B.total_tokens 只做供应商总数的差，不重复加缓存读取或思维量。display_delta_A_minus_B_pp 为各组额度表面板变化的差，quota_attributable 恒为 false，A_minus_B.quota_used_pp 留空。notes.order 可记 AB 或 BA，若有首尾读数，display_gap_pp 报告两次会话间的显示漂移。自动评分分别标记缓存读取不一致和结构化回答冲突。不要用额外的 schema 后处理轮次代替原始输出。单轮不能证明额度拐点。对确定性聚合直接采用 CPU，已有摘要时无需再次委派模型。
+
+## Windows fixed test relay (cos-tests-1)
+
+Extract the reviewed snapshot to a permanent personal folder. Double-click
+**Start.cmd** in the bundle (in a checkout, **compute_lab\Start.cmd**).
+Requires the existing D:\AI\Projects\cos-personal-mcp\venv, agy.exe, and a
+personal GitHub CLI login for chenzihuan67 with contents write access.
+Do not provide API keys. Uses no AI turns, installs nothing and opens no port.
+Leave the visible console running. Close it to disconnect. To uninstall, close
+the isolated workspace, remove the extracted copy and, after all jobs are
+terminal, %LOCALAPPDATA%\CognitiveOS-TestRelay-v1. No startup task is installed.
+Public Git history remains. Relaunching from the same path keeps replay protection.
+
+The foreground worker checks the **public** coordination/compute-relay-v1
+branch of chenzihuan67/cognitive-os every minute (connection errors back off
+to 15 minutes). Only compute-relay.json changes, with blob SHA preconditions.
+Only repo writers can enqueue. The repository and all its writers must be
+trusted to request the fixed, bundled tests. They cannot specify code, paths,
+arguments, URLs, models, prompts or updates. Public fields include sequence,
+deadline, profile, transient random claim, status and pass/fail/unavailable
+per check. No private logs, identities of devices or billing details. Commit
+times are public. This tests the bundled version only, never a new remote HEAD.
+Use a single machine. Keep the local files and executable search path trusted.
+
+Dispatchers use the personal GitHub connector. Read the branch file first.
+After done or interrupted only, increment seq, replace expires with a Unix UTC
+deadline within eight days and CAS update the file with a [skip ci] message.
+Never modify a running slot. Example shape (replace expired values):
+
+    {"catalog":"cos-tests-1","seq":2,"job":"accept","expires":1700000000,"state":"pending"}
+
+- regression runs the bundled queue and runtime suites.
+- mcp checks the Antigravity CLI registry in a disposable profile and exercises
+  CPU arithmetic and four log sizes with the official stdio SDK.
+- accept combines them. Success requires done and all requested checks pass.
+
+The SQLite journal retries delivery without rerunning tests. After an ambiguous
+crash a matching running claim becomes interrupted. If reservation succeeded
+locally but the claim never reached GitHub, a replay is refused. Inspect the
+slot and use a higher seq after confirming no writer is running. Expired tasks
+are never executed. These data records do not authorize source writes. Source
+changes still require the separate project writer lock.
+
+Antigravity can read the latest local result through cos_cpu/test_status and
+use cos_cpu/cpu in %LOCALAPPDATA%\CognitiveOS-TestRelay-v1\workspace.
+The status tool cannot submit tasks. The worker does not control an open chat,
+log in as the user or ask a model to process a prompt. Running Start.cmd
+--verify performs only the offline checks and never accesses GitHub.

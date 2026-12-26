@@ -68,7 +68,7 @@ def main():
     )
     args = parser.parse_args()
     tests = unittest.defaultTestLoader.loadTestsFromNames(
-        ["compute_lab.test_local", "compute_lab.test_jobs"]
+        ["compute_lab.test_local", "compute_lab.test_jobs", "compute_lab.test_relay"]
     )
     outcome = unittest.TextTestRunner().run(tests)
     if not outcome.wasSuccessful():
