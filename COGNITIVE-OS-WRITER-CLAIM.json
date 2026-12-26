@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-windows-bridge-07a8d66",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 09:57:02 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Diagnose unclaimed #4. Owner-initiated fixed acceptance and Antigravity protocol only. No cloud claim, no paid turns, no global client settings.",
+  "status": "Windows bridge 5a19fc7. Hosted Windows launcher smoke with local protocol fixture, real Antigravity CLI calls cpu and test_status. 89 tests pass on each, Windows core 443 passed + 131 skipped, Node 14/14. No actual home pickup yet. No production, billing or source candidate changes.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "07a8d66d40e86b446835deb0debaaeddfef1653a",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51927544259"
+  "experimentHead": "5a19fc74a2af5375b95d1bbbf8833c3c4d8d0c82",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51932534352",
+  "releasedAt": "2026-12-26 10:11:47 UTC",
+  "next": "Read both coordination/compute-relay-v1 status files. Await original home #4. Never claim it in the cloud. Conditional #5 only after verified home acceptance. No cloud charges. Acquire fresh CAS for future source work."
 }
