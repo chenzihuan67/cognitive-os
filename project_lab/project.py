@@ -164,6 +164,11 @@ class Project:
 
         return preview(self._view, key, edit=None, term=term)
 
+    def marker(self, key, unit, revision, *, include_text=False):
+        from media_lab.marker import marker
+
+        return marker(self._view, key, unit, revision, include_text=include_text)
+
     def align(
         self, key, channel, text, *, unit=None, revision=None, context_ms=1000, limit=16
     ):

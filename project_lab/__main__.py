@@ -81,6 +81,11 @@ def run(argv=None):
             c.add_argument("--limit", type=int, default=5)
         elif name == "index":
             c.add_argument("--limit", type=int, default=1024)
+    c = cmd("marker")
+    c.add_argument("key")
+    c.add_argument("unit", type=int)
+    c.add_argument("revision", type=int)
+    c.add_argument("--include-text", action="store_true")
     c = cmd("align")
     c.add_argument("key")
     c.add_argument("channel", choices=("subtitle", "speech", "ocr", "frame"))
@@ -139,6 +144,10 @@ def run(argv=None):
                 window=args.window,
             )
         return dict(removed=project.drop_index(model))
+    if args.cmd == "marker":
+        return project.marker(
+            args.key, args.unit, args.revision, include_text=args.include_text
+        )
     if args.cmd == "align":
         unit, revision = args.select or (None, None)
         return project.align(

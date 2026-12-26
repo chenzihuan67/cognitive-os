@@ -1,5 +1,6 @@
 // Independent, read-only consumer for trusted, frozen public exports.
 // node read-export.mjs ABSOLUTE_DIRECTORY EXTERNAL_CURRENT_HEAD LITERAL
+// node read-export.mjs ABSOLUTE_DIRECTORY EXTERNAL_CURRENT_HEAD --marker ITEM UNIT REV [--include-text]
 import * as fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
@@ -7,7 +8,38 @@ import assert from 'node:assert/strict'
 const hash = data => createHash('sha256').update(data).digest('hex')
 const uint = n => Number.isSafeInteger(n) && n >= 0
 
-function query(dir, head, term) {
+function marker(doc, head, key, pos, rev, flag) {
+  assert(flag === undefined || flag === '--include-text')
+  const include = flag !== undefined
+  assert(/^[0-9a-f]{32}$/.test(key) && Object.hasOwn(doc.items,key))
+  assert(/^(0|[1-9][0-9]{0,3})$/.test(pos) && /^(0|[1-9][0-9]?)$/.test(rev))
+  const item = doc.items[key]
+  assert(['mp4','mov'].includes(item.assets[0].kind))
+  const n = Number(pos), r = Number(rev), row = item.units[n]
+  assert(row && row.span && row.history.length === r)
+  const [a,b,num,den] = row.span.map(BigInt)
+  const unit = 1000000n
+  const fmt = t => String(t / unit) + '.' + String(t % unit).padStart(6,'0')
+  const segment = 't=' + fmt(a*num*unit/den) + ',' + fmt((b*num*unit+den-1n)/den)
+  const source = 'urn:uuid:' + [key.slice(0,8),key.slice(8,12),key.slice(12,16),key.slice(16,20),key.slice(20)].join('-')
+  const identity = hash(JSON.stringify([head,key,n,r,include]))
+  const result = {
+    '@context':'http://www.w3.org/ns/anno.jsonld', type:'Annotation',
+    id:source+'#annotation-'+identity, motivation:include?'describing':'highlighting',
+    target:{type:'SpecificResource',source,selector:{
+      type:'FragmentSelector',conformsTo:'http://www.w3.org/TR/media-frags/',value:segment
+    }}
+  }
+  if (include) {
+    assert(row.channel === 'subtitle' || r > 0)
+    result.body = {type:'TextualBody',format:'text/plain',value:row.history.at(-1)?.value ?? row.raw}
+  }
+  return result
+}
+
+function query(dir, head, term, ...args) {
+  const asMarker = term === '--marker' && args.length > 0
+  assert(asMarker ? [3,4].includes(args.length) : !args.length)
   assert(path.isAbsolute(dir) && path.resolve(dir) === dir && term?.length && term.length <= 128)
   for (let p = dir; path.dirname(p) !== p; p = path.dirname(p)) {
     assert(fs.lstatSync(p).isDirectory())
@@ -54,12 +86,13 @@ function query(dir, head, term) {
         assert(rev.revision === i+1 && typeof rev.value === 'string' && typeof rev.teach === 'boolean')
       }
       const value = u.history.at(-1)?.value ?? u.raw
-      if (value.includes(term) && hits.length < 20) {
+      if (!asMarker && value.includes(term) && hits.length < 20) {
         hits.push({id,unit,channel:u.channel,span:u.span,revision:u.history.length,value})
       }
     }
   }
   assert.deepEqual(new Set(fs.readdirSync(dir)),seen)
+  if (asMarker) return marker(doc,head,...args)
   return {hits,revoked:denied.size}
 }
 
