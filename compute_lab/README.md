@@ -152,7 +152,7 @@ log in as the user or ask a model to process a prompt. Running Start.cmd
 
 Use a personal, non-elevated Windows session. Download install_windows.py
 from a reviewed commit. Run py -3 -I -B install_windows.py --install-and-start.
-The installer uses the adjacent Windows-Relay-b9de312.zip or downloads the
+The installer uses the adjacent Windows-Relay-retry1.zip or downloads the
 same GitHub snapshot and verifies SHA-256 before extraction. It checks the
 personal gh login, repository permissions and the existing isolated MCP
 environment. It starts a visible console and adds one current-user Startup

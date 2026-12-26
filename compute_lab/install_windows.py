@@ -12,15 +12,15 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-ZIP = "Windows-Relay-b9de312.zip"
+ZIP = "Windows-Relay-retry1.zip"
 URL = (
     "https://raw.githubusercontent.com/chenzihuan67/cognitive-os/"
-    "008563a33620eea3d682e2f085de4b68473b916c/compute_lab/" + ZIP
+    "13c826cab48b88b3e256c195fa057917498d0f3c/compute_lab/" + ZIP
 )
-SHA = "89b8f03d121ef17afc792c4abdd6a23abf017e088a0388199509b6468ff481b9"
+SHA = "1a0b807c6b2e23646a9889f88f81a009ae64859e24c2cf39f5c4649e5fbf7365"
 NAME = "CognitiveOS-TestRelay-v1"
 START = "Cognitive OS - fixed tests.cmd"
-ENTRY = b'@echo off\r\nsetlocal\r\nset "RUNNER_TEMP="\r\ncall "%LOCALAPPDATA%\\CognitiveOS-TestRelay-v1\\b9de312\\Start.cmd"\r\n'
+ENTRY = b'@echo off\r\nsetlocal\r\nset "RUNNER_TEMP="\r\ncall "%LOCALAPPDATA%\\CognitiveOS-TestRelay-v1\\retry1\\Start.cmd"\r\n'
 PYTHON = Path(r"D:\AI\Projects\cos-personal-mcp\venv\Scripts\python.exe")
 
 
@@ -40,7 +40,7 @@ def package():
 
 def extract(base, data):
     base.mkdir(parents=True, exist_ok=True)
-    target = base / "b9de312"
+    target = base / "retry1"
     with zipfile.ZipFile(io.BytesIO(verify(data))) as archive:
         if not target.exists():
             with tempfile.TemporaryDirectory(dir=base) as temp:
@@ -141,7 +141,7 @@ def smoke():
         if os.name == "nt":
             # Execute only a marker via the exact sign-in entry, in a fake profile.
             fake = folder / "fake"
-            app = fake / NAME / "b9de312"
+            app = fake / NAME / "retry1"
             app.mkdir(parents=True)
             marker = folder / "marker"
             (app / "Start.cmd").write_bytes(b"@echo ok>marker\r\n")

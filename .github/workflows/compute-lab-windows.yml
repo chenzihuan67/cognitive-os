@@ -49,3 +49,26 @@ jobs:
       - name: Exercise verified installer in a temporary folder only
         shell: pwsh
         run: python -I -B compute_lab/install_windows.py --smoke
+      - name: Read public slot using the Windows transport decoder without claiming it
+        shell: pwsh
+        run: |
+          @'
+          import json, urllib.request
+          from compute_lab.relay import BRANCH, ENDPOINT, Mailbox, request
+          class PublicReader(Mailbox):
+              def __init__(self):
+                  pass
+              def owner(self):
+                  pass
+              def api(self, path, payload=None):
+                  if payload is not None or path != ENDPOINT + "?ref=" + BRANCH:
+                      raise ValueError("Read-only diagnostic")
+                  with urllib.request.urlopen("https://api.github.com/" + path, timeout=25) as r:
+                      return json.loads(r.read(65536))
+          doc, _ = PublicReader().read()
+          if doc.get("state") in ("pending", "running"):
+              request(doc)
+          elif doc.get("state") not in ("done", "interrupted"):
+              raise ValueError("Unknown slot state")
+          print("Windows public mailbox read and decode succeeded without a claim")
+          '@ | python -B -
