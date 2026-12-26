@@ -28,7 +28,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install hash-pinned wheels for synthetic inputs
-        run: python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r media_lab/requirements-public.txt
+        run: >-
+          python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r media_lab/requirements-public.txt
       - name: Require video dependencies
         run: python -I -B -c "import av, PIL, numpy, pysubs2"
       - name: Exercise public evidence and model-free recovery
