@@ -1,1 +1,1 @@
-{"catalog":"cos-tests-1","seq":1,"job":"accept","expires":1798276711,"state":"done","results":{"regression":"fail","agy":"pass","sdk":"pass"}}
+{"catalog":"cos-tests-1","seq":2,"job":"accept","expires":1798276827,"state":"pending"}
