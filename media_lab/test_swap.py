@@ -115,3 +115,34 @@ class Transfer(unittest.TestCase):
         self.assertEqual(grade(cases)["decision"], "blocked_unsupported")
         with self.assertRaises(ValueError):
             grade(cases + cases)
+
+    def test_do_not_rewrite_literal_quotes(self):
+        self.teach()
+        normal = self.sentence("在蓝海站换乘")
+        for index, quote in enumerate(
+            (
+                "“蓝海站”",
+                "「蓝海站」",
+                "«蓝海站»",
+                '"蓝海站"',
+                "'蓝海站",
+                "`蓝海站`",
+                "『蓝海站』",
+                "《蓝海站》",
+            )
+        ):
+            self.sentence(f"{index} 标注原文{quote}")
+        self.assertEqual(
+            [v["item"] for v in propose_term(self.lib, "蓝海站")], [normal]
+        )
+        self.assertEqual(self.lib.find("“蓝海站”")[0]["text"], "0 标注原文“蓝海站”")
+
+    def test_quote_corrections_stay_local(self):
+        for i in range(3):
+            k = self.sentence("“蓝海站”\n" + str(i))
+            if i < 2:
+                self.lib.correct(k, 0, 0, "“南海站”", teach=True)
+        self.sentence("蓝海站已到")
+        self.assertFalse(propose_term(self.lib, "蓝海站"))
+        found = self.lib.find("南海站", suggest=True)
+        self.assertEqual(sorted(r["status"] for r in found), ["reviewed", "reviewed"])

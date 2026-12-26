@@ -5,6 +5,7 @@ import os
 import re
 import sqlite3
 import uuid
+import unicodedata
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -36,6 +37,19 @@ def publish_file(path, data):
         os.fsync(f.fileno())
 
 
+def transferable(text):
+    """Conservative abstention on literal quotations, including unmatched quotes.
+
+    Preserve opposing corrections as vetoes, even when not eligible to teach.
+    No attempt to guess intent, language or the matching closing delimiter.
+    """
+    return not any(
+        c in "\"'`「」『』《》〈〉﹁﹂﹃﹄＂＇"
+        or unicodedata.category(c) in ("Pi", "Pf")
+        for c in text
+    )
+
+
 def rules(doc):
     """Derive suggestions only from two independent, compatible, owner-taught sources.
 
@@ -51,7 +65,7 @@ def rules(doc):
             group = (item["scope"], u["channel"], u["raw"])
             votes = groups.setdefault(group, {})
             refs = votes.setdefault(h["value"], {})
-            if h["teach"]:
+            if h["teach"] and transferable(u["raw"]) and transferable(h["value"]):
                 refs[key] = (n, h["revision"])
     return {
         g: (answer, refs)

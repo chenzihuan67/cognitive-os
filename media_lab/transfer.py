@@ -1,6 +1,6 @@
 """Owner-requested, scoped generalization to unseen sentences with traceable counterexamples."""
 
-from .library import hit
+from .library import hit, transferable
 from .portable import label, require
 
 
@@ -21,7 +21,8 @@ def propose_term(lib, term):
                     continue
                 group = (item["scope"], u["channel"])
                 if not u["history"]:
-                    pending.append((group, key, n, u))
+                    if transferable(raw):
+                        pending.append((group, key, n, u))
                     continue
                 left, _, right = raw.partition(term)
                 h = u["history"][-1]
@@ -34,7 +35,7 @@ def propose_term(lib, term):
                 ):
                     replacement = None
                 refs = groups.setdefault(group, {}).setdefault(replacement, [])
-                if h["teach"]:
+                if h["teach"] and transferable(raw) and transferable(answer):
                     refs.append((key, n, h["revision"], left, right))
         results = []
         for g, k, n, u in pending:
