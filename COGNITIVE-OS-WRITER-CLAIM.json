@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-media-reliability-d0bca13-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 19:32:55 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "d0bca132a780db59702c557af7312c9e8fe31be9",
-  "status": "Review short speech, small printed codes, evidence abstention and continuous calibrated public video tests. Plugin only, no private media, production, remote commands or home PC writes."
+  "experimentHead": "ac22898cb947f823429cb88b266208326fb4cd9c",
+  "status": "Isolated media_lab bbd0860, public CI 51999079530 all passed. Synthetic original positive replay 29/30. Changed cases 18/18. All 30 matched time limits withheld answers. 96s continuous repeated crossing batch used one decode. See media_lab/RELIABILITY.md and RELIABILITY.json.",
+  "releasedAt": "2026-12-26 19:48:57 UTC",
+  "next": "Acquire a fresh writer CAS first. Keep private video closed. M01 unaided ASR remains unverified, synthetic phrase retrieval only. Home RTX 3090 receipt local-only. No changes to stable, main, relay, or core."
 }
