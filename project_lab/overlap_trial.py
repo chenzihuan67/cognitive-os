@@ -31,7 +31,42 @@ def public(folder, mode):
 
     folder = path_check(folder, True)
     report = {}
-    if mode == "images":
+    if mode == "held-images":
+        from .perception_trial import select
+
+        cfg = sounds()
+        keys = cfg["groups"]["final"]
+        old = images()["samples"]
+        require(len(keys) == 24 and not set(old).intersection(keys))
+        require(
+            {cfg["clips"][k]["mp4"] for k in keys}.isdisjoint(
+                x["media"] for x in old.values()
+            )
+        )
+
+        def load(k):
+            data = read(folder / "impact" / (k + ".mp4"), 6 << 20)
+            require(digest(data) == cfg["clips"][k]["mp4"])
+            return select(data)[2][1]
+
+        first = source = load(keys[0])
+        for i, k in enumerate(keys):
+            w, h = source.size
+            box = [w // 9, h // 7, w // 9 + 2 * w // 3, h // 7 + 3 * h // 5]
+            patch = source.crop(box)
+            encoded = io.BytesIO()
+            patch.save(encoded, format="JPEG", quality=80)
+            lossy = photo(encoded.getvalue(), "jpg")
+            doubled = Image.new("RGB", (patch.width * 2, patch.height))
+            doubled.paste(patch)
+            doubled.paste(patch, (patch.width, 0))
+            count(report, "offcenter", picture(source, patch), (0, box))
+            count(report, "jpeg80", picture(lossy, source), (1, box))
+            count(report, "twice", picture(doubled, patch))
+            source = load(keys[i + 1]) if i + 1 < len(keys) else first
+            count(report, "next_recording", picture(source, patch))
+        backend = version("opencv-python-headless")
+    elif mode == "images":
         cfg = images()
         keys = sorted(cfg["samples"])
 
@@ -170,7 +205,7 @@ if __name__ == "__main__":
     import argparse
 
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    p.add_argument("mode", choices=("controls", "images", "audio"))
+    p.add_argument("mode", choices=("controls", "images", "audio", "held-images"))
     p.add_argument("--data", type=Path)
     args = p.parse_args()
     if args.mode == "controls":

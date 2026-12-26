@@ -142,8 +142,10 @@ def picture(a, b):
     _, score, _, (x, y) = cv2.minMaxLoc(response)
     if score < 0.98:
         return _hold("weak")
-    response[max(0, y - 2) : y + 3, max(0, x - 2) : x + 3] = -1
-    if score - float(response.max()) < 0.03:
+    # A broad single maximum is not a repeat. Compare neighboring peaks
+    # using the local-maximum filter, declining even ties on a plateau.
+    maxima = cv2.dilate(response, np.ones((3, 3), dtype=np.uint8))
+    if int(np.count_nonzero((response == maxima) & (response > score - 0.03))) != 1:
         return _hold("repeated")
     delta = cv2.absdiff(src[y : y + h, x : x + w], patch)
     if (
