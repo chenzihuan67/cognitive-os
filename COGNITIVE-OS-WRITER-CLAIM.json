@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-batch-3f78554",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-test-relay-43b317d",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 08:05:10 UTC",
-  "scope": "Only compute_lab, public experiment Windows CI. No production or main changes.",
+  "claimedAt": "2026-12-26 08:14:26 UTC",
+  "scope": "Only compute_lab plugin, experiment Windows CI and isolated data branch. No main, PR refs, deployment or signing.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Autonomous CPU and MCP scale checks complete. Linux and hosted Windows 32/32 incl standalone batch qualification. No commercial inference or private data publication. No main, candidate, deployment or signing changes.",
+  "status": "Personal Codex: isolated Windows test relay and fixed test receipts. No paid calls.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "43b317d9b417082c449d9edc642016be7c52db3a",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51919615602",
-  "releasedAt": "2026-12-26 08:08:35 UTC",
-  "next": "Use CPU directly for deterministic counts. No attributable subscription benefit established. Any future write requires fresh CAS."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51919615602"
 }
