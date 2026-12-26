@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import time
@@ -22,6 +23,8 @@ from .personal_gate import CODES, Account, Hold, guard
 ENDPOINT = relay.ENDPOINT.replace("compute-relay.json", "compute-personal.json")
 CATALOG = "cos-personal-1"
 WAITING = {"catalog": CATALOG, "state": "awaiting_local"}
+STARTED = {"catalog": CATALOG, "state": "started"}
+GPU = ("rtx3090", "inference", "vram")
 FIELDS = {"rtx3090", "inference", "vram", "commercial", "paired"}
 
 
@@ -57,35 +60,129 @@ def read_remote(box):
     ]
 
 
-def publish(box, doc):
+def sampled(gpu):
+    checks = {k: gpu[k] for k in GPU}
+    require(all(v in relay.OUTCOMES for v in checks.values()))
+    require(
+        checks["vram"] != "pass" or checks["rtx3090"] == checks["inference"] == "pass"
+    )
+    return {"catalog": CATALOG, "state": "gpu_checked", "checks": checks}
+
+
+def validate_final(doc):
     require(doc == envelope(doc["checks"], doc["reason"]))
-    old, sha = read_remote(box)
-    if old == doc:
-        return
-    require(old == WAITING)
+    return doc
+
+
+def replace(box, sha, doc, committed=None):
+    # This private transport only accepts the three fixed public shapes.
+    if doc != STARTED and doc.get("state") == "gpu_checked":
+        require(doc == sampled(doc["checks"]))
+    elif doc != STARTED:
+        validate_final(doc)
     author = {
         "name": relay.OWNER,
         "email": f"28480837+{relay.OWNER}@users.noreply.github.com",
     }
     box.owner()
-    try:
-        box.api(
-            ENDPOINT,
-            {
-                "sha": sha,
-                "branch": relay.BRANCH,
-                "author": author,
-                "committer": author,
-                "message": "Personal fixed qualification [skip ci]",
-                "content": base64.b64encode(relay.encode(doc)).decode(),
-            },
+    response = box.api(
+        ENDPOINT,
+        {
+            "sha": sha,
+            "branch": relay.BRANCH,
+            "author": author,
+            "committer": author,
+            "message": "Personal fixed qualification [skip ci]",
+            "content": base64.b64encode(relay.encode(doc)).decode(),
+        },
+    )
+    if committed is not None:
+        require(
+            doc == STARTED and re.fullmatch("[a-f0-9]{40}", response["content"]["sha"])
         )
-    finally:
-        new, _ = read_remote(box)
+        committed()
+    new, _ = read_remote(box)
     require(new == doc)
 
 
-def qualify(base, db, account):
+def publish(box, doc):
+    validate_final(doc)
+    old, sha = read_remote(box)
+    if old == doc:
+        return
+    # A stored v1 result may have no intermediate state.
+    require(old in (WAITING, STARTED, sampled(doc["checks"])))
+    replace(box, sha, doc)
+
+
+TRANSIENT = (OSError, subprocess.SubprocessError)
+
+
+def retry_status(action, wait=time.sleep):
+    # Only retry the status transport. Each attempt re-reads owner and blob.
+    for index, delay in enumerate((0, 4, 12, 30)):
+        if delay:
+            wait(delay)
+        try:
+            return action()
+        except PermissionError:
+            raise
+        except TRANSIENT:
+            if index == 3:
+                raise
+
+
+def deliver(box, outcome, wait=time.sleep):
+    try:
+        retry_status(lambda: publish(box, outcome), wait)
+    except (*TRANSIENT, ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
+def open_session(box, db, wait=time.sleep):
+    """Do not re-execute an existing v1/v2 result. A foreign start is never a grant."""
+    db.execute("CREATE TABLE IF NOT EXISTS final(result TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS acknowledged(id INTEGER PRIMARY KEY)")
+    saved = db.execute("SELECT result FROM final").fetchone()
+    if saved:
+        return validate_final(json.loads(saved[0], object_pairs_hook=unique))
+
+    def start():
+        old, sha = read_remote(box)
+        if old.get("state") in ("partial", "verified"):
+            return validate_final(old)
+        if old == WAITING:
+
+            def remember():
+                with db:
+                    db.execute("INSERT OR IGNORE INTO acknowledged VALUES (1)")
+
+            replace(box, sha, STARTED, remember)
+            return None
+        require(db.execute("SELECT 1 FROM acknowledged WHERE id=1").fetchone())
+        if old != STARTED:
+            row = db.execute("SELECT report FROM local_gpu").fetchone()
+            require(row and old == sampled(json.loads(row[0])))
+        return None
+
+    return retry_status(start, wait)
+
+
+def confirm_gpu(box, gpu, wait=time.sleep):
+    value = sampled(gpu)
+
+    def send():
+        old, sha = read_remote(box)
+        if old == value:
+            return
+        require(old == STARTED)
+        replace(box, sha, value)
+
+    retry_status(send, wait)
+
+
+def qualify(base, db, account, *, report_gpu=None):
     db.execute(
         "CREATE TABLE IF NOT EXISTS turns(n INTEGER PRIMARY KEY, sid TEXT UNIQUE, summary TEXT)"
     )
@@ -110,6 +207,8 @@ def qualify(base, db, account):
             }
         with db:
             db.execute("INSERT INTO local_gpu VALUES (?)", (json.dumps(gpu),))
+    if report_gpu is not None:
+        report_gpu(gpu)
     print(
         "2/3  Consumer subscription gate, then at most four fixed sessions", flush=True
     )
@@ -125,7 +224,7 @@ def qualify(base, db, account):
                 "SELECT summary FROM turns WHERE summary IS NOT NULL ORDER BY n"
             )
         ]
-    checks = {k: gpu[k] for k in ("rtx3090", "inference", "vram")}
+    checks = {k: gpu[k] for k in GPU}
     calls = [r for r in items if r["arm"] == "B" and r["tool_calls"] == 1]
     checks["commercial"] = (
         "pass"
@@ -173,30 +272,34 @@ def main():
     with (base / "guard").open("a+b") as lock:
         lock.seek(0)
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-        with (
-            tempfile.TemporaryDirectory(dir=base) as tmp,
-            closing(sqlite3.connect(base / "progress.sqlite")) as db,
-        ):
-            outcome = qualify(
-                base, db, Account(str(exe), Path.home().resolve(), Path(tmp))
-            )
-        print("3/3  Fixed public checks", json.dumps(outcome), flush=True)
+        box = relay.Mailbox()
         print(
-            "Private details: %LOCALAPPDATA%\\CognitiveOS-Personal-1\\report.json",
+            "Checking personal GitHub and existing local receipt before work.",
             flush=True,
         )
-        for i in range(3):
-            try:
-                box = relay.Mailbox()
-                if i == 0:
-                    publish(box, outcome)
-                else:
-                    require(read_remote(box)[0] == outcome)
-                print("GitHub receipt confirmed. No further action.", flush=True)
-                return 0 if outcome["state"] == "verified" else 2
-            except Exception:  # noqa: BLE001 - keep private diagnostics local
-                if i < 2:
-                    time.sleep(6)
+        with closing(sqlite3.connect(base / "progress.sqlite")) as db:
+            outcome = open_session(box, db)
+            if outcome is None:
+                with tempfile.TemporaryDirectory(
+                    dir=base, ignore_cleanup_errors=True
+                ) as tmp:
+                    outcome = qualify(
+                        base,
+                        db,
+                        Account(str(exe), Path.home().resolve(), Path(tmp)),
+                        report_gpu=lambda value: confirm_gpu(box, value),
+                    )
+            else:
+                print("Recorded outcome found. Delivery only. No new model sessions.")
+        print("3/3  Fixed public checks", json.dumps(outcome), flush=True)
+        if (base / "report.json").is_file():
+            print(
+                r"Private details: %LOCALAPPDATA%\CognitiveOS-Personal-1\report.json",
+                flush=True,
+            )
+        if deliver(box, outcome):
+            print("GitHub receipt confirmed. No further action.", flush=True)
+            return 0 if outcome["state"] == "verified" else 2
         print(
             "Saved locally. A later launch can deliver this receipt without model calls."
         )

@@ -11,8 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CMD = r"""@echo off
 setlocal DisableDelayedExpansion
 set "COS_PACKAGE=%~dp0application.zip"
+set "COS_ZIP=https://raw.githubusercontent.com/chenzihuan67/cognitive-os/experiment/personal-compute-20261226/compute_lab/Personal-Checks-v2.zip"
 cd /d "%SystemRoot%\System32" || exit /b 1
 set "COS_MODE=personal"
+set "COS_LAUNCH="
 set "COS_PY=D:\AI\Projects\cos-personal-mcp\venv\Scripts\python.exe"
 if not exist "%COS_PY%" set "COS_PY=%LOCALAPPDATA%\CognitiveOS-TestRelay-v1\bridge-venv\Scripts\python.exe"
 if /i "%~1"=="--smoke" (
@@ -20,8 +22,14 @@ if /i "%~1"=="--smoke" (
  set "COS_PY=%COS_SMOKE_PYTHON%"
 )
 echo Cognitive OS - one local check. No installation or remote instructions.
+if not exist "%COS_PACKAGE%" echo Reading the checksum-pinned GitHub package.
+if not exist "%COS_PY%" (
+ echo No existing MCP venv. Using Windows Python for receipt recovery.
+ set "COS_PY=py.exe"
+ set "COS_LAUNCH=-3"
+)
 if "%COS_MODE%"=="personal" echo Up to 4 personal plan sessions. Credits disabled. Only fixed result codes published.
-"%COS_PY%" -I -B -u -c "import hashlib,io,os,sys,tempfile,runpy,zipfile; from pathlib import Path; data=Path(os.environ['COS_PACKAGE']).read_bytes(); assert hashlib.sha256(data).hexdigest()=='@SHA@','Checksum mismatch'; td=tempfile.TemporaryDirectory(); z=zipfile.ZipFile(io.BytesIO(data)); z.extractall(td.name); sys.path.insert(0,td.name); runpy.run_module('compute_lab.'+os.environ['COS_MODE'],run_name='__main__')"
+"%COS_PY%" %COS_LAUNCH% -I -B -u -c "import hashlib,io,os,sys,tempfile,runpy,zipfile,urllib.request; from pathlib import Path; p=Path(os.environ['COS_PACKAGE']); data=p.read_bytes() if p.exists() else zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(os.environ['COS_ZIP'],timeout=45).read(850000))).open('application.zip').read(800000); assert hashlib.sha256(data).hexdigest()=='@SHA@','Checksum mismatch'; td=tempfile.TemporaryDirectory(); z=zipfile.ZipFile(io.BytesIO(data)); z.extractall(td.name); sys.path.insert(0,td.name); runpy.run_module('compute_lab.'+os.environ['COS_MODE'],run_name='__main__')"
 set "EXITCODE=%ERRORLEVEL%"
 if "%COS_MODE%"=="personal" if not "%EXITCODE%"=="0" (
  echo A check was held or incomplete. Do not send any account information.

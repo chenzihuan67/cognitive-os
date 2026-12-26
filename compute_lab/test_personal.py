@@ -405,3 +405,133 @@ class Evidence(unittest.TestCase):
             self.assertNotIn("vram_bytes", json.dumps(result))
             self.assertEqual(run.call_count, observe.call_count)
             self.assertEqual(run.call_count, 1)
+
+
+class Outbox:
+    def __init__(self, initial=app.WAITING):
+        self.doc = initial
+        self.puts = 0
+        self.sha = "a" * 40
+        self.error = None
+        self.read_failure = False
+
+    def owner(self):
+        pass
+
+    def api(self, path, payload=None):
+        if payload is None:
+            assert path == app.ENDPOINT + "?ref=" + app.relay.BRANCH
+            if self.read_failure:
+                self.read_failure = False
+                raise TimeoutError
+            data = app.relay.encode(self.doc)
+            return {
+                "encoding": "base64",
+                "type": "file",
+                "content": base64.b64encode(data),
+                "size": len(data),
+                "sha": self.sha,
+            }
+        assert path == app.ENDPOINT
+        assert self.sha == payload["sha"]
+        assert payload["branch"] == app.relay.BRANCH
+        self.puts += 1
+        error, self.error = self.error, None
+        if error == "before":
+            raise TimeoutError
+        self.doc = json.loads(base64.b64decode(payload["content"]))
+        self.sha = f"{self.puts:040x}"
+        if error == "after":
+            raise TimeoutError
+        if error == "read":
+            self.read_failure = True
+        return {"content": {"sha": self.sha}}
+
+
+class Recovery(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.box = Outbox()
+        self.result = app.envelope(dict.fromkeys(app.FIELDS, "pass"), "complete")
+        self.delay = Mock()
+
+    def test_stages(self):
+        self.assertIsNone(app.open_session(self.box, self.db, self.delay))
+        self.assertEqual(self.box.doc, app.STARTED)
+        app.confirm_gpu(
+            self.box, dict(self.result["checks"], vram_bytes=1234), self.delay
+        )
+        self.assertEqual(set(self.box.doc["checks"]), set(app.GPU))
+        self.assertTrue(app.deliver(self.box, self.result, self.delay))
+        self.assertEqual(self.box.doc, self.result)
+        self.assertEqual(app.open_session(self.box, self.db, self.delay), self.result)
+        self.assertEqual(self.box.puts, 3)
+
+    def test_recover_v1_without_repeating_work(self):
+        self.db.execute("CREATE TABLE final(result TEXT)")
+        self.db.execute("INSERT INTO final VALUES (?)", (json.dumps(self.result),))
+        recorded = app.open_session(self.box, self.db, self.delay)
+        self.assertEqual(recorded, self.result)
+        self.assertEqual(self.box.puts, 0)
+        self.assertTrue(app.deliver(self.box, recorded, self.delay))
+        self.assertEqual(self.box.puts, 1)
+
+    def test_failure_before_commit_retries_same_doc(self):
+        self.box.error = "before"
+        self.assertTrue(app.deliver(self.box, self.result, self.delay))
+        self.assertEqual(self.box.puts, 2)
+        self.delay.assert_called_once_with(4)
+
+    def test_failure_after_commit_only_reads(self):
+        self.box.error = "after"
+        self.assertTrue(app.deliver(self.box, self.result, self.delay))
+        self.assertEqual(self.box.puts, 1)
+        self.delay.assert_called_once_with(4)
+
+    def test_retry_start_readback_only(self):
+        self.box.error = "read"
+        self.assertIsNone(app.open_session(self.box, self.db, self.delay))
+        self.assertEqual(self.box.puts, 1)
+        self.delay.assert_called_once_with(4)
+
+    def test_foreign_start_or_ambiguous_put_cannot_start_turn(self):
+        self.box.error = "after"
+        with self.assertRaises(ValueError):
+            app.open_session(self.box, self.db, self.delay)
+        self.assertEqual(self.box.puts, 1)
+        with self.assertRaises(ValueError):
+            app.open_session(self.box, self.db, self.delay)
+
+    def test_no_terminal_overwrite(self):
+        self.box.doc = app.envelope(dict.fromkeys(app.FIELDS, "unavailable"), "credits")
+        self.assertFalse(app.deliver(self.box, self.result, self.delay))
+        self.assertEqual(self.box.puts, 0)
+        self.delay.assert_not_called()
+
+    def test_unexpected_remote_never_dispatches(self):
+        self.box.doc = dict(app.STARTED, action="ignored")
+        with self.assertRaises(ValueError):
+            app.open_session(self.box, self.db, self.delay)
+        self.assertEqual(self.box.puts, 0)
+
+    def test_no_raw_or_open_ended_upload(self):
+        for doc in (
+            dict(app.STARTED, account="private"),
+            dict(app.sampled(self.result["checks"]), log="private"),
+        ):
+            with self.assertRaises((ValueError, KeyError)):
+                app.replace(self.box, self.box.sha, doc)
+        self.assertEqual(self.box.puts, 0)
+
+    def test_limited_offline_retries(self):
+        self.box.owner = Mock(side_effect=TimeoutError)
+        self.assertFalse(app.deliver(self.box, self.result, self.delay))
+        self.assertEqual(self.box.owner.call_count, 4)
+        self.assertEqual(self.box.puts, 0)
+
+    def test_personal_identity_failure_does_not_retry(self):
+        self.box.owner = Mock(side_effect=PermissionError)
+        self.assertFalse(app.deliver(self.box, self.result, self.delay))
+        self.box.owner.assert_called_once()
+        self.delay.assert_not_called()

@@ -228,3 +228,9 @@ real startup settings or contacting the mailbox.
 - 验证用例见 test_personal.py。Windows CI 在临时用户目录执行同一压缩包 --smoke，使用真实 agy 和本地模拟响应端，不接触家庭登录、显卡或回传文件。使用结束后可移除解压目录。保留本地记录可防止重复消费。停用旧桥仍按原有 Disable-Windows.cmd 说明操作。
 
 参考 [Antigravity 计费规则](https://antigravity.google/docs/plans/)、[无头执行与事件](https://antigravity.google/docs/cli/headless/)、[权限](https://antigravity.google/docs/permissions/)、[定制加载路径](https://antigravity.google/docs/customization-discovery/)。用量结构与公开的 [TaskbarQuota 用例](https://github.com/zioder/TaskbarQuota/blob/HEAD/tests/TaskbarQuota.Tests/AntigravityProviderTests.cs) 和 [agy-hud 用例](https://github.com/franksde/agy-hud/blob/HEAD/test/usageCommand.test.ts) 交叉核对，未引入其代码或依赖。真实账户字段仍须在家庭机器验证。
+
+### 家庭验收回传恢复（Personal-Checks-v2）
+
+沿用同一个 Windows 用户锁、进度库和 compute-personal.json。运行时先找 v1 或 v2 已保存的终态，找到后只补交相同结果。远端已有终态时也不再启动检查。首次本地执行会先写入 started，经本机确认后再执行。显卡的三个状态码单独回传为 gpu_checked，随后才进入原有个人订阅检查。启动状态的归属不明、终态冲突或身份不符时禁止接管。仅报告状态的网络操作可在 4、12、30 秒后重试，每次重新核对写入人、回执和 blob。没有任何从 GitHub 读取待执行命令的接口。模型请求从不随投递重发。
+
+程序优先使用解压后的 application.zip。单独启动 Run-Checks.cmd 时，若旁边没有该文件，才从个人仓库读取固定 v2 文件，内层压缩包必须匹配启动器内置的 SHA-256 才会解压运行。未安装 SDK 时可用现有 Windows Python 3.11+ 补交现有回执，不会触发安装。CI 同时测试本次从源码构建的包和随附的固定交付件。
