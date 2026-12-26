@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -26,6 +27,8 @@ LAUNCH = b'@echo off\r\nsetlocal\r\ncall "%LOCALAPPDATA%\\CognitiveOS-TestRelay-
 
 
 def startup_entry(folder, enable):
+    # Windows may redirect the known folder through a junction or a short alias.
+    folder = folder.resolve(strict=True)
     file = folder / START
     require(file.resolve() == file)
     old = file.read_bytes() if file.exists() else None
@@ -180,10 +183,31 @@ def login(box, install):
         raise PermissionError("The personal repository is read-only for this login.")
 
 
+def connect(box, install, stop):
+    # Startup may precede Wi-Fi. Recheck transient failures without prompting.
+    for delay in (0,) if install else (0, 15, 45, 120, 300):
+        if delay:
+            time.sleep(delay)
+        if not install and stop.exists():
+            return None
+        try:
+            login(box, install)
+            return box.read()[0]
+        except (PermissionError, subprocess.SubprocessError, OSError):
+            if install or delay == 300:
+                raise
+            print(
+                "Connection not ready. Waiting for personal login and network.",
+                file=sys.stderr,
+                flush=True,
+            )
+    return None
+
+
 def main(mode):
     if os.name != "nt" or ctypes.windll.shell32.IsUserAnAdmin():
         sys.exit("Use personal Windows without elevation.")
-    base = Path(os.environ["LOCALAPPDATA"]) / NAME
+    base = Path(os.environ["LOCALAPPDATA"]).resolve(strict=True) / NAME
     require(base.resolve() == base and ROOT.parent == base)
     install = mode == "--install"
     require(mode in ("--install", "--disable", "--resume"))
@@ -208,8 +232,9 @@ def main(mode):
     print("1/4  Personal GitHub CLI and repository access", flush=True)
     tool(base, "gh", install)
     box = relay.Mailbox()
-    login(box, install)
-    doc, _ = box.read()
+    doc = connect(box, install, stop)
+    if doc is None:
+        return 0
     seq = doc["seq"]
     print("Mailbox", seq, doc["state"], flush=True)
     home.send(box, base, home.report(seq, "connected"))

@@ -38,7 +38,7 @@ def boot():
         smoke(os.environ["COS_SMOKE_PYTHON"])
         return 0
     require(os.name == "nt" and not ctypes.windll.shell32.IsUserAnAdmin())
-    base = Path(os.environ["LOCALAPPDATA"]) / NAME
+    base = Path(os.environ["LOCALAPPDATA"]).resolve(strict=True) / NAME
     require(ROOT.parent == base and base.resolve() == base and Path(source).is_file())
     launcher = base / "Connect-Windows.cmd"
     require(launcher.resolve() == launcher)

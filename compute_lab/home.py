@@ -318,6 +318,9 @@ def serve(base, box):
         try:
             msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
+            doc, _ = box.read()
+            if doc["state"] == "pending":
+                send(box, base, report(doc["seq"], "busy"))
             print("Worker already active. No second worker started.")
             return 2
         workspace = base / "bridge-workspace" / ".agents"
@@ -328,6 +331,8 @@ def serve(base, box):
             with settings.open("x", encoding="utf8") as stream:
                 stream.write(relay.relay_config(base))
         if settings.read_text(encoding="utf8") != relay.relay_config(base):
+            doc, _ = box.read()
+            send(box, base, report(doc["seq"], "workspace_conflict"))
             print("Workspace conflict. Kept existing files.")
             return 2
         print("Windows test bridge. Foreground only. Ctrl+C stops this worker.")
@@ -364,7 +369,8 @@ if __name__ == "__main__":
     try:
         sys.exit(
             serve(
-                Path(os.environ["LOCALAPPDATA"]) / "CognitiveOS-TestRelay-v1",
+                Path(os.environ["LOCALAPPDATA"]).resolve(strict=True)
+                / "CognitiveOS-TestRelay-v1",
                 relay.Mailbox(),
             )
         )

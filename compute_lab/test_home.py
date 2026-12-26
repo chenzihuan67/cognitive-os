@@ -193,6 +193,25 @@ class Windows(unittest.TestCase):
             )
         self.assertEqual(s.step, 1)
 
+    def test_startup_waits_for_network(self):
+        with (
+            patch.object(home_setup, "login", side_effect=[TimeoutError, None]),
+            patch.object(home_setup.time, "sleep") as wait,
+        ):
+            self.assertEqual(
+                home_setup.connect(self.box, False, self.base / "stop"), self.box.doc
+            )
+            wait.assert_called_once_with(15)
+            (self.base / "stop").touch()
+            self.assertIsNone(home_setup.connect(self.box, False, self.base / "stop"))
+
+    def test_startup_relative_folder_alias(self):
+        sibling = self.base / "child"
+        sibling.mkdir()
+        home_setup.startup_entry(sibling / "..", True)
+        self.assertEqual((self.base / home_setup.START).read_bytes(), home_setup.LAUNCH)
+        home_setup.startup_entry(sibling / "..", False)
+
     def test_inactive_login_never_prompts_on_startup(self):
         with patch.object(
             home_setup.subprocess, "run", return_value=Mock(returncode=1)
