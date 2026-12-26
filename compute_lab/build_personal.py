@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CMD = r"""@echo off
 setlocal DisableDelayedExpansion
 set "COS_PACKAGE=%~dp0application.zip"
-set "COS_ZIP=https://raw.githubusercontent.com/chenzihuan67/cognitive-os/experiment/personal-compute-20261226/compute_lab/Personal-Checks-v2.zip"
+set "COS_ZIP=https://raw.githubusercontent.com/chenzihuan67/cognitive-os/acbe682e6b78380c9a9315083e27580314bc1cd2/compute_lab/Personal-Checks-v2.zip"
 cd /d "%SystemRoot%\System32" || exit /b 1
 set "COS_MODE=personal"
 set "COS_LAUNCH="

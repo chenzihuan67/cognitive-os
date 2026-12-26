@@ -63,6 +63,15 @@ jobs:
           Expand-Archive -Path compute_lab/Personal-Checks-v2.zip -DestinationPath $dir
           & (Join-Path $dir 'Run-Checks.cmd') --smoke
           exit $LASTEXITCODE
+      - name: Verify standalone launcher reads pinned public package without a sibling zip
+        shell: pwsh
+        run: |
+          $env:COS_SMOKE_PYTHON = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
+          $single = Join-Path $env:RUNNER_TEMP 'cos standalone'
+          New-Item -ItemType Directory -Path $single | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'cos delivered/Run-Checks.cmd') -Destination $single
+          & (Join-Path $single 'Run-Checks.cmd') --smoke
+          exit $LASTEXITCODE
       - name: Exercise the standalone offline batch without input
         shell: cmd
         env:
