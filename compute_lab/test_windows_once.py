@@ -99,7 +99,7 @@ class WindowsOnce(unittest.TestCase):
             ) as echo,
             patch.object(app, "Mailbox", return_value=StatusBox()) as make,
         ):
-            self.assertEqual(app.one_run(Path(temp)), 2)
+            self.assertEqual(app.one_run(Path(temp).resolve(strict=True)), 2)
             local.assert_called_once_with(False)
             echo.assert_called_once_with()
             self.assertEqual(make.return_value.doc, PART)
@@ -113,7 +113,7 @@ class WindowsOnce(unittest.TestCase):
             patch.object(app, "Mailbox", return_value=StatusBox()) as make,
         ):
             for _ in range(2):
-                self.assertEqual(app.one_run(Path(temp)), 0)
+                self.assertEqual(app.one_run(Path(temp).resolve(strict=True)), 0)
             local.assert_called_once_with(False)
             self.assertEqual(make.return_value.writes, 1)
             self.assertEqual(

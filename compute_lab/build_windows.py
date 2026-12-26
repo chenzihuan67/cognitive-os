@@ -57,6 +57,7 @@ def sources():
             "cognitive_os",
             "compute_lab",
             "check_instance.py",
+            "examples/demo/instance.toml",
             "tests/test_queue.py",
             "tests/test_runtime.py",
         ],
@@ -64,7 +65,10 @@ def sources():
         text=True,
     ).splitlines()
     for name in sorted(files):
-        if not (name.endswith(".py") or name == "compute_lab/layout-errors.txt"):
+        if not (
+            name.endswith(".py")
+            or name in ("compute_lab/layout-errors.txt", "examples/demo/instance.toml")
+        ):
             continue
         if name.startswith(("compute_lab/test_", "compute_lab/build_")):
             continue
@@ -82,6 +86,7 @@ def make(out):
         for file in (
             "compute_lab/windows_once.py",
             "compute_lab/layout-errors.txt",
+            "examples/demo/instance.toml",
             "tests/test_queue.py",
             "tests/test_runtime.py",
         ):
