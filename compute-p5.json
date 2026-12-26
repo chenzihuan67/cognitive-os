@@ -1,1 +1,1 @@
-{"catalog":"cos-p5-1","state":"started"}
+{"catalog":"cos-p5-1","checks":{"correct":"pass","meter":"pass","paired":"pass","roundtrip":"pass"},"reason":"complete","state":"measured"}
