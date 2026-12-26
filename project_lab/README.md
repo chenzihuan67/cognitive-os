@@ -1,6 +1,6 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
-[两项目隔离校对与撤回](ISOLATED-LESSONS.md) · [音画对齐与开放标注](ALIGNMENT.md) · [实测与反例](FINDINGS.md) · [脱敏计数](EVIDENCE.json) · [视听插件](../media_lab/README.md) · [已有并行开发调查](../media_lab/PARALLEL.md)
+[同源资料去重计票](ORIGINS.md) · [两项目隔离校对与撤回](ISOLATED-LESSONS.md) · [音画对齐与开放标注](ALIGNMENT.md) · [实测与反例](FINDINGS.md) · [脱敏计数](EVIDENCE.json) · [视听插件](../media_lab/README.md) · [已有并行开发调查](../media_lab/PARALLEL.md)
 
 **只用受信任的公开测试资料。** 这个可单独移除的 Python 插件把一段视频、一条更正和它对其他资料的影响放在同一个项目下。它复用现有解码、SQLite、版本检查、查询、语音与可替换视觉接口。没有注册后台服务、接入核心记忆或自动下载模型。
 
@@ -46,6 +46,8 @@ with TemporaryDirectory() as td:
 
 | 操作 | 能得到什么 |
 |---|---|
+| `add-recording ORIGINAL.frames --part A.mp4 --part B.mp4` | 按完整原片参照一次核对并保存。同一录像的分段只作为一个来源 |
+| `origins ITEM`、`relate A B`、`separate A B` | 查看同源组、声明同源或解组。先用 `--preview` 检查变动，详见[来源规则](ORIGINS.md) |
 | `add FILE --scope rail` | 返回来源 ID。单独可加文本、图片、音频或短视频。视频可选 `--subtitles WORDS.srt`，语音模型目录和参数见视听插件 |
 | `find TEXT` | 原件或当前校对，附来源、单元、版本和时间。加 `--suggest` 才显示同句复用建议 |
 | `preview ITEM UNIT REV TEXT --teach --term TERM` | 只读模拟一次更正对同句建议和所选词条建议的影响。按新增、移除、内容改变和依据改变计数 |
