@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-media-vault-2ba4693-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-project-evidence-b96d925-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 20:38:34 UTC",
-  "scope": "Isolated media_lab and dedicated public CI. Synthetic windows library and audio/vision isolation, ASR evaluation, evidence and handoff. No private files, core, main, stable, receipts or home PC changes.",
+  "claimedAt": "2026-12-26 21:06:08 UTC",
+  "scope": "Standalone experiment only in project_lab/, media_lab/ and their dedicated public media-lab workflow. Reuse existing project and media storage patterns, explore isolation, learning, reversibility, interchange and multimedia evidence using public fixtures. No core, main, signing, deployment, stable, relays or real user material.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "b96d9257c51125e8d262c185c2e8f623578c76a3",
-  "status": "fc330cc lab suite 113 passed. CI 52006683463 success 3/3 including 2 AppContainer catalogs and 96 continuous frames. Home summary previously verified. d889dcd originals 29/30 positive. Evidence at media_lab/VAULT.md and PARALLEL.md.",
-  "releasedAt": "2026-12-26 21:05:37 UTC",
-  "next": "Fresh CAS required for adjacent test-only experiments. No home rerun needed. M01 remains unresolved. Core, main, stable and relays unchanged."
+  "status": "Experimental project isolation, reversible lifecycle and video evidence regression. Public synthetic fixtures only."
 }
