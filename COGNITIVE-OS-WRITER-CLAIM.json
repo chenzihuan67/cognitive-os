@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-relay-installer-b9de312",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-claim-retry-6438731",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 08:26:20 UTC",
+  "claimedAt": "2026-12-26 08:38:35 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Published verified Windows fixed-test ZIP and opt-in current-user sign-in installer. Hosted Windows 42/42; isolated startup marker, disable and collision checks passed. No home deployment.",
+  "status": "Investigate pending receipt and prevent pre-claim delivery stalls. Isolated relay plugin and installer only.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "6438731672f5095045db362c2d28a57d3581d146",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51921951497",
-  "releasedAt": "2026-12-26 08:30:50 UTC",
-  "next": "Mailbox slot 3 pending Windows startup. No source changes without fresh CAS. No changes to candidate or stable."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51921951497"
 }
