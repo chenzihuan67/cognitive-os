@@ -6,6 +6,7 @@ questions explicitly abstain. Callers must restrict input channels themselves.
 
 import io
 import re
+from fractions import Fraction
 from .motion import groups, extent, crossing, intervals
 
 
@@ -188,6 +189,16 @@ def windowed(obs, bounds):
     for name in ("speech", "subs", "records", "spoken"):
         if name in obs:
             result[name] = [row for row in obs[name] if included(row["span"])]
+            if name in ("subs", "spoken"):
+                # Out-of-window text must never become evidence. Retain only
+                # boundary times so a clipped overlapping cue can veto a claim.
+                result["partial_" + name] = [
+                    r["span"]
+                    for r in obs[name]
+                    if not included(r["span"])
+                    and clock(r["span"], 0) * 1000 < b
+                    and clock(r["span"], 1) * 1000 > a
+                ]
     if "rows" in obs:
         rows = obs["rows"]
         indices = [i for i, row in enumerate(rows) if included(row[0])]
@@ -235,12 +246,64 @@ def motion_question(match, rows):
     )
 
 
-def after_speech(match, rows, spoken):
-    """A complete transcript segment anchors a local, time-ordered visual query."""
-    from fractions import Fraction
+def clock(span, i):
+    return Fraction(span[i] * span[2], span[3])
 
-    def clock(span, i):
-        return Fraction(span[i] * span[2], span[3])
+
+def overlaps(span, start, end):
+    return clock(span, 0) < end and clock(span, 1) > start
+
+
+def caption_alignment(q, rows, obs, terms):
+    """Require one unambiguous cue and complete frame coverage on the exact clock."""
+    compare = "分别" in q
+    captions = obs.get("subs", [])
+    candidates = [
+        s
+        for s in captions
+        if compare or s["raw"].strip().rstrip("。！？!?，,.") == "门外"
+    ]
+    if len(candidates) != 1:
+        return abstain()
+    sub = candidates[0]
+    start, end = (clock(sub["span"], i) for i in (0, 1))
+    if (
+        start >= end
+        or any(overlaps(s["span"], start, end) for s in captions if s is not sub)
+        or any(overlaps(span, start, end) for span in obs.get("partial_subs", []))
+    ):
+        return abstain()
+    # Count every frame visible for a nonzero portion of the subtitle.
+    # Decimal rounding must occur only when presenting the final timestamp.
+    previous = None
+    visible = set()
+    count = 0
+    for span, m in rows:
+        if not overlaps(span, start, end):
+            continue
+        left, right = clock(span, 0), clock(span, 1)
+        if left >= right or (left > start if previous is None else left != previous):
+            return abstain()
+        palette = colors(m)
+        if len(palette) != 1:
+            return abstain()
+        visible.add(palette[0])
+        count += 1
+        previous = right
+    if previous is None or previous < end or len(visible) != 1:
+        return abstain()
+    answer = terms[visible.pop()]
+    if compare:
+        words = [x for x in terms.values() if x in sub["raw"]]
+        if len(words) != 1:
+            return abstain()
+        verdict = "冲突" if words[0] != answer else "一致"
+        answer = f"{words[0]}|{answer}|{verdict}"
+    return found(sub["span"], answer, "channel_check", frames=count)
+
+
+def after_speech(match, rows, spoken, partial=()):
+    """A complete transcript segment anchors a local, time-ordered visual query."""
 
     # Never count a substring inside a negated or merged phrase as a cue.
     candidates = [
@@ -255,9 +318,8 @@ def after_speech(match, rows, spoken):
     start, end = (clock(cue["span"], i) for i in (0, 1))
     if start < clock(rows[0][0], 0) or end >= clock(rows[-1][0], 1):
         return abstain()
-    if any(
-        s is not cue and clock(s["span"], 0) < end and clock(s["span"], 1) > start
-        for s in spoken
+    if any(overlaps(span, start, end) for span in partial) or any(
+        s is not cue and overlaps(s["span"], start, end) for s in spoken
     ):
         return abstain()
     # scan() checks continuity. Keep only complete frames after the cue.
@@ -337,7 +399,9 @@ def _query(q, obs, encoder, ocr_dir):
     records = obs.get("records", [])
     trigger = cue_query(q)
     if trigger:
-        return after_speech(trigger, rows, obs.get("spoken", []))
+        return after_speech(
+            trigger, rows, obs.get("spoken", []), obs.get("partial_spoken", [])
+        )
     terms = {"red": "红", "blue": "蓝", "yellow": "黄", "green": "绿"}
     if re.fullmatch(
         r"(?:人工确认|最新版|目前可用)的(?:站名|编号|标题|标注)是什么|当前甲库的标注是什么|关于名称有哪些分歧",
@@ -459,30 +523,7 @@ def _query(q, obs, encoder, ocr_dir):
             ordered=signals,
         )
     if timed and "字幕" in q:
-        for sub in obs.get("subs", []):
-            a, b = millis(sub["span"])
-            during = [m for span, m in rows if a <= millis(span)[0] < b]
-            if (
-                not during
-                or len({tuple(colors(m)) for m in during}) != 1
-                or len(colors(during[0])) != 1
-            ):
-                continue
-            col = terms[colors(during[0])[0]]
-            if "分别" in q:
-                words = [x for x in terms.values() if x in sub["raw"]]
-                if len(words) != 1:
-                    continue
-                verdict = "冲突" if words[0] != col else "一致"
-                return found(
-                    sub["span"],
-                    f"{words[0]}|{col}|{verdict}",
-                    "channel_check",
-                    frames=len(during),
-                )
-            if "门外" in q and "门外" in sub["raw"]:
-                return found(sub["span"], col, "channel_check", frames=len(during))
-        return abstain()
+        return caption_alignment(q, rows, obs, terms)
     if timed and "右边" in q:
         for run in groups(rows, lambda m: len(colors(m)) >= 2):
             choices = set()

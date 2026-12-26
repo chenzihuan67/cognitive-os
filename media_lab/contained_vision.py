@@ -102,7 +102,13 @@ def compare(payload, reference):
         and (probe["network_outcome"], probe["network_error"])
         in (("bounded_timeout", 0), ("access_denied", 10013))
     )
-    expected = dict(reference, post_inference_denied=True, source_read_only=True)
+    expected = dict(
+        reference,
+        post_inference_denied=True,
+        source_read_only=True,
+        other_subtitles_denied=True,
+        subtitles_read_only=True,
+    )
     require(
         type(result) is dict and encoded(result) == encoded(expected), "vision mismatch"
     )
@@ -111,6 +117,47 @@ def compare(payload, reference):
         loopback=probe["network_outcome"],
         matched=reference["frames"],
         cpu_verified=True,
+        reviewed_frames=reference["review"]["continuous"],
+        correction_and_withdrawal=True,
+        other_subtitles_denied=True,
+        subtitles_read_only=True,
         post_inference_denied=True,
         source_read_only=True,
     )
+
+
+def exercise(video, subtitles):
+    """Synthetic-only. Return no supplied text, identifiers, locations or embeddings."""
+    from .locate import timeline
+    from .transient import review
+
+    with review(video, subtitles) as (lib, key):
+        (row,) = lib.find("灯片段")
+        require(row["channel"] == "subtitle" and row["item"] == key)
+        old = lib.current()
+        batch = timeline(
+            lib, key, ["两盏灯谁先亮", "字幕和画面分别是什么颜色"], expected=old
+        )
+        order, check = batch["results"]
+        require(order["answer"] in ("黄", "绿") and order["time"] == [0, 6000])
+        color = order["answer"]
+        require(
+            check["answer"] == f"{color}|{color}|一致" and check["time"] == [1000, 2000]
+        )
+        require(check["evidence"]["frames"] == 8)
+        new = lib.correct(key, row["unit"], 0, "复核记录")
+        require(new != old and not lib.find("灯片段"))
+        (edited,) = lib.find("复核记录")
+        require(edited["revision"] == 1 and edited["status"] == "reviewed")
+        lib.withdraw(key)
+        require(not lib.find("复核记录"))
+        with lib.transaction() as (db, doc):
+            require(not doc["items"] and len(doc["denied"]) == 2)
+            require(db.execute("SELECT count(*) FROM assets").fetchone() == (0,))
+        return dict(
+            first_yellow=color == "黄",
+            continuous=batch["decoded"],
+            checked=True,
+            corrected=True,
+            withdrawn=True,
+        )

@@ -191,99 +191,42 @@ def search(doc, q, *, suggest=False, limit=20):
         return [rows[i - 1] for (i,) in matches]
 
 
-class Library:
-    """Caller holds an owner-selected root. Neither models nor media select a root."""
+def _empty():
+    return dict(
+        format="cos-media-public/1",
+        library=uuid.uuid4().hex,
+        epoch=0,
+        items={},
+        denied=[],
+    )
 
-    def __init__(self, root):
-        self.root = path_check(root, True)
-        self.db = path_check(self.root / "catalog.sqlite3")
-        self.guard = path_check(self.root.with_name(self.root.name + ".head.sqlite3"))
-        self.identity = read(self.root / "library.id", 32).decode("ascii")
 
-    @classmethod
-    def create(cls, root, *, restore=None, expected=None, _pending=False):
-        if restore is not None:
-            doc = inspect_bundle(restore, expected)
-        else:
-            doc = dict(
-                format="cos-media-public/1",
-                library=uuid.uuid4().hex,
-                epoch=0,
-                items={},
-                denied=[],
-            )
-        p = Path(root).absolute()
-        path_check(p.parent, True)
-        guard = p.with_name(p.name + ".head.sqlite3")
-        require(not os.path.lexists(guard), "existing authority")
-        p.mkdir(mode=0o700)
-        with closing(sqlite3.connect(p / "catalog.sqlite3")) as db, db:
-            db.executescript("""
-                CREATE TABLE live(id INTEGER PRIMARY KEY CHECK(id=1), head TEXT, manifest BLOB);
-                CREATE TABLE assets(sha TEXT PRIMARY KEY, data BLOB NOT NULL);
-                CREATE TABLE cache(item TEXT, profile TEXT, n INTEGER, vec BLOB NOT NULL, checksum TEXT,
-                                    PRIMARY KEY(item,profile,n));
-            """)
-            for item in doc["items"].values():
-                for asset in item["assets"]:
-                    blob = read(Path(restore) / asset["sha"])
-                    require(digest(blob) == asset["sha"])
-                    db.execute("INSERT INTO assets VALUES(?,?)", (asset["sha"], blob))
-            db.execute("INSERT INTO live VALUES(1,?,?)", (receipt(doc), encoded(doc)))
-        # Independent sibling checkpoint. Never copied by export or restored from data.
-        with guard.open("xb"):
-            pass
-        with closing(sqlite3.connect(guard)) as db, db:
-            db.execute(
-                "CREATE TABLE authority(id INTEGER PRIMARY KEY CHECK(id=1),head TEXT,active INTEGER)"
-            )
-            db.execute(
-                "INSERT INTO authority VALUES(1,?,?)", (receipt(doc), int(not _pending))
-            )
-        publish_file(p / "library.id", doc["library"].encode())
-        return cls(p)
+def _tables(db):
+    db.executescript("""
+        CREATE TABLE live(id INTEGER PRIMARY KEY CHECK(id=1), head TEXT, manifest BLOB);
+        CREATE TABLE assets(sha TEXT PRIMARY KEY, data BLOB NOT NULL);
+        CREATE TABLE cache(item TEXT, profile TEXT, n INTEGER, vec BLOB NOT NULL, checksum TEXT,
+                            PRIMARY KEY(item,profile,n));
+    """)
 
-    @contextmanager
-    def transaction(self):
-        for file in (self.db, self.guard):
-            path_check(file)
-            for suffix in ("-journal", "-shm", "-wal"):
-                p = Path(str(file) + suffix)
-                if os.path.lexists(p):
-                    path_check(p)
-        with (
-            closing(
-                sqlite3.connect(self.db.as_uri() + "?mode=rw", uri=True, timeout=3)
-            ) as db,
-            db,
-        ):
-            db.execute("PRAGMA trusted_schema=OFF")
-            db.execute("PRAGMA secure_delete=ON")
-            db.execute("ATTACH DATABASE ? AS gate", (self.guard.as_uri() + "?mode=rw",))
-            for name in ("main", "gate"):
-                require(
-                    db.execute(f"PRAGMA {name}.journal_mode").fetchone() == ("delete",),
-                    "rollback journal required",
-                )
-                db.execute(f"PRAGMA {name}.synchronous=FULL")
-            db.execute("BEGIN IMMEDIATE")
-            head, raw = db.execute(
-                "SELECT head,manifest FROM live WHERE id=1"
-            ).fetchone()
-            require(
-                db.execute(
-                    "SELECT head,active FROM gate.authority WHERE id=1"
-                ).fetchone()
-                == (head, 1),
-                "missing, retired or divergent authority",
-            )
-            require(len(raw) <= MAX_MANIFEST)
-            doc = validate(json.loads(raw, object_pairs_hook=unique))
-            require(
-                self.identity == doc["library"] and head == receipt(doc),
-                "foreign or corrupted state",
-            )
-            yield db, doc
+
+class _Review:
+    """Shared evidence operations. Only the persistent owner has file methods."""
+
+    def _checked(self, db):
+        head, raw = db.execute("SELECT head,manifest FROM live WHERE id=1").fetchone()
+        require(
+            db.execute("SELECT head,active FROM gate.authority WHERE id=1").fetchone()
+            == (head, 1),
+            "missing, retired or divergent authority",
+        )
+        require(len(raw) <= MAX_MANIFEST)
+        doc = validate(json.loads(raw, object_pairs_hook=unique))
+        require(
+            self.identity == doc["library"] and head == receipt(doc),
+            "foreign or corrupted state",
+        )
+        return doc
 
     @staticmethod
     def commit(db, doc):
@@ -301,51 +244,6 @@ class Library:
         )
         return receipt(doc)
 
-    def handover(self, destination):
-        """Cold reconstruction then one atomic switch between same-volume owner labs.
-
-        An incomplete target stays inactive. No grant to an arbitrary backup.
-        """
-        import tempfile
-
-        dest = Path(destination).absolute()
-        parent = path_check(dest.parent, True)
-        require(
-            parent.stat().st_dev == self.root.stat().st_dev
-            and not dest.is_relative_to(self.root),
-            "handover requires separate same-volume destination",
-        )
-        with tempfile.TemporaryDirectory(dir=parent) as tmp:
-            folder = Path(tmp) / "copy"
-            token = self.export(folder)
-            next_lib = Library.create(
-                dest, restore=folder, expected=token, _pending=True
-            )
-        with self.transaction() as (db, doc):
-            require(receipt(doc) == token, "changed during handover")
-            db.execute(
-                "ATTACH DATABASE ? AS successor",
-                (next_lib.guard.as_uri() + "?mode=rw",),
-            )
-            require(
-                db.execute("PRAGMA successor.journal_mode").fetchone() == ("delete",)
-            )
-            require(
-                db.execute(
-                    "UPDATE gate.authority SET active=0 WHERE id=1 AND active=1 AND head=?",
-                    (token,),
-                ).rowcount
-                == 1
-            )
-            require(
-                db.execute(
-                    "UPDATE successor.authority SET active=1 WHERE id=1 AND active=0 AND head=?",
-                    (token,),
-                ).rowcount
-                == 1
-            )
-        return next_lib
-
     def current(self):
         with self.transaction() as (_, doc):
             return receipt(doc)
@@ -354,18 +252,9 @@ class Library:
         with self.transaction() as (_, doc):
             return search(doc, q, suggest=suggest)
 
-    def add(self, files, scope="public", **options):
+    def _ingest(self, scope, assets, blobs, **options):
         from .decode import extract, profile
 
-        require(1 <= len(files) <= 2 and label(scope, 64))
-        assets = []
-        blobs = []
-        for f in files:
-            path = Path(f)
-            kind = path.suffix[1:].lower()
-            data = read(path)
-            assets.append(dict(sha=digest(data), size=len(data), kind=kind))
-            blobs.append(data)
         recipe = profile(assets, **options)
         with self.transaction() as (_, doc):
             old = receipt(doc)
@@ -423,6 +312,132 @@ class Library:
         ).fetchone()[0]
         require(digest(blob) == a["sha"] and len(blob) == a["size"], "corrupt asset")
         return blob
+
+
+class Library(_Review):
+    """Caller holds an owner-selected root. Neither models nor media select a root."""
+
+    def __init__(self, root):
+        self.root = path_check(root, True)
+        self.db = path_check(self.root / "catalog.sqlite3")
+        self.guard = path_check(self.root.with_name(self.root.name + ".head.sqlite3"))
+        self.identity = read(self.root / "library.id", 32).decode("ascii")
+
+    @classmethod
+    def create(cls, root, *, restore=None, expected=None, _pending=False):
+        if restore is not None:
+            doc = inspect_bundle(restore, expected)
+        else:
+            doc = _empty()
+        p = Path(root).absolute()
+        path_check(p.parent, True)
+        guard = p.with_name(p.name + ".head.sqlite3")
+        require(not os.path.lexists(guard), "existing authority")
+        p.mkdir(mode=0o700)
+        with closing(sqlite3.connect(p / "catalog.sqlite3")) as db, db:
+            _tables(db)
+            for item in doc["items"].values():
+                for asset in item["assets"]:
+                    blob = read(Path(restore) / asset["sha"])
+                    require(digest(blob) == asset["sha"])
+                    db.execute("INSERT INTO assets VALUES(?,?)", (asset["sha"], blob))
+            db.execute("INSERT INTO live VALUES(1,?,?)", (receipt(doc), encoded(doc)))
+        # Independent sibling checkpoint. Never copied by export or restored from data.
+        with guard.open("xb"):
+            pass
+        with closing(sqlite3.connect(guard)) as db, db:
+            db.execute(
+                "CREATE TABLE authority(id INTEGER PRIMARY KEY CHECK(id=1),head TEXT,active INTEGER)"
+            )
+            db.execute(
+                "INSERT INTO authority VALUES(1,?,?)", (receipt(doc), int(not _pending))
+            )
+        publish_file(p / "library.id", doc["library"].encode())
+        return cls(p)
+
+    @contextmanager
+    def transaction(self):
+        for file in (self.db, self.guard):
+            path_check(file)
+            for suffix in ("-journal", "-shm", "-wal"):
+                p = Path(str(file) + suffix)
+                if os.path.lexists(p):
+                    path_check(p)
+        with (
+            closing(
+                sqlite3.connect(self.db.as_uri() + "?mode=rw", uri=True, timeout=3)
+            ) as db,
+            db,
+        ):
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("ATTACH DATABASE ? AS gate", (self.guard.as_uri() + "?mode=rw",))
+            for name in ("main", "gate"):
+                require(
+                    db.execute(f"PRAGMA {name}.journal_mode").fetchone() == ("delete",),
+                    "rollback journal required",
+                )
+                db.execute(f"PRAGMA {name}.synchronous=FULL")
+            db.execute("BEGIN IMMEDIATE")
+            doc = self._checked(db)
+            yield db, doc
+
+    def handover(self, destination):
+        """Cold reconstruction then one atomic switch between same-volume owner labs.
+
+        An incomplete target stays inactive. No grant to an arbitrary backup.
+        """
+        import tempfile
+
+        dest = Path(destination).absolute()
+        parent = path_check(dest.parent, True)
+        require(
+            parent.stat().st_dev == self.root.stat().st_dev
+            and not dest.is_relative_to(self.root),
+            "handover requires separate same-volume destination",
+        )
+        with tempfile.TemporaryDirectory(dir=parent) as tmp:
+            folder = Path(tmp) / "copy"
+            token = self.export(folder)
+            next_lib = Library.create(
+                dest, restore=folder, expected=token, _pending=True
+            )
+        with self.transaction() as (db, doc):
+            require(receipt(doc) == token, "changed during handover")
+            db.execute(
+                "ATTACH DATABASE ? AS successor",
+                (next_lib.guard.as_uri() + "?mode=rw",),
+            )
+            require(
+                db.execute("PRAGMA successor.journal_mode").fetchone() == ("delete",)
+            )
+            require(
+                db.execute(
+                    "UPDATE gate.authority SET active=0 WHERE id=1 AND active=1 AND head=?",
+                    (token,),
+                ).rowcount
+                == 1
+            )
+            require(
+                db.execute(
+                    "UPDATE successor.authority SET active=1 WHERE id=1 AND active=0 AND head=?",
+                    (token,),
+                ).rowcount
+                == 1
+            )
+        return next_lib
+
+    def add(self, files, scope="public", **options):
+        require(1 <= len(files) <= 2 and label(scope, 64))
+        assets = []
+        blobs = []
+        for f in files:
+            path = Path(f)
+            kind = path.suffix[1:].lower()
+            data = read(path)
+            assets.append(dict(sha=digest(data), size=len(data), kind=kind))
+            blobs.append(data)
+        return self._ingest(scope, assets, blobs, **options)
 
     def export(self, out):
         base = Path(out).absolute()

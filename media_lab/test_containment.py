@@ -28,9 +28,20 @@ class ContainerProof(unittest.TestCase):
             provider="CPUExecutionProvider",
             clock="a" * 64,
             output="b" * 64,
+            review=dict(
+                first_yellow=True,
+                continuous=48,
+                checked=True,
+                corrected=True,
+                withdrawn=True,
+            ),
         )
         self.actual = dict(
-            self.expected, post_inference_denied=True, source_read_only=True
+            self.expected,
+            post_inference_denied=True,
+            source_read_only=True,
+            other_subtitles_denied=True,
+            subtitles_read_only=True,
         )
 
     def payload(self):

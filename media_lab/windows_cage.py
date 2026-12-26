@@ -20,7 +20,7 @@ MEDIA = r"""
 stage="load"
 try:
     sys.path.insert(0,str(Path(__file__).parent))
-    from media_lab.contained_vision import qualify,MAX_CLIP
+    from media_lab.contained_vision import qualify,MAX_CLIP,exercise
     from media_lab.real_vision import NAME,SIZE
     stage="input"
     def limited(path,n):
@@ -31,7 +31,20 @@ try:
     weights=limited(Path(__file__).with_name(NAME), SIZE)
     stage="inference"
     reply=qualify(data,weights)
+    stage="catalog"
+    caption=selected.with_name("words.srt")
+    reply["review"]=exercise(data,limited(caption,65536))
     stage="postcheck"
+    try:
+        with Path(forbidden).with_name("words.srt").open("rb"):
+            pass
+    except PermissionError:
+        reply["other_subtitles_denied"]=True
+    try:
+        with caption.open("r+b"):
+            pass
+    except PermissionError:
+        reply["subtitles_read_only"]=True
     try:
         with Path(forbidden).open("rb"):
             pass
@@ -100,7 +113,7 @@ def _run_one(root, exe, runtime, work, chosen, other, expected, env):
             require(not grants.exists(), "stale grants")
             if result.returncode:
                 # Never relay a child's arbitrary stdout or traceback into public logs.
-                for stage in ("load", "input", "inference", "postcheck"):
+                for stage in ("load", "input", "inference", "catalog", "postcheck"):
                     if result.stdout.rstrip().endswith(
                         json.dumps({"stage": stage}).encode()
                     ):
@@ -119,8 +132,7 @@ def run():
     )
     require(os.environ.get("GITHUB_REPOSITORY") == "chenzihuan67/cognitive-os")
     from docs.research.experiments.windows_oss_worker_probe import PROBE, stage_runtime
-    from .test_media import video_fixture
-    from .pilot_fixtures import movie, scene
+    from .pilot_fixtures import movie, scene, srt
     from .decode import video
     from .portable import digest, encoded
 
@@ -144,6 +156,13 @@ def run():
             "device.py",
             "real_vision.py",
             "contained_vision.py",
+            "transient.py",
+            "locate.py",
+            "evidence.py",
+            "vision.py",
+            "glyphs.py",
+            "motion.py",
+            "queries.py",
         ):
             shutil.copyfile(repo / "media_lab" / f, package / f)
         shutil.copyfile(
@@ -155,16 +174,25 @@ def run():
         for folder in (a, b):
             folder.mkdir()
             (folder / "public.txt").write_bytes(b"public synthetic probe")
-        video_fixture(a / "scene.mp4")
-        movie(
-            b / "scene.mp4",
-            [scene("T01", t, 0, 6000, None) for t in range(0, 6000, 125)],
-        )
+        for folder, tag, text in ((a, "T01", "黄灯片段"), (b, "T02", "绿灯片段")):
+            movie(
+                folder / "scene.mp4",
+                [scene(tag, t, 0, 6000, None) for t in range(0, 6000, 125)],
+            )
+            srt(folder / "words.srt", 1000, 2000, text)
+        subtitles = [(f / "words.srt").read_bytes() for f in (a, b)]
         # The host reference is for these two generated public fixtures only.
         # There is no caller-supplied path and no fallback after a sandbox failure.
         fixtures = [(f / "scene.mp4").read_bytes() for f in (a, b)]
         reference = [qualify(data, weights) for data in fixtures]
-        for data, proof in zip(fixtures, reference):
+        for idx, (data, proof) in enumerate(zip(fixtures, reference, strict=True)):
+            proof["review"] = dict(
+                first_yellow=idx == 0,
+                continuous=48,
+                checked=True,
+                corrected=True,
+                withdrawn=True,
+            )
             require(proof["clock"] == digest(encoded([s for s, _ in video(data)])))
         require(reference[0]["output"] != reference[1]["output"])
         env = {k: os.environ[k] for k in ("LOCALAPPDATA", "SystemRoot", "WINDIR")}
@@ -184,7 +212,8 @@ def run():
         require(
             all(
                 (folder / "scene.mp4").read_bytes() == data
-                for folder, data in zip((a, b), fixtures)
+                and (folder / "words.srt").read_bytes() == sub
+                for folder, data, sub in zip((a, b), fixtures, subtitles, strict=True)
             )
         )
     require(not root.exists())
