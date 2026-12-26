@@ -1,6 +1,6 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
-[实测与反例](FINDINGS.md) · [脱敏计数](EVIDENCE.json) · [视听插件](../media_lab/README.md) · [已有并行开发调查](../media_lab/PARALLEL.md)
+[音画对齐与开放标注](ALIGNMENT.md) · [实测与反例](FINDINGS.md) · [脱敏计数](EVIDENCE.json) · [视听插件](../media_lab/README.md) · [已有并行开发调查](../media_lab/PARALLEL.md)
 
 **只用受信任的公开测试资料。** 这个可单独移除的 Python 插件把一段视频、一条更正和它对其他资料的影响放在同一个项目下。它复用现有解码、SQLite、版本检查、查询、语音与可替换视觉接口。没有注册后台服务、接入核心记忆或自动下载模型。
 
