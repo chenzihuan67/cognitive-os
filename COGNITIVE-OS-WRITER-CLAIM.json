@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-reel-cba1aaa-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 22:55:51 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "cba1aaa1ec51d8d4373d7211652ecfad9f1d6815",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "00b55fa4ed53574a49a0b96a15433048077a3cf6",
+  "status": "eaf2a8f run 52022465461 all 3 jobs passed. Local 113+115. Source 4320 frames matched with 3 negative controls. 4455 public frame clocks and OTIO independent reopen checked.",
+  "releasedAt": "2026-12-26 23:11:59 UTC",
+  "next": "Do not infer capture or independent learning evidence from edited segments. Grouped origins still needed. No private, home, main, core, relay, stable or production change. Fresh claim required."
 }
