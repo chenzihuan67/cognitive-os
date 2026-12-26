@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-routing-0b3122b",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 08:52:51 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "PR6 handoff 8089048826. Work on offline unified routing, CLI and qualification. No new relay tasks, no paid calls.",
+  "status": "PR6 handoff 8089048826. Independent offline queue batches, log triage, gated offer selection, client protocols. Linux and hosted Windows 60/60. Optional-layout Linux core 574 incl 77 skipped; node 14/14. Uninstall matched all 409 candidate files. No paid turns, production or relay dispatch.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "0b3122b9b0884ff8f7bdea1b204e1e2ba1f11742",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51923153503"
+  "experimentHead": "5ef5131964d8f435d88bc8f7f20fc5f00be57247",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51925515198",
+  "releasedAt": "2026-12-26 09:05:30 UTC",
+  "next": "Fresh CAS for source edits. Home RTX and commercial account qualification remain separate, no manual message relay or user tasks requested. No quota saving claim."
 }
