@@ -32,12 +32,8 @@ class Usage(unittest.TestCase):
             {
                 "weekly": 63,
                 "5h": 100,
-                "weekly_reset": datetime(
-                    2032, 8, 8, 16, 42, tzinfo=UTC
-                ).timestamp(),
-                "5h_reset": datetime(
-                    2032, 8, 7, 13, 15, tzinfo=UTC
-                ).timestamp(),
+                "weekly_reset": datetime(2032, 8, 8, 16, 42, tzinfo=UTC).timestamp(),
+                "5h_reset": datetime(2032, 8, 7, 13, 15, tzinfo=UTC).timestamp(),
             },
         )
 
