@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-log-pair-9b96d81",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 07:48:22 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Personal Codex compute_lab only. Reproduce and fix missing plain FAIL, offline paired evaluation and tests.",
+  "status": "Windows owner reports Antigravity MCP calls at 9b96d81. Fixed missing plain FAIL and child overflow race. Added offline pair evaluator. Hosted Windows and Linux 29/29, Codex MCP local replay counted all four lines. No main, candidate, signing or deployment changes.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "9b96d81f49b2aa50929f4de38f2aaea0aacdb19c",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51915375864"
+  "experimentHead": "3f78554c9ffcc1144042f50ea553e85f961f7c96",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51917940633",
+  "releasedAt": "2026-12-26 07:52:24 UTC",
+  "next": "Reuse personal isolated venv, fresh MCP session. Live subscription comparison only with verified no paid fallback. Fresh CAS required."
 }
