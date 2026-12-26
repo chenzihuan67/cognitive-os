@@ -13,7 +13,7 @@ from project_lab.project import create, head, Project
 POSITIONS = [8000, 24000, 81920, 118400]
 
 
-def make(file, *, samples=None):
+def make(file, *, samples=None, moving=False):
     import av
     import numpy as np
 
@@ -36,6 +36,9 @@ def make(file, *, samples=None):
             ticks = len(samples) // 1600
         for tick in range(ticks):
             pixels = np.full((64, 96, 3), tick * 3, dtype=np.uint8)
+            if moving:
+                left = 4 + (tick * 3) % 60
+                pixels[8:56, left : left + 28] = [220, 14, 40]
             frame = av.VideoFrame.from_ndarray(pixels, format="rgb24")
             frame.pts, frame.time_base = tick, Fraction(1, 10)
             for packet in v.encode(frame):
