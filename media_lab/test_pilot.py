@@ -187,3 +187,27 @@ class Visual(unittest.TestCase):
         self.assertEqual(
             locate(self.lib, k, "背包是否已放进汽车")["status"], "insufficient"
         )
+
+    def test_blank_background_with_corner_mark(self):
+        from PIL import Image, ImageDraw
+        from media_lab.queries import visible_structure
+
+        for color in ("red", "white"):
+            im = Image.new("RGB", (512, 288), color)
+            ImageDraw.Draw(im).rectangle((1, 1, 9, 9), fill="black")
+            self.assertFalse(visible_structure(im))
+            ImageDraw.Draw(im).rectangle((65, 68, 224, 219), fill="blue")
+            self.assertTrue(visible_structure(im))
+
+    def test_unreliable_reference_no_hit(self):
+        from PIL import Image
+        from media_lab.queries import solve
+
+        image = Image.new("RGB", (512, 288), "white")
+        target = scene("V05", 1000, 500, 2000, None)
+        result = solve(
+            "这张参考图对应哪段视频",
+            {"pics": [image], "rows": [([0, 1, 1, 8], {})], "reference": target},
+            Color(),
+        )
+        self.assertEqual(result["status"], "insufficient")

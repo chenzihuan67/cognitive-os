@@ -117,6 +117,19 @@ def colors(m):
     return [k for k in ("red", "blue", "yellow", "green") if k in m]
 
 
+def visible_structure(image):
+    """Reject almost uniform candidates whose variance is just a corner mark.
+
+    Compare channel percentiles rather than a mean across RGB: a uniformly
+    saturated panel should not count as a detailed reference match either.
+    """
+    import numpy as np
+
+    thumbnail = np.asarray(image.convert("RGB").resize((96, 54)))
+    lo, hi = np.percentile(thumbnail, (0.5, 99.5), axis=(0, 1))
+    return bool(np.max(hi - lo) >= 12)
+
+
 def solve(q, obs, encoder=None, ocr_dir=None):
     from .vision import normalized
     from .glyphs import CODES, ORDINALS
@@ -352,6 +365,8 @@ def solve(q, obs, encoder=None, ocr_dir=None):
                     alphabet=CODES if ("编号" in q or "数字" in q) else None,
                 )
             if answer:
+                if "编号" in q and any(c in answer["quote"] for c in "O0I1l"):
+                    answer["verify_glyphs"] = True
                 output.append(
                     found(extent(rows[i:j]), answer["quote"], "screen_text", **answer)
                 )
@@ -376,10 +391,14 @@ def solve(q, obs, encoder=None, ocr_dir=None):
             if reference is not None
             else norm(encoder.text(q))
         )
+        if reference is not None and not visible_structure(reference):
+            return abstain()
         ranked = []
         for i, j in shots(rows, pics):
             img = pics[(i + j) // 2]
             if np.asarray(img.convert("L")).std() < 3:
+                continue
+            if reference is not None and not visible_structure(img):
                 continue
             masks = rows[(i + j) // 2][1]
             if "黄信封" in q and "yellow" not in masks:
