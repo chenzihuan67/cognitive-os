@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-audit-5ef5131",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-windows-bridge-07a8d66",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 09:09:05 UTC",
+  "claimedAt": "2026-12-26 09:57:02 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "07a8d66. Opt-in local MCP advice and replay, sealed receipts, CLI stdin deadlines and series scoring. Win/Linux plugin 76/76 each. Matched Linux core 497 passed + 77 skipped, 71/71 optional followups. Hosted Windows core 443 passed + 131 skipped. Node 14/14 on each. Codex MCP with CPU Qwen, offline local CLI trial, 8 local A/B generations. No subscription savings established.",
+  "status": "Diagnose unclaimed #4. Owner-initiated fixed acceptance and Antigravity protocol only. No cloud claim, no paid turns, no global client settings.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "07a8d66d40e86b446835deb0debaaeddfef1653a",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51927544259",
-  "releasedAt": "2026-12-26 09:39:22 UTC",
-  "next": "Acquire a new CAS before further source writes. No paid turns or home dispatch. Home GPU, personal commercial end-to-end turns and subscription measurements remain separate."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51927544259"
 }
