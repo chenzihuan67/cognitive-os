@@ -18,9 +18,13 @@ def permitted(permit, key, backend, digest):
         and permit.get("digest") == digest
         and permit.get("personal_subscription_only") is True
         and permit.get("paid_fallback_disabled") is True
+        and type(permit.get("extra_fee_micros", 0)) is int
+        and permit.get("extra_fee_micros", 0) == 0
+        and type(permit.get("reserve", 0)) is int
+        and permit.get("reserve", 0) >= 0
         and permit.get("reliable") is True
         and type(permit.get("remaining")) is int
-        and permit["remaining"] > 0
+        and permit["remaining"] > permit.get("reserve", 0)
         and type(permit.get("expires")) is int
         and time.time() < permit["expires"] <= time.time() + 300
         and type(permit.get("profile")) is str

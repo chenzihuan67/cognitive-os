@@ -6,6 +6,7 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
+from importlib.util import find_spec
 from pathlib import Path
 
 from .clients import agy_probe, binary, codex_probe, sdk_check
@@ -82,6 +83,8 @@ def private_home():
 
 def client(name, cancelled):
     require(name in CLIENTS)
+    if find_spec("mcp") is None:
+        return {"status": "unavailable"}
     path = "" if name == "sdk" else binary("agy" if name == "antigravity" else name)
     if path is None:
         return {"status": "unavailable"}

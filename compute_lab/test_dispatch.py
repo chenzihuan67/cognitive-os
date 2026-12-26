@@ -155,6 +155,16 @@ class Dispatcher(unittest.TestCase):
         self.lab.queue.claim(KEY)
         self.assertEqual(self.lab.drain()["stop"], "running")
 
+    def test_missing_sdk_no_client_launch(self):
+        from compute_lab.protocol import client
+
+        with (
+            patch("compute_lab.protocol.find_spec", return_value=None),
+            patch("compute_lab.protocol.invoke") as launch,
+        ):
+            self.assertEqual(client("sdk", lambda: False), {"status": "unavailable"})
+            launch.assert_not_called()
+
     def test_queued_client(self):
         with self.assertRaises(ValueError):
             self.lab.submit(
@@ -166,6 +176,52 @@ class Dispatcher(unittest.TestCase):
         ) as run:
             self.assertEqual(self.lab.drain()["stop"], "empty")
             run.assert_called_once()
+
+    def test_catalog_gpu_preference_no_extra_turn(self):
+        from compute_lab.inference import select_installed
+
+        installed = [
+            {"name": "text-a", "bytes": 5000},
+            {"name": "text-b", "bytes": 6000},
+            {"name": "embed", "bytes": 100},
+        ]
+        with (
+            patch(
+                "compute_lab.inference.api.status",
+                return_value={"installed": installed},
+            ),
+            patch(
+                "compute_lab.inference.api.request_json",
+                return_value={"models": [{"name": "text-b", "size_vram": 1000}]},
+            ),
+            patch(
+                "compute_lab.inference.api.model_details", return_value=["completion"]
+            ) as details,
+            patch("compute_lab.inference.api.generate_text") as generate,
+        ):
+            self.assertEqual(select_installed(), "text-b")
+            details.assert_called_once_with("text-b")
+            generate.assert_not_called()
+
+    def test_catalog_excludes_oversize_and_nontext(self):
+        from compute_lab.inference import select_installed
+
+        installed = [
+            {"name": "big", "bytes": 8_000_000_000},
+            {"name": "embed", "bytes": 800},
+        ]
+        with (
+            patch(
+                "compute_lab.inference.api.status",
+                return_value={"installed": installed},
+            ),
+            patch("compute_lab.inference.api.request_json", side_effect=TimeoutError),
+            patch(
+                "compute_lab.inference.api.model_details", return_value=["embedding"]
+            ) as details,
+        ):
+            self.assertIsNone(select_installed())
+            details.assert_called_once_with("embed")
 
     def test_triage(self):
         def triage(text):

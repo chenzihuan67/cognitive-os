@@ -2,6 +2,34 @@
 
 私人 Codex 在 PR #6 候选 c1c03fb9ebe0457fce04fdcc5ead282f77092f15 上的独立插件。仅在可信、干净的实验副本中，从仓库根目录运行。Python 3.11+。没有自动安装、登录、服务、发布、记忆写入或默认商业推理。不要接入生产实例。
 
+## 开发自检和队列调度
+
+日常可用独立 Python 环境执行一条命令。它会在临时实例中运行队列及运行时回归、查找 work_once、统计 1100 行固定样本，重新打开队列并验证实际可用的两个客户端。不会提交商业推理请求。需要已安装的官方 MCP Python SDK 及相应原生 CLI。只在可信实验副本运行。
+
+    python -B -m compute_lab.develop --strict
+
+已安装客户端不全时可去掉 --strict，检查每项 status。可重复传 --log 本地文件，最多 16 项，每项 256 KiB。文件留在本地，临时实例保存处理中的明文，输出仅包含这些文件的数字摘要。triage 解析单次 unittest 汇总或 Node 的 TAP、ℹ 汇总。日志统计成功不表示测试通过，另看 failed、skipped。摘要只保留数量，不能恢复诊断详情。未知格式或数量冲突返回 invalid_evidence，后续任务可以继续。
+
+直接复用已有专用目录时，submit 多项后执行以下命令。默认每批最多 32 项，上限 128。drain 不跨过正在执行的任务，也不自动启动模型。stop 为 owner_required 时由宿主根据已有授权 work 指定任务，随后可再次 drain。结构化结果由 status 获取。用相同任务 ID 恢复。
+
+    python -B -m compute_lab drain --root "$HOME/cos-compute-lab" --limit 32
+
+client 操作只接受 {"provider":"codex"}、{"provider":"antigravity"} 或 {"provider":"sdk"}。Codex 启动独立 app-server，在无模型轮次的临时线程内调用白名单 MCP 工具。Antigravity 使用 acp initialize 和隔离的 mcp list，核对协议与配置，未创建登录会话。sdk 经 stdio 调用真实 CPU 工具。商业客户端不能从 MCP 反向触发 client、drain 或 advice。独立的 python -B -m compute_lab.exec_contract 使用真实 Codex exec 及一次性回环合成响应，校验 stdin、JSONL 与业务回显。无模型推理，不能作为订阅额度证据。
+
+### 路由和可插拔适配
+
+CPU 请求只做输入校验后入队，领取后才做实际计算。低难度 advice 的 work --model auto 从本地 Ollama 目录筛选小于 8 GB 的已安装标签，优先已有显存驻留，再按体积和名称排序。最多核对三个候选的文本能力。继续使用原 ollama_adapter，仅对最终模型调用一次 generate_text。显存驻留不保证执行设备。该选项与 accept --model auto 的专用 Qwen 硬件验收分开。
+
+高难度且公开的 auto 请求可在原有 --permit 文件内使用 {"offers":[...]}。每项保留单任务授权全部字段，另需 tasks（仅 check 或 review 的列表）、reliability_percent（1 至 100 的整数）、reserve（非负且与 remaining 同单位）、extra_fee_micros（只能是整数 0）。由可信宿主核实账号、能力、可靠性和额度后生成，调用方声明不能证明计费事实。未核实就不给许可。不得将真实许可放进仓库、MCP 或模型上下文。
+
+先排除不匹配任务、已暂停、未安装、过期、不可用、收费或余量不足的候选，再按可靠性和各自相对剩余额度选择，平局以名称确定。调用后即使发生限流也不改投其他厂商。旧版单许可仍可用。费用和余量检查只约束本次调用，不保证账号没有其他并发消耗。
+
+可信 Python 宿主可在进程内用 dispatch.register(name, Adapter) 注册已审计实现。接口为原生 binary 名称、args(固定提示) 返回参数数组和 stdin 字节、parse(输出) 返回答案和用量。默认探测 --help。不要从用户数据动态导入模块。另一个进程需要相同注册。退出进程即卸载注册，不影响核心。Claude Code 和 Gemini CLI 尚未登记或验证。
+
+### 验收证据的适用范围
+
+本分支中的旧版 Windows Relay 压缩包固定了各自源码，不会随分支更新。新功能从本实验分支源码执行，不需要安装接入包、启动常驻进程或更改用户全局配置。卸载临时自检只需退出程序。持久队列请先确认工作进程退出，核对未决请求并保存所需回执，再移除独立目录。严禁删除生产实例。
+
 ## 一次验收
 
 ```powershell
@@ -39,7 +67,7 @@ python -B -m compute_lab status "$key" --root "$state"
 - FIFO 每次领取一个任务。未轮到时返回 pending。断点恢复先 status，对 pending 再 work。另一个终端可用 cancel 替换 status。待执行任务直接取消，已经运行的子进程轮询取消信号，核心失败态下看 result.status。CPU 短操作可能已完成。超时及取消对本机进程组或 Windows taskkill /T 生效，不保证远端请求或已脱离的子进程停止。
 - 崩溃后 running 阻止继续执行。核对回执、供应商状态及进程树，确认全部停止后才可用 confirm-stopped 替换 status。只标 interrupted，不会重放。非成功外部调用留下对应供应商的 .hold 文件，核对费用、重置时间和任务结果后由本人移除。不要自动清锁或重试。不要用 CLI 退出码代替任务状态。
 - op 可为上述 CPU 操作、tests、probe 或 advice。probe 的 data 为 {"provider":"codex"} 或 {"provider":"antigravity"}，只检查帮助。Windows 只接受原生 exe。advice 只接受预设的公开测试任务，如 {"task":"check","difficulty":"low","provider":"auto","privacy":"local"}。check 校验固定回显，review 请求解释未知结果为何不能重试。禁止自定义提示、仓库内容及私有数据外发。
-- auto 对低难度使用本地 Ollama，在 work 时传 --model 和已安装标签。高难度且 public 才可由宿主的单任务许可选择外部提供方。可显式指定 ollama、codex 或 antigravity。没有自动升级、备用付费路径或循环委派。新增提供方在 providers.ADAPTERS 注册参数构造与结果解析，并补原生帮助探测、费用检查和拒绝测试。
+- auto 对低难度使用本地 Ollama，在 work 时传 --model 和已安装标签。高难度且 public 才可由宿主的单任务许可选择外部提供方。可显式指定 ollama、codex 或 antigravity。没有自动升级、备用付费路径或循环委派。新增提供方通过 dispatch.register 注册参数构造与结果解析，并补原生帮助探测、费用检查和拒绝测试。
 - 商业调用默认阻断。仅当能独立证实个人订阅、余量、无收费回退、专用受限系统账号、可信原生程序及隔离登录配置时，可信宿主才可在 work 使用 --permit 指向仓库外的 JSON。字段见 jobs.permitted，包含本次 id、digest、provider、隔离 profile 绝对路径、未来 300 秒以内的 Unix 秒 expires、正整数 remaining，以及 personal_subscription_only、paid_fallback_disabled、reliable 三项真实确认。它是宿主声明，不是供应商账单验证、数字签名或 OS 沙箱。不能确认时不要授权。禁止个人日常 HOME、API key、未审查的 MCP 配置或公司账号。CLI 可能自行访问 OS 凭据或系统配置。外部回执必须人工复核。
 
 ## 验收记录与卸载

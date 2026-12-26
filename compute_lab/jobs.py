@@ -210,12 +210,6 @@ class Lab:
         elif backend == "probe":
             result = external(data["provider"], "check", cancelled, probe=True)
         elif backend == "ollama":
-            if model == "auto":
-                from cognitive_os.ollama_adapter import status
-
-                from .accept import auto_model
-
-                model = auto_model(status()["installed"])
             result = infer(data["task"], model, cancelled)
         elif (self.root / (backend + ".hold")).exists() or not permitted(
             permit, key, backend, digest
