@@ -156,12 +156,16 @@ def invoke(argv, payload, cwd, env, seconds, cancelled, *, binary=False):
     )
     buffers = [bytearray(), bytearray()]
     overflow = threading.Event()
+    stopped = threading.Event()
 
     def read(stream, target):
         with stream:
             while block := stream.read1(8192):
                 if len(target) + len(block) > LIMIT:
                     overflow.set()
+                    # Keep the pipe open but stop reading. Closing here would
+                    # race Windows taskkill against a broken-pipe exit.
+                    stopped.wait()
                     break
                 target.extend(block)
 
@@ -187,12 +191,14 @@ def invoke(argv, payload, cwd, env, seconds, cancelled, *, binary=False):
             elif time.monotonic() >= end:
                 state = "timeout"
             if state:
-                stop(proc)
                 break
             time.sleep(0.05)
     finally:
-        if proc.poll() is None:
-            stop(proc)
+        try:
+            if proc.poll() is None:
+                stop(proc)
+        finally:
+            stopped.set()
     for reader in readers:
         reader.join(2)
         if reader.is_alive():

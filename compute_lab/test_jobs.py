@@ -196,6 +196,26 @@ class Jobs(unittest.TestCase):
         )
         self.assertEqual(result[0], "cancelled")
 
+    def test_overflow_both_streams(self):
+        for stream in ("stdout", "stderr"):
+            state, out, err = invoke(
+                [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    "-c",
+                    f"import sys; sys.{stream}.buffer.write(b'x' * 2000000)",
+                ],
+                b"",
+                self.home,
+                environment(self.home),
+                5,
+                lambda: False,
+                binary=True,
+            )
+            self.assertEqual(state, "output_limit")
+            self.assertLessEqual(max(len(out), len(err)), 256 * 1024)
+
     def test_provider_contracts(self):
         self.assertIn("read-only", Codex.args("check")[0])
         self.assertIn("--sandbox", Antigravity.args("check")[0])
