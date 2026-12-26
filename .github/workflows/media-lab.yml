@@ -27,9 +27,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Install hash-pinned wheels for synthetic inputs
+      - name: Prepare pinned public wheels once
         run: >-
-          python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r media_lab/requirements-public.txt
+          python -I -B -m pip download --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r media_lab/requirements-public.txt -d wheels
+      - name: Install public wheels without an index
+        run: >-
+          python -I -B -m pip install --no-index --find-links wheels --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r media_lab/requirements-public.txt
       - name: Require video dependencies
         run: python -I -B -c "import av, PIL, numpy, pysubs2"
       - name: Exercise public evidence and model-free recovery
@@ -39,7 +42,15 @@ jobs:
       - name: Verify the one-pass Windows launcher with temporary wheel installation
         if: runner.os == 'Windows'
         shell: cmd
-        run: media_lab\Check-Windows.cmd --ci
+        run: |
+          mkdir "%RUNNER_TEMP%\public-check"
+          xcopy /e /i /q /y media_lab "%RUNNER_TEMP%\public-check\media_lab"
+          if errorlevel 1 exit /b 1
+          xcopy /e /i /q /y wheels "%RUNNER_TEMP%\public-check\wheels"
+          if errorlevel 1 exit /b 1
+          cd /d "%RUNNER_TEMP%\public-check"
+          call media_lab\Check-Windows.cmd --ci
+          exit /b %errorlevel%
   isolated-video:
     if: github.repository == 'chenzihuan67/cognitive-os' && github.event.repository.private == false
     runs-on: windows-2022

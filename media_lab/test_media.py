@@ -253,3 +253,104 @@ class Media(unittest.TestCase):
             self.assertTrue(read_screen(self.lib, k, 0, "jpn", self.p)["reused"])
             self.assertTrue(read_screen(self.lib, k, 0, "chi_sim", self.p)["reused"])
         self.lib.export(self.p / "saved")
+
+    def test_strip_real_neighbors_at_boundary_and_cut(self):
+        from PIL import Image
+        from media_lab.evidence import strip
+
+        key = self.video()
+        out = self.p / "strip.png"
+        m = Color()
+        build(self.lib, m)
+        n = rank(self.lib, m, query="white")[0]["unit"]
+        info = strip(self.lib, key, n, out, 2)
+        self.assertEqual(
+            [bounds[0] * 8 * bounds[2] // bounds[3] for bounds in info["spans"]],
+            [9, 10, 11, 12, 13],
+        )
+        self.assertTrue(info["complete"])
+        self.assertFalse(info["action_confirmed"])
+        with Image.open(out) as im:
+            self.assertEqual(
+                [im.getpixel((112 + 224 * i, 63))[0] > 128 for i in range(5)],
+                [False, False, True, True, False],
+            )
+        edge = strip(self.lib, key, 0, self.p / "edge.png")
+        self.assertFalse(edge["complete"])
+        self.assertEqual(edge["center"], 0)
+        with self.assertRaises(ValueError):
+            strip(self.lib, key, n, self.p / "wide.png", 7)
+
+    def test_strip_revocation_during_decode(self):
+        from media_lab.evidence import strip
+        from media_lab.decode import video
+
+        key = self.video()
+
+        def revoke(*args, **kwargs):
+            yield from video(*args, **kwargs)
+            self.lib.withdraw(key)
+
+        dest = self.p / "no.png"
+        with patch("media_lab.decode.video", revoke), self.assertRaises(ValueError):
+            strip(self.lib, key, 0, dest)
+        self.assertFalse(dest.exists())
+
+    def test_strip_discontinuous_clock(self):
+        from media_lab.evidence import strip
+        from media_lab.decode import video
+
+        key = self.video()
+
+        def skip(*args, **kwargs):
+            for i, row in enumerate(video(*args, **kwargs)):
+                if i != 1:
+                    yield row
+
+        dest = self.p / "gap.png"
+        with (
+            patch("media_lab.decode.video", skip),
+            self.assertRaisesRegex(ValueError, "non-contiguous"),
+        ):
+            strip(self.lib, key, 0, dest)
+        self.assertFalse(dest.exists())
+
+    def test_24_replay_points_after_handover(self):
+        import av
+        import numpy as np
+        from PIL import Image
+
+        # Alternating known luminance forces every known test point to be sampled.
+        references = {}
+        for tag, starts in (
+            ("cfr", list(range(0, 24, 2))),
+            ("vfr", [0, 1, 2, 3, 4, 5, 6, 10, 14, 18, 22, 26]),
+        ):
+            path = self.p / (tag + ".mp4")
+            with av.open(str(path), "w") as movie:
+                s = movie.add_stream("mpeg4", rate=16)
+                s.codec_context.width, s.codec_context.height = 96, 64
+                s.codec_context.pix_fmt = "yuv420p"
+                s.codec_context.thread_count = 1
+                s.codec_context.time_base = Fraction(1, 16)
+                for i, t in enumerate(starts):
+                    pixels = np.full((64, 96, 3), 240 if i % 2 else 10, dtype=np.uint8)
+                    frame = av.VideoFrame.from_ndarray(pixels, format="rgb24")
+                    frame.pts, frame.time_base = t, Fraction(1, 16)
+                    for pkt in s.encode(frame):
+                        movie.mux(pkt)
+                for pkt in s.encode():
+                    movie.mux(pkt)
+            references[self.lib.add([path])] = starts
+        lib = self.lib.handover(self.p / "receiver")
+        for k, starts in references.items():
+            for i, t in enumerate(starts):
+                path = self.p / (k + str(i) + ".png")
+                a, b, num, den = replay(lib, k, i, path)["span"]
+                self.assertEqual(Fraction(a * num, den), Fraction(t, 16))
+                if i + 1 < len(starts):
+                    self.assertEqual(
+                        Fraction(b * num, den), Fraction(starts[i + 1], 16)
+                    )
+                with Image.open(path) as im:
+                    self.assertEqual(im.getpixel((12, 12))[0] > 128, bool(i % 2))

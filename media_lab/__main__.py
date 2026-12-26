@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from .evidence import after, answer, replay
+from .evidence import after, answer, replay, strip
 from .library import Library
 
 
@@ -53,6 +53,11 @@ def run(argv=None):
     c.add_argument("item")
     c.add_argument("unit", type=int)
     c.add_argument("png", type=Path)
+    c = cmds.add_parser("strip")
+    c.add_argument("item")
+    c.add_argument("unit", type=int)
+    c.add_argument("png", type=Path)
+    c.add_argument("--radius", type=int, default=3)
     cmds.add_parser("withdraw").add_argument("item")
     cmds.add_parser("export").add_argument("folder", type=Path)
     for name in ("index", "rank", "drop"):
@@ -105,6 +110,8 @@ def run(argv=None):
         return observe(lib, a.item, a.unit, LocalCaption(a.provider, a.folder))
     if a.cmd == "replay":
         return replay(lib, a.item, a.unit, a.png)
+    if a.cmd == "strip":
+        return strip(lib, a.item, a.unit, a.png, a.radius)
     if a.cmd == "withdraw":
         return lib.withdraw(a.item)
     if a.cmd == "export":

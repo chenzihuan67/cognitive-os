@@ -105,3 +105,70 @@ def answer(lib, question, *, selector=None):
         require(receipt(current) == token, "stale citations")
         quotes = review_answer(current, refs)
         return dict(status="extract" if quotes else "insufficient", evidence=quotes)
+
+
+def strip(lib, key, n, destination, radius=3):
+    """Contact sheet from continuous decode, including frames not stored in the index."""
+    import io
+    from collections import deque
+    from pathlib import Path
+
+    from PIL import Image, ImageOps
+
+    from .decode import video
+    from .library import publish_file
+    from .portable import number, path_check
+
+    dest = Path(destination).absolute()
+    path_check(dest.parent, True)
+    require(
+        dest.suffix.lower() == ".png"
+        and not dest.is_relative_to(lib.root)
+        and number(n)
+        and number(radius, 1)
+        and radius <= 6
+    )
+    with lib.transaction() as (db, doc):
+        item = doc["items"][key]
+        u = item["units"][n]
+        require(u["channel"] == "frame")
+        center = u["span"]
+        blob = lib.asset(db, item["assets"][0])
+        stamp = receipt(doc)
+
+    before = deque(maxlen=radius)
+    selected = []
+    # Keep just the preceding frames and a bounded set of full-resolution references.
+    # Exhaust the decode so a damaged tail still prevents publication.
+    for span, frame in video(blob, continuous=True):
+        if span[0] < center[0]:
+            before.append((span, frame))
+        elif span[0] == center[0]:
+            require(span == center)
+            selected = [*before, (span, frame)]
+        elif selected and len(selected) < len(before) + 1 + radius:
+            selected.append((span, frame))
+    require(selected, "missing anchor")
+    require(
+        all(
+            a[0][1] == b[0][0] and a[0][2:] == b[0][2:]
+            for a, b in zip(selected, selected[1:])
+        ),
+        "non-contiguous evidence",
+    )
+    sheet = Image.new("RGB", (224 * len(selected), 126))
+    for col, (_, frame) in enumerate(selected):
+        sheet.paste(ImageOps.pad(frame.to_image(), (224, 126)), (col * 224, 0))
+    out = io.BytesIO()
+    sheet.save(out, format="PNG")
+    with lib.transaction() as (_, current):
+        require(receipt(current) == stamp, "stale strip")
+        publish_file(dest, out.getvalue())
+    return dict(
+        item=key,
+        unit=n,
+        center=len(before),
+        spans=[s for s, _ in selected],
+        complete=len(selected) == 2 * radius + 1,
+        action_confirmed=False,
+    )

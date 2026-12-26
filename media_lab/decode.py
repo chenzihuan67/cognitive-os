@@ -85,7 +85,7 @@ def opened(blob, fmt):
     )
 
 
-def video(blob, *, targets=None):
+def video(blob, *, targets=None, continuous=False):
     """Yield periodic and luminance-change samples or replay exactly selected PTS.
     The pilot accepts only zero-origin streams with trustworthy frame durations.
     """
@@ -138,7 +138,10 @@ def video(blob, *, targets=None):
                 s.time_base.numerator,
                 s.time_base.denominator,
             ]
-            if targets is None:
+            if continuous:
+                require(targets is None)
+                take = True
+            elif targets is None:
                 y = (
                     frame.reformat(width=64, height=36, format="gray")
                     .to_ndarray()
