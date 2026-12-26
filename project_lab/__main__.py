@@ -53,17 +53,26 @@ def run(argv=None):
     c.add_argument(
         "--confirm", required=True, help="Repeat the exact item ID to revoke"
     )
-    for name in ("index", "rank", "drop-index"):
+    for name in ("index", "rank", "drop-index", "contrast"):
         c = cmd(name)
         c.add_argument("model", choices=("siglip", "openclip32"))
         c.add_argument("folder", type=Path)
-        if name == "rank":
+        if name == "contrast":
+            c.add_argument("key")
+            c.add_argument("terms", nargs=2)
+            c.add_argument("--margin", type=float, default=0.015)
+        elif name == "rank":
             c.add_argument("query")
             c.add_argument("--after")
             c.add_argument("--window", type=int, default=8)
             c.add_argument("--limit", type=int, default=5)
         elif name == "index":
             c.add_argument("--limit", type=int, default=1024)
+    c = cmd("changes")
+    c.add_argument("key")
+    c.add_argument("--threshold", type=int, default=10)
+    c.add_argument("--limit", type=int, default=32)
+    c.add_argument("--offset", type=int, default=0)
     c = cmd("timeline")
     c.add_argument("key")
     c.add_argument("questions", nargs="+")
@@ -88,12 +97,14 @@ def run(argv=None):
         return dict(head=project.handover(args.destination))
     if args.cmd == "pending":
         return project.pending()
-    if args.cmd in ("index", "rank", "drop-index"):
+    if args.cmd in ("index", "rank", "drop-index", "contrast"):
         from media_lab.vision import Onnx
 
         model = Onnx(args.model, args.folder)
         if args.cmd == "index":
             return project.index(model, limit=args.limit)
+        if args.cmd == "contrast":
+            return project.contrast(args.key, model, args.terms, margin=args.margin)
         if args.cmd == "rank":
             return project.rank(
                 model,
@@ -103,6 +114,10 @@ def run(argv=None):
                 window=args.window,
             )
         return dict(removed=project.drop_index(model))
+    if args.cmd == "changes":
+        return project.changes(
+            args.key, threshold=args.threshold, offset=args.offset, limit=args.limit
+        )
     if args.cmd == "timeline":
         return project.timeline(args.key, args.questions, suggest=args.suggest)
     if args.cmd == "propose":

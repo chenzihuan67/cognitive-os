@@ -145,6 +145,11 @@ class Project:
     def correct(self, key, unit, revision, text, *, teach=False):
         return self._view.correct(key, unit, revision, text, teach=teach)
 
+    def changes(self, key, *, threshold=10, offset=0, limit=32):
+        from media_lab.changes import inspect
+
+        return inspect(self._view, key, threshold=threshold, offset=offset, limit=limit)
+
     def timeline(self, key, questions, *, suggest=False):
         from media_lab.locate import timeline
 
@@ -164,6 +169,11 @@ class Project:
         return rank(
             self._view, encoder, query=query, limit=limit, after=after, window=window
         )
+
+    def contrast(self, key, encoder, terms, *, margin=0.015):
+        from media_lab.sequence import contrast
+
+        return contrast(self._view, key, encoder, terms, margin=margin)
 
     def drop_index(self, encoder):
         from media_lab.vision import drop
