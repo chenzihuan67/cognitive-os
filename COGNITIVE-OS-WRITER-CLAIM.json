@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-media-embedded-80d229d-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 20:12:49 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "80d229db1b922ab47c416809a9b335457e4184e1",
-  "status": "Public media_lab only. Embedded local speech evidence on the video timeline, query controls, model swap and synthetic regression. No changes to core, main, stable, relay or home PC."
+  "experimentHead": "2ba469352979535f663ca82d7db03c41286f85b5",
+  "status": "Public video lab ec904dc with embedded speech and deduplicated teaching. CI 52003978111 Windows and Linux 102 each. Isolated CPU 14, Windows standalone CPU 32. CUES.md and CUES.json at 2ba4693.",
+  "releasedAt": "2026-12-26 20:33:19 UTC",
+  "next": "Fresh CAS required for further code. Dedicated vision-result slot reserved for personal Windows self-report only. No home GPU verdict from hosted jobs. M01 and complete private isolation unresolved. Core, main, stable and old relay unchanged."
 }
