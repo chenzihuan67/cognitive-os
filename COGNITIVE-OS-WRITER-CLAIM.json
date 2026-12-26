@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-claim-retry-6438731",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-routing-0b3122b",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 08:38:35 UTC",
+  "claimedAt": "2026-12-26 08:52:51 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Fixed bounded retry for claims not delivered. Linux 47 tests, hosted Windows CI passed. Personal Windows not confirmed. Unclaimed 3 canceled by CAS, identical acceptance 4 pending.",
+  "status": "PR6 handoff 8089048826. Work on offline unified routing, CLI and qualification. No new relay tasks, no paid calls.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "0b3122b9b0884ff8f7bdea1b204e1e2ba1f11742",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51923153503",
-  "releasedAt": "2026-12-26 08:42:25 UTC",
-  "next": "Automatic follow-up paused. No duplicate dispatch. New CAS before source writes."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51923153503"
 }
