@@ -113,15 +113,25 @@ def environment(home):
     return env
 
 
+def stop_windows(proc):
+    if proc.poll() is not None:
+        return
+    killer = Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"
+    result = subprocess.run(
+        [str(killer), "/PID", str(proc.pid), "/T", "/F"],
+        check=False,
+        timeout=10,
+        capture_output=True,
+    )
+    # The writer can exit on a broken pipe between poll() and taskkill.
+    # Only accept "process not found" when our process handle confirms exit.
+    if result.returncode != 128 or proc.poll() is None:
+        result.check_returncode()
+
+
 def stop(proc):
     if os.name == "nt":
-        killer = Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"
-        subprocess.run(
-            [str(killer), "/PID", str(proc.pid), "/T", "/F"],
-            check=True,
-            timeout=10,
-            capture_output=True,
-        )
+        stop_windows(proc)
     else:
         try:
             os.killpg(proc.pid, signal.SIGKILL)

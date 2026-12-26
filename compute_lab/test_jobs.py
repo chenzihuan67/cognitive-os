@@ -321,3 +321,27 @@ class WindowsFeedback(unittest.TestCase):
                 self.assertEqual(infer.call_args.args[1], tag)
                 self.assertEqual(report["observation"]["local_inference_ok"], code == 0)
                 self.assertTrue(report["temporary_state_removed"])
+
+    def test_taskkill_race(self):
+        import subprocess
+        from unittest.mock import Mock
+
+        from compute_lab.providers import stop_windows
+
+        with (
+            patch.dict(os.environ, {"SystemRoot": "C:/Windows"}),
+            patch("compute_lab.providers.subprocess.run") as kill,
+        ):
+            for rc, exit_code, ok in [
+                (128, 1, True),
+                (128, None, False),
+                (5, 0, False),
+            ]:
+                proc = Mock(pid=1234)
+                proc.poll.side_effect = [None, exit_code]
+                kill.return_value = subprocess.CompletedProcess(["taskkill"], rc)
+                if ok:
+                    stop_windows(proc)
+                else:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        stop_windows(proc)

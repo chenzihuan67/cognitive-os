@@ -58,6 +58,10 @@ def check(python, env):
         timeout=240,
         check=False,
     )
+    if not run.stdout.strip():
+        raise RuntimeError(
+            f"Preflight emitted no JSON (exit {run.returncode}). See test output above."
+        )
     report = json.loads(run.stdout)
     return {
         "system": platform.system(),
