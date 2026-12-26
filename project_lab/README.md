@@ -66,6 +66,8 @@ with TemporaryDirectory() as td:
 
 | 操作 | 行为和限制 |
 |---|---|
+| `camera ITEM` | 用选装 OpenCV 估计短片中背景整体运动，返回时间、跟踪覆盖数和候选结果。画面信息不足时返回空判断 |
+| `coverage` | 将活动资料的固定计数交给独立的 Cognitive OS Studio 临时实例核对，详见[公开视频实测与限制](PERCEPTION.md) |
 | `changes ITEM --offset 0 --limit 32` | 逐帧读取原时间戳，用固定 FFmpeg 过滤器测量相邻变化。附切点所在的字幕、语音或 OCR 单元及修订。翻页会重新扫描，未保存常驻索引 |
 | `timeline ITEM "两盏灯谁先亮"` | 复用已有有限问法和校准事件检测，需符合其场景，不能任意问答 |
 | `index MODEL DIR --limit 16` | 分批编码，下一次从缺失帧继续。按模型、预处理及依赖版本隔离缓存。切换模型后独立重建 |
