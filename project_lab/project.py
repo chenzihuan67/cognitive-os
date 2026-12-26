@@ -94,6 +94,7 @@ def head(root):
 class _View(_FileReview):
     def __init__(self, store, expected):
         self._store = store
+        self.root = store.root
         self.expected = expected
 
     @contextmanager
@@ -150,6 +151,33 @@ class Project:
         return timeline(
             self._view, key, questions, suggest=suggest, expected=self._view.expected
         )
+
+    def index(self, encoder, *, limit=1024, cancel=lambda: False):
+        """An owner-selected encoder sees decoded images, never the project store."""
+        from media_lab.vision import build
+
+        return build(self._view, encoder, limit=limit, cancel=cancel)
+
+    def rank(self, encoder, query, *, limit=5, after=None, window=8):
+        from media_lab.vision import rank
+
+        return rank(
+            self._view, encoder, query=query, limit=limit, after=after, window=window
+        )
+
+    def drop_index(self, encoder):
+        from media_lab.vision import drop
+
+        return drop(self._view, encoder)
+
+    def export_active(self, folder):
+        """Explicit plaintext copy. No retained assets, model vectors or authority."""
+        return self._view.export(folder)
+
+    def handover(self, destination):
+        from .move import move
+
+        return move(self._view, destination)
 
     def pending(self):
         """Only opaque local item IDs. No retained text, titles, snippets or paths."""

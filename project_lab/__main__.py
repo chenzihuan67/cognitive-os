@@ -23,6 +23,8 @@ def run(argv=None):
     cmd("init")
     cmd("head")
     cmd("pending")
+    for name in ("export-active", "handover"):
+        cmd(name).add_argument("destination", type=Path)
     c = cmd("add")
     c.add_argument("input", type=Path)
     c.add_argument("--subtitles", type=Path)
@@ -51,6 +53,17 @@ def run(argv=None):
     c.add_argument(
         "--confirm", required=True, help="Repeat the exact item ID to revoke"
     )
+    for name in ("index", "rank", "drop-index"):
+        c = cmd(name)
+        c.add_argument("model", choices=("siglip", "openclip32"))
+        c.add_argument("folder", type=Path)
+        if name == "rank":
+            c.add_argument("query")
+            c.add_argument("--after")
+            c.add_argument("--window", type=int, default=8)
+            c.add_argument("--limit", type=int, default=5)
+        elif name == "index":
+            c.add_argument("--limit", type=int, default=1024)
     c = cmd("timeline")
     c.add_argument("key")
     c.add_argument("questions", nargs="+")
@@ -69,8 +82,27 @@ def run(argv=None):
         )
     if args.cmd == "find":
         return project.find(args.text, suggest=args.suggest)
+    if args.cmd == "export-active":
+        return dict(snapshot=project.export_active(args.destination))
+    if args.cmd == "handover":
+        return dict(head=project.handover(args.destination))
     if args.cmd == "pending":
         return project.pending()
+    if args.cmd in ("index", "rank", "drop-index"):
+        from media_lab.vision import Onnx
+
+        model = Onnx(args.model, args.folder)
+        if args.cmd == "index":
+            return project.index(model, limit=args.limit)
+        if args.cmd == "rank":
+            return project.rank(
+                model,
+                args.query,
+                limit=args.limit,
+                after=args.after,
+                window=args.window,
+            )
+        return dict(removed=project.drop_index(model))
     if args.cmd == "timeline":
         return project.timeline(args.key, args.questions, suggest=args.suggest)
     if args.cmd == "propose":

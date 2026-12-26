@@ -329,6 +329,20 @@ class _FileReview(_Review):
             blobs.append(data)
         return self._ingest(scope, assets, blobs, **options)
 
+    def export(self, out):
+        base = Path(out).absolute()
+        path_check(base.parent, True)
+        require(not base.is_relative_to(self.root), "export separately")
+        with self.transaction() as (db, doc):
+            base.mkdir(mode=0o700)
+            for item in doc["items"].values():
+                for a in item["assets"]:
+                    publish_file(base / a["sha"], self.asset(db, a))
+            # Manifest last. Partial exports are never accepted.
+            publish_file(base / "evidence.json", encoded(doc))
+            inspect_bundle(base, receipt(doc))
+            return receipt(doc)
+
 
 class Library(_FileReview):
     """Caller holds an owner-selected root. Neither models nor media select a root."""
@@ -444,17 +458,3 @@ class Library(_FileReview):
                 == 1
             )
         return next_lib
-
-    def export(self, out):
-        base = Path(out).absolute()
-        path_check(base.parent, True)
-        require(not base.is_relative_to(self.root), "export separately")
-        with self.transaction() as (db, doc):
-            base.mkdir(mode=0o700)
-            for item in doc["items"].values():
-                for a in item["assets"]:
-                    publish_file(base / a["sha"], self.asset(db, a))
-            # Manifest last. Partial exports are never accepted.
-            publish_file(base / "evidence.json", encoded(doc))
-            inspect_bundle(base, receipt(doc))
-            return receipt(doc)
