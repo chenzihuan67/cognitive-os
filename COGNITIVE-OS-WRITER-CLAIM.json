@@ -1,18 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-meter-d524b92",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-direct-echo-c83a769",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 11:33:33 UTC",
+  "claimedAt": "2026-12-26 12:09:18 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "91d92f5 direct no-tool check + CLI JSON and quota table parsing. c83a769 test formatting only. Linux and hosted Windows 134 plugin tests pass, Windows core 443 pass/131 skip, Node 14 pass. Real CLI offline echo verified, no home deployment or live subscription turn. Home result a6edf7e remains partial with GPU passed. No mailbox changes.",
+  "status": "Only a user-invoked direct CLI echo and isolated receipt. No MCP or assignments, no additional fees, no changes to old relay.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "c83a7693b3482769bce6f33ed78bd072b39b59ff",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51942618832",
-  "releasedAt": "2026-12-26 11:45:32 UTC",
-  "next": "Keep direct verification separate from work dispatch and benchmark. Do not restart home tests, hand off tasks, or resend launchers. No claim of home account confirmation or quota savings. Acquire fresh CAS before source work."
+  "experimentHead": "c83a7693b3482769bce6f33ed78bd072b39b59ff"
 }
