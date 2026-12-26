@@ -1,16 +1,13 @@
 {
-    "schema":  "cognitive-os-single-writer:1",
-    "state":  "RELEASED",
-    "claimId":  "gemini-antigravity-win-remote-smoke-20261226",
-    "collaborator":  "Gemini Antigravity (Windows local)",
-    "releasedAt":  "2026-12-26T09:04:00+09:00",
-    "scope":  "Diagnosed and minimally fixed PR #6 Windows Practical Ship acceptance failure (tests_browser/remote_smoke.py:220) on candidate 2e35fb804c0f904a9ecc09415f02e06a42511fad. No new features, no main changes, no signing, no deployment.",
-    "candidateBranch":  "work/oss-adoption-20261220",
-    "candidateHead":  "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
-    "pr":  6,
-    "rule":  "Exclusive writer claim released by current lock blob CAS (prev sha 25e2c16d83e030f6020307887ee1793e72a38db9). Future code work requires a fresh CAS claim.",
-    "status":  "Fixed Windows offline loopback diagnostics ~4.1s stall in c1c03fb9ebe0457fce04fdcc5ead282f77092f15 (ollama_adapter.py, studio_tools.py, tests/test_ship.py). Windows 11 local regressions and all 9/9 hosted CI workflows (22/22 jobs) passed. No signing, no deployment, main unchanged. Live Windows instance remains bf16a932.",
-    "acceptance":  "https://github.com/chenzihuan67/cognitive-os/pull/6#issuecomment-8079686515",
-    "ci":  "https://github.com/chenzihuan67/cognitive-os/actions/runs/51829502158",
-    "next":  "Gemini Antigravity paused new code writes and handed development ownership over to personal Codex. Cross-review c1c03fb9 with personal ChatGPT and ZeroNorth Work AI; fresh CAS claim required before next write."
+  "schema": "cognitive-os-single-writer:1",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-compute-20261226-0005",
+  "collaborator": "Personal Codex",
+  "claimedAt": "2026-12-26 00:05:37 UTC",
+  "scope": "Only optional compute plugin, tests and documentation on experiment/personal-compute-20261226. No main, candidate, deployment or signing.",
+  "candidateBranch": "work/oss-adoption-20261220",
+  "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
+  "pr": 6,
+  "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
+  "status": "Accepted Gemini handoff at PR 6 comment 8079686515."
 }
