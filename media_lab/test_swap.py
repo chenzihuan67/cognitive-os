@@ -91,3 +91,27 @@ class Transfer(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             observe(self.lib, k, 0, Stale())
+
+    def test_assessment_never_provisions(self):
+        from media_lab.assessment import grade
+
+        cases = [
+            dict(
+                id=str(i),
+                expected=i < 18,
+                source=i < 16,
+                rank=1,
+                iou=0.5,
+                unsupported=False,
+            )
+            for i in range(36)
+        ]
+        self.assertEqual(grade(cases[:-1])["decision"], "insufficient")
+        self.assertEqual(grade(cases)["decision"], "review_only")
+        self.assertFalse(grade(cases)["automatic_promotion"])
+        cases[0]["iou"] = 0.49
+        self.assertEqual(grade(cases)["decision"], "below_target")
+        cases[-1]["unsupported"] = True
+        self.assertEqual(grade(cases)["decision"], "blocked_unsupported")
+        with self.assertRaises(ValueError):
+            grade(cases + cases)

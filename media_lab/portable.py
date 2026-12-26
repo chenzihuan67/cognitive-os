@@ -135,7 +135,11 @@ def validate(doc):
     for key, item in items.items():
         require(
             re.fullmatch(ID, key)
-            and set(item) == {"scope", "assets", "units", "profile"}
+            and set(item)
+            in (
+                {"scope", "assets", "units", "profile"},
+                {"scope", "assets", "units", "profile", "empty_ocr"},
+            )
         )
         require(label(item["scope"], 64) and label(item["profile"], 256))
         assets = item["assets"]
@@ -167,12 +171,55 @@ def validate(doc):
             total += asset["size"]
         units = item["units"]
         require(type(units) is list and 1 <= len(units) <= MAX_UNITS)
-        for u in units:
-            require(set(u) == {"channel", "raw", "span", "history", "asset"})
+        empty = item.get("empty_ocr", [])
+        require(type(empty) is list and len(empty) <= MAX_UNITS)
+        for row in empty:
+            require(
+                type(row) is list
+                and len(row) == 3
+                and number(row[0])
+                and row[0] < len(units)
+                and units[row[0]]["channel"] in ("frame", "image")
+                and row[1] in ("chi_sim", "eng", "jpn")
+                and label(row[2], 64)
+            )
+        for index, u in enumerate(units):
+            fields = {"channel", "raw", "span", "history", "asset"}
+            if u.get("channel") == "ocr":
+                fields.add("ocr")
+                require(type(u.get("ocr")) is list and len(u["ocr"]) == 5)
+                anchor, lang, rev, box, engine = u["ocr"]
+                require(
+                    number(anchor)
+                    and anchor < index
+                    and units[anchor]["channel"] in ("image", "frame")
+                    and units[anchor]["span"] == u["span"]
+                    and lang in ("eng", "chi_sim", "jpn")
+                    and label(rev, 64)
+                    and label(engine, 100)
+                    and type(box) is list
+                    and len(box) == 4
+                    and all(number(v) for v in box)
+                    and box[0] < box[2]
+                    and box[1] < box[3]
+                )
+            require(set(u) == fields)
             require(
                 number(u["asset"])
                 and u["asset"] < len(assets)
                 and u["channel"] in CHANNELS
+            )
+            kind = assets[u["asset"]]["kind"]
+            require(
+                kind
+                in {
+                    "text": ("txt",),
+                    "subtitle": ("srt", "vtt"),
+                    "image": ("png", "jpg", "jpeg"),
+                    "frame": ("mp4", "mov"),
+                    "speech": ("mp4", "mov", "flac", "wav"),
+                    "ocr": ("png", "jpg", "jpeg", "mp4", "mov"),
+                }[u["channel"]]
             )
             visual = u["channel"] in ("frame", "image")
             require(u["raw"] == "" if visual else label(u["raw"]))

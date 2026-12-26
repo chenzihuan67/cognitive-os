@@ -16,6 +16,7 @@ def run(argv=None):
     cmds = p.add_subparsers(required=True, dest="cmd")
     cmds.add_parser("init")
     cmds.add_parser("head")
+    cmds.add_parser("handover").add_argument("destination", type=Path)
     c = cmds.add_parser("restore")
     c.add_argument("folder", type=Path)
     c.add_argument("--expected", required=True)
@@ -38,6 +39,11 @@ def run(argv=None):
     c.add_argument("revision", type=int)
     c.add_argument("text")
     c.add_argument("--teach", action="store_true")
+    c = cmds.add_parser("ocr")
+    c.add_argument("item")
+    c.add_argument("unit", type=int)
+    c.add_argument("language", choices=("eng", "jpn", "chi_sim"))
+    c.add_argument("data", type=Path)
     c = cmds.add_parser("describe")
     c.add_argument("item")
     c.add_argument("unit", type=int)
@@ -57,6 +63,8 @@ def run(argv=None):
             g = c.add_mutually_exclusive_group(required=True)
             g.add_argument("--query")
             g.add_argument("--image", type=Path)
+            c.add_argument("--after")
+            c.add_argument("--window", type=int, default=8)
         if name == "index":
             c.add_argument("--limit", type=int, default=1024)
     a = p.parse_args(argv)
@@ -65,6 +73,8 @@ def run(argv=None):
     if a.cmd == "restore":
         return Library.create(a.root, restore=a.folder, expected=a.expected).current()
     lib = Library(a.root)
+    if a.cmd == "handover":
+        return lib.handover(a.destination).current()
     if a.cmd == "head":
         return lib.current()
     if a.cmd == "add":
@@ -85,6 +95,10 @@ def run(argv=None):
         return after(lib, a.first, a.second)
     if a.cmd == "correct":
         return lib.correct(a.item, a.unit, a.revision, a.text, teach=a.teach)
+    if a.cmd == "ocr":
+        from .screen import read_screen
+
+        return read_screen(lib, a.item, a.unit, a.language, a.data)
     if a.cmd == "describe":
         from .observations import LocalCaption, observe
 
@@ -101,7 +115,9 @@ def run(argv=None):
     if a.cmd == "index":
         return build(lib, m, limit=a.limit)
     if a.cmd == "rank":
-        return rank(lib, m, query=a.query, image=a.image)
+        return rank(
+            lib, m, query=a.query, image=a.image, after=a.after, window=a.window
+        )
     if a.cmd == "drop":
         return drop(lib, m)
     raise ValueError("unknown command")

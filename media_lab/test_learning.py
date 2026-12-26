@@ -229,3 +229,52 @@ class Lab(unittest.TestCase):
         self.assertEqual(run([root, "quote", "中文"])["evidence"][0]["quote"], "中文")
         run([root, "withdraw", k])
         self.assertFalse(run([root, "find", "中文"]))
+
+    def test_retired_owner_and_new_receipt(self):
+        a, b, c = self.lesson()
+        same = Library(self.lib.root)
+        old = self.lib.current()
+        successor = self.lib.handover(self.p / "new")
+        self.assertEqual(successor.current(), old)
+        self.assertEqual(successor.find("甲站")[0]["item"], c)
+        with self.assertRaises(ValueError):
+            self.lib.find("乙站")
+        with self.assertRaises(ValueError):
+            same.correct(a, 0, 1, "test")
+        successor.withdraw(b)
+        self.assertFalse(
+            any(
+                row["status"] == "suggestion"
+                for row in successor.find("乙站", suggest=True)
+            )
+        )
+
+    def test_rollback_of_catalog_is_blocked(self):
+        a, b, c = self.lesson()
+        old = self.lib.db.read_bytes()
+        self.lib.withdraw(a)
+        self.lib.db.write_bytes(old)
+        with self.assertRaises(ValueError):
+            Library(self.lib.root).find("乙站")
+
+    def test_missing_guard_cannot_be_recreated_by_open(self):
+        self.lib.guard.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.lib.current()
+        self.assertFalse(self.lib.guard.exists())
+
+    def test_source_changed_after_staging(self):
+        self.lesson()
+        orig = self.lib.export
+
+        def update_after_export(out):
+            receipt = orig(out)
+            self.text("race")
+            return receipt
+
+        with patch.object(self.lib, "export", side_effect=update_after_export):
+            with self.assertRaises(ValueError):
+                self.lib.handover(self.p / "pending")
+        self.assertTrue(self.lib.find("race"))
+        with self.assertRaises(ValueError):
+            Library(self.p / "pending").find("乙站")

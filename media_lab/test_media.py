@@ -205,3 +205,51 @@ class Media(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.lib.add([p])
         self.assertEqual(old, self.lib.current())
+
+    def test_visual_candidate_after_caption_only(self):
+        clip = self.p / "video.mp4"
+        video_fixture(clip)
+        sub = self.p / "sub.srt"
+        sub.write_text("1\n00:00:00,125 --> 00:00:01,000\n出发\n", encoding="utf-8")
+        k = self.lib.add([clip, sub])
+        self.still("unrelated", "white")
+        m = Color()
+        build(self.lib, m)
+        rows = rank(self.lib, m, query="white", after="出发", window=1)
+        self.assertTrue(rows)
+        self.assertEqual(rows[0]["item"], k)
+        self.assertEqual(rows[0]["similarity"], 1)
+        self.assertTrue(
+            all(r["anchor"]["item"] == k and not r["action_confirmed"] for r in rows)
+        )
+        with patch.object(m, "text", side_effect=AssertionError):
+            self.assertFalse(rank(self.lib, m, query="white", after="没有说过"))
+        self.lib.withdraw(k)
+        self.assertFalse(rank(self.lib, m, query="white", after="出发"))
+
+    def test_screen_bounds_spacing_and_negative_cache(self):
+        import sys
+        from types import SimpleNamespace
+
+        from media_lab.screen import read_screen
+
+        k = self.still("sample", "white")
+        packet = {
+            "lines": [{"text": "出 发 车 站", "bbox": [0, 0, 35, 17]}],
+            "engine": "test",
+        }
+        fake = SimpleNamespace(REVISION="synthetic-1", worker_extract=lambda *a: packet)
+        with patch.dict(sys.modules, {"cognitive_os.file_ocr": fake}):
+            read_screen(self.lib, k, 0, "chi_sim", self.p)
+            row = self.lib.find("出发车站")[0]
+            self.assertEqual(row["text"], "出 发 车 站")
+            self.assertEqual(row["match"], "ocr_spacing")
+            self.assertEqual(row["region"], [0, 0, 35, 17])
+            packet["lines"] = []
+            self.assertEqual(
+                read_screen(self.lib, k, 0, "jpn", self.p)["status"], "insufficient"
+            )
+            fake.worker_extract = lambda *a: self.fail("no duplicate OCR")
+            self.assertTrue(read_screen(self.lib, k, 0, "jpn", self.p)["reused"])
+            self.assertTrue(read_screen(self.lib, k, 0, "chi_sim", self.p)["reused"])
+        self.lib.export(self.p / "saved")

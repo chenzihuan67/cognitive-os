@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sqlite3
 import uuid
 from contextlib import closing, contextmanager
@@ -83,6 +84,7 @@ def hit(key, n, u, text, status, **extra):
         text=text,
         revision=len(u["history"]),
         status=status,
+        **({"region": u["ocr"][3]} if "ocr" in u else {}),
         **extra,
     )
 
@@ -94,13 +96,37 @@ def search(doc, q, *, suggest=False, limit=20):
         for n, u in enumerate(item["units"]):
             if value(u):
                 rows.append(
-                    hit(key, n, u, value(u), "reviewed" if u["history"] else "source")
+                    hit(
+                        key,
+                        n,
+                        u,
+                        value(u),
+                        "reviewed"
+                        if u["history"]
+                        else (
+                            "candidate"
+                            if u["channel"] in ("ocr", "speech")
+                            else "source"
+                        ),
+                    )
                 )
     if suggest:
         for k, n, v, refs in proposals(doc):
             rows.append(
                 hit(k, n, doc["items"][k]["units"][n], v, "suggestion", support=refs)
             )
+
+    # Some OCR engines separate every CJK character. Search an alternate derived
+    # string without altering the original transcript or quoting it as exact.
+    def text_for_index(row):
+        raw = row["text"]
+        if row["channel"] == "ocr" and row["status"] == "candidate":
+            compact = re.sub(r"(?<=[一-鿿ぁ-ヿ]) +(?=[一-鿿ぁ-ヿ。、！？])", "", raw)
+            if compact != raw and q not in raw and q in compact:
+                row["match"] = "ocr_spacing"
+                return compact
+        return raw
+
     # Same FTS5 / short literal strategy as Cognitive OS knowledge_index.
     # Ephemeral to avoid a second persistent copy of corrections.
     with closing(sqlite3.connect(":memory:")) as db:
@@ -108,7 +134,7 @@ def search(doc, q, *, suggest=False, limit=20):
         db.execute(
             "CREATE VIRTUAL TABLE f USING fts5(text, tokenize='trigram case_sensitive 1')"
         )
-        db.executemany("INSERT INTO f VALUES(?)", ((r["text"],) for r in rows))
+        db.executemany("INSERT INTO f VALUES(?)", ((text_for_index(r),) for r in rows))
         if len(q) < 3:
             sql, term = "instr(text,?)>0", q
         else:
@@ -125,10 +151,11 @@ class Library:
     def __init__(self, root):
         self.root = path_check(root, True)
         self.db = path_check(self.root / "catalog.sqlite3")
+        self.guard = path_check(self.root.with_name(self.root.name + ".head.sqlite3"))
         self.identity = read(self.root / "library.id", 32).decode("ascii")
 
     @classmethod
-    def create(cls, root, *, restore=None, expected=None):
+    def create(cls, root, *, restore=None, expected=None, _pending=False):
         if restore is not None:
             doc = inspect_bundle(restore, expected)
         else:
@@ -141,6 +168,8 @@ class Library:
             )
         p = Path(root).absolute()
         path_check(p.parent, True)
+        guard = p.with_name(p.name + ".head.sqlite3")
+        require(not os.path.lexists(guard), "existing authority")
         p.mkdir(mode=0o700)
         with closing(sqlite3.connect(p / "catalog.sqlite3")) as db, db:
             db.executescript("""
@@ -155,16 +184,27 @@ class Library:
                     require(digest(blob) == asset["sha"])
                     db.execute("INSERT INTO assets VALUES(?,?)", (asset["sha"], blob))
             db.execute("INSERT INTO live VALUES(1,?,?)", (receipt(doc), encoded(doc)))
+        # Independent sibling checkpoint. Never copied by export or restored from data.
+        with guard.open("xb"):
+            pass
+        with closing(sqlite3.connect(guard)) as db, db:
+            db.execute(
+                "CREATE TABLE authority(id INTEGER PRIMARY KEY CHECK(id=1),head TEXT,active INTEGER)"
+            )
+            db.execute(
+                "INSERT INTO authority VALUES(1,?,?)", (receipt(doc), int(not _pending))
+            )
         publish_file(p / "library.id", doc["library"].encode())
         return cls(p)
 
     @contextmanager
     def transaction(self):
-        path_check(self.db)
-        for suffix in ("-journal", "-shm", "-wal"):
-            p = Path(str(self.db) + suffix)
-            if os.path.lexists(p):
-                path_check(p)
+        for file in (self.db, self.guard):
+            path_check(file)
+            for suffix in ("-journal", "-shm", "-wal"):
+                p = Path(str(file) + suffix)
+                if os.path.lexists(p):
+                    path_check(p)
         with (
             closing(
                 sqlite3.connect(self.db.as_uri() + "?mode=rw", uri=True, timeout=3)
@@ -173,10 +213,24 @@ class Library:
         ):
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA secure_delete=ON")
+            db.execute("ATTACH DATABASE ? AS gate", (self.guard.as_uri() + "?mode=rw",))
+            for name in ("main", "gate"):
+                require(
+                    db.execute(f"PRAGMA {name}.journal_mode").fetchone() == ("delete",),
+                    "rollback journal required",
+                )
+                db.execute(f"PRAGMA {name}.synchronous=FULL")
             db.execute("BEGIN IMMEDIATE")
             head, raw = db.execute(
                 "SELECT head,manifest FROM live WHERE id=1"
             ).fetchone()
+            require(
+                db.execute(
+                    "SELECT head,active FROM gate.authority WHERE id=1"
+                ).fetchone()
+                == (head, 1),
+                "missing, retired or divergent authority",
+            )
             require(len(raw) <= MAX_MANIFEST)
             doc = validate(json.loads(raw, object_pairs_hook=unique))
             require(
@@ -192,7 +246,59 @@ class Library:
         db.execute(
             "UPDATE live SET head=?,manifest=? WHERE id=1", (receipt(doc), encoded(doc))
         )
+        require(
+            db.execute(
+                "UPDATE gate.authority SET head=? WHERE id=1 AND active=1",
+                (receipt(doc),),
+            ).rowcount
+            == 1
+        )
         return receipt(doc)
+
+    def handover(self, destination):
+        """Cold reconstruction then one atomic switch between same-volume owner labs.
+
+        An incomplete target stays inactive. No grant to an arbitrary backup.
+        """
+        import tempfile
+
+        dest = Path(destination).absolute()
+        parent = path_check(dest.parent, True)
+        require(
+            parent.stat().st_dev == self.root.stat().st_dev
+            and not dest.is_relative_to(self.root),
+            "handover requires separate same-volume destination",
+        )
+        with tempfile.TemporaryDirectory(dir=parent) as tmp:
+            folder = Path(tmp) / "copy"
+            token = self.export(folder)
+            next_lib = Library.create(
+                dest, restore=folder, expected=token, _pending=True
+            )
+        with self.transaction() as (db, doc):
+            require(receipt(doc) == token, "changed during handover")
+            db.execute(
+                "ATTACH DATABASE ? AS successor",
+                (next_lib.guard.as_uri() + "?mode=rw",),
+            )
+            require(
+                db.execute("PRAGMA successor.journal_mode").fetchone() == ("delete",)
+            )
+            require(
+                db.execute(
+                    "UPDATE gate.authority SET active=0 WHERE id=1 AND active=1 AND head=?",
+                    (token,),
+                ).rowcount
+                == 1
+            )
+            require(
+                db.execute(
+                    "UPDATE successor.authority SET active=1 WHERE id=1 AND active=0 AND head=?",
+                    (token,),
+                ).rowcount
+                == 1
+            )
+        return next_lib
 
     def current(self):
         with self.transaction() as (_, doc):

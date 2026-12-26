@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Protocol
 
 from .decode import PINS, checked_model, frames, photo
-from .library import hit
+from .evidence import bounds
+from .library import hit, search
 from .portable import digest, encoded, label, number, read, receipt, require
 
 
@@ -197,7 +198,7 @@ def build(lib, model: Encoder, *, limit=1024, cancel=lambda: False):
     return report("complete")
 
 
-def rank(lib, model: Encoder, *, query=None, image=None, limit=5):
+def rank(lib, model: Encoder, *, query=None, image=None, limit=5, after=None, window=8):
     import numpy as np
 
     require((query is None) != (image is None) and number(limit, 1) and limit <= 20)
@@ -213,6 +214,14 @@ def rank(lib, model: Encoder, *, query=None, image=None, limit=5):
             set(keys) == {(k, n) for k, n, b, h in rows},
             "missing or incomplete model index",
         )
+        anchors = {}
+        if after is not None:
+            require(number(window, 1) and window <= 120)
+            for row in search(doc, after, limit=100):
+                if row["channel"] in ("speech", "subtitle", "ocr") and row["span"]:
+                    anchors.setdefault(row["item"], []).append(row)
+            if not anchors:
+                return []
     if image is None:
         target = model.text(query)
     else:
@@ -225,7 +234,17 @@ def rank(lib, model: Encoder, *, query=None, image=None, limit=5):
         require(digest(b) == h)
         sim = float(q @ normalized(np.frombuffer(b, dtype="<f4"), model.dimension))
         u = doc["items"][k]["units"][n]
-        ranked.append(hit(k, n, u, "", "candidate", similarity=round(sim, 7)))
+        row = hit(k, n, u, "", "candidate", similarity=round(sim, 7))
+        if after is not None:
+            if not row["span"]:
+                continue
+            t = bounds(row)[0]
+            prior = [a for a in anchors.get(k, []) if 0 <= t - bounds(a)[1] <= window]
+            if not prior:
+                continue
+            row["anchor"] = max(prior, key=lambda a: bounds(a)[1])
+            row["action_confirmed"] = False
+        ranked.append(row)
     ranked.sort(key=lambda row: (-row["similarity"], row["item"], row["unit"]))
     with lib.transaction() as (_, current):
         require(
