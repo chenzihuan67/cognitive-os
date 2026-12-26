@@ -3,7 +3,9 @@
 import base64
 import hashlib
 import json
+import os
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from contextlib import closing
@@ -13,6 +15,8 @@ from unittest.mock import Mock, patch
 
 from compute_lab import build_echo, model_check, personal_gate, personal_trials
 from compute_lab import direct_echo as app
+from compute_lab.clients import binary
+from compute_lab.providers import environment
 from compute_lab.relay import encode
 from compute_lab.test_personal import stream
 from compute_lab.test_usage import TABLE
@@ -61,6 +65,137 @@ class Sink:
 
 
 class TestDirect(unittest.TestCase):
+    def test_zero_byte_exception_is_only_for_the_native_default(self):
+        mod = generated()
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch.dict(os.environ, {}, clear=True),
+        ):
+            root = Path(temp).resolve()
+            default = root / ".gemini/config/mcp_config.json"
+            default.parent.mkdir(parents=True)
+            for content in (b"", b"{}", b'{"mcpServers":{}}'):
+                default.write_bytes(content)
+                mod.profile(root, detail=True)
+                self.assertEqual(default.read_bytes(), content)
+            for content in (
+                b" ",
+                b"{",
+                b"null",
+                b"[]",
+                b'{"mcpServers":{"a":{}}}',
+                b'{"mcpServers":{},"mcpServers":{}}',
+            ):
+                default.write_bytes(content)
+                with self.assertRaises(mod.Hold) as err:
+                    mod.profile(root, detail=True)
+                self.assertEqual(err.exception.code, "profile_mcp")
+            default.write_bytes(b"")
+            other = root / ".gemini/mcp_config.json"
+            other.write_bytes(b"")
+            with self.assertRaises(mod.Hold):
+                mod.profile(root, detail=True)
+
+    def test_profile_reason_is_redacted(self):
+        mod = generated()
+        for data, reason in (
+            (b"", "profile_settings"),
+            (b'{"permissions":{"allow":["command(*)"]}}', "profile_permissions"),
+            (b'{"useG1Credits":true}', "credits"),
+            (b'{"modelProvider":"gemini"}', "profile_settings"),
+        ):
+            with (
+                tempfile.TemporaryDirectory() as tmp,
+                patch.dict(os.environ, {}, clear=True),
+            ):
+                root = Path(tmp).resolve()
+                file = root / ".gemini/antigravity-cli/settings.json"
+                file.parent.mkdir(parents=True)
+                file.write_bytes(data)
+                with self.assertRaises(mod.Hold) as error:
+                    mod.profile(root, detail=True)
+                self.assertEqual(error.exception.code, reason)
+                self.assertEqual(mod.status("held", reason)["reason"], reason)
+
+    def test_recovery_requires_old_hold_and_intact_attempt_history(self):
+        mod = generated()
+        for first, attempt in (
+            (None, None),
+            (("held", "credits"), None),
+            (("held", "profile"), "missing"),
+            (("unconfirmed", "cli"), None),
+            (("verified", "complete"), None),
+            (("held", "profile"), "reserved"),
+            (("held", "profile"), "pass"),
+        ):
+            with closing(sqlite3.connect(":memory:")) as db:
+                db.execute(
+                    "CREATE TABLE direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
+                )
+                if first:
+                    db.execute("INSERT INTO direct_result VALUES(1,?,?)", first)
+                if attempt != "missing":
+                    db.execute(
+                        "CREATE TABLE model_check(id INTEGER PRIMARY KEY, state TEXT)"
+                    )
+                    if attempt:
+                        db.execute("INSERT INTO model_check VALUES(1,?)", (attempt,))
+                with patch.object(mod, "once") as invoke:
+                    res = mod.outcome(Mock(), db, recovery_only=True)
+                    self.assertIn(res["state"], ("held", "unconfirmed"))
+                    invoke.assert_not_called()
+
+    def test_recover_from_exact_unsubmitted_profile_hold(self):
+        mod = generated()
+        events = stream("A")
+        events[-1]["result"]["response"] = "COS_READY"
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(mod, "check_binary"),
+            patch.object(
+                mod,
+                "invoke",
+                side_effect=[
+                    ("ok", LOGIN, ""),
+                    ("ok", TABLE, ""),
+                    ("ok", "\n".join(map(json.dumps, events)), ""),
+                ],
+            ) as native,
+        ):
+            root = Path(tmp).resolve()
+            path = root / ".gemini/config/mcp_config.json"
+            path.parent.mkdir(parents=True)
+            path.touch()
+            db_path = root / "echo.sqlite"
+            with closing(sqlite3.connect(db_path)) as db:
+                db.execute(
+                    "CREATE TABLE direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
+                )
+                db.execute(
+                    "CREATE TABLE model_check(id INTEGER PRIMARY KEY, state TEXT)"
+                )
+                with db:
+                    db.execute("INSERT INTO direct_result VALUES(1,'held','profile')")
+            for _ in range(2):
+                with closing(sqlite3.connect(db_path)) as db:
+                    doc = mod.outcome(
+                        mod.DirectAccount("agy", root, root), db, recovery_only=True
+                    )
+                    self.assertEqual(doc, mod.status("verified", "complete"))
+                    self.assertEqual(
+                        db.execute(
+                            "SELECT * FROM direct_result ORDER BY id"
+                        ).fetchall(),
+                        [(1, "held", "profile"), (2, "verified", "complete")],
+                    )
+                    self.assertEqual(
+                        db.execute("SELECT * FROM model_check").fetchall(),
+                        [(1, "pass")],
+                    )
+            self.assertEqual(native.call_count, 3)
+            self.assertEqual(path.stat().st_size, 0)
+
     def test_no_install_or_delegation(self):
         payload = build_echo.render()
         self.assertEqual(payload, build_echo.render())
@@ -192,9 +327,54 @@ class TestDirect(unittest.TestCase):
         self.assertEqual(box.writes, 0)
 
 
+def check_native_default():
+    """Reproduce the stock 1.6.4 file without using any existing login."""
+    mod = generated()
+    exe = binary("agy")
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        env = environment(root)
+        env.update(
+            APPDATA=folder,
+            LOCALAPPDATA=folder,
+            HTTPS_PROXY="http://127.0.0.1:1",
+            HTTP_PROXY="http://127.0.0.1:1",
+        )
+
+        def run(*args):
+            return subprocess.run(
+                [exe, *args],
+                env=env,
+                cwd=root,
+                capture_output=True,
+                stdin=subprocess.DEVNULL,
+                timeout=35,
+                check=False,
+            )
+
+        default = root / ".gemini/config/mcp_config.json"
+        assert not default.exists()
+        probe = run("usage", "--json")
+        assert (
+            probe.returncode != 0 and default.is_file() and default.stat().st_size == 0
+        )
+        listing = run("mcp", "list")
+        assert (
+            listing.returncode == 0
+            and b"No MCP servers configured" in listing.stdout + listing.stderr
+        )
+        with patch.dict(os.environ, env, clear=True):
+            mod.profile(root, detail=True)
+        assert default.read_bytes() == b""
+        print(
+            "Fresh isolated agy created empty default, listed no MCP servers, profile accepted unchanged file."
+        )
+
+
 if __name__ == "__main__":
     from compute_lab.personal_smoke import smoke
 
     if not unittest.main(exit=False).result.wasSuccessful():
         raise SystemExit(1)
+    check_native_default()
     smoke(direct=generated().echo)

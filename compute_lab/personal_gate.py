@@ -41,9 +41,18 @@ CODES = {
 }
 
 
+PROFILE_CODES = (
+    "profile_env",
+    "profile_settings",
+    "profile_permissions",
+    "profile_custom",
+    "profile_mcp",
+)
+
+
 class Hold(Exception):
     def __init__(self, code):
-        require(code in CODES)
+        require(code in CODES or code in PROFILE_CODES)
         super().__init__(code)
         self.code = code
 
@@ -70,8 +79,11 @@ def personal_env(home, scratch):
     return env
 
 
-def profile(home):
+def profile(home, *, detail=False):
     # Never inspect tokens, conversations, browser credentials or key stores.
+    def reason(category):
+        return "profile_" + category if detail else "profile"
+
     guard(
         not any(
             v
@@ -92,17 +104,23 @@ def profile(home):
             )
             for k, v in os.environ.items()
         ),
-        "profile",
+        reason("env"),
     )
     gem = home / ".gemini"
     cli = gem / "antigravity-cli"
     cfg = gem / "config"
     settings = cli / "settings.json"
-    guard(settings.resolve() == settings, "profile")
-    data = read(settings) if settings.exists() else {}
-    guard(type(data) is dict, "profile")
+    guard(settings.resolve() == settings, reason("settings"))
+    try:
+        data = read(settings) if settings.exists() else {}
+    except (OSError, ValueError, RecursionError):
+        raise Hold(reason("settings")) from None
+    guard(type(data) is dict, reason("settings"))
     guard(data.get("useG1Credits", False) is False, "credits")
-    guard(data.get("modelProvider", "") in ("", "antigravity", "default"), "profile")
+    guard(
+        data.get("modelProvider", "") in ("", "antigravity", "default"),
+        reason("settings"),
+    )
     guard(
         not any(
             value
@@ -113,15 +131,15 @@ def profile(home):
                 re.IGNORECASE,
             )
         ),
-        "profile",
+        reason("settings"),
     )
     perms = data.get("permissions", {})
     guard(
         type(perms) is dict and not perms.get("allow") and not perms.get("allowAll"),
-        "profile",
+        reason("permissions"),
     )
     for name in ("AGENTS.md", "GEMINI.md"):
-        guard(not (home / name).exists(), "profile")
+        guard(not (home / name).exists(), reason("custom"))
     for parent in (cfg, cli, gem, home / ".agents"):
         for name in (
             "hooks.json",
@@ -140,15 +158,26 @@ def profile(home):
             "mcp_config.json",
         ):
             f = parent / name
-            if not f.exists():
+            if not f.exists() and not f.is_symlink():
                 continue
-            guard(f.resolve() == f, "profile")
-            if f.is_dir():
-                guard(not any(f.iterdir()), "profile")
-            elif name == "mcp_config.json":
-                guard(read(f) in ({}, {"mcpServers": {}}), "profile")
+            category = reason("mcp" if name == "mcp_config.json" else "custom")
+            guard(not f.is_symlink() and f.resolve() == f, category)
+            if name == "mcp_config.json":
+                # agy 1.6.4 initializes exactly this file with zero bytes.
+                # No other empty or invalid JSON input gets this exception.
+                try:
+                    guard(f.is_file() and f.stat().st_size <= 1024 * 1024, category)
+                    raw = f.read_bytes()
+                    if parent == cfg and raw == b"":
+                        continue
+                    value = json.loads(raw, object_pairs_hook=unique)
+                except (OSError, ValueError, RecursionError):
+                    raise Hold(category) from None
+                guard(value in ({}, {"mcpServers": {}}), category)
+            elif f.is_dir():
+                guard(not any(f.iterdir()), category)
             elif f.stat().st_size:
-                guard(name.endswith(".json") and read(f) in ({}, []), "profile")
+                guard(name.endswith(".json") and read(f) in ({}, []), category)
 
 
 def identity(*sources, native_table=None):

@@ -16,18 +16,19 @@ from .home_setup import NAME
 from .local import require
 from .model_check import once
 from .pair import unique
-from .personal_gate import Account, Hold, check_binary, identity, profile
+from .personal_gate import PROFILE_CODES, Account, Hold, check_binary, identity, profile
 from .relay import BRANCH, OWNER, Mailbox, encode
 from .usage import text_meter
 
-RECEIPT = f"repos/{OWNER}/cognitive-os/contents/compute-echo.json"
-CATALOG = "cos-echo-1"
+RECEIPT = f"repos/{OWNER}/cognitive-os/contents/compute-echo-v2.json"
+CATALOG = "cos-echo-2"
 EMPTY = {"catalog": CATALOG, "state": "awaiting_local"}
 REASONS = {
     "held": (
         "identity",
         "plan",
         "profile",
+        *PROFILE_CODES,
         "credits",
         "reserve",
         "reset",
@@ -47,7 +48,7 @@ class DirectAccount(Account):
         # Read the documented native text display once. Never parse account
         # files, infer a plan from a percentage or invoke an agent to find it.
         try:
-            profile(self.home)
+            profile(self.home, detail=True)
         except (ValueError, OSError, TypeError, AttributeError, KeyError):
             raise Hold("profile") from None
         check_binary(self.exe)
@@ -58,6 +59,8 @@ class DirectAccount(Account):
         except ValueError:
             raise Hold("usage_table") from None
         identity(login, table, native_table=table)
+        # Native status queries can initialize previously absent files.
+        profile(self.home, detail=True)
         return numbers
 
 
@@ -66,14 +69,26 @@ def status(state, reason):
     return {"catalog": CATALOG, "state": state, "reason": reason}
 
 
-def outcome(account, db):
-    # Save exactly one fixed result separately from any earlier experiments.
+def outcome(account, db, *, recovery_only=False):
+    # Preserve the v1 row. Both versions use the same durable model reservation.
     db.execute(
         "CREATE TABLE IF NOT EXISTS direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
     )
-    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=1").fetchone()
+    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=2").fetchone()
     if prior:
         return status(*prior)
+    first = db.execute("SELECT state,reason FROM direct_result WHERE id=1").fetchone()
+    if recovery_only or first is not None:
+        if first != ("held", "profile"):
+            return status("held", "prior")
+        # The original once() created this table before running profile().
+        # Never recreate missing attempt evidence to qualify for recovery.
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='model_check'"
+        ).fetchone():
+            return status("held", "prior")
+        if db.execute("SELECT 1 FROM model_check LIMIT 1").fetchone():
+            return status("unconfirmed", "interrupted")
     try:
         result = once(account, db)
         doc = (
@@ -90,7 +105,7 @@ def outcome(account, db):
         doc = status(state, reason)
     with db:
         db.execute(
-            "INSERT INTO direct_result VALUES(1,?,?)", (doc["state"], doc["reason"])
+            "INSERT INTO direct_result VALUES(2,?,?)", (doc["state"], doc["reason"])
         )
     return doc
 
@@ -183,7 +198,11 @@ def run_direct():
             tempfile.TemporaryDirectory(dir=base, ignore_cleanup_errors=True) as tmp,
             closing(sqlite3.connect(base / "echo.sqlite")) as db,
         ):
-            doc = outcome(DirectAccount(str(exe), Path.home().resolve(), Path(tmp)), db)
+            doc = outcome(
+                DirectAccount(str(exe), Path.home().resolve(), Path(tmp)),
+                db,
+                recovery_only=True,
+            )
         print("Local result:", doc["state"], doc["reason"], flush=True)
         # The decision to call agy is strictly local. No remote request or
         # configuration is read before it. Only this fixed receipt can leave.

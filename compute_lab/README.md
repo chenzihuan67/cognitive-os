@@ -245,10 +245,14 @@ real startup settings or contacting the mailbox.
 
 参考 [官方 CLI 用量说明](https://antigravity.google/docs/cli/commands/usage/) 和 [CodexBar 公开用量样例](https://github.com/steipete/CodexBar/blob/HEAD/Tests/CodexBarTests/AntigravityCLIUsageReportTests.swift)。回归测试使用合成时间和数值。
 
-### Windows 单次直调
+### Windows 单次直调与未提交恢复
+
+当前单文件只恢复 v1 在提交前因配置检查停止的情况。必须在同一用户下找到原始 held/profile 记录及完整但为空的 model_check 表。恢复时保留旧行，另存 v2 结果，并继续使用同一张请求占位表。若先前已提交、占位、记录不明或缺失，禁止从恢复入口再次生成。
+
+实测 agy 1.6.4 在隔离空目录运行用量查询后，会生成 0 字节的 `~/.gemini/config/mcp_config.json`。此时原生工具报告没有已配置的 MCP 服务。旧封装误将空文件解析为 JSON，在旧综合验收中显示 meter，在 v1 直调中显示 profile。该现象可复现，历史回执不足以唯一确定家庭主机的触发项。现在只对这个默认位置的 0 字节普通文件按无服务处理，不写入或删除配置。拒绝链接、其他位置的空 MCP 文件、无效非空 JSON 和启用的服务。查询前后都核验配置。新增脱敏原因码区分环境、设置、权限、自定义内容与 MCP，分别为 profile_env、profile_settings、profile_permissions、profile_custom、profile_mcp。
 
 在实验目录运行 `python -B -m compute_lab.build_echo Verify-Antigravity.cmd` 可生成一个可读文件。构建使用现有校验函数及固定参数，没有网络下载。文件只需在已有个人登录的 Windows 用户下启动一次。它复用 Python 3.11+ 和已校验的 agy 1.6.4，不安装软件、不启动桥接服务、不读取任务、不改变登录、启动项或全局设置。传入 `--self-test` 仅检查封装，不访问账号，也不提交回显。
 
 本机先检查账号、设置及最新额度。直调使用 `agy login --status` 和 `agy usage`。没有显示套餐名称时，仅当原生登录独立标明单一个人 Gmail，且 Gemini 和 Claude/GPT 两组都完整显示按周及五小时的内含额度时，才允许使用这一特征核验。依据 [官方用量页面](https://antigravity.google/docs/cli/commands/usage/) 和 [套餐规则](https://antigravity.google/docs/plans/)，团队版的第三方模型按量结算。百分比本身不能核验身份。拒绝第三方计费、组织账号、额外积分开关和额度不明情形。保留至少 20% 的调用前余量门槛，禁止跨临近刷新窗口启动。只在新空目录进行一次指定模型的 COS_READY 回显，禁用命令、文件、网络工具和 MCP。检查同一个会话内的事件、零工具、单轮、正确回答和正的用量字段。调用不通过调度器，不执行实际工作。
 
-本地 `%LOCALAPPDATA%\CognitiveOS-Personal-1\echo.sqlite` 在请求前占位。任何不明结果均不重放。状态传输发生在检查之后，通过个人 gh 仅向协调分支的 compute-echo.json 写入 catalog、state、reason 三个固定枚举字段。必须匹配空白回执和最新 blob，不覆盖已有终态。网络超时仅重试投递。verified/complete 表示这次本机单轮回显通过，held 表示未提交新请求，unconfirmed 表示无法确认回显。此文件不接受命令，旧任务和旧验收结果均保留。托管测试只使用合成账号与本地回环，不证明订阅实测。
+本地 `%LOCALAPPDATA%\CognitiveOS-Personal-1\echo.sqlite` 在请求前占位。任何不明结果均不重放。状态传输发生在检查之后，通过个人 gh 仅向协调分支的 compute-echo-v2.json 写入 catalog、state、reason 三个固定枚举字段。必须匹配空白回执和最新 blob，不覆盖已有终态。网络超时仅重试投递。verified/complete 表示这次本机单轮回显通过，held 表示未提交新请求，unconfirmed 表示无法确认回显。此文件不接受命令，旧任务和旧验收结果均保留。托管测试只使用合成账号与本地回环，不证明订阅实测。

@@ -22,7 +22,7 @@ if not exist "%COS_PY%" (
  set "COS_PY=py.exe"
  set "COS_PY_FLAGS=-3"
 )
-echo Antigravity - one COS_READY reply using the personal plan. No tools or work.
+echo Antigravity - only after an unsubmitted profile hold. One COS_READY reply.
 echo Credits disabled. Only fixed status codes go to your public GitHub.
 "%COS_PY%" %COS_PY_FLAGS% -I -B -u -x "%COS_SELF%" "%~1"
 set "COS_RC=%ERRORLEVEL%"
@@ -67,7 +67,7 @@ if __name__ == "__main__":
 def render():
     parts = [HEADER]
     for module, names in (
-        (gate, "MODEL CODES"),
+        (gate, "MODEL CODES PROFILE_CODES"),
         (home_setup, "AG_HASH NAME"),
         (usage, "WINDOWS LABEL ROW ZONES"),
         (providers, "LIMIT"),

@@ -10,7 +10,7 @@ if not exist "%COS_PY%" (
  set "COS_PY=py.exe"
  set "COS_PY_FLAGS=-3"
 )
-echo Antigravity - one COS_READY reply using the personal plan. No tools or work.
+echo Antigravity - only after an unsubmitted profile hold. One COS_READY reply.
 echo Credits disabled. Only fixed status codes go to your public GitHub.
 "%COS_PY%" %COS_PY_FLAGS% -I -B -u -x "%COS_SELF%" "%~1"
 set "COS_RC=%ERRORLEVEL%"
@@ -41,6 +41,8 @@ MODEL = 'gemini-4-neon-high'
 
 CODES = ['cli', 'complete', 'credits', 'identity', 'interrupted', 'meter', 'plan', 'profile', 'receipt', 'reserve', 'reset', 'sdk', 'unknown', 'usage_conflict', 'usage_read', 'usage_table']
 
+PROFILE_CODES = ('profile_env', 'profile_settings', 'profile_permissions', 'profile_custom', 'profile_mcp')
+
 AG_HASH = '23a63ac81eac53b55b62f41638b684a38c80a961a875999e71a14279e6e338582264a270c1fa09871006522839c3af8dd1e22a980f14e6e6728c90fced14bb2c'
 
 NAME = 'CognitiveOS-TestRelay-v1'
@@ -59,13 +61,13 @@ OWNER = 'chenzihuan67'
 
 BRANCH = 'coordination/compute-relay-v1'
 
-RECEIPT = 'repos/chenzihuan67/cognitive-os/contents/compute-echo.json'
+RECEIPT = 'repos/chenzihuan67/cognitive-os/contents/compute-echo-v2.json'
 
-CATALOG = 'cos-echo-1'
+CATALOG = 'cos-echo-2'
 
-EMPTY = {'catalog': 'cos-echo-1', 'state': 'awaiting_local'}
+EMPTY = {'catalog': 'cos-echo-2', 'state': 'awaiting_local'}
 
-REASONS = {'held': ('identity', 'plan', 'profile', 'credits', 'reserve', 'reset', 'usage_read', 'usage_table', 'cli', 'local', 'prior'), 'unconfirmed': ('cli', 'receipt', 'interrupted'), 'verified': ('complete',)}
+REASONS = {'held': ('identity', 'plan', 'profile', 'profile_env', 'profile_settings', 'profile_permissions', 'profile_custom', 'profile_mcp', 'credits', 'reserve', 'reset', 'usage_read', 'usage_table', 'cli', 'local', 'prior'), 'unconfirmed': ('cli', 'receipt', 'interrupted'), 'verified': ('complete',)}
 
 def require(ok):
     if not ok:
@@ -159,7 +161,7 @@ def text_meter(text):
 
 class Hold(Exception):
     def __init__(self, code):
-        require(code in CODES)
+        require(code in CODES or code in PROFILE_CODES)
         super().__init__(code)
         self.code = code
 
@@ -186,8 +188,11 @@ def personal_env(home, scratch):
     return env
 
 
-def profile(home):
+def profile(home, *, detail=False):
     # Never inspect tokens, conversations, browser credentials or key stores.
+    def reason(category):
+        return "profile_" + category if detail else "profile"
+
     guard(
         not any(
             v
@@ -208,17 +213,23 @@ def profile(home):
             )
             for k, v in os.environ.items()
         ),
-        "profile",
+        reason("env"),
     )
     gem = home / ".gemini"
     cli = gem / "antigravity-cli"
     cfg = gem / "config"
     settings = cli / "settings.json"
-    guard(settings.resolve() == settings, "profile")
-    data = read(settings) if settings.exists() else {}
-    guard(type(data) is dict, "profile")
+    guard(settings.resolve() == settings, reason("settings"))
+    try:
+        data = read(settings) if settings.exists() else {}
+    except (OSError, ValueError, RecursionError):
+        raise Hold(reason("settings")) from None
+    guard(type(data) is dict, reason("settings"))
     guard(data.get("useG1Credits", False) is False, "credits")
-    guard(data.get("modelProvider", "") in ("", "antigravity", "default"), "profile")
+    guard(
+        data.get("modelProvider", "") in ("", "antigravity", "default"),
+        reason("settings"),
+    )
     guard(
         not any(
             value
@@ -229,15 +240,15 @@ def profile(home):
                 re.IGNORECASE,
             )
         ),
-        "profile",
+        reason("settings"),
     )
     perms = data.get("permissions", {})
     guard(
         type(perms) is dict and not perms.get("allow") and not perms.get("allowAll"),
-        "profile",
+        reason("permissions"),
     )
     for name in ("AGENTS.md", "GEMINI.md"):
-        guard(not (home / name).exists(), "profile")
+        guard(not (home / name).exists(), reason("custom"))
     for parent in (cfg, cli, gem, home / ".agents"):
         for name in (
             "hooks.json",
@@ -256,15 +267,26 @@ def profile(home):
             "mcp_config.json",
         ):
             f = parent / name
-            if not f.exists():
+            if not f.exists() and not f.is_symlink():
                 continue
-            guard(f.resolve() == f, "profile")
-            if f.is_dir():
-                guard(not any(f.iterdir()), "profile")
-            elif name == "mcp_config.json":
-                guard(read(f) in ({}, {"mcpServers": {}}), "profile")
+            category = reason("mcp" if name == "mcp_config.json" else "custom")
+            guard(not f.is_symlink() and f.resolve() == f, category)
+            if name == "mcp_config.json":
+                # agy 1.6.4 initializes exactly this file with zero bytes.
+                # No other empty or invalid JSON input gets this exception.
+                try:
+                    guard(f.is_file() and f.stat().st_size <= 1024 * 1024, category)
+                    raw = f.read_bytes()
+                    if parent == cfg and raw == b"":
+                        continue
+                    value = json.loads(raw, object_pairs_hook=unique)
+                except (OSError, ValueError, RecursionError):
+                    raise Hold(category) from None
+                guard(value in ({}, {"mcpServers": {}}), category)
+            elif f.is_dir():
+                guard(not any(f.iterdir()), category)
             elif f.stat().st_size:
-                guard(name.endswith(".json") and read(f) in ({}, []), "profile")
+                guard(name.endswith(".json") and read(f) in ({}, []), category)
 
 
 def identity(*sources, native_table=None):
@@ -662,7 +684,7 @@ class DirectAccount(Account):
         # Read the documented native text display once. Never parse account
         # files, infer a plan from a percentage or invoke an agent to find it.
         try:
-            profile(self.home)
+            profile(self.home, detail=True)
         except (ValueError, OSError, TypeError, AttributeError, KeyError):
             raise Hold("profile") from None
         check_binary(self.exe)
@@ -673,6 +695,8 @@ class DirectAccount(Account):
         except ValueError:
             raise Hold("usage_table") from None
         identity(login, table, native_table=table)
+        # Native status queries can initialize previously absent files.
+        profile(self.home, detail=True)
         return numbers
 
 
@@ -681,14 +705,26 @@ def status(state, reason):
     return {"catalog": CATALOG, "state": state, "reason": reason}
 
 
-def outcome(account, db):
-    # Save exactly one fixed result separately from any earlier experiments.
+def outcome(account, db, *, recovery_only=False):
+    # Preserve the v1 row. Both versions use the same durable model reservation.
     db.execute(
         "CREATE TABLE IF NOT EXISTS direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
     )
-    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=1").fetchone()
+    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=2").fetchone()
     if prior:
         return status(*prior)
+    first = db.execute("SELECT state,reason FROM direct_result WHERE id=1").fetchone()
+    if recovery_only or first is not None:
+        if first != ("held", "profile"):
+            return status("held", "prior")
+        # The original once() created this table before running profile().
+        # Never recreate missing attempt evidence to qualify for recovery.
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='model_check'"
+        ).fetchone():
+            return status("held", "prior")
+        if db.execute("SELECT 1 FROM model_check LIMIT 1").fetchone():
+            return status("unconfirmed", "interrupted")
     try:
         result = once(account, db)
         doc = (
@@ -705,7 +741,7 @@ def outcome(account, db):
         doc = status(state, reason)
     with db:
         db.execute(
-            "INSERT INTO direct_result VALUES(1,?,?)", (doc["state"], doc["reason"])
+            "INSERT INTO direct_result VALUES(2,?,?)", (doc["state"], doc["reason"])
         )
     return doc
 
@@ -798,7 +834,11 @@ def run_direct():
             tempfile.TemporaryDirectory(dir=base, ignore_cleanup_errors=True) as tmp,
             closing(sqlite3.connect(base / "echo.sqlite")) as db,
         ):
-            doc = outcome(DirectAccount(str(exe), Path.home().resolve(), Path(tmp)), db)
+            doc = outcome(
+                DirectAccount(str(exe), Path.home().resolve(), Path(tmp)),
+                db,
+                recovery_only=True,
+            )
         print("Local result:", doc["state"], doc["reason"], flush=True)
         # The decision to call agy is strictly local. No remote request or
         # configuration is read before it. Only this fixed receipt can leave.
