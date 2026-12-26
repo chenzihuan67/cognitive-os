@@ -74,6 +74,12 @@ class Reply(BaseHTTPRequestHandler):
                     }
                 ]
             }
+            if getattr(self.server, "synthetic_usage", False):
+                response["usageMetadata"] = {
+                    "promptTokenCount": 20,
+                    "candidatesTokenCount": 3,
+                    "totalTokenCount": 23,
+                }
         except (ValueError, TypeError, KeyError, IndexError, OSError, RecursionError):
             self.send_error(400)
             return

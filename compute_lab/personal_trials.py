@@ -19,7 +19,7 @@ ARGS = {"op": "layout_report", "data": {"rows": ROWS}}
 PARAMS = {"ServerName": NAME, "ToolName": "cpu", "Arguments": ARGS}
 
 
-def server():
+def server(proof=None):
     """Separate stdio process. Even a malformed model request cannot widen the tool."""
     from typing import Any
 
@@ -31,21 +31,35 @@ def server():
     def cpu(op: str, data: dict) -> dict[str, Any]:
         """Use layout_report with data containing only rows=110. Public regression headers only."""
         require(op == ARGS["op"] and data == ARGS["data"] and type(data["rows"]) is int)
-        return {"result": compute(op, data)}
+        answer = {"result": compute(op, data)}
+        if proof is not None:
+            # A separate process records that this exact tool actually ran.
+            # Exclusive creation also rejects a second call in the same arm.
+            with proof.open("x", encoding="ascii") as output:
+                json.dump(answer, output)
+        return answer
 
     app.run(transport="stdio")
 
 
-def setup(work, arm):
+def setup(work, arm, *, proof=None):
     require(arm in ("A", "B"))
     work.mkdir()
     if arm == "B":
         cfg = work / ".agents" / "mcp_config.json"
         cfg.parent.mkdir()
         entry = spec()
-        entry["args"][3] = entry["args"][3].replace(
-            "compute_lab.mcp_server", "compute_lab.personal_trials"
-        )
+        if proof is None:
+            entry["args"][3] = entry["args"][3].replace(
+                "compute_lab.mcp_server", "compute_lab.personal_trials"
+            )
+        else:
+            require(proof == work.parent / (work.name + ".proof"))
+            entry["args"][3] = (
+                "import sys;from pathlib import Path;sys.path.insert(0,sys.argv[1]);"
+                "from compute_lab.personal_trials import server;server(Path(sys.argv[2]))"
+            )
+            entry["args"].append(str(proof))
         cfg.write_text(json.dumps({"mcpServers": {NAME: entry}}), encoding="utf8")
 
 
@@ -159,8 +173,8 @@ def parse(raw, arm):
     return sha256(sid.encode()).hexdigest(), item
 
 
-def invoke_arm(exe, env, work, arm):
-    setup(work, arm)
+def invoke_arm(exe, env, work, arm, *, proof=None):
+    setup(work, arm, proof=proof)
     start = time.monotonic()
     state, out, _ = invoke(command(exe, arm), b"", work, env, 105, lambda: False)
     guard(state == "ok", "cli")
@@ -224,7 +238,7 @@ def summary(items):
     }
 
 
-def run(db, account, folder, turn=invoke_arm, wait=time.sleep):
+def run(db, account, folder, turn=invoke_arm, wait=time.sleep, *, limit=None):
     """A committed reservation precedes every possible submission. Unknown stays held."""
     db.execute(
         "CREATE TABLE IF NOT EXISTS turns(n INTEGER PRIMARY KEY, sid TEXT UNIQUE, summary TEXT)"
@@ -243,6 +257,8 @@ def run(db, account, folder, turn=invoke_arm, wait=time.sleep):
     for i, arm in enumerate(ORDER):
         before = account.snapshot()
         available(before)
+        if limit is not None:
+            limit(before)
         with db:
             db.execute("INSERT INTO turns VALUES (?,NULL,NULL)", (i,))
         sid, row = turn(account.exe, account.env, Path(folder) / ("arm" + str(i)), arm)

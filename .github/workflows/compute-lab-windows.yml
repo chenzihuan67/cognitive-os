@@ -129,6 +129,19 @@ jobs:
               raise ValueError("Unknown slot state")
           print("Windows public mailbox read and decode succeeded without a claim")
           '@ | python -B -
+      - name: Verify bounded P5 package with real native agy and local synthetic responses
+        shell: pwsh
+        run: |
+          $env:COS_SMOKE_PYTHON = Join-Path $env:RUNNER_TEMP 'cos-prepared/venv/Scripts/python.exe'
+          $zip = Join-Path $env:RUNNER_TEMP 'COS-P5.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'P5 订阅测试'
+          & $env:COS_SMOKE_PYTHON -B -m unittest compute_lab.test_p5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m compute_lab.build_p5 $zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive -Path $zip -DestinationPath $dir
+          & (Join-Path $dir 'Start-P5.cmd') --smoke
+          exit $LASTEXITCODE
       - name: Stage checksum-pinned Codex CLI for offline app-server testing
         shell: pwsh
         run: |
