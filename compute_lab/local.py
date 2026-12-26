@@ -1,5 +1,6 @@
 """CPU-only tools. No caller-specified paths, expressions or commands."""
 
+import json
 import re
 from collections import Counter
 from hashlib import sha256
@@ -15,6 +16,7 @@ SOURCES = {
     "resource_envelope": "046eddad3936aad5b827a17bebeee70c82eb1f50a95ab3713c5a6a4ed754bbe0",
 }
 OPS = (
+    "bundle",
     "layout_report",
     "search",
     "filter",
@@ -62,7 +64,16 @@ def layout_sample(rows=11):
 
 def validate(op, data):
     require(op in OPS and type(data) is dict)
-    if op == "layout_report":
+    if op == "bundle":
+        require(set(data) == {"tasks"})
+        tasks = data["tasks"]
+        require(type(tasks) is list and 1 <= len(tasks) <= 16)
+        for task in tasks:
+            require(type(task) is dict and set(task) == {"op", "data"})
+            require(type(task["op"]) is str and task["op"] != "bundle")
+            validate(task["op"], task["data"])
+        require(len(json.dumps(tasks, ensure_ascii=False).encode()) <= 262144)
+    elif op == "layout_report":
         rows = data.get("rows", 11)
         require(set(data) <= {"rows"} and type(rows) is int and rows in SIZES)
     elif op in ("sum", "difference", "batch"):
@@ -174,6 +185,23 @@ def excerpt(line, needle):
 
 def compute(op, data):
     validate(op, data)
+    if op == "bundle":
+        # One MCP round trip. Validate every operation before processing any.
+        results = []
+        remaining = 65536
+        for task in data["tasks"]:
+            try:
+                value = compute(task["op"], task["data"])
+                cost = len(json.dumps(value, ensure_ascii=True))
+                if cost <= remaining:
+                    remaining -= cost
+                    item = {"status": "ok", "value": value}
+                else:
+                    item = {"status": "output_limit"}
+            except (ValueError, OSError):
+                item = {"status": "invalid_evidence"}
+            results.append({"op": task["op"], **item})
+        return {"failed": sum(x["status"] != "ok" for x in results), "results": results}
     if op == "triage":
         return triage(data["text"])
     if op == "layout_report":

@@ -43,6 +43,19 @@ filter 和 search 最多保留 20 条命中，每条最长 200 字符。裁剪�
 
 client 操作只接受 {"provider":"codex"}、{"provider":"antigravity"} 或 {"provider":"sdk"}。Codex 启动独立 app-server，在无模型轮次的临时线程内调用白名单 MCP 工具。Antigravity 使用 acp initialize 和隔离的 mcp list，核对协议与配置，未创建登录会话。sdk 经 stdio 调用真实 CPU 工具。商业客户端不能从 MCP 反向触发 client、drain 或 advice。独立的 python -B -m compute_lab.exec_contract 使用真实 Codex exec 及一次性回环合成响应，校验 stdin、JSONL 与业务回显。无模型推理，不能作为订阅额度证据。
 
+### 在等待外部授权时继续本地工作
+
+已有队列的 FIFO、执行中屏障和审批要求保持原样。只对明确独立、没有前置依赖的工作使用下面的入口。它复用原 JobQueue，每批使用插件专用目录下独立的 cpu-批号 子目录，不读取主队列任务，不会把未授权任务改成其他任务。只接受 32 位小写十六进制批号。请使用有访问限制的私有状态目录，批次内的输入和结果明文保存在本地。
+
+    echo '[{"op":"difference","data":{"values":[37,9]}},{"op":"layout_report","data":{"rows":110}}]' | python -B -m compute_lab.independent --root "$HOME/cos-compute-lab" --batch 1234567890abcdef1234567890abcdef
+    python -B -m compute_lab.independent --root "$HOME/cos-compute-lab" --batch 1234567890abcdef1234567890abcdef --resume
+
+默认一次完成最多 32 个独立操作，输入数组总计不超过 512000 字节。可用 --limit 限制本次开始的任务数。原子发布整个批次后才开始执行。重复提交相同批号必须匹配原内容和顺序。传 --resume 只使用已保存的批次。遇到已持久化结果会核对完整性，不会重做。没有可核对结果的执行中任务会阻止该批次继续，其他独立批次仍可运行。失败的日志项单独标记并继续后续计算。完成且无失败的退出码为 0，失败或拒绝为 1，分批未结束或正在执行为 2。
+
+只接受单项 CPU 操作，不允许客户端、模型或嵌套批次。只有在可信副本上显式指定 --allow-tests 才能包含一次固定的队列和运行时测试，恢复时也必须显式允许。始终不接收任意命令。此入口只供可信宿主使用。
+
+MCP 的 cpu 工具可用 op=bundle 和 data={"tasks":[{"op":"difference","data":{"values":[37,9]}},{"op":"layout_report","data":{}}]} 将 1 到 16 个独立计算合并成一次往返。它不持久化任务，不允许测试、推理、命令或嵌套。先检查所有输入，任务数组最多 256 KiB。结果值的 JSON 总预算为 64 KiB。查看每项 status，invalid_evidence 或 output_limit 不影响后续项。failed 表示未能得到结果值的项数，日志中的失败数仍看该项 value.failed。合并往返不会自动减少商业订阅用量。
+
 ### 路由和可插拔适配
 
 CPU 请求只做输入校验后入队，领取后才做实际计算。低难度 advice 的 work --model auto 从本地 Ollama 目录筛选小于 8 GB 的已安装标签，优先已有显存驻留，再按体积和名称排序。最多核对三个候选的文本能力。继续使用原 ollama_adapter，仅对最终模型调用一次 generate_text。显存驻留不保证执行设备。该选项与 accept --model auto 的专用 Qwen 硬件验收分开。

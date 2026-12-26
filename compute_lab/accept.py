@@ -74,6 +74,7 @@ def main():
             "compute_lab.test_queue_io",
             "compute_lab.test_log_evidence",
             "compute_lab.test_boundaries",
+            "compute_lab.test_independent",
             "compute_lab.test_relay",
             "compute_lab.test_dispatch",
             "compute_lab.test_audit",

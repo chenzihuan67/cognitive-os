@@ -95,6 +95,27 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
                 "cpu", {"op": "classify", "data": {"text": WINDOWS_LOG}}
             )
             self.assertEqual(classified.structuredContent["result"], EXPECTED)
+            group = await client.call_tool(
+                "cpu",
+                {
+                    "op": "bundle",
+                    "data": {
+                        "tasks": [
+                            {"op": "difference", "data": {"values": [37, 9]}},
+                            {"op": "classify", "data": {"text": WINDOWS_LOG}},
+                        ]
+                    },
+                },
+            )
+            self.assertEqual(
+                [i["value"] for i in group.structuredContent["result"]["results"]],
+                [28, EXPECTED],
+            )
+            denied = await client.call_tool(
+                "cpu",
+                {"op": "bundle", "data": {"tasks": [{"op": "tests", "data": {}}]}},
+            )
+            self.assertTrue(denied.isError)
             self.assertTrue(
                 (await client.call_tool("cpu", {"op": "run", "data": {}})).isError
             )

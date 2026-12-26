@@ -202,6 +202,7 @@ enabled_tools = {json.dumps(tools)}
             require(not reply.get("isError"))
             return reply["structuredContent"]["result"]
 
+        single_start = time.perf_counter()
         value = await call("difference", {"values": [37, 9]}, 4)
         require(value == 28)
         hits = await call("search", {"query": "def work_once"}, 5)
@@ -219,6 +220,27 @@ enabled_tools = {json.dumps(tools)}
             expanded.append(
                 {"rows": rows, "seconds": round(elapsed, 6), "result": result}
             )
+        individual = time.perf_counter() - single_start
+        tasks = [
+            {"op": "difference", "data": {"values": [37, 9]}},
+            {"op": "search", "data": {"query": "def work_once"}},
+            {"op": "layout_report", "data": {}},
+            *({"op": "layout_report", "data": {"rows": r}} for r in SIZES[1:]),
+        ]
+        measurements = [value, hits, summary, *(item["result"] for item in expanded)]
+        before = time.perf_counter()
+        grouped = await call("bundle", {"tasks": tasks}, 10)
+        bundled = time.perf_counter() - before
+        require(
+            grouped
+            == {
+                "failed": 0,
+                "results": [
+                    {"op": item["op"], "value": answer, "status": "ok"}
+                    for item, answer in zip(tasks, measurements, strict=True)
+                ],
+            }
+        )
         local = {}
         if local_spec is not None:
 
@@ -241,6 +263,15 @@ enabled_tools = {json.dumps(tools)}
             local = {"local_advice": answer}
         return {
             **local,
+            "bundle": {
+                "identical": True,
+                "individual_calls": len(tasks),
+                "bundled_calls": 1,
+                "individual_seconds": round(individual, 6),
+                "bundled_seconds": round(bundled, 6),
+                "order": "individual_then_bundled",
+                "subscription_delta": None,
+            },
             "expanded": expanded,
             "tool_called": True,
             "value": value,
