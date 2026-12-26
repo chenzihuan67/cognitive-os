@@ -24,4 +24,59 @@ python -I -S -B media_lab/portable.py /tmp/portable-copy --expected CURRENT_HEAD
 python -B -m media_lab /tmp/new-lab restore /tmp/portable-copy --expected CURRENT_HEAD
 ```
 
-关闭实验和删除代码目录即可卸载插件。自行保存的公开样本、测试库或导出件独立存在，卸载过程不触碰它们。生成模型、联网、自动替换、训练和对核心记忆写入均未启用。
+关闭实验和删除代码目录即可卸载插件。自行保存的公开样本、测试库或导出件独立存在，卸载过程不触碰它们。生成描述需显式选择本地适配器。没有自动联网下载模型、自动替换、训练和对核心记忆写入。
+
+## 使用与边界
+
+**阶段**　当前只面向公开、受信的短片和合成资料。尚未完成私人视频准入。普通插件进程仍以调用者身份运行。禁止在通用 MCP 或外部智能体中暴露这些入口。实验未注册生产服务，也不会扫描目录、改动已有模型或自动下载权重。
+
+**学习**　`correct ITEM UNIT REVISION TEXT --teach` 对当前修订进行显式纠正。默认只影响这条记录。教学标志只允许用来生成可追溯的建议。同库来源按文件摘要去重，语义近重复仍可能被重复计算。当前规则没有推断身份、事实可信度或动机的权限。
+
+例如在同一范围的两份字幕中，分别将“下一站蓝海站”更正为“下一站南海站”，将“蓝海站到了”更正为“南海站到了”。这时 `propose-term 蓝海站` 可以对第三份“明天去蓝海站换车”给出替换建议。要求不同来源、两个不同上下文、同一通道、原词只出现一次且两侧文字不变。发现不同更正、不可解释的上下文改变、反例或支持不足时停止。确认前查询和实际原文不变。采用者自己决定是否继续教学。语义、时间或地理范围变了仍有误用风险。
+
+**恢复和换宿主**　库目录含 SQLite 和库标识。父目录同级的 `库名.head.sqlite3` 单独保存活动状态和最新凭据。两个文件使用回滚日志和同步提交。禁止手工替换库文件、改变日志模式、用网络盘或将凭据当秘密口令。保存时需要同步保存可信授权状态。单独退回目录、缺失凭据或交接后再打开旧库会被拒绝。所有文件与凭据同时回滚、同账户恶意直接读写文件、物理擦除和对离线副本追回均不在保护范围内。
+
+- `handover NEW_ROOT` 完成同卷交接。先在单独目录重建停用的新库，再核对旧版本，用一个 SQLite 多数据库事务切换两个活动标志。中途来源改变，旧库继续有效，目标保持停用。目标未通过时不允许人为打开标志。这个路径不迁移旧向量，需按所选模型重新建索引。
+- `export` 产生受控明文副本，包含 evidence.json 和按摘要命名的原件。每个条目有逻辑 ID、范围、提取器标识、原始片段和人工修订链。校验算法为 SHA-256，采用规范化 UTF-8 JSON。原始时间为 [start,end,numerator,denominator]，使用左闭右开区间，秒数等于时间戳乘以后两项之比。OCR 会标明帧和原图区域。当前拒绝非零视频起点、未知时长、旋转与不支持的流。
+- `restore` 是给受信操作者做独立副本恢复演练的显式入口，会产生另一套本地状态。日常迁移应使用 handover。历史副本没有自动传播撤权功能。升级到新存储后，必须在新系统中重建最新授权，才能开放。早期无独立凭据的实验目录不自动提权。
+- `portable.py` 单独运行只需要 Python 标准库，可在没有原代码与 SQLite 数据库时验证并读取。独立读取器必须由操作者从另一个可信位置提供当前版本，不能证明提供的版本是最新的。不能把摘要当授权。
+- 移除应用后库、同级凭据与备份仍独立存在。未授权清除之前不会自动擦除这些资料。
+
+**处理限制**　单个文件 32 MiB，全部原件 160 MiB，128 个来源，120 秒视频，最多 7,200 帧和 12 亿解码像素。超限拒绝，生产环境仍需要系统级资源隔离。初始抽样使用每秒一帧、首尾帧与低分辨率亮度差补帧。当前使用可直接复用的 PyAV 数组计算亮度差，其阈值与研究阶段的 FFmpeg scene 分数不同。屏幕识别和生成描述都是对指定的单个帧执行。字幕与原片的对应关系由操作者提供，时间重叠不能证明语义相同。
+
+### 可选离线能力
+
+所有模型文件必须由操作者预先准备在模型各自的独立目录。models.json 和 caption-models.json 列出实际文件名、长度、版本与摘要。ONNX 文件放在对应目录根下，保留文件名。插件不会执行模型仓库中的程序。即使校验通过也仅可用于受信公开资料，第三方运行库的网络权限仍应由操作系统限制。
+
+| 命令 | 用途 |
+|---|---|
+| `add MOVIE --subtitles CAPTIONS` | 录入一段明确选择的 MP4/MOV 与 SRT/VTT。也可单独导入图片、纯文本或字幕 |
+| `add MOVIE --speech LOCAL_WHISPER_DIR` | 显式选择本地 Tiny 转写，字幕与原声分列。也接受 WAV、FLAC。全静音跳过推理。未通过中文语音精度验收 |
+| `index siglip DIR --limit 16` | 按帧写入，可重复执行续跑。另一种已验证名称为 openclip32。索引按模型、维度、精度、处理方式及运行依赖版本分别保存 |
+| `rank siglip DIR --query 射箭 --after 出发 --window 6` | 在字幕、语音或 OCR 命中结束后 6 秒内只看同一来源的画面。相似度只用于排序，不自动断言动作 |
+| `rank siglip DIR --image QUERY.png` | 用参考照片寻找相似的画面。drop 命令只移除指定适配器的向量缓存 |
+| `replay ITEM UNIT NEW.png` | 将原定位置的单帧导出到新的文件供本地核验，导出后不受撤权联动控制 |
+| `strip ITEM UNIT NEW.png --radius 3` | 按真正的解码顺序取命中帧和前后邻帧，逐格记录时间。缺口、撤回或资料变化拒绝发布。片头或片尾不足时 complete 为 false，画面只作核验 |
+| `ocr ITEM UNIT chi_sim TESSDATA` | 复用 Cognitive OS 原生受限工作进程。需要完整仓库、requirements-ocr-lab.txt 和其固定的三语 traineddata，重复空结果也会复用 |
+| `describe ITEM UNIT smol DIR` | 只读地给一帧生成未核实的描述，也支持 florence。结果没有记忆、工具或授权接口 |
+| `quote TEXT` | 按有效原词或更正做引用，拒绝越界选择、撤回和陈旧结果 |
+
+研究实测运行环境分别为 Python 3.12、ONNX Runtime 1.32.0、tokenizers 0.23.3、faster-whisper 1.2.1、CTranslate2 4.9.5，以及另一套 CPU PyTorch 2.10.0、torchvision 0.25.0、Transformers 5.27.1、num2words 0.5.14。保持模型环境可独立卸载，不修改基础安装。Windows 离线测试包只包含基础测试依赖和 DirectML 合成检查。
+
+## 开发回路
+
+`python -B -m media_lab.audit` 通过现有 compute_lab 运行受信的公开测试、统计日志、暂停并恢复任务，再检查结果可重复读取。此命令只给开发者使用。缺少可选媒体依赖或发生跳过时返回非零。它不把模型推理或私人资料交给商业智能体。
+
+公开对照入口分别为 media_lab.compare、media_lab.caption_trial、media_lab.order_trial 和 media_lab.roundtrip，使用 --help 查看路径参数。来源为 [Hugging Face 固定公开夹具](https://huggingface.co/datasets/hf-internal-testing/fixtures_videos/tree/e975b1ee56569c79c512e86560b8dab6812d6739) 的 archery.mp4、tennis.mp4。测试只读取画面，不分发视频。media_lab.assessment 对本地已记录的结果进行离线比较，不自动安装、授权或提升模型。用于预留集的判分函数只允许生成评审意见。未运行完整的 30 场景实测。
+
+学习顺序参考 [River 渐进评估](https://github.com/online-ml/river/blob/main/river/evaluate/progressive_validation.py)，资料版本和处理器出处参考 [OpenLineage](https://github.com/OpenLineage/OpenLineage/blob/main/spec/facets/DatasetVersionDatasetFacet.json)。迁移复用 [SQLite 附加数据库事务](https://www.sqlite.org/lang_attach.html) 和标准 JSON。安全验收复用仓库现有 Convira 固定版本、原生 Windows Job、受限 OCR、GitHub 托管 AppContainer 合成探针。该探针只在一次性 CI 运行，禁止在家庭设备上手工启动。它不会将整个 Python 应用变成沙箱。
+
+### Windows 一键诊断
+
+使用 Windows 11 x64 上现有 CPython 3.14 和 pip。解压到新目录，运行 Check-Windows.cmd。脚本只在临时目录安装核对过摘要的轮子，单独的离线包从 wheels 读取。源码版无 wheels 时从公共 PyPI 获取。报告仅留本地，不回传。测试退出码对应基础测试，显卡诊断单独记录。若识别到 RTX 3090 并有至少 4096 MiB 空闲显存，会用 DirectML 执行固定的 16 行 RGB 矩阵运算，禁用 CPU 回退。该验证不代表任何视觉大模型的性能，多显卡也不能据此确认所用适配器就是 3090。
+
+### 学习和项目的区别
+
+两个互不相干的实验项目使用不同的库根目录。没有全局词典。即使两库中出现完全一样的内容，训练样例和候选也不会通过上述查询相互传递。同一个库的 scope 仅限定学习适用范围，检索仍会看到库内其他 scope，不能将 scope 当成项目访问控制。当前没有跨库共享、独立 Windows 身份或生产 Studio 直连。
+
+明确引用原文时更保守。带常见引号、书名号或反引号的内容不用于新的自动推广建议，人工更正仍可在当前条目查询。未配对引号同样处理，英文撇号也可能降低建议数量。此规则无法识别所有需要照录的未加引号内容。人工修订冲突保留否决权。删除反例后，若其余支持仍充分，建议可再次出现。
