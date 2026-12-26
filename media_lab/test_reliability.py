@@ -118,6 +118,28 @@ class Timeline(unittest.TestCase):
             "insufficient",
         )
 
+    def test_gap_does_not_renumber_later_events(self):
+        for channel in ("purple", "cyan"):
+            rows = list(self.path)
+            clock, masks = rows[4]
+            rows[4] = (clock, {k: v for k, v in masks.items() if k != channel})
+            for q in (
+                "方块进入盒子几次",
+                "方块第1次进入盒子的时间",
+                "方块最后一次进入盒子的时间",
+            ):
+                self.assertEqual(solve(q, {"rows": rows})["status"], "insufficient")
+            valid = solve("第2秒到第3秒，方块第1次进入盒子的时间", {"rows": rows})
+            self.assertEqual(valid["time"], [2400, 2600])
+
+    def test_cut_contact_or_short_phase_prevents_total(self):
+        for rows in (self.path[4:], self.path[:25], self.path[:27]):
+            result = solve("方块进入盒子几次", {"rows": rows})
+            self.assertEqual(result["status"], "insufficient")
+        self.assertEqual(
+            solve("前2秒方块进入盒子几次", {"rows": self.path})["answer"], "1"
+        )
+
     def test_claims_need_more_than_keywords(self):
         obs = {
             "rows": self.path,

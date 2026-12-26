@@ -191,7 +191,11 @@ def windowed(obs, bounds):
 def motion_question(match, rows):
     kind, request, number, ordinal_kind = match.groups()
     target = "enter" if (kind or ordinal_kind) == "进入" else "exit"
-    events = [e for e in crossing(rows, "purple", "cyan") if e["direction"] == target]
+    events = [
+        e
+        for e in crossing(rows, "purple", "cyan", complete=True)
+        if e["direction"] == target
+    ]
     # Absence of a full marker path is insufficient even for a count.
     if not events:
         return abstain()

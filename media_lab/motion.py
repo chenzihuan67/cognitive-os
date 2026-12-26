@@ -76,13 +76,17 @@ def intervals(rows, color):
     ]
 
 
-def crossing(rows, marker, zone):
+def crossing(rows, marker, zone, *, complete=False):
     """Outside, overlap, inside, or the reverse against a stable visible boundary."""
     import math
 
     require(marker in COLORS and zone in COLORS and marker != zone)
     output = []
     for part in groups(rows, lambda m: marker in m and zone in m):
+        # A visible suffix can establish an event but cannot establish its
+        # ordinal or a total over an interval with missing observations.
+        if complete and len(part) != len(rows):
+            return []
         if len(part) < 6:
             continue
         boundary = part[0][1][zone][:4]
@@ -125,6 +129,16 @@ def crossing(rows, marker, zone):
             # Adjacent transitions can share a stable inside/outside dwell.
             # Count a full crossing once and never bridge a missing marker.
             runs = [(state, len(list(run))) for state, run in groupby(states)]
+            if complete:
+                # Every boundary contact must connect opposite, stable sides.
+                # Truncated contacts and one-frame changes are ambiguous.
+                for i, (state, n) in enumerate(runs):
+                    if n < 2 or (state == "edge") != bool(i % 2):
+                        return []
+                    if i % 2 and (
+                        i + 1 == len(runs) or runs[i - 1][0] == runs[i + 1][0]
+                    ):
+                        return []
             offset = 0
             for phase in range(len(runs) - 2):
                 phases = runs[phase : phase + 3]
