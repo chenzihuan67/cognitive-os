@@ -7,8 +7,9 @@ import os
 import sqlite3
 import subprocess
 import tempfile
+import time
 import unittest
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import Mock, patch
@@ -327,12 +328,39 @@ class TestDirect(unittest.TestCase):
         self.assertEqual(box.writes, 0)
 
 
+@contextmanager
+def native_test_home():
+    temp = tempfile.TemporaryDirectory()
+    root = Path(temp.name).resolve()
+    try:
+        yield root
+    finally:
+        # The vendor updater can keep its handle open briefly after usage exits.
+        # Only retry test-directory cleanup, without killing or invoking agy again.
+        deadline = time.monotonic() + 40
+        while True:
+            try:
+                temp.cleanup()
+                break
+            except PermissionError as error:
+                if (
+                    getattr(error, "winerror", None) != 32
+                    or not error.filename
+                    or Path(error.filename).resolve()
+                    != root / ".gemini/antigravity-cli/updater/update.lock"
+                    or time.monotonic() >= deadline
+                ):
+                    raise
+                time.sleep(0.5)
+        assert not root.exists()
+
+
 def check_native_default():
     """Reproduce the stock 1.6.4 file without using any existing login."""
     mod = generated()
     exe = binary("agy")
-    with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder).resolve()
+    with native_test_home() as root:
+        folder = str(root)
         env = environment(root)
         env.update(
             APPDATA=folder,
