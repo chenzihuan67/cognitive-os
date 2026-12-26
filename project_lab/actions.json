@@ -1,0 +1,338 @@
+{
+  "video_10108": {
+    "folder": "impact",
+    "frames": 653,
+    "sha": "1a210421c1a603e310391e560611efdb6226082ace4479de9e51f722530c8352",
+    "task": "direction",
+    "windows": [
+      [
+        70,
+        105
+      ],
+      [
+        472,
+        498
+      ]
+    ]
+  },
+  "video_11528": {
+    "folder": "clips",
+    "frames": 552,
+    "sha": "49615b5335ded84040d388571f5bd2432c256d4aebb71dc6d0a5711e88216e59",
+    "task": "direction",
+    "windows": [
+      [
+        60,
+        77
+      ],
+      [
+        400,
+        510
+      ]
+    ]
+  },
+  "video_1219": {
+    "folder": "impact",
+    "frames": 517,
+    "sha": "750ecae689800ad9ed1d6ce284a5b8b824ad2e34e973cfb19ddd5b052fe2a8a0",
+    "task": "impact",
+    "windows": [
+      [
+        197,
+        233
+      ],
+      [
+        343,
+        364
+      ]
+    ]
+  },
+  "video_2111": {
+    "folder": "impact",
+    "frames": 380,
+    "sha": "b06eb98a676b20c373f37cae2ac059a0576fdcb23205224e30d3f8a1e6e6d124",
+    "task": "impact",
+    "windows": [
+      [
+        16,
+        84
+      ],
+      [
+        89,
+        163
+      ]
+    ]
+  },
+  "video_2611": {
+    "folder": "impact",
+    "frames": 429,
+    "sha": "39a5bb905ac9d7be54c5b84eecd28d7cd3ac01d08c3823dabfee7a03b9a4744c",
+    "task": "impact",
+    "windows": [
+      [
+        142,
+        158
+      ],
+      [
+        165,
+        229
+      ]
+    ]
+  },
+  "video_2915": {
+    "folder": "impact",
+    "frames": 341,
+    "sha": "8fa7618e980cf5308a5bcb80c41c939d354cebfdc6bbcadf94bd3551f4b8303f",
+    "task": "impact",
+    "windows": [
+      [
+        55,
+        79
+      ],
+      [
+        244,
+        291
+      ]
+    ]
+  },
+  "video_3757": {
+    "folder": "impact",
+    "frames": 477,
+    "sha": "50ff6e97fc58ddedd42135aa084871764ae714303c8ee54eac6380c7b8e84aa7",
+    "task": "impact",
+    "windows": [
+      [
+        54,
+        72
+      ],
+      [
+        320,
+        335
+      ]
+    ]
+  },
+  "video_4237": {
+    "folder": "impact",
+    "frames": 474,
+    "sha": "cd4686e45cc60c08170538c7a26e8cb9ada7202027bf89bd08408219fcf89b04",
+    "task": "impact",
+    "windows": [
+      [
+        93,
+        112
+      ],
+      [
+        138,
+        186
+      ]
+    ]
+  },
+  "video_4829": {
+    "folder": "impact",
+    "frames": 413,
+    "sha": "cd8d74b2123d171bec8b426a55da4889d61fdbbddb781eadb0be7489ca8b8243",
+    "task": "contact",
+    "windows": [
+      [
+        38,
+        73
+      ],
+      [
+        82,
+        99
+      ]
+    ]
+  },
+  "video_4955": {
+    "folder": "impact",
+    "frames": 385,
+    "sha": "bca68ff7e4eca2b3c6ba9f14e8a96de246968f8fdf766ee69392747e6da4ade3",
+    "task": "impact",
+    "windows": [
+      [
+        92,
+        107
+      ],
+      [
+        120,
+        153
+      ]
+    ]
+  },
+  "video_6588": {
+    "folder": "transfer",
+    "frames": 811,
+    "sha": "01d560e8c174aefdb93e61da34a4aca5617b83e68c9b2cd22fc216b688f0aec8",
+    "task": "direction",
+    "windows": [
+      [
+        53,
+        87
+      ],
+      [
+        157,
+        212
+      ]
+    ]
+  },
+  "video_8169": {
+    "folder": "impact",
+    "frames": 619,
+    "sha": "ffa55bd89b76369fad47149a484e008a435c583c184221b1a83c31cd5024403b",
+    "task": "impact",
+    "windows": [
+      [
+        138,
+        162
+      ],
+      [
+        220,
+        238
+      ]
+    ]
+  },
+  "video_819": {
+    "folder": "impact",
+    "frames": 318,
+    "sha": "9572e378bddcaa945a8efbe9bd6558d2b60b1011eacb9e6bc95d6075812c5e5d",
+    "task": "impact",
+    "windows": [
+      [
+        75,
+        86
+      ],
+      [
+        166,
+        206
+      ]
+    ]
+  },
+  "video_8727": {
+    "folder": "impact",
+    "frames": 289,
+    "sha": "0b119cb286137d7c8cd5139ab6b3c12823e5f6ba4033d23b186550e862df599a",
+    "task": "contact",
+    "windows": [
+      [
+        111,
+        137
+      ],
+      [
+        145,
+        185
+      ]
+    ]
+  },
+  "video_8807": {
+    "folder": "impact",
+    "frames": 354,
+    "sha": "b19a69b4c47501c2bd03129726f4bfdbe0e09fcc1d967383138cc19dfe93b473",
+    "task": "contact",
+    "windows": [
+      [
+        21,
+        64
+      ],
+      [
+        70,
+        94
+      ]
+    ]
+  },
+  "video_881": {
+    "folder": "clips",
+    "frames": 597,
+    "sha": "15cd0780a852f69a82131361e1420e57bba92ae26c3875e99142baf371336c60",
+    "task": "direction",
+    "windows": [
+      [
+        0,
+        82
+      ],
+      [
+        352,
+        384
+      ]
+    ]
+  },
+  "video_9477": {
+    "folder": "impact",
+    "frames": 422,
+    "sha": "30180143803cf23fb8100fe2abfb1686827ff1b39647e8b15002e77c7b9da466",
+    "task": "contact",
+    "windows": [
+      [
+        28,
+        44
+      ],
+      [
+        222,
+        236
+      ]
+    ]
+  },
+  "video_9722": {
+    "folder": "clips",
+    "frames": 794,
+    "sha": "f16c86bc263d36b1d7f6be7fd38b1788666105af2fa73d8828f4de24632dd31e",
+    "task": "direction",
+    "windows": [
+      [
+        55,
+        92
+      ],
+      [
+        128,
+        143
+      ]
+    ]
+  },
+  "video_9815": {
+    "folder": "clips",
+    "frames": 621,
+    "sha": "be9c415b1a403639a3e8bc82f5eb4768d1063709db3c2a3d931e80eb5d480654",
+    "task": "direction",
+    "windows": [
+      [
+        112,
+        125
+      ],
+      [
+        297,
+        332
+      ]
+    ]
+  },
+  "video_9848": {
+    "folder": "impact",
+    "frames": 362,
+    "sha": "b72d76c557e76dd7a78bf338200a66fb5112f8b0e5907945e8ee0bd973604716",
+    "task": "contact",
+    "windows": [
+      [
+        69,
+        102
+      ],
+      [
+        150,
+        167
+      ]
+    ]
+  },
+  "video_9940": {
+    "folder": "transfer",
+    "frames": 383,
+    "sha": "500e6336848ac1c90c78c4651ee9c4d7dc634351afac5cbba3dfdc25770ea633",
+    "task": "direction",
+    "windows": [
+      [
+        15,
+        105
+      ],
+      [
+        241,
+        267
+      ]
+    ]
+  }
+}
