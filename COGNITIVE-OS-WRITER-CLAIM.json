@@ -1,18 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-receipt-recovery-50a6522",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-meter-d524b92",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-26 10:59:55 UTC",
+  "claimedAt": "2026-12-26 11:33:33 UTC",
   "scope": "Only compute_lab and experiment Windows CI. No main, candidate, release signing or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Windows recovery package d524b92. 120/120 lab tests passed on Linux and hosted Windows. Windows exact package, standalone download and real CLI tested with offline fixture. Core 443 pass/131 skipped and Node 14 pass. Home personal receipt still at initial awaiting_local blob, no new claims of GPU or commercial success.",
+  "status": "Repair usage parsing, validate safe fixed-session continuation with no duplicate submissions. Keep previous home receipt and GPU checks. Plugin and experimental Windows CI only.",
   "experimentBranch": "experiment/personal-compute-20261226",
   "experimentHead": "d524b92932cb63b5e3791cff2a329c0d683d0508",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51938641719",
-  "releasedAt": "2026-12-26 11:09:30 UTC",
-  "next": "Watch only the local-only personal receipt. User-launched Run-Checks.cmd v2 can deliver saved v1 outcomes, no repeat turns. Never dispatch remote commands or claim old jobs. Require fresh CAS before any source changes."
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51938641719"
 }
