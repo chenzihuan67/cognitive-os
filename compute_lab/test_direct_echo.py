@@ -26,6 +26,7 @@ from compute_lab.test_usage import TABLE
 from compute_lab.usage import text_meter
 
 LOGIN = "Logged in as example@gmail.com.\r\n"
+OAUTH_LOGIN = "Signed in as example@gmail.com (Google OAuth).\r\n"
 
 
 def native_report():
@@ -117,6 +118,7 @@ class TestDirect(unittest.TestCase):
                         CREATE TABLE direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT);
                         INSERT INTO direct_result VALUES(1,'held','profile');
                         INSERT INTO direct_result VALUES(2,'held','usage_table');
+                        INSERT INTO direct_result VALUES(3,'held','identity');
                         CREATE TABLE model_check(id INTEGER PRIMARY KEY, state TEXT);
                     """)
                 sink = Sink(mod.EMPTY)
@@ -149,7 +151,7 @@ class TestDirect(unittest.TestCase):
                         mod,
                         "invoke",
                         side_effect=[
-                            ("ok", "", LOGIN),
+                            ("ok", "", OAUTH_LOGIN),
                             ("ok", json.dumps(native_report()), ""),
                             reply,
                         ],
@@ -172,7 +174,7 @@ class TestDirect(unittest.TestCase):
                 with closing(sqlite3.connect(db_path)) as db:
                     self.assertEqual(
                         db.execute("SELECT COUNT(*) FROM direct_result").fetchone(),
-                        (3,),
+                        (4,),
                     )
                     self.assertEqual(
                         db.execute("SELECT state FROM model_check").fetchall(),
@@ -390,6 +392,7 @@ else:
                     db.execute(
                         "INSERT INTO direct_result VALUES(2,'held','usage_table')"
                     )
+                    db.execute("INSERT INTO direct_result VALUES(3,'held','identity')")
                 if attempt != "missing":
                     db.execute(
                         "CREATE TABLE model_check(id INTEGER PRIMARY KEY, state TEXT)"
@@ -413,7 +416,7 @@ else:
                 mod,
                 "invoke",
                 side_effect=[
-                    ("ok", LOGIN, ""),
+                    ("ok", OAUTH_LOGIN, ""),
                     ("ok", json.dumps(native_report()), ""),
                     ("ok", "\n".join(map(json.dumps, events)), ""),
                 ],
@@ -436,6 +439,7 @@ else:
                     db.execute(
                         "INSERT INTO direct_result VALUES(2,'held','usage_table')"
                     )
+                    db.execute("INSERT INTO direct_result VALUES(3,'held','identity')")
             for _ in range(2):
                 with closing(sqlite3.connect(db_path)) as db:
                     doc = mod.outcome(
@@ -449,7 +453,8 @@ else:
                         [
                             (1, "held", "profile"),
                             (2, "held", "usage_table"),
-                            (3, "verified", "complete"),
+                            (3, "held", "identity"),
+                            (4, "verified", "complete"),
                         ],
                     )
                     self.assertEqual(
@@ -477,12 +482,85 @@ else:
                 db.execute("INSERT INTO direct_result VALUES(1,'held','profile')")
                 if second:
                     db.execute("INSERT INTO direct_result VALUES(2,?,?)", second)
+                db.execute("INSERT INTO direct_result VALUES(3,'held','identity')")
                 with patch.object(mod, "once") as invoke:
                     self.assertEqual(
                         mod.outcome(Mock(), db, recovery_only=True),
                         mod.status("held", "prior"),
                     )
                     invoke.assert_not_called()
+
+    def test_earlier_attempts_never_authorize_fresh_login(self):
+        mod = generated()
+        for third in (
+            None,
+            ("held", "profile"),
+            ("unconfirmed", "cli"),
+            ("verified", "complete"),
+        ):
+            with closing(sqlite3.connect(":memory:")) as db:
+                db.executescript("""
+                    CREATE TABLE direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT);
+                    INSERT INTO direct_result VALUES(1,'held','profile');
+                    INSERT INTO direct_result VALUES(2,'held','usage_table');
+                    CREATE TABLE model_check(id INTEGER PRIMARY KEY, state TEXT);
+                """)
+                if third:
+                    db.execute("INSERT INTO direct_result VALUES(3,?,?)", third)
+                with patch.object(mod, "invoke") as native:
+                    self.assertEqual(
+                        mod.outcome(Mock(), db, recovery_only=True),
+                        mod.status("held", "prior"),
+                    )
+                    native.assert_not_called()
+
+    def test_exact_google_oauth_marker(self):
+        mod = generated()
+        for report in (TABLE, json.dumps(native_report())):
+            for login in (
+                OAUTH_LOGIN,
+                OAUTH_LOGIN.strip().rstrip("."),
+                "\x1b[32m" + OAUTH_LOGIN.strip() + "\x1b[0m",
+            ):
+                self.assertEqual(
+                    mod.identity(login, report, native_usage=report),
+                    "example@gmail.com",
+                )
+            for login in (
+                OAUTH_LOGIN.replace("gmail.com", "company.invalid"),
+                OAUTH_LOGIN.replace("Google OAuth", "Google Cloud / Enterprise"),
+                OAUTH_LOGIN.replace("Google OAuth", "Enterprise LLM Gateway"),
+                OAUTH_LOGIN.replace("Google OAuth", "unknown"),
+                OAUTH_LOGIN + "extra",
+                OAUTH_LOGIN + "Signed in as other@gmail.com.",
+                OAUTH_LOGIN.replace("Google OAuth", "API key"),
+                OAUTH_LOGIN.replace("Google OAuth", "Google OAuth) (credits"),
+            ):
+                with self.subTest(login=login), self.assertRaises(mod.Hold):
+                    mod.identity(login, report, native_usage=report)
+        with self.assertRaises(mod.Hold):
+            mod.identity(OAUTH_LOGIN, TABLE)
+
+    def test_sign_in_failure_is_distinct_from_format(self):
+        mod = generated()
+        for response, reason in (
+            (("failed", "", "offline"), "login_read"),
+            (("ok", "Signed in as example@gmail.com (unknown).", ""), "login_format"),
+            (
+                ("ok", "Signed in as example@company.invalid (Google OAuth).", ""),
+                "identity",
+            ),
+        ):
+            with (
+                closing(sqlite3.connect(":memory:")) as db,
+                patch.object(mod, "profile"),
+                patch.object(mod, "check_binary"),
+                patch.object(mod, "invoke", side_effect=[response, ("ok", TABLE, "")]),
+                patch.object(mod, "echo") as echo,
+            ):
+                account = mod.DirectAccount("agy", Path("."), Path("."))
+                self.assertEqual(mod.outcome(account, db), mod.status("held", reason))
+                echo.assert_not_called()
 
     def test_conflicting_pipes_are_not_a_valid_allowance(self):
         mod = generated()

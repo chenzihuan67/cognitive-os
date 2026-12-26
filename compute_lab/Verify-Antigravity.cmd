@@ -10,7 +10,7 @@ if not exist "%COS_PY%" (
  set "COS_PY=py.exe"
  set "COS_PY_FLAGS=-3"
 )
-echo Antigravity - only after two unsubmitted checks. One COS_READY reply.
+echo Antigravity - only after three unsubmitted checks. One COS_READY reply.
 echo Credits disabled. Only fixed status codes go to your public GitHub.
 "%COS_PY%" %COS_PY_FLAGS% -I -B -u -x "%COS_SELF%" "%~1"
 set "COS_RC=%ERRORLEVEL%"
@@ -43,6 +43,8 @@ CODES = ['cli', 'complete', 'credits', 'identity', 'interrupted', 'meter', 'plan
 
 PROFILE_CODES = ('profile_env', 'profile_settings', 'profile_permissions', 'profile_custom', 'profile_mcp')
 
+LOGIN_CODES = ('login_read', 'login_format')
+
 AG_HASH = '23a63ac81eac53b55b62f41638b684a38c80a961a875999e71a14279e6e338582264a270c1fa09871006522839c3af8dd1e22a980f14e6e6728c90fced14bb2c'
 
 NAME = 'CognitiveOS-TestRelay-v1'
@@ -61,13 +63,17 @@ OWNER = 'chenzihuan67'
 
 BRANCH = 'coordination/compute-relay-v1'
 
-RECEIPT = 'repos/chenzihuan67/cognitive-os/contents/compute-echo-v3.json'
+RECEIPT = 'repos/chenzihuan67/cognitive-os/contents/compute-echo-v4.json'
 
-CATALOG = 'cos-echo-3'
+CATALOG = 'cos-echo-4'
 
-EMPTY = {'catalog': 'cos-echo-3', 'state': 'awaiting_local'}
+HISTORY = ((1, 'held', 'profile'), (2, 'held', 'usage_table'), (3, 'held', 'identity'))
 
-REASONS = {'held': ('identity', 'plan', 'profile', 'profile_env', 'profile_settings', 'profile_permissions', 'profile_custom', 'profile_mcp', 'credits', 'reserve', 'reset', 'usage_read', 'usage_table', 'usage_conflict', 'usage_shape', 'usage_windows', 'cli', 'local', 'prior'), 'unconfirmed': ('cli', 'receipt', 'interrupted'), 'verified': ('complete',)}
+SLOT = 4
+
+EMPTY = {'catalog': 'cos-echo-4', 'state': 'awaiting_local'}
+
+REASONS = {'held': ('identity', 'login_read', 'login_format', 'plan', 'profile', 'profile_env', 'profile_settings', 'profile_permissions', 'profile_custom', 'profile_mcp', 'credits', 'reserve', 'reset', 'usage_read', 'usage_table', 'usage_conflict', 'usage_shape', 'usage_windows', 'cli', 'local', 'prior'), 'unconfirmed': ('cli', 'receipt', 'interrupted'), 'verified': ('complete',)}
 
 def require(ok):
     if not ok:
@@ -272,7 +278,7 @@ def decode_meter(value):
 
 class Hold(Exception):
     def __init__(self, code):
-        require(code in CODES or code in PROFILE_CODES)
+        require(code in CODES or code in PROFILE_CODES or code in LOGIN_CODES)
         super().__init__(code)
         self.code = code
 
@@ -459,15 +465,17 @@ def identity(*sources, native_usage=None):
         # models, not both included partner windows. Require a native login
         # identifying the same personal user independently of the quota table.
         guard(len(sources) == 2 and sources[1] == native_usage, "identity")
+        address = re.escape(next(iter(emails)))
+        line = clean(sources[0])
+        # Native agy appends the sign-in method. Accept the exact Google
+        # OAuth marker, never strip arbitrary parenthesised provider details.
+        forms = (
+            r"(?:Logged in as|Signed in as|Authenticated as)[ \t]+" + address + r"\.?",
+            r"Signed in as[ \t]+" + address + r"[ \t]+\(Google OAuth\)\.?",
+        )
         guard(
-            re.fullmatch(
-                r"(?:Logged in as|Signed in as|Authenticated as)\s+"
-                + re.escape(next(iter(emails)))
-                + r"\.?",
-                clean(sources[0]),
-                re.IGNORECASE,
-            ),
-            "identity",
+            any(re.fullmatch(form, line, re.IGNORECASE) for form in forms),
+            "login_format",
         )
         try:
             check_included_groups(native_usage)
@@ -812,7 +820,12 @@ class DirectAccount(Account):
         except (ValueError, OSError, TypeError, AttributeError, KeyError):
             raise Hold("profile") from None
         check_binary(self.exe)
-        login = self.query("login", "--status")
+        try:
+            login = self.query("login", "--status")
+        except Hold as exc:
+            if exc.code == "identity":
+                raise Hold("login_read") from None
+            raise
         report, numbers = self.read_usage()
         identity(login, report, native_usage=report)
         # Native status queries can initialize previously absent files.
@@ -831,14 +844,16 @@ def outcome(account, db, *, recovery_only=False):
     db.execute(
         "CREATE TABLE IF NOT EXISTS direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
     )
-    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=3").fetchone()
+    prior = db.execute(
+        "SELECT state,reason FROM direct_result WHERE id=?", (SLOT,)
+    ).fetchone()
     if prior:
         return status(*prior)
     history = db.execute(
         "SELECT id,state,reason FROM direct_result ORDER BY id"
     ).fetchall()
     if recovery_only or history:
-        if history != [(1, "held", "profile"), (2, "held", "usage_table")]:
+        if tuple(history) != HISTORY:
             return status("held", "prior")
         # The original once() created this table before running profile().
         # Never recreate missing attempt evidence to qualify for recovery.
@@ -864,7 +879,8 @@ def outcome(account, db, *, recovery_only=False):
         doc = status(state, reason)
     with db:
         db.execute(
-            "INSERT INTO direct_result VALUES(3,?,?)", (doc["state"], doc["reason"])
+            "INSERT INTO direct_result VALUES(?,?,?)",
+            (SLOT, doc["state"], doc["reason"]),
         )
     return doc
 

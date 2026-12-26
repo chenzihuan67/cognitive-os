@@ -44,6 +44,7 @@ CODES = {
 }
 
 
+LOGIN_CODES = ("login_read", "login_format")
 PROFILE_CODES = (
     "profile_env",
     "profile_settings",
@@ -55,7 +56,7 @@ PROFILE_CODES = (
 
 class Hold(Exception):
     def __init__(self, code):
-        require(code in CODES or code in PROFILE_CODES)
+        require(code in CODES or code in PROFILE_CODES or code in LOGIN_CODES)
         super().__init__(code)
         self.code = code
 
@@ -242,15 +243,17 @@ def identity(*sources, native_usage=None):
         # models, not both included partner windows. Require a native login
         # identifying the same personal user independently of the quota table.
         guard(len(sources) == 2 and sources[1] == native_usage, "identity")
+        address = re.escape(next(iter(emails)))
+        line = clean(sources[0])
+        # Native agy appends the sign-in method. Accept the exact Google
+        # OAuth marker, never strip arbitrary parenthesised provider details.
+        forms = (
+            r"(?:Logged in as|Signed in as|Authenticated as)[ \t]+" + address + r"\.?",
+            r"Signed in as[ \t]+" + address + r"[ \t]+\(Google OAuth\)\.?",
+        )
         guard(
-            re.fullmatch(
-                r"(?:Logged in as|Signed in as|Authenticated as)\s+"
-                + re.escape(next(iter(emails)))
-                + r"\.?",
-                clean(sources[0]),
-                re.IGNORECASE,
-            ),
-            "identity",
+            any(re.fullmatch(form, line, re.IGNORECASE) for form in forms),
+            "login_format",
         )
         try:
             check_included_groups(native_usage)

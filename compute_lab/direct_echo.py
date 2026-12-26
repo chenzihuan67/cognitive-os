@@ -20,12 +20,16 @@ from .personal_gate import PROFILE_CODES, Account, Hold, check_binary, identity,
 from .relay import BRANCH, OWNER, Mailbox, encode
 from .usage import InvalidReport, UnsupportedReport, clean, decode_meter
 
-RECEIPT = f"repos/{OWNER}/cognitive-os/contents/compute-echo-v3.json"
-CATALOG = "cos-echo-3"
+RECEIPT = f"repos/{OWNER}/cognitive-os/contents/compute-echo-v4.json"
+CATALOG = "cos-echo-4"
+HISTORY = ((1, "held", "profile"), (2, "held", "usage_table"), (3, "held", "identity"))
+SLOT = len(HISTORY) + 1
 EMPTY = {"catalog": CATALOG, "state": "awaiting_local"}
 REASONS = {
     "held": (
         "identity",
+        "login_read",
+        "login_format",
         "plan",
         "profile",
         *PROFILE_CODES,
@@ -73,7 +77,12 @@ class DirectAccount(Account):
         except (ValueError, OSError, TypeError, AttributeError, KeyError):
             raise Hold("profile") from None
         check_binary(self.exe)
-        login = self.query("login", "--status")
+        try:
+            login = self.query("login", "--status")
+        except Hold as exc:
+            if exc.code == "identity":
+                raise Hold("login_read") from None
+            raise
         report, numbers = self.read_usage()
         identity(login, report, native_usage=report)
         # Native status queries can initialize previously absent files.
@@ -92,14 +101,16 @@ def outcome(account, db, *, recovery_only=False):
     db.execute(
         "CREATE TABLE IF NOT EXISTS direct_result(id INTEGER PRIMARY KEY, state TEXT, reason TEXT)"
     )
-    prior = db.execute("SELECT state,reason FROM direct_result WHERE id=3").fetchone()
+    prior = db.execute(
+        "SELECT state,reason FROM direct_result WHERE id=?", (SLOT,)
+    ).fetchone()
     if prior:
         return status(*prior)
     history = db.execute(
         "SELECT id,state,reason FROM direct_result ORDER BY id"
     ).fetchall()
     if recovery_only or history:
-        if history != [(1, "held", "profile"), (2, "held", "usage_table")]:
+        if tuple(history) != HISTORY:
             return status("held", "prior")
         # The original once() created this table before running profile().
         # Never recreate missing attempt evidence to qualify for recovery.
@@ -125,7 +136,8 @@ def outcome(account, db, *, recovery_only=False):
         doc = status(state, reason)
     with db:
         db.execute(
-            "INSERT INTO direct_result VALUES(3,?,?)", (doc["state"], doc["reason"])
+            "INSERT INTO direct_result VALUES(?,?,?)",
+            (SLOT, doc["state"], doc["reason"]),
         )
     return doc
 
