@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-isolated-mcp-66e91b9",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 07:11:29 UTC",
@@ -9,8 +9,10 @@
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Personal Codex isolated MCP stdio and absent-model acceptance command, tests and docs under compute_lab only.",
+  "status": "Personal Codex isolated MCP command verified on Linux: 23/23, negative missing-model exit 2, temporary cleanup and rejection checks. Windows feedback received for 66e91b9. No deployment or candidate movement.",
   "experimentBranch": "experiment/personal-compute-20261226",
-  "experimentHead": "66e91b984cc79e7a4cd3c6a16518873d579fc381",
-  "acceptance": "https://github.com/chenzihuan67/cognitive-os/blob/66e91b984cc79e7a4cd3c6a16518873d579fc381/compute_lab/README.md"
+  "experimentHead": "fb6733bf99afd0bf57c83ddaa5871bb179fb126c",
+  "acceptance": "https://github.com/chenzihuan67/cognitive-os/blob/fb6733bf99afd0bf57c83ddaa5871bb179fb126c/compute_lab/README.md",
+  "releasedAt": "2026-12-26 07:13:14 UTC",
+  "next": "Windows owner run py -3 -I -B compute_lab/check_mcp.py in updated trusted experiment checkout. Commercial inference and quota remain unverified. Fresh CAS required."
 }
