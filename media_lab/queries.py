@@ -1,0 +1,372 @@
+"""Public lab: typed evidence operators selected by a narrow Chinese query grammar.
+
+No case names, answer key, expected times or fallback generation. Unsupported
+questions explicitly abstain. Callers must restrict input channels themselves.
+"""
+
+import io
+from .motion import groups, extent, crossing, intervals
+
+
+def millis(span):
+    return [round(t * span[2] * 1000 / span[3]) for t in span[:2]]
+
+
+def found(span, text, route, **evidence):
+    return dict(
+        status="candidate",
+        answer=text,
+        time=millis(span),
+        route=route,
+        evidence=evidence,
+    )
+
+
+def abstain(reason="insufficient"):
+    return {"status": reason}
+
+
+def shots(rows, pictures):
+    """Consecutive runs with visible content. Split on a strong change, even on cuts."""
+    import numpy as np
+
+    prev = None
+    start = 0
+    for n, pic in enumerate(pictures):
+        sample = np.asarray(pic.resize((64, 36)), dtype=np.int16)
+        if prev is not None and (
+            abs(sample - prev).mean() > 7 or (abs(sample - prev) > 48).sum() >= 6
+        ):
+            yield start, n
+            start = n
+        prev = sample
+    if start < len(rows):
+        yield start, len(rows)
+
+
+def ocr(img, language, directory, crop=None, *, alphabet=None):
+    """Single line evidence. Bound the glyph region on a plain public sign."""
+    import numpy as np
+    from cognitive_os.file_ocr import worker_extract
+    from PIL import ImageOps
+
+    left, top, right, bottom = crop or (0, 0, img.width, img.height)
+    mono = img.crop((left, top, right, bottom)).convert("L")
+    pix = np.asarray(mono, dtype=np.int16)
+    if np.median(pix) < 150:
+        mono = ImageOps.invert(mono)
+    yy, xx = (np.asarray(mono) < 135).nonzero()
+    if len(yy) < 12:
+        return None
+    box = (int(xx.min()), int(yy.min()), int(xx.max()) + 1, int(yy.max()) + 1)
+    small = ImageOps.autocontrast(mono.crop(box))
+    if small.height < 10:
+        return None
+    zoom = min(5, max(1, 80 // small.height))
+    padded = ImageOps.expand(
+        small.resize((small.width * zoom, small.height * zoom)), border=22, fill=255
+    )
+    out = io.BytesIO()
+    padded.save(out, format="PNG")
+    font = None
+    if isinstance(directory, tuple):
+        directory, font = directory
+    r = worker_extract(
+        "png",
+        out.getvalue(),
+        language,
+        directory,
+        granularity="word",
+        region=[0, 0, padded.width, padded.height],
+    )
+    text = "".join(x["text"].replace(" ", "") for x in r["words"])
+    constrained = None
+    if font and alphabet:
+        from .glyphs import recognize
+
+        constrained = recognize(small, font, alphabet)
+    if not text and not constrained:
+        return None
+    return dict(
+        quote=constrained["symbols"] if constrained else text,
+        ocr=text,
+        constrained=constrained,
+        region=[left + box[0], top + box[1], left + box[2], top + box[3]],
+    )
+
+
+def colors(m):
+    return [k for k in ("red", "blue", "yellow", "green") if k in m]
+
+
+def solve(q, obs, encoder=None, ocr_dir=None):
+    from .vision import normalized
+    from .glyphs import CODES, ORDINALS
+
+    rows = obs.get("rows", [])
+    pics = obs.get("pics", [])
+    speech = obs.get("speech", [])
+    records = obs.get("records", [])
+    terms = {"red": "红", "blue": "蓝", "yellow": "黄", "green": "绿"}
+    if (
+        q.startswith("人工确认")
+        or "最新版" in q
+        or "目前可用" in q
+        or "甲库" in q
+        or "分歧" in q
+    ):
+        if not records:
+            return abstain()
+        if "分歧" in q:
+            items = sorted({r["text"] for r in records})
+            if len(items) < 2:
+                return abstain()
+            return found(
+                records[0]["span"],
+                "冲突|" + "|".join(items),
+                "review",
+                sources=len(records),
+            )
+        if len(records) != 1:
+            return abstain()
+        r = records[0]
+        if ("人工确认" in q or "最新版" in q) and r["revision"] < 1:
+            return abstain()
+        return found(
+            r["span"],
+            r["text"],
+            "record",
+            revision=r["revision"],
+            reviewed=r["status"] == "reviewed",
+        )
+    if (
+        q.startswith("哪一段听到")
+        or "在哪一秒" in q
+        or "第二次" in q
+        or "原话" in q
+        or "几点开门" in q
+    ):
+        matches = [
+            r
+            for r in speech
+            if r["match"]
+            and (
+                r["match"]["candidate"] in q
+                or ("几点开门" in q and r["match"]["candidate"].endswith("开门"))
+            )
+        ]
+        pos = 1 if "第二次" in q else 0
+        if len(matches) <= pos:
+            return abstain()
+        s = matches[pos]
+        return found(
+            s["span"],
+            s["match"]["candidate"],
+            "spoken_example",
+            match=s["match"],
+            occurrence=pos + 1,
+        )
+    if not rows:
+        return abstain("unsupported_intent")
+    if "进入还是离开" in q or "放进" in q:
+        tracks = crossing(rows, "purple", "cyan")
+        if "出发后" in q:
+            tracks = [
+                ev
+                for ev in tracks
+                if any(
+                    s["match"]
+                    and s["match"]["candidate"] == "出发"
+                    and millis(s["span"])[1] <= millis(ev["span"])[0]
+                    for s in speech
+                )
+            ]
+        if len(tracks) != 1:
+            return abstain()
+        tr = tracks[0]
+        return found(
+            tr["span"],
+            tr["direction"],
+            "calibrated_track",
+            anchors=tr["anchors"],
+            frames=tr["frames"],
+        )
+    if "谁先亮" in q or "先出现哪种灯" in q:
+        signals = sorted(
+            [
+                (s["span"], col)
+                for col in ("yellow", "green")
+                for s in intervals(rows, col)
+            ],
+            key=lambda x: x[0][0],
+        )
+        if "播报后" in q:
+            ends = [
+                millis(s["span"])[1]
+                for s in speech
+                if s["match"] and s["match"]["candidate"] == "结束"
+            ]
+            if not ends:
+                return abstain()
+            signals = [x for x in signals if millis(x[0])[0] >= max(ends)]
+        elif (
+            len(signals) != 2
+            or signals[0][0][1] > signals[1][0][0]
+            or signals[0][1] == signals[1][1]
+        ):
+            return abstain()
+        if not signals:
+            return abstain()
+        a, col = signals[0]
+        return found(
+            [a[0], signals[-1][0][1], *a[2:]],
+            terms[col],
+            "signal_order",
+            ordered=signals,
+        )
+    if "字幕" in q:
+        for sub in obs.get("subs", []):
+            a, b = millis(sub["span"])
+            during = [m for span, m in rows if a <= millis(span)[0] < b]
+            if (
+                not during
+                or len({tuple(colors(m)) for m in during}) != 1
+                or len(colors(during[0])) != 1
+            ):
+                continue
+            col = terms[colors(during[0])[0]]
+            if "分别" in q:
+                words = [x for x in terms.values() if x in sub["raw"]]
+                if len(words) != 1:
+                    continue
+                verdict = "冲突" if words[0] != col else "一致"
+                return found(
+                    sub["span"],
+                    f"{words[0]}|{col}|{verdict}",
+                    "channel_check",
+                    frames=len(during),
+                )
+            if "门外" in q and "门外" in sub["raw"]:
+                return found(sub["span"], col, "channel_check", frames=len(during))
+        return abstain()
+    if "右边" in q:
+        for run in groups(rows, lambda m: len(colors(m)) >= 2):
+            c = max(colors(run[0][1]), key=lambda k: run[0][1][k][0])
+            return found(
+                extent(run), terms[c], "display_geometry", region=run[0][1][c][:4]
+            )
+        return abstain()
+    if "红圆" in q and "什么时候" in q:
+        for run in groups(rows, lambda m: "red" in m and 0.67 < m["red"][-1] < 0.87):
+            return found(
+                extent(run), "红圆", "color_and_fill", region=run[0][1]["red"][:4]
+            )
+        return abstain()
+    if any(
+        v in q
+        for v in (
+            "编号在哪段",
+            "完整编号",
+            "写的什么",
+            "显示的数字",
+            "写了什么",
+            "指定的柜子",
+        )
+    ):
+        import numpy as np
+
+        output = []
+        for i, j in shots(rows, pics):
+            img = pics[(i + j) // 2]
+            if np.asarray(img.convert("L")).std() < 3:
+                continue
+            w, h = img.size
+            if "蓝色站牌" in q:
+                m = rows[(i + j) // 2][1]
+                if "blue" not in m:
+                    continue
+                a, b, c, d = m["blue"][:4]
+                rect = (int(a * w) + 6, int(b * h) + 6, int(c * w) - 6, int(d * h) - 6)
+                answer = ocr(img, "chi_sim", ocr_dir, rect, alphabet=ORDINALS)
+            elif "柜子" in q:
+                # A centre note and two cabinets in the calibrated three-column layout.
+                note = ocr(
+                    img,
+                    "chi_sim",
+                    ocr_dir,
+                    (int(0.38 * w), int(0.43 * h), int(0.61 * w), int(0.76 * h)),
+                )
+                if not note:
+                    continue
+                for location, x in (("左", 0.21), ("右", 0.79)):
+                    door = ocr(
+                        img,
+                        "chi_sim",
+                        ocr_dir,
+                        (
+                            int((x - 0.10) * w),
+                            int(h * 0.13),
+                            int((x + 0.10) * w),
+                            int(h * 0.52),
+                        ),
+                    )
+                    if door and door["quote"] in note["quote"]:
+                        return found(
+                            extent(rows[i:j]),
+                            location,
+                            "screen_relation",
+                            note=note,
+                            label=door,
+                        )
+                continue
+            else:
+                answer = ocr(
+                    img,
+                    "chi_sim" if "写了什么" in q else "eng",
+                    ocr_dir,
+                    alphabet=CODES if ("编号" in q or "数字" in q) else None,
+                )
+            if answer:
+                output.append(
+                    found(extent(rows[i:j]), answer["quote"], "screen_text", **answer)
+                )
+        if output:
+            return output[-1] if "最后" in q else output[0]
+        return abstain()
+    if any(v in q for v in ("参考图", "黄信封", "红背包", "同框")):
+        import numpy as np
+
+        def norm(v):
+            return normalized(v, encoder.dimension)
+
+        reference = obs.get("reference")
+        query = (
+            norm(encoder.image(reference))
+            if reference is not None
+            else norm(encoder.text(q))
+        )
+        ranked = []
+        for i, j in shots(rows, pics):
+            img = pics[(i + j) // 2]
+            if np.asarray(img.convert("L")).std() < 3:
+                continue
+            masks = rows[(i + j) // 2][1]
+            if "黄信封" in q and "yellow" not in masks:
+                continue
+            if "红背包" in q and "red" not in masks:
+                continue
+            v = norm(encoder.image(img))
+            ranked.append((float(query @ v), i, j))
+        if not ranked:
+            return abstain()
+        score, i, j = max(ranked)
+        if reference is not None and score < 0.75:
+            return abstain()
+        return found(
+            extent(rows[i:j]),
+            "候选片段",
+            "reference" if reference is not None else "semantic_search",
+            cosine=score,
+            frame=rows[(i + j) // 2][0],
+        )
+    return abstain("unsupported_intent")

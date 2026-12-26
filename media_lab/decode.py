@@ -44,7 +44,7 @@ def profile(assets, *, speech=None):
         deps += ["faster-whisper", "ctranslate2"]
     if kind in AUDIO:
         require(speech, "explicit pinned local speech model required")
-    return "media-extract/1:" + digest(
+    return "media-extract/2:" + digest(
         encoded(
             [[(d, version(d)) for d in deps], PINS["asr"]["rev"] if speech else None]
         )
@@ -111,6 +111,7 @@ def video(blob, *, targets=None, continuous=False):
         last_sent = -1
         prev = None
         second = 0
+        rotation = None
         pixels = 0
         for n, frame in enumerate(c.decode(s)):
             pixels += frame.width * frame.height
@@ -124,11 +125,13 @@ def video(blob, *, targets=None, continuous=False):
                 and frame.duration
                 and frame.duration > 0
                 and frame.time_base == s.time_base
-                and frame.rotation == 0
+                and frame.rotation in (-180, -90, 0, 90, 180)
+                and rotation in (None, frame.rotation)
                 and frame.width == cc.width
                 and frame.height == cc.height,
                 "ambiguous frame clock, geometry or orientation",
             )
+            rotation = frame.rotation
             last = frame.pts
             t = frame.pts * frame.time_base
             require(t < 120)
@@ -155,14 +158,26 @@ def video(blob, *, targets=None, continuous=False):
             else:
                 take = last in targets
             if take:
-                yield span, frame
+                yield span, displayed(frame)
                 last_sent = last
         require(
             last >= 0 and (not s.frames or s.frames == n + 1),
             "empty or incomplete video",
         )
         if targets is None and last_sent != last:
-            yield span, frame
+            yield span, displayed(frame)
+
+
+def displayed(frame):
+    if not frame.rotation:
+        return frame
+    import av
+    import numpy as np
+
+    # FFmpeg describes a counter-clockwise display transform. Keep the original
+    # media clock separate. Never rotate a decoded frame a second time.
+    pixels = np.rot90(frame.to_ndarray(format="rgb24"), frame.rotation // 90)
+    return av.VideoFrame.from_ndarray(np.ascontiguousarray(pixels), format="rgb24")
 
 
 def photo(blob, kind):

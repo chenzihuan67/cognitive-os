@@ -1,0 +1,78 @@
+"""Few-example visual retrieval. The owner picks explicit, versioned proofs for each call."""
+
+from .portable import label, number, require, receipt, digest
+from .vision import profile, normalized
+
+
+def suggest(lib, model, key, n, examples, *, expected, minimum=0.82, margin=0.08):
+    import numpy as np
+
+    require(type(examples) is list and 2 <= len(examples) <= 32)
+    require(
+        type(minimum) in (int, float)
+        and 0.7 <= minimum <= 1
+        and type(margin) in (int, float)
+        and 0.04 <= margin <= 1
+    )
+    code = profile(model)
+    with lib.transaction() as (db, doc):
+        require(receipt(doc) == expected, "changed teaching set")
+        target = doc["items"][key]
+
+        def get(k, i):
+            item = doc["items"][k]
+            require(
+                item["scope"] == target["scope"]
+                and number(i)
+                and i < len(item["units"])
+            )
+            unit = item["units"][i]
+            require(unit["channel"] in ("frame", "image"))
+            row = db.execute(
+                "SELECT vec,checksum FROM cache WHERE item=? AND n=? AND profile=?",
+                (k, i, code),
+            ).fetchone()
+            require(row and digest(row[0]) == row[1], "stale or missing model index")
+            return unit, normalized(np.frombuffer(row[0], dtype="<f4"), model.dimension)
+
+        unit, q = get(key, n)
+        require(not unit["history"], "already reviewed")
+        groups = {}
+        sources = {key}
+        for k, i, rev in examples:
+            require(k not in sources and number(rev, 1))
+            sources.add(k)
+            u, x = get(k, i)
+            require(len(u["history"]) == rev)
+            name = u["history"][-1]["value"]
+            require(label(name, 80))
+            groups.setdefault(name, []).append((float(x @ q), k, i, rev, x))
+        no = dict(status="insufficient", profile=code)
+        # A rival class is required. Two nearly identical vectors cannot vote twice.
+        if len(groups) < 2:
+            return no
+        for name, rows in groups.items():
+            rivals = max(
+                v[0] for k, other in groups.items() if k != name for v in other
+            )
+            votes = []
+            for row in sorted(rows, key=lambda r: -r[0]):
+                score = row[0]
+                if score < minimum or score - rivals < margin:
+                    continue
+                if any(float(row[-1] @ prior[-1]) > 0.99995 for prior in votes):
+                    continue
+                votes.append(row)
+            if len(votes) >= 2:
+                return dict(
+                    status="suggestion",
+                    item=key,
+                    unit=n,
+                    receipt=expected,
+                    profile=code,
+                    text=name,
+                    support=[v[1:4] for v in votes],
+                    least_similarity=min(v[0] for v in votes),
+                    best_rival=rivals,
+                )
+        return no

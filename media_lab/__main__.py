@@ -60,10 +60,23 @@ def run(argv=None):
     c.add_argument("--radius", type=int, default=3)
     cmds.add_parser("withdraw").add_argument("item")
     cmds.add_parser("export").add_argument("folder", type=Path)
-    for name in ("index", "rank", "drop"):
+    from .motion import COLORS
+
+    c = cmds.add_parser("trace")
+    c.add_argument("item")
+    c.add_argument("color", choices=COLORS)
+    c.add_argument("--zone", choices=COLORS)
+    for name in ("index", "rank", "drop", "suggest-image"):
         c = cmds.add_parser(name)
         c.add_argument("model", choices=["openclip32", "siglip"])
         c.add_argument("folder", type=Path)
+        if name == "suggest-image":
+            c.add_argument("item")
+            c.add_argument("unit", type=int)
+            c.add_argument(
+                "--example", action="append", required=True, metavar="ID,UNIT,REVISION"
+            )
+            c.add_argument("--expected", required=True)
         if name == "rank":
             g = c.add_mutually_exclusive_group(required=True)
             g.add_argument("--query")
@@ -80,6 +93,10 @@ def run(argv=None):
     lib = Library(a.root)
     if a.cmd == "handover":
         return lib.handover(a.destination).current()
+    if a.cmd == "trace":
+        from .motion import trace
+
+        return trace(lib, a.item, a.color, a.zone)
     if a.cmd == "head":
         return lib.current()
     if a.cmd == "add":
@@ -119,6 +136,11 @@ def run(argv=None):
     from .vision import Onnx, build, drop, rank
 
     m = Onnx(a.model, a.folder)
+    if a.cmd == "suggest-image":
+        from .lessons import suggest
+
+        refs = [(k, int(n), int(r)) for k, n, r in (v.split(",") for v in a.example)]
+        return suggest(lib, m, a.item, a.unit, refs, expected=a.expected)
     if a.cmd == "index":
         return build(lib, m, limit=a.limit)
     if a.cmd == "rank":
