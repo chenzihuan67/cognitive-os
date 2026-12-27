@@ -1,8 +1,10 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+**[本轮结果、使用入口和未完成项](PROGRESS.md)** · [增减视觉教学样例的逐题影响](GROWTH.md)
+
 [把草稿和选定的来源放在一起核对](LINKS.md)
 
-[Windows 单入口项目验收](WINDOWS.md)
+[Windows 单入口项目验收](GROWTH.md#本轮验收)
 
 [用两处标点复查中间运动](BRACKETS.md)
 
