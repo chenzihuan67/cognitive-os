@@ -14,6 +14,8 @@ from media_lab.vision_receipt import summary
 from .one_windows import assess, verify
 
 KITS = {
+    # Public Windows build 151c17f, workflow run 52054613710.
+    "d86b7c0d22148c48ac27d4661022c53577367f0d9820322a50bf7313e223ded1",
     "2a6d29a85c008e3a19f1737ad18745ec8ecf3b7f7cf3ccb7879b7f5bd9387bbc",
     "5d7d24bee80bd4903e2ac56bc4e6ddcbf5d2669e635c8521fa3f2f90a1870fe9",
 }
