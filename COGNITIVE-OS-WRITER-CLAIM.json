@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-retrieval-a504bf4-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-brackets-47a3671-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 01:55:50 UTC",
-  "scope": "Add purpose-filtered local retrieval and citable visual matches from the selected reference frame using existing indexes. Check result diversity, revocation, model swap, offline real public fixtures and Windows/Linux tests. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No private media, external inference, paid service, core, main, relay, deployed systems or user devices.",
+  "claimedAt": "2026-12-27 02:06:11 UTC",
+  "scope": "Use two explicit location cues to recheck short public video intervals with conservative motion proposals, withheld gaps and reproducible temporal tests. Use public pre-staged validation fixtures, previous point studies and separate new samples. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No private media, identity recognition, core, main, stable, relay, user devices, paid services or external inference.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "47a3671f98409cfaa49c256fc266ebc72a6775b1",
-  "status": "Scoped retrieval code 013e88f, run 52041306405 passed all three. 113 media plus 248 project tests per public runner. 22954 exact time joins and four real photo lookups with cached CLIP and SigLIP.",
-  "releasedAt": "2026-12-27 02:06:03 UTC",
-  "next": "Ranking is not recognition. Public fixtures only, scope filters do not grant access. No user devices or deployments. Fresh CAS required for further plugin work."
+  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
 }
