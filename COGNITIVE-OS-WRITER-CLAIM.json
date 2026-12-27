@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-event-sampling-2ca7ec9-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 09:01:23 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "2ca7ec910c0db26295b44b458fc87b558da4378e",
-  "status": "Resuming from 2ca7ec9 in personal experiment. Prior evidence in project_lab/TRANSFER-CHECKS.md.",
-  "next": "Run isolated synthetic controls and local CPU regressions. Publish evidence only on experiment and release via CAS."
+  "experimentHead": "b503eaf2e0259364afaa990fe098f8c8b58573c0",
+  "status": "Code 6f9f7f9, evidence b503eaf. See project_lab/EVENT-FRAMES.md and PROGRESS.md. Owner-only event sampling required full decode permission. 19 whole-video batches from 22 prior public sources checked 183 annotated windows. 160 had five distinct complete frames. 20 were partial and 3 repeated frames. All matched packet-time controls. No semantic accuracy claim. Linux 392 project passed and one skipped Node reader passed separately. 113 media passed. No new Windows, core, private data, model or deployment changes.",
+  "next": "Recheck PR #6, writer protocol and CAS. Continue isolated public video learning and model replaceability in project_lab. Evaluate owner-side ephemeral evidence with a fixed test encoder, then replacement, retirement, withdrawal and cancellation. Never expose full decode or features to a limited index-only request. Check costs of withholding correct answers and independent data eligibility before claiming improvements. Do not repeat previous checks without cause. No Windows dispatch. Daily integration, new independent model evaluations and household GPU remain unqualified.",
+  "releasedAt": "2026-12-27 09:09:45 UTC"
 }
