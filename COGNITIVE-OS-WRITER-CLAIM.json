@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-grant-clock-3b85ad7-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-review-babb8af-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 14:58:19 UTC",
-  "scope": "Personal project_lab only. Temporary Studio expiry, revocation and index CLI controls. No core, private, CI, remote jobs, paid services or hosted inference.",
+  "claimedAt": "2026-12-27 15:20:52 UTC",
+  "scope": "Personal project_lab and media_lab only. Owner-controlled temporary Studio integration, scoped cache access, learning comparisons and public video continuity. No core, private input, CI changes, remote jobs, hosted inference or costs.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "babb8af6008d0fbf2f6ecd4d303170de6036128b",
-  "status": "Paused at user request. ec843e6 Linux 627 tests (626 pass, 1 isolated Node skip, separate Node reader pass). Later grant safeguards 15 targeted passes, full rerun pending. Evidence and checkpoint babb8af. No Windows tasks or deployment.",
-  "releasedAt": "2026-12-27 15:19:01 UTC",
-  "next": "Wait for user resumption. Recheck PR #6, CI, latest branch and CAS protocol. See project_lab/PROGRESS.md and LIVE-GRANTS.md for remaining temporary Studio, learning and public video checks."
+  "status": "Resume at babb8af. Verify current snapshot, isolate selected lesson cache, add review guard and paired teaching evaluation. Public video control in parallel."
 }
