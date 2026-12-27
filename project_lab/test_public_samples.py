@@ -67,6 +67,21 @@ class Staging(unittest.TestCase):
                     stage._download("test", 50, 100, 100)
                 obj.read.assert_not_called()
 
+    def test_larger_range_only_on_fixed_point_archive(self):
+        with patch.object(
+            stage.request, "build_opener", side_effect=AssertionError("network")
+        ):
+            with self.assertRaises(ValueError):
+                stage._members(
+                    self.root, self.archive, "videos", self.pins, max_size=8 << 20
+                )
+            for suffix, size in (
+                ("test", 7 << 20),
+                ("zip_data/point_tracking_valid_videos.zip", 9 << 20),
+            ):
+                with self.assertRaises(ValueError):
+                    stage._download(suffix, 0, size, size)
+
     def test_no_implicit_network(self):
         with patch.object(stage, "_download", side_effect=AssertionError("network")):
             with self.assertRaisesRegex(ValueError, "clip missing"):

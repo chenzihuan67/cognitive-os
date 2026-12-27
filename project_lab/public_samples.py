@@ -34,15 +34,17 @@ class _NoRedirect(request.HTTPRedirectHandler):
         raise ValueError("unexpected redirect")
 
 
-def _download(suffix, start=None, end=None, total=None, *, max_size=MEMBER):
+def _download(suffix, start=None, end=None, total=None):
     req = request.Request(STORAGE + suffix, headers={"Accept-Encoding": "identity"})
     cap = 1 << 20
     if start is not None:
-        require(
-            0 <= start < end <= total
-            and end - start <= max_size + 2048
-            and max_size in (MEMBER, 8 << 20)
+        # The additional four fixed object clips exceed the normal 6 MiB cap.
+        max_size = (
+            (8 << 20)
+            if suffix == "zip_data/point_tracking_valid_videos.zip"
+            else MEMBER
         )
+        require(0 <= start < end <= total and end - start <= max_size + 2048)
         cap = end - start
         req.add_header("Range", f"bytes={start}-{end - 1}")
     with request.build_opener(_NoRedirect).open(req, timeout=60) as response:
@@ -111,7 +113,10 @@ class _Ranges(io.RawIOBase):
 
 
 def _members(root, archive, folder, pins, *, max_size=MEMBER):
-    require(max_size in (MEMBER, 8 << 20))
+    require(
+        max_size == MEMBER
+        or (max_size == 8 << 20 and archive[0] == "point_tracking_valid_videos")
+    )
     todo = [key for key in pins if _missing(root / key, pins[key])]
     if not todo:
         return 0
@@ -128,7 +133,7 @@ def _members(root, archive, folder, pins, *, max_size=MEMBER):
             )
             a = info.header_offset
             b = min(size, a + info.compress_size + 2048)
-            raw.block = (a, _download(suffix, a, b, size, max_size=max_size))
+            raw.block = (a, _download(suffix, a, b, size))
             with z.open(info) as member:
                 data = member.read(max_size + 1)
             require(len(data) == info.file_size)
