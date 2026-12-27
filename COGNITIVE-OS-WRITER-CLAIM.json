@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-native-resume-5b7f9ad-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 20:31:12 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "5b7f9adfa3c28eb744e9d7b628a9a6b6f2fcce05"
+  "experimentHead": "0be00a0ce649979a1a951620c07d86693b7281ce",
+  "releasedAt": "2026-12-27 20:37:27 UTC",
+  "status": "Read back 275c01a and 0be00a0 on the experiment only. V8 synthetic recovery controls passed (40 in the test file). Linux executor unavailable. Native Node, Python, Studio grants and sealed 354-pair replay are unverified. No hosted runs, Windows jobs, or production changes.",
+  "next": "Read project_lab/PROGRESS.md and NATIVE-RESUME.md and check PR, branch and lock before edits. Resume only unverified stages in a working Linux environment. Public cache not needed for the grant test. Never treat a skipped test as a pass."
 }
