@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-recovery-80a32bd-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 00:55:06 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "80a32bdd45c5b736d6b292e43ccf9956ea9de246",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "7fe4a5310a30411957708de1b8d284424b6bb708",
+  "status": "db0a006 run 52034905243 passed all three jobs. Synthetic project loss recovery verified on Windows and Ubuntu. Four additional process exits on Linux preserved one authority and exact paused payloads.",
+  "releasedAt": "2026-12-27 01:05:36 UTC",
+  "next": "Current version, owner ID and independent gate required. No power-loss or private clearance. Obtain fresh CAS before work. Stable, core and main unchanged."
 }
