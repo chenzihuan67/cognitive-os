@@ -420,11 +420,10 @@ class Sound(TestCase):
             jobs.result(partial, small)
         jobs.cancel(partial, small)
 
-    def test_indexed_speech_at_touching_cuts_can_end_without_revoking_sound(self):
+    def _speech_grants(self):
         from types import SimpleNamespace
         from media_lab import decode
-        from project_lab import studio_review as desk
-        from project_lab.project import _View, create
+        from project_lab.project import create
 
         # Retain real mux, waveform and project indexing. Supply timestamps
         # instead of loading a speech model. The third cue crosses the cut
@@ -462,7 +461,16 @@ class Sound(TestCase):
             allow_full_decode=False,
             expires=self.until,
         )
-        sound = dict(self.grant, item=key)
+        return owner, cue, dict(self.grant, item=key)
+
+    def test_indexed_speech_at_touching_cuts_can_end_without_revoking_sound(self):
+        from media_lab import decode
+        from project_lab import studio_review as desk
+        from project_lab.project import _View
+
+        owner, cue, sound = self._speech_grants()
+        root, key = owner._view.root, sound["item"]
+        stamp = head(root)
         jobs = self.jobs
         full = desk._Pending(desk.prepare(owner, sound))
         audio = desk._submit(jobs, full, sound)
@@ -502,6 +510,52 @@ class Sound(TestCase):
             owner.withdraw(key)
             with self.assertRaises(ValueError):
                 jobs.result(full, audio)
+
+    def test_switch_visible_speech_to_sound_then_expire_before_accepting(self):
+        from media_lab import decode
+        from project_lab.owner_console import ProjectDesk
+        from project_lab.project import _View
+
+        owner, cue, sound = self._speech_grants()
+        app, (first, second) = ProjectReview.app(self)
+        desk = ProjectDesk(app)
+        _, show = desk.select(first, owner, cue)
+        next_view = []
+
+        def switch():
+            next_view.append(desk.select(second, owner, sound)[1])
+            return "a"
+
+        words = _Panel(switch)
+        with patch.object(_View, "asset", side_effect=AssertionError("no decode")):
+            self.assertEqual(show(screen=words), "closed")
+        self.assertFalse(words.visible)
+        self.assertIn("区间内时标   3", words.history[-1])
+        self.assertNotIn("峰值", str(words.history))
+        now = int(time() * 10**9)
+
+        def late():
+            nonlocal now
+            now = sound["expires"] * 10**9
+            return "a"
+
+        peaks = _Panel(late)
+        with (
+            patch.object(coverage, "time_ns", side_effect=lambda: now),
+            patch.object(decode, "waveform", wraps=decode.waveform) as wave,
+        ):
+            self.assertEqual(next_view[0](screen=peaks), "unavailable")
+            self.assertEqual(wave.call_count, 1)
+        self.assertFalse(peaks.visible)
+        self.assertIn("峰值   4", peaks.history[-1])
+        self.assertNotIn("转写", str(peaks.history))
+        for value in (sound["item"], "synthetic-line", str(owner._view.root)):
+            self.assertNotIn(value, str(words.history + peaks.history))
+            self.assertNotIn(value.encode(), app.path.read_bytes())
+        self.assertEqual(
+            {t["project"]: t["state"] for t in app.snapshot()["tasks"]},
+            {first: "cancelled", second: "cancelled"},
+        )
 
     def test_owner_withdrawal_during_review_rejects_sound_report(self):
         from project_lab import studio_review as review
