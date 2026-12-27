@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-review-babb8af-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 15:20:52 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "babb8af6008d0fbf2f6ecd4d303170de6036128b",
-  "status": "Resume at babb8af. Verify current snapshot, isolate selected lesson cache, add review guard and paired teaching evaluation. Public video control in parallel."
+  "experimentHead": "9522bf24b3d6c32f375fec08a0f7dc7ed3216da7",
+  "status": "Verified experiment 9522bf2 across 34 paths. Owner-only previews for duration, paired lessons and full audio, scoped reads, retirement/restore and live cancellation guards. Public CPU evidence in project_lab/OWNER-REVIEW.md, PICTURE-HOLDS.md and REVIEW-CHECKS.json. 4ccb34c: 663 cases, 662 passed, 1 Node skip separately passed. 9615a3e: 12 affected cases passed. Linux public trials only. No private media, remote tasks or changes to core or production.",
+  "releasedAt": "2026-12-27 16:06:14 UTC",
+  "next": "Read project_lab/PROGRESS.md and newest handoff under a fresh CAS before edits. Prioritize owner-only interval metadata for audio/text with no full-decode fallback, independent public holdout with predictions fixed before scoring and reversible review. Do not reissue Windows checks. Local-only Windows outcomes not verified here."
 }
