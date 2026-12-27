@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-revocation-152c461-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 07:17:13 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "152c461d293d76f3c52320e9e075c9903b1a60eb",
-  "status": "One personal writer. Parallel helpers conduct read-only checks on public or synthetic evidence."
+  "experimentHead": "b751baa95da9a0151a5013c7180a41e0dee5f9fd",
+  "status": "c258861, d576065 and b751baa. See project_lab/REVOCATION.md, REVOCATION.json, SYSTEM-STATUS.md and PROGRESS.md. Both hosted jobs caught a stale partial region snapshot regression on c258861. d576065 fixed it. CI 52075248304 passed 113 media and 347 project tests each on Ubuntu and Windows and matched 14 outputs in two isolated Windows AppContainers. Verified 4 MiB synthetic grant suspension and recovery with 1950 stopped grants. Temporary Studio checked only two selected public MP4s. Strict frame review on 9000 repeated cases matched independent replay. No home dispatch, private inputs, core or production changes.",
+  "releasedAt": "2026-12-27 07:39:47 UTC",
+  "next": "Check PR #6, current branch and CAS before any writes. Scope next work to the independent public labs. Verify explicit windows and expiry for selected reports through withdrawal and restore with synthetic inputs. Validate optional strict review on new public data before changing defaults. Compact exports require the new readers. Daily Studio, private media safety and household RTX 3090 are unqualified."
 }
