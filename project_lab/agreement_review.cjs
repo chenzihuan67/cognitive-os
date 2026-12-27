@@ -111,8 +111,53 @@ function review(votes) {
   return { rows, totals, possiblePersistent };
 }
 
-function display(votes) {
-  const { rows, totals, possiblePersistent } = review(votes);
+// Join only the two already published summaries. A transition means the
+// same question, not necessarily the same proposed label or explanation.
+function changes(report, record) {
+  check(record.format === "cos-public-cue-review/1" && record.private_data === false);
+  const { transfer, extra_totals: extra } = record;
+  check(transfer.committed === false && transfer.model_calls === 0);
+  const seals = {
+    "single": "4115eb2ddda78d09d37fbbc5d98c280b78cbabc7b10c59e5ea704380b9e24120",
+    "pairs": "0c8b71214ef7e570d0f4c9c966eafb3d2023c7c3f49c0b47db7e038179247134",
+    "patterns": "fc4062549fd874be48979cb57bdcb08eacc2e59ac8f9feae096c3745828a0071",
+    "transfer": "64505672784262af37be415aba9faa583c1db1921cf6cb3345007c12b5641d30"
+  };
+  exact(transfer.seals, Object.keys(groups));
+  for (const [name, n] of Object.entries(groups)) {
+    check(transfer.questions[name] === n && transfer.seals[name] === seals[name]);
+  }
+  const result = {};
+  const key = state => state === "wrong" ? "sameWrong" : state;
+  for (const rule of rules) {
+    const matrix = extra[rule];
+    const names = outcomes.flatMap(x => outcomes.map(y => x + "_to_" + y));
+    const dense = Object.fromEntries(names.map(k => [k, 0]));
+    for (const [k, n] of Object.entries(matrix)) {
+      check(Object.hasOwn(dense, k));
+      dense[k] = n;
+    }
+    counts(dense, names, 92);
+    for (const x of outcomes) {
+      const from = sum(outcomes.map(y => dense[x + "_to_" + y]));
+      const to = sum(outcomes.map(y => dense[y + "_to_" + x]));
+      check(report.totals.before[rule][key(x)] === from);
+      check(report.totals.after[rule][key(x)] === to);
+    }
+    const bound = report.possiblePersistent[rule];
+    check(bound.min <= dense.wrong_to_wrong && dense.wrong_to_wrong <= bound.max);
+    result[rule] = {
+      stillWrong: dense.wrong_to_wrong, corrected: dense.wrong_to_correct,
+      nowHeld: dense.wrong_to_held, fromHeld: dense.held_to_wrong,
+      fromCorrect: dense.correct_to_wrong,
+    };
+  }
+  return result;
+}
+
+function display(votes, record) {
+  const report = review(votes);
+  const { rows, totals, possiblePersistent } = report;
   const lines = ["公开复核 · 同一组 92 题 · 两个编码器答得一样也可能都错"];
   for (const when of phases) {
     lines.push(when === "before" ? "增补前" : "增补后");
@@ -132,11 +177,21 @@ function display(votes) {
   }
   const { min, max } = possiblePersistent.strict;
   lines.push("仅凭分组总数，严格规则前后均错的题数只能限定在 " + min + " 至 " + max + " 之间。");
+  if (record !== undefined) {
+    const movement = changes(report, record);
+    lines.push("再核对已发表的同题前后记录（持续答错不代表两次答案相同）");
+    for (const rule of rules) {
+      const r = movement[rule];
+      lines.push("  " + (rule === "strict" ? "严格" : "普通") +
+        "  两次都错 " + r.stillWrong + "，错转对 " + r.corrected +
+        "，错转暂缓 " + r.nowHeld + "，暂缓转错 " + r.fromHeld + "，对转错 " + r.fromCorrect);
+    }
+  }
   lines.push("不同阶段和规则使用同一批题，不能相加。此工具仅读取公开计数，不采纳答案。");
   return lines.join("\n");
 }
 
-module.exports = { cell, review, display };
+module.exports = { cell, review, display, changes };
 if (require.main === module) {
-  console.log(display(require("./OWNER-CONTROLS.json").initial.votes));
+  console.log(display(require("./OWNER-CONTROLS.json").initial.votes, require("./CUE-TRANSFER.json")));
 }

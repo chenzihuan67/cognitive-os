@@ -60,4 +60,32 @@ for (const mutate of [
   }
   expect(failed);
 }
+const archive = require("./CUE-TRANSFER.json");
+const linked = display(fixed, archive);
+expect(linked.includes("严格  两次都错 3，错转对 0，错转暂缓 3，暂缓转错 3，对转错 0"));
+expect(linked.includes("普通  两次都错 5，错转对 0，错转暂缓 8，暂缓转错 1，对转错 0"));
+expect(!shown.includes("两次都错"));
+for (const mutate of [
+  a => { a.transfer.seals.single = ""; },
+  a => { a.extra_totals.strict.held_to_wrong++; },
+  a => { a.extra_totals.regular.held_to_correct = null; },
+  a => { a.extra_totals.regular.text = "not an outcome"; },
+  a => { a.private_data = true; },
+  a => {
+    // Preserve all row and column sums, but contradict the per-group bound.
+    const r = a.extra_totals.strict;
+    r.wrong_to_wrong += 2;
+    r.held_to_held += 2;
+    r.held_to_wrong -= 2;
+    r.wrong_to_held -= 2;
+  },
+]) {
+  const copy = clone(archive);
+  mutate(copy);
+  let failed = false;
+  try { display(fixed, copy); } catch (error) {
+    failed = error.message === "Inconsistent public vote evidence";
+  }
+  expect(failed);
+}
 console.log({ checks });
