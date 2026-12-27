@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-mixed-review-2ee46f2-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-status-gates-5bb0302-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 17:46:04 UTC",
-  "scope": "Only project_lab and media_lab. Independent owner grants, learning costs, sparse picture and timing controls. Local CPU, public and synthetic only. No hosted jobs, Windows, external models, fees, or production.",
+  "claimedAt": "2026-12-27 18:19:31 UTC",
+  "scope": "Only project_lab and media_lab. Local isolated Studio cancellation and state recovery, learning and temporal evidence on synthetic and public data. No Windows, external models, fees, hosted jobs or production changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "5bb0302d850d51f2d5e0fa9e0cf7b8278054b558",
-  "releasedAt": "2026-12-27 18:14:51 UTC",
-  "status": "Read back 20 project_lab files. 00feb10 independent grants and learning costs, 33d0460 public timing and waits, 26fee5c optional frame detail (175 affected Linux checks), 5387a37 scoped isolated status (66, overlapping). 5bb0302 records evidence. No Windows, private data, fees, hosted runs or production changes.",
-  "next": "Read project_lab/PROGRESS.md and OWNER-STATE.md. Check scoped status under active review, cancellation and interrupted recovery, then independent audiovisual and learning checks. Recheck PR #6, writer, branch before edits."
+  "experimentHead": "5bb0302d850d51f2d5e0fa9e0cf7b8278054b558"
 }
