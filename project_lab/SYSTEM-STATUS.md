@@ -8,7 +8,7 @@
 
 | 环节 | 已经运行的部分 | 还不能依赖的能力 |
 |---|---|---|
-| 选择项目与资料 | [项目命令](__main__.py)可在本地指定项目版本、用途与条目。[清单统计](coverage.py)读取素材前先检查清单。[限时片段计数](INDEXED-RANGES.md)与[覆盖时长](TRANSFER-CHECKS.md)分别授权，只用索引。[按事件取帧](EVENT-FRAMES.md)须另有整片权限，可给[取帧和复核设置截止时间](CURRENT-REVIEWS.md) | [日常 Studio](../cognitive_os/studio.py) 尚未从其项目界面签发这组视听授权。现有 [video 工具](../cognitive_os/studio_tools.py) 把图片制成视频 |
+| 选择项目与资料 | [项目命令](__main__.py)可在本地指定项目版本、用途与条目。[清单统计](coverage.py)读取素材前先检查清单。[限时片段计数](INDEXED-RANGES.md)与[覆盖时长](TRANSFER-CHECKS.md)分别授权，只用索引。[同一素材的不同区间](SEPARATE-WINDOWS.md)即使相邻也各自检查。[按事件取帧](EVENT-FRAMES.md)须另有整片权限，可给[取帧和复核设置截止时间](CURRENT-REVIEWS.md) | [日常 Studio](../cognitive_os/studio.py) 尚未从其项目界面签发这组视听授权。现有 [video 工具](../cognitive_os/studio_tools.py) 把图片制成视频 |
 | 实际使用本地算力 | [开发回归](regression.py) 使用 Cognitive OS CPU 队列。临时 Studio 已处理两段指定公开原片的统计，也复算了学习实验的汇总 | 视频解码和授权检查在所有者进程完成。临时任务只接收固定字段和整数。没有交给常驻工作室调度模型 |
 | 理解和学习 | [时间定位](DISPLAY-MARKS.md)、[纠错和反例](COUNTEREXAMPLES.md)、[复核解释](SCENE-REVIEW.md)、[替换编码器](REPLACEMENT.md)和[按已校对反例暂缓冲突建议](CURRENT-REVIEWS.md)可独立运行 | 学习依赖当前授权的示例。未训练核心模型。既有 [30 段公开素材的 60 题](PERCEPTION.md) 结果为 41/60。新复核规则只在旧数据上测过 |
 | 撤回与恢复 | [版本、暂停和恢复](RECOVERY.md)、[同源录音](ORIGINS.md)以及本次满容量对照。项目变更后旧统计经实验接口不再可取。已检查[复核期间退役重建及同路径恢复](CURRENT-REVIEWS.md) | 同一账号仍可直接读取明文。普通项目查询不提供跨用户隔离。导出的副本无法召回。未具备私人视频的密钥管理和整机回滚防护 |

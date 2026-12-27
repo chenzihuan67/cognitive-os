@@ -113,8 +113,8 @@ with TemporaryDirectory() as td:
 | `camera ITEM` | 用选装 OpenCV 估计短片中背景整体运动，返回时间、跟踪覆盖数和候选结果。画面信息不足时返回空判断 |
 | `event-frames SCOPE ITEM --allow-full-decode --event START STOP RATE` | [拥有整片读取权限时按事件取五个完整帧](EVENT-FRAMES.md)，只返回时间和摘要。可加 [`--pcm-proof`](EVENT-REVIEW.md) 单独核对相同时段的采样，或加 [`--expires UNIX`](CURRENT-REVIEWS.md) 指定截止时间，两者可合用 |
 | `Project.event_lessons(...)` | [所有者明确选用两个本地编码器复核事件](EVENT-REVIEW.md)。仅开放 Python 接口，需要整片和本地编码权限。可指定[限时与独立反例](CURRENT-REVIEWS.md) |
-| `coverage-duration SCOPE --expires UTC_SECONDS --window ITEM START STOP RATE` | [只汇总授权区域的完整帧覆盖时长和未覆盖时长](TRANSFER-CHECKS.md)，需要独立授权 |
-| `coverage-ranges SCOPE --expires UTC_SECONDS --window ITEM START STOP RATE` | [只统计完整落入授权片段的索引帧](INDEXED-RANGES.md)，不读取原片，不推断未索引画面 |
+| `coverage-duration SCOPE --expires UTC_SECONDS --window ITEM START STOP RATE` | [只汇总授权区域的完整帧覆盖时长和未覆盖时长](TRANSFER-CHECKS.md)，需要独立授权。可加 [`--separate-windows`](SEPARATE-WINDOWS.md) |
+| `coverage-ranges SCOPE --expires UTC_SECONDS --window ITEM START STOP RATE` | [只统计完整落入授权片段的索引帧](INDEXED-RANGES.md)，不读取原片。可加 [`--separate-windows`](SEPARATE-WINDOWS.md) 分别检查同一素材的多个区间 |
 | `coverage-selected SCOPE ITEM [ITEM ...]` | 按用途和清单选择。重开当前目录可复用请求，[换目录须重新提交](STUDIO-TRANSFER.md) |
 | `coverage` | 将活动资料的固定计数交给独立的 Cognitive OS Studio 临时实例核对，详见[公开视频实测与限制](PERCEPTION.md) |
 | `reel A B …`、`reel-otio A B …` | 跨片时间查询、接缝变化、完整画面参照校验与匿名时间线导出，详见[逐帧核对](REEL.md) |
