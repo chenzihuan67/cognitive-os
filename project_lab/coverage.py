@@ -5,13 +5,13 @@ adapter. This is an owner-side experiment. No persistence in the real Studio.
 """
 
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 import json
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Lock, get_ident
+from threading import Event, Lock, get_ident
 from time import monotonic_ns, time_ns
 from uuid import uuid4
 from typing import TYPE_CHECKING
@@ -278,11 +278,18 @@ class _Binding:
     expiry: _Expiry | None
     review: "Review | None" = None
     full_grant: bool = False
+    ended: Event = field(default_factory=Event, compare=False, repr=False)
 
     def check_source(self, db, doc, view):
         self.check_time(view)
         if self.review is not None:
-            self.review.verify(db, doc, lambda: self.check_time(view))
+            # A successful revoke may race a long snapshot. Stop before
+            # the next row without querying the Studio database per vector.
+            def checkpoint():
+                self.check_time(view)
+                require(not self.ended.is_set(), "frame grant ended")
+
+            self.review.verify(db, doc, checkpoint)
 
     def check_time(self, view=None):
         if self.expiry is not None:
@@ -651,17 +658,18 @@ class _Session:
             require(self._check(db, b)["state"] == "accepted", "not accepted")
 
         if self._status(b)[1]:
+            b.ended.set()
             return
         try:
             self._app.decide(request, "revoke")
         except ValueError:
             with self._lock:
                 state, ended = self._status(b)
-                if ended:
-                    return
-                if state != "accepted":
-                    raise
-                self._app.close_project(b.project, guard=accepted)
+                if not ended:
+                    if state != "accepted":
+                        raise
+                    self._app.close_project(b.project, guard=accepted)
+        b.ended.set()
 
     def _live(self, owner, request, expected):
         b = self._bound(owner, request)

@@ -310,6 +310,39 @@ class Studio(TestCase):
                 self.issue()
             self.assertEqual(seen, set())
 
+    def test_revoke_after_one_vector_interrupts_the_read(self):
+        from project_lab import retrieval
+
+        for action in ("preview", "accept", "result", "reuse"):
+            with self.subTest(action=action):
+                self.until += 10
+                q = self.issue()
+                self.jobs.run(self.owner, q)
+                if action == "result":
+                    self.jobs.accept(self.owner, q)
+                self.jobs.reopen()
+                original = retrieval.checked_row
+                reads = 0
+
+                def revoke(*args, **kwargs):
+                    nonlocal reads
+                    row = original(*args, **kwargs)
+                    reads += 1
+                    if reads == 1:
+                        self.jobs.cancel(self.owner, q)
+                    return row
+
+                with patch.object(retrieval, "checked_row", side_effect=revoke):
+                    with self.assertRaises(ValueError):
+                        if action == "reuse":
+                            self.issue()
+                        else:
+                            getattr(self.jobs, action)(self.owner, q)
+                self.assertEqual(reads, 1)
+                self.assertIn(
+                    self.jobs.state(self.owner, q), ("cancelled", "access_ended")
+                )
+
     def test_revoke_at_last_callback_prevents_cache_reads(self):
         q = self.issue()
         calls = 0
