@@ -107,8 +107,10 @@ class _PCM:
         )
 
 
-def _stream(view, doc, plans, rate, proof, parts, *, pcm, audio_scan=None):
+def _stream(view, doc, plans, rate, proof, parts, *, pcm=None, audio_scan=None):
     """Follow one item's clock exactly before moving on to the next item."""
+    if pcm is None:  # Sheet rendering does not request an audio reference.
+        pcm = _PCM(False, None)
     start = time.monotonic()
     pixels = count = 0
     for key, offset, length in plans:
