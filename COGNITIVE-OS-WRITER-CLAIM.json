@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-windowsproject-f7caf78-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-draftproof-5124263-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 02:21:49 UTC",
-  "scope": "Provide a single optional offline Windows experimental entry point verifying picture and video study, scoped retrieval from actual fixed model outputs, replacement, withdrawals, motion and recovery on public fixtures. Use pinned existing CPU/DirectML graph and allowlisted wheels, maintain old paths. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No automatic home use, private input, source code execution from outside the package, new credentials, relay changes, core, main, stable, paid services or external inference.",
+  "claimedAt": "2026-12-27 02:33:46 UTC",
+  "scope": "Link a selected public draft line to existing scoped photo, text or timed audiovisual evidence and generate a local review page, with independent Web Annotation round trips and explicit revocation tests. Reuse the shared single Windows check without enabling network access. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No private data, actual studio access, remote generation, paid services, relay, home devices, main, core or stable changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "51242633c9aafc624fb1979f3a4458565fa72cb6",
-  "status": "63b08f5 corrected workflow quoting, run 52044335352 all three green, 261 project plus 113 media tests on both. Single offline package ran six queries without extra inference on hosted Windows CPU. No release deployment.",
-  "releasedAt": "2026-12-27 02:33:38 UTC",
-  "next": "No new home GPU or personal use. Public synthetic only, no authority to open private data. Fresh claim required for continued development."
+  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
 }
