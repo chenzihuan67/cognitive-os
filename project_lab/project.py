@@ -153,6 +153,11 @@ class Project:
 
         return add_recording(self._view, parts, reference, scope)
 
+    def regions(self, key, start_ms, end_ms):
+        from .regions import inspect
+
+        return inspect(self._view, key, start_ms, end_ms)
+
     def action(
         self, key, start_ms, end_ms, task, make_model, *, peaks=False, make_sound=None
     ):

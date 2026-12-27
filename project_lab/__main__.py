@@ -38,6 +38,10 @@ def run(argv=None):
     c.add_argument("--scope", default="public")
     from .action import CHOICES
 
+    c = cmd("regions")
+    c.add_argument("key")
+    c.add_argument("start_ms", type=int)
+    c.add_argument("end_ms", type=int)
     c = cmd("action")
     c.add_argument("key")
     c.add_argument("start_ms", type=int)
@@ -224,6 +228,8 @@ def run(argv=None):
 
         reference = parse(read(args.checksums, 6 << 20))["reference"]
         return project.add_recording(args.part, reference, scope=args.scope)
+    if args.cmd == "regions":
+        return project.regions(args.key, args.start_ms, args.end_ms)
     if args.cmd == "overlap":
         return project.overlap(args.first, args.second, positions=args.units)
     if args.cmd == "origins":

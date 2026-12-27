@@ -48,6 +48,8 @@ def binding():
                         "actions.json",
                         "impact.json",
                         "perception.json",
+                        "state_media.json",
+                        "state_split.json",
                         "transfer.json",
                         "xclip.json",
                     )
