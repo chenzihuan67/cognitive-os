@@ -118,6 +118,7 @@ def _stream(
     pcm=None,
     audio_scan=None,
     primary_deadline=None,
+    runs=None,
 ):
     """Follow one item's clock exactly before moving on to the next item."""
     if pcm is None:  # Sheet rendering does not request an audio reference.
@@ -174,9 +175,10 @@ def _stream(
             # The digest covers displayed pixels and exact global spans, not container metadata or audio.
             yuv = frame.to_ndarray(format="yuv420p")
             require(yuv.nbytes == w * h * 3 // 2)
-            proof.update(
-                encoded([_ratio(a), _ratio(b), w, h, digest(yuv.tobytes())]) + b"\n"
-            )
+            checksum = digest(yuv.tobytes())
+            if runs is not None:
+                runs.add(a, b, w, h, checksum)
+            proof.update(encoded([_ratio(a), _ratio(b), w, h, checksum]) + b"\n")
             yield [_ticks(a, rate), _ticks(b, rate), 1, rate], frame
         require(pos == len(subset) and end == length, "segment clock mismatch")
         parts.append(
@@ -229,8 +231,10 @@ def play(
     threshold=10,
     offset=0,
     limit=32,
+    repeats=False,
 ):
     """A caller's order alone establishes playback order, never recording continuity."""
+    require(type(repeats) is bool)
     require(type(keys) in (tuple, list) and 2 <= len(keys) <= MAX_PARTS)
     keys = tuple(keys)
     require(
@@ -275,9 +279,12 @@ def play(
     proof = sha256()
     proof.update(b"reel-yuv420p/1\n")
     parts = []
+    from .repeats import DisplayRuns
+
+    runs = DisplayRuns() if repeats else None
     pcm = _PCM(pcm_proof, pcm_reference)
     report = scan_frames(
-        _stream(view, doc, plans, rate, proof, parts, pcm=pcm),
+        _stream(view, doc, plans, rate, proof, parts, pcm=pcm, runs=runs),
         threshold=threshold,
         include_clock=True,
         ordinal=True,
@@ -307,6 +314,8 @@ def play(
         changes=changes[offset : offset + limit],
         more=offset + limit < len(changes),
     )
+    if runs is not None:
+        result["repeated_pictures"] = runs.report(parts, offset, limit)
     if window:
         a, b = window
         result["window"] = dict(

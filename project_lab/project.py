@@ -458,6 +458,7 @@ class Project:
         threshold=10,
         offset=0,
         limit=32,
+        repeats=False,
     ):
         from .reel import play
 
@@ -472,6 +473,7 @@ class Project:
             threshold=threshold,
             offset=offset,
             limit=limit,
+            repeats=repeats,
         )
 
     def reel_otio(self, keys, *, reference=None, round_us=False):

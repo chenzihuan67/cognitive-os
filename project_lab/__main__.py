@@ -484,6 +484,11 @@ def run(argv=None):
     c.add_argument("--reference")
     c.add_argument("--round-us", action="store_true")
     c = cmd("reel")
+    c.add_argument(
+        "--repeats",
+        action="store_true",
+        help="Find equal displayed YUV pictures across the full replay (at least 0.4 s)",
+    )
     pcm_options(c)
     c.add_argument("items", nargs="+")
     c.add_argument("--reference")
@@ -873,6 +878,7 @@ def run(argv=None):
                 pcm_reference=args.pcm_reference,
                 cues=args.cue,
                 window=args.window,
+                repeats=args.repeats,
                 threshold=args.threshold,
                 limit=args.limit,
                 offset=args.offset,

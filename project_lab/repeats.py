@@ -31,7 +31,7 @@ class Repeats:
 
     def _span(self):
         length = self.at - self.first
-        if length >= 2 and length * self.tick >= Fraction(2, 5):
+        if qualifies(length, length * self.tick):
             return self.first, self.at
         return None
 
@@ -109,3 +109,59 @@ def boundaries(runs, marks):
             if first < end and first <= b:
                 breaks.add(first)
     return sorted(breaks)
+
+
+class DisplayRuns:
+    """Owner reel only. Use display durations, including mixed rates at joins."""
+
+    def __init__(self):
+        self.count = self.first = 0
+        self.start = self.stop = Fraction()
+        self.last = None
+        self.holds = []
+        self.closed = False
+
+    def add(self, left, right, width, height, checksum):
+        require(not self.closed)
+        require(left == self.stop and left < right, "non-contiguous repeat scan")
+        key = width, height, checksum
+        if self.last != key:
+            self.flush()
+            self.last = key
+            self.start = left
+            self.first = self.count
+        self.count += 1
+        self.stop = right
+
+    def flush(self):
+        if qualifies(self.count - self.first, self.stop - self.start):
+            self.holds.append(
+                dict(
+                    first=self.first,
+                    stop=self.count,
+                    seconds=[
+                        list(t.as_integer_ratio()) for t in (self.start, self.stop)
+                    ],
+                )
+            )
+
+    def report(self, parts, offset, limit):
+        require(not self.closed)
+        self.closed = True
+        self.flush()
+        require(self.count == sum(row["frames"] for row in parts))
+        for row in self.holds:
+            row["joins"] = sum(
+                row["first"] < p["first"] < row["stop"] for p in parts[1:]
+            )
+        return dict(
+            total=len(self.holds),
+            offset=offset,
+            more=offset + limit < len(self.holds),
+            intervals=self.holds[offset : offset + limit],
+            minimum_seconds=[2, 5],
+        )
+
+
+def qualifies(length, duration):
+    return length >= 2 and duration >= Fraction(2, 5)

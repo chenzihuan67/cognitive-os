@@ -265,3 +265,52 @@ class LargeClock(unittest.TestCase):
                 for k in ("frame", "before"):
                     a, b, c, d = x[k]
                     self.assertEqual(y[k], [a * m, b * m, c, d * m])
+
+
+class EqualPictures(unittest.TestCase):
+    def test_duration_and_geometry(self):
+        from project_lab.repeats import DisplayRuns
+
+        seq = DisplayRuns()
+        ticks = [0, 20, 21, 28, 29, 36, 39]
+        for i, (left, right) in enumerate(zip(ticks, ticks[1:])):
+            seq.add(
+                Fraction(left, 20),
+                Fraction(right, 20),
+                96 if i < 3 else 64,
+                64 if i < 3 else 96,
+                "z" if i == 0 else "x" if i < 5 else "y",
+            )
+        row = seq.report([dict(first=0, frames=2), dict(first=2, frames=4)], 0, 1)
+        self.assertEqual(row["total"], 2)
+        with self.assertRaises(ValueError):
+            seq.report([dict(first=0, frames=6)], 0, 1)
+        self.assertTrue(row["more"])
+        self.assertEqual(
+            row["intervals"], [dict(first=1, stop=3, seconds=[[1, 1], [7, 5]], joins=1)]
+        )
+
+    @unittest.skipUnless(DEPS, "public replay dependencies")
+    def test_exact_run_across_file_join_and_cli(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve()
+            root = folder / "owner"
+            create(root)
+            keys = []
+            for i, stamps in enumerate(([0, 1, 2, 3], [0, 1, 3, 4])):
+                f = folder / "public.mp4"
+                film(f, stamps, [20] * 4)
+                keys.append(Project(root, head(root)).add([f], "public"))
+            owner = Project(root, head(root))
+            plain = owner.reel(keys)
+            self.assertNotIn("repeated_pictures", plain)
+            args = [str(root), "--expected", head(root), "reel", *keys, "--repeats"]
+            result = run(args)
+            self.assertEqual(result["display_digest"], plain["display_digest"])
+            self.assertEqual(
+                result["repeated_pictures"]["intervals"],
+                [dict(first=0, stop=8, seconds=[[0, 1], [9, 16]], joins=1)],
+            )
+            self.assertFalse(result["semantic_action_confirmed"])
+            with self.assertRaises(ValueError):
+                owner.reel(keys, repeats=1)
