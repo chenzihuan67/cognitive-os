@@ -139,3 +139,48 @@ class Native(TestCase):
                 owner, [[["key", 0, 1, 4, 1]]], profiles, {"src": {}}
             )
         self.assertEqual(measured, [5, 1])
+
+
+class EncoderAblation(TestCase):
+    def test_wrong_label_changes_do_not_count_as_shared_mistakes(self):
+        from project_lab import encoder_pairs
+
+        rows = [
+            [("1", None), ("2", None), ("0", None), (None, "weak"), ("3", None)],
+            [("1", None), ("3", None), ("2", None), ("1", None), ("3", None)],
+        ]
+        summary = encoder_pairs.summarize(rows, ["0", "0", "0", "1", "3"])
+        self.assertEqual(summary["same_wrong"], 1)
+        self.assertEqual(summary["different_wrong"], 1)
+        self.assertEqual(summary["nonempty_conflicts"], 2)
+        self.assertEqual(summary["agreement"], {"correct": 1, "wrong": 1, "held": 3})
+        self.assertEqual(summary["paired"]["wrong_wrong"], 2)
+        self.assertEqual(summary["paired"]["held_correct"], 1)
+        self.assertEqual(sum(summary["paired"].values()), 5)
+
+    def test_abstention_never_supplies_a_caption(self):
+        from project_lab import encoder_pairs
+
+        empty = (None, "blank")
+        for bad in (("0", "weak"), ("4", None), (1, None), (None, None)):
+            with self.assertRaises(ValueError):
+                encoder_pairs.summarize([[bad], [empty]], ["0"])
+        with self.assertRaises(ValueError):
+            encoder_pairs.summarize([[empty], [empty, empty]], ["0"])
+        good = encoder_pairs.summarize([[empty], [empty]], ["1"])
+        self.assertEqual(good["agreement"]["held"], 1)
+        self.assertNotIn("blank", str(good))
+
+    def test_rebuild_subset_respects_original_roles_and_digests(self):
+        from project_lab import rebuild_trial as check
+
+        roles = [list(range(12)), [12, 13], [16, 17, 18, 19]]
+        hashes = {k: str(k) for role in roles for k in role}
+        labels = {k: k % 4 for k in hashes}
+        a = check.choose(roles, hashes, labels)
+        b = check.choose([g[::-1] for g in roles], hashes, labels)
+        self.assertEqual(a, b)
+        self.assertEqual([len(g) for g in a], [12, 2, 4])
+        hashes[16] = hashes[0]
+        with self.assertRaises(ValueError):
+            check.choose(roles, hashes, labels)

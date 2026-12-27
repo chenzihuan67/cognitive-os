@@ -2,6 +2,8 @@
 
 from importlib.util import find_spec
 import json
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -174,6 +176,7 @@ class Holdout(unittest.TestCase):
                 return result
 
             with (
+                redirect_stdout(StringIO()) as log,
                 patch.object(video, "Onnx", side_effect=engine),
                 patch.object(video, "profile", side_effect=video.PROFILES),
                 patch.object(
@@ -186,5 +189,6 @@ class Holdout(unittest.TestCase):
                 self.assertEqual(
                     video.measure(root, dict([row]), root, limit=1)["reused"], 1
                 )
+                self.assertEqual(log.getvalue().splitlines(), ["saved first"])
                 with self.assertRaises(FileNotFoundError):
                     video.measure(root, dict([row, second]), root, limit=1)

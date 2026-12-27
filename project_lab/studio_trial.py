@@ -39,8 +39,15 @@ def _labels(annotations):
     return names, hashes, labels
 
 
-def _import(root, clips, annotations, *, verified=None):
+def _import(root, clips, annotations, *, verified=None, subset=None):
     names, hashes, labels = _labels(annotations)
+    if subset is not None:
+        require(verified is not None)
+        for role, selected in zip(names, subset, strict=True):
+            require(
+                0 < len(selected) == len(set(selected)) and set(selected) <= set(role)
+            )
+        names = subset
     groups = []
     for role in names:
         items = []

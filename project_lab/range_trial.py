@@ -101,8 +101,10 @@ def prepare(clips, reference):
     return report, verified, records
 
 
-def check_vectors(owner, groups, profiles, records):
+def check_vectors(owner, groups, profiles, records, *, subset=None):
     names, _ = studio_trial.roles()
+    if subset is not None:
+        names = subset
     matched = []
     with owner._view.transaction() as (db, doc):
         state = indexes.snapshot(db, doc)

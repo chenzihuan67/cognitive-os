@@ -1,6 +1,8 @@
 """No remote data, model downloads or corrections in these probes."""
 
 import json
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 import subprocess
 import sys
@@ -41,12 +43,13 @@ class Local(unittest.TestCase):
         ]:
             self.assertFalse(windows_accept.available(lambda: {**h, k: v}))
         read = iter([dict(h, gpu_utilization=90), h])
-        self.assertEqual(
-            windows_accept.quiet_sample(
+        # The busy sample is synthetic and must not look like a real hardware wait.
+        with redirect_stderr(StringIO()) as log:
+            sampled = windows_accept.quiet_sample(
                 lambda: next(read), 20, sleep=lambda t: None, now=lambda: 1
-            ),
-            h,
-        )
+            )
+        self.assertEqual(sampled, h)
+        self.assertEqual(log.getvalue().count("GPU busy."), 1)
 
     def test_contradictions(self):
         for field, wrong in [
