@@ -4,7 +4,9 @@
 
 [把草稿和选定的来源放在一起核对](LINKS.md)
 
-[Windows 单入口项目验收](GROWTH.md#本轮验收)
+[双模型复核、五帧对照和短语音试验](QUALIFICATION.md)
+
+[Windows 单入口项目验收](GROWTH.md#本轮验收) · [离线报告的核验范围](QUALIFICATION.md#家庭-windows-的证据边界)
 
 [用两处标点复查中间运动](BRACKETS.md)
 
