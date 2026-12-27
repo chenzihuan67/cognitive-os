@@ -87,7 +87,7 @@ def _lesson_rows(spec, totals):
         require(type(additions) is list and 1 <= len(additions) <= 32)
     withheld = studio_review._withheld(totals)
     errors = studio_review._error_changes(totals)
-    rows = ["试学前后   正确 / 错误 / 暂缓"]
+    rows = ["试学前后   正确 / 错误 / 暂缓   ·   仅限本组题，不能推及其他来源"]
     for mode, title in modes:
         for phase, tag in phases:
             stem = f"{mode}_{phase}_"
@@ -146,13 +146,20 @@ def _lesson_rows(spec, totals):
             )
     if returns:
         validate_returns(totals, totals, len(additions))
-        rows.append(
-            f"严格规则暂缓的 {withheld['after']['wrong']} 道错题中，"
-            f"试撤后曾答错 {totals['returned_errors']} 题（去重）"
-        )
-        rows.append(
-            f"出现这类错答的撤法   {totals['affected_omissions']}/{len(additions)}"
-        )
+        eligible = withheld["after"]["wrong"]
+        if not eligible:
+            rows.append("严格规则没有额外暂缓错题，无法检验复现。")
+            rows.append("出现这类错答的撤法   不适用")
+        else:
+            detail = (
+                f"试撤后曾答错 {totals['returned_errors']} 题（去重）"
+                if totals["returned_errors"]
+                else "本次未复现"
+            )
+            rows.append(f"严格规则额外暂缓的 {eligible} 道错题中，{detail}")
+            rows.append(
+                f"出现这类错答的撤法   {totals['affected_omissions']}/{len(additions)}"
+            )
     return rows
 
 

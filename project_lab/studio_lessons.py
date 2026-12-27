@@ -295,3 +295,17 @@ def validate_returns(row, counts, additions):
         # The only omission equals the baseline. Returned errors must be
         # among the strict baseline errors whose answers are now withheld.
         require(returned <= row["strict_wrong_to_held"])
+
+        # Let R and S be the regular and strict sets of wrong answers.
+        # S is a subset of R in each phase. Persistent R minus persistent
+        # S consists of the returns plus persistent errors that strict
+        # already withheld before the addition. No case IDs are needed.
+        def before(mode):
+            return row[mode + "_before_wrong"] + row[mode + "_before_novel_wrong"]
+
+        def persistent(mode):
+            return before(mode) - row[mode + "_errors_no_longer_returned"]
+
+        excess = persistent("regular") - persistent("strict")
+        prior_gap = before("regular") - before("strict")
+        require(0 <= excess - returned <= prior_gap)

@@ -1766,6 +1766,7 @@ class HostLessons(TestCase):
             history = str(panel.history)
             self.assertEqual("试撤后错答复现" in str(panel.history[0]), errors)
             self.assertEqual("出现这类错答的撤法" in history, errors)
+            self.assertIn("仅限本组题", history)
             self.assertEqual("含撤例复核" in history, gains)
             if errors:
                 self.assertNotIn("其他题未统计", history)
@@ -2556,6 +2557,87 @@ class DisplayLimits(TestCase):
                 )
                 with self.assertRaises(ValueError):
                     _summary(spec, dict(committed=False, active_items=n, totals=totals))
+
+    @staticmethod
+    def _one_added(regular, strict, answers):
+        from project_lab import rehearsal, studio_lessons
+
+        def side(pair):
+            before, after = [
+                rehearsal._grade([(v, None) for v in values], answers, {"a", "b"})
+                for values in pair
+            ]
+            changes = rehearsal.effects(before, after)
+            return dict(
+                before=before["counts"],
+                after=after["counts"],
+                changes=changes,
+                regression_detected=bool(changes["new_errors"] or changes["lost"]),
+            )
+
+        return studio_lessons.joint(
+            dict(
+                regular=side(regular),
+                strict=side(strict),
+                committed=False,
+                model_calls=0,
+            ),
+            len(answers),
+        )
+
+    def test_only_omission_requires_the_baseline_error_intersection(self):
+        from project_lab.owner_console import _summary
+        from project_lab.studio_lessons import validate_returns
+
+        # The same error persists in regular but is now withheld by strict.
+        # A different new error can instead leave the eligible set disjoint.
+        for answer in ("a", "novel"):
+            for row, actual in (
+                (self._one_added((["b"], ["b"]), (["b"], [None]), [answer]), 1),
+                (
+                    self._one_added(
+                        (["b", None], [None, "b"]),
+                        (["b", None], [None, None]),
+                        [answer, answer],
+                    ),
+                    0,
+                ),
+            ):
+                spec = dict(kind="paired", check_withheld_errors=True, additions=[0])
+
+                def use(n, display):
+                    data = dict(returned_errors=n, affected_omissions=n)
+                    if display:
+                        return _summary(
+                            spec, dict(committed=False, totals=dict(row, **data))
+                        )
+                    validate_returns(row, data, 1)
+
+                for display in (False, True):
+                    use(actual, display)
+                    with self.assertRaises(ValueError):
+                        use(1 - actual, display)
+                # Removing one of two examples need not return the baseline.
+                validate_returns(row, dict(returned_errors=1, affected_omissions=2), 2)
+
+    def test_empty_scope_is_distinct_from_no_return_observed(self):
+        from project_lab.owner_console import _summary
+
+        def show(before, after):
+            totals = self._one_added((before, after), ([None], [None]), ["a"])
+            totals.update(returned_errors=0, affected_omissions=0)
+            spec = dict(kind="paired", check_withheld_errors=True, additions=[0])
+            return " ".join(_summary(spec, dict(committed=False, totals=totals)))
+
+        empty = show(["b"], [None])
+        self.assertIn("无法检验复现", empty)
+        self.assertNotIn("0/1", empty.split("出现这类错答的撤法")[-1])
+        observed = show([None], ["b"])
+        self.assertIn("本次未复现", observed)
+        self.assertIn("0/1", observed)
+        for text in (empty, observed):
+            self.assertIn("仅限本组题", text)
+            self.assertNotIn("新增答对", text)
 
     def test_wrong_again_counts_trials_separately_from_cases(self):
         from project_lab import lesson_preview as trial, rehearsal, studio_lessons
