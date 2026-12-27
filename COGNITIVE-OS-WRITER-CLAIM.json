@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-restored-pair-native-6b4c6b8-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 21:39:02 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "6b4c6b8a6eef5cbbaaf48b61fcdce999f0620b64"
+  "experimentHead": "95d38721295f5d6a4045d45a70ac644da0ca0821",
+  "releasedAt": "2026-12-27 21:58:13 UTC",
+  "status": "Linux CPU verified same-path sound and indexed speech recovery 2/2 in batch 17 94/94 at 6b4c6b8. Public scope replay, separate opt-in counts for returning errors and live owner recovery now tested. At a0861f9 batches 7,15,17 passed 42/42,38/38,99/99. Added lifecycle and timing tests after that. Batch 4 at 900ed5c 50/50. See project_lab/SCOPE-OBSERVED.json and PROGRESS.md. No private inputs, Windows, hosted CI runs, remote channels, model calls or deployment.",
+  "next": "Read PROGRESS and SCOPE-COUNTS first. Check owner revocation mid omission scoring and single-label uncertainty with independent evidence. No reruns of completed recovery pairs, no auto grants."
 }
