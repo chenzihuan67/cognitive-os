@@ -235,6 +235,26 @@ class Project:
 
         return change(self._view, keys, split=True, preview=preview, term=term)
 
+    def cite(self, scope, marks):
+        from .citations import issue
+
+        return issue(self._view, scope, marks)
+
+    def resolve(self, scope, packet, *, include_text=False):
+        from .citations import resolve
+
+        return resolve(self._view, scope, packet, include_text=include_text)
+
+    def refresh_citations(self, scope, packet):
+        from .citations import refresh
+
+        return refresh(self._view, scope, packet)
+
+    def screen(self, key, n, language, data):
+        from media_lab.screen import read_screen
+
+        return read_screen(self._view, key, n, language, data)
+
     def find(self, text, *, suggest=False):
         return self._view.find(text, suggest=suggest)
 

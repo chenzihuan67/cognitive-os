@@ -45,6 +45,8 @@ jobs:
         run: python -B -m project_lab.review_trial
       - name: Cross-check offline frame evidence with the complete replay clock
         run: python -B -m project_lab.sheet_trial
+      - name: Resolve project-bound annotations after a move and block revoked sources
+        run: python -B -m project_lab.citation_trial
       - name: Read an export with Node after removing the original host
         run: python -B -m media_lab.reader_trial
       - name: Reconstruct selected annotation after removing its original project

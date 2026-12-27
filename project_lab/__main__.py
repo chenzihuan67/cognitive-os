@@ -22,6 +22,26 @@ def run(argv=None):
 
     cmd("init")
     cmd("head")
+    c = cmd("screen")
+    c.add_argument("key")
+    c.add_argument("unit", type=int)
+    c.add_argument("language", choices=("eng", "chi_sim", "jpn"))
+    c.add_argument("--tessdata", type=Path, required=True)
+    c = cmd("cite")
+    c.add_argument("scope")
+    c.add_argument(
+        "--mark",
+        nargs=3,
+        action="append",
+        required=True,
+        metavar=("ITEM", "UNIT", "REV"),
+    )
+    for name in ("resolve", "refresh-citations"):
+        c = cmd(name)
+        c.add_argument("scope")
+        c.add_argument("packet", type=Path)
+        if name == "resolve":
+            c.add_argument("--include-text", action="store_true")
     c = cmd("sheet")
     c.add_argument(
         "destination", type=Path, help="new local folder for public plaintext copies"
@@ -411,6 +431,17 @@ def run(argv=None):
                 window=args.window,
             )
         return dict(removed=project.drop_index(model))
+    if args.cmd == "screen":
+        return project.screen(args.key, args.unit, args.language, args.tessdata)
+    if args.cmd == "cite":
+        return project.cite(args.scope, [(k, int(n), int(r)) for k, n, r in args.mark])
+    if args.cmd in ("resolve", "refresh-citations"):
+        from .citations import from_file
+
+        packet = from_file(args.packet)
+        if args.cmd == "resolve":
+            return project.resolve(args.scope, packet, include_text=args.include_text)
+        return project.refresh_citations(args.scope, packet)
     if args.cmd == "sheet":
         return project.sheet(
             args.destination,
