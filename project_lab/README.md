@@ -1,5 +1,7 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+[Windows 单入口项目验收](WINDOWS.md)
+
 [用两处标点复查中间运动](BRACKETS.md)
 
 [按用途找文字和相似画面](LOOKUP.md)
