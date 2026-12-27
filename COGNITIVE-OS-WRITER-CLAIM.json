@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-mid-review-frame-confirm-95d3872-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-burst-review-8c7d5f5-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 22:00:10 UTC",
-  "scope": "Isolated project_lab only. Verify interruption during opt-in lesson review with synthetic files in temporary Studio. Evaluate disjoint timing evidence on synthetic and pinned public clocks. No private files, model calls, hosted jobs, Windows or core changes.",
+  "claimedAt": "2026-12-27 22:31:07 UTC",
+  "scope": "Isolated project_lab only. Test timing with a burst of unreliable frame labels and scoped owner review messages in temporary Studio. Public or synthetic CPU checks only. No hosted jobs, core changes, models or Windows.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "8c7d5f56188d3a9d04eafed6451924f564745ab6",
-  "releasedAt": "2026-12-27 22:14:01 UTC",
-  "status": "Personal Linux CPU, isolated project_lab. be7ea61 and a3536c9 stop stale work between grades, encoders and aggregates. 7af99e2 verified sibling project switch, batch 17 passed 108/108 without skips. f0a0ada and 6410b59 compared disjoint and continuous frame evidence under at most one wrong label. No visual model accuracy claim. See project_lab/REVIEW-STOPS.md and REVIEW-STOPS.json. Six commits read back, zero hosted push jobs, no private files, external models, Windows, deployment or core changes.",
-  "next": "Check PR, branch, lock and project_lab/PROGRESS.md. Look at interruption between authorized aggregates for one added example and temporal uncertainty under correlated label errors. Do not repeat tested workflows or deploy."
+  "experimentHead": "8c7d5f56188d3a9d04eafed6451924f564745ab6"
 }
