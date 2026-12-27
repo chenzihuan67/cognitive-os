@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-cross-review-f07e3c1-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 18:51:55 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "f07e3c152c77c658a40bb80a0d427d8aed93ce55"
+  "experimentHead": "0fc8765ed8df3464da6e6fb76f9258f272b97bea",
+  "releasedAt": "2026-12-27 18:53:48 UTC",
+  "status": "Read back test and receipts. Four synthetic paired/cue display and encoder retirement combinations, all eight old views blocked and eight new scoped previews declined. CPU replay checked one new test. No hosted jobs, Windows, private data, external models, stable or core edits.",
+  "next": "Read project_lab/PROGRESS.md and CROSS-REVIEW.json. Compare adjacent, per-item and reel cue gaps across approved cuts. Avoid repeating established results. Recheck latest PR #6, coordination and experiment before edits."
 }
