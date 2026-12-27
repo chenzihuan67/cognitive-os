@@ -557,6 +557,90 @@ class Sound(TestCase):
             {first: "cancelled", second: "cancelled"},
         )
 
+    def _restore_pending_pair(self, *, renew_sound):
+        from contextlib import nullcontext
+        from media_lab import decode
+        from project_lab import studio_review as desk
+        from project_lab.project import _View
+        from project_lab.recovery import recover
+
+        owner, cue, sound = self._speech_grants()
+        root = owner._view.root
+        before = head(root)
+        jobs = self.jobs
+        pending = []
+        previews = {}
+        for grant in (cue, sound):
+            spec = desk.prepare(owner, grant)
+            handle = desk._Pending(spec)
+            task = desk._submit(jobs, handle, grant)
+            self.assertEqual(jobs.run(handle, task), "review")
+            counts = jobs.preview(handle, task)["totals"]
+            if grant is cue:
+                self.assertEqual(counts, dict(indexed_cues=3))
+            else:
+                self.assertEqual((counts["peaks"], counts["changed"]), (4, 3))
+            previews[grant["kind"]] = counts
+            pending.append((spec, handle, task))
+
+        # Restore to the exact original path and revision with a new owner gate.
+        away = root.parent / "away"
+        mark = owner.handover(away)
+        root.rename(root.parent / "archive")
+        root.with_name(root.name + ".head.sqlite3").rename(
+            root.parent / "archive.head.sqlite3"
+        )
+        backup = root.parent / "copy"
+        Project(away, mark).recovery_copy(backup)
+        recover(away, mark, backup, destination=root)
+        self.assertEqual(head(root), before)
+        restored = Project(root, before)
+        self.assertNotEqual(restored._view.authority, owner._view.authority)
+        jobs.reopen()
+
+        def check_stale():
+            for spec, handle, task in pending:
+                with self.assertRaises(ValueError):
+                    desk._Pending(spec)
+                for op in (jobs.preview, jobs.accept):
+                    with self.assertRaises(ValueError):
+                        op(handle, task)
+
+        chosen, other = (sound, cue) if renew_sound else (cue, sound)
+        expected = previews[chosen["kind"]]
+        block = patch.object(_View, "asset", side_effect=AssertionError("no decode"))
+        guard = nullcontext() if renew_sound else block
+        with (
+            guard,
+            patch.object(decode, "transcribe", side_effect=AssertionError("no ASR")),
+            patch.object(decode, "waveform", wraps=decode.waveform) as wave,
+        ):
+            check_stale()
+            fresh = desk._Pending(desk.prepare(restored, chosen))
+            with self.assertRaisesRegex(ValueError, "changed review grant"):
+                desk._submit(jobs, fresh, other)
+            renewed = desk._submit(jobs, fresh, chosen)
+            self.assertEqual(jobs.run(fresh, renewed), "review")
+            jobs.reopen()
+            check_stale()
+            for _, old, task in pending:
+                self.assertNotEqual(task, renewed)
+                for op in (jobs.preview, jobs.accept, jobs.cancel):
+                    with self.assertRaises(ValueError):
+                        op(fresh, task)
+                    with self.assertRaises(ValueError):
+                        op(old, renewed)
+                jobs.cancel(old, task)
+            jobs.accept(fresh, renewed)
+            self.assertEqual(jobs.result(fresh, renewed)["totals"], expected)
+            self.assertEqual(wave.call_count, int(renew_sound))
+
+    def test_same_path_recovery_renews_only_indexed_speech(self):
+        self._restore_pending_pair(renew_sound=False)
+
+    def test_same_path_recovery_renews_only_whole_sound(self):
+        self._restore_pending_pair(renew_sound=True)
+
     def test_owner_withdrawal_during_review_rejects_sound_report(self):
         from project_lab import studio_review as review
 
