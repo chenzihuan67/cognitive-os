@@ -191,7 +191,89 @@ function display(votes, record) {
   return lines.join("\n");
 }
 
-module.exports = { cell, review, display, changes };
+// Fixed public snapshots only. This is separate from the default 92-case
+// report. It neither grants Studio access nor picks a training subset.
+function stability(archive, audit) {
+  check(archive.format === "cos-owner-project/1" && archive.private_material === false);
+  check(audit.format === "cos-scoped-omissions/1" && audit.private_material === false);
+  const all = archive.checkpoint.review, one = audit.retrospective;
+  check(all.seal === "a2f1ad56bd750377c5710a7ed54cb7f45d6291fbe0bdb8274655d84cf6a5bacb");
+  check(one.seal === "b2005cdecc1dc454e5b8b9cad160621ff16c1b478a66a95ed43df12665574b81");
+  check(all.combinations === 256 && one.omissions === 8 && one.questions === 118);
+  check([all, one].every(x => x.model_calls === 0 && x.committed === false));
+  const sizes = {original: 26, ...groups};
+  const metrics = ["full_correct", "full_held", "full_wrong", "fragile_gain",
+    "retained_correct_at_risk", "correct_to_wrong", "held_to_wrong",
+    "wrong_after_every_omission", "wrong_once_held", "wrong_once_corrected"];
+  for (const part of [all.groups, all.scores, one.groups]) exact(part, Object.keys(sizes));
+  const totals = {}, rows = {};
+  for (const [name, n] of Object.entries(sizes)) {
+    for (const part of [all.groups, all.scores, one.groups]) exact(part[name], rules);
+    const row = rows[name] = {};
+    for (const rule of rules) {
+      const shape = all.groups[name][rule], old = all.scores[name][rule];
+      const r = one.groups[name][rule];
+      counts(shape, ["constant", "changed_label", "always_held", "intermittent"], n);
+      counts(old, ["constant_wrong", "gained", "fragile_gain", "gain_lost_to_wrong",
+                   "both_correct_and_wrong"], n);
+      counts(r, metrics, n);
+      // Only the published single-label-or-held cohorts justify treating
+      // every lost answer as a hold. Refuse different data here.
+      check(sum(Object.values(shape)) === n && shape.changed_label === 0 &&
+            old.both_correct_and_wrong === 0 && old.gain_lost_to_wrong === 0 &&
+            r.correct_to_wrong === 0 && r.wrong_once_corrected === 0);
+      check(r.full_correct + r.full_wrong + r.full_held === n);
+      check(r.full_held >= shape.always_held + r.held_to_wrong);
+      check(old.fragile_gain === r.fragile_gain && old.fragile_gain <= old.gained);
+      check(old.gained + r.retained_correct_at_risk <= r.full_correct);
+      check(r.wrong_after_every_omission + r.wrong_once_held === r.full_wrong);
+      const fullRight = r.full_correct, fullWrong = r.full_wrong;
+      const nineRight = fullRight - r.fragile_gain - r.retained_correct_at_risk;
+      const nineWrong = r.wrong_after_every_omission;
+      const alwaysRight = shape.constant - old.constant_wrong;
+      const alwaysWrong = old.constant_wrong;
+      // A new gain cannot be correct on every subset: the empty addition is one.
+      check(alwaysRight >= 0 && alwaysWrong <= nineWrong &&
+            alwaysRight + old.gained - old.fragile_gain <= nineRight);
+      row[rule] = {fullRight, fullWrong, nineRight, nineWrong, alwaysRight, alwaysWrong};
+    }
+    for (const key of Object.keys(row.regular)) check(row.strict[key] <= row.regular[key]);
+  }
+  for (const rule of rules) {
+    const combined = totals[rule] = {};
+    for (const key of Object.keys(rows.original[rule])) {
+      combined[key] = sum(Object.values(rows).map(r => r[rule][key]));
+    }
+    const verified = audit.independent.totals[rule];
+    counts(verified, metrics, 118);
+    for (const key of metrics) {
+      check(verified[key] === sum(Object.values(one.groups).map(r => r[rule][key])));
+    }
+    check(combined.alwaysRight + combined.alwaysWrong === archive.checkpoint.shapes[rule].constant);
+    check(combined.alwaysWrong === archive.checkpoint.outcomes[rule].constant_wrong);
+  }
+  return { rows, totals };
+}
+
+function stabilityDisplay(archive, audit) {
+  const {totals} = stability(archive, audit);
+  const lines = ["公开复核 · 118 题 · 同一题在指定范围内每次都答对 / 每次都答错",
+    "范围   全部增补一次   加八次试撤   全部 256 种组合"];
+  for (const rule of rules) {
+    const r = totals[rule];
+    lines.push((rule === "regular" ? "普通" : "严格") + "   " +
+      [r.fullRight + "/" + r.fullWrong, r.nineRight + "/" + r.nineWrong,
+       r.alwaysRight + "/" + r.alwaysWrong].join("   "));
+  }
+  lines.push("三列范围逐步扩大，不可相加。其余题至少暂缓一次，稳定作答仍可能答错。");
+  return lines.join("\n");
+}
+
+module.exports = { cell, review, display, changes, stability, stabilityDisplay };
 if (require.main === module) {
-  console.log(display(require("./OWNER-CONTROLS.json").initial.votes, require("./CUE-TRANSFER.json")));
+  if (process.argv[2] === "--stability") {
+    console.log(stabilityDisplay(require("./PROJECT-REVIEW.json"), require("./OMISSION-REVIEW.json")));
+  } else {
+    console.log(display(require("./OWNER-CONTROLS.json").initial.votes, require("./CUE-TRANSFER.json")));
+  }
 }
