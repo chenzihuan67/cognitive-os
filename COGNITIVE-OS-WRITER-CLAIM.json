@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-model-generation-7845f1b-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 14:45:12 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "7845f1b19f40ae419e5cb57f21160a9c4e0e1853",
-  "status": "Bind destructive inventory requests to owner and generation, test rollback and reconstruction, characterize model differences and document fresh project results."
+  "experimentHead": "3b85ad7a39bb6e1cba62064396cfb4daf80c25bf",
+  "status": "Code b40888b, c2750b0, evidence 3b85ad7. Linux 113 targeted passes, 18 public sources, 450 local encodings, old retirement plan refused after rebuild and recovery. No remote tasks or fees.",
+  "releasedAt": "2026-12-27 14:58:07 UTC",
+  "next": "Recheck PR #6, CI, branch, lock and protocol before editing. Review direct CLI drop-index and session clock expiry before new controlled public continuity trials."
 }
