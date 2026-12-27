@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-derivative-a480bf5-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 13:55:29 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "a480bf598aa9219deecb33ccdac325792a893e07",
-  "status": "Isolate previously scored public clip preprocessing effects and check the whole-track comparison clock limitations."
+  "experimentHead": "88086ba233bcc668d65bb95039da319ab087b613",
+  "status": "Code 0261c7c and dade10e. Evidence 88086ba. See project_lab/PREPROCESS-CHECK.md and PROGRESS.md. 567 unique Linux project tests verified after a larger batch did not complete. Three public variants partially disagree. Verified 245 sample positions, 69 boundary straddles. 35 of 56 qualified for raw plane checks. No core, private data, remote tasks, external inference or fees.",
+  "releasedAt": "2026-12-27 14:18:36 UTC",
+  "next": "Recheck protocol, PR #6, CI, branch and latest lock before edits. Remaining 21 public clips use full-range yuvj420p. Check native planes, range, RGB, timestamp and storage without changing caps. No daily Studio or home verification claimed."
 }
