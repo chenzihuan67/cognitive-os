@@ -1,0 +1,360 @@
+{
+  "baseline": {
+    "commit": "babb8af6008d0fbf2f6ecd4d303170de6036128b",
+    "totals": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "passed": 631,
+      "skipped": 1,
+      "total": 632
+    }
+  },
+  "before_repartition": {
+    "commit": "db22c01ec171fcac1dbbdede54aa219badc5fd66",
+    "reused_on_reopen": 16,
+    "totals": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "passed": 656,
+      "skipped": 1,
+      "total": 657
+    }
+  },
+  "incomplete": {
+    "accepted_as_pass": false,
+    "attempted_tests": 70,
+    "batch": 15,
+    "commit": "6433428454bf5bcae535e3b62ee998e530793b28",
+    "limit_s": 180,
+    "reason": "timeout"
+  },
+  "new_partition": {
+    "batches": [
+      {
+        "batch": 1,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 43,
+          "skipped": 0,
+          "total": 43
+        },
+        "model_calls": 0,
+        "seconds": 9.01
+      },
+      {
+        "batch": 2,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 22,
+          "skipped": 0,
+          "total": 22
+        },
+        "model_calls": 0,
+        "seconds": 12.41
+      },
+      {
+        "batch": 3,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 39,
+          "skipped": 0,
+          "total": 39
+        },
+        "model_calls": 0,
+        "seconds": 25.66
+      },
+      {
+        "batch": 4,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 37,
+          "skipped": 0,
+          "total": 37
+        },
+        "model_calls": 0,
+        "seconds": 9.07
+      },
+      {
+        "batch": 5,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 28,
+          "skipped": 0,
+          "total": 28
+        },
+        "model_calls": 0,
+        "seconds": 111.92
+      },
+      {
+        "batch": 6,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 55,
+          "skipped": 0,
+          "total": 55
+        },
+        "model_calls": 0,
+        "seconds": 30.45
+      },
+      {
+        "batch": 7,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 42,
+          "skipped": 0,
+          "total": 42
+        },
+        "model_calls": 0,
+        "seconds": 59.49
+      },
+      {
+        "batch": 8,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 48,
+          "skipped": 0,
+          "total": 48
+        },
+        "model_calls": 0,
+        "seconds": 20.0
+      },
+      {
+        "batch": 9,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 44,
+          "skipped": 1,
+          "total": 45
+        },
+        "model_calls": 0,
+        "seconds": 29.34
+      },
+      {
+        "batch": 10,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 36,
+          "skipped": 0,
+          "total": 36
+        },
+        "model_calls": 0,
+        "seconds": 23.94
+      },
+      {
+        "batch": 11,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 60,
+          "skipped": 0,
+          "total": 60
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 21.23,
+        "temporary_removed": true
+      },
+      {
+        "batch": 12,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 48,
+          "skipped": 0,
+          "total": 48
+        },
+        "model_calls": 0,
+        "seconds": 35.0
+      },
+      {
+        "batch": 13,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 39,
+          "skipped": 0,
+          "total": 39
+        },
+        "model_calls": 0,
+        "seconds": 37.07
+      },
+      {
+        "batch": 14,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 33,
+          "skipped": 0,
+          "total": 33
+        },
+        "model_calls": 0,
+        "seconds": 7.29
+      },
+      {
+        "batch": 15,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 32,
+          "skipped": 0,
+          "total": 32
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 106.61,
+        "temporary_removed": true
+      },
+      {
+        "batch": 16,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 47,
+          "skipped": 0,
+          "total": 47
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 36.15,
+        "temporary_removed": true
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 9,
+          "skipped": 0,
+          "total": 9
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 47.98,
+        "temporary_removed": true
+      }
+    ],
+    "case_id_digest": "5f688ea823eabf1b2d92bff126ebc2254da78350d314e89d7303fe678b606439",
+    "commit": "4ccb34c22e916e83274979a0912d731cb29cc271",
+    "fingerprint": "b1fb065b8a0975960ae5ee098d7b838b92cfa2911c3510b22a1e5670c49c2461",
+    "git_tree": "5d9da944785636ffa6dc12dbdb7ba894f6682cd8",
+    "limit_s": 180,
+    "old_case_id_digest": "59b0000cdb10707c770960c04c30f40447dc6f0d9516c2832931ec44acb8524d",
+    "other_batches": "media_lab.audit.run on the same checkout",
+    "queue_reopen_batches": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "totals": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "passed": 662,
+      "skipped": 1,
+      "total": 663
+    },
+    "unchanged_membership_except_renamed_module": true
+  },
+  "node_recheck": {
+    "name": "project_lab.test_origins.Origins.test_portable_group_and_incomplete_transition",
+    "result": "pass",
+    "version": "24.22.3"
+  },
+  "sound_extension": {
+    "batch": 17,
+    "case_digest": "8d3300dfec8d95b5ab8d1038416625c1a115e438886e91e165101ebe4941105a",
+    "cases": 666,
+    "commit": "9615a3e9f3d8a5dd4193a349e3f5af98a1d62799",
+    "counts": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 12,
+      "skipped": 0,
+      "total": 12
+    },
+    "fingerprint": "fcd46adf14afd57845e14936b8e7a60ca0d7da4f9dcb3c8dcb25a07386965c2e",
+    "full_suite_rerun": false,
+    "git_tree": "f83b839487ba424735af7695d959e465ccc6e9cc",
+    "group_sizes": [
+      43,
+      22,
+      39,
+      37,
+      28,
+      55,
+      42,
+      48,
+      45,
+      36,
+      60,
+      48,
+      39,
+      33,
+      32,
+      47,
+      12
+    ],
+    "model_calls": 0,
+    "new": 3,
+    "reopened": true,
+    "seconds": 63.88,
+    "temporary_removed": true
+  },
+  "sound_local_public": {
+    "counter_agreement": true,
+    "counts": {
+      "a_contained": 38,
+      "a_crossing": 1,
+      "a_edge": 0,
+      "a_outside": 0,
+      "a_straddle": 0,
+      "b_contained": 39,
+      "b_crossing": 0,
+      "b_edge": 0,
+      "b_outside": 0,
+      "b_straddle": 0,
+      "changed": 1,
+      "peaks": 39
+    },
+    "model_calls": 0,
+    "prior_seal": "558756278aaad11bba0e7218503cd45506359ad7d6711f8cd2c35dfcb6c08753",
+    "sources": 4,
+    "temporary_removed": true,
+    "version_unchanged": true
+  },
+  "system": "Linux CPU"
+}
