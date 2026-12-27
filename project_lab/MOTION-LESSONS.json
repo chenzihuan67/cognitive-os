@@ -1,0 +1,844 @@
+{
+  "base": "f79a821e6958ab93eb3420b67520e968a7a35a21",
+  "code": "e6e923bc1ae17e16229158051449f5bcbd1c9572",
+  "motion": {
+    "geometry": {
+      "decisions": [
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ]
+      ],
+      "motion": {
+        "forward": {
+          "hold": 1,
+          "larger": 9,
+          "smaller": 0
+        },
+        "reverse": {
+          "hold": 1,
+          "larger": 0,
+          "smaller": 9
+        },
+        "static": {
+          "hold": 10,
+          "larger": 0,
+          "smaller": 0
+        }
+      },
+      "peripheral": {
+        "forward": {
+          "hold": 9,
+          "larger": 1,
+          "smaller": 0
+        },
+        "reverse": {
+          "hold": 8,
+          "larger": 0,
+          "smaller": 2
+        },
+        "static": {
+          "hold": 10,
+          "larger": 0,
+          "smaller": 0
+        }
+      },
+      "peripheral_decisions": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "transitions": {
+        "luma": {
+          "extra": [
+            24234
+          ],
+          "indices": [
+            24107,
+            24234,
+            24344
+          ],
+          "missing": [],
+          "unknown": 0
+        },
+        "tracks": {
+          "extra": [
+            24075,
+            24079,
+            24080,
+            24095,
+            24234
+          ],
+          "indices": [
+            24075,
+            24079,
+            24080,
+            24095,
+            24107,
+            24234,
+            24344
+          ],
+          "missing": [],
+          "unknown": 0
+        }
+      }
+    },
+    "openclip32": {
+      "decisions": [
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ]
+      ],
+      "encodings": 90,
+      "motion": {
+        "forward": {
+          "hold": 0,
+          "larger": 3,
+          "smaller": 7
+        },
+        "reverse": {
+          "hold": 0,
+          "larger": 7,
+          "smaller": 3
+        },
+        "static": {
+          "hold": 10,
+          "larger": 0,
+          "smaller": 0
+        }
+      },
+      "same_grid": {
+        "forward": {
+          "hold": 0,
+          "larger": 5,
+          "smaller": 5
+        },
+        "reverse": {
+          "hold": 0,
+          "larger": 5,
+          "smaller": 5
+        },
+        "static": {
+          "hold": 10,
+          "larger": 0,
+          "smaller": 0
+        }
+      },
+      "same_grid_decisions": [
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ]
+      ],
+      "seal": "732881dd7f52a2c9a7fcdbec05c7353db38de3d3a4bb8fd2fbca30837aa4db06"
+    },
+    "plan": "3f78dbe308c6e0441f0c3366650642a1fe9cb89c2e14b37ec70fbf1debedebb1",
+    "siglip": {
+      "decisions": [
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ]
+      ],
+      "encodings": 90,
+      "motion": {
+        "forward": {
+          "hold": 0,
+          "larger": 3,
+          "smaller": 7
+        },
+        "reverse": {
+          "hold": 0,
+          "larger": 7,
+          "smaller": 3
+        },
+        "static": {
+          "hold": 10,
+          "larger": 0,
+          "smaller": 0
+        }
+      },
+      "same_grid": {
+        "forward": {
+          "hold": 0,
+          "larger": 2,
+          "smaller": 8
+        },
+        "reverse": {
+          "hold": 0,
+          "larger": 8,
+          "smaller": 2
+        },
+        "static": {
+          "hold": 10,
+          "larger": 0,
+          "smaller": 0
+        }
+      },
+      "same_grid_decisions": [
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ]
+      ],
+      "seal": "92cbaf850a09f6a4e8aad1593463360bcd592a70a735905579ee0a2afc4643e8"
+    }
+  },
+  "new24": {
+    "regular": {
+      "baseline": {
+        "correct": 5,
+        "held": 17,
+        "wrong": 2
+      },
+      "both_blocks": {
+        "correct": 5,
+        "held": 17,
+        "wrong": 2
+      },
+      "changes": {
+        "0": {
+          "correct_to_correct": 2,
+          "held_to_held": 7,
+          "held_to_wrong": 1,
+          "wrong_to_wrong": 2
+        },
+        "1": {
+          "correct_to_correct": 3,
+          "held_to_correct": 3,
+          "held_to_held": 6
+        }
+      },
+      "effects": {
+        "changed_by_single_omissions": 0,
+        "suppressed_by_either_block": 1,
+        "suppressed_by_single_omissions": 1,
+        "survives_all_single_omissions": 0
+      },
+      "expanded": {
+        "correct": 8,
+        "held": 13,
+        "wrong": 3
+      },
+      "lost_correct_strict_reasons": {},
+      "new_errors": {
+        "0_to_1": 1
+      },
+      "prior_strict_reasons": {
+        "source_sensitive": 1
+      }
+    },
+    "regular_control": {
+      "baseline": {
+        "correct": 5,
+        "held": 17,
+        "wrong": 2
+      },
+      "both_blocks": {
+        "correct": 5,
+        "held": 17,
+        "wrong": 2
+      },
+      "changes": {
+        "0": {
+          "correct_to_correct": 2,
+          "held_to_held": 7,
+          "held_to_wrong": 1,
+          "wrong_to_wrong": 2
+        },
+        "1": {
+          "correct_to_correct": 3,
+          "held_to_correct": 2,
+          "held_to_held": 7
+        }
+      },
+      "effects": {
+        "changed_by_single_omissions": 0,
+        "suppressed_by_either_block": 1,
+        "suppressed_by_single_omissions": 1,
+        "survives_all_single_omissions": 0
+      },
+      "expanded": {
+        "correct": 7,
+        "held": 14,
+        "wrong": 3
+      },
+      "lost_correct_strict_reasons": {},
+      "new_errors": {
+        "0_to_1": 1
+      },
+      "prior_strict_reasons": {
+        "source_sensitive": 1
+      }
+    },
+    "strict": {
+      "baseline": {
+        "correct": 3,
+        "held": 19,
+        "wrong": 2
+      },
+      "both_blocks": {
+        "correct": 1,
+        "held": 22,
+        "wrong": 1
+      },
+      "changes": {
+        "0": {
+          "correct_to_correct": 1,
+          "held_to_held": 9,
+          "wrong_to_held": 1,
+          "wrong_to_wrong": 1
+        },
+        "1": {
+          "correct_to_correct": 1,
+          "correct_to_held": 1,
+          "held_to_correct": 1,
+          "held_to_held": 9
+        }
+      },
+      "effects": {},
+      "expanded": {
+        "correct": 3,
+        "held": 20,
+        "wrong": 1
+      },
+      "lost_correct_strict_reasons": {
+        "frame_source_sensitive": 1
+      },
+      "new_errors": {},
+      "prior_strict_reasons": {}
+    },
+    "strict_control": {
+      "baseline": {
+        "correct": 3,
+        "held": 19,
+        "wrong": 2
+      },
+      "both_blocks": {
+        "correct": 1,
+        "held": 22,
+        "wrong": 1
+      },
+      "changes": {
+        "0": {
+          "correct_to_correct": 1,
+          "held_to_held": 9,
+          "wrong_to_held": 1,
+          "wrong_to_wrong": 1
+        },
+        "1": {
+          "correct_to_correct": 1,
+          "correct_to_held": 1,
+          "held_to_correct": 1,
+          "held_to_held": 9
+        }
+      },
+      "effects": {},
+      "expanded": {
+        "correct": 3,
+        "held": 20,
+        "wrong": 1
+      },
+      "lost_correct_strict_reasons": {
+        "frame_source_sensitive": 1
+      },
+      "new_errors": {},
+      "prior_strict_reasons": {}
+    }
+  },
+  "platform": "isolated Linux CPU",
+  "preparation": [
+    {
+      "sha256": "59aedbf9e85bbf0bdb29d2c52b808554daa92c3a091f85cd53a46b0a5e8565fb",
+      "text": "Development replay f79a821. Perception Test validation. CC BY 4.0. Exclude prior IDs/CRC-size/digests and denied video_8746, choose 12 new size-matched pairs living+bedroom vs kitchen using previous selection with new seed street-12-20261227. Public ranges <= 168MiB, no replacements. All 24 held out from teaching. Before grading predict using 22 vs 30 lessons, also separately 4 new examples per class, compare regular and strict and control variants unchanged. Freeze regular and strict agreement across expanded plus two single-class-addition variants as diagnostic. Count gained and lost correct, new and removed errors per label and holds separately. No automatic promotion.\n"
+    },
+    {
+      "sha256": "3f78dbe308c6e0441f0c3366650642a1fe9cb89c2e14b37ec70fbf1debedebb1",
+      "text": "Street f79a821: endpoints from inspection of public TripDown1905 raw video, without flow data. Two hard cuts into station facade and back to street at 24107 and 24344 (zero based). No visible continuous U-turn. Inspect every transition in range [24074,24360), including hard negatives of crossing wagons, temporal step one. Predeclare comparison using OpenCV pyramidal Lucas-Kanade, track >= 72 percent lost after one pixel back-check with patch errors <=18 OR low match (<45% retained) and mean absolute pixel difference >= 35. Baseline absolute luma step >=35. Score exact first frame of new view. No fit. Test count of extra detections, misses, one-frame tolerance only as secondary.\nEstimate expansion from background by pairwise track distances on upper 55%, excluding very short baselines. Require >=12 matches with horizontal separation >=80 px. 10 preselected forward approach periods of 8 s starting at 480 520 560 600 640 680 720 745 768 792 seconds, choose 9 marks at 1 s intervals. Also time reversed and repeated first frames. Require >=4 accepted intervals, median ratio >1.003 or <1/1.003 else hold. Compare both pinned tower similarity margins, last minus first (positive,negative,hold +/-1e-9), on identical periods. No claim of distance, camera or identity, artificial reverse and static are different controls. No retuning on this film.\n"
+    },
+    {
+      "sha256": "e78835d9624d8b3fb131b82ff42ba12b3c6c9cbf3d1f4124bd3d367755e4dc0c",
+      "text": "After first scores, add descriptive comparisons with no threshold adjustment. Use the same 9 observations per period for both text margin models as optical flow. Compare using the median of 8 one-second changes, with dead zone +/-1e-9 and report forward reverse and static. Prior edge_flow extent from 4 reference points across the 2 diagonals uses same decision threshold as expansion. Keep original endpoints. Not an unseen evaluation.\n"
+    }
+  ],
+  "preview26_and_synthetic": {
+    "preview": {
+      "regular": {
+        "after": {
+          "correct": 8,
+          "held": 15,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 3
+        },
+        "before": {
+          "correct": 5,
+          "held": 19,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 2
+        },
+        "changes": {
+          "errors_no_longer_returned": [],
+          "gained": [
+            1,
+            12,
+            23
+          ],
+          "lost": [],
+          "new_errors": [
+            19
+          ]
+        },
+        "regression_detected": true
+      },
+      "strict": {
+        "after": {
+          "correct": 3,
+          "held": 22,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 1
+        },
+        "before": {
+          "correct": 3,
+          "held": 21,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 2
+        },
+        "changes": {
+          "errors_no_longer_returned": [
+            9
+          ],
+          "gained": [
+            5
+          ],
+          "lost": [
+            3
+          ],
+          "new_errors": []
+        },
+        "regression_detected": true
+      }
+    },
+    "synthetic": [
+      [
+        1,
+        -1,
+        0,
+        0
+      ],
+      [
+        1,
+        -1,
+        0,
+        0
+      ],
+      [
+        1,
+        -1,
+        0,
+        0
+      ],
+      [
+        1,
+        -1,
+        0,
+        0
+      ],
+      [
+        1,
+        -1,
+        0,
+        0
+      ]
+    ]
+  },
+  "project": {
+    "counts": [
+      {
+        "after": {
+          "correct": 0,
+          "held": 2,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 0
+        },
+        "before": {
+          "correct": 0,
+          "held": 2,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 0
+        },
+        "regression_detected": false
+      },
+      {
+        "after": {
+          "correct": 0,
+          "held": 2,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 0
+        },
+        "before": {
+          "correct": 0,
+          "held": 2,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 0
+        },
+        "regression_detected": false
+      }
+    ],
+    "old_rejected": true,
+    "restored_matches": true,
+    "sources": [
+      "video_6027",
+      "video_5559",
+      "video_881",
+      "video_2292",
+      "video_4475",
+      "video_7511",
+      "video_8496"
+    ],
+    "temporary_removed": true,
+    "withdrawal": true
+  },
+  "regression": {
+    "complete": true,
+    "fingerprint": "0f714befa0673b3c0dd1ddb53f70cb89606e7460d3c130b527c904f7c4fdce8a",
+    "groups": [
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 104,
+        "skipped": 0,
+        "total": 104
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 130,
+        "skipped": 0,
+        "total": 130
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 134,
+        "skipped": 1,
+        "total": 135
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 131,
+        "skipped": 0,
+        "total": 131
+      }
+    ],
+    "model_calls": 0,
+    "ran": 1,
+    "reused": 3,
+    "totals": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "passed": 499,
+      "skipped": 1,
+      "total": 500
+    }
+  },
+  "sealed": {
+    "seal": "2a7e345f4b7b8b7ccd13fc4b40e99a3292542975dc4e4970c02933c95a06372e"
+  },
+  "separate_node": {
+    "passed": 1,
+    "sha256": "19235ebb91eed6bb8937ee95672f0e90b12cc164ca6d1531ebccfaaea4f5ee9f",
+    "test": "project_lab.test_origins.Origins.test_portable_group_and_incomplete_transition",
+    "version": "v24.22.3"
+  }
+}
