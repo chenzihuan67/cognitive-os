@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-windowsproject-f7caf78-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 02:21:49 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "f7caf781400996c1287965f71d205b0c21ede615",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "51242633c9aafc624fb1979f3a4458565fa72cb6",
+  "status": "63b08f5 corrected workflow quoting, run 52044335352 all three green, 261 project plus 113 media tests on both. Single offline package ran six queries without extra inference on hosted Windows CPU. No release deployment.",
+  "releasedAt": "2026-12-27 02:33:38 UTC",
+  "next": "No new home GPU or personal use. Public synthetic only, no authority to open private data. Fresh claim required for continued development."
 }
