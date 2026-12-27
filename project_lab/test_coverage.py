@@ -165,6 +165,53 @@ class Coverage(unittest.TestCase):
                     queue.submit_selected(p, "public", items, cancel=stale)
             self.assertFalse(queue._app.snapshot()["tasks"])
 
+    def test_same_version_move_does_not_transfer_requests(self):
+        self._check_transfer(recover_copy=False)
+
+    def test_same_version_recovery_does_not_transfer_requests(self):
+        self._check_transfer(recover_copy=True)
+
+    def _check_transfer(self, *, recover_copy):
+        from project_lab.recovery import recover
+
+        dest = self.root / "other"
+        key = self.first_key
+        expected = head(self.a)
+        with session() as q:
+            accepted = q.submit_selected(self.first, "public", [key])
+            q.run(self.first, accepted)
+            q.accept(self.first, accepted)
+            waiting = q.submit(self.first)
+            if recover_copy:
+                copy = self.root / "backup"
+                self.first.recovery_copy(copy)
+                recover(self.a, expected, copy, destination=dest)
+            else:
+                self.first.handover(dest)
+            self.assertEqual(head(dest), expected)
+            q.reopen()
+            current = Project(dest, expected)
+            with self.assertRaises(ValueError):
+                q.result(self.first, accepted)
+            for action, old in (
+                (q.result, accepted),
+                (q.state, accepted),
+                (q.run, waiting),
+                (q.cancel, waiting),
+            ):
+                with self.assertRaisesRegex(ValueError, "unrelated"):
+                    action(current, old)
+            # The original owner may still discard a pending job.
+            q.cancel(self.first, waiting)
+            self.assertNotEqual(q.submit(current), waiting)
+            new = q.submit_selected(current, "public", [key])
+            self.assertNotEqual(new, accepted)
+            again = Project(dest, expected)
+            self.assertEqual(q.submit_selected(again, "public", [key]), new)
+            q.run(again, new)
+            q.accept(current, new)
+            self.assertEqual(q.result(again, new)["active_items"], 1)
+
     def test_count_veto_even_with_valid_studio_digest(self):
         with session() as queue:
             a = queue.submit(self.first)

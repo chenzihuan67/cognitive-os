@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
+from uuid import uuid4
 
 from media_lab.align import _verify_audio
 from media_lab.changes import changes
@@ -81,6 +82,8 @@ class _Binding:
     project: str
     request: str
     source: str
+    location: str
+    selection_hash: str
     payload: bytes
     totals: bytes
     count: int
@@ -121,7 +124,12 @@ class _Session:
     def _bound(self, owner, request):
         with self._lock:
             b = self._issued.get(request)
-        require(b and b.source == owner._view.expected, "unrelated report")
+        require(
+            b
+            and b.source == owner._view.expected
+            and b.location == str(owner._view.root),
+            "unrelated report",
+        )
         return b
 
     def submit(self, owner, *, cancel=lambda: False):
@@ -151,30 +159,36 @@ class _Session:
             if selection is None
             else ["selected-video-check/1", stamp, selection]
         )
-        request = digest(encoded(identity))[:32]
+        # Handover preserves the content revision, but not the authority to
+        # reuse jobs. Keep the location in this bounded session only. Neither
+        # the local path nor a deterministic path token enters Studio.
+        location = str(view.root)
+        key = (location, digest(encoded(identity)))
         with self._lock:
-            prior = self._issued.get(request)
-            if prior:
-                require(prior.source == stamp)
-                return request
-            require(request not in self._measuring, "already measuring")
+            for prior in self._issued.values():
+                if (prior.location, prior.selection_hash) == key:
+                    require(prior.source == stamp)
+                    return prior.request
+            require(key not in self._measuring, "already measuring")
             require(len(self._issued) + len(self._measuring) < 32, "session budget")
-            self._measuring.add(request)
+            self._measuring.add(key)
         try:
             rows = _measure(view, cancel, selection)
             payload = _csv(rows)
             totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
             with view.transaction(), self._lock:
                 # Same title deliberately. Studio's opaque ID is the binding.
+                request = uuid4().hex
+                require(request not in self._issued)
                 project = self._app.project("Public evidence")
                 self._app.submit(project, request, "report", payload)
                 self._issued[request] = _Binding(
-                    project, request, stamp, payload, totals, len(rows)
+                    project, request, stamp, location, key[1], payload, totals, len(rows)
                 )
             return request
         finally:
             with self._lock:
-                self._measuring.remove(request)
+                self._measuring.remove(key)
 
     def state(self, owner, request):
         b = self._bound(owner, request)
