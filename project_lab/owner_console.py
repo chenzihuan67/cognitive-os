@@ -29,6 +29,8 @@ _COLUMNS = {
     "unrepresented_ns_ceil": "未覆盖上界 (ns)",
     "indexed_cues": "区间内时标",
     "frame_covered_cues": "画面覆盖的时标",
+    "partial_frame_cues": "仅部分覆盖的时标",
+    "unobserved_cues": "与获准整帧无交集的时标",
     "items_with_match": "命中素材",
     "items_without_match": "有索引但未命中",
     "items_without_rows": "无索引记录",
@@ -118,6 +120,11 @@ def _summary(spec, preview):
         keys = {"indexed_cues"}
         if spec["compare_frames"]:
             keys.add("frame_covered_cues")
+        if spec.get("allow_frame_breakdown"):
+            require(
+                spec["allow_frame_breakdown"] is True and spec["compare_frames"] is True
+            )
+            keys.update(("partial_frame_cues", "unobserved_cues"))
         if spec.get("allow_channel_presence"):
             keys.update(
                 ("items_with_match", "items_without_match", "items_without_rows")
@@ -125,6 +132,13 @@ def _summary(spec, preview):
         require(set(totals) == keys)
         if spec["compare_frames"]:
             require(totals["frame_covered_cues"] <= totals["indexed_cues"])
+            if spec.get("allow_frame_breakdown"):
+                require(
+                    totals["frame_covered_cues"]
+                    + totals["partial_frame_cues"]
+                    + totals["unobserved_cues"]
+                    == totals["indexed_cues"]
+                )
             if totals["indexed_cues"] > totals["frame_covered_cues"]:
                 extra.append("部分时标缺少连续画面支持，暂缓判断。")
         if not totals["indexed_cues"]:
@@ -240,6 +254,8 @@ def _operate(app, project, owner, grant, screen, closed, slot):
         scope += " · " + ("字幕" if spec["channel"] == "subtitle" else "转写")
         if spec["compare_frames"]:
             scope += " · 可对照画面"
+        if spec.get("allow_frame_breakdown"):
+            scope += " · 可区分部分覆盖与无交集"
         if spec.get("allow_channel_presence"):
             scope += " · 可查频道索引状态"
     if "windows" in spec:

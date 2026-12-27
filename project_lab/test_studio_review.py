@@ -1886,7 +1886,11 @@ class IndependentGrants(TestCase):
 
         root = self.owner._view.root
         before = head(root)
-        grants = self.requests()
+        original = self.requests()
+        grants = (
+            *original,
+            dict(original[0], compare_frames=True, allow_frame_breakdown=True),
+        )
         handles = [desk._Pending(desk.prepare(self.owner, g)) for g in grants]
         with coverage.session() as jobs:
             tasks = [
@@ -1917,3 +1921,147 @@ class IndependentGrants(TestCase):
                 self.assertNotIn(task, tasks)
                 self.assertEqual(jobs.run(fresh, task), "review")
                 jobs.cancel(fresh, task)
+
+
+@skipUnless(DEPS, "video decoding")
+class FrameBreakdown(TestCase):
+    setUp = IndexedCues.setUp
+    reel = IndexedCues.reel
+    app = ProjectReview.app
+
+    def test_extra_counts_need_separate_permission_and_request(self):
+        from project_lab import studio_review as desk
+        from project_lab.cue_windows import Cues
+
+        with self.assertRaises(ValueError):
+            Cues("speech", False, allow_frame_breakdown=True)
+        with self.assertRaises(ValueError):
+            Cues("subtitle", True, allow_frame_breakdown=1)
+        reel = self.reel()
+        for grant in (self.g, reel):
+            for flag in (0, 1, None, "True"):
+                with self.assertRaises(ValueError):
+                    desk.validate(dict(grant, allow_frame_breakdown=flag))
+            with self.assertRaises(ValueError):
+                desk.validate(
+                    dict(grant, compare_frames=False, allow_frame_breakdown=True)
+                )
+            plan = desk.prepare(self.owner, grant)
+            wider = dict(grant, allow_frame_breakdown=True)
+            with self.assertRaises(ValueError):
+                desk._Pending(dict(plan, grant=wider))
+            with coverage.session() as jobs:
+                pending = desk._Pending(plan)
+                with self.assertRaises(ValueError):
+                    desk._submit(jobs, pending, wider)
+                plain = desk._submit(jobs, self.owner, grant)
+                explicit = desk._submit(
+                    jobs, self.owner, dict(grant, allow_frame_breakdown=False)
+                )
+                self.assertEqual(plain, explicit)
+                extra = desk._submit(jobs, self.owner, wider)
+                self.assertNotEqual(plain, extra)
+                if grant is reel:
+                    self.assertEqual(
+                        extra,
+                        jobs.submit_cues(
+                            self.owner,
+                            "public",
+                            reel["grants"],
+                            channel="subtitle",
+                            compare_frames=True,
+                            allow_frame_breakdown=True,
+                            expires=grant["expires"],
+                        ),
+                    )
+                jobs.cancel(self.owner, plain)
+                self.assertEqual(
+                    coverage._finish(jobs, self.owner, extra)["totals"],
+                    dict(
+                        indexed_cues=2,
+                        frame_covered_cues=2,
+                        partial_frame_cues=0,
+                        unobserved_cues=0,
+                    ),
+                )
+
+    def test_no_raw_or_partial_frame_fallback_and_no_extra_fields(self):
+        from project_lab import owner_console, studio_review
+        from project_lab.project import _View
+
+        tight = dict(
+            self.g, windows=[[self.key, 499, 501, 1000]], allow_frame_breakdown=True
+        )
+        app, (project, _) = self.app()
+        with (
+            patch.object(_View, "asset", side_effect=AssertionError("no asset")),
+            patch.object(coverage, "_measure", side_effect=AssertionError("no decode")),
+        ):
+            screen = _Panel(lambda: "a")
+            self.assertEqual(
+                owner_console.present(app, project, self.owner, tight, screen=screen),
+                "report_accepted",
+            )
+            body = screen.history[-1]
+            self.assertIn("与获准整帧无交集的时标   1", body)
+            self.assertIn("仅部分覆盖的时标   0", body)
+            self.assertIn("可区分部分覆盖与无交集", str(body))
+            for forbidden in (self.key, "local-fixture", "命中素材", "频道索引"):
+                self.assertNotIn(forbidden, str(screen.history))
+            partial = dict(tight, windows=[[self.key, 499, 1000, 1000]])
+            # Only the part at or after 500 ms can have complete frames.
+            totals = studio_review.once(self.owner, partial)["totals"]
+            self.assertEqual(
+                totals,
+                dict(
+                    indexed_cues=2,
+                    frame_covered_cues=1,
+                    partial_frame_cues=1,
+                    unobserved_cues=0,
+                ),
+            )
+            for spec, data in (
+                (self.g, totals),
+                (partial, dict(totals, unobserved_cues=1)),
+                (partial, dict(totals, partial_frame_cues=0)),
+                (partial, dict(totals, unrelated=0)),
+            ):
+                with self.assertRaises(ValueError):
+                    owner_console._summary(spec, dict(totals=data, committed=False))
+
+    def test_extra_grant_cancel_expire_and_withdrawal(self):
+        from project_lab.owner_console import ProjectDesk
+
+        grant = dict(
+            self.reel(), allow_frame_breakdown=True, allow_channel_presence=True
+        )
+        app, (project, _) = self.app()
+        desk = ProjectDesk(app)
+        now = int(time() * 10**9)
+
+        def late():
+            nonlocal now
+            now = grant["expires"] * 10**9
+            return "a"
+
+        def revoke():
+            self.owner.withdraw(self.key)
+            return "a"
+
+        for action, status in (
+            (lambda: "c", "cancelled"),
+            (late, "unavailable"),
+            (revoke, "unavailable"),
+        ):
+            if action is revoke:
+                grant["expires"] += 20
+            with patch.object(coverage, "time_ns", side_effect=lambda: now):
+                _, show = desk.select(project, self.owner, grant)
+                panel = _Panel(action)
+                self.assertEqual(show(screen=panel), status)
+                self.assertFalse(panel.visible)
+                self.assertIn("仅部分覆盖的时标", str(panel.history))
+                self.assertIn("命中素材", str(panel.history))
+        self.assertEqual(
+            [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 3
+        )

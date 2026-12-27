@@ -485,6 +485,7 @@ class _Session:
         compare_frames,
         expires,
         allow_channel_presence=False,
+        allow_frame_breakdown=False,
         separate_windows=False,
         cancel=lambda: False,
     ):
@@ -497,7 +498,9 @@ class _Session:
             _windows(scope, windows, separate_windows=separate_windows),
             cancel,
             expiry=deadline,
-            cues=Cues(channel, compare_frames, allow_channel_presence),
+            cues=Cues(
+                channel, compare_frames, allow_channel_presence, allow_frame_breakdown
+            ),
         )
 
     def submit_lesson_preview(
@@ -641,6 +644,8 @@ class _Session:
                 cues.compare_frames,
                 cues.allow_channel_presence,
             ]
+            if cues.allow_frame_breakdown:
+                identity.append("frame-breakdown/1")
         elif expiry is not None:
             expiry.check()
             kind = "indexed-duration/1" if duration else "indexed-frames/1"

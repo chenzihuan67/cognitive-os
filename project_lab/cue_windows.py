@@ -13,12 +13,15 @@ class Cues:
     channel: str
     compare_frames: bool
     allow_channel_presence: bool = False
+    allow_frame_breakdown: bool = False
 
     def __post_init__(self):
         require(type(self.channel) is str and self.channel in ("subtitle", "speech"))
         require(
             type(self.compare_frames) is bool
             and type(self.allow_channel_presence) is bool
+            and type(self.allow_frame_breakdown) is bool
+            and (not self.allow_frame_breakdown or self.compare_frames)
         )
 
     def count(self, item, spans, complete_frames, checkpoint):
@@ -35,7 +38,7 @@ class Cues:
         limits = [Fraction(*a) for a, _ in spans]
         stops = [Fraction(*b) for _, b in spans]
         seen = False
-        total = aligned = 0
+        total = aligned = partial = 0
         for i, unit in enumerate(item["units"]):
             if i % 64 == 0:
                 checkpoint()
@@ -59,11 +62,23 @@ class Cues:
                 continue
             total += 1
             if self.compare_frames:
-                pos = bisect_right(starts, a) - 1
-                aligned += int(pos >= 0 and b <= ends[pos])
+                # First eligible run whose end is strictly after the cue start.
+                # Touching endpoints have no duration in common. Runs contain
+                # only whole frames inside the approved cuts, even for partials.
+                pos = bisect_right(ends, a)
+                if pos < len(starts) and starts[pos] < b:
+                    if starts[pos] <= a and b <= ends[pos]:
+                        aligned += 1
+                    elif self.allow_frame_breakdown:
+                        partial += 1
         row = dict(indexed_cues=total)
         if self.compare_frames:
             row["frame_covered_cues"] = aligned
+        if self.allow_frame_breakdown:
+            row.update(
+                partial_frame_cues=partial,
+                unobserved_cues=total - aligned - partial,
+            )
         # Presence outside the granted cuts is a distinct disclosure. It
         # says nothing about whether indexing was attempted or completed.
         if self.allow_channel_presence:

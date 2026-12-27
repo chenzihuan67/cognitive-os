@@ -1026,6 +1026,7 @@ class CueClocks(unittest.TestCase):
             dict(duration=True),
             dict(cues=Cues("speech", False)),
             dict(cues=Cues("speech", True)),
+            dict(cues=Cues("speech", True, allow_frame_breakdown=True)),
         ):
             for failure in ("expired", "cancelled"):
                 with (
@@ -1090,3 +1091,60 @@ class CueClocks(unittest.TestCase):
                         ),
                     ),
                 )
+
+                extended = Cues("subtitle", True, allow_frame_breakdown=True).count(
+                    self.item,
+                    grants,
+                    coverage._complete_intervals(self.item, *grants),
+                    lambda: None,
+                )
+                support = [len(set(range(a, b)) & covered) for a, b in allowed]
+                self.assertEqual(
+                    extended,
+                    dict(
+                        **observed,
+                        partial_frame_cues=sum(
+                            0 < n < b - a
+                            for (a, b), n in zip(allowed, support, strict=True)
+                        ),
+                        unobserved_cues=support.count(0),
+                    ),
+                )
+
+    def test_breakdown_excludes_touch_and_partial_frame_outside_grant(self):
+        from project_lab.cue_windows import Cues
+
+        # First three speech cues have two full and one partial overlap.
+        # A cue in the hole touches two frames and intersects neither.
+        self.item["units"].extend(
+            dict(channel="speech", asset=0, span=[a, b, 1, 16000])
+            for a, b in ((8000, 12000), (7999, 8000), (7999, 12001))
+        )
+
+        def counts(a, b):
+            windows = (((a, 16000), (b, 16000)),)
+            return Cues("speech", True, allow_frame_breakdown=True).count(
+                self.item,
+                windows,
+                coverage._complete_intervals(self.item, *windows),
+                lambda: None,
+            )
+
+        self.assertEqual(
+            counts(0, 16000),
+            dict(
+                indexed_cues=6,
+                frame_covered_cues=3,
+                partial_frame_cues=2,
+                unobserved_cues=1,
+            ),
+        )
+        self.assertEqual(
+            counts(7999, 8000),
+            dict(
+                indexed_cues=1,
+                frame_covered_cues=0,
+                partial_frame_cues=0,
+                unobserved_cues=1,
+            ),
+        )
