@@ -196,6 +196,39 @@ class Review(unittest.TestCase):
             self.assertEqual(fresh["results"], r["results"])
             old = fresh
 
+    def test_expiry_between_local_encoders_and_shared_replay_clock(self):
+        with (
+            patch("project_lab.coverage.time_ns", return_value=100 * 10**9) as wall,
+            patch("project_lab.coverage.monotonic_ns", return_value=0),
+        ):
+            raw = self.first.image
+
+            def delayed(im):
+                wall.return_value = 101 * 10**9
+                return raw(im)
+
+            with (
+                patch.object(self.first, "image", side_effect=delayed),
+                self.assertRaisesRegex(ValueError, "expired"),
+            ):
+                self.ask(expires=101)
+            self.assertEqual((self.first.calls, self.second.calls), (1, 0))
+            wall.return_value = 99 * 10**9
+            with patch.object(
+                self.owner._view, "asset", side_effect=AssertionError("payload")
+            ):
+                with self.assertRaisesRegex(ValueError, "expired"):
+                    self.owner.event_frames(
+                        "demo",
+                        self.key,
+                        self.events,
+                        allow_full_decode=True,
+                        expires=101,
+                    )
+            bound = self.ask(events=self.events[:1], expires=102)
+            with self.assertRaisesRegex(ValueError, "request changed"):
+                self.ask(events=self.events[:1], expected_binding=bound["binding"])
+
     def test_changed_or_retired_while_encoding(self):
         def drop(im):
             self.owner.drop_index(self.second)

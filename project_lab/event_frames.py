@@ -11,6 +11,31 @@ from media_lab.portable import HEX, ID, digest, encoded, label, number, receipt,
 from .reel import _plan, _ratio
 
 
+class _Deadline:
+    """One monotonic clock per live owner handle, shared with event reviews."""
+
+    def __init__(self, view, expires, cancel):
+        self.cancel = cancel
+        self.binding = []
+        self.limit = None
+        if expires is not None:
+            from .coverage import _Clock, _Expiry
+
+            clock = vars(view).setdefault("_event_clock", _Clock())
+            self.limit = _Expiry(clock, expires)
+            self.binding = [["expires", expires]]
+
+    def check(self):
+        if self.limit is not None:
+            self.limit.check()
+
+    def __call__(self):
+        self.check()
+        cancelled = self.cancel()
+        self.check()
+        return cancelled
+
+
 def _windows(events):
     require(type(events) in (list, tuple) and 1 <= len(events) <= 64)
     windows = []
@@ -136,6 +161,7 @@ def check(
     events,
     *,
     allow_full_decode=False,
+    expires=None,
     pcm_proof=False,
     pcm_reference=None,
     expected_binding=None,
@@ -158,6 +184,7 @@ def check(
         )
     )
     audio = pcm_proof or pcm_reference is not None
+    cancel = _Deadline(view, expires, cancel)
     windows = _windows(events)
     require(not cancel(), "event check cancelled")
     with view.transaction() as (db, doc):
@@ -178,6 +205,7 @@ def check(
                     scope,
                     key,
                     [[_ratio(a), _ratio(b)] for a, b in windows],
+                    *cancel.binding,
                 ]
             )
         )
@@ -185,6 +213,7 @@ def check(
             expected_binding is None or binding == expected_binding, "request changed"
         )
         indexed = [u["span"] for u in item["units"] if u["channel"] == "frame"]
+        cancel.check()
         blob = view.asset(db, item["assets"][0])
     extra = {}
     if audio:
@@ -192,9 +221,11 @@ def check(
             item, blob, plans[0][2], windows, pcm_reference, cancel
         )
         require(view.current() == stamp, "stale event source")
+    cancel.check()
     decoded, answers = _observe(blob, indexed, windows, cancel)
     require(not cancel(), "event check cancelled")
     require(view.current() == stamp, "stale event source")
+    cancel.check()
     return dict(
         receipt=stamp,
         binding=binding,

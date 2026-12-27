@@ -133,6 +133,74 @@ class Events(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stale"):
             self.check_events((0, 5, 16), cancel=withdraw)
 
+    def test_deadline_exclusive_and_bound_to_cli_request(self):
+        events = [(0, 1, 1)]
+        with (
+            patch("project_lab.coverage.time_ns", return_value=100 * 10**9) as wall,
+            patch("project_lab.coverage.monotonic_ns", return_value=0),
+        ):
+            timed = self.check_events(*events, expires=102)
+            self.assertEqual(
+                timed,
+                run(
+                    [
+                        str(self.root),
+                        "--expected",
+                        head(self.root),
+                        "event-frames",
+                        "demo",
+                        self.key,
+                        "--event",
+                        "0",
+                        "1",
+                        "1",
+                        "--allow-full-decode",
+                        "--expires",
+                        "102",
+                        "--binding",
+                        timed["binding"],
+                    ]
+                ),
+            )
+            with patch.object(
+                self.p._view, "asset", side_effect=AssertionError("payload")
+            ):
+                for new in (None, 103, True, 100.0, 0):
+                    with self.subTest(new=new), self.assertRaises(ValueError):
+                        self.check_events(
+                            *events, expires=new, expected_binding=timed["binding"]
+                        )
+                for stamp in (102, 99):
+                    wall.return_value = stamp * 10**9
+                    with self.assertRaisesRegex(ValueError, "expired"):
+                        self.check_events(
+                            *events, expires=102, expected_binding=timed["binding"]
+                        )
+
+    def test_expiry_during_decode_and_final_read(self):
+        with (
+            patch("project_lab.coverage.time_ns", return_value=100 * 10**9),
+            patch("project_lab.coverage.monotonic_ns", return_value=0) as clock,
+        ):
+
+            def expire():
+                clock.return_value += 10**9
+                return False
+
+            with self.assertRaisesRegex(ValueError, "expired"):
+                self.check_events((0, 1, 1), expires=103, cancel=expire)
+            original = self.p._view.current
+
+            def final():
+                clock.return_value = 10 * 10**9
+                return original()
+
+            with (
+                patch.object(self.p._view, "current", side_effect=final),
+                self.assertRaisesRegex(ValueError, "expired"),
+            ):
+                self.check_events((0, 1, 1), expires=110)
+
     def test_migration_requires_fresh_binding(self):
         data = self.check_events((0, 1, 1))
         next_root = self.root.parent / "new"

@@ -30,7 +30,7 @@ def _distinct_evidence(pairs):
     )
 
 
-def _prepare(view, scope, key, windows, refs, profiles, expected):
+def _prepare(view, scope, key, windows, refs, profiles, expected, deadline):
     with view.transaction() as (db, doc):
         sources = [r[0] for r in refs]
         require(all(k in doc["items"] for k in [key, *sources]), "missing source")
@@ -67,11 +67,13 @@ def _prepare(view, scope, key, windows, refs, profiles, expected):
                     key,
                     refs,
                     [[_ratio(a), _ratio(b)] for a, b in windows],
+                    *deadline.binding,
                 ]
             )
         )
         require(expected is None or binding == expected, "request changed")
         _distinct_evidence([vectors for _, vectors, _, _ in rows])
+        deadline.check()
         asset = item["assets"][0]
         return (
             state,
@@ -126,6 +128,7 @@ def suggest(
     examples,
     *,
     allow_full_decode,
+    expires,
     allow_local_encode,
     expected_binding,
     cancel,
@@ -141,6 +144,7 @@ def suggest(
         or type(expected_binding) is str
         and re.fullmatch(HEX, expected_binding)
     )
+    cancel = event_frames._Deadline(view, expires, cancel)
     windows = event_frames._windows(events)
     require(len(windows) <= 32, "review budget")
     refs = sorted(scenes._rows(examples, True, {key}))
@@ -153,7 +157,7 @@ def suggest(
 
     checkpoint()
     state, generation, binding, rows, asset, indexed, blob = _prepare(
-        view, scope, key, windows, refs, profiles, expected_binding
+        view, scope, key, windows, refs, profiles, expected_binding, cancel
     )
 
     def guard():
@@ -164,6 +168,9 @@ def suggest(
                 "index retired during review",
             )
 
+        cancel.check()
+
+    cancel.check()
     decoded, sampled = event_frames._observe(blob, indexed, windows, cancel)
     good = [r for r in sampled if r["status"] == "sampled"]
     results = [dict(r, confirmed=False) for r in sampled]
@@ -177,7 +184,9 @@ def suggest(
                     indexes.review_generation(db) == generation,
                     "index retired during review",
                 )
+                cancel.check()
                 data = view.asset(db, source)
+            cancel.check()
             support.append((name, vectors, transitions.usable(source, data, units)))
             del data
         targets, calls = _encode(asset, blob, good, encoders, guard)
@@ -201,6 +210,7 @@ def suggest(
         indexes.inspect(view, expected_review=generation) == state,
         "inventory changed during event review",
     )
+    cancel.check()
     return dict(
         receipt=state["receipt"],
         inventory=state["inventory"],

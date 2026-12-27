@@ -23,6 +23,9 @@ def run(argv=None):
     cmd("init")
     cmd("head")
     c = cmd("event-frames")
+    c.add_argument(
+        "--expires", type=int, help="Optional exclusive UTC deadline in Unix seconds"
+    )
     c.add_argument("scope")
     c.add_argument("item")
     c.add_argument(
@@ -482,6 +485,7 @@ def run(argv=None):
             args.item,
             args.event,
             allow_full_decode=args.allow_full_decode,
+            expires=args.expires,
             pcm_proof=args.pcm_proof,
             pcm_reference=args.pcm_reference,
             expected_binding=args.binding,

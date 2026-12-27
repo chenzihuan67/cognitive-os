@@ -136,6 +136,25 @@ class EventPCM(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "stale"):
                 self.ask(pcm_proof=True, cancel=remove)
 
+    def test_deadline_after_audio_prevents_video_decode(self):
+        with (
+            patch("project_lab.coverage.time_ns", return_value=10**9) as clock,
+            patch("project_lab.coverage.monotonic_ns", return_value=0),
+        ):
+            real = decode.waveform
+
+            def late(*args):
+                samples = real(*args)
+                clock.return_value = 2 * 10**9
+                return samples
+
+            with (
+                patch.object(decode, "waveform", side_effect=late),
+                patch.object(decode, "video", side_effect=AssertionError),
+                self.assertRaisesRegex(ValueError, "expired"),
+            ):
+                self.ask(expires=2, pcm_proof=True)
+
     def test_command_verifies_specific_reference(self):
         args = [
             str(self.root),
