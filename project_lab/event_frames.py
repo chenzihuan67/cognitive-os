@@ -1,9 +1,11 @@
 """Transient five-point event checks for an owner with full video access."""
 
 from fractions import Fraction
+from math import ceil, floor
 import re
 
 from media_lab import decode
+from media_lab.align import _verify_audio
 from media_lab.evidence import bounds
 from media_lab.portable import HEX, ID, digest, encoded, label, number, receipt, require
 from .reel import _plan, _ratio
@@ -90,6 +92,43 @@ def _observe(blob, indexed, windows, cancel):
     return decoded, answers
 
 
+def _event_pcm(item, blob, length, windows, reference, cancel):
+    """Check complete sample cells on the same half-open timeline as the video."""
+
+    def active():
+        require(not cancel(), "event check cancelled")
+
+    active()
+    captured = []
+    _verify_audio(item, blob, captured.append)
+    (samples,) = captured
+    rate = 16000
+    require(
+        abs(length - Fraction(len(samples), rate)) <= Fraction(1, 8),
+        "audio duration mismatch",
+    )
+    pcm = memoryview(decode.pcm16(samples))
+    segments = []
+    for a, b in windows:
+        active()
+        start, stop = ceil(a * rate), floor(b * rate)
+        require(b * rate <= len(samples) and start < stop, "incomplete event audio")
+        segments.append(
+            dict(start=start, stop=stop, digest=digest(pcm[2 * start : 2 * stop]))
+        )
+    kind = "event-mono-s16le-16000/1"
+    value = digest(
+        encoded([kind, [[_ratio(a), _ratio(b)] for a, b in windows], segments])
+    )
+    require(reference is None or reference == value, "event audio reference mismatch")
+    return dict(
+        format=kind,
+        digest=value,
+        matched_reference=reference is not None,
+        segments=segments,
+    )
+
+
 def check(
     view,
     scope,
@@ -97,10 +136,12 @@ def check(
     events,
     *,
     allow_full_decode=False,
+    pcm_proof=False,
+    pcm_reference=None,
     expected_binding=None,
     cancel=lambda: False,
 ):
-    """Return clock and selected RGB digests only. Do not persist, infer, or teach."""
+    """Return exact event frame proofs and optional audio proofs. Do not persist, infer, or teach."""
     require(allow_full_decode is True, "full video authorization required")
     require(label(scope, 64) and type(key) is str and re.fullmatch(ID, key))
     require(
@@ -108,6 +149,15 @@ def check(
         or type(expected_binding) is str
         and re.fullmatch(HEX, expected_binding)
     )
+    require(
+        type(pcm_proof) is bool
+        and (
+            pcm_reference is None
+            or type(pcm_reference) is str
+            and re.fullmatch(HEX, pcm_reference)
+        )
+    )
+    audio = pcm_proof or pcm_reference is not None
     windows = _windows(events)
     require(not cancel(), "event check cancelled")
     with view.transaction() as (db, doc):
@@ -122,7 +172,7 @@ def check(
         binding = digest(
             encoded(
                 [
-                    "owner-event-frames/1",
+                    "owner-event-frames/1/pcm-1" if audio else "owner-event-frames/1",
                     view.authority,
                     stamp,
                     scope,
@@ -136,6 +186,12 @@ def check(
         )
         indexed = [u["span"] for u in item["units"] if u["channel"] == "frame"]
         blob = view.asset(db, item["assets"][0])
+    extra = {}
+    if audio:
+        extra["pcm"] = _event_pcm(
+            item, blob, plans[0][2], windows, pcm_reference, cancel
+        )
+        require(view.current() == stamp, "stale event source")
     decoded, answers = _observe(blob, indexed, windows, cancel)
     require(not cancel(), "event check cancelled")
     require(view.current() == stamp, "stale event source")
@@ -146,4 +202,5 @@ def check(
         events=answers,
         model_calls=0,
         committed=False,
+        **extra,
     )

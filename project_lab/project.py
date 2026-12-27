@@ -542,6 +542,8 @@ class Project:
         events,
         *,
         allow_full_decode=False,
+        pcm_proof=False,
+        pcm_reference=None,
         expected_binding=None,
         cancel=lambda: False,
     ):
@@ -553,6 +555,8 @@ class Project:
             key,
             events,
             allow_full_decode=allow_full_decode,
+            pcm_proof=pcm_proof,
+            pcm_reference=pcm_reference,
             expected_binding=expected_binding,
             cancel=cancel,
         )

@@ -39,6 +39,14 @@ def run(argv=None):
         required=True,
         help="The owner grants reading and decoding the entire video",
     )
+    c.add_argument(
+        "--pcm-proof",
+        action="store_true",
+        help="Also decode the full audio track and verify event sample intervals",
+    )
+    c.add_argument(
+        "--pcm-reference", help="Require the event audio digest to match this reference"
+    )
     c.add_argument("--binding")
     c = cmd("scene-lessons")
     c.add_argument("scope")
@@ -474,6 +482,8 @@ def run(argv=None):
             args.item,
             args.event,
             allow_full_decode=args.allow_full_decode,
+            pcm_proof=args.pcm_proof,
+            pcm_reference=args.pcm_reference,
             expected_binding=args.binding,
         )
     if args.cmd == "scene-lessons":
