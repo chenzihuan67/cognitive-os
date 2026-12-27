@@ -173,7 +173,13 @@ def hit(key, n, u, text, status, **extra):
 
 
 def search(doc, q, *, suggest=False, limit=20):
-    require(label(q, 128) and number(limit, 1) and limit <= 100)
+    require(number(limit, 1) and limit <= 100)
+    return _search_rows(doc, q, suggest=suggest, limit=limit)
+
+
+def _search_rows(doc, q, *, suggest=False, limit=-1):
+    """Use the complete bounded manifest for joins before truncating a result page."""
+    require(label(q, 128))
     rows = []
     for key, item in doc["items"].items():
         for n, u in enumerate(item["units"]):

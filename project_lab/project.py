@@ -255,6 +255,19 @@ class Project:
 
         return read_screen(self._view, key, n, language, data)
 
+    def lookup(self, scope, *, text=None, sample=None, profile=None, offset=0, limit=8):
+        from .retrieval import lookup
+
+        return lookup(
+            self._view,
+            scope,
+            text=text,
+            sample=sample,
+            profile=profile,
+            offset=offset,
+            limit=limit,
+        )
+
     def find(self, text, *, suggest=False):
         return self._view.find(text, suggest=suggest)
 

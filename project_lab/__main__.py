@@ -144,6 +144,13 @@ def run(argv=None):
         c.add_argument("--term")
         if op == "relate":
             c.add_argument("--reference")
+    c = cmd("lookup")
+    c.add_argument("scope")
+    c.add_argument("--text")
+    c.add_argument("--sample", nargs=3, metavar=("ITEM", "UNIT", "REV"))
+    c.add_argument("--profile")
+    c.add_argument("--offset", type=int, default=0)
+    c.add_argument("--limit", type=int, default=8)
     c = cmd("find")
     c.add_argument("text")
     c.add_argument("--suggest", action="store_true")
@@ -379,6 +386,19 @@ def run(argv=None):
         )
     if args.cmd == "separate":
         return project.separate(args.keys, preview=args.preview, term=args.term)
+    if args.cmd == "lookup":
+        sample = None
+        if args.sample:
+            key, unit, rev = args.sample
+            sample = (key, int(unit), int(rev))
+        return project.lookup(
+            args.scope,
+            text=args.text,
+            sample=sample,
+            profile=args.profile,
+            offset=args.offset,
+            limit=args.limit,
+        )
     if args.cmd == "find":
         return project.find(args.text, suggest=args.suggest)
     if args.cmd == "export-active":
