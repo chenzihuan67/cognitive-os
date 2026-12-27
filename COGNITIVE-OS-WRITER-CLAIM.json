@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-draftproof-5124263-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 02:33:46 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "51242633c9aafc624fb1979f3a4458565fa72cb6",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "292a7c678e96add76f2bdc957a397399c997284f",
+  "status": "5f74c1c on CI 52045442996 all three jobs passed, 273 project plus 113 media tests on both hosted OS. Linked selected draft lines to timed, text and image sources. Verified 36 combinations, 72 positions, 3 independent RDF round trips and 4 browser widths offline.",
+  "releasedAt": "2026-12-27 02:44:53 UTC",
+  "next": "Public only. Local plaintext copies remain beyond revocation. No home GPU, private project integration or automated editing. Fresh claim required."
 }
