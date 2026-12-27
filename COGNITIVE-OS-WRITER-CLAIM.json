@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-sheet-545afa4-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-cite-23a978c-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 01:19:31 UTC",
-  "scope": "Owner-selected, bounded local contact sheets, grounded frame evidence and public non-person point tracking, independent tests, published aggregate controls and upstream research. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No core, main, user devices, stable, relay, model downloads, paid services, private media or external inference.",
+  "claimedAt": "2026-12-27 01:34:59 UTC",
+  "scope": "Offline project citations for text, images, time and OCR; purpose isolation, independent verification against standard annotations, revocation, transfer and review safety. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. Synthetic and public fixtures. No main, core, stable, relay, machine configuration, external inference, user or private data, paid services, deployment or model downloads.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "23a978ce5b7e5333afb60dfea44b09d213740b30",
-  "status": "Code 55f4bac, 52038078007 passed Ubuntu, Windows and isolated video controls. 9aa5a7b froze 360 object points across 8 public videos. 24 TAP-Vid checks reproduced. Offline sheet rendered in isolated test contexts.",
-  "releasedAt": "2026-12-27 01:34:51 UTC",
-  "next": "Point drift and missed tracks persist. Public material only. Home opening and private use unqualified. No main, stable, relay, core or private changes. Fresh writer CAS required."
+  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
 }
