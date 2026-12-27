@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-stability-scope-c999328-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-native-resume-5b7f9ad-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 19:39:10 UTC",
-  "scope": "Only isolated project_lab offline public review and controls. Contrast full-set, single-omission and all-subset stability on fixed 118-question counts. No training, private inputs, user device, CI jobs or production changes.",
+  "claimedAt": "2026-12-27 20:31:12 UTC",
+  "scope": "Only experimental project_lab offline native recovery runner, explicit missing-input and skipped-test handling, synthetic runner checks and handoff. No CI, source downloads, Windows tasks, user data or deployments.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "5b7f9adfa3c28eb744e9d7b628a9a6b6f2fcce05",
-  "releasedAt": "2026-12-27 19:41:26 UTC",
-  "status": "5b7f9ad read back. V8 controls passed (51 including 31 existing). Stable correct 17 and 10 across nine trials vs 10 and 5 across all subsets. No new predictions or host runs. Linux executor unavailable for native checks.",
-  "next": "Read PROGRESS.md, SAMPLING-CHANGES.md, OMISSION-REVIEW.md. Recheck PR, lock and ref. Verify native Node and selected Python, same-source sound and speech grants and sealed pair replay when Linux is available."
+  "experimentHead": "5b7f9adfa3c28eb744e9d7b628a9a6b6f2fcce05"
 }
