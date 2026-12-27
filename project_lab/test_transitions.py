@@ -45,6 +45,18 @@ class Changes(unittest.TestCase):
             )
         self.assertEqual(rows, [trial.expected(True), trial.expected(False)])
 
+    def test_sign_check_on_known_support(self):
+        from project_lab.state_sensitivity import assess
+
+        refs = [([1, 0, n], [0, 1, n * n]) for n in (0.1, 0.25, 0.42, 0.59)]
+        q = ([1, 0, 0], [0, 1, 0])
+        v = assess(refs, [q, q[::-1]])
+        self.assertEqual(
+            (v["correct"], v["paired"], v["source_orientations"]), (1, 0, 16)
+        )
+        with self.assertRaises(ValueError):
+            assess(refs, [q, (q[0], q[0])])
+
     def test_zero_gap_duplication_and_disagreement(self):
         q = ([1, 0, 0], [0, 1, 0])
         refs = [([1, 0, n], [0, 1, n * n]) for n in (0.2, 0.5, 0.75)]
@@ -125,11 +137,57 @@ class Owner(unittest.TestCase):
             args.extend(["--pair", *map(str, ref)])
         with patch("media_lab.vision.Onnx", return_value=self.model):
             output = run(args)
+            preview = run([*args, "--preview"])
+        self.assertEqual(
+            preview.pop("without"),
+            [
+                dict(
+                    omitted=r[0], effect="lost", status="insufficient", reason="sources"
+                )
+                for r in sorted(self.refs)
+            ],
+        )
+        self.assertEqual(output, preview)
         self.assertEqual((output["before"], output["after"]), ("条纹", "圆形"))
         self.assertFalse(output["confirmed"] or output["committed"])
         self.assertEqual(head(self.root), before)
         self.assertEqual(self.model.calls, 8)
         self.assertEqual(self.result(), output)
+
+    def test_independent_previews_match_replay(self):
+        self.refs.append(self.add(5))
+        self.live().index(self.model)
+        before = head(self.root)
+        preview = self.live().transition(
+            self.query, 0, 1, self.model, self.refs, preview=True
+        )
+        self.assertEqual(len(preview["without"]), 4)
+        for row in preview["without"]:
+            removed = row.pop("omitted")
+            effect = row.pop("effect")
+            refs = [r for r in self.refs if r[0] != removed]
+            alt = self.live().transition(self.query, 0, 1, self.model, refs)
+            self.assertEqual(row, {k: alt[k] for k in row})
+            self.assertEqual(effect, "same")
+        self.assertEqual(before, head(self.root))
+        self.assertEqual(self.model.calls, 10)
+
+    def test_blank_source_or_target(self):
+        self.refs.append(self.add(5))
+        self.live().index(self.model)
+        for n in [0, 3]:
+            with patch.object(
+                transitions, "usable", side_effect=[i != n for i in range(5)]
+            ):
+                out = self.live().transition(
+                    self.query, 0, 1, self.model, self.refs, preview=True
+                )
+            self.assertEqual(out["reason"], "blank")
+            self.assertNotIn("before", out)
+            self.assertEqual(
+                [r["effect"] for r in out["without"]],
+                ["new" if i == n else "held" for i in range(1, 5)],
+            )
 
     def test_related_sources_and_scopes(self):
         k, b = self.refs[0][0], self.refs[1][0]

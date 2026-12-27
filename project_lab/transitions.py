@@ -129,13 +129,39 @@ def usable(asset, blob, units):
     return not _flat(asset, blob, units)
 
 
-def suggest(view, model, key, first, last, examples):
+def _decision(pairs, usable_rows, labels, omit=None):
+    kept = [p for n, p in enumerate(pairs) if n != omit]
+    if len(kept) < 4:
+        return dict(status="insufficient", reason="sources")
+    if any(not ok for n, ok in enumerate(usable_rows) if n != omit):
+        return dict(status="insufficient", reason="blank")
+    pick, reason, score = compare(kept[0], kept[1:])
+    if reason:
+        return dict(status="insufficient", reason=reason)
+    return dict(
+        status="suggestion",
+        before=labels[pick],
+        after=labels[1 - pick],
+        similarity=abs(score),
+    )
+
+
+def _effect(original, alternative):
+    if original["status"] == "insufficient":
+        return "held" if alternative["status"] == "insufficient" else "new"
+    if alternative["status"] == "insufficient":
+        return "lost"
+    return "same" if original["before"] == alternative["before"] else "changed"
+
+
+def suggest(view, model, key, first, last, examples, *, preview=False):
     """Use current versions of label pairs, rechecking the read after replay outside SQL."""
+    require(type(preview) is bool)
     refs = _options(key, first, last, examples)
     ident = profile(model)
     args = (view, ident, model.dimension, key, first, last, refs)
     before, labels, pairs, proof = _bound(*args, True)
-    clear = all(usable(*row) for row in proof)
+    usable_rows = [usable(*row) for row in proof]
     after, current, again, _ = _bound(*args, False)
     require(
         profile(model) == ident
@@ -157,15 +183,12 @@ def suggest(view, model, key, first, last, examples):
         confirmed=False,
         committed=False,
     )
-    pick, reason, score = (
-        compare(again[0], again[1:]) if clear else (None, "blank", None)
-    )
-    if reason:
-        return dict(result, status="insufficient", reason=reason)
-    return dict(
-        result,
-        status="suggestion",
-        before=labels[pick],
-        after=labels[1 - pick],
-        similarity=abs(score),
-    )
+    result.update(_decision(again, usable_rows, labels))
+    if preview:
+        result["without"] = []
+        for n, ref in enumerate(refs, 1):
+            alt = _decision(again, usable_rows, labels, n)
+            result["without"].append(
+                dict(omitted=ref[0], effect=_effect(result, alt), **alt)
+            )
+    return result

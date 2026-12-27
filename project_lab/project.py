@@ -295,10 +295,10 @@ class Project:
 
         return contrast(self._view, key, encoder, terms, margin=margin)
 
-    def transition(self, key, first, last, encoder, examples):
+    def transition(self, key, first, last, encoder, examples, *, preview=False):
         from .transitions import suggest
 
-        return suggest(self._view, encoder, key, first, last, examples)
+        return suggest(self._view, encoder, key, first, last, examples, preview=preview)
 
     def visual_lesson(self, key, unit, encoder, examples):
         from .visual import suggest

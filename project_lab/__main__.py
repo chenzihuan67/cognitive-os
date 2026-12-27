@@ -106,6 +106,11 @@ def run(argv=None):
         c.add_argument("model", choices=("siglip", "openclip32"))
         c.add_argument("folder", type=Path)
         if name == "transition":
+            c.add_argument(
+                "--preview",
+                action="store_true",
+                help="Check one omitted example at a time without editing labels",
+            )
             c.add_argument("key")
             c.add_argument("first", type=int)
             c.add_argument("last", type=int)
@@ -270,7 +275,9 @@ def run(argv=None):
             refs = [
                 (k, int(a), int(ra), int(b), int(rb)) for k, a, ra, b, rb in args.pair
             ]
-            return project.transition(args.key, args.first, args.last, model, refs)
+            return project.transition(
+                args.key, args.first, args.last, model, refs, preview=args.preview
+            )
         if args.cmd == "visual-lesson":
             refs = [(k, int(n), int(r)) for k, n, r in args.from_example]
             return project.visual_lesson(args.key, args.unit, model, refs)

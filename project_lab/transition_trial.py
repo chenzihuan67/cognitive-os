@@ -84,7 +84,14 @@ def exercise(tag, encoder):
         for k, expected_pair in zip(
             keys[3:], [(left, right), (right, left)], strict=True
         ):
-            res = transitions.suggest(view, encoder, k, 0, 1, refs)
+            res = transitions.suggest(view, encoder, k, 0, 1, refs, preview=True)
+            require(
+                len(res["without"]) == 3
+                and all(
+                    r["effect"] == "lost" and r["reason"] == "sources"
+                    for r in res["without"]
+                )
+            )
             require(
                 res["status"] == "suggestion"
                 and (res["before"], res["after"]) == expected_pair
