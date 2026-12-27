@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-scoped-rebuild-d47e325-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 16:31:03 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "d47e325a807d2c3566304e45f29468afe5659da0",
-  "status": "Personal Codex running isolated local review and test development.",
-  "next": "Read back experiment tree and document evidence before release."
+  "experimentHead": "0cc9be5122dd87b623a8d4d5862d8762df9d2592",
+  "status": "Read back 12 project_lab paths. Studio local CPU 161/161 with resumable checks. Public encoder recovery, 10 display/PCM controls and 12 mixed-clock cue counts with 11 denials. No production or Windows operation.",
+  "next": "Read project_lab/PROGRESS.md and LOCAL-STUDIO.md. Check missing versus zero evidence for explicitly authorized cue channels without decoding or disclosing other channels. Use local checks only.",
+  "releasedAt": "2026-12-27 16:51:14 UTC"
 }
