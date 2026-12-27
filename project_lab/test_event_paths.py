@@ -266,3 +266,65 @@ class SamplingReplay(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 transitions({invalid: 1})
+
+
+class WholeFrameBounds(unittest.TestCase):
+    def test_partial_frame_and_unknown_are_not_boundaries(self):
+        from project_lab.edge_order import decide
+
+        bits = [(2, 5, False), (6, 8, True), (8, 12, False)]
+        self.assertEqual(decide(bits, (1, 2)), "sound_first")
+        self.assertEqual(decide(bits, (12, 13)), "action_first")
+        for query in ((2, 5), (5, 6), (8, 9), (11, 12)):
+            self.assertEqual(decide(bits, query), "hold")
+        self.assertEqual(decide(bits, (7, 8)), "witnessed")
+        self.assertEqual(decide([(2, 5, None), bits[1]], (0, 1)), "hold")
+        self.assertEqual(decide([bits[1], (8, 12, None)], (12, 13)), "hold")
+        self.assertEqual(decide([bits[0], bits[2]], (3, 6)), "no_positive")
+        self.assertEqual(decide([(1, 2, True), (4, 5, True)], (2, 4)), "hold")
+
+    def test_reject_conflicting_labels_even_after_a_hit(self):
+        from project_lab.edge_order import decide, run
+        from unittest.mock import patch
+
+        for invalid in (
+            [(1, 2, True), (2, 3, False), (3, 4, True)],
+            [(1, 2, True), (1, 3, False)],
+            [(0, 1, 1)],
+            [(0, 0, None)],
+        ):
+            with self.assertRaises(ValueError):
+                decide(invalid, (1, 2))
+        with patch("project_lab.action_sound.run") as study:
+            with self.assertRaisesRegex(ValueError, "unsealed"):
+                run(None, None, "not-a-seal")
+            study.assert_not_called()
+
+    def test_subframe_events_and_all_missing_label_masks(self):
+        from project_lab.edge_order import decide
+
+        # Intervals on a half-frame grid. True and false labels may both
+        # disappear independently. Unknown labels never force an order.
+        intervals = [(a, b) for a in range(8) for b in range(a + 1, 9)]
+        counts = 0
+        for (start, stop), mask in product(intervals, range(16)):
+            bits = [
+                (
+                    i,
+                    i + 2,
+                    start <= i and i + 2 <= stop if mask & (1 << (i // 2)) else None,
+                )
+                for i in range(0, 8, 2)
+            ]
+            for a, b in intervals:
+                result = decide(bits, (a, b))
+                if result == "witnessed":
+                    self.assertLess(max(a, start), min(b, stop))
+                elif result == "sound_first":
+                    self.assertLessEqual(b, start)
+                elif result == "action_first":
+                    self.assertLessEqual(stop, a)
+                else:
+                    self.assertIn(result, ("hold", "no_positive"))
+                counts += 1
+        self.assertEqual(counts, 20736)
