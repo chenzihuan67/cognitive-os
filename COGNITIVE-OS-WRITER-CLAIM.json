@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-reel-compare-e7c9eb5-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 19:14:04 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "e7c9eb5f5350bad944e19a6f5b7e03a10619d626"
+  "experimentHead": "5d8d27b86f40d3b111e10d67a68255b74e422cdb",
+  "releasedAt": "2026-12-27 19:18:54 UTC",
+  "status": "Linux shell recovered. Read back 5d8d27b and e9fdba7. 772 unique synthetic cases per channel compared with independent Node controls and per-item totals. Temporary Studio recovery and late withdrawal checks, owner shared-error display. Affected CPU batches 11 and 17 passed 154/154. No hosted runs or private data, no production changes.",
+  "next": "See project_lab/PROGRESS.md and REEL-INTEGRATION.json. Verify removal risk display and scoped channel checks. Recheck PR #6, writer and experiment first."
 }
