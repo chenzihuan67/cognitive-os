@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-session-boundary-b751baa-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 07:43:25 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b751baa95da9a0151a5013c7180a41e0dee5f9fd",
-  "status": "Single writer. Verified same-version transfer can reuse a temporary report request. Add tests and fix in isolated experiment.",
-  "next": "Verify through the public test pipeline and release with evidence."
+  "experimentHead": "5644e87cc7911e5d9b9e5dde687a527fc735e835",
+  "status": "Code f3a4bf5, evidence 5644e87. See project_lab/STUDIO-TRANSFER.md and PROGRESS.md. Previous b751baa exposed same-version transfer request reuse in the temporary Studio adapter. Current and recovered locations now use separate requests. Both regressions reproduced before the fix. 12 transition cases denied 60 old operations, with four additional controlled transfers during work. CI 52076846293 passed 113 media and 349 project tests on both Ubuntu and Windows, two AppContainers matched 14 results. No private inputs, core changes, household dispatch or deployment.",
+  "next": "Recheck PR #6, experimental branch and CAS before writing. Collaboration protocol lives on handoff/three-ai-collaboration-20261226. Consider an explicit indexed-frame range with only fully contained positions, expiry and withdrawal in a temporary session, no fallback to decoding the entire source. Reel time windows are not authority. See read-only study in STUDIO-TRANSFER. New public evaluation, private-data isolation, home GPU and daily integration remain unqualified.",
+  "releasedAt": "2026-12-27 07:54:18 UTC"
 }
