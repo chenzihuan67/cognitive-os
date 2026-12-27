@@ -112,10 +112,11 @@ def predict(examples, targets, *, center=True, middle=False, guarded=True):
 
 
 def slots(units, first, last):
-    """Choose five distinct stored observations nearest their display-time marks."""
+    """Prefer the displayed frame at each mark, then the nearest eligible midpoint."""
     require(number(first) and number(last) and first + 4 <= last < len(units))
     window = units[first : last + 1]
     require(all(u["channel"] == "frame" for u in window))
+    require(all(u["span"][2:] == window[0]["span"][2:] for u in window), "mixed clocks")
     clock = [bounds(u) for u in window]
     require(
         all(a < b for a, b in clock)
@@ -127,7 +128,11 @@ def slots(units, first, last):
     for i in range(5):
         when = begin + (end - begin) * Fraction(2 * i + 1, 10)
         j = min(
-            range(left, len(clock) - 4 + i), key=lambda n: abs(sum(clock[n]) / 2 - when)
+            range(left, len(clock) - 4 + i),
+            key=lambda n: (
+                not (clock[n][0] <= when < clock[n][1]),
+                abs(sum(clock[n]) / 2 - when),
+            ),
         )
         selected.append(first + j)
         left = j + 1
@@ -225,7 +230,7 @@ def suggest(view, scope, first, second, examples, targets, *, expected_binding=N
     binding = digest(
         encoded(
             [
-                "scene-review/1",
+                "scene-review/2",
                 scope,
                 state["inventory"],
                 profiles,

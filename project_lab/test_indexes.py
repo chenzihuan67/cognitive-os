@@ -121,6 +121,74 @@ class Catalog(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.live().retire_index(self.codes[0], self.start["inventory"])
 
+    def test_retire_and_identically_rebuild_in_another_process(self):
+        model = self.models[1]
+        original = model.image
+
+        def replace(im):
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    "-c",
+                    "from pathlib import Path\n"
+                    "import sys\n"
+                    "from project_lab.project import Project\n"
+                    "from project_lab.test_indexes import Fixed\n"
+                    "p=Project(Path(sys.argv[1]),sys.argv[2])\n"
+                    "p.retire_index(sys.argv[3],sys.argv[4])\n"
+                    "p.index(Fixed(5,'second'),limit=1)\n",
+                    str(self.root),
+                    self.mark,
+                    self.codes[1],
+                    self.start["inventory"],
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                timeout=30,
+                check=True,
+            )
+            return original(im)
+
+        with patch.object(model, "image", side_effect=replace):
+            with self.assertRaisesRegex(ValueError, "index changed"):
+                self.owner.index(model)
+        self.assertEqual(self.owner.indexes(), self.start)
+        self.assertEqual(self.live().index(model)["encoded"], 3)
+
+    def test_drop_before_first_commit_and_duplicate_builder(self):
+        for mode in ("empty", "removed", "overlap"):
+            model = Fixed(2, mode)
+            other = Fixed(2, mode)
+            original = model.image
+
+            def change(im):
+                owner = self.live()
+                if mode != "empty":
+                    owner.index(other, limit=1)
+                if mode != "overlap":
+                    self.assertEqual(owner.drop_index(other), int(mode == "removed"))
+                return original(im)
+
+            with self.subTest(mode=mode):
+                with (
+                    patch.object(model, "image", side_effect=change),
+                    self.assertRaisesRegex(ValueError, "index (changed|write conflict)"),
+                ):
+                    self.owner.index(model)
+                row = self.live().indexes()["profiles"].get(profile(model))
+                self.assertEqual(
+                    row and row["vectors"], 1 if mode == "overlap" else None
+                )
+                self.assertEqual(self.live().index(model)["stop"], "complete")
+
+    def test_failed_removal_rolls_back_cache_and_fence(self):
+        with patch.object(indexes, "_epoch", side_effect=[0, 2]):
+            with self.assertRaisesRegex(ValueError, "retirement failed"):
+                self.owner.drop_index(self.models[0])
+        self.assertEqual(self.owner.indexes(), self.start)
+        with self.owner._view.transaction() as (db, _):
+            self.assertEqual(indexes._epoch(db), 0)
+
     def test_damage_repair_and_wrong_dimension(self):
         first, other = self.codes
         old = self.start["inventory"]

@@ -83,6 +83,55 @@ def inspect(view):
         return snapshot(db, doc)
 
 
+def _epoch(db):
+    # Older or never-retired projects have no fence. Only deletion creates it.
+    if (
+        db.execute(
+            "SELECT 1 FROM main.sqlite_master WHERE type='table' AND name='index_retirement'"
+        ).fetchone()
+        is None
+    ):
+        return 0
+    rows = db.execute(
+        "SELECT id, generation FROM main.index_retirement LIMIT 2"
+    ).fetchall()
+    require(
+        len(rows) == 1
+        and rows[0][0] == 1
+        and type(rows[0][1]) is int
+        and 0 < rows[0][1] < 2**63 - 1,
+        "invalid index retirement",
+    )
+    return rows[0][1]
+
+
+def _remove(db, ident):
+    # The deletion and fence commit together, even for an in-flight first frame
+    # whose encoder was explicitly dropped before it could write a single row.
+    prior = _epoch(db)
+    changed = db.execute("DELETE FROM cache WHERE profile=?", (ident,)).rowcount
+    if prior:
+        db.execute(
+            "UPDATE main.index_retirement SET generation=generation+1 WHERE id=1"
+        )
+    else:
+        db.execute(
+            "CREATE TABLE main.index_retirement("
+            "id INTEGER PRIMARY KEY CHECK(id=1), generation INTEGER NOT NULL)"
+        )
+        db.execute("INSERT INTO main.index_retirement VALUES(1,1)")
+    require(_epoch(db) == prior + 1, "index retirement failed")
+    return changed
+
+
+def drop(view, encoder):
+    from media_lab.vision import profile
+
+    ident = profile(encoder)
+    with view.transaction() as (db, _):
+        return _remove(db, ident)
+
+
 def retire(view, ident, inventory):
     """One named cache, only if the entire observed inventory still matches."""
     _hex(ident)
@@ -95,7 +144,7 @@ def retire(view, ident, inventory):
         )
         remaining = old["profiles"].copy()
         selected = remaining.pop(ident)
-        changed = db.execute("DELETE FROM cache WHERE profile=?", (ident,)).rowcount
+        changed = _remove(db, ident)
         require(changed == selected["vectors"], "unexpected retirement count")
         after = snapshot(db, doc)
         require(
@@ -113,45 +162,44 @@ def retire(view, ident, inventory):
 def build(view, encoder, *, limit, cancel):
     """Fence project cache retirement without holding a lock during inference.
 
-    The project retires a whole profile in one transaction. Keep a witness to
-    that profile from the first nonempty transaction, including partial builds.
+    A project-wide removal interrupts older builders, including one starting
+    from empty and an identical rebuild. Inventory remains content-addressed.
     """
     from contextlib import contextmanager
+    import sqlite3
     from media_lab import vision
 
     ident = vision.profile(encoder)
 
     class Session:
         asset = staticmethod(view.asset)
-        witness = None
+        generation = None
 
         @contextmanager
         def transaction(self):
             with view.transaction() as (db, doc):
-                if self.witness is not None:
-                    require(
-                        db.execute(
-                            "SELECT 1 FROM cache WHERE profile=? AND item=? AND n=? AND checksum=?",
-                            (ident, *self.witness),
-                        ).fetchone(),
-                        "index changed during build",
-                    )
-                yield db, doc
-                if self.witness is None:
-                    self.witness = db.execute(
-                        "SELECT item,n,checksum FROM cache WHERE profile=? LIMIT 1",
-                        (ident,),
-                    ).fetchone()
+                current = _epoch(db)
+                if self.generation is None:
+                    self.generation = current
+                require(current == self.generation, "index changed during build")
+                try:
+                    yield db, doc
+                except sqlite3.IntegrityError as error:
+                    # Another builder may already have committed the same slot.
+                    # Never replace its observation or interpret a conflict as success.
+                    raise ValueError("index write conflict") from error
 
-    result = vision.build(Session(), encoder, limit=limit, cancel=cancel)
+    session = Session()
+    result = vision.build(session, encoder, limit=limit, cancel=cancel)
     require(ident == result["profile"] == vision.profile(encoder), "encoder changed")
-    if result["stop"] == "complete":
-        entry = inspect(view)["profiles"].get(ident)
-        require(
-            entry
-            and entry["status"] == "ready"
-            and entry["dimension"] == encoder.dimension
-            and entry["vectors"] == result["total"],
-            "index changed during build",
-        )
+    with session.transaction() as (db, doc):
+        if result["stop"] == "complete":
+            entry = snapshot(db, doc)["profiles"].get(ident)
+            require(
+                entry
+                and entry["status"] == "ready"
+                and entry["dimension"] == encoder.dimension
+                and entry["vectors"] == result["total"],
+                "index changed during build",
+            )
     return result

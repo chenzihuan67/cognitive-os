@@ -16,7 +16,7 @@ from project_lab.test_indexes import Fixed
 class Window(unittest.TestCase):
     def test_different_durations_and_missing_clocks(self):
         units = [dict(channel="frame", span=[i, i + 1, 1, 10]) for i in range(10)]
-        self.assertEqual(scenes.slots(units, 0, 9), [0, 2, 4, 6, 8])
+        self.assertEqual(scenes.slots(units, 0, 9), [1, 3, 5, 7, 9])
         units[-1]["span"][1] = 100
         self.assertEqual(scenes.slots(units, 0, 9), [5, 6, 7, 8, 9])
         units[4] = units[3]
@@ -24,6 +24,33 @@ class Window(unittest.TestCase):
             scenes.slots(units, 0, 9)
         with self.assertRaises(ValueError):
             scenes.slots(units, 0, 3)
+
+    def test_repeated_pts_in_another_timebase(self):
+        units = [dict(channel="frame", span=[i, i + 1, 1, 10]) for i in range(5)]
+        units[-1]["span"] = [3, 4, 1, 5]
+        with self.assertRaisesRegex(ValueError, "mixed clocks"):
+            scenes.slots(units, 0, 4)
+
+    @unittest.skipUnless(DEPS, "public movie stack")
+    def test_half_open_boundary_matches_full_video_trial(self):
+        from PIL import Image
+        from media_lab.pilot_fixtures import movie
+        from media_lab.decode import video
+        from project_lab.perception_trial import select
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "clock.mp4"
+            movie(
+                path,
+                [Image.new("RGB", (64, 48), (i * 20, 100, 50)) for i in range(10)],
+                rate=10,
+            )
+            blob = path.read_bytes()
+        units = [
+            dict(channel="frame", span=span) for span, _ in video(blob, continuous=True)
+        ]
+        chosen = [units[i]["span"][0] for i in scenes.slots(units, 0, 9)]
+        self.assertEqual(chosen, [pts for pts, _ in select(blob)])
 
     def test_manifest_membership(self):
         pool = video_trial.plan()

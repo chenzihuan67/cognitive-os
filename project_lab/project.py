@@ -487,7 +487,7 @@ class Project:
         return retire(self._view, ident, inventory)
 
     def drop_index(self, encoder):
-        from media_lab.vision import drop
+        from .indexes import drop
 
         return drop(self._view, encoder)
 
