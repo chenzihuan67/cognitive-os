@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-qualification-f64331c-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-guarded-lab-42ed55d-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 03:57:02 UTC",
-  "scope": "Qualify frozen Windows evidence and optional privacy-preserving offline recheck. Extend independent unknown-scene testing and short speech diagnostics using existing local model interfaces. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. Public and synthetic inputs. No new remote commands, accounts, deployments, payments, or private data.",
+  "claimedAt": "2026-12-27 04:34:47 UTC",
+  "scope": "Independent public and synthetic project and media experiments only. Reject unsupported scene and speech claims, inspect correction sources and local Windows evidence, improve resumable validation and replacement safety. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No remote commands, account changes, private sources or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "42ed55d281ca8be41fafd092a352b066289fab6d",
-  "status": "151c17f and 2ae80e4. See project_lab/QUALIFICATION.md and .json. Public CI 52054613710 and 52055480619 passed. Last Windows and Ubuntu each ran 113 media and 295 project tests. Local CPU resumed two batches after timeout. Both isolated Windows checks passed. No new home GPU evidence. Old 1639276 project launcher only saves local reports. No tasks sent, no changes to main, core, stable, relay or settings.",
-  "releasedAt": "2026-12-27 04:25:22 UTC",
-  "next": "Manual review stays on. Agreement can repeat errors. Fixed 18 new clips with one excluded by decode budget. Independent 17-clip five-frame replay and 19 speech controls, M01 unresolved. See PROGRESS.md for future qualification boundaries. Check PR, branch and current lock before new work."
+  "status": "One writer, independent read-only research and public tests."
 }
