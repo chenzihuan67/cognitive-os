@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-removal-review-5d8d27b-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 19:20:48 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "5d8d27b86f40d3b111e10d67a68255b74e422cdb"
+  "experimentHead": "4ba59fd24f2f045880429c0fb64111880aa4e836",
+  "releasedAt": "2026-12-27 19:28:23 UTC",
+  "status": "Verified 4ba59fd, local batch 17 (89), batch 6 (65) at respective checkpoints, 5 final focused passes and PTY. 16 temporary project reviews, 100 retrospective counts and per-case overlap. No hosted runs, Windows or production changes.",
+  "next": "Read project_lab/PROGRESS.md and OMISSION-REVIEW.md, recheck PR #6, lock and experiment before edits. Check scoped preview after closing and reopening Studio and authorized event ordering."
 }
