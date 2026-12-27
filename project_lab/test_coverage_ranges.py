@@ -558,6 +558,74 @@ class Ranges(unittest.TestCase):
             self.job.result(self.owner, r)
         self.assertNotEqual(r, self.submit())
 
+    def test_duplicate_honours_cancel_without_revoking_original(self):
+        for submit in (self.job.submit_ranges, self.job.submit_duration):
+
+            def issue(**kwargs):
+                return submit(self.owner, "demo", [self.row()], expires=2, **kwargs)
+
+            request = issue()
+            expected = self.finish(request)
+            self.job.reopen()
+            with patch.object(coverage, "_indexed", side_effect=AssertionError("scan")):
+                for flags in ([True], [False, True]):
+                    with self.assertRaisesRegex(ValueError, "cancelled"):
+                        issue(cancel=iter(flags).__next__)
+                self.assertEqual(self.job.result(self.owner, request), expected)
+                self.assertEqual(issue(), request)
+        self.assertEqual(len(self.job._app.snapshot()["tasks"]), 2)
+
+    def test_duplicate_rechecks_cancellation_and_source_after_lookup(self):
+        request = self.submit()
+        self.finish(request)
+        seen = []
+
+        def pause():
+            seen.append(self.job.state(self.owner, request))
+            if len(seen) == 2:
+                with self.owner_io():
+                    self.owner.trash(self.keys[0])
+            return False
+
+        with self.assertRaisesRegex(ValueError, "stale"):
+            self.submit(cancel=pause)
+        self.assertEqual(seen, ["accepted", "accepted"])
+        self.assertEqual(len(self.job._app.snapshot()["tasks"]), 1)
+
+    def test_duplicate_revoked_by_callback_and_reentrant_lookup(self):
+        request = self.submit()
+        self.finish(request)
+        with self.assertRaisesRegex(ValueError, "already"):
+            self.submit(cancel=lambda: self.submit())
+        self.assertEqual(self.submit(), request)
+        calls = iter([False, True])
+
+        def retire():
+            if next(calls):
+                self.job.cancel(self.owner, request)
+            return False
+
+        with self.assertRaisesRegex(ValueError, "grant ended"):
+            self.submit(cancel=retire)
+        self.job.reopen()
+        with self.assertRaises(ValueError):
+            self.job.result(self.owner, request)
+
+    def test_duplicate_allows_independent_reader_during_cancellation(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        request = self.submit()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+
+            def query_other_thread():
+                self.assertEqual(pool.submit(self.submit).result(timeout=10), request)
+                return True
+
+            with self.assertRaisesRegex(ValueError, "cancelled"):
+                self.submit(cancel=query_other_thread)
+        self.assertEqual(self.job.state(self.owner, request), "queued")
+        self.assertEqual(len(self.job._app.snapshot()["tasks"]), 1)
+
     def test_duplicate_expires_during_studio_lookup(self):
         self.submit()
         status = self.job._status

@@ -11,7 +11,7 @@ import json
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Lock
+from threading import Lock, get_ident
 from time import monotonic_ns, time_ns
 from uuid import uuid4
 
@@ -250,6 +250,7 @@ class _Session:
         self._clock = _Clock()
         self._issued = {}
         self._measuring = set()
+        self._rechecking = set()
         self._lock = Lock()
 
     def _check(self, db, b):
@@ -344,6 +345,24 @@ class _Session:
             duration=True,
         )
 
+    def _reuse(self, view, prior, cancel):
+        # Cancellation belongs to this lookup. Only explicit revoke ends the
+        # grant. User callbacks may themselves query Studio or change the project.
+        def checkpoint():
+            prior.check_time()
+            require(not cancel(), "measurement cancelled")
+            prior.check_time()
+
+        checkpoint()
+        require(not self._status(prior)[1], "frame grant ended")
+        checkpoint()
+        # The status read or the second callback can outlast a grant, change
+        # ownership or retire this report. Check both stores after it.
+        with view.transaction():
+            require(not self._status(prior)[1], "frame grant ended")
+        prior.check_time()
+        return prior.request
+
     def _submit(self, owner, selection, cancel, *, expiry=None, duration=False):
         require(not duration or expiry is not None)
         view = owner._view
@@ -362,21 +381,33 @@ class _Session:
         location = str(view.root)
         key = (location, view.authority, digest(encoded(identity)))
         with self._lock:
-            for prior in self._issued.values():
-                if (prior.location, prior.authority, prior.selection_hash) == key:
-                    require(prior.source == stamp)
-                    prior.check_time()
-                    if prior.expiry is not None:
-                        require(
-                            not self._status(prior)[1],
-                            "frame grant ended",
-                        )
-                        # The Studio lookup can outlast the original grant.
-                        prior.check_time()
+            prior = next(
+                (
+                    b
+                    for b in self._issued.values()
+                    if (b.location, b.authority, b.selection_hash) == key
+                ),
+                None,
+            )
+            if prior is not None:
+                require(prior.source == stamp)
+                if prior.expiry is None:
                     return prior.request
-            require(key not in self._measuring, "already measuring")
-            require(len(self._issued) + len(self._measuring) < 32, "session budget")
-            self._measuring.add(key)
+                # Refuse recursion without reserving another report slot or
+                # blocking a concurrent reader on a different thread.
+                lookup = get_ident(), prior.request
+                require(lookup not in self._rechecking, "already checking")
+                self._rechecking.add(lookup)
+            else:
+                require(key not in self._measuring, "already measuring")
+                require(len(self._issued) + len(self._measuring) < 32, "session budget")
+                self._measuring.add(key)
+        if prior is not None:
+            try:
+                return self._reuse(view, prior, cancel)
+            finally:
+                with self._lock:
+                    self._rechecking.remove(lookup)
         try:
             if expiry is None:
                 rows = _measure(view, cancel, selection)
