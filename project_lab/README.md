@@ -4,6 +4,8 @@
 
 **[本轮结果、使用入口和未完成项](PROGRESS.md)** · [增减视觉教学样例的逐题影响](GROWTH.md)
 
+[新视频上的教学与暂缓代价](SCENE-HOLDOUT.md) · [等量配对补测](SCENE-PAIRS.md)
+
 [整片精确取帧与语音停教保护](DISPLAY-MARKS.md)
 
 [为什么暂缓、该复核哪一帧、哪些样例会改变判断](SCENE-REVIEW.md)
