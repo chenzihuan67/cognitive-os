@@ -1,0 +1,298 @@
+"""Local owner controls for one explicitly selected, isolated Studio project.
+
+The trusted caller supplies a public review grant. The standalone demo only
+creates synthetic media. No server, file selector, report export or adoption.
+"""
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event
+from time import time
+import os
+import sys
+
+from media_lab.portable import number, require
+from . import coverage, studio_project, studio_review
+
+_TITLES = {
+    "ordered_frames": "两段画面的先后与间隔",
+    "duration": "片段内完整帧时长",
+    "cues": "片段时标",
+    "reel_cues": "连续片段时标",
+    "sound": "两种切分的声音峰值",
+    "paired": "双编码器试学",
+}
+_COLUMNS = {
+    "covered_ns_floor": "完整覆盖下界 (ns)",
+    "unrepresented_ns_ceil": "未覆盖上界 (ns)",
+    "indexed_cues": "区间内时标",
+    "frame_covered_cues": "画面覆盖的时标",
+    "items_with_match": "命中素材",
+    "items_without_match": "有索引但未命中",
+    "items_without_rows": "无索引记录",
+    "peaks": "峰值",
+    "changed": "分类改变",
+}
+
+
+def _summary(spec, preview):
+    totals = preview["totals"]
+    require(preview["committed"] is False)
+    require(all(number(x) for x in totals.values()))
+    if spec["kind"] == "ordered_frames":
+        if not totals["both_windows"]:
+            return ["至少有一段缺少完整帧，暂缓判断。"]
+        return [
+            "两段均有完整帧",
+            "存在间隔不超过上限的帧对"
+            if totals["within_gap"]
+            else "已索引帧对均超过间隔上限",
+            "仅核对画面覆盖，不判定动作。",
+        ]
+    if spec["kind"] == "paired":
+        rows = ["试学前后   正确 / 错误 / 暂缓"]
+        for mode, title in (("regular", "普通"), ("strict", "严格")):
+            for phase, tag in (("before", "前"), ("after", "后")):
+
+                def count(key):
+                    return totals[f"{mode}_{phase}_{key}"]
+
+                wrong = count("wrong") + count("novel_wrong")
+                held = count("held") + count("novel_held")
+                rows.append(f"{title}{tag}   {count('correct')} / {wrong} / {held}")
+        if spec.get("check_removals"):
+            rows.append(
+                "撤去一例可能失去新增正确项"
+                if preview["fragile_gain_detected"]
+                else "未见撤例导致新增正确项丢失"
+            )
+        return rows
+    rows = [
+        f"{title}   {totals[key]}" for key, title in _COLUMNS.items() if key in totals
+    ]
+    require(rows)
+    if spec["kind"] in ("cues", "reel_cues"):
+        rows.append("零命中不能证明没有语音或字幕。")
+    return rows
+
+
+def _operate(app, project, owner, grant, screen):
+    plan = studio_review.prepare(owner, grant)
+    spec = plan["grant"]
+    pending = studio_review._Pending(plan)
+    clock = coverage._owner_clock(owner._view)
+    pending._view._event_clock = clock
+    deadline = coverage._Expiry(clock, spec["expires"])
+    header = ["Cognitive OS   ·   本地所有者复核", _TITLES[spec["kind"]]]
+    scope = "整片访问已授权" if spec["allow_full_decode"] else "仅授权片段的索引"
+    if spec["kind"] == "ordered_frames":
+        scope += f" · 间隔上限 {spec['gap_ms']} ms"
+    if spec["kind"] in ("cues", "reel_cues"):
+        scope += " · " + ("字幕" if spec["channel"] == "subtitle" else "转写")
+        if spec.get("allow_channel_presence"):
+            scope += " · 可查频道索引状态"
+    deadline.check()
+    screen.show(header + [scope, "S 开始   Q 关闭"])
+    while True:
+        key = screen.read()
+        if key in ("q", "c"):
+            return "closed"
+        deadline.check()
+        if key == "s":
+            break
+
+    # One worker and one screen per request. The worker never touches the
+    # terminal. Waking it without an explicit acceptance cannot approve a job.
+    closed, ready, decided = Event(), Event(), Event()
+    display = []
+    accepted = False
+
+    def choose(preview, live):
+        display.extend((_summary(spec, preview), live))
+        ready.set()
+        while not decided.wait(0.25):
+            live()
+        return accepted and not closed.is_set()
+
+    screen.show(header + ["正在核对授权与统计…", "C 取消   Q 关闭"])
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        job = None
+        stop = None
+        try:
+            job = pool.submit(
+                studio_project._review,
+                app,
+                project,
+                pending,
+                spec,
+                choose=choose,
+                cancelled=closed.is_set,
+            )
+            visible = False
+            while not job.done():
+                deadline.check()
+                if ready.is_set() and not visible:
+                    lines, live = display
+                    live()
+                    screen.show(
+                        header
+                        + lines
+                        + [
+                            "仅确认报告，不写入记忆。",
+                            "A 确认   D 拒绝   C 取消   Q 关闭",
+                        ]
+                    )
+                    visible = True
+                key = screen.read()
+                if key in ("c", "q"):
+                    stop = "cancelled" if key == "c" else "closed"
+                    break
+                if visible and key in ("a", "d"):
+                    screen.clear()
+                    live()
+                    accepted = key == "a"
+                    decided.set()
+                    return job.result()["status"]
+        except (EOFError, KeyboardInterrupt):
+            if job is None or decided.is_set():
+                return "unavailable"
+            stop = "closed"
+        finally:
+            closed.set()
+            decided.set()
+            screen.clear()
+        # A cancellation is confirmed only after the worker's finally block
+        # has run. An error discarding the marker must not look successful.
+        try:
+            result = job.result()["status"]
+        except studio_project._Stopped:
+            require(stop is not None)
+            return stop
+        require(result == "declined" and stop is not None)
+        return stop
+
+
+def present(app, project, owner, grant, *, screen=None):
+    """Return status only. Custom trusted local displays must poll briefly,
+    clear on close, and discard buffered decisions on each new view.
+    """
+    try:
+        if screen is None:
+            with _terminal() as local:
+                return _operate(app, project, owner, grant, local)
+        try:
+            return _operate(app, project, owner, grant, screen)
+        finally:
+            screen.clear()
+    except (EOFError, KeyboardInterrupt):
+        return "closed"
+    except Exception:
+        return "unavailable"
+
+
+class _Screen:
+    def clear(self):
+        sys.stdout.write("\033[2J\033[H")
+        sys.stdout.flush()
+
+    def show(self, lines):
+        self.clear()
+        # Discard premature approval, but never swallow a pending close.
+        while True:
+            key = self.read(timeout=0)
+            if key is None:
+                break
+            if key in ("c", "q"):
+                raise EOFError
+        print("\n".join(lines), flush=True)
+
+    @staticmethod
+    def read(timeout=0.25):
+        import select
+
+        if not select.select([sys.stdin], [], [], timeout)[0]:
+            return None
+        key = os.read(sys.stdin.fileno(), 4096).lower()
+        if not key or b"\x04" in key:
+            raise EOFError
+        for signal in (b"q", b"c"):
+            if signal in key:
+                return signal.decode("ascii")
+        return key.decode("ascii", "ignore") if len(key) == 1 else ""
+
+
+@contextmanager
+def _terminal():
+    import termios
+    import tty
+
+    require(
+        sys.stdin.isatty()
+        and sys.stdout.isatty()
+        and os.environ.get("TERM") not in (None, "", "dumb")
+    )
+    fd = sys.stdin.fileno()
+    require(os.ttyname(fd) == os.ttyname(sys.stdout.fileno()))
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        print("\033[?1049h\033[?25l", end="", flush=True)
+        yield _Screen()
+    finally:
+        try:
+            print("\033[2J\033[H\033[?25h\033[?1049l", end="", flush=True)
+        finally:
+            termios.tcsetattr(fd, termios.TCSAFLUSH, old)
+
+
+def demo():
+    from PIL import Image
+    from cognitive_os.studio import Studio
+    from cognitive_os.studio_server import dispatch
+    from init_instance import initialize
+    from media_lab import pilot_fixtures as sample
+    from .project import Project, create, head
+
+    with _terminal() as screen, TemporaryDirectory() as name:
+        folder = Path(name).resolve()
+        app = Studio(initialize(folder / "studio"))
+        project = dispatch(app, "project", dict(title="Demo"))
+        root = folder / "media"
+        movie, caption = folder / "test.mp4", folder / "test.srt"
+        sample.movie(
+            movie,
+            [Image.new("RGB", (96, 64), rgb) for rgb in (sample.RED, sample.BLUE) * 8],
+        )
+        sample.srt(caption, 250, 500, "Example")
+        key = Project(root, create(root)).add([movie, caption], "public")
+        grant = dict(
+            scope="public",
+            kind="cues",
+            channel="subtitle",
+            compare_frames=True,
+            allow_full_decode=False,
+            separate_windows=True,
+            windows=[[key, 0, 1, 1]],
+            expires=int(time()) + 120,
+        )
+        return present(app, project, Project(root, head(root)), grant, screen=screen)
+
+
+if __name__ == "__main__":
+    try:
+        require(len(sys.argv) == 1)
+        status = demo()
+    except (Exception, KeyboardInterrupt):
+        status = "unavailable"
+    print(
+        {
+            "report_accepted": "已确认报告",
+            "declined": "已拒绝",
+            "cancelled": "已取消",
+            "closed": "已关闭",
+            "unavailable": "无法复核，请检查本地终端、依赖或授权",
+        }[status]
+    )
+    raise SystemExit(2 if status == "unavailable" else 0)

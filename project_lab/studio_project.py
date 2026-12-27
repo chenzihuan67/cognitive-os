@@ -15,9 +15,13 @@ from . import coverage, studio_review
 _MARKER = b"id,amount\nowner_review,1\n"
 
 
+class _Stopped(ValueError):
+    """Cooperative local cancellation, distinct from a failed cleanup."""
+
+
 def _sources(spec):
     """Resolve every requested source, even reel members outside the cut."""
-    if spec["kind"] == "sound":
+    if spec["kind"] in ("ordered_frames", "sound"):
         return (spec["item"],)
     if spec["kind"] == "reel_cues":
         return tuple(spec["keys"])
@@ -48,9 +52,19 @@ def review(app, project, owner, grant, *, decide):
     Trusted host code supplies the Studio object, the selected project id,
     and a local decision callback. Never read them from a media project.
     """
+    require(callable(decide))
+    return _review(
+        app, project, owner, grant, choose=lambda preview, live: decide(preview)
+    )
+
+
+def _review(app, project, owner, grant, *, choose, cancelled=lambda: False):
+    """Internal adapter for an interruptible local display. Never hold a DB
+    transaction while waiting for the owner to decide.
+    """
     from cognitive_os.studio import Studio, check, fetch
 
-    require(isinstance(app, Studio) and callable(decide))
+    require(isinstance(app, Studio) and callable(choose))
     require(type(project) is str and re.fullmatch("[a-f0-9]{32}", project))
     plan = studio_review.prepare(owner, grant)
     spec = plan["grant"]
@@ -76,6 +90,11 @@ def review(app, project, owner, grant, *, decide):
         )
         return task, record
 
+    def check_open():
+        if cancelled():
+            raise _Stopped("review closed")
+        deadline.check()
+
     def guard(db):
         task, record = bound(db)
         require(
@@ -85,7 +104,7 @@ def review(app, project, owner, grant, *, decide):
             and record["owner"] == app.policy("report", "owner review"),
             "Studio review ended",
         )
-        deadline.check()
+        check_open()
 
     def active():
         with app.transaction(False) as db:
@@ -96,13 +115,16 @@ def review(app, project, owner, grant, *, decide):
             studio_review._stamp(owner._view, db, spec) == plan["binding"],
             "stale review",
         )
-        deadline.check()
+        check_open()
 
-    def choose(preview):
+    def live():
         with owner._view.transaction() as (db, _):
             source(db)
             active()
-        return decide(preview)
+
+    def present(preview):
+        live()
+        return choose(preview, live)
 
     def discard():
         # Do not close a shared Studio project or decide a different job.
@@ -138,7 +160,7 @@ def review(app, project, owner, grant, *, decide):
                 ),
                 "unavailable selection",
             )
-            deadline.check()
+            check_open()
             app.submit(project, ident, "report", _MARKER, name="owner review")
         # A console interrupt reaches the main thread. Let Studio finish
         # its short synchronous CPU transition before discarding the marker.
@@ -154,7 +176,7 @@ def review(app, project, owner, grant, *, decide):
         active()
         pending = studio_review._Pending(plan)
         pending._view._event_clock = clock
-        result = studio_review._once(pending, spec, decide=choose, host_guard=active)
+        result = studio_review._once(pending, spec, decide=present, host_guard=active)
         if result["status"] == "declined":
             return result
         require(result["status"] == "report_accepted")

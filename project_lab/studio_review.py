@@ -72,6 +72,12 @@ def validate(grant):
         require(grant["allow_full_decode"] is False)
         Cues(grant["channel"], grant["compare_frames"])
         reel_coverage._terms("public", grant["keys"], grant["windows"], grant["grants"])
+    elif grant.get("kind") == "ordered_frames":
+        from . import ordered_frames
+
+        require(set(grant) == common | {"item", "first", "second", "gap_ms"})
+        require(grant["allow_full_decode"] is False)
+        ordered_frames.request(grant)
     elif grant.get("kind") == "sound":
         from .sound_windows import Comparison
 
@@ -177,6 +183,10 @@ def _submit(jobs, owner, spec):
             compare_frames=spec["compare_frames"],
             allow_channel_presence=spec.get("allow_channel_presence", False),
         )
+    if spec["kind"] == "ordered_frames":
+        from . import ordered_frames
+
+        return ordered_frames.submit(jobs, owner, spec)
     if spec["kind"] == "sound":
         return jobs.submit_sound_windows(
             owner,

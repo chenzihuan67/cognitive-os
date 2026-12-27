@@ -73,3 +73,57 @@ class Paths(unittest.TestCase):
         for bad in [-1, True, 1.2]:
             with self.assertRaises(ValueError):
                 page([[a], [b]], [(0, 1)], bad)
+
+
+class ActionWindows(unittest.TestCase):
+    def test_sparse_loss_is_not_the_same_as_wider_gap(self):
+        from project_lab.action_windows import observe
+
+        full = [(F(i, 4), F(i + 1, 4)) for i in range(16)]
+        pair = ((F(0), F(1)), (F(3), F(4)))
+        exact = observe(full, *pair)
+        self.assertEqual((exact["near_supported"], exact["all_three"]), (1, 1))
+        missing = observe(full[4:], *pair)
+        self.assertEqual((missing["near_missing"], missing["near_widened"]), (1, 0))
+        wider = observe(full[0:1] + full[12:], *pair)
+        self.assertEqual(
+            (wider["near_missing"], wider["near_widened"], wider["all_three"]),
+            (0, 1, 0),
+        )
+
+    def test_positive_interval_without_a_complete_middle_frame(self):
+        from project_lab.action_windows import observe
+
+        rows = [(F(i, 3), F(i + 1, 3)) for i in range(3)]
+        observed = observe(rows, (F(0), F(2, 5)), (F(3, 5), F(1)))
+        self.assertEqual((observed["both"], observed["middle"]), (1, 0))
+        with self.assertRaises(ValueError):
+            observe(rows, (F(0), F(3, 4)), (F(1, 2), F(1)))
+
+    def test_clock_drift_duplicates_and_non_nested_samples_are_rejected(self):
+        from project_lab.action_windows import validate
+
+        full = [[i, i + 1, 1, 4] for i in range(4)]
+        sparse = full[::3]
+        self.assertEqual(
+            len(validate(dict(all=full, marked=full, periodic=sparse))["periodic"]), 2
+        )
+        for full_clock, marked, periodic in (
+            (full, sparse, full),
+            (full, full + full[-1:], sparse),
+            (sparse, sparse, sparse),
+        ):
+            with self.assertRaises(ValueError):
+                validate(dict(all=full_clock, marked=marked, periodic=periodic))
+
+    def test_no_labels_before_matching_the_sealed_clock(self):
+        from project_lab import action_windows as windows
+        from unittest.mock import patch
+
+        with (
+            patch.object(windows, "freeze", return_value=("a", {})),
+            patch.object(windows.source, "gold") as opened,
+        ):
+            with self.assertRaises(ValueError):
+                windows.score(None, None, "b")
+            opened.assert_not_called()

@@ -1092,3 +1092,351 @@ class HostLessons(TestCase):
                     app, project, self.owner, g, decide=lambda _: True
                 )
         self.assertFalse(app.snapshot()["tasks"])
+
+
+class _Panel:
+    """Only the test observer remembers old screens for redaction checks."""
+
+    def __init__(self, on_preview, start=lambda: "s"):
+        self.on_preview = on_preview
+        self.start = start
+        self.history = []
+        self.visible = ()
+        self.polls = 0
+
+    def clear(self):
+        self.visible = ()
+
+    def show(self, lines):
+        self.visible = tuple(lines)
+        self.history.append(self.visible)
+
+    def read(self):
+        from threading import Event
+
+        self.polls += 1
+        if self.polls > 200:
+            raise RuntimeError("display stalled")
+        if len(self.history) == 1:
+            return self.start()
+        if len(self.history) == 2:
+            Event().wait(0.025)
+            return None
+        return self.on_preview()
+
+
+@skipUnless(DEPS, "public video wheels")
+class Console(TestCase):
+    setUp = IndexedCues.setUp
+    app = ProjectReview.app
+
+    def test_confirm_decline_cancel_and_close_without_reopening_movie(self):
+        from project_lab import owner_console as ui
+
+        app, (other, project) = self.app()
+        for key, status in (
+            ("a", "report_accepted"),
+            ("d", "declined"),
+            ("c", "cancelled"),
+            ("q", "closed"),
+        ):
+            screen = _Panel(lambda: key)
+            with patch(
+                "project_lab.project._View.asset", side_effect=AssertionError("asset")
+            ):
+                self.assertEqual(
+                    ui.present(app, project, self.owner, self.g, screen=screen), status
+                )
+            self.assertFalse(screen.visible)
+            self.assertEqual(len(screen.history), 3)
+            output = str(screen.history)
+            self.assertIn("区间内时标   2", output)
+            for word in (
+                self.key,
+                project,
+                other,
+                "local-fixture",
+                "命中素材",
+                "items_with_match",
+            ):
+                self.assertNotIn(word, output)
+        tasks = app.snapshot()["tasks"]
+        self.assertTrue(all(task["project"] == project for task in tasks))
+        self.assertCountEqual(
+            [t["state"] for t in tasks], ["cancelled"] * 3 + ["accepted"]
+        )
+
+    def test_expiry_clears_without_a_key_and_clock_rollback_cannot_extend(self):
+        from project_lab import owner_console as ui
+
+        app, (project, _) = self.app()
+        now = int(time() * 10**9)
+
+        def wait():
+            nonlocal now
+            now = self.g["expires"] * 10**9
+            return None
+
+        screen = _Panel(wait)
+        with patch.object(coverage, "time_ns", side_effect=lambda: now):
+            self.assertEqual(
+                ui.present(app, project, self.owner, self.g, screen=screen),
+                "unavailable",
+            )
+            self.assertFalse(screen.visible)
+            self.assertEqual(len(screen.history), 3)
+            now -= 180 * 10**9
+            self.assertEqual(
+                ui.present(app, project, self.owner, self.g, screen=screen),
+                "unavailable",
+            )
+        self.assertEqual(len(screen.history), 3)
+        self.assertEqual([t["state"] for t in app.snapshot()["tasks"]], ["cancelled"])
+
+    def test_no_display_on_private_or_changed_source(self):
+        from project_lab import owner_console as ui
+
+        app, (project, _) = self.app()
+        screen = _Panel(lambda: "a")
+        self.assertEqual(
+            ui.present(
+                app, project, self.owner, dict(self.g, scope="private"), screen=screen
+            ),
+            "unavailable",
+        )
+        self.assertFalse(screen.history)
+
+        def withdraw():
+            self.owner.withdraw(self.key)
+            return "s"
+
+        screen = _Panel(lambda: "a", withdraw)
+        self.assertEqual(
+            ui.present(app, project, self.owner, self.g, screen=screen), "unavailable"
+        )
+        self.assertLess(len(screen.history), 3)
+        self.assertFalse(app.snapshot()["tasks"])
+
+    def test_idle_preview_closes_on_host_revocation_then_source_withdrawal(self):
+        from project_lab import owner_console as ui
+        from time import sleep
+
+        app, (project, _) = self.app()
+        for i in range(2):
+            called = False
+
+            def withdraw():
+                nonlocal called
+                if not called:
+                    called = True
+                    if i:
+                        self.owner.withdraw(self.key)
+                    else:
+                        (task,) = app.snapshot()["tasks"]
+                        app.decide(task["id"], "revoke")
+                sleep(0.025)
+                return None
+
+            screen = _Panel(withdraw)
+            self.assertEqual(
+                ui.present(app, project, self.owner, self.g, screen=screen),
+                "unavailable",
+            )
+            self.assertTrue(called)
+            self.assertFalse(screen.visible)
+            self.assertLess(screen.polls, 200)
+        self.assertEqual(
+            [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 2
+        )
+
+    def test_cleanup_error_is_not_a_confirmed_cancellation(self):
+        from project_lab import owner_console as ui
+        from sqlite3 import OperationalError
+
+        app, (project, _) = self.app()
+        screen = _Panel(lambda: "c")
+        with patch.object(app, "decide", side_effect=OperationalError("owner-only")):
+            self.assertEqual(
+                ui.present(app, project, self.owner, self.g, screen=screen),
+                "unavailable",
+            )
+        self.assertFalse(screen.visible)
+        self.assertNotIn("owner-only", str(screen.history))
+        (task,) = app.snapshot()["tasks"]
+        self.assertEqual(task["state"], "review")
+        app.decide(task["id"], "revoke")
+
+    def test_close_during_processing_cannot_become_acceptance(self):
+        from project_lab import owner_console as ui
+        from threading import Event
+
+        app, (project, _) = self.app()
+        started = Event()
+        stop = Event()
+        run = app.run
+
+        def run_one(ident):
+            started.set()
+            if not stop.wait(10):
+                raise ValueError
+            return run(ident)
+
+        class Stop(_Panel):
+            def read(self):
+                if len(self.history) == 2:
+                    if not started.wait(10):
+                        raise ValueError
+                    return "c"
+                return super().read()
+
+            def clear(self):
+                super().clear()
+                stop.set()
+
+        screen = Stop(lambda: "a")
+        with patch.object(app, "run", side_effect=run_one):
+            self.assertEqual(
+                ui.present(app, project, self.owner, self.g, screen=screen), "cancelled"
+            )
+        self.assertEqual(len(screen.history), 2)
+        self.assertEqual(app.snapshot()["tasks"][0]["state"], "cancelled")
+
+    def test_queued_keys_cannot_confirm_and_cancel_survives_newline(self):
+        from project_lab import owner_console as ui
+
+        with (
+            patch("select.select", return_value=([1], [], [])),
+            patch("os.read", side_effect=[b"aa", b"a\n", b"c\r", b"q"]),
+        ):
+            self.assertEqual([ui._Screen.read() for _ in range(4)], ["", "", "c", "q"])
+
+
+@skipUnless(DEPS, "public video wheels")
+class LessonDisplay(TestCase):
+    setUp = fixtures.Preview.setUp
+    live = fixtures.Preview.live
+    rebuild = fixtures.Preview.rebuild
+    paired = Desk.paired
+    app = ProjectReview.app
+
+    def test_pair_display_and_no_automatic_reissue_after_rebuild(self):
+        from project_lab import owner_console as ui
+
+        app, (project, _) = self.app()
+        screen = _Panel(lambda: "a")
+        before = head(self.root)
+        grant = dict(self.paired(), check_removals=True)
+        self.assertEqual(
+            ui.present(app, project, self.owner, grant, screen=screen),
+            "report_accepted",
+        )
+        self.assertEqual(head(self.root), before)
+        self.assertIn("严格后", str(screen.history))
+        self.assertNotIn(self.args[1], str(screen.history))
+
+        def swap():
+            plan = self.owner.plan_retirement(
+                self.args[1], self.owner.indexes()["inventory"]
+            )
+            self.owner.retire_index(**plan)
+            self.rebuild()
+            return "s"
+
+        screen = _Panel(lambda: "a", swap)
+        self.assertEqual(
+            ui.present(app, project, self.owner, grant, screen=screen), "unavailable"
+        )
+        self.assertEqual(len(app.snapshot()["tasks"]), 1)
+        self.assertLess(len(screen.history), 3)
+
+
+@skipUnless(DEPS, "public video wheels")
+class OrderedDisplay(TestCase):
+    app = ProjectReview.app
+
+    def setUp(self):
+        IndexedCues.setUp(self)
+        self.grant = dict(
+            scope="public",
+            kind="ordered_frames",
+            expires=int(time()) + 180,
+            allow_full_decode=False,
+            item=self.key,
+            first=[0, 4, 16],
+            second=[1, 2, 2],
+            gap_ms=250,
+        )
+
+    def test_exact_gap_limit_adjacent_cuts_and_no_asset_fallback(self):
+        from project_lab import studio_review, owner_console
+
+        with (
+            patch.object(Project, "event_frames", side_effect=AssertionError("events")),
+            patch(
+                "project_lab.project._View.asset", side_effect=AssertionError("media")
+            ),
+            patch.object(coverage, "_measure", side_effect=AssertionError("fallback")),
+        ):
+            for change, expected in [
+                ({}, (1, 1)),
+                (dict(gap_ms=249), (1, 0)),
+                (dict(first=[0, 1, 2], gap_ms=0), (1, 1)),
+                (dict(first=[0, 1, 32], second=[1, 2, 32]), (0, 0)),
+            ]:
+                grant = dict(self.grant, **change)
+                preview = studio_review.once(self.owner, grant)
+                self.assertEqual(
+                    preview["totals"],
+                    dict(zip(("both_windows", "within_gap"), expected)),
+                )
+                if not expected[0]:
+                    self.assertIn("暂缓", str(owner_console._summary(grant, preview)))
+            with self.assertRaises(ValueError):
+                studio_review.once(self.owner, dict(self.grant, second=[1, 3, 2]))
+
+    def test_no_repurpose_and_no_gap_permission(self):
+        from project_lab import studio_review, studio_project
+
+        plan = studio_review.prepare(self.owner, self.grant)
+        pending = studio_review._Pending(plan)
+        app, (project, _) = self.app()
+        for delta in (
+            dict(scope="other"),
+            dict(first=[7, 9, 16]),
+            dict(first=[2, 3, 1]),
+            dict(allow_full_decode=True),
+            dict(gap_ms=True),
+            dict(second=[0, 1, 16]),
+            dict(gap_ms=120001),
+            dict(gap_ms=251),
+            dict(include_middle=True),
+            dict(channel="subtitle"),
+            dict(first=[0, 2, 16]),
+        ):
+            with self.assertRaises(ValueError):
+                studio_project.review(
+                    app,
+                    project,
+                    pending,
+                    dict(self.grant, **delta),
+                    decide=lambda _: True,
+                )
+        self.assertFalse(app.snapshot()["tasks"])
+
+    def test_revoke_after_display_prevents_accept(self):
+        from project_lab import owner_console
+
+        app, (project, _) = self.app()
+
+        def close_source():
+            self.owner.withdraw(self.key)
+            return "a"
+
+        screen = _Panel(close_source)
+        self.assertEqual(
+            owner_console.present(app, project, self.owner, self.grant, screen=screen),
+            "unavailable",
+        )
+        self.assertFalse(screen.visible)
+        self.assertIn("存在间隔", str(screen.history))
+        self.assertEqual(app.snapshot()["tasks"][0]["state"], "cancelled")

@@ -277,3 +277,51 @@ class Stability(TestCase):
                     [call.args[0] for call in opened.call_args_list],
                     [Path(lab.__file__)],
                 )
+
+
+class CrossSourceVotes(TestCase):
+    def test_joint_hold_is_charged_once_and_disagreement_is_not_joint_error(self):
+        from project_lab.source_votes import compare
+
+        correct = ("0", None)
+        wrong = ("1", None)
+        other = ("2", None)
+        hold = (None, "insufficient")
+        regular = [
+            [correct, wrong, wrong, correct, wrong],
+            [correct, wrong, other, correct, wrong],
+        ]
+        strict = [
+            [hold, wrong, wrong, correct, hold],
+            [hold, hold, other, correct, wrong],
+        ]
+        row = compare([regular, strict], ["0"] * 5)
+        self.assertEqual(row["regular"]["same_wrong"], 2)
+        self.assertEqual(row["regular"]["different_wrong"], 1)
+        self.assertEqual(row["strict"]["agreement"], dict(correct=1, wrong=0, held=4))
+        self.assertEqual(row["withheld_by"]["both"], dict(correct=1, wrong=0))
+        self.assertTrue(
+            all(
+                row["withheld_by"][k] == dict(correct=0, wrong=1)
+                for k in trial.video.TAGS
+            )
+        )
+
+    def test_strict_must_not_relabel_or_unhold_a_vote(self):
+        from project_lab.source_votes import compare
+
+        ok = [("0", None)]
+        for old in ([("1", None)], [(None, "hold")]):
+            with self.assertRaises(ValueError):
+                compare([[old, ok], [ok, ok]], ["0"])
+
+    def test_unsealed_comparison_does_not_open_answers(self):
+        from project_lab import source_votes as study
+
+        with (
+            patch.object(study, "freeze", return_value=("a", {}, {})),
+            patch.object(study, "read") as opened,
+        ):
+            with self.assertRaises(ValueError):
+                study.run([], "unused", "b")
+            opened.assert_not_called()
