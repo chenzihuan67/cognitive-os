@@ -325,3 +325,68 @@ class CrossSourceVotes(TestCase):
             with self.assertRaises(ValueError):
                 study.run([], "unused", "b")
             opened.assert_not_called()
+
+
+class OmissionAudit(TestCase):
+    def test_count_each_case_once_and_keep_held_separate_from_corrected(self):
+        from project_lab import omission_review as audit
+
+        rows = [
+            ["0", None, None, "1", "1"],
+            ["0", "0", None, "1", "2"],
+            [None, "1", "1", None, "1"],
+            ["1", "1", "1", "0", "2"],
+        ]
+        scores = audit._counts([[x, [None] * 5] for x in rows], ["0"] * 5)
+        self.assertEqual(
+            scores["regular"],
+            dict(
+                full_correct=2,
+                full_held=1,
+                full_wrong=2,
+                fragile_gain=1,
+                retained_correct_at_risk=1,
+                correct_to_wrong=2,
+                held_to_wrong=1,
+                wrong_after_every_omission=1,
+                wrong_once_held=1,
+                wrong_once_corrected=1,
+            ),
+        )
+        self.assertEqual(scores["strict"]["full_held"], 5)
+        self.assertEqual(sum(scores["strict"].values()), 5)
+
+    def test_omissions_are_frozen_before_labels(self):
+        from project_lab import omission_review as audit
+
+        matrix = [[["0"], [None]] for _ in range(256)]
+        matrix[127] = [["1"], ["1"]]
+        picked = audit._slices(matrix, 1)
+        self.assertEqual(len(picked), 10)
+        self.assertIs(picked[-1], matrix[127])
+        self.assertEqual(len({id(x) for x in picked}), 10)
+        with patch.object(
+            audit.lab,
+            "_inputs",
+            return_value=({"original": ["k"]}, {"original": matrix}),
+        ):
+            marker = audit.audit(None, None, None, None)
+            self.assertNotIn("groups", marker)
+            matrix[254] = [["1"], [None]]
+            with patch.object(audit, "read", wraps=audit.read) as opened:
+                with self.assertRaisesRegex(ValueError, "unsealed omissions"):
+                    audit.audit(
+                        None,
+                        None,
+                        None,
+                        None,
+                        answers=Path("not-read"),
+                        seal=marker["seal"],
+                    )
+                self.assertEqual(
+                    [call.args[0] for call in opened.call_args_list],
+                    [Path(audit.__file__)],
+                )
+        matrix[254] = [[None], ["0"]]
+        with self.assertRaises(ValueError):
+            audit._slices(matrix, 1)
