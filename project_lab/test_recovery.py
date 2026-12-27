@@ -56,6 +56,76 @@ class Recovery(unittest.TestCase):
     def check(self):
         return recovery.recover(self.origin, self.token, self.copy)
 
+    def test_local_authority_sealed_across_edits_and_reconstruction(self):
+        from project_lab.project import _gate, _retained, _seal
+
+        def verify(owner):
+            with owner._view.transaction() as (db, doc):
+                gate = _gate(db)
+                self.assertTrue(gate.protected)
+                self.assertNotEqual(gate.seal, _seal(doc, _retained(db, doc)))
+                return gate.origin
+
+        original = verify(self.live())
+        self.save()
+        for path in self.copy.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(original.encode(), path.read_bytes())
+        self.db.rename(self.path / "lost")
+        self.recover()
+        restored = Project(self.target, self.token)
+        fresh = verify(restored)
+        self.assertNotEqual(fresh, original)
+        restored.restore(self.frozen)
+        self.assertEqual(fresh, verify(Project(self.target, head(self.target))))
+
+    def test_changed_authority_blocks_live_and_catalog_free_recovery(self):
+        self.save()
+        with closing(sqlite3.connect(self.gate)) as db, db:
+            db.execute("UPDATE retention SET authority_id=?", ("0" * 32,))
+        with self.assertRaisesRegex(ValueError, "retention"):
+            self.live()
+        self.db.rename(self.path / "lost")
+        with self.assertRaisesRegex(ValueError, "retention"):
+            self.recover()
+        self.assertFalse(self.target.exists())
+
+    def test_legacy_gate_stays_readable_until_explicit_transfer(self):
+        from project_lab.project import _gate, _retained, _seal
+
+        for mode in ("seal", "review_origin"):
+            with self.subTest(mode=mode):
+                root = self.path / mode
+                create(root)
+                project = Project(root, head(root))
+                with project._view.transaction() as (db, doc):
+                    legacy = _seal(doc, _retained(db, doc))
+                    db.execute("DROP TABLE gate.retention")
+                    db.execute(
+                        "CREATE TABLE gate.retention(id INTEGER PRIMARY KEY,seal TEXT)"
+                    )
+                    db.execute("INSERT INTO gate.retention VALUES(1,?)", (legacy,))
+                    if mode == "review_origin":
+                        db.execute(
+                            "ALTER TABLE gate.retention ADD COLUMN review_origin TEXT"
+                        )
+                        db.execute(
+                            "UPDATE gate.retention SET review_origin=?", ("1" * 32,)
+                        )
+                with self.assertRaisesRegex(ValueError, "authority"):
+                    project.pending()
+                data = self.path / "public.txt"
+                data.write_text("test", encoding="utf8")
+                Project(root, head(root)).add([data])
+                old = Project(root, head(root))
+                with old._view.transaction() as (db, doc):
+                    self.assertFalse(_gate(db).protected)
+                    self.assertEqual(_gate(db).seal, _seal(doc, _retained(db, doc)))
+                dest = self.path / (mode + "-new")
+                old.handover(dest)
+                with Project(dest, head(dest))._view.transaction() as (db, doc):
+                    self.assertTrue(_gate(db).protected)
+
     def test_explicit_inclusion_and_cold_restore(self):
         with self.assertRaises(ValueError):
             self.live().recovery_copy(self.copy)

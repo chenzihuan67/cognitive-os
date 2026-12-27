@@ -5,10 +5,15 @@ registry, service, model or media input gets to discover neighboring roots.
 """
 
 from contextlib import contextmanager
+from dataclasses import dataclass
 import json
+import re
+from uuid import uuid4
 
 from media_lab.library import Library, _FileReview, remove_active, suspend_review
 from media_lab.portable import (
+    HEX,
+    ID,
     MAX_MANIFEST,
     digest,
     encoded,
@@ -76,17 +81,68 @@ def _combined(doc, hidden):
     return combined
 
 
-def _seal(doc, hidden):
-    return digest(encoded(["project-public/1", receipt(doc), hidden]))
+def _seal(doc, hidden, authority=None):
+    if authority is None:
+        return digest(encoded(["project-public/1", receipt(doc), hidden]))
+    return digest(encoded(["project-public/2", authority, receipt(doc), hidden]))
 
 
-def _check(db, doc):
-    hidden = _retained(db, doc)
+@dataclass(frozen=True)
+class _Gate:
+    seal: str
+    origin: str | None
+    protected: bool
+
+    def expected(self, doc, hidden):
+        return _seal(doc, hidden, self.origin if self.protected else None)
+
+
+def _gate(db, *, standalone=False):
+    """Use the same owner check during live transactions and catalog-free recovery."""
+    alias = "main" if standalone else "gate"
+    columns = [r[1] for r in db.execute(f"PRAGMA {alias}.table_info(retention)")]
+    # The first two experimental formats remain readable in place. Neither
+    # included the origin in its content seal. Never retry v1 after a v2 error.
     require(
-        db.execute("SELECT seal FROM gate.retention WHERE id=1").fetchone()
-        == (_seal(doc, hidden),),
-        "retention checkpoint mismatch",
+        columns
+        in (
+            ["id", "seal"],
+            ["id", "seal", "review_origin"],
+            ["id", "seal", "authority_id"],
+        ),
+        "unknown retention gate",
     )
+    rows = db.execute(f"SELECT * FROM {alias}.retention LIMIT 2").fetchall()
+    require(len(rows) == 1 and rows[0][0] == 1, "invalid retention gate")
+    seal = rows[0][1]
+    require(type(seal) is str and re.fullmatch(HEX, seal), "invalid retention seal")
+    origin = None
+    if len(columns) == 3:
+        origin = rows[0][2]
+        require(type(origin) is str and re.fullmatch(ID, origin), "invalid authority")
+    return _Gate(seal, origin, columns[-1] == "authority_id")
+
+
+def _create_gate(db, doc, hidden, *, successor=False):
+    # Never copy this ID into an export. A legacy reader must fail its v1
+    # comparison even when both the portable manifest and vectors are identical.
+    alias = "successor" if successor else "gate"
+    origin = uuid4().hex
+    db.execute(
+        f"CREATE TABLE {alias}.retention(id INTEGER PRIMARY KEY CHECK(id=1),"
+        "seal TEXT NOT NULL, authority_id TEXT NOT NULL)"
+    )
+    db.execute(
+        f"INSERT INTO {alias}.retention VALUES(1,?,?)",
+        (_seal(doc, hidden, origin), origin),
+    )
+
+
+def _check(db, doc, gate=None):
+    if gate is None:
+        gate = _gate(db)
+    hidden = _retained(db, doc)
+    require(gate.seal == gate.expected(doc, hidden), "retention checkpoint mismatch")
     return hidden
 
 
@@ -95,10 +151,7 @@ def create(root):
     store = _Store.create(root)
     with store.transaction() as (db, doc):
         db.execute("CREATE TABLE retained(item TEXT PRIMARY KEY, body BLOB NOT NULL)")
-        db.execute(
-            "CREATE TABLE gate.retention(id INTEGER PRIMARY KEY CHECK(id=1),seal TEXT NOT NULL)"
-        )
-        db.execute("INSERT INTO gate.retention VALUES(1,?)", (_seal(doc, {}),))
+        _create_gate(db, doc, {})
     return head(root)
 
 
@@ -114,18 +167,27 @@ class _View(_FileReview):
         self._store = store
         self.root = store.root
         self.expected = expected
+        with self._snapshot() as (_, _, gate):
+            self.authority = (gate.origin, gate.protected)
+
+    @contextmanager
+    def _snapshot(self):
+        with self._store.transaction() as (db, doc):
+            require(self.expected == receipt(doc), "wrong project or stale revision")
+            gate = _gate(db)
+            _check(db, doc, gate)
+            yield db, doc, gate
 
     @contextmanager
     def transaction(self):
-        with self._store.transaction() as (db, doc):
-            require(self.expected == receipt(doc), "wrong project or stale revision")
-            _check(db, doc)
+        with self._snapshot() as (db, doc, gate):
+            require(self.authority == (gate.origin, gate.protected), "stale authority")
             yield db, doc
 
     @staticmethod
     def commit(db, doc):
         token = Library.commit(db, doc)
-        seal = _seal(doc, _retained(db, doc))
+        seal = _gate(db).expected(doc, _retained(db, doc))
         require(
             db.execute("UPDATE gate.retention SET seal=? WHERE id=1", (seal,)).rowcount
             == 1
@@ -139,7 +201,6 @@ class Project:
     def __init__(self, root, expected):
         require(label(expected, 128), "expected version required")
         self._view = _View(_Store(root), expected)
-        self._view.current()
 
     def add(
         self,

@@ -11,7 +11,7 @@ import json
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event, Lock
+from threading import Lock
 from time import monotonic_ns, time_ns
 from uuid import uuid4
 
@@ -21,20 +21,33 @@ from media_lab.evidence import bounds
 from media_lab.portable import ID, digest, encoded, label, number, require, unique
 
 
-class _Expiry:
-    """A reopened session must not renew a grant, even if the wall clock moves."""
+class _Clock:
+    """Track the latest UTC estimate seen anywhere in this live session."""
 
-    def __init__(self, expires):
+    def __init__(self):
+        self._lock = Lock()
+        self._last = None
+
+    def now(self):
+        # Independent lock: expiry checks also run inside submission and review.
+        with self._lock:
+            tick, wall = monotonic_ns(), time_ns()
+            if self._last is not None:
+                prior_tick, prior_wall = self._last
+                wall = max(wall, prior_wall + max(0, tick - prior_tick))
+            self._last = (tick, wall)
+            return wall
+
+
+class _Expiry:
+    def __init__(self, clock, expires):
         require(number(expires, 1), "invalid expiry")
+        self.clock = clock
         self.end = expires * 1_000_000_000
-        self.limit = monotonic_ns() + self.end - time_ns()
-        self.elapsed = Event()
         self.check()
 
     def check(self):
-        if time_ns() >= self.end or monotonic_ns() >= self.limit:
-            self.elapsed.set()
-        require(not self.elapsed.is_set(), "expired frame request")
+        require(self.clock.now() < self.end, "expired frame request")
 
 
 def _windows(scope, windows):
@@ -157,6 +170,7 @@ class _Binding:
     request: str
     source: str
     location: str
+    authority: tuple[str | None, bool]
     selection_hash: str
     payload: bytes
     totals: bytes
@@ -175,6 +189,7 @@ class _Session:
 
         self._app = Studio(config)
         self._config = config
+        self._clock = _Clock()
         self._issued = {}
         self._measuring = set()
         self._lock = Lock()
@@ -207,7 +222,8 @@ class _Session:
         require(
             b
             and b.source == owner._view.expected
-            and b.location == str(owner._view.root),
+            and b.location == str(owner._view.root)
+            and b.authority == owner._view.authority,
             "unrelated report",
         )
         return b
@@ -233,7 +249,7 @@ class _Session:
 
     def submit_ranges(self, owner, scope, windows, *, expires, cancel=lambda: False):
         """Grant one [start, stop) interval per video until a UTC Unix second."""
-        deadline = _Expiry(expires)
+        deadline = _Expiry(self._clock, expires)
         return self._submit(owner, _windows(scope, windows), cancel, expiry=deadline)
 
     def _submit(self, owner, selection, cancel, *, expiry=None):
@@ -247,13 +263,13 @@ class _Session:
         else:
             identity = ["public-video-check/1", stamp]
         # Handover preserves the content revision, but not the authority to
-        # reuse jobs. Keep the location in this bounded session only. Neither
-        # the local path nor a deterministic path token enters Studio.
+        # reuse jobs. Even a return to the original path has a new gate.
+        # Neither the path nor the gate identity enters Studio.
         location = str(view.root)
-        key = (location, digest(encoded(identity)))
+        key = (location, view.authority, digest(encoded(identity)))
         with self._lock:
             for prior in self._issued.values():
-                if (prior.location, prior.selection_hash) == key:
+                if (prior.location, prior.authority, prior.selection_hash) == key:
                     require(prior.source == stamp)
                     prior.check_time()
                     return prior.request
@@ -282,7 +298,8 @@ class _Session:
                     request,
                     stamp,
                     location,
-                    key[1],
+                    view.authority,
+                    key[2],
                     payload,
                     totals,
                     count,

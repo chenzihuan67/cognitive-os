@@ -303,3 +303,104 @@ class Ranges(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "expired"),
         ):
             self.job.result(self.owner, r)
+
+    def test_observed_deadline_is_shared_across_requests(self):
+        first = self.submit()
+        second = self.submit(self.row(1))
+        self.finish(first)
+        self.finish(second)
+        self.wall.return_value = 2_000_000_000
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.job.result(self.owner, first)
+        self.wall.return_value = 1
+        self.job.reopen()
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.job.result(self.owner, second)
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.submit((self.keys[1], 1, 2, 16))
+        later = self.submit(expires=3)
+        self.mono.return_value = 1_000_000_000
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.job.run(self.owner, later)
+
+    def return_to_origin(self, restore):
+        old = self.owner
+        token = head(self.root)
+        away = self.base / "away"
+        with self.owner_io():
+            old.handover(away)
+            # Only the retired location and its inactive gate are archived.
+            self.root.rename(self.base / "inactive")
+            self.root.with_name("source.head.sqlite3").rename(
+                self.base / "inactive.head.sqlite3"
+            )
+            current = Project(away, token)
+            if restore:
+                backup = self.base / "backup"
+                current.recovery_copy(backup)
+                recover(away, token, backup, destination=self.root)
+            else:
+                current.handover(self.root)
+        self.assertEqual(head(self.root), token)
+        self.owner = self.live()
+        return old
+
+    def test_same_path_new_owner_cannot_reuse_old_tasks(self):
+        accepted = self.submit()
+        self.finish(accepted)
+        queued = self.submit(self.row(1))
+        preview = self.submit((self.keys[1], 1, 2, 16))
+        self.job.run(self.owner, preview)
+        old = self.return_to_origin(False)
+        self.job.reopen()
+        for action, token in (
+            (self.job.result, accepted),
+            (self.job.run, queued),
+            (self.job.accept, preview),
+            (self.job.cancel, queued),
+            (self.job.state, preview),
+        ):
+            with self.subTest(action=action.__name__), self.assertRaises(ValueError):
+                action(self.owner, token)
+        with self.assertRaises(ValueError):
+            self.job.result(old, accepted)
+        self.job.cancel(old, queued)
+        self.assertEqual(self.job.state(old, queued), "cancelled")
+        new = self.submit()
+        self.assertNotEqual(accepted, new)
+        self.finish(new)
+
+    def test_same_path_recovery_invalidates_open_handle(self):
+        request = self.submit()
+        self.finish(request)
+        old = self.return_to_origin(True)
+        with self.assertRaises(ValueError):
+            old.pending()
+        with self.assertRaises(ValueError):
+            self.job.result(self.owner, request)
+        self.assertNotEqual(request, self.submit())
+
+    def test_same_path_transfer_while_measuring(self):
+        original = self.owner
+
+        def replace():
+            if self.owner is original:
+                self.return_to_origin(False)
+            return False
+
+        with self.assertRaises(ValueError):
+            self.submit(cancel=replace)
+        self.assertFalse(self.job._app.snapshot()["tasks"])
+
+    def test_expiration_before_registration_survives_reopen(self):
+        def advance():
+            self.wall.return_value = 2_000_000_000
+            return False
+
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.submit(cancel=advance)
+        self.wall.return_value = 1
+        self.job.reopen()
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.submit()
+        self.assertFalse(self.job._app.snapshot()["tasks"])

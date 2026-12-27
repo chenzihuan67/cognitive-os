@@ -26,7 +26,7 @@ from media_lab.portable import (
     unique,
 )
 from . import move
-from .project import _Store, _check, _combined, _seal, head
+from .project import _Store, _check, _combined, _gate, head
 
 
 def _backup_metadata(token, hidden):
@@ -135,12 +135,10 @@ def _authority(root, expected):
             == [(1, expected, 1)],
             "stale or inactive copy",
         )
-        seals = db.execute("SELECT seal FROM retention WHERE id=1").fetchall()
-        require(len(seals) == 1, "no retention guard")
-        yield db, seals[0][0]
+        yield db, _gate(db, standalone=True)
 
 
-def _payload(root, expected, seal):
+def _payload(root, expected, gate):
     """Read only fixed names and digest-addressed blobs from the selected directory."""
     hidden = {}
     source = root
@@ -167,7 +165,7 @@ def _payload(root, expected, seal):
             for item in hidden.values():
                 unpack_item(item)
     doc = inspect_bundle(source, expected)
-    require(_seal(doc, hidden) == seal, "retention mismatched or omitted")
+    require(gate.expected(doc, hidden) == gate.seal, "retention mismatched or omitted")
     _combined(doc, hidden)
     if paused:
         require(_backup_metadata(expected, hidden) == raw, "noncanonical recovery copy")
@@ -184,8 +182,8 @@ def recover(root, expected, folder, *, destination=None):
     origin = path_check(root, True)
     base = path_check(folder, True)
     require(not base.is_relative_to(origin) and not origin.is_relative_to(base))
-    with _authority(origin, expected) as (_, seal):
-        source, doc, hidden, paused = _payload(base, expected, seal)
+    with _authority(origin, expected) as (_, gate):
+        source, doc, hidden, paused = _payload(base, expected, gate)
         report = _report(doc, hidden)
     if destination is None:
         return report
@@ -197,7 +195,7 @@ def recover(root, expected, folder, *, destination=None):
     staged = _Store.create(dest, restore=source, expected=expected, _pending=True)
     require(staged.identity == doc["library"])
     with _authority(origin, expected) as (db, current):
-        require(current == seal, "changed retention")
+        require(current == gate, "changed retention")
         move._attach(db, staged)
         move._populate(db, doc, hidden, paused=paused)
         move._switch(db, expected, from_guard=True)
