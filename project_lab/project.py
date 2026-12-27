@@ -153,6 +153,18 @@ class Project:
 
         return add_recording(self._view, parts, reference, scope)
 
+    def traces(self, keys, queries, *, reference=None, threshold=10, window=None):
+        from .traces import run
+
+        return run(
+            self._view,
+            keys,
+            queries,
+            reference=reference,
+            threshold=threshold,
+            window=window,
+        )
+
     def regions(self, key, start_ms, end_ms):
         from .regions import inspect
 

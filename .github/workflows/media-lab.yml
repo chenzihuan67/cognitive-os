@@ -82,6 +82,7 @@ jobs:
         run: |
           python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r project_lab/requirements-signal.txt
           python -B -m project_lab.impacts_trial
+          python -B -m project_lab.trace_trial
       - name: Compare bounded image crops and audio excerpts without a model
         run: python -B -m project_lab.overlap_trial controls
       - name: Check a mixed-rate reel in an independent OpenTimelineIO reader

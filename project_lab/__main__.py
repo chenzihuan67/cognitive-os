@@ -176,6 +176,20 @@ def run(argv=None):
     c.add_argument("--select", nargs=2, type=int, metavar=("UNIT", "REV"))
     c.add_argument("--context-ms", type=int, default=1000)
     c.add_argument("--limit", type=int, default=16)
+    c = cmd("trace")
+    c.add_argument("items", nargs="+")
+    c.add_argument(
+        "--cue", nargs=2, action="append", metavar=("CHANNEL", "TEXT"), required=True
+    )
+    c.add_argument(
+        "--gap-ms", type=int, nargs=2, action="append", metavar=("MIN", "MAX")
+    )
+    c.add_argument("--overlap", action="store_true")
+    c.add_argument("--window", nargs=3, type=int, metavar=("START", "END", "RATE"))
+    c.add_argument("--threshold", type=int, default=10)
+    c.add_argument("--reference")
+    c.add_argument("--limit", type=int, default=8)
+    c.add_argument("--offset", type=int, default=0)
     c = cmd("reel-otio")
     c.add_argument("items", nargs="+")
     c.add_argument("--reference")
@@ -338,6 +352,21 @@ def run(argv=None):
             revision=revision,
             context_ms=args.context_ms,
             limit=args.limit,
+        )
+    if args.cmd == "trace":
+        query = dict(
+            cues=args.cue,
+            gaps=args.gap_ms,
+            overlap=args.overlap,
+            offset=args.offset,
+            limit=args.limit,
+        )
+        return project.traces(
+            args.items,
+            [query],
+            reference=args.reference,
+            threshold=args.threshold,
+            window=args.window,
         )
     if args.cmd == "reel-otio":
         return project.reel_otio(

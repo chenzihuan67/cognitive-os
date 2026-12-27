@@ -131,15 +131,19 @@ def _cover(spans, window):
     )
 
 
-def _verify_audio(item, blob):
+def _verify_audio(item, blob, observe=None):
     """Reject an old transcription with an ambiguous clock or changed decoded track."""
     from .decode import waveform, pcm16
     from .library import recording
 
     cues = [u for u in item["units"] if u["channel"] == "speech"]
-    if not cues:
+    if not cues and observe is None:
         return dict(transcript_units=0, sample_clock_verified=False)
     samples = waveform(blob, item["assets"][0]["kind"])
+    if observe is not None:
+        observe(samples)
+    if not cues:
+        return dict(transcript_units=0, sample_clock_verified=False)
     require(recording(item) == digest(pcm16(samples)), "unverified transcript track")
     require(
         all(bounds(u)[1] * 16000 <= len(samples) for u in cues),

@@ -66,7 +66,7 @@ def _plan(doc, keys):
     return plans, scale
 
 
-def _stream(view, doc, plans, rate, proof, parts):
+def _stream(view, doc, plans, rate, proof, parts, *, audio_scan=None):
     """Follow one item's clock exactly before moving on to the next item."""
     start = time.monotonic()
     pixels = count = 0
@@ -76,7 +76,10 @@ def _stream(view, doc, plans, rate, proof, parts):
             blob = view.asset(db, item["assets"][0])
             for a in item["assets"][1:]:
                 view.asset(db, a)
-        audio = _verify_audio(item, blob)
+        if audio_scan is None:
+            audio = _verify_audio(item, blob)
+        else:
+            audio = _verify_audio(item, blob, lambda samples: audio_scan(key, samples))
         subset = [u["span"] for u in item["units"] if u["channel"] == "frame"]
         pos = 0
         initial = count
