@@ -279,9 +279,11 @@ def play(
     proof = sha256()
     proof.update(b"reel-yuv420p/1\n")
     parts = []
-    from .repeats import DisplayRuns
+    runs = None
+    if repeats:
+        from .repeats import DisplayRuns
 
-    runs = DisplayRuns() if repeats else None
+        runs = DisplayRuns()
     pcm = _PCM(pcm_proof, pcm_reference)
     report = scan_frames(
         _stream(view, doc, plans, rate, proof, parts, pcm=pcm, runs=runs),

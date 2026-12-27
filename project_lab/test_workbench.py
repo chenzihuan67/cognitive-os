@@ -9,7 +9,7 @@ from unittest.mock import patch
 from media_lab import windows_accept
 from media_lab.test_media import DEPS
 from project_lab import one_windows as kit, workbench_check as check
-from project_lab.windows_bundle import ENTRY
+from project_lab.windows_bundle import ENTRY, INCLUDED
 
 
 def fixture(root):
@@ -35,6 +35,11 @@ def fixture(root):
 
 
 class Acceptance(unittest.TestCase):
+    def test_replay_components_ship_together(self):
+        for name in ("project", "reel", "repeats", "sheet_trial", "workbench_check"):
+            self.assertEqual(INCLUDED.count(name), 1)
+            self.assertTrue(Path(__file__).with_name(name + ".py").is_file())
+
     def test_offline_set_and_single_launcher(self):
         self.assertNotIn("--personal-summary", ENTRY)
         self.assertNotIn("%*", ENTRY)

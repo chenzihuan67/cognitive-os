@@ -903,3 +903,45 @@ class Desk(TestCase):
             review._Pending(spec)
         self.owner = self.live()
         self.assertEqual(self.send(spec["grant"])[0], 0)
+
+    def test_read_only_owner_and_exact_grant_are_both_required(self):
+        import sqlite3
+        from project_lab import studio_review as review
+
+        ticket = review.prepare(self.owner, self.grant())
+        pending = review._Pending(ticket)
+        before = deepcopy(ticket["grant"])
+        ticket["grant"]["windows"][0][2] = 3
+        with patch.object(
+            coverage, "session", side_effect=AssertionError("unexpected work")
+        ):
+            for other in (
+                ticket["grant"],
+                self.paired(),
+                dict(before, expires=before["expires"] + 1),
+            ):
+                with self.assertRaisesRegex(ValueError, "changed review grant"):
+                    review.once(pending, other)
+        with pending._view.transaction() as (db, _):
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            for table in ("gate.retention", "main.assets"):
+                with self.assertRaises(sqlite3.OperationalError):
+                    db.execute(f"DELETE FROM {table} WHERE 0")
+        self.assertEqual(review.once(pending, before)["status"], "preview_only")
+
+    def test_unprotected_legacy_origin_cannot_issue_or_reuse(self):
+        from project_lab import studio_review as review
+        from project_lab.project import _retained, _seal
+
+        ticket = review.prepare(self.owner, self.grant())
+        with self.owner._view.transaction() as (db, doc):
+            legacy = _seal(doc, _retained(db, doc))
+            db.execute(
+                "ALTER TABLE gate.retention RENAME COLUMN authority_id TO review_origin"
+            )
+            db.execute("UPDATE gate.retention SET seal=?", (legacy,))
+        self.assertEqual(ticket["expected"], head(self.root))
+        with self.assertRaisesRegex(ValueError, "upgrade"):
+            review.prepare(self.live(), self.grant())
+        with self.assertRaisesRegex(ValueError, "upgrade"):
+            review._Pending(ticket)

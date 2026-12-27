@@ -18,7 +18,7 @@ from media_lab.portable import (
     unique,
 )
 from . import coverage, indexes
-from .project import _Store, _View
+from .project import _Store, _View, _gate
 
 
 def parse(raw):
@@ -56,8 +56,9 @@ def validate(grant):
 
 def _stamp(view, db, grant):
     # A stale-request check in the trusted owner process, never authentication.
-    generation = indexes.review_generation(db)
-    require(generation[0] is not None, "upgrade the owner gate first")
+    gate = _gate(db)
+    require(gate.protected and gate.origin is not None, "upgrade the owner gate first")
+    generation = (gate.origin, indexes.retirement(db))
     return digest(
         encoded(["studio-local/1", str(view.root), view.expected, generation, grant])
     )
@@ -77,7 +78,7 @@ def prepare(owner, grant):
 
 class _Bound(_View):
     def __init__(self, spec):
-        self._grant = spec["grant"]
+        self._grant = deepcopy(spec["grant"])
         self._binding = spec["binding"]
         super().__init__(
             _Store(path_check(spec["root"], directory=True)), spec["expected"]
@@ -86,6 +87,10 @@ class _Bound(_View):
     @contextmanager
     def _snapshot(self):
         with super()._snapshot() as (db, doc, gate):
+            # Reuse the existing consistency lock. Restrict statements before
+            # passing this connection to any observation or selection code.
+            db.execute("PRAGMA query_only=ON")
+            require(db.execute("PRAGMA query_only").fetchone() == (1,))
             require(self._binding == _stamp(self, db, self._grant), "stale request")
             yield db, doc, gate
 
@@ -126,6 +131,10 @@ def once(owner, grant, *, decide=None):
     require(decide is None or callable(decide))
     spec = deepcopy(grant)
     validate(spec)
+    view = owner._view
+    require(view.authority[1] is True, "protected owner gate required")
+    if isinstance(view, _Bound):
+        require(encoded(spec) == encoded(view._grant), "changed review grant")
     with coverage.session() as jobs:
         task = _submit(jobs, owner, spec)
         try:
