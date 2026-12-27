@@ -1,0 +1,1559 @@
+{
+  "audio": {
+    "script": "3e7f12e5336084aa34fa6ab83411a25adbe767c29b26160b6ff7cbc327732c78",
+    "stats": {
+      "clips": 16,
+      "contained": 4334477,
+      "excluded_straddling": 13,
+      "halves": 32,
+      "seam_exact": 3
+    },
+    "studio": true
+  },
+  "base": "c3a165bd2cb9c0a3e86ad083ba04f4b52d369302",
+  "code": "73cd6e6119b527cff7b8160fd6c6e317ef8f1f6c",
+  "date_utc": "2026-12-27",
+  "encodings": {
+    "halves": [
+      {
+        "image_encodings": 40,
+        "new_clips": 1,
+        "unavailable_grids": 0
+      },
+      {
+        "image_encodings": 600,
+        "new_clips": 15,
+        "unavailable_grids": 0
+      }
+    ],
+    "prior_reused": 32,
+    "whole": {
+      "image_encodings": 240,
+      "new": 24,
+      "reused": 0
+    }
+  },
+  "license": "Perception Test validation, Copyright 2022 DeepMind Technologies Limited, CC BY 4.0. Derived selection, public labels, hashes and aggregate counts. https://github.com/google-deepmind/perception_test",
+  "oracle": {
+    "counts": {
+      "decisions": 1200,
+      "half_marks": 320,
+      "pair_results": 240,
+      "transitions": 480,
+      "whole_marks": 80
+    },
+    "source": "07a64b9b978fb3ef8a64753aa93af09d015a8991453501fa5bcabb960bf1d6f3",
+    "studio": true
+  },
+  "platform": "isolated Linux CPU",
+  "prior_regression": {
+    "columns": [
+      "correct",
+      "wrong",
+      "held",
+      "new_wrong",
+      "lost_correct"
+    ],
+    "encodings": 0,
+    "posthoc": true,
+    "prediction": "b88c4279dd1d48c9fbdd0dc7f412e2521ef530df7c99c24a19d1416045c63e6c",
+    "results": {
+      "pairs": {
+        "baseline": {
+          "centroid": [
+            13,
+            8,
+            11,
+            0,
+            0
+          ],
+          "regular": [
+            9,
+            3,
+            20,
+            0,
+            0
+          ],
+          "regular_control": [
+            8,
+            3,
+            21,
+            0,
+            0
+          ],
+          "strict": [
+            6,
+            3,
+            23,
+            0,
+            0
+          ],
+          "strict_control": [
+            6,
+            3,
+            23,
+            0,
+            0
+          ]
+        },
+        "expand": {
+          "centroid": [
+            13,
+            3,
+            16,
+            0,
+            1
+          ],
+          "regular": [
+            9,
+            1,
+            22,
+            0,
+            2
+          ],
+          "regular_control": [
+            8,
+            1,
+            23,
+            0,
+            2
+          ],
+          "strict": [
+            7,
+            1,
+            24,
+            0,
+            1
+          ],
+          "strict_control": [
+            7,
+            1,
+            24,
+            0,
+            1
+          ]
+        },
+        "replace": {
+          "centroid": [
+            12,
+            3,
+            17,
+            0,
+            4
+          ],
+          "regular": [
+            7,
+            1,
+            24,
+            0,
+            4
+          ],
+          "regular_control": [
+            7,
+            1,
+            24,
+            0,
+            3
+          ],
+          "strict": [
+            3,
+            1,
+            28,
+            0,
+            5
+          ],
+          "strict_control": [
+            3,
+            1,
+            28,
+            0,
+            5
+          ]
+        }
+      },
+      "patterns": {
+        "baseline": {
+          "centroid": [
+            2,
+            4,
+            6,
+            0,
+            0
+          ],
+          "regular": [
+            2,
+            1,
+            9,
+            0,
+            0
+          ],
+          "regular_control": [
+            2,
+            1,
+            9,
+            0,
+            0
+          ],
+          "strict": [
+            0,
+            0,
+            12,
+            0,
+            0
+          ],
+          "strict_control": [
+            0,
+            0,
+            12,
+            0,
+            0
+          ]
+        },
+        "expand": {
+          "centroid": [
+            3,
+            3,
+            6,
+            1,
+            0
+          ],
+          "regular": [
+            2,
+            0,
+            10,
+            0,
+            1
+          ],
+          "regular_control": [
+            2,
+            0,
+            10,
+            0,
+            1
+          ],
+          "strict": [
+            0,
+            0,
+            12,
+            0,
+            0
+          ],
+          "strict_control": [
+            0,
+            0,
+            12,
+            0,
+            0
+          ]
+        },
+        "replace": {
+          "centroid": [
+            2,
+            4,
+            6,
+            3,
+            2
+          ],
+          "regular": [
+            1,
+            0,
+            11,
+            0,
+            2
+          ],
+          "regular_control": [
+            1,
+            0,
+            11,
+            0,
+            2
+          ],
+          "strict": [
+            1,
+            0,
+            11,
+            0,
+            0
+          ],
+          "strict_control": [
+            1,
+            0,
+            11,
+            0,
+            0
+          ]
+        }
+      },
+      "single": {
+        "baseline": {
+          "centroid": [
+            7,
+            16,
+            9,
+            0,
+            0
+          ],
+          "regular": [
+            1,
+            9,
+            22,
+            0,
+            0
+          ],
+          "regular_control": [
+            1,
+            8,
+            23,
+            0,
+            0
+          ],
+          "strict": [
+            1,
+            3,
+            28,
+            0,
+            0
+          ],
+          "strict_control": [
+            1,
+            2,
+            29,
+            0,
+            0
+          ]
+        },
+        "expand": {
+          "centroid": [
+            6,
+            8,
+            18,
+            0,
+            1
+          ],
+          "regular": [
+            4,
+            5,
+            23,
+            1,
+            0
+          ],
+          "regular_control": [
+            4,
+            5,
+            23,
+            1,
+            0
+          ],
+          "strict": [
+            1,
+            5,
+            26,
+            3,
+            1
+          ],
+          "strict_control": [
+            1,
+            5,
+            26,
+            3,
+            1
+          ]
+        },
+        "replace": {
+          "centroid": [
+            4,
+            6,
+            22,
+            0,
+            3
+          ],
+          "regular": [
+            2,
+            4,
+            26,
+            1,
+            1
+          ],
+          "regular_control": [
+            2,
+            3,
+            27,
+            1,
+            1
+          ],
+          "strict": [
+            1,
+            3,
+            28,
+            2,
+            1
+          ],
+          "strict_control": [
+            1,
+            2,
+            29,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "scored_before": true,
+    "script": "0e7a75e0851eb2239aa5ed214bb5202a7d46e66558fad6e1596b6908a189474a",
+    "studio": true
+  },
+  "reels": {
+    "aggregates": [
+      {
+        "accepted": 2,
+        "cancel_duplicate": 2,
+        "contained": 174,
+        "crossed_seams": 7,
+        "frames": 3837,
+        "fresh_equal": 2,
+        "gap_refused": 1,
+        "grants": 16,
+        "indexed": 179,
+        "old_owner_refused": 2,
+        "old_read_refused": 2,
+        "total_ms_floor": 127843,
+        "windows": 4,
+        "withdraw_refused": 2
+      },
+      {
+        "accepted": 2,
+        "cancel_duplicate": 2,
+        "contained": 198,
+        "crossed_seams": 7,
+        "frames": 4587,
+        "fresh_equal": 2,
+        "gap_refused": 1,
+        "grants": 16,
+        "indexed": 201,
+        "old_owner_refused": 2,
+        "old_read_refused": 2,
+        "total_ms_floor": 153729,
+        "windows": 4,
+        "withdraw_refused": 2
+      }
+    ],
+    "generated": {
+      "accepted": 1141,
+      "exact_parts": 10353,
+      "gaps_refused": 907,
+      "large_denominator": 377,
+      "script": "7b037f1fa8f2af454e1f85d7b9bf0590dcb72ec9e2732ff0e49cc6b60597c470",
+      "seed": 271227
+    },
+    "max_internal_denominator_bits": [
+      55,
+      73
+    ],
+    "script": "14de1262904685d8935c470c83d8db2d19e9f48a1338f7e22041e0d251f01941"
+  },
+  "replay": {
+    "independent_copy": true,
+    "modified_vote_rejected": true,
+    "reuse": {
+      "halves": {
+        "image_encodings": 0,
+        "new_clips": 0,
+        "unavailable_grids": 0
+      },
+      "whole": {
+        "image_encodings": 0,
+        "new": 0,
+        "reused": 56
+      }
+    },
+    "script": "07f36cfe36ee53f271f3a8132d0c19c28d89db068c6993fe929eb814b569371d",
+    "temporary_removed": true
+  },
+  "scores": {
+    "baseline": {
+      "centroid": {
+        "grids": {
+          "aligned": 6,
+          "conflict": 1,
+          "held": 9
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 4,
+              "held": 3,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 6,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 1,
+              "wrong": 2
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 7,
+            "other": 1,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 4,
+            "held": 10,
+            "wrong": 2
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 7,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 6,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 3
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 1,
+            "same_answer": 1
+          },
+          "total": {
+            "correct": 7,
+            "held": 6,
+            "wrong": 3
+          }
+        }
+      },
+      "regular": {
+        "grids": {
+          "aligned": 2,
+          "held": 14
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 1,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 13,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 3,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 13,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 3,
+            "held": 13,
+            "wrong": 0
+          }
+        }
+      },
+      "regular_control": {
+        "grids": {
+          "aligned": 2,
+          "held": 14
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 1,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 13,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 3,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 13,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 3,
+            "held": 13,
+            "wrong": 0
+          }
+        }
+      },
+      "strict": {
+        "grids": {
+          "aligned": 2,
+          "held": 14
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        }
+      },
+      "strict_control": {
+        "grids": {
+          "aligned": 2,
+          "held": 14
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    "expand": {
+      "centroid": {
+        "grids": {
+          "aligned": 6,
+          "conflict": 1,
+          "held": 9
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 6,
+              "held": 2,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 6,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 2,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 1,
+            "incomplete": 7,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 6,
+            "held": 10,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 7,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 1,
+              "held": 5,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 1,
+              "wrong": 2
+            }
+          },
+          "pairs": {
+            "both_correct": 1,
+            "incomplete": 5,
+            "other": 1,
+            "same_answer": 1
+          },
+          "total": {
+            "correct": 8,
+            "held": 6,
+            "wrong": 2
+          }
+        }
+      },
+      "regular": {
+        "grids": {
+          "aligned": 3,
+          "held": 13
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 3,
+              "held": 3,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 10,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 3,
+            "held": 13,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 3,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 3,
+              "held": 10,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 1,
+            "incomplete": 7,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 6,
+            "held": 10,
+            "wrong": 0
+          }
+        }
+      },
+      "regular_control": {
+        "grids": {
+          "aligned": 3,
+          "held": 13
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 3,
+              "held": 3,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 10,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 3,
+            "held": 13,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 3,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 3,
+              "held": 10,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 1,
+            "incomplete": 7,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 6,
+            "held": 10,
+            "wrong": 0
+          }
+        }
+      },
+      "strict": {
+        "grids": {
+          "aligned": 2,
+          "held": 14
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        }
+      },
+      "strict_control": {
+        "grids": {
+          "aligned": 2,
+          "held": 14
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 2,
+              "held": 0,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    "replace": {
+      "centroid": {
+        "grids": {
+          "aligned": 3,
+          "conflict": 1,
+          "held": 12
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 3,
+              "held": 3,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 10,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 3,
+            "held": 13,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 4,
+              "held": 3,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 2,
+              "held": 4,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 3,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 1,
+            "incomplete": 7,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 6,
+            "held": 10,
+            "wrong": 0
+          }
+        }
+      },
+      "regular": {
+        "grids": {
+          "aligned": 1,
+          "held": 15
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 1,
+              "held": 1,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 1,
+            "held": 15,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 1,
+              "held": 2,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 1,
+              "held": 12,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        }
+      },
+      "regular_control": {
+        "grids": {
+          "aligned": 1,
+          "held": 15
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 1,
+              "held": 1,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 1,
+            "held": 15,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 1,
+              "held": 2,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 1,
+              "held": 12,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 2,
+            "held": 14,
+            "wrong": 0
+          }
+        }
+      },
+      "strict": {
+        "grids": {
+          "held": 16
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 0,
+              "held": 1,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 15,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 0,
+            "held": 16,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 1,
+              "held": 1,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 1,
+            "held": 15,
+            "wrong": 0
+          }
+        }
+      },
+      "strict_control": {
+        "grids": {
+          "held": 16
+        },
+        "retained": {
+          "changes": {
+            "correct": {
+              "correct": 0,
+              "held": 1,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 15,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 0,
+            "held": 16,
+            "wrong": 0
+          }
+        },
+        "whole": {
+          "changes": {
+            "correct": {
+              "correct": 1,
+              "held": 1,
+              "wrong": 0
+            },
+            "held": {
+              "correct": 0,
+              "held": 14,
+              "wrong": 0
+            },
+            "wrong": {
+              "correct": 0,
+              "held": 0,
+              "wrong": 0
+            }
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 8,
+            "other": 0,
+            "same_answer": 0
+          },
+          "total": {
+            "correct": 1,
+            "held": 15,
+            "wrong": 0
+          }
+        }
+      }
+    }
+  },
+  "seal": {
+    "groups": 3,
+    "seal": "72c888cf5d5f91e1df4ea33805f676e11ea59b2b7c28b6c1c85dfb6289b53af0"
+  },
+  "selection": {
+    "eligible": 247,
+    "frozen": "62750388fe36a443e718625931ffe4e642aede7aec9ff685bc4519e209b89234",
+    "manifest": "ca57c9e7f09ce5f3342339d8b4872ff3a121b202c1c8052935cdfa0de3124f21",
+    "new_teachers": 8,
+    "prior_ids": 284,
+    "protocol": "c7ffbdf22879042ccff3174c6876937e7735f1151e8ef477e0f80ddf72606084",
+    "range_bytes": 110347230,
+    "target_pairs": 8,
+    "temporal": "bcf846b07c26e78f542d071cf68247553cd4fcef3a298dadad291813e5f7dbc0"
+  },
+  "tests": {
+    "cpu": {
+      "recent": {
+        "completed": 2,
+        "files": 6,
+        "model_calls": 0,
+        "reopened": true,
+        "suite": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 46,
+            "skipped": 0,
+            "total": 46
+          },
+          "log_bytes": 5591,
+          "status": "ok"
+        },
+        "temporary_removed": true
+      },
+      "scenes": {
+        "completed": 2,
+        "files": 4,
+        "model_calls": 0,
+        "reopened": true,
+        "suite": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 52,
+            "skipped": 0,
+            "total": 52
+          },
+          "log_bytes": 7185,
+          "status": "ok"
+        },
+        "temporary_removed": true
+      },
+      "studio": {
+        "completed": 2,
+        "files": 4,
+        "model_calls": 0,
+        "reopened": true,
+        "suite": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 24,
+            "skipped": 0,
+            "total": 24
+          },
+          "log_bytes": 3182,
+          "status": "ok"
+        },
+        "temporary_removed": true
+      }
+    },
+    "doc_example_passed_separately": true,
+    "failed": 0,
+    "passed": 193,
+    "prior_combined_run": "not completed within 180s; omitted",
+    "skipped": 0,
+    "suites": {
+      "precision": 47,
+      "recent": 46,
+      "remaining": 24,
+      "scenes": 52,
+      "studio": 24
+    }
+  }
+}
