@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-actions-b7f3aeb-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-26 23:39:46 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b7f3aeb6a2b784cd42b67a16aab77515ba2bca90",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "a39ceed97fa8f92e6b0d87737be245e670b2945d",
+  "status": "Action audit at f329874, public hosted Windows and Ubuntu ran 113 + 156 tests each and AppContainer passed (52028873856). 3 offline CPU CLI encoders + sound. 20 paired videos scored, X-CLIP 23/40 and 0 top-choice reversals. Independent frame and Studio checks. Batch resume after incomplete full local run, 155+1 local and separate Node pass.",
+  "releasedAt": "2026-12-27 00:10:37 UTC",
+  "next": "No general motion reliability or private approval. No core, main, stable or home actions. Separate CAS for state transitions, motion controls and reversible examples."
 }
