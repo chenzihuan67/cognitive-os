@@ -22,6 +22,23 @@ def run(argv=None):
 
     cmd("init")
     cmd("head")
+    c = cmd("sheet")
+    c.add_argument(
+        "destination", type=Path, help="new local folder for public plaintext copies"
+    )
+    c.add_argument(
+        "--mark",
+        nargs=3,
+        action="append",
+        required=True,
+        metavar=("ITEM", "UNIT", "REV"),
+    )
+    c.add_argument("--include-text", action="store_true")
+    c.add_argument(
+        "--neighbors",
+        action="store_true",
+        help="also export adjacent frames inside each segment",
+    )
     c = cmd("compare-lessons")
     c.add_argument("baseline")
     c.add_argument("candidate")
@@ -394,6 +411,13 @@ def run(argv=None):
                 window=args.window,
             )
         return dict(removed=project.drop_index(model))
+    if args.cmd == "sheet":
+        return project.sheet(
+            args.destination,
+            [(k, int(n), int(r)) for k, n, r in args.mark],
+            include_text=args.include_text,
+            neighbors=args.neighbors,
+        )
     if args.cmd == "marker":
         return project.marker(
             args.key, args.unit, args.revision, include_text=args.include_text

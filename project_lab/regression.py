@@ -49,6 +49,7 @@ def binding():
                         "impact.json",
                         "perception.json",
                         "point_sample.json",
+                        "sheet.css",
                         "state_media.json",
                         "state_split.json",
                         "transfer.json",

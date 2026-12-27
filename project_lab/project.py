@@ -251,6 +251,17 @@ class Project:
 
         return preview(self._view, key, edit=None, term=term)
 
+    def sheet(self, destination, marks, *, include_text=False, neighbors=False):
+        from .sheet import export
+
+        return export(
+            self._view,
+            destination,
+            marks,
+            include_text=include_text,
+            neighbors=neighbors,
+        )
+
     def marker(self, key, unit, revision, *, include_text=False):
         from media_lab.marker import marker
 
