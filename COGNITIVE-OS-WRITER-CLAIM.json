@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-replacement-40bed98-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 00:32:51 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "40bed98cc3a8a1deca6c74dfd1a51b28a6d01ade",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "20fbb612d1487c38db9a59675d7935b996ac8a1f",
+  "status": "db75d5c passed all three CI jobs in 52032565356. Two coexisting image indexes and 56/56 replay agreement on 44 fixed public images. Cold retirement, competing edits and handover verified. No automatic switching.",
+  "releasedAt": "2026-12-27 00:43:24 UTC",
+  "next": "One profile loses 4 previously correct cases and gains 2 on this public sample. No private or home approval. New CAS and fresh PR review required. Main, core, stable unchanged."
 }
