@@ -137,6 +137,7 @@ class Acceptance(unittest.TestCase):
                 side_effect=ValueError("private text"),
             ),
             patch("project_lab.recovery_trial.exercise", return_value={"ok": 1}),
+            patch("project_lab.growth_trial.demo", return_value={"ok": 1}),
             patch("project_lab.scratch_trial.run", return_value={"ok": 1}),
             patch("project_lab.sheet_trial.demo", return_value={"ok": 1}),
         ):

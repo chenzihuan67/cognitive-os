@@ -144,7 +144,13 @@ def replay(work, batch, scores, provider):
 
 
 def local():
-    from . import bracket_trial, recovery_trial, scratch_trial, sheet_trial
+    from . import (
+        bracket_trial,
+        growth_trial,
+        recovery_trial,
+        scratch_trial,
+        sheet_trial,
+    )
 
     summary = {}
     for name in ("motion", "recovery", "learning", "review"):
@@ -156,7 +162,9 @@ def local():
                 elif name == "recovery":
                     result = recovery_trial.exercise()
                 elif name == "learning":
-                    result = scratch_trial.run()
+                    result = dict(
+                        scratch_trial.run(), effects=growth_trial.demo(folder)
+                    )
                 else:
                     result = sheet_trial.demo(folder, folder / "example")
             require(not folder.exists())

@@ -434,6 +434,11 @@ class Project:
 
         return contrast_examples(self._view, key, encoder, examples, margin=margin)
 
+    def lesson_effects(self, profile, examples, cases):
+        from .growth import inspect
+
+        return inspect(self._view, profile, examples, cases)
+
     def compare_lessons(self, baseline, candidate, examples, cases):
         from .rehearsal import compare
 

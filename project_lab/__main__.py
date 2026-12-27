@@ -76,17 +76,21 @@ def run(argv=None):
         action="store_true",
         help="also export adjacent frames inside each segment",
     )
-    c = cmd("compare-lessons")
-    c.add_argument("baseline")
-    c.add_argument("candidate")
-    for opt in ("--example", "--case"):
-        c.add_argument(
-            opt,
-            nargs=3,
-            required=True,
-            action="append",
-            metavar=("ITEM", "UNIT", "REV"),
-        )
+    for name in ("lesson-effects", "compare-lessons"):
+        c = cmd(name)
+        if name == "lesson-effects":
+            c.add_argument("profile")
+        else:
+            c.add_argument("baseline")
+            c.add_argument("candidate")
+        for opt in ("--example", "--case"):
+            c.add_argument(
+                opt,
+                nargs=3,
+                required=True,
+                action="append",
+                metavar=("ITEM", "UNIT", "REV"),
+            )
     cmd("indexes")
     c = cmd("retire-index")
     c.add_argument("profile")
@@ -357,11 +361,15 @@ def run(argv=None):
             else None,
         )
     project = Project(args.root, args.expected)
-    if args.cmd == "compare-lessons":
+    if args.cmd in ("compare-lessons", "lesson-effects"):
 
         def triples(rows):
             return [(k, int(n), int(rev)) for k, n, rev in rows]
 
+        if args.cmd == "lesson-effects":
+            return project.lesson_effects(
+                args.profile, triples(args.example), triples(args.case)
+            )
         return project.compare_lessons(
             args.baseline, args.candidate, triples(args.example), triples(args.case)
         )
