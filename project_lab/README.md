@@ -4,6 +4,8 @@
 
 [把草稿和选定的来源放在一起核对](LINKS.md)
 
+[新试验 · 反例影响、语音前文、跨合成器、项目恢复与离线核验](COUNTEREXAMPLES.md)
+
 [双模型复核、五帧对照和短语音试验](QUALIFICATION.md)
 
 [Windows 单入口项目验收](GROWTH.md#本轮验收) · [离线报告的核验范围](QUALIFICATION.md#家庭-windows-的证据边界)
