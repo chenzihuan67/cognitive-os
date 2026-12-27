@@ -1383,11 +1383,9 @@ class HostLessons(TestCase):
     paired = Desk.paired
     app = ProjectReview.app
 
-    def _during_trial(self, interrupt, at=5, *, after_encoder=None):
-        from cognitive_os.studio import Studio
+    def _two_additions(self):
         from media_lab.pilot_fixtures import movie
         from PIL import Image
-        from project_lab import lesson_preview as lesson, studio_project
 
         # Keep the original two evaluation cases. A second addition ensures
         # actual leave-one-out grades rather than the single-example shortcut.
@@ -1401,13 +1399,84 @@ class HostLessons(TestCase):
         for i in (0, 4):
             self.live().correct(key, i, 0, "cold-label")
         self.rebuild()
-        app, (project, twin) = self.app()
         grant = self.paired()
         grant.update(
             check_withheld_errors=True,
             check_removals=True,
             additions=[*grant["additions"], [key, 0, 1, 4, 1]],
         )
+        return grant
+
+    def test_switch_during_omission_before_second_encoder(self):
+        from threading import Event, get_ident
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson
+        from project_lab.owner_console import ProjectDesk
+
+        app, (first, second) = self.app()
+        desk = ProjectDesk(app)
+        errors = self._two_additions()
+        errors["check_removals"] = False
+        gains = dict(errors, check_removals=True, check_withheld_errors=False)
+        _, opened = desk.select(first, self.owner, errors)
+        paused, resume = Event(), Event()
+        calls, switched, gates = [], [], []
+        screen_thread = get_ident()
+        original = lesson.scenes._checks
+
+        def score(*args, **kwargs):
+            value = original(*args, **kwargs)
+            calls.append((len(args[0]), get_ident()))
+            if len(calls) == 9:
+                paused.set()
+                if resume.wait(10):
+                    gates.append("switched")
+            return value
+
+        def switch():
+            # No media or Studio transaction may remain held by the grader.
+            if not paused.wait(10):
+                return "c"
+            try:
+                switched.append(desk.select(second, self.owner, gains)[1])
+                return "a"
+            finally:
+                resume.set()
+
+        class Screen(_Panel):
+            def read(self):
+                if len(self.history) == 2:
+                    return switch()
+                return super().read()
+
+        screen = Screen(lambda: "a")
+        with patch.object(lesson.scenes, "_checks", side_effect=score):
+            self.assertEqual(opened(screen=screen), "closed")
+        self.assertEqual(gates, ["switched"])
+        self.assertEqual(len(calls), 9)
+        self.assertEqual(calls[-1][0], 5)
+        self.assertNotEqual(calls[-1][1], screen_thread)
+        self.assertFalse(screen.visible)
+        self.assertEqual(len(screen.history), 2)
+        self.assertNotIn("出现这类错答的撤法", str(screen.history))
+        self.assertEqual(opened(screen=screen), "closed")
+        (fresh,) = switched
+        next_panel = _Panel(lambda: "a")
+        self.assertEqual(fresh(screen=next_panel), "report_accepted")
+        self.assertIn("含撤例复核", str(next_panel.history))
+        self.assertNotIn("错答复现", str(next_panel.history))
+        self.assertEqual(
+            {t["project"]: t["state"] for t in Studio(self.config).snapshot()["tasks"]},
+            {first: "cancelled", second: "accepted"},
+        )
+
+    def _during_trial(self, interrupt, at=5, *, after_encoder=None):
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        grant = self._two_additions()
+        key = grant["additions"][-1][0]
+        app, (project, twin) = self.app()
         prior = lesson._grade
         events = []
         cut = []
