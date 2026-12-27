@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-video-sources-663c92e-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-revocation-152c461-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 05:57:51 UTC",
-  "scope": "Independent public video and speech evaluation, multimodal lessons, provenance, model replacement and revocation safety. Only project_lab/, media_lab/ and public media lab workflow if needed. No remote commands, account or private data, deployment, core or production changes.",
+  "claimedAt": "2026-12-27 07:17:13 UTC",
+  "scope": "Independent public media_lab/ and project_lab/ only. Safe revocation at history and manifest capacity, read-only evaluation of learning and project boundaries. No remote control, private data, stable, core or main changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "152c461d293d76f3c52320e9e075c9903b1a60eb",
-  "status": "ca4845b, 87dc92e, f49af54, 6b06556, 7fddb61, cad8b88 and 152c461. See project_lab/PROGRESS.md and DISPLAY-MARKS.md plus matching JSON. Public CI 52071939503 passed 113 media and 340 project tests each on Ubuntu and Windows, 14 matching results across two isolated Windows AppContainers. CPU batches resumed and Node skip covered separately. Whole-video timestamps matched 110/110. Real public Tiny imports and speech suspension verified. No new home GPU evidence or changes to core, production or remote dispatch.",
-  "releasedAt": "2026-12-27 07:09:35 UTC",
-  "next": "Keep suggestions review-only. Removing two teaching examples introduced errors in 19 of 250 source pairs on the 22 public location targets. Speech teaching now reserves its last revision. Legacy full histories and near-full 4 MiB manifests may still roll back a requested withdrawal. Address safe revocation under full storage and validate new public data before considering private material. Recheck PR #6, branch and writer CAS before editing."
+  "status": "One personal writer. Parallel helpers conduct read-only checks on public or synthetic evidence."
 }
