@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-motion-f79a821-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 13:11:02 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "f79a821e6958ab93eb3420b67520e968a7a35a21",
-  "status": "Isolated in /workspace/video. Check public motion against independently marked time ranges and evaluate source sensitivity."
+  "experimentHead": "1346d8e6263e40f19d3a1123077744d1092efcd2",
+  "status": "Code e6e923b and evidence 1346d8e. project_lab/MOTION-LESSONS.md and PROGRESS.md. Four CPU batches: 499 passed, 1 skipped then passed separately with Node, 0 failed. Owner preview restores and rejects stale requests. 24 new public cases: three gains and one new error on regular rules. Observed two view jumps, no continuous turn. No defaults, private media, external models, home jobs or fee.",
+  "releasedAt": "2026-12-27 13:28:06 UTC",
+  "next": "Check protocol, PR #6, CI, branch and latest lock before any edit. Keep 24 scored cases for regression only. Preview aggregate in isolated temporary Studio only with explicit owner access. Independently check other camera motion against zoom and pan. Keep private media, core, home GPU and production out of scope."
 }
