@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-status-gates-5bb0302-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 18:19:31 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "5bb0302d850d51f2d5e0fa9e0cf7b8278054b558"
+  "experimentHead": "c2457479e350bac3c156f5da5c67521794401127",
+  "releasedAt": "2026-12-27 18:44:27 UTC",
+  "status": "Verified experimental branch readback. f7f2e3f registration and stale acceptance, 59c4899 public timing and answer coverage, 8c9708b offline model inventory, e43752e separately permitted interior gaps and learning warnings. Targeted CPU tests, six temporary projects and POSIX terminal. No Windows, external models, private data, hosted jobs or core changes.",
+  "next": "See project_lab/PROGRESS.md, REVIEW-LIFECYCLE.md, INTERIOR-GAPS.md and MODEL-OPTIONS.md. Check visible owner review across view transitions and expiry without broadening access. Recheck PR #6, writer and experimental tip first."
 }
