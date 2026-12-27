@@ -93,10 +93,54 @@ def counters(report, count):
     lost, gained, new, removed = (set(effects[k]) for k in _EFFECTS)
     require(len((new - lost) | (gained - removed)) <= count - row["before_answered"])
     require(len((lost - new) | (removed - gained)) <= count - row["after_answered"])
+    require(
+        len(lost & new) <= row["after_wrong"]
+        and len(gained & removed) <= row["before_wrong"]
+    )
+    require(
+        len(lost - new) <= row["after_held"]
+        and len(gained - removed) <= row["before_held"]
+    )
+    delta = row["after_novel_wrong"] - row["before_novel_wrong"]
+    require(-len(removed - gained) <= delta <= len(new - lost))
     risk = bool(row["lost"] or row["new_errors"])
     require(report["regression_detected"] is risk)
     row["regression_detected"] = int(risk)
     return row
+
+
+def joint(report, count):
+    """Never hide new errors behind a net improvement or count one case twice."""
+    result = {"cases": count}
+    sides = {}
+    for mode in ("regular", "strict"):
+        metrics = report[mode]
+        row = counters(
+            dict(
+                **metrics,
+                committed=report["committed"],
+                model_calls=report["model_calls"],
+            ),
+            count,
+        )
+        result.update({mode + "_" + k: v for k, v in row.items() if k != "cases"})
+        sides[mode] = {k: set(v) for k, v in metrics["changes"].items()}
+    for phase in ("before", "after"):
+        for key in ("correct", "wrong", "novel_wrong"):
+            field = f"_{phase}_{key}"
+            require(result["strict" + field] <= result["regular" + field])
+    a, b = sides.values()
+    harmed = set()
+    for mode, side in sides.items():
+        harmed.update(side["lost"] | side["new_errors"])
+        result[mode + "_wrong_to_held"] = len(
+            side["errors_no_longer_returned"] - side["gained"]
+        )
+    result["harmed_cases"] = len(harmed)
+    result["joint_gained"] = len(a["gained"] & b["gained"])
+    result["one_mode_gained"] = len(a["gained"] ^ b["gained"])
+    result["regression_detected"] = int(bool(harmed))
+    return result
 
 
 @dataclass(frozen=True)
@@ -105,11 +149,22 @@ class Request:
     profiles: tuple
     groups: tuple
     strict: bool
+    compare_modes: bool = False
 
     @classmethod
     def freeze(
-        cls, scope, first, second, examples, additions, cases, strict, allow_full_decode
+        cls,
+        scope,
+        first,
+        second,
+        examples,
+        additions,
+        cases,
+        strict,
+        allow_full_decode,
+        compare_modes=False,
     ):
+        require(type(compare_modes) is bool and not (compare_modes and strict))
         require(allow_full_decode is True, "full video access required")
         require(label(scope, 64) and type(strict) is bool and first != second)
         profiles = (indexes._hex(first), indexes._hex(second))
@@ -118,7 +173,7 @@ class Request:
         extra = tuple(sorted(scenes._rows(additions, True, seen, minimum=1)))
         tests = tuple(scenes._rows(cases, True, seen, minimum=1))
         require(len(base) + len(extra) <= 32, "combined source budget")
-        return cls(scope, profiles, (base, extra, tests), strict)
+        return cls(scope, profiles, (base, extra, tests), strict, compare_modes)
 
     def identity(self, view, expiry, cancel):
         # Observe the retirement generation before calling owner code. An
@@ -141,7 +196,7 @@ class Request:
             require(indexes.review_generation(db) == generation, "lesson index changed")
         # Look up an existing (possibly cancelled) grant before reading vectors.
         return selection, [
-            "scene-summary/2",
+            "scene-summary/paired-1" if self.compare_modes else "scene-summary/2",
             self.scope,
             self.profiles,
             self.groups,
@@ -159,6 +214,7 @@ class Request:
             allow_full_decode=True,
             expires=expiry.end // 1_000_000_000,
             strict_frames=self.strict,
+            compare_modes=self.compare_modes,
             expected_binding=None,
             expected_index=review.token,
             expected_selection=review.selection,
@@ -166,4 +222,5 @@ class Request:
             studio_expiry=expiry,
         )
         require(report["receipt"] == view.expected)
-        return [counters(report, len(self.groups[-1]))], sum(map(len, self.groups))
+        score = joint if self.compare_modes else counters
+        return [score(report, len(self.groups[-1]))], sum(map(len, self.groups))

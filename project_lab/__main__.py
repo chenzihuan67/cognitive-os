@@ -87,7 +87,13 @@ def run(argv=None):
         required=True,
         help="Grant full video access only to the owner's preview",
     )
-    c.add_argument("--strict-frames", action="store_true")
+    mode = c.add_mutually_exclusive_group()
+    mode.add_argument("--strict-frames", action="store_true")
+    mode.add_argument(
+        "--compare-modes",
+        action="store_true",
+        help="Evaluate both rules on the same observations without adopting either",
+    )
     for flag in ("--example", "--addition", "--case"):
         c.add_argument(
             flag,
@@ -584,6 +590,7 @@ def run(argv=None):
             reviewed(args.case),
             expires=args.expires[0],
             strict_frames=args.strict_frames,
+            compare_modes=args.compare_modes,
             allow_full_decode=args.allow_full_decode,
         )
     if args.cmd == "scene-lessons":

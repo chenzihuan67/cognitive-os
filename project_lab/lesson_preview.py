@@ -10,7 +10,7 @@ from . import retrieval
 from . import event_frames, event_review, indexes, rehearsal, scenes, transitions
 
 
-def _grade(examples, cases, strict):
+def _grade(examples, cases, strict, *, trace=None):
     event_review._distinct_evidence([v for _, v, _ in examples])
     known = {k for k, _, _ in examples}
     answers = [k for k, _, _ in cases]
@@ -26,18 +26,20 @@ def _grade(examples, cases, strict):
     for left, right in zip(*decisions, strict=True):
         response = rehearsal._consensus(left.decision(), right.decision())
         combined.append((response.get("text"), response.get("reason")))
+    if trace is not None:
+        trace.append(tuple(x for x, _ in combined))
     return rehearsal._grade(combined, answers, known)
 
 
-def compare(base, additions, cases, strict):
+def compare(base, additions, cases, strict, *, trace=None):
     require(type(strict) is bool)
     known = {k for k, _, _ in base}
     require(
         {k for k, _, _ in additions} <= known, "new classes require a separate trial"
     )
     require(known <= {k for k, _, _ in cases}, "missing reviewed class")
-    before = _grade(base, cases, strict)
-    after = _grade(base + additions, cases, strict)
+    before = _grade(base, cases, strict, trace=trace)
+    after = _grade(base + additions, cases, strict, trace=trace)
     changes = rehearsal.effects(before, after)
     return dict(
         before=before["counts"],
@@ -45,6 +47,21 @@ def compare(base, additions, cases, strict):
         changes=changes,
         regression_detected=bool(changes["lost"] or changes["new_errors"]),
     )
+
+
+def paired(base, additions, cases):
+    """Use the same decoded evidence twice. No labels or answers leave this call."""
+    regular, strict = [], []
+    a = compare(base, additions, cases, False, trace=regular)
+    b = compare(base, additions, cases, True, trace=strict)
+    require(len(regular) == len(strict) == 2)
+    for left, right in zip(regular, strict, strict=True):
+        require(len(left) == len(right) == len(cases))
+        require(
+            all(y is None or x == y for x, y in zip(left, right, strict=True)),
+            "strict changed an answer",
+        )
+    return dict(regular=a, strict=b)
 
 
 def index_tag(generation, state):
@@ -134,11 +151,13 @@ def preview(
     cancel,
     expected_index=None,
     expected_selection=None,
+    compare_modes=False,
     studio_expiry=None,
 ):
     require(allow_full_decode is True, "full video access required")
     require(label(scope, 64) and type(strict_frames) is bool and callable(cancel))
     require(first != second, "two profiles required")
+    require(type(compare_modes) is bool and not (compare_modes and strict_frames))
     profiles = [indexes._hex(x) for x in (first, second)]
     if expected_binding is not None:
         indexes._hex(expected_binding)
@@ -180,7 +199,7 @@ def preview(
         binding = digest(
             encoded(
                 [
-                    "scene-preview/2",
+                    "scene-preview/paired-1" if compare_modes else "scene-preview/2",
                     generation,
                     scope,
                     state["inventory"],
@@ -211,7 +230,11 @@ def preview(
         checked.append((name, vectors, clear))
     a = len(base)
     b = a + len(extra)
-    result = compare(checked[:a], checked[a:b], checked[b:], strict_frames)
+    result = (
+        paired(checked[:a], checked[a:b], checked[b:])
+        if compare_modes
+        else compare(checked[:a], checked[a:b], checked[b:], strict_frames)
+    )
     live()
     with view.transaction() as (db, doc):
         deadline.check()

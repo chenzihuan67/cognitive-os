@@ -28,6 +28,27 @@ def sample():
 
 
 class Counters(TestCase):
+    def test_shared_harm_is_one_case(self):
+        r = sample()
+        common = {k: r[k] for k in ("model_calls", "committed")}
+        mode = {k: v for k, v in r.items() if k not in common}
+        row = trial.joint(dict(regular=mode, strict=mode, **common), 2)
+        self.assertEqual(row["harmed_cases"], 1)
+        self.assertEqual(row["joint_gained"], 1)
+        self.assertEqual(row["one_mode_gained"], 0)
+        self.assertEqual(row["regression_detected"], 1)
+        self.assertTrue(all(type(v) is int for v in row.values()))
+
+    def test_unknown_swaps_must_not_mask_a_known_case_error(self):
+        r = sample()
+        r["before"].update(wrong=0, novel_wrong=1)
+        r["after"].update(correct=0, wrong=0, held=1, novel_wrong=1)
+        r["changes"].update(
+            lost=[0], gained=[], new_errors=[0], errors_no_longer_returned=[1]
+        )
+        with self.assertRaises(ValueError):
+            trial.counters(r, 2)
+
     def test_metrics_never_send_case_positions_or_labels(self):
         report = sample()
         report["private"] = "label"
@@ -335,6 +356,34 @@ class Studio(TestCase):
             self.assertRaisesRegex(ValueError, "closed"),
         ):
             self.issue(cancel=stop)
+
+    def test_paired_preview_decodes_each_source_once(self):
+        from project_lab import transitions
+
+        with patch.object(transitions, "usable", wraps=transitions.usable) as reads:
+            req = self.issue(compare_modes=True)
+            self.jobs.run(self.owner, req)
+            self.jobs.reopen()
+            summary = self.jobs.preview(self.owner, req)
+            self.assertEqual(self.jobs.state(self.owner, req), "review")
+            self.jobs.accept(self.owner, req)
+            self.assertEqual(self.jobs.result(self.owner, req), summary)
+            self.assertEqual(self.issue(compare_modes=True), req)
+            self.assertEqual(reads.call_count, len(self.refs))
+        self.assertEqual(summary["totals"]["cases"], 2)
+        self.assertEqual(summary["totals"]["harmed_cases"], 0)
+        for mode, strict in (("regular", False), ("strict", True)):
+            single = self.issue(strict_frames=strict)
+            self.assertNotEqual(single, req)
+            separate = self.finish(single)["totals"]
+            for k, v in separate.items():
+                if k != "cases":
+                    self.assertEqual(summary["totals"][mode + "_" + k], v)
+        with self.assertRaises(ValueError):
+            self.issue(strict_frames=True, compare_modes=True)
+        self.jobs.cancel(self.owner, req)
+        with self.assertRaises(ValueError):
+            self.jobs.result(self.owner, req)
 
     def test_pending_cannot_read_after_accept_or_cancel(self):
         for action in ("accept", "cancel"):

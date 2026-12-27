@@ -426,6 +426,7 @@ class _Session:
         expires,
         allow_full_decode=False,
         strict_frames=False,
+        compare_modes=False,
         cancel=lambda: False,
     ):
         """Only explicit full-video grants can generate lesson totals on the owner side."""
@@ -441,6 +442,7 @@ class _Session:
             cases,
             strict_frames,
             allow_full_decode,
+            compare_modes,
         )
         return self._submit(owner, None, cancel, expiry=expiry, summary=request)
 
@@ -822,6 +824,7 @@ def check_lessons(
     expires,
     allow_full_decode=False,
     strict_frames=False,
+    compare_modes=False,
 ):
     """Run the fixed local owner preview through one disposable CPU report."""
     with session() as jobs:
@@ -836,6 +839,7 @@ def check_lessons(
             expires=expires,
             allow_full_decode=allow_full_decode,
             strict_frames=strict_frames,
+            compare_modes=compare_modes,
         )
         return _finish(jobs, owner, request)
 
