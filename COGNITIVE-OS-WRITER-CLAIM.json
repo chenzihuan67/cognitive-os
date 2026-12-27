@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-video-sources-663c92e-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 05:57:51 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "663c92e879a1901adecbeb4ea99843d40051fbb2",
-  "status": "One personal writer. Read-only research, tests and public data study in parallel."
+  "experimentHead": "152c461d293d76f3c52320e9e075c9903b1a60eb",
+  "status": "ca4845b, 87dc92e, f49af54, 6b06556, 7fddb61, cad8b88 and 152c461. See project_lab/PROGRESS.md and DISPLAY-MARKS.md plus matching JSON. Public CI 52071939503 passed 113 media and 340 project tests each on Ubuntu and Windows, 14 matching results across two isolated Windows AppContainers. CPU batches resumed and Node skip covered separately. Whole-video timestamps matched 110/110. Real public Tiny imports and speech suspension verified. No new home GPU evidence or changes to core, production or remote dispatch.",
+  "releasedAt": "2026-12-27 07:09:35 UTC",
+  "next": "Keep suggestions review-only. Removing two teaching examples introduced errors in 19 of 250 source pairs on the 22 public location targets. Speech teaching now reserves its last revision. Legacy full histories and near-full 4 MiB manifests may still roll back a requested withdrawal. Address safe revocation under full storage and validate new public data before considering private material. Recheck PR #6, branch and writer CAS before editing."
 }
