@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-transitions-a39ceed-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 00:10:54 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "a39ceed97fa8f92e6b0d87737be245e670b2945d",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "40bed98cc3a8a1deca6c74dfd1a51b28a6d01ade",
+  "status": "73553d4 CI 52031381149 passed all three jobs. 54 fixed public inputs, 53 aligned, 66 questions, 20 teaching recordings. No universal directional gain. CPU checks for brief local changes and isolated reversible transitions passed.",
+  "releasedAt": "2026-12-27 00:32:39 UTC",
+  "next": "Keep low coverage and power-state failures visible. Owner-only public lab. No home or private approval. New CAS and project review required. Main, core and stable unchanged."
 }
