@@ -150,6 +150,7 @@ class Request:
     groups: tuple
     strict: bool
     compare_modes: bool = False
+    check_removals: bool = False
 
     @classmethod
     def freeze(
@@ -163,7 +164,9 @@ class Request:
         strict,
         allow_full_decode,
         compare_modes=False,
+        check_removals=False,
     ):
+        require(type(check_removals) is bool and (not check_removals or compare_modes))
         require(type(compare_modes) is bool and not (compare_modes and strict))
         require(allow_full_decode is True, "full video access required")
         require(label(scope, 64) and type(strict) is bool and first != second)
@@ -173,7 +176,9 @@ class Request:
         extra = tuple(sorted(scenes._rows(additions, True, seen, minimum=1)))
         tests = tuple(scenes._rows(cases, True, seen, minimum=1))
         require(len(base) + len(extra) <= 32, "combined source budget")
-        return cls(scope, profiles, (base, extra, tests), strict, compare_modes)
+        return cls(
+            scope, profiles, (base, extra, tests), strict, compare_modes, check_removals
+        )
 
     def identity(self, view, expiry, cancel):
         # Observe the retirement generation before calling owner code. An
@@ -196,7 +201,11 @@ class Request:
             require(indexes.review_generation(db) == generation, "lesson index changed")
         # Look up an existing (possibly cancelled) grant before reading vectors.
         return selection, [
-            "scene-summary/paired-1" if self.compare_modes else "scene-summary/2",
+            "scene-summary/removals-1"
+            if self.check_removals
+            else (
+                "scene-summary/paired-1" if self.compare_modes else "scene-summary/2"
+            ),
             self.scope,
             self.profiles,
             self.groups,
@@ -215,6 +224,7 @@ class Request:
             expires=expiry.end // 1_000_000_000,
             strict_frames=self.strict,
             compare_modes=self.compare_modes,
+            check_removals=self.check_removals,
             expected_binding=None,
             expected_index=review.token,
             expected_selection=review.selection,
@@ -223,4 +233,17 @@ class Request:
         )
         require(report["receipt"] == view.expected)
         score = joint if self.compare_modes else counters
-        return [score(report, len(self.groups[-1]))], sum(map(len, self.groups))
+        row = score(report, len(self.groups[-1]))
+        if self.check_removals:
+            for mode in ("regular", "strict"):
+                changes = report["removals"][mode]
+                dropped = changes["fragile_gain"]
+                mistaken = changes["gain_lost_to_wrong"]
+                require(
+                    number(dropped)
+                    and number(mistaken)
+                    and mistaken <= dropped <= row[mode + "_gained"]
+                )
+                row[mode + "_fragile_gain"] = dropped
+                row[mode + "_gain_lost_to_wrong"] = mistaken
+        return [row], sum(map(len, self.groups))

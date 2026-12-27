@@ -15,6 +15,33 @@ from . import coverage, studio_review
 _MARKER = b"id,amount\nowner_review,1\n"
 
 
+def _sources(spec):
+    """Resolve every requested source, even reel members outside the cut."""
+    if spec["kind"] == "sound":
+        return (spec["item"],)
+    if spec["kind"] == "reel_cues":
+        return tuple(spec["keys"])
+    if spec["kind"] == "paired":
+        from .studio_lessons import Request
+
+        request = Request.freeze(
+            "public",
+            *spec["profiles"],
+            spec["examples"],
+            spec["additions"],
+            spec["cases"],
+            False,
+            spec["allow_full_decode"],
+            True,
+            spec.get("check_removals", False),
+        )
+        return tuple(row[0] for group in request.groups for row in group)
+    _, selection = coverage._windows(
+        "public", spec["windows"], separate_windows=spec["separate_windows"]
+    )
+    return tuple(key for key, _ in selection)
+
+
 def review(app, project, owner, grant, *, decide):
     """Open exactly one local review; acceptance only acknowledges the request.
 
@@ -29,6 +56,7 @@ def review(app, project, owner, grant, *, decide):
     spec = plan["grant"]
     clock = coverage._owner_clock(owner._view)
     deadline = coverage._Expiry(clock, spec["expires"])
+    keys = _sources(spec)
     ident = uuid4().hex
 
     def bound(db):
@@ -79,6 +107,8 @@ def review(app, project, owner, grant, *, decide):
     def discard():
         # Do not close a shared Studio project or decide a different job.
         with app.transaction(False) as db:
+            if not db.execute("SELECT 1 FROM tasks WHERE id=?", (ident,)).fetchone():
+                return
             task = fetch(db, ident)
             if task["revoked"] or task["state"] not in ("queued", "review"):
                 return
@@ -93,9 +123,23 @@ def review(app, project, owner, grant, *, decide):
 
     # The host receives neither grants nor computed values. The ordinary
     # report is permanently readable after acceptance, even after close.
-    app.submit(project, ident, "report", _MARKER, name="owner review")
     accepted = False
     try:
+        # A wrong-purpose request must not even leave a host marker.
+        with owner._view.transaction() as (db, doc):
+            source(db)
+            items = doc["items"]
+            require(
+                all(
+                    key in items
+                    and items[key]["scope"] == "public"
+                    and items[key]["assets"][0]["kind"] in ("mp4", "mov")
+                    for key in keys
+                ),
+                "unavailable selection",
+            )
+            deadline.check()
+            app.submit(project, ident, "report", _MARKER, name="owner review")
         # A console interrupt reaches the main thread. Let Studio finish
         # its short synchronous CPU transition before discarding the marker.
         with ThreadPoolExecutor(max_workers=1) as pool:

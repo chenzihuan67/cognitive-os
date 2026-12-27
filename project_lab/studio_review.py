@@ -87,6 +87,9 @@ def validate(grant):
         require(
             grant.get("kind") == "paired" and grant.get("allow_full_decode") is True
         )
+        if "check_removals" in grant:
+            common.add("check_removals")
+            require(type(grant["check_removals"]) is bool)
         require(set(grant) == common | {"profiles", "examples", "additions", "cases"})
         require(type(grant["profiles"]) is list and len(grant["profiles"]) == 2)
 
@@ -194,6 +197,7 @@ def _submit(jobs, owner, spec):
         expires=spec["expires"],
         allow_full_decode=True,
         compare_modes=True,
+        check_removals=spec.get("check_removals", False),
     )
 
 
@@ -293,6 +297,11 @@ def _once(owner, grant, *, decide, host_guard):
                 # more data to the worker or convert withheld answers to wins.
                 proposal["withheld_by_strict"] = _withheld(preview["totals"])
                 proposal["error_changes"] = _error_changes(preview["totals"])
+                if spec.get("check_removals", False):
+                    proposal["fragile_gain_detected"] = any(
+                        preview["totals"][m + "_fragile_gain"]
+                        for m in ("regular", "strict")
+                    )
             state = "preview_only"
             if decide is not None:
                 choice = decide(deepcopy(proposal))

@@ -49,19 +49,58 @@ def compare(base, additions, cases, strict, *, trace=None):
     )
 
 
-def paired(base, additions, cases):
+def _lost_gains(trace, omitted, cases):
+    """Count questions, not the number of removals that affect each one."""
+    old, new = trace
+    gains = {
+        i
+        for i, (a, b, (answer, _, _)) in enumerate(zip(old, new, cases, strict=True))
+        if a != answer and b == answer
+    }
+    lost, wrong = set(), set()
+    for predictions in omitted:
+        require(len(predictions) == len(cases))
+        for i in gains:
+            if predictions[i] != new[i]:
+                lost.add(i)
+                if predictions[i] is not None:
+                    wrong.add(i)
+    return dict(fragile_gain=len(lost), gain_lost_to_wrong=len(wrong))
+
+
+def paired(base, additions, cases, *, check_removals=False, checkpoint=None):
     """Use the same decoded evidence twice. No labels or answers leave this call."""
+    require(type(check_removals) is bool)
     regular, strict = [], []
     a = compare(base, additions, cases, False, trace=regular)
     b = compare(base, additions, cases, True, trace=strict)
     require(len(regular) == len(strict) == 2)
+    if check_removals:
+        require(additions and callable(checkpoint))
+        # Reuse the same authorized in-memory observations. No fresh query,
+        # decode, encoding or mutation of the training set is necessary.
+        for i in range(len(additions)):
+            reduced = base + additions[:i] + additions[i + 1 :]
+            for mode, trace in ((False, regular), (True, strict)):
+                checkpoint()
+                if len(additions) == 1:
+                    trace.append(trace[0])
+                else:
+                    _grade(reduced, cases, mode, trace=trace)
     for left, right in zip(regular, strict, strict=True):
         require(len(left) == len(right) == len(cases))
         require(
             all(y is None or x == y for x, y in zip(left, right, strict=True)),
             "strict changed an answer",
         )
-    return dict(regular=a, strict=b)
+    report = dict(regular=a, strict=b)
+    if check_removals:
+        require(len(regular) == len(strict) == 2 + len(additions))
+        report["removals"] = {
+            mode: _lost_gains(trace[:2], trace[2:], cases)
+            for mode, trace in (("regular", regular), ("strict", strict))
+        }
+    return report
 
 
 def index_tag(generation, state):
@@ -152,12 +191,14 @@ def preview(
     expected_index=None,
     expected_selection=None,
     compare_modes=False,
+    check_removals=False,
     studio_expiry=None,
 ):
     require(allow_full_decode is True, "full video access required")
     require(label(scope, 64) and type(strict_frames) is bool and callable(cancel))
     require(first != second, "two profiles required")
     require(type(compare_modes) is bool and not (compare_modes and strict_frames))
+    require(type(check_removals) is bool and (not check_removals or compare_modes))
     profiles = [indexes._hex(x) for x in (first, second)]
     if expected_binding is not None:
         indexes._hex(expected_binding)
@@ -199,7 +240,11 @@ def preview(
         binding = digest(
             encoded(
                 [
-                    "scene-preview/paired-1" if compare_modes else "scene-preview/2",
+                    "scene-preview/removals-1"
+                    if check_removals
+                    else (
+                        "scene-preview/paired-1" if compare_modes else "scene-preview/2"
+                    ),
                     generation,
                     scope,
                     state["inventory"],
@@ -231,7 +276,13 @@ def preview(
     a = len(base)
     b = a + len(extra)
     result = (
-        paired(checked[:a], checked[a:b], checked[b:])
+        paired(
+            checked[:a],
+            checked[a:b],
+            checked[b:],
+            check_removals=check_removals,
+            checkpoint=live,
+        )
         if compare_modes
         else compare(checked[:a], checked[a:b], checked[b:], strict_frames)
     )

@@ -494,6 +494,7 @@ class _Session:
         allow_full_decode=False,
         strict_frames=False,
         compare_modes=False,
+        check_removals=False,
         cancel=lambda: False,
     ):
         """Only explicit full-video grants can generate lesson totals on the owner side."""
@@ -510,6 +511,7 @@ class _Session:
             strict_frames,
             allow_full_decode,
             compare_modes,
+            check_removals,
         )
         return self._submit(owner, None, cancel, expiry=expiry, summary=request)
 

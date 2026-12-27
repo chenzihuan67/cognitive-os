@@ -703,3 +703,105 @@ class Studio(TestCase):
         self.assertEqual(
             run(grant + deadline + ["--strict-frames"])["totals"]["cases"], 2
         )
+
+    def test_only_separate_review_can_try_removals(self):
+        from project_lab import transitions
+
+        for kwargs in (
+            dict(check_removals=True),
+            dict(check_removals=1, compare_modes=True),
+        ):
+            with self.assertRaises(ValueError):
+                self.issue(**kwargs)
+        regular = self.issue(compare_modes=True)
+        with patch.object(transitions, "usable", wraps=transitions.usable) as reads:
+            q = self.issue(compare_modes=True, check_removals=True)
+            self.assertNotEqual(q, regular)
+            totals = self.finish(q)["totals"]
+            for mode in ("regular", "strict"):
+                # Only one addition. Removing it restores the baseline.
+                self.assertEqual(
+                    totals[mode + "_fragile_gain"], totals[mode + "_gained"]
+                )
+                self.assertLessEqual(
+                    totals[mode + "_gain_lost_to_wrong"], totals[mode + "_fragile_gain"]
+                )
+            self.assertEqual(q, self.issue(compare_modes=True, check_removals=True))
+            self.assertEqual(reads.call_count, len(self.refs))
+        self.jobs.cancel(self.owner, q)
+        with self.assertRaises(ValueError):
+            self.issue(compare_modes=True, check_removals=True)
+        self.assertNotIn("regular_fragile_gain", self.finish(regular)["totals"])
+
+
+class Removals(TestCase):
+    def test_distinct_questions_only_and_separate_wrong(self):
+        from project_lab.lesson_preview import _lost_gains
+
+        old = (None, "a", "b", "c")
+        new = ("a", "b", "c", "c")
+        omitted = [(None, "a", "c", None), (None, None, "c", "b")]
+        cases = [(x, None, True) for x in new]
+        self.assertEqual(
+            _lost_gains((old, new), omitted, cases),
+            dict(fragile_gain=2, gain_lost_to_wrong=1),
+        )
+
+    def test_checkpoint_interrupts_before_rescoring(self):
+        from project_lab import lesson_preview
+
+        def capture(*_, trace):
+            trace.extend([("A",), ("A",)])
+
+        def end():
+            raise ValueError("authority ended")
+
+        with (
+            patch.object(lesson_preview, "compare", side_effect=capture),
+            patch.object(
+                lesson_preview, "_grade", side_effect=AssertionError("extra reading")
+            ),
+            self.assertRaisesRegex(ValueError, "authority ended"),
+        ):
+            lesson_preview.paired(
+                [], [1, 2], [("A", None, True)], check_removals=True, checkpoint=end
+            )
+
+    def test_several_omissions_do_not_promote_unknown_answers(self):
+        from project_lab import lesson_preview as lesson, rehearsal
+
+        base = [("a", 0, True), ("b", 1, True)]
+        additions = [("a", 2, True), ("b", 3, True)]
+        cases = [("a", 4, True), ("b", 5, True), ("unknown", 6, True)]
+        labels = [c[0] for c in cases]
+        traces = []
+
+        def grade(examples, tests, strict, *, trace):
+            keys = tuple(x[1] for x in examples)
+            traces.append((keys, strict))
+            predictions = {
+                (0, 1): (None, None, "a"),
+                (0, 1, 2, 3): ("a", "b", None),
+                (0, 1, 3): (None, "b", "b"),
+                (0, 1, 2): (None, "b", None),
+            }[keys]
+            if strict:
+                predictions = (predictions[0], None, None)
+            trace.append(predictions)
+            return rehearsal._grade(
+                [(x, None) for x in predictions], labels, {"a", "b"}
+            )
+
+        with patch.object(lesson, "_grade", side_effect=grade):
+            result = lesson.paired(
+                base, additions, cases, check_removals=True, checkpoint=lambda: None
+            )
+        self.assertEqual(
+            traces[4:], [(k, m) for k in ((0, 1, 3), (0, 1, 2)) for m in (False, True)]
+        )
+        self.assertEqual(result["regular"]["changes"]["gained"], [0, 1])
+        self.assertEqual(result["strict"]["changes"]["gained"], [0])
+        for mode in ("regular", "strict"):
+            self.assertEqual(
+                result["removals"][mode], dict(fragile_gain=1, gain_lost_to_wrong=0)
+            )

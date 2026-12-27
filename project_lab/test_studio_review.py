@@ -799,6 +799,64 @@ class ProjectReview(TestCase):
                 studio_project.review(app, first, self.owner, self.g, decide=timeout)
         self.assertEqual(app.snapshot()["tasks"][0]["state"], "cancelled")
 
+    def test_wrong_purpose_leaves_no_host_task(self):
+        from project_lab import studio_project, project
+
+        app, (first, _) = self.app()
+        mixed = self.reel("other")
+        a, b = mixed["keys"]
+        with (
+            patch.object(
+                project._View, "asset", side_effect=AssertionError("unexpected media")
+            ),
+            patch.object(
+                app, "submit", side_effect=AssertionError("unexpected marker")
+            ),
+        ):
+            for grant in (
+                mixed,
+                dict(mixed, windows=[[1, 2, 2]]),
+                dict(self.g, windows=[[b, 0, 1, 4]]),
+                dict(
+                    scope="public",
+                    kind="duration",
+                    windows=[[a, 0, 1, 2], [b, 0, 1, 4]],
+                    separate_windows=False,
+                    expires=self.g["expires"],
+                    allow_full_decode=False,
+                ),
+            ):
+                with self.assertRaisesRegex(ValueError, "unavailable selection"):
+                    studio_project.review(
+                        app, first, self.owner, grant, decide=lambda _: True
+                    )
+        self.assertFalse(app.snapshot()["tasks"])
+
+    def test_interrupt_at_enqueue_does_not_strand_or_revoke_peer(self):
+        from project_lab import studio_project
+
+        app, (first, other) = self.app()
+        peer = "2" * 32
+        app.submit(other, peer, "report", b"id,amount\npeer,1\n")
+        original = app.submit
+
+        def interrupt(*args, **kwargs):
+            original(*args, **kwargs)
+            raise KeyboardInterrupt
+
+        with (
+            patch.object(app, "submit", side_effect=interrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            studio_project.review(app, first, self.owner, self.g, decide=lambda _: True)
+        self.assertEqual(
+            {t["project"]: t["state"] for t in app.snapshot()["tasks"]},
+            {first: "cancelled", other: "queued"},
+        )
+        app.close_project(first)
+        app.run(peer)
+        self.assertEqual(app.snapshot()["tasks"][-1]["state"], "review")
+
     def test_desk_revocation_during_counting_blocks_callback(self):
         from project_lab import cue_windows, studio_project
         from unittest.mock import Mock
@@ -995,3 +1053,42 @@ class HostLessons(TestCase):
             "cases",
         ):
             self.assertNotIn(item.encode(), body)
+
+    def test_bound_input_cannot_add_removal_permission(self):
+        from project_lab import studio_review as desk, studio_project
+
+        grant = self.paired()
+        pending = desk._Pending(desk.prepare(self.owner, grant))
+        request = dict(grant, check_removals=True)
+        app, (project, _) = self.app()
+        with self.assertRaisesRegex(ValueError, "changed review grant"):
+            studio_project.review(app, project, pending, request, decide=lambda _: True)
+        self.assertFalse(app.snapshot()["tasks"])
+        for change in (dict(check_removals=1), dict(allow_channel_presence=True)):
+            with self.assertRaises(ValueError):
+                desk.validate(dict(grant, **change))
+        report = studio_project.review(
+            app, project, self.owner, request, decide=lambda _: True
+        )
+        self.assertEqual(
+            report["fragile_gain_detected"],
+            any(
+                report["totals"][mode + "_fragile_gain"]
+                for mode in ("regular", "strict")
+            ),
+        )
+        self.assertFalse(report["committed"])
+
+    def test_invalid_profiles_or_empty_window_cannot_queue(self):
+        from project_lab import studio_project
+
+        app, (project, _) = self.app()
+        for g in (
+            dict(self.paired(), profiles=[self.args[1]] * 2),
+            dict(Desk.grant(self), windows=[]),
+        ):
+            with self.assertRaises(ValueError):
+                studio_project.review(
+                    app, project, self.owner, g, decide=lambda _: True
+                )
+        self.assertFalse(app.snapshot()["tasks"])
