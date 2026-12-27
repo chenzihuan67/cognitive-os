@@ -29,6 +29,23 @@ status = present(app, project_id, owner, grant)
 - 等待时每约 250 毫秒复核，不持有事务等待输入。取消会唤醒工作线程，清屏并等待本次任务清理。清理失败返回 unavailable。锁等待、系统调用和终端阻塞可能延迟处理。无法追回已看见、被录屏或复制的内容。进程硬终止没有新增恢复保证。
 - 仅限同一可信系统账号的合成或授权公开资料。内置终端需要 POSIX、同一交互终端及支持备用屏幕的终端模拟器。自定义本地屏幕由可信调用方提供。没有改动核心网页或日常实例，未验收家庭 Windows、GPU 或多用户隔离。
 
+### 在多个同名项目间切换
+
+独立宿主在本次工作室会话中保留一个 ProjectDesk，选中项目后调用 select。它只使用调用方选定的项目，不枚举其他项目。slot 是当前实例内按首次选择顺序生成的序号，可以显示在本机选择器中与终端上的序号核对。不要把序号当作身份凭证。
+
+```python
+from project_lab.owner_console import ProjectDesk
+
+desk = ProjectDesk(app)
+slot, open_review = desk.select(project_id, owner, grant)
+status = open_review()
+desk.close()
+```
+
+- select 固定项目、来源版本、时钟和申请内容。切换项目、切回原项目、切换到已经关闭的项目或调用 desk.close() 都使之前的打开操作失效。只影响这个复核界面，不关闭 Studio 项目，也不替用户确认报告。
+- 同一个界面只允许一个显示者。旧画面清理期间，新操作返回 busy，尚未消耗，清理完成后可以使用。已打开过的操作无法重复提交。过期或恢复后须重新授权。已经成功提交的常量不能通过切换撤销。
+- 在独立 Linux 实例使用两个标题相同的项目和真实伪终端。第一份时标预览显示后由另一线程切换，第一项取消，第二项仅复核指定两段索引帧并确认。两次重放均被拒绝，素材版本不变。此项验证不代表已在日常工作台提供项目选择器。
+
 ## 动作窗口里还剩下哪些画面
 
 使用 Google DeepMind [Perception Test](https://github.com/google-deepmind/perception_test) 验证集，Copyright 2022 DeepMind Technologies Limited，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。只发布派生统计。视频和下文学习实验均复用公开资料。标注已用于先前研究，这次是回顾性对照。
@@ -64,4 +81,5 @@ status = present(app, project_id, owner, grant)
 
 - d8882c5 在 Linux CPU 上通过第 17、4、6 批共 149 项，零跳过。每批使用既有 CPU 队列并重开、清理临时目录。726 为当时登记数。另测同一宿主的六类操作及重开、关闭、撤回。8 次真实伪终端交互覆盖单键、连按、Ctrl+C 与输入结束。
 - 26c3a53 收紧直接提交并说明索引帧含义。针对 OrderedDisplay 的 5 项均通过，含同一路径恢复后旧预览失效与新授权成功。与上一批有重叠。未做全量回归。
+- a29dc14 接入项目选择与单次打开操作后，重新执行第 17 批 51 项，全部通过，无跳过。732 为登记数。三阶段结果分别报告，不能相加。
 - 复验公开研究时使用已有本地素材与检查点。action_windows 的两个位置参数是含 states 和 state-ref 的素材目录及单独的检查点目录。source_votes 的四个位置参数依次是原参考向量、附加向量、四组封存、初始组封存。第一步不传评分参数。第二步传入上一步的 --seal，学习实验还要传入 --answers 指定已核对的公开标注。程序不会自动下载。

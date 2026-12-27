@@ -985,5 +985,39 @@
     "passed": 5,
     "skipped": 0,
     "full_suite": false
+  },
+  "project_switch": {
+    "commit": "a29dc1412851498ae4ec041c147d81fb2ce2f9d3",
+    "tree": "089308fe40b5ade5c84f21648df843fd48eaa1cf",
+    "affected": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 51,
+            "skipped": 0,
+            "total": 51
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 70.12,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "144af3854eab920b694dc9e1206ea76d47664c748225f8bda0b3df40f629dc89",
+      "fingerprint": "71d3d68302a04df25bcb9fce0811a3d6cc56bdbfa416811f264f1ee48d62f61e",
+      "registered": 732
+    },
+    "pty": {
+      "same_title": true,
+      "first": "cancelled",
+      "second": "accepted",
+      "stale_calls_blocked": 2,
+      "temporary_removed": true,
+      "unchanged_revision": true
+    }
   }
 }
