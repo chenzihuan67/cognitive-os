@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-guarded-lab-42ed55d-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-video-sources-663c92e-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 04:34:47 UTC",
-  "scope": "Independent public and synthetic project and media experiments only. Reject unsupported scene and speech claims, inspect correction sources and local Windows evidence, improve resumable validation and replacement safety. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No remote commands, account changes, private sources or deployment.",
+  "claimedAt": "2026-12-27 05:57:51 UTC",
+  "scope": "Independent public video and speech evaluation, multimodal lessons, provenance, model replacement and revocation safety. Only project_lab/, media_lab/ and public media lab workflow if needed. No remote commands, account or private data, deployment, core or production changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "663c92e879a1901adecbeb4ea99843d40051fbb2",
-  "status": "1cd13b0 and 663c92e. See project_lab/COUNTEREXAMPLES.md and .json plus PROGRESS.md. Public CI 52058969393 passed: Windows and Ubuntu each 113 media and 305 project tests, two Windows AppContainers. Local CPU queue resumed, one skipped Node control passed separately. Without media and project: 562 core passed/12 skipped, 218 compute and 14 Node passed. No new home GPU evidence. No main, stable, core, dispatch or account changes.",
-  "releasedAt": "2026-12-27 05:04:36 UTC",
-  "next": "Keep review explicit. Two rebuilt indexes agreed with prior 144 results but single example withdrawal can restore mistakes. Photo to video direct suggestions held all 17 prior samples. Speech transfer to a different synthesizer held all. Compare like-for-like independent videos and speakers. No private inputs. Recheck PR, remote branch and CAS before any writing."
+  "status": "One personal writer. Read-only research, tests and public data study in parallel."
 }
