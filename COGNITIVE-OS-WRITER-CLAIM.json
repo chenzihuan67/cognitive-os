@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-review-babb8af-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-window-metadata-9522bf2-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 15:20:52 UTC",
-  "scope": "Personal project_lab and media_lab only. Owner-controlled temporary Studio integration, scoped cache access, learning comparisons and public video continuity. No core, private input, CI changes, remote jobs, hosted inference or costs.",
+  "claimedAt": "2026-12-27 16:07:28 UTC",
+  "scope": "Personal project_lab and media_lab only. Local public or synthetic interval summaries in disposable Studio, limited metadata authority and revocation, independent learning and continuity controls. No production, private media, CI, Windows, outside inference or costs.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "9522bf24b3d6c32f375fec08a0f7dc7ed3216da7",
-  "status": "Verified experiment 9522bf2 across 34 paths. Owner-only previews for duration, paired lessons and full audio, scoped reads, retirement/restore and live cancellation guards. Public CPU evidence in project_lab/OWNER-REVIEW.md, PICTURE-HOLDS.md and REVIEW-CHECKS.json. 4ccb34c: 663 cases, 662 passed, 1 Node skip separately passed. 9615a3e: 12 affected cases passed. Linux public trials only. No private media, remote tasks or changes to core or production.",
-  "releasedAt": "2026-12-27 16:06:14 UTC",
-  "next": "Read project_lab/PROGRESS.md and newest handoff under a fresh CAS before edits. Prioritize owner-only interval metadata for audio/text with no full-decode fallback, independent public holdout with predictions fixed before scoring and reversible review. Do not reissue Windows checks. Local-only Windows outcomes not verified here."
+  "status": "Continue 9522bf2. Check interval-only subtitle and speech coverage, reject excess access, correlate public evidence and verify CPU groups."
 }
