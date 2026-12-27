@@ -117,6 +117,11 @@ def compare(payload, reference):
             and reference.get("lesson_read_only") is True
             and reference["lesson"].get("withdrawal_rejected") is True
         )
+    if "transition" in reference:
+        from project_lab.transition_trial import validate
+
+        require("lesson" in reference)
+        validate(reference["transition"], reference["lesson"]["blue"])
     expected = dict(
         reference,
         post_inference_denied=True,
@@ -131,6 +136,16 @@ def compare(payload, reference):
         checks=checks,
         loopback=probe["network_outcome"],
         matched=reference["frames"],
+        **(
+            {
+                "change_frames": reference["transition"]["encoded"],
+                "change_orders": reference["transition"]["orders"],
+                "change_withdrawal": reference["transition"]["withdrawn_refused"],
+                "change_calls_after_index": reference["transition"]["post_index_calls"],
+            }
+            if "transition" in reference
+            else {}
+        ),
         cpu_verified=True,
         reviewed_frames=reference["review"]["continuous"],
         correction_and_withdrawal=True,

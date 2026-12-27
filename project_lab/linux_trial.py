@@ -81,20 +81,29 @@ def worker(tag):
     require(set(checks) == set(CHECKS) and all(checks.values()))
     from project_lab.ephemeral import exercise, Grid
 
+    from project_lab.transition_trial import exercise as change
+
     lesson = exercise(payload, Grid())
+    transition = change(payload, Grid())
     require(denied(rival, "rb") and denied(mine, "r+b"))
     return dict(
-        start=start, stop=time.monotonic_ns(), abi=abi, checks=checks, lesson=lesson
+        start=start,
+        stop=time.monotonic_ns(),
+        abi=abi,
+        checks=checks,
+        lesson=lesson,
+        transition=transition,
     )
 
 
 def validate(blob, first):
     from media_lab.portable import require, number, unique
     from .ephemeral import validate as check_proof
+    from .transition_trial import validate as check_transition
 
     require(type(blob) is bytes and 0 < len(blob) <= 2048)
     proof = json.loads(blob, object_pairs_hook=unique)
-    require(set(proof) == {"start", "stop", "abi", "checks", "lesson"})
+    require(set(proof) == {"start", "stop", "abi", "checks", "lesson", "transition"})
     checks = proof["checks"]
     require(
         type(checks) is dict
@@ -107,6 +116,7 @@ def validate(blob, first):
         and number(proof["abi"], 3)
     )
     check_proof(proof["lesson"], first)
+    check_transition(proof["transition"], first)
     return proof["start"], proof["stop"], proof["abi"]
 
 
@@ -160,6 +170,9 @@ def run():
         checks=list(CHECKS),
         opposite_conventions=True,
         images=10,
+        change_frames=20,
+        change_orders=4,
+        change_withdrawals=2,
         withdrawals=2,
         temporary_removed=True,
         private_approved=False,

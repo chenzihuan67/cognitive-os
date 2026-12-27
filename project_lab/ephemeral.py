@@ -44,6 +44,7 @@ class Mobile:
     """Test retrieval using the unmodified public graph's 1000 class scores."""
 
     dimension = 1000
+    limit = 5
 
     def __init__(self, weights):
         from media_lab.contained_vision import cpu_session
@@ -58,9 +59,13 @@ class Mobile:
         from media_lab.real_vision import tensor
 
         self.calls += 1
-        require(self.calls <= 5, "unexpected image inference")
+        require(self.calls <= self.limit, "unexpected image inference")
         frame = av.VideoFrame.from_image(picture)
         return self.engine.run(None, {"data": tensor(frame)})[0][0]
+
+
+class SequenceMobile(Mobile):
+    limit = 10
 
 
 def exercise(tag, encoder):

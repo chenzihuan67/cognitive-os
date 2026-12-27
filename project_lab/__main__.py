@@ -96,11 +96,23 @@ def run(argv=None):
         "contrast",
         "examples",
         "visual-lesson",
+        "transition",
     ):
         c = cmd(name)
         c.add_argument("model", choices=("siglip", "openclip32"))
         c.add_argument("folder", type=Path)
-        if name == "visual-lesson":
+        if name == "transition":
+            c.add_argument("key")
+            c.add_argument("first", type=int)
+            c.add_argument("last", type=int)
+            c.add_argument(
+                "--pair",
+                nargs=5,
+                action="append",
+                required=True,
+                metavar=("ITEM", "FIRST", "REV1", "LAST", "REV2"),
+            )
+        elif name == "visual-lesson":
             c.add_argument("key")
             c.add_argument("unit", type=int)
             c.add_argument(
@@ -241,12 +253,18 @@ def run(argv=None):
         "contrast",
         "examples",
         "visual-lesson",
+        "transition",
     ):
         from media_lab.vision import Onnx
 
         model = Onnx(args.model, args.folder)
         if args.cmd == "index":
             return project.index(model, limit=args.limit)
+        if args.cmd == "transition":
+            refs = [
+                (k, int(a), int(ra), int(b), int(rb)) for k, a, ra, b, rb in args.pair
+            ]
+            return project.transition(args.key, args.first, args.last, model, refs)
         if args.cmd == "visual-lesson":
             refs = [(k, int(n), int(r)) for k, n, r in args.from_example]
             return project.visual_lesson(args.key, args.unit, model, refs)

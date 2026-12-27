@@ -8,6 +8,7 @@ from media_lab import contained_vision
 from media_lab import test_containment
 from project_lab.ephemeral import Grid, exercise, expected
 from project_lab.linux_trial import CHECKS, validate
+from project_lab.transition_trial import expected as transition
 
 
 class Qualification(unittest.TestCase):
@@ -57,6 +58,7 @@ class Qualification(unittest.TestCase):
             stop=83,
             abi=5,
             checks=dict.fromkeys(CHECKS, True),
+            transition=transition(True),
             lesson=expected(True),
         )
 
@@ -68,6 +70,8 @@ class Qualification(unittest.TestCase):
             proof() + b"{}",
             proof(extra=1),
             proof(lesson=expected(False)),
+            proof(transition=transition(False)),
+            proof(transition=dict(transition(True), post_index_calls=1)),
             proof(start=True),
             proof(stop=73),
             proof(abi=2),

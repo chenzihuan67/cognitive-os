@@ -38,6 +38,10 @@ try:
     from project_lab.ephemeral import exercise as teach, Mobile
     convention=selected.with_name("convention")
     reply["lesson"]=teach(limited(convention,16),Mobile(weights))
+    stage="transition"
+    from project_lab.ephemeral import SequenceMobile
+    from project_lab.transition_trial import exercise as changes
+    reply["transition"]=changes(limited(convention,16),SequenceMobile(weights))
     stage="postcheck"
     try:
         with Path(forbidden).with_name("convention").open("rb"):
@@ -133,6 +137,7 @@ def _run_one(root, exe, runtime, work, chosen, other, expected, env):
                     "inference",
                     "catalog",
                     "teaching",
+                    "transition",
                     "postcheck",
                 ):
                     if result.stdout.rstrip().endswith(
@@ -182,6 +187,7 @@ def run():
             "evidence.py",
             "vision.py",
             "lessons.py",
+            "sequence.py",
             "glyphs.py",
             "motion.py",
             "queries.py",
@@ -189,7 +195,13 @@ def run():
             shutil.copyfile(repo / "media_lab" / f, package / f)
         study = work / "project_lab"
         study.mkdir()
-        for f in ("__init__.py", "visual.py", "ephemeral.py"):
+        for f in (
+            "__init__.py",
+            "visual.py",
+            "ephemeral.py",
+            "transitions.py",
+            "transition_trial.py",
+        ):
             shutil.copyfile(repo / "project_lab" / f, study / f)
         shutil.copyfile(
             repo / "cognitive_os" / "worker_limits.py", work / "worker_limits.py"
@@ -213,10 +225,13 @@ def run():
         fixtures = [(f / "scene.mp4").read_bytes() for f in (a, b)]
         from project_lab.ephemeral import expected as lesson_result
 
+        from project_lab.transition_trial import expected as transition_result
+
         reference = [qualify(data, weights) for data in fixtures]
         for idx, (data, proof) in enumerate(zip(fixtures, reference, strict=True)):
             proof.update(
                 lesson=lesson_result(idx == 0),
+                transition=transition_result(idx == 0),
                 lesson_denied=True,
                 lesson_read_only=True,
             )
