@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-indexed-frames-5644e87-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-transfer-guard-8230224-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 08:01:29 UTC",
-  "scope": "Public project_lab only. Add explicit time ranges and expiry to owner-side index-only Studio reports, exercise local public/synthetic controls. No core, private files, home operations, paid services, or deployment.",
+  "claimedAt": "2026-12-27 08:42:31 UTC",
+  "scope": "Isolated project_lab and media_lab experiments only. Cross-version project transfer, scoped temporary Studio, public learning and temporal controls. No Windows dispatch, private materials, core or CI changes, external models or charges.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "823022466b7ff2a0442e8632b7ee1c24a126a255",
-  "status": "Code 22b1b9d, 190485a, bc1b8d2 and 0b8649c, evidence 8230224. See project_lab/INDEXED-RANGES.md and PROGRESS.md. Owner indexed-range counts matched 3517 intervals with no payload reads. Restored scene bindings now reject 10 obsolete replays. Reissue v4 bindings. Separate optional ordered audio reference detected all 16 track variants. Fixed three export errors discovered in regression. Final Linux project CPU 368 passed and 1 skipped, skipped Node case passed separately. Media CPU 113 passed. Strict review withheld correct answers too. No new CI, household dispatch, private inputs, weights, paid services or core changes.",
-  "next": "Recheck PR #6, latest branch, protocol on handoff/three-ai-collaboration-20261226 and the CAS writer. Prefer independently annotated public segments with complete five-frame coverage. Compare exact vs nearby sampling and strict abstention costs without reusing earlier accuracy scores. Probe compatibility of older readers after review retirement in synthetic projects. Daily Studio integration, private media and household GPU remain unqualified. No Windows dispatch.",
-  "releasedAt": "2026-12-27 08:22:06 UTC"
+  "status": "Resuming from 8230224 in personal experiment. Prior evidence in project_lab/INDEXED-RANGES.md.",
+  "next": "Run isolated synthetic controls and local CPU regressions. Publish evidence only on experiment and release via CAS."
 }
