@@ -1810,6 +1810,90 @@ class LessonDisplay(TestCase):
     paired = Desk.paired
     app = ProjectReview.app
 
+    def test_same_revision_recovery_while_wrong_answers_are_visible(self):
+        from cognitive_os.studio import Studio
+        from project_lab import studio_review as review, studio_project, transitions
+        from project_lab.owner_console import ProjectDesk
+
+        app, (project, twin) = self.app()
+        grant = self.paired()
+        errors = dict(grant, check_withheld_errors=True)
+        gains = dict(grant, check_removals=True)
+        desk = ProjectDesk(app)
+        _, opening = desk.select(project, self.owner, errors)
+        original = self.owner
+        token = head(self.root)
+        # One pending owner decision and one previously accepted report.
+        old_gain = review.prepare(original, gains)
+        old_error = review.prepare(original, errors)
+        stored = studio_project.review(
+            app, twin, original, gains, decide=lambda _: True
+        )
+        self.assertEqual(stored["status"], "report_accepted")
+        self.assertNotIn("returned_errors", stored["totals"])
+
+        recovered = []
+
+        def restore():
+            recovered.append(Sound._restore_indexed(self, original))
+            return "a"
+
+        panel = _Panel(restore)
+        self.assertEqual(opening(screen=panel), "unavailable")
+        self.assertEqual(len(recovered), 1)
+        self.assertFalse(panel.visible)
+        self.assertIn("出现这类错答的撤法", str(panel.history))
+        self.assertEqual(head(self.root), token)
+        reopened = Studio(self.config)
+        self.assertEqual(
+            {t["project"]: t["state"] for t in reopened.snapshot()["tasks"]},
+            {project: "cancelled", twin: "accepted"},
+        )
+        self.assertEqual(self.live()._view.authority, recovered[0]._view.authority)
+        self.rebuild()
+        with patch.object(
+            transitions, "usable", side_effect=AssertionError("stale read")
+        ):
+            for spec in (old_gain, old_error):
+                with self.assertRaises(ValueError):
+                    review._Pending(spec)
+            _, waiting = ProjectDesk(reopened).select(project, self.owner, errors)
+            # Regranting the gain review does not refresh the old authority.
+            allowed = review._Pending(review.prepare(self.owner, gains))
+            with self.assertRaisesRegex(ValueError, "changed review grant"):
+                studio_project.review(
+                    reopened, project, allowed, errors, decide=lambda _: True
+                )
+        withdrawn = []
+
+        def withdraw():
+            self.owner.withdraw(self.refs[-1][0])
+            withdrawn.append(True)
+            return "a"
+
+        new_panel = _Panel(withdraw)
+        self.assertEqual(waiting(screen=new_panel), "unavailable")
+        self.assertEqual(withdrawn, [True])
+        self.assertIn("出现这类错答的撤法", str(new_panel.history))
+        self.assertFalse(new_panel.visible)
+        final = Studio(self.config)
+        for state in final.snapshot()["tasks"]:
+            if state["project"] == twin:
+                self.assertEqual(
+                    json.loads(final.result(state["id"])[1]),
+                    {"owner_review": dict(rows=1, known_sum=1, missing=0)},
+                )
+            else:
+                self.assertEqual(state["state"], "cancelled")
+        self.assertEqual(len(final.snapshot()["tasks"]), 3)
+        for word in (
+            "returned_errors",
+            "affected_omissions",
+            "warm-label",
+            self.refs[-1][0],
+        ):
+            self.assertNotIn(word.encode(), final.path.read_bytes())
+
     def test_rebuilt_encoder_cannot_renew_error_audit_or_swap_it_for_gains(self):
         from project_lab.owner_console import ProjectDesk
         from project_lab import transitions
