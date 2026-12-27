@@ -6,6 +6,7 @@
 
 | 想看什么 | 一次运行或直接查看 | 能验证的事 |
 |---|---|---|
+| 取到的是当时显示的画面吗 | [整片精确取帧与语音停教保护](DISPLAY-MARKS.md) | 六段原片五点命中从 1 / 30 到 30 / 30。两项内容判断仍然暂缓 |
 | 哪个样例会改变判断 | [复核每个来源、每帧和音轨边界](SCENE-REVIEW.md) | 改判、并列与未评估分别显示。暂缓的答案保持隐藏 |
 | 从几段视频学习场所 | [22 段新视频、20 段普通话、双模型与撤回](VIDEO-LEARNING.md) | 严格建议答对 3 段、暂缓 19 段。保留文字提示作基线。新旧题集分别统计 |
 | 不装模型先看纠错 | `python -B -m project_lab.learning_trial` | 同词不同上下文、支持与反例、换项目边界 |
@@ -39,7 +40,16 @@
 - 真实私人资料接入前，仍需在专门受限的进程中处理文件访问、网络、模型目录、密钥恢复和备份回滚。先用非私人材料通过正反两组检查。不要在个人项目复制实验室的明文导出习惯。
 - 恢复开发前只读核对远端分支、PR #6、三方交接和当前协调文件。按最新 blob 对已释放写锁进行一次 CAS 并回读，再在独立目录写入。实验分支为 `experiment/video-understanding-20261227`。本页不授予权限，不启动远程任务。
 
-## 本次可核验的进展
+## 整片时钟与语音停教
+
+[整片时钟 6b06556](https://github.com/chenzihuan67/cognitive-os/commit/6b0655613aa8a17fb4c3627daa2f7164cd7c5e06) · [撤回 7fddb61](https://github.com/chenzihuan67/cognitive-os/commit/7fddb6151c1734360a05c231080f6163945e8f8c) · [修订预留 cad8b88](https://github.com/chenzihuan67/cognitive-os/commit/cad8b88cd1ff8742c6f8557af9c66cdbf56b84d7) · [复核说明](DISPLAY-MARKS.md) · [脱敏数据](DISPLAY-MARKS.json)
+
+- 新公开视频导入可选 `add --scene-marks`。22 段共 110 个时刻与冻结记录一致。两套视觉模型在六段原片的 60 份目标向量全部与全片解码结果一致。上述样本部分重叠。没有重测原 60 道内容题。
+- 对固定教学片同时移除两段，250 种可用组合里有 19 种让先前暂缓的答案变成错误建议，涉及 22 个目标中的 4 个。需保留人工复核，不能靠修改门槛把旧题当新成绩。
+- 语音组失去连接条目时，旧教学授权不再产生额外支持。两种独立核对在 164,940 种合成组合上得到相同结果。新教学不得占用语音的第 64 条修订。另以本地 Tiny 导入四个带公开朗读的文件，核对音轨身份、最后一条停教、恢复、独立导出与撤回。旧库已经写满或清单容量不足时仍可能整笔拒绝撤回。
+- [最新托管结果](https://github.com/chenzihuan67/cognitive-os/actions/runs/52071939503)对应上述最后一个代码提交。Ubuntu 和 Windows 各 453 项通过，两个 Windows AppContainer 的 14 项输出相符。开发机用本地 CPU 分批运行，另补跑受限队列跳过的 Node 读者一项。家庭显卡和私人资料条件仍未通过本轮验证。
+
+## 逐帧和逐来源复核
 
 [复核接口 f49af54](https://github.com/chenzihuan67/cognitive-os/commit/f49af54a38f97744a0af907321e71ac8519649b9) · [托管验收](https://github.com/chenzihuan67/cognitive-os/actions/runs/52068952060) · [复核步骤与限制](SCENE-REVIEW.md) · [脱敏汇总](SCENE-REVIEW.json)
 
