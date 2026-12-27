@@ -384,6 +384,130 @@ class Ranges(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.job.run(self.owner, r)
 
+    def test_end_accepted_access_per_grant_after_reopen(self):
+        cuts = [self.row(), (self.keys[0], 3, 4, 16)]
+
+        def issue(method, expires=2):
+            return method(
+                self.owner, "demo", cuts[::-1], expires=expires, separate_windows=True
+            )
+
+        first = issue(self.job.submit_ranges)
+        second = issue(self.job.submit_duration)
+        for q in (first, second):
+            self.finish(q)
+        outsider = self.base / "other"
+        wrong = Project(outsider, create(outsider))
+        for method, q in (
+            (self.job.submit_ranges, first),
+            (self.job.submit_duration, second),
+        ):
+            with self.assertRaisesRegex(ValueError, "unrelated"):
+                self.job.cancel(wrong, q)
+            self.job.result(self.owner, q)
+            self.job.cancel(self.owner, q)
+            self.job.reopen()
+            self.job.cancel(self.owner, q)
+            self.assertEqual(self.job.state(self.owner, q), "access_ended")
+            with self.job._app.transaction(False) as db:
+                row = db.execute(
+                    "SELECT state,input FROM tasks WHERE id=?", (q,)
+                ).fetchone()
+                self.assertEqual(tuple(row), ("accepted", None))
+            with self.assertRaises(ValueError):
+                self.job.result(self.owner, q)
+            with self.assertRaisesRegex(ValueError, "grant ended"):
+                issue(method)
+            with self.assertRaisesRegex(ValueError, "grant ended"):
+                method(self.owner, "demo", cuts, expires=2, separate_windows=True)
+            self.assertNotEqual(q, issue(method, 3))
+
+    def test_end_grant_while_result_is_being_verified(self):
+        q = self.submit()
+        self.finish(q)
+        verify = self.job._verify
+
+        def close(*args):
+            result = verify(*args)
+            self.job.cancel(self.owner, q)
+            return result
+
+        with (
+            patch.object(self.job, "_verify", side_effect=close),
+            self.assertRaisesRegex(ValueError, "grant ended"),
+        ):
+            self.job.result(self.owner, q)
+
+    def test_cancel_when_acceptance_wins_the_race(self):
+        q = self.submit()
+        self.job.run(self.owner, q)
+        decide = self.job._app.decide
+
+        def accept_before_revoke(request, action, *args, **kwargs):
+            if action == "revoke":
+                self.job.accept(self.owner, request)
+            return decide(request, action, *args, **kwargs)
+
+        with patch.object(self.job._app, "decide", side_effect=accept_before_revoke):
+            self.job.cancel(self.owner, q)
+        self.assertEqual(self.job.state(self.owner, q), "access_ended")
+        self.wall.return_value = 2_000_000_000
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.job.result(self.owner, q)
+
+    def test_running_revocation_cannot_return_an_equivalent_request(self):
+        execute = tools.execute
+        for expiry, fail in ((2, False), (3, True)):
+            q = self.submit(expires=expiry)
+
+            def stopped(*args):
+                self.job.cancel(self.owner, q)
+                self.assertEqual(self.job.state(self.owner, q), "running")
+                with self.assertRaisesRegex(ValueError, "grant ended"):
+                    self.submit(expires=expiry)
+                self.job.cancel(self.owner, q)
+                if fail:
+                    raise ValueError("fixture interruption")
+                return execute(*args)
+
+            with patch.object(tools, "execute", side_effect=stopped):
+                if fail:
+                    with self.assertRaisesRegex(ValueError, "fixture interruption"):
+                        self.job.run(self.owner, q)
+                else:
+                    self.assertEqual(self.job.run(self.owner, q), "cancelled")
+            self.job.reopen()
+            self.job.cancel(self.owner, q)
+            self.assertEqual(
+                self.job.state(self.owner, q), "failed" if fail else "cancelled"
+            )
+            with self.assertRaisesRegex(ValueError, "grant ended"):
+                self.submit(expires=expiry)
+            with self.job._app.transaction(False) as db:
+                self.assertEqual(
+                    db.execute(
+                        "SELECT COUNT(*) FROM events WHERE task=? AND action='revoke'",
+                        (q,),
+                    ).fetchone()[0],
+                    1,
+                )
+
+    def test_no_access_reopened_by_restore_or_repeated_cancel(self):
+        q = self.submit()
+        self.finish(q)
+        old = self.owner
+        self.return_to_origin(True)
+        with self.assertRaisesRegex(ValueError, "unrelated"):
+            self.job.cancel(self.owner, q)
+        self.job.cancel(old, q)
+        self.assertEqual(self.job.state(old, q), "access_ended")
+        fresh = self.submit()
+        self.assertNotEqual(q, fresh)
+        self.job.cancel(self.owner, fresh)
+        with self.assertRaisesRegex(ValueError, "grant ended"):
+            self.submit()
+        self.assertEqual(self.job.state(self.owner, fresh), "cancelled")
+
     def test_withdraw_after_acceptance_and_stale_replay(self):
         r = self.submit()
         self.finish(r)

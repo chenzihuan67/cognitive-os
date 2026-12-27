@@ -56,15 +56,19 @@ def _summary(selected):
     return digest(encoded(["event-rgb24/1", selected]))
 
 
-def _observe(blob, indexed, windows, cancel):
-    # Sort marks across the batch. Overlapping events can share a frame,
-    # but within each event we need five distinct, fully contained frames.
+def _observe(blob, indexed, windows, cancel, *, cross_sample=False):
+    # Keep both grids on the same display clock. A second grid has its own
+    # slots and may never borrow frames from the primary grid of its event.
+    require(type(cross_sample) is bool)
+    offsets = (2, 1) if cross_sample else (2,)
+    groups = windows * len(offsets)
     points = sorted(
-        (a + (b - a) * Fraction(i, 10), j)
+        (a + (b - a) * Fraction(i, 20), slot * len(windows) + j)
+        for slot, offset in enumerate(offsets)
         for j, (a, b) in enumerate(windows)
-        for i in range(1, 10, 2)
+        for i in range(offset, 20, 4)
     )
-    picks = [[] for _ in windows]
+    picks = [[] for _ in groups]
     rejected = {}
     position = matched = decoded = 0
     end = Fraction()
@@ -83,7 +87,7 @@ def _observe(blob, indexed, windows, cancel):
             require(left <= when)
             if j in rejected:
                 continue
-            a, b = windows[j]
+            a, b = groups[j]
             if left < a or right > b:
                 rejected[j] = "partial_frame"
                 continue
@@ -114,6 +118,19 @@ def _observe(blob, indexed, windows, cancel):
                     digest=_summary(selected),
                 )
             )
+    if cross_sample:
+        primary, second = answers[: len(windows)], answers[len(windows) :]
+        for row, other in zip(primary, second, strict=True):
+            if row["status"] != "sampled":
+                continue
+            if other["status"] != "sampled" or any(
+                span in other["spans"] for span in row["spans"]
+            ):
+                row.clear()
+                row.update(status="insufficient", reason="missing_alternate_frames")
+            else:
+                row["alternate"] = other
+        return decoded, primary
     return decoded, answers
 
 

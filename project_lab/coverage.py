@@ -366,6 +366,11 @@ class _Session:
                 if (prior.location, prior.authority, prior.selection_hash) == key:
                     require(prior.source == stamp)
                     prior.check_time()
+                    if prior.expiry is not None:
+                        require(
+                            not self._status(prior)[1],
+                            "frame grant ended",
+                        )
                     return prior.request
             require(key not in self._measuring, "already measuring")
             require(len(self._issued) + len(self._measuring) < 32, "session budget")
@@ -411,15 +416,46 @@ class _Session:
             with self._lock:
                 self._measuring.remove(key)
 
-    def state(self, owner, request):
-        b = self._bound(owner, request)
+    def _status(self, b):
+        """Report execution state separately from whether access has ended."""
         with self._app.transaction(False) as db:
-            return self._check(db, b)["state"]
+            if b.expiry is not None:
+                closed = db.execute(
+                    "SELECT closed FROM projects WHERE id=?", (b.project,)
+                ).fetchone()
+                require(closed is not None, "missing report project")
+                if closed[0]:
+                    return "access_ended", True
+            task = self._check(db, b)
+            return task["state"], bool(task["revoked"])
+
+    def state(self, owner, request):
+        return self._status(self._bound(owner, request))[0]
 
     def cancel(self, owner, request):
         # Preserve the ability to discard work after the source is withdrawn.
-        self._bound(owner, request)
-        self._app.decide(request, "revoke")
+        b = self._bound(owner, request)
+        if b.expiry is None:
+            return self._app.decide(request, "revoke")
+
+        # Acceptance and revoke are serialized by Studio. If acceptance won,
+        # end access through this private one-report project. Its audit stays
+        # accepted. Copies that already left the adapter cannot be recalled.
+        def accepted(db):
+            require(self._check(db, b)["state"] == "accepted", "not accepted")
+
+        if self._status(b)[1]:
+            return
+        try:
+            self._app.decide(request, "revoke")
+        except ValueError:
+            with self._lock:
+                state, ended = self._status(b)
+                if ended:
+                    return
+                if state != "accepted":
+                    raise
+                self._app.close_project(b.project, guard=accepted)
 
     def run(self, owner, request):
         b = self._bound(owner, request)
@@ -480,6 +516,8 @@ class _Session:
             suffix, body = self._app.result(request)
             require(suffix == "json")
             report = dict(active_items=b.count, totals=self._verify(b, body))
+        if b.expiry is not None:
+            require(self._status(b) == ("accepted", False), "frame grant ended")
         b.check_time()
         return report
 

@@ -63,7 +63,18 @@ def _veto(support, controls):
     return check
 
 
-def _prepare(view, scope, key, windows, refs, controls, profiles, expected, deadline):
+def _prepare(
+    view,
+    scope,
+    key,
+    windows,
+    refs,
+    controls,
+    profiles,
+    expected,
+    deadline,
+    cross_sample,
+):
     with view.transaction() as (db, doc):
         sources = [r[0] for r in refs + controls]
         require(all(k in doc["items"] for k in [key, *sources]), "missing source")
@@ -103,6 +114,7 @@ def _prepare(view, scope, key, windows, refs, controls, profiles, expected, dead
                     refs,
                     [[_ratio(a), _ratio(b)] for a, b in windows],
                     *deadline.binding,
+                    *(["early-grid/1"] if cross_sample else []),
                     *([["challenges/1", controls]] if controls else []),
                 ]
             )
@@ -167,6 +179,7 @@ def suggest(
     expires,
     allow_local_encode,
     challenges,
+    cross_sample,
     expected_binding,
     cancel,
 ):
@@ -183,7 +196,8 @@ def suggest(
     )
     cancel = event_frames._Deadline(view, expires, cancel)
     windows = event_frames._windows(events)
-    require(len(windows) <= 32, "review budget")
+    require(type(cross_sample) is bool, "invalid event sampling mode")
+    require(len(windows) * (2 if cross_sample else 1) <= 32, "review budget")
     seen = {key}
     refs = sorted(scenes._rows(examples, True, seen))
     controls = (
@@ -201,7 +215,16 @@ def suggest(
 
     checkpoint()
     state, generation, binding, rows, asset, indexed, blob = _prepare(
-        view, scope, key, windows, refs, controls, profiles, expected_binding, cancel
+        view,
+        scope,
+        key,
+        windows,
+        refs,
+        controls,
+        profiles,
+        expected_binding,
+        cancel,
+        cross_sample,
     )
 
     def guard():
@@ -215,7 +238,9 @@ def suggest(
         cancel.check()
 
     cancel.check()
-    decoded, sampled = event_frames._observe(blob, indexed, windows, cancel)
+    decoded, sampled = event_frames._observe(
+        blob, indexed, windows, cancel, cross_sample=cross_sample
+    )
     good = [r for r in sampled if r["status"] == "sampled"]
     results = [dict(r, confirmed=False) for r in sampled]
     calls = 0
@@ -237,7 +262,9 @@ def suggest(
         if controls:
             support, reviewed = support[: len(refs)], support[len(refs) :]
             veto = _veto(support, reviewed)
-        targets, calls = _encode(asset, blob, good, encoders, guard)
+        # Encode each presentation time only once, even across overlapping events.
+        batches = good + [r["alternate"] for r in good] if cross_sample else good
+        targets, calls = _encode(asset, blob, batches, encoders, guard)
 
         def vote(i):
             return scenes._checks(
@@ -246,14 +273,22 @@ def suggest(
                 strict_frames=True,
             )
 
-        votes = iter(zip(vote(0), vote(1), targets, strict=True))
-        for row in results:
-            if row["status"] == "sampled":
-                left, right, (vectors, _) = next(votes)
-                decision = rehearsal._consensus(left.decision(), right.decision())
-                row.update(veto(decision, vectors) if veto else decision)
-                if left.reason or right.reason:
-                    row["blocked_by"] = [left.reason, right.reason]
+        decisions = []
+        for left, right, (vectors, _) in zip(vote(0), vote(1), targets, strict=True):
+            decision = rehearsal._consensus(left.decision(), right.decision())
+            if veto:
+                decision = veto(decision, vectors)
+            if left.reason or right.reason:
+                decision["blocked_by"] = [left.reason, right.reason]
+            decisions.append(decision)
+
+        valid = (row for row in results if row["status"] == "sampled")
+        for i, row in enumerate(valid):
+            decision = decisions[i]
+            if cross_sample:
+                # Expose only the second timing/pixel proof, never its label.
+                decision = scenes._cross_vote(decision, decisions[i + len(good)])
+            row.update(decision)
     checkpoint()
     require(
         indexes.inspect(view, expected_review=generation) == state,

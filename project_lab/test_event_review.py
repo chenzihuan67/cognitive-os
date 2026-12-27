@@ -83,6 +83,155 @@ class Review(unittest.TestCase):
         )
         return self.owner.event_lessons(**dict(args, **options))
 
+    def test_two_grids_distinct_positions_and_shared_encodings(self):
+        from fractions import Fraction
+        from media_lab.evidence import bounds
+
+        events = [(0, 1, 1), (4, 14, 10), (0, 1, 2), (0, 1, 10)]
+        single = self.ask(events=events)
+        checked = self.ask(events=events, cross_sample=True)
+        self.assertNotEqual(single["binding"], checked["binding"])
+        first, overlap, missing, short = checked["results"]
+        self.assertEqual(first["text"], "high")
+        self.assertEqual(first["spans"], single["results"][0]["spans"])
+        self.assertEqual(first["digest"], single["results"][0]["digest"])
+        for i, row in enumerate([first, overlap]):
+            other = row["alternate"]
+            self.assertEqual(set(other), {"status", "digest", "spans"})
+            self.assertEqual(len({tuple(s) for s in row["spans"] + other["spans"]}), 10)
+            for index, spans in enumerate([other["spans"], row["spans"]]):
+                self.assertEqual(
+                    [bounds({"span": span})[0] for span in spans],
+                    [Fraction(4 * i + j, 10) for j in range(index, 10, 2)],
+                )
+        self.assertEqual(checked["encoder_calls"], 28)
+        self.assertEqual(
+            missing,
+            dict(
+                status="insufficient",
+                reason="missing_alternate_frames",
+                confirmed=False,
+            ),
+        )
+        self.assertEqual(short["reason"], "repeated_frame")
+        with patch.object(
+            self.owner._view, "asset", side_effect=AssertionError("unexpected read")
+        ):
+            for mode, receipt in ((False, checked), (True, single)):
+                with self.assertRaisesRegex(ValueError, "request changed"):
+                    self.ask(
+                        events=events,
+                        cross_sample=mode,
+                        expected_binding=receipt["binding"],
+                    )
+            for bad in (None, 0, 1, "yes"):
+                with self.assertRaises(ValueError):
+                    self.ask(cross_sample=bad)
+            for kw in (
+                {"allow_full_decode": False},
+                {"allow_local_encode": False},
+                {"scope": "another"},
+                {"events": [(i, i + 1, 10) for i in range(17)]},
+            ):
+                with self.assertRaises(ValueError):
+                    self.ask(cross_sample=True, **kw)
+
+    def test_two_grids_disagreement_can_only_withhold(self):
+        path = self.root.parent / "alternating.mp4"
+        clip(path, [35, 226] * 5, 10)
+        key = self.live().add([path], "demo")
+        self.owner = self.live()
+        for encoder in (self.first, self.second):
+            self.owner.index(encoder)
+        params = dict(key=key, events=self.events[:1])
+        self.assertEqual(self.ask(**params)["results"][0]["text"], "high")
+        row = self.ask(**params, cross_sample=True)["results"][0]
+        self.assertEqual(row["reason"], "sample_sensitive")
+        self.assertEqual(row["status"], "insufficient")
+        self.assertNotIn("text", row)
+        self.assertNotIn("text", row["alternate"])
+        self.assertFalse(row["confirmed"])
+
+    def test_two_grids_challenge_and_late_cancellation(self):
+        control = self.challenge()
+        args = dict(cross_sample=True, events=self.events[:1], challenges=[control])
+        result = self.ask(**args)
+        row = result["results"][0]
+        self.assertEqual(row["reason"], "review_conflict")
+        self.assertNotIn("text", row)
+        self.assertNotIn("text", row["alternate"])
+        self.assertEqual(self.ask(**args, expected_binding=result["binding"]), result)
+        self.first.calls = self.second.calls = 0
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            self.ask(**args, cancel=lambda: self.first.calls >= 9)
+        self.assertEqual((self.first.calls, self.second.calls), (9, 8))
+
+    def test_two_grids_retire_restore_and_rebuild(self):
+        from project_lab.recovery import recover
+
+        options = dict(cross_sample=True, events=self.events[:1])
+        initial = self.ask(**options)
+        model = Fixed(3, "event-swap")
+        self.owner.index(model)
+        swapped = self.ask(**options, baseline=model)
+        self.assertEqual(swapped["results"], initial["results"])
+        self.assertNotEqual(initial["binding"], swapped["binding"])
+        self.owner.retire_index(
+            vision.profile(model), self.owner.indexes()["inventory"]
+        )
+        self.owner.index(model)
+        with self.assertRaisesRegex(ValueError, "request changed"):
+            self.ask(**options, baseline=model, expected_binding=swapped["binding"])
+        before = self.ask(**options)
+        backup = self.root.parent / "backup"
+        dest = self.root.parent / "new"
+        self.owner.recovery_copy(backup)
+        recover(self.root, head(self.root), backup, destination=dest)
+        self.root = dest
+        self.owner = self.live()
+        for enc in (self.first, self.second, model):
+            self.owner.index(enc)
+        with patch.object(
+            self.owner._view, "asset", side_effect=AssertionError("unexpected read")
+        ):
+            with self.assertRaisesRegex(ValueError, "request changed"):
+                self.ask(**options, expected_binding=before["binding"])
+        self.assertEqual(self.ask(**options)["results"], initial["results"])
+        self.owner.withdraw(self.refs[0][0])
+        self.owner = self.live()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            self.ask(**options)
+
+    def test_two_grids_expiry_and_alternate_replay(self):
+        from project_lab import coverage
+
+        options = dict(cross_sample=True, events=self.events[:1])
+        replay = decode.frames
+
+        def tamper(asset, blob, units):
+            for i, picture in replay(asset, blob, units):
+                if len(units) == 10 and i == 0:
+                    picture.putpixel((1, 1), (1, 2, 3))
+                yield i, picture
+
+        with (
+            patch.object(decode, "frames", side_effect=tamper),
+            self.assertRaisesRegex(ValueError, "pixels changed"),
+        ):
+            self.ask(**options)
+        self.first.calls = self.second.calls = 0
+
+        def expire():
+            return 10**9 if self.second.calls < 9 else 2 * 10**9
+
+        with (
+            patch.object(coverage, "time_ns", side_effect=expire),
+            patch.object(coverage, "monotonic_ns", return_value=0),
+            self.assertRaisesRegex(ValueError, "expired"),
+        ):
+            self.ask(**options, expires=2)
+        self.assertEqual((self.first.calls, self.second.calls), (9, 9))
+
     def test_timed_changes_shared_frames_and_no_learning(self):
         state = self.owner.indexes()
         events = self.events + [(0, 1, 10), (1, 3, 20), (0, 2, 1), (4, 14, 10)]

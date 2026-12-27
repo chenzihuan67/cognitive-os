@@ -576,6 +576,7 @@ class Project:
         expires=None,
         allow_local_encode=False,
         challenges=None,
+        cross_sample=False,
         expected_binding=None,
         cancel=lambda: False,
     ):
@@ -593,6 +594,7 @@ class Project:
             expires=expires,
             allow_local_encode=allow_local_encode,
             challenges=challenges,
+            cross_sample=cross_sample,
             expected_binding=expected_binding,
             cancel=cancel,
         )
