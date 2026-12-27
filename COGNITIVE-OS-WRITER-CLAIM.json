@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-lessonimpact-292a7c6-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-qualification-f64331c-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 02:45:01 UTC",
-  "scope": "Add an offline owner-visible replay for visual lesson growth and single-source withdrawal, holding questions fixed. Verify with existing public encoders, independent controls, temporary synthetic projects and one Windows launcher. Include integrated evidence and remaining boundaries. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No private media, main, core, home device, commercial generation, deployment, payment, relay or merges.",
+  "claimedAt": "2026-12-27 03:57:02 UTC",
+  "scope": "Qualify frozen Windows evidence and optional privacy-preserving offline recheck. Extend independent unknown-scene testing and short speech diagnostics using existing local model interfaces. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. Public and synthetic inputs. No new remote commands, accounts, deployments, payments, or private data.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "f64331c6c66151a603f3118e829063c9bebde1b1",
-  "status": "Experimental handoff f64331c. Code 1639276, run 52046507034 all three passed. Hosted Windows and Ubuntu 281 project + 113 media tests each. Two AppContainers matched 14 samples. Public lesson growth, order and removal on CLIP and SigLIP verified, 4592 repeated classifications cross-checked. Original baseline 5f74c1c clean archive core 562 pass 12 skipped, compute plugin 218 and Node 14 pass. No merges or deployment.",
-  "releasedAt": "2026-12-27 02:57:51 UTC",
-  "next": "Fresh CAS required before edits. Public-only experiment. No new home GPU proof, private access, identity recognition, model training, paid inference or quota claims. See project_lab/PROGRESS.md and GROWTH.json. Prioritize independent novel-scene checks, short audio and host privacy controls."
+  "status": "Public-only experiments in isolated worktree. No changes to main, stable, core, relay or personal settings."
 }
