@@ -1,0 +1,454 @@
+{
+  "commit": "0ccc1eaefb5add38cbe44d6a315722dc92fe5a4c",
+  "local": {
+    "controls": {
+      "parallel": {
+        "automatic_edits": 0,
+        "cross_refs_blocked": 2,
+        "remaining_proposals": [
+          0,
+          1
+        ],
+        "scratch_trial": "parallel/1",
+        "sessions": 2,
+        "shared_videos": 3,
+        "temporary_removed": true
+      },
+      "interruption": {
+        "interrupted_sessions": 1,
+        "current_survived": true,
+        "python_write_opens": 0,
+        "memory_connections_including_seven_fts": 9,
+        "rejections": 4,
+        "formats": [
+          "mp4/srt",
+          "png",
+          "txt"
+        ],
+        "withdrawal_checked": true
+      }
+    },
+    "cpu_receipts": [
+      {
+        "fingerprint": "48c250a367cc2cc308e0eae58eca66ac11121c41bef098d197556d2f76b16153",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 55,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 55
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "48c250a367cc2cc308e0eae58eca66ac11121c41bef098d197556d2f76b16153",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 83,
+            "skipped": 1,
+            "total": 84
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 53,
+            "skipped": 0,
+            "total": 53
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 239,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 240
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "48c250a367cc2cc308e0eae58eca66ac11121c41bef098d197556d2f76b16153",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 83,
+            "skipped": 1,
+            "total": 84
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 53,
+            "skipped": 0,
+            "total": 53
+          }
+        ],
+        "complete": true,
+        "ran": 0,
+        "reused": 4,
+        "totals": {
+          "passed": 239,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 240
+        },
+        "model_calls": 0
+      }
+    ],
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "node_separate": "test_portable_group_and_incomplete_transition ... ok"
+  },
+  "ci": {
+    "run": 52040370159,
+    "jobs": [
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160907439938,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160907440216,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160908709144,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "provisional_evidence": 3,
+          "blocked_after_withdrawal": 2,
+          "temporary_closed": true,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "provisional_evidence": 3,
+          "blocked_after_withdrawal": 2,
+          "temporary_closed": true,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "ci_tests": [
+    {
+      "job": 160907439938,
+      "suites": [
+        "Ran 113 tests in 21.922s",
+        "Ran 240 tests in 110.337s"
+      ],
+      "test": [
+        "test_independent_threads_opposite_answers (test_scratch.Memory.test_independent_threads_opposite_answers) ... ok"
+      ]
+    },
+    {
+      "job": 160907440216,
+      "suites": [
+        "Ran 113 tests in 3.328s",
+        "Ran 240 tests in 15.602s"
+      ],
+      "test": [
+        "test_independent_threads_opposite_answers (test_scratch.Memory.test_independent_threads_opposite_answers) ... ok"
+      ]
+    }
+  ],
+  "hosted": [
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "automatic_edits": 0,
+        "cross_refs_blocked": 2,
+        "remaining_proposals": [
+          0,
+          1
+        ],
+        "scratch_trial": "parallel/1",
+        "sessions": 2,
+        "shared_videos": 3,
+        "temporary_removed": true
+      }
+    },
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "automatic_edits": 0,
+        "cross_refs_blocked": 2,
+        "remaining_proposals": [
+          0,
+          1
+        ],
+        "scratch_trial": "parallel/1",
+        "sessions": 2,
+        "shared_videos": 3,
+        "temporary_removed": true
+      }
+    },
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "abi": 8,
+        "overlapped": true,
+        "workers": 2,
+        "checks": [
+          "allowed",
+          "other_denied",
+          "input_read_only",
+          "creation_denied",
+          "thread_denied",
+          "socket_denied",
+          "filter_loaded",
+          "no_new_privileges"
+        ],
+        "opposite_conventions": true,
+        "images": 10,
+        "change_frames": 20,
+        "change_orders": 4,
+        "change_withdrawals": 2,
+        "withdrawals": 2,
+        "provisional_groups": 2,
+        "blocked_after_withdrawal": 4,
+        "temporary_removed": true,
+        "private_approved": false
+      }
+    }
+  ],
+  "ubuntu": [
+    {
+      "reel_frames": 407,
+      "rate": 245760,
+      "seconds": [
+        713,
+        5
+      ],
+      "reopened_parts": 3,
+      "seams": 2,
+      "version": "0.18.1",
+      "temporary_removed": true,
+      "model_calls": 0
+    },
+    {
+      "abi": 8,
+      "overlapped": true,
+      "workers": 2,
+      "checks": [
+        "allowed",
+        "other_denied",
+        "input_read_only",
+        "creation_denied",
+        "thread_denied",
+        "socket_denied",
+        "filter_loaded",
+        "no_new_privileges"
+      ],
+      "opposite_conventions": true,
+      "images": 10,
+      "change_frames": 20,
+      "change_orders": 4,
+      "change_withdrawals": 2,
+      "withdrawals": 2,
+      "provisional_groups": 2,
+      "blocked_after_withdrawal": 4,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  ],
+  "private_approved": false,
+  "new_home_gpu": false,
+  "summary": "Synthetic short media and text only. Two concurrent opposing test conventions, cross-session rejections, interruption and stale references. Python audit events are not a guarantee of physical erasure."
+}

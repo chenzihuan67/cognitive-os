@@ -1,5 +1,7 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+[临时试学和隔离](SCRATCH.md)
+
 [跨资料引用与撤回](CITATIONS.md)
 
 [离线视频核对页](SHEET.md) · [逐点运动与遮挡](POINTS.md)
