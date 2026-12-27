@@ -1320,6 +1320,114 @@ class LessonDisplay(TestCase):
     paired = Desk.paired
     app = ProjectReview.app
 
+    def test_rebuild_between_two_desks_cannot_reuse_or_cross_review_permissions(self):
+        from media_lab.pilot_fixtures import srt
+        from project_lab import owner_console as ui, retrieval
+        from project_lab.project import _View
+        from project_lab.test_changes import film
+
+        movie = self.root.parent / "static.mp4"
+        sidecar = self.root.parent / "one.srt"
+        film(movie, range(16), [44] * 16)
+        srt(sidecar, 250, 500, "hidden-caption")
+        key = self.owner.add([movie, sidecar], "public")
+        self.rebuild()
+        original = head(self.root)
+        app, (project, same_title) = self.app()
+        paired = dict(self.paired(), check_removals=True)
+        cue = dict(
+            kind="cues",
+            scope="public",
+            channel="subtitle",
+            allow_full_decode=False,
+            compare_frames=True,
+            allow_frame_breakdown=True,
+            allow_interior_gaps=True,
+            windows=[[key, 0, 1, 1]],
+            separate_windows=True,
+            expires=paired["expires"],
+        )
+
+        def check_panel(grant, panel):
+            self.assertFalse(panel.visible)
+            history = str(panel.history)
+            self.assertEqual("严格后" in history, grant is paired)
+            self.assertEqual("两帧之间空缺的时标   1" in history, grant is cue)
+            for forbidden in (key, "warm-label", "cold-label", "hidden-caption"):
+                self.assertNotIn(forbidden, history)
+
+        for profile in self.args[1:3]:
+            for current, waiting in ((paired, cue), (cue, paired)):
+                with self.subTest(profile=profile, current=current["kind"]):
+                    first = ui.ProjectDesk(app)
+                    second = ui.ProjectDesk(app)
+                    _, show = first.select(project, self.owner, current)
+                    _, delayed = second.select(same_title, self.owner, waiting)
+                    switched = []
+
+                    def rebuild_visible():
+                        plan = self.owner.plan_retirement(
+                            profile, self.owner.indexes()["inventory"]
+                        )
+                        self.owner.retire_index(**plan)
+                        self.rebuild()
+                        switched.append(True)
+                        return "a"
+
+                    panel = _Panel(rebuild_visible)
+                    self.assertEqual(show(screen=panel), "unavailable")
+                    self.assertEqual(switched, [True])
+                    check_panel(current, panel)
+                    self.assertEqual(show(screen=panel), "closed")
+
+                    # A stale request must fail before any media or vectors.
+                    old = _Panel(lambda: "a")
+                    with (
+                        patch.object(
+                            _View, "asset", side_effect=AssertionError("asset")
+                        ) as asset,
+                        patch.object(
+                            retrieval,
+                            "checked_row",
+                            side_effect=AssertionError("vector"),
+                        ) as vector,
+                    ):
+                        self.assertEqual(delayed(screen=old), "unavailable")
+                        self.assertEqual(delayed(screen=old), "closed")
+                        self.assertFalse(old.history)
+                        asset.assert_not_called()
+                        vector.assert_not_called()
+
+                    # Explicitly approve each new preview independently.
+                    for grant in (current, waiting):
+                        _, fresh = first.select(project, self.owner, grant)
+                        panel = _Panel(lambda: "d")
+                        if grant is cue:
+                            with patch.object(
+                                _View, "asset", side_effect=AssertionError("no decode")
+                            ) as media:
+                                result = fresh(screen=panel)
+                                media.assert_not_called()
+                        else:
+                            result = fresh(screen=panel)
+                        self.assertEqual(result, "declined")
+                        check_panel(grant, panel)
+                    self.assertEqual(original, head(self.root))
+
+        tasks = app.snapshot()["tasks"]
+        self.assertEqual(len(tasks), 12)
+        self.assertTrue(
+            all(t["state"] == "cancelled" and t["project"] == project for t in tasks)
+        )
+        for word in (
+            key,
+            "warm-label",
+            "hidden-caption",
+            "strict_after_held",
+            "interior_gap_cues",
+        ):
+            self.assertNotIn(word.encode(), app.path.read_bytes())
+
     def test_pair_display_and_no_automatic_reissue_after_rebuild(self):
         from project_lab import owner_console as ui
 
