@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-transfer-guard-8230224-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 08:42:31 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "823022466b7ff2a0442e8632b7ee1c24a126a255",
-  "status": "Resuming from 8230224 in personal experiment. Prior evidence in project_lab/INDEXED-RANGES.md.",
-  "next": "Run isolated synthetic controls and local CPU regressions. Publish evidence only on experiment and release via CAS."
+  "experimentHead": "2ca7ec910c0db26295b44b458fc87b558da4378e",
+  "status": "Code 4a98d07, d20bb54, 0d3604f. Evidence 2ca7ec9 in project_lab/TRANSFER-CHECKS.md and PROGRESS.md. Closed cross-version request replay, same-path Studio reuse and expiry after wall clock rewind. New and transferred catalogs require new reader. 4152 duration checks matched with no asset read. Five paired clips exposed a wrong answer despite precise targeting. Optional cross-sample withheld all five. Linux project 386 passed, one skipped Node reader passed on host. Media 113 passed. No new hosted or household Windows, private inputs, external inference or deployment.",
+  "next": "Check current PR #6, handoff/three-ai-collaboration-20261226 instructions and writer CAS first. Read TRANSFER-CHECKS before next step. Use public event clocks to test exact sampling of short events in an explicitly granted whole-asset indexing operation. Never expand a count or duration grant. Measure the cost of missing valid suggestions under multiple sampling, probe legacy recovery and session lifecycle without repeating earlier studies. Daily integration and household GPU remain unqualified. No Windows dispatch.",
+  "releasedAt": "2026-12-27 09:00:31 UTC"
 }
