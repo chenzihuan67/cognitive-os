@@ -800,7 +800,7 @@ class Removals(TestCase):
                 lesson.paired(
                     base, additions, cases, check_withheld_errors=True, checkpoint=stop
                 )
-            self.assertEqual(calls.call_count, 4)
+            calls.assert_not_called()
 
     def test_distinct_questions_only_and_separate_wrong(self):
         from project_lab.lesson_preview import _lost_gains
@@ -817,7 +817,7 @@ class Removals(TestCase):
     def test_checkpoint_interrupts_before_rescoring(self):
         from project_lab import lesson_preview
 
-        def capture(*_, trace):
+        def capture(*_, trace, checkpoint):
             trace.extend([("A",), ("A",)])
 
         def end():

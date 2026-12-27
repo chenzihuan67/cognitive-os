@@ -31,15 +31,21 @@ def _grade(examples, cases, strict, *, trace=None):
     return rehearsal._grade(combined, answers, known)
 
 
-def compare(base, additions, cases, strict, *, trace=None):
+def compare(base, additions, cases, strict, *, trace=None, checkpoint=None):
     require(type(strict) is bool)
     known = {k for k, _, _ in base}
     require(
         {k for k, _, _ in additions} <= known, "new classes require a separate trial"
     )
     require(known <= {k for k, _, _ in cases}, "missing reviewed class")
+    if checkpoint is not None:
+        checkpoint()
     before = _grade(base, cases, strict, trace=trace)
+    if checkpoint is not None:
+        checkpoint()
     after = _grade(base + additions, cases, strict, trace=trace)
+    if checkpoint is not None:
+        checkpoint()
     changes = rehearsal.effects(before, after)
     return dict(
         before=before["counts"],
@@ -108,12 +114,13 @@ def paired(
 ):
     """Use the same decoded evidence twice. No labels or answers leave this call."""
     _review_tag(True, check_removals, check_withheld_errors)
-    regular, strict = [], []
-    a = compare(base, additions, cases, False, trace=regular)
-    b = compare(base, additions, cases, True, trace=strict)
-    require(len(regular) == len(strict) == 2)
     if check_removals or check_withheld_errors:
         require(additions and callable(checkpoint))
+    regular, strict = [], []
+    a = compare(base, additions, cases, False, trace=regular, checkpoint=checkpoint)
+    b = compare(base, additions, cases, True, trace=strict, checkpoint=checkpoint)
+    require(len(regular) == len(strict) == 2)
+    if check_removals or check_withheld_errors:
         # Reuse the same authorized in-memory observations. No fresh query,
         # decode, encoding or mutation of the training set is necessary.
         for i in range(len(additions)):
@@ -134,14 +141,15 @@ def paired(
     if check_removals or check_withheld_errors:
         require(len(regular) == len(strict) == 2 + len(additions))
     if check_withheld_errors:
+        checkpoint()
         report["withheld_errors"] = _withheld_errors(
             regular[1], strict[1], strict[2:], cases
         )
     if check_removals:
-        report["removals"] = {
-            mode: _lost_gains(trace[:2], trace[2:], cases)
-            for mode, trace in (("regular", regular), ("strict", strict))
-        }
+        report["removals"] = {}
+        for mode, trace in (("regular", regular), ("strict", strict)):
+            checkpoint()
+            report["removals"][mode] = _lost_gains(trace[:2], trace[2:], cases)
     return report
 
 
@@ -312,6 +320,16 @@ def preview(
         del blob
         live()
         checked.append((name, vectors, clear))
+
+    def scoring_checkpoint():
+        # An in-memory grade can outlive the revision that supplied it.
+        # Check host, deadline, owner generation and source revision without
+        # keeping a database lock during scoring or re-reading any vector.
+        live()
+        with view.transaction() as (db, _):
+            require(indexes.review_generation(db) == generation, "index retired")
+        deadline.check()
+
     a = len(base)
     b = a + len(extra)
     result = (
@@ -321,10 +339,16 @@ def preview(
             checked[b:],
             check_removals=check_removals,
             check_withheld_errors=check_withheld_errors,
-            checkpoint=live,
+            checkpoint=scoring_checkpoint,
         )
         if compare_modes
-        else compare(checked[:a], checked[a:b], checked[b:], strict_frames)
+        else compare(
+            checked[:a],
+            checked[a:b],
+            checked[b:],
+            strict_frames,
+            checkpoint=scoring_checkpoint,
+        )
     )
     live()
     with view.transaction() as (db, doc):

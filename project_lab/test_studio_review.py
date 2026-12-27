@@ -1383,6 +1383,125 @@ class HostLessons(TestCase):
     paired = Desk.paired
     app = ProjectReview.app
 
+    def _during_trial(self, interrupt, at=5):
+        from cognitive_os.studio import Studio
+        from media_lab.pilot_fixtures import movie
+        from PIL import Image
+        from project_lab import lesson_preview as lesson, studio_project
+
+        # Keep the original two evaluation cases. A second addition ensures
+        # actual leave-one-out grades rather than the single-example shortcut.
+        path = self.root.parent / "extra.mp4"
+        movie(
+            path,
+            [Image.new("RGB", (64, 48), (88 + i, 100, 20)) for i in range(5)],
+            rate=1,
+        )
+        key = self.live().add([path], "public")
+        for i in (0, 4):
+            self.live().correct(key, i, 0, "cold-label")
+        self.rebuild()
+        app, (project, twin) = self.app()
+        grant = self.paired()
+        grant.update(
+            check_withheld_errors=True,
+            check_removals=True,
+            additions=[*grant["additions"], [key, 0, 1, 4, 1]],
+        )
+        prior = lesson._grade
+        events = []
+        cut = []
+        shown = []
+        now = int(time() * 10**9)
+
+        def grade(examples, cases, strict, **kw):
+            nonlocal now
+            result = prior(examples, cases, strict, **kw)
+            events.append((len(examples), strict))
+            if len(events) == at:
+                host = Studio(self.config)
+                (task,) = host.snapshot()["tasks"]
+                self.assertEqual((task["project"], task["state"]), (project, "review"))
+                if interrupt == "withdraw":
+                    # The first trial omits the first source in canonical order.
+                    self.owner.withdraw(min(grant["additions"])[0])
+                elif interrupt == "cancel":
+                    host.decide(task["id"], "revoke")
+                elif interrupt == "retire":
+                    self.owner.retire_index(
+                        **self.owner.plan_retirement(
+                            self.args[1], self.owner.indexes()["inventory"]
+                        )
+                    )
+                elif interrupt == "expire":
+                    now = grant["expires"] * 10**9
+                else:
+                    self.fail("unexpected interruption")
+                cut.append(interrupt)
+            return result
+
+        with (
+            patch.object(coverage, "time_ns", side_effect=lambda: now),
+            patch.object(lesson, "_grade", side_effect=grade),
+            patch.object(
+                lesson, "_withheld_errors", wraps=lesson._withheld_errors
+            ) as errors,
+            patch.object(lesson, "_lost_gains", wraps=lesson._lost_gains) as gains,
+        ):
+            with self.assertRaises(ValueError):
+                studio_project.review(
+                    app,
+                    project,
+                    self.owner,
+                    grant,
+                    decide=lambda row: shown.append(row) or True,
+                )
+        self.assertEqual(cut, [interrupt])
+        self.assertFalse(shown)
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual((task["state"], task["project"]), ("cancelled", project))
+        self.assertEqual((len(events), errors.call_count, gains.call_count), (at, 0, 0))
+        self.assertEqual(
+            events,
+            [
+                (4, False),
+                (6, False),
+                (4, True),
+                (6, True),
+                (5, False),
+                (5, True),
+                (5, False),
+                (5, True),
+            ][:at],
+        )
+        for token in (key, "returned_errors", "regular_fragile_gain", "cold-label"):
+            self.assertNotIn(token.encode(), app.path.read_bytes())
+        if interrupt == "cancel":
+            # Reopening a gain-only review must not reinstate the error grant.
+            other = dict(grant, check_withheld_errors=False)
+            row = studio_project.review(
+                Studio(self.config), twin, self.owner, other, decide=lambda _: True
+            )
+            self.assertIn("regular_fragile_gain", row["totals"])
+            self.assertNotIn("returned_errors", row["totals"])
+            self.assertNotIn("affected_omissions", row["totals"])
+            self.assertEqual(row["status"], "report_accepted")
+
+    def test_withdraw_before_full_grade_skips_other_modes(self):
+        self._during_trial("withdraw", at=1)
+
+    def test_withdraw_omitted_example_stops_strict_grade(self):
+        self._during_trial("withdraw")
+
+    def test_host_cancels_omission_before_next_grade(self):
+        self._during_trial("cancel")
+
+    def test_retirement_in_omission_stops_next_trial(self):
+        self._during_trial("retire", at=6)
+
+    def test_expiry_during_last_omission_suppresses_aggregates(self):
+        self._during_trial("expire", at=8)
+
     def test_host_withdrawal_stops_before_second_vector(self):
         from project_lab import retrieval, studio_project
 
