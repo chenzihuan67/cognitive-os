@@ -1,0 +1,191 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import time
+from unittest import TestCase, skipUnless
+from unittest.mock import patch
+
+from media_lab.test_media import DEPS
+from media_lab.vision import profile
+from project_lab import lesson_preview as preview
+from project_lab.project import Project, create, head
+from project_lab.test_indexes import Fixed
+
+
+class Other(Fixed):
+    def image(self, im):
+        red = im.getpixel((0, 0))[0]
+        return [red, 256 - red, 90]
+
+
+@skipUnless(DEPS, "video decoding")
+class Preview(TestCase):
+    def live(self):
+        return Project(self.root, head(self.root))
+
+    def setUp(self):
+        from media_lab.pilot_fixtures import movie
+        from PIL import Image
+
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        folder = Path(tmp.name).resolve()
+        self.root = folder / "lab"
+        create(self.root)
+        self.refs = []
+        for red in [244, 204, 14, 55, 185, 225, 31]:
+            frames = []
+            for j in range(5):
+                img = Image.new("RGB", (64, 48), (red, 60, 12))
+                img.paste((23, 211, 180), (10 + j, 10, 25 + j, 25))
+                frames.append(img)
+            path = folder / "public.mp4"
+            movie(path, frames, rate=1)
+            key = self.live().add([path], "public")
+            for n in (0, 4):
+                self.live().correct(
+                    key, n, 0, "warm-label" if red > 128 else "cold-label"
+                )
+            self.refs.append([key, 0, 1, 4, 1])
+        self.models = [Fixed(), Other(3, "other")]
+        self.rebuild()
+
+    def rebuild(self):
+        self.owner = self.live()
+        for m in self.models:
+            self.owner.index(m)
+        self.args = [
+            "public",
+            *[profile(m) for m in self.models],
+            self.refs[:4],
+            self.refs[4:5],
+            self.refs[5:],
+        ]
+
+    def run_preview(self, **kw):
+        return self.owner.preview_scene_lessons(
+            *self.args, allow_full_decode=True, **kw
+        )
+
+    def test_rehearsal_does_not_change_state_or_disclose_answer(self):
+        start = head(self.root)
+        inventory = self.owner.indexes()
+        calls = [m.calls for m in self.models]
+        result = self.run_preview()
+        self.assertEqual(result, self.run_preview(expected_binding=result["binding"]))
+        self.assertEqual(start, head(self.root))
+        self.assertEqual(self.owner.indexes(), inventory)
+        self.assertEqual([m.calls for m in self.models], calls)
+        self.assertFalse(result["committed"])
+        self.assertEqual(result["model_calls"], 0)
+        self.assertFalse(result["regression_detected"])
+        self.assertEqual(result["before"]["correct"], 2)
+        self.assertEqual(result["after"]["correct"], 2)
+        self.assertNotIn("label", json.dumps(result))
+        for ref in self.refs:
+            self.assertNotIn(ref[0], json.dumps(result))
+
+    def test_roles_scope_cancel_expiry_and_full_read_before_any_payload(self):
+        with patch.object(
+            self.owner._view, "asset", side_effect=AssertionError("opened")
+        ):
+            for flag in (False, None, 1):
+                with self.assertRaises(ValueError):
+                    self.owner.preview_scene_lessons(*self.args, allow_full_decode=flag)
+            for kw in (
+                dict(expires=int(time()) - 1),
+                dict(cancel=lambda: True),
+                dict(strict_frames=1),
+            ):
+                with self.assertRaises(ValueError):
+                    self.run_preview(**kw)
+            for idx, bad in [
+                (0, "other"),
+                (1, self.args[2]),
+                (4, self.args[3]),
+                (5, self.args[4]),
+                (4, []),
+            ]:
+                args = self.args.copy()
+                args[idx] = bad
+                with self.assertRaises(ValueError):
+                    self.owner.preview_scene_lessons(*args, allow_full_decode=True)
+
+    def test_stale_bindings_rejected_before_asset_read(self):
+        old = self.run_preview()["binding"]
+        with patch.object(
+            self.owner._view, "asset", side_effect=AssertionError("opened")
+        ):
+            for kw in (dict(expires=int(time()) + 500), dict(strict_frames=True)):
+                with self.assertRaisesRegex(ValueError, "request changed"):
+                    self.run_preview(expected_binding=old, **kw)
+            self.args[5].reverse()
+            with self.assertRaisesRegex(ValueError, "request changed"):
+                self.run_preview(expected_binding=old)
+            self.args[5].reverse()
+        self.owner.drop_index(self.models[0])
+        self.owner.index(self.models[0])
+        with patch.object(
+            self.owner._view, "asset", side_effect=AssertionError("opened")
+        ):
+            with self.assertRaisesRegex(ValueError, "request changed"):
+                self.run_preview(expected_binding=old)
+
+    def test_cancel_mid_decode_stops_before_next_source(self):
+        seen = []
+
+        def read(*args):
+            seen.append(1)
+            return True
+
+        with patch.object(preview.transitions, "usable", side_effect=read):
+            with self.assertRaisesRegex(ValueError, "cancelled"):
+                self.run_preview(cancel=lambda: bool(seen))
+        self.assertEqual(seen, [1])
+
+    def test_revoke_during_last_source(self):
+        count = 0
+
+        def read(*args):
+            nonlocal count
+            count += 1
+            if count == len(self.refs):
+                self.live().withdraw(self.refs[4][0])
+            return True
+
+        with patch.object(preview.transitions, "usable", side_effect=read):
+            with self.assertRaisesRegex(ValueError, "stale"):
+                self.run_preview()
+        self.assertEqual(count, len(self.refs))
+
+    def test_restore_does_not_revive_preview(self):
+        from project_lab.recovery import recover
+
+        old = self.run_preview()["binding"]
+        backup = self.root.parent / "copy"
+        dest = self.root.parent / "restored"
+        self.owner.recovery_copy(backup)
+        recover(self.root, head(self.root), backup, destination=dest)
+        self.root = dest
+        self.rebuild()
+        with self.assertRaisesRegex(ValueError, "request changed"):
+            self.run_preview(expected_binding=old)
+        self.assertNotEqual(old, self.run_preview()["binding"])
+
+
+class Outcome(TestCase):
+    def test_regression_even_if_net_correct_is_unchanged(self):
+        def result(seq):
+            return dict(counts={}, cases=[dict(outcome=x) for x in seq])
+
+        rows = [("A", None, None), ("B", None, None)]
+        with patch.object(
+            preview,
+            "_grade",
+            side_effect=[result(["correct", "held"]), result(["wrong", "correct"])],
+        ):
+            report = preview.compare(rows, rows, rows, False)
+        self.assertTrue(report["regression_detected"])
+        self.assertEqual(report["changes"]["lost"], [0])
+        self.assertEqual(report["changes"]["new_errors"], [0])
+        self.assertEqual(report["changes"]["gained"], [1])

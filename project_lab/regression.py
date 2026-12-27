@@ -58,6 +58,12 @@ def binding():
                         "open_photos.json",
                         "video_sources.json",
                         "scene_holdout.json",
+                        "scene_pairs.json",
+                        "pattern_trial.json",
+                        "scene_region_trial.json",
+                        "teaching_trial.json",
+                        "street_trial.json",
+                        "source_holdout.json",
                         "GROWTH.json",
                         "utterances.json",
                         "xclip.json",
@@ -71,7 +77,7 @@ def binding():
     pins["init_instance.py"] = digest(read(ROOT / "init_instance.py"))
     files = sorted(p.name for p in (ROOT / "project_lab").glob("test*.py"))
     deps = {}
-    for name in ("numpy", "av", "Pillow", "pysubs2"):
+    for name in ("numpy", "av", "Pillow", "pysubs2", "opencv-python-headless"):
         try:
             deps[name] = version(name)
         except PackageNotFoundError:

@@ -599,6 +599,39 @@ class Project:
             cancel=cancel,
         )
 
+    def preview_scene_lessons(
+        self,
+        scope,
+        baseline,
+        candidate,
+        examples,
+        additions,
+        cases,
+        *,
+        allow_full_decode=False,
+        strict_frames=False,
+        expires=None,
+        expected_binding=None,
+        cancel=lambda: False,
+    ):
+        """Compare selected teaching sets before using them. No changes are saved."""
+        from .lesson_preview import preview
+
+        return preview(
+            self._view,
+            scope,
+            baseline,
+            candidate,
+            examples,
+            additions,
+            cases,
+            allow_full_decode=allow_full_decode,
+            strict_frames=strict_frames,
+            expires=expires,
+            expected_binding=expected_binding,
+            cancel=cancel,
+        )
+
     def scene_lessons(
         self,
         scope,
