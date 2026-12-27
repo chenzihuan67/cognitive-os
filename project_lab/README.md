@@ -111,6 +111,7 @@ with TemporaryDirectory() as td:
 | `impacts ITEM --offset 0 --limit 32` | 定位短促声音与对应原片画面。可指定经核对的 `--yamnet MODEL`。所有候选均保留，详见[声音定位](IMPACTS.md) |
 | `visual-lesson MODEL DIR ITEM UNIT --from-example A 0 1 …` | 每份教学材料指定一次选项，至少两类，每类至少两份已标记的独立来源。建议只供复核，详见[异样本实测](TRANSFER.md) |
 | `camera ITEM` | 用选装 OpenCV 估计短片中背景整体运动，返回时间、跟踪覆盖数和候选结果。画面信息不足时返回空判断 |
+| `coverage-selected SCOPE ITEM [ITEM ...]` | 按用途和清单选择。重开当前目录可复用请求，[换目录须重新提交](STUDIO-TRANSFER.md) |
 | `coverage` | 将活动资料的固定计数交给独立的 Cognitive OS Studio 临时实例核对，详见[公开视频实测与限制](PERCEPTION.md) |
 | `reel A B …`、`reel-otio A B …` | 跨片时间查询、接缝变化、完整画面参照校验与匿名时间线导出，详见[逐帧核对](REEL.md) |
 | `changes ITEM --offset 0 --limit 32` | 逐帧读取原时间戳，用固定 FFmpeg 过滤器测量相邻变化。附切点所在的字幕、语音或 OCR 单元及修订。翻页会重新扫描，未保存常驻索引 |
