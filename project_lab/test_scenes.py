@@ -52,6 +52,27 @@ class Window(unittest.TestCase):
         chosen = [units[i]["span"][0] for i in scenes.slots(units, 0, 9)]
         self.assertEqual(chosen, [pts for pts, _ in select(blob)])
 
+    def test_same_frames_distinct_sparse_windows(self):
+        units = [
+            dict(channel="frame", span=[i, i + 1, 1, 10])
+            for i in [0, 1, 10, 20, 30, 40, 50, 60, 69]
+        ]
+        a, b = [scenes._sampling(units, n, 8) for n in (0, 1)]
+        self.assertEqual(a["positions"], b["positions"])
+        self.assertEqual(a["displayed_at_mark"], [False] * 5)
+        self.assertEqual(a["window"], [0, 8])
+        self.assertEqual(b["window"], [1, 8])
+        self.assertNotEqual(a["window_spans"], b["window_spans"])
+
+    def test_long_frame_cannot_count_as_three_independent_observations(self):
+        pts = [0, 5, 6, 7, 8, 9]
+        units = [
+            dict(channel="frame", span=[a, b, 1, 10]) for a, b in zip(pts, pts[1:])
+        ]
+        proof = scenes._sampling(units, 0, 4)
+        self.assertEqual(proof["positions"], list(range(5)))
+        self.assertEqual(proof["displayed_at_mark"], [True, False, False, False, True])
+
     def test_manifest_membership(self):
         pool = video_trial.plan()
         self.assertEqual(len(pool["teach"]), 23)
@@ -100,6 +121,50 @@ class Decisions(unittest.TestCase):
             scenes.predict(pos[:3], tests)
         with self.assertRaises(ValueError):
             scenes.predict(pos, [(steady[:4], True)])
+
+    def test_evidence_survives_two_vetoes_without_exposing_a_guess(self):
+        import numpy as np
+
+        def clip(angle):
+            t = np.deg2rad(angle)
+            return np.tile([np.cos(t), np.sin(t)], (5, 1))
+
+        refs = [
+            (k, clip(a), True) for k, a in [("a", 0), ("a", 12), ("b", 80), ("b", 96)]
+        ]
+        m = clip(16)
+        m[:2] = clip(90)[:2]
+        queries = [(m, True), (clip(47), True), (m, False)]
+        both, tie, blank = scenes._checks(refs, queries)
+        positions = [4, 6, 9, 15, 22]
+        self.assertEqual(
+            both.trace(positions),
+            dict(
+                changed_source_indexes=[1, 3],
+                withheld_source_indexes=[],
+                dissenting_positions=[4, 6],
+            ),
+        )
+        self.assertEqual(both.decision(), (None, "source_sensitive"))
+        self.assertIsNone(tie.trace(positions))
+        self.assertIsNone(blank.trace(positions))
+        self.assertEqual(
+            [x.decision() for x in (both, tie, blank)], scenes.predict(refs, queries)
+        )
+        (ambiguous,) = scenes._checks(refs, [(clip(44), True)])
+        self.assertEqual(ambiguous.changed, (3,))
+        self.assertEqual(ambiguous.withheld, (1,))
+        self.assertEqual(ambiguous.decision(), (None, "source_sensitive"))
+        for i in range(len(refs)):
+            row = clip(16)
+            row[:2] = clip(90)[:2]
+            support = [
+                (name, samples[0])
+                for j, (name, samples, _) in enumerate(refs)
+                if j != i
+            ]
+            choice = scenes.classifier(support)(scenes.unit(row.mean(axis=0)))
+            self.assertEqual(choice != both.winner, i in both.changed)
 
     def test_mean_degeneracy_and_plateau(self):
         import numpy as np
@@ -168,6 +233,10 @@ class ProjectScenes(unittest.TestCase):
             row["confirmed"] or result["committed"] or result["model_calls"]
         )
         self.assertEqual(row["positions"], list(range(5)))
+        self.assertEqual(row["window"], [0, 4])
+        self.assertEqual(row["displayed_at_mark"], [True] * 5)
+        self.assertTrue(row["center_agreement"])
+        self.assertTrue(all(s["window"] == [0, 4] for s in result["sources"]))
         args = [
             str(self.root),
             "--expected",
@@ -192,6 +261,59 @@ class ProjectScenes(unittest.TestCase):
         self.profiles.reverse()
         with self.assertRaises(ValueError):
             self.ask(expected_binding=result["binding"])
+
+    def test_stale_after_identical_replacement_during_review(self):
+        inventory = self.owner.indexes()
+        request = self.ask()["binding"]
+        real = scenes.transitions.usable
+        seen = []
+
+        def rebuild(*args):
+            if not seen:
+                seen.append(True)
+                self.live().drop_index(Fixed())
+                self.live().index(Fixed())
+            return real(*args)
+
+        with (
+            patch.object(scenes.transitions, "usable", side_effect=rebuild),
+            self.assertRaisesRegex(ValueError, "retired during review"),
+        ):
+            self.ask(expected_binding=request)
+        self.assertEqual(self.owner.indexes(), inventory)
+        with self.assertRaisesRegex(ValueError, "request changed"):
+            self.ask(expected_binding=request)
+        self.assertNotEqual(request, self.ask()["binding"])
+
+    def test_indexed_explanations_are_limited_to_the_returned_evidence(self):
+        left = scenes._Check("internal", "source_sensitive", (0, 2), (1, 4))
+        right = scenes._Check("other", None, (), ())
+        with patch.object(scenes, "_checks", side_effect=[[left], [right]]):
+            out = self.ask()
+        (row,) = out["results"]
+        self.assertEqual(row["status"], "insufficient")
+        self.assertFalse(row["center_agreement"])
+        self.assertNotIn("text", row)
+        self.assertNotIn("internal", str(out))
+        self.assertNotIn("other", str(out))
+        self.assertEqual(
+            row["review"],
+            [
+                dict(
+                    changed_source_indexes=[0, 2],
+                    withheld_source_indexes=[],
+                    dissenting_positions=[1, 4],
+                ),
+                dict(
+                    changed_source_indexes=[],
+                    withheld_source_indexes=[],
+                    dissenting_positions=[],
+                ),
+            ],
+        )
+        self.assertEqual(
+            [s["item"] for s in out["sources"]], sorted(r[0] for r in self.refs)
+        )
 
     def test_same_video_or_conflicting_review(self):
         key = self.refs[0][0]

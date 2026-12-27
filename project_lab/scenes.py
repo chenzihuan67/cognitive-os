@@ -6,6 +6,7 @@ labelling of the interval, and the inspection never changes a project.
 
 from collections import Counter
 from fractions import Fraction
+from typing import NamedTuple
 import unicodedata
 
 from media_lab.decode import VIDEO
@@ -63,7 +64,34 @@ def classifier(samples, omit=None, *, center=True):
     return choose
 
 
+class _Check(NamedTuple):
+    """A tentative class is internal only. Never publish it for withheld results."""
+
+    winner: object
+    reason: str | None
+    changed: tuple = ()
+    dissent: tuple = ()
+    withheld: tuple = ()
+
+    def decision(self):
+        return (None if self.reason else self.winner, self.reason)
+
+    def trace(self, positions):
+        if self.winner is None:
+            return None
+        return dict(
+            changed_source_indexes=list(self.changed),
+            withheld_source_indexes=list(self.withheld),
+            dissenting_positions=[positions[i] for i in self.dissent],
+        )
+
+
 def predict(examples, targets, *, center=True, middle=False, guarded=True):
+    checks = _checks(examples, targets, center=center, middle=middle, guarded=guarded)
+    return [c.decision() for c in checks]
+
+
+def _checks(examples, targets, *, center=True, middle=False, guarded=True):
     """Each example is (term, matrix, visible), each target (matrix, visible)."""
     import numpy as np
 
@@ -77,11 +105,11 @@ def predict(examples, targets, *, center=True, middle=False, guarded=True):
     train = [(name, pool(feature(x))) for name, x, _ in examples]
     refs = [x for _, x in train]
     if not all(ok for _, _, ok in examples):
-        return [(None, "blank")] * len(targets)
+        return [_Check(None, "blank")] * len(targets)
     if any(x is None for x in refs):
-        return [(None, "degenerate")] * len(targets)
+        return [_Check(None, "degenerate")] * len(targets)
     if not visual._distinct(refs):
-        return [(None, "duplicate")] * len(targets)
+        return [_Check(None, "duplicate")] * len(targets)
     choose = classifier(train, center=center)
     omissions = (
         [classifier(train, i, center=center) for i in range(len(train))]
@@ -91,27 +119,42 @@ def predict(examples, targets, *, center=True, middle=False, guarded=True):
 
     def one(x, visible):
         if not visible:
-            return None, "blank"
+            return _Check(None, "blank")
         m = feature(x)
         q = pool(m)
         if q is None:
-            return None, "degenerate"
+            return _Check(None, "degenerate")
         if any(float(q @ r) > 0.99995 for r in refs):
-            return None, "duplicate"
+            return _Check(None, "duplicate")
         name = choose(q)
         if name is None:
-            return None, "tie"
-        if guarded:
-            if any(fn(q) != name for fn in omissions):
-                return None, "source_sensitive"
-            if sum(choose(row) == name for row in m) < 4:
-                return None, "time_sensitive"
-        return name, None
+            return _Check(None, "tie")
+        if not guarded:
+            return _Check(name, None)
+        # Collect both witnesses, even when the first one already blocks a vote.
+        alternatives = [fn(q) for fn in omissions]
+        changed = tuple(
+            i
+            for i, label in enumerate(alternatives)
+            if label is not None and label != name
+        )
+        withheld = tuple(i for i, label in enumerate(alternatives) if label is None)
+        dissent = tuple(i for i, row in enumerate(m) if choose(row) != name)
+        reason = None
+        if changed or withheld:
+            reason = "source_sensitive"
+        elif len(dissent) > 1:
+            reason = "time_sensitive"
+        return _Check(name, reason, changed, dissent, withheld)
 
     return [one(*row) for row in targets]
 
 
 def slots(units, first, last):
+    return _sampling(units, first, last)["positions"]
+
+
+def _sampling(units, first, last):
     """Prefer the displayed frame at each mark, then the nearest eligible midpoint."""
     require(number(first) and number(last) and first + 4 <= last < len(units))
     window = units[first : last + 1]
@@ -125,6 +168,7 @@ def slots(units, first, last):
     begin, end = clock[0][0], clock[-1][1]
     left = 0
     selected = []
+    hit = []
     for i in range(5):
         when = begin + (end - begin) * Fraction(2 * i + 1, 10)
         j = min(
@@ -134,9 +178,16 @@ def slots(units, first, last):
                 abs(sum(clock[n]) / 2 - when),
             ),
         )
+        hit.append(clock[j][0] <= when < clock[j][1])
         selected.append(first + j)
         left = j + 1
-    return selected
+    return dict(
+        window=[first, last],
+        window_spans=[units[first]["span"], units[last]["span"]],
+        positions=selected,
+        spans=[units[n]["span"] for n in selected],
+        displayed_at_mark=hit,
+    )
 
 
 def _requests(examples, targets):
@@ -207,30 +258,31 @@ def _read(view, scope, profiles, requests):
                 "wrong scope or medium",
             )
             units = item["units"]
-            picks = slots(units, a, b)
+            proof = dict(item=k, **_sampling(units, a, b))
+            picks = proof["positions"]
             name = _term(units, a, ra, b, rb, canon)
             vectors = [
                 np.stack([observation(db, doc, scope, k, n, p, d)[1] for n in picks])
                 for p, d in zip(profiles, dims, strict=True)
             ]
             selected = [units[n] for n in picks]
-            proof = dict(item=k, positions=picks, spans=[u["span"] for u in selected])
             rows.append(
                 (name, vectors, proof, (asset, view.asset(db, asset), selected))
             )
-        return state, rows
+        return state, indexes.retirement(db), rows
 
 
 def suggest(view, scope, first, second, examples, targets, *, expected_binding=None):
     require(label(scope, 64) and first != second)
     profiles = [indexes._hex(first), indexes._hex(second)]
     refs, checks = _requests(examples, targets)
-    state, rows = _read(view, scope, profiles, refs + checks)
+    state, retirement, rows = _read(view, scope, profiles, refs + checks)
     proofs = [p for _, _, p, _ in rows]
     binding = digest(
         encoded(
             [
-                "scene-review/2",
+                "scene-review/3",
+                retirement,
                 scope,
                 state["inventory"],
                 profiles,
@@ -248,15 +300,22 @@ def suggest(view, scope, first, second, examples, targets, *, expected_binding=N
     def votes(i):
         support = [(name, v[i], ok) for name, v, ok in checked[: len(refs)]]
         queries = [(v[i], ok) for _, v, ok in checked[len(refs) :]]
-        return predict(support, queries)
+        return _checks(support, queries)
 
     results = []
     for proof, x, y in zip(proofs[len(refs) :], votes(0), votes(1), strict=True):
-        vote = rehearsal._consensus(x, y)
-        if x[1] or y[1]:
-            vote["blocked_by"] = [x[1], y[1]]
+        vote = rehearsal._consensus(x.decision(), y.decision())
+        if x.reason or y.reason:
+            vote["blocked_by"] = [x.reason, y.reason]
+        vote["review"] = [c.trace(proof["positions"]) for c in (x, y)]
+        vote["center_agreement"] = (
+            None if x.winner is None or y.winner is None else x.winner == y.winner
+        )
         results.append(dict(**proof, confirmed=False, **vote))
-    require(indexes.inspect(view) == state, "inventory changed during scene review")
+    require(
+        indexes.inspect(view, expected_retirement=retirement) == state,
+        "inventory changed during scene review",
+    )
     return dict(
         receipt=state["receipt"],
         inventory=state["inventory"],

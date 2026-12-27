@@ -172,7 +172,9 @@ class Catalog(unittest.TestCase):
             with self.subTest(mode=mode):
                 with (
                     patch.object(model, "image", side_effect=change),
-                    self.assertRaisesRegex(ValueError, "index (changed|write conflict)"),
+                    self.assertRaisesRegex(
+                        ValueError, "index (changed|write conflict)"
+                    ),
                 ):
                     self.owner.index(model)
                 row = self.live().indexes()["profiles"].get(profile(model))
@@ -182,12 +184,12 @@ class Catalog(unittest.TestCase):
                 self.assertEqual(self.live().index(model)["stop"], "complete")
 
     def test_failed_removal_rolls_back_cache_and_fence(self):
-        with patch.object(indexes, "_epoch", side_effect=[0, 2]):
+        with patch.object(indexes, "retirement", side_effect=[0, 2]):
             with self.assertRaisesRegex(ValueError, "retirement failed"):
                 self.owner.drop_index(self.models[0])
         self.assertEqual(self.owner.indexes(), self.start)
         with self.owner._view.transaction() as (db, _):
-            self.assertEqual(indexes._epoch(db), 0)
+            self.assertEqual(indexes.retirement(db), 0)
 
     def test_damage_repair_and_wrong_dimension(self):
         first, other = self.codes

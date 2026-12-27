@@ -78,12 +78,16 @@ def snapshot(db, doc):
     )
 
 
-def inspect(view):
+def inspect(view, *, expected_retirement=None):
     with view.transaction() as (db, doc):
+        if expected_retirement is not None:
+            require(
+                retirement(db) == expected_retirement, "index retired during review"
+            )
         return snapshot(db, doc)
 
 
-def _epoch(db):
+def retirement(db):
     # Older or never-retired projects have no fence. Only deletion creates it.
     if (
         db.execute(
@@ -108,7 +112,7 @@ def _epoch(db):
 def _remove(db, ident):
     # The deletion and fence commit together, even for an in-flight first frame
     # whose encoder was explicitly dropped before it could write a single row.
-    prior = _epoch(db)
+    prior = retirement(db)
     changed = db.execute("DELETE FROM cache WHERE profile=?", (ident,)).rowcount
     if prior:
         db.execute(
@@ -120,7 +124,7 @@ def _remove(db, ident):
             "id INTEGER PRIMARY KEY CHECK(id=1), generation INTEGER NOT NULL)"
         )
         db.execute("INSERT INTO main.index_retirement VALUES(1,1)")
-    require(_epoch(db) == prior + 1, "index retirement failed")
+    require(retirement(db) == prior + 1, "index retirement failed")
     return changed
 
 
@@ -178,7 +182,7 @@ def build(view, encoder, *, limit, cancel):
         @contextmanager
         def transaction(self):
             with view.transaction() as (db, doc):
-                current = _epoch(db)
+                current = retirement(db)
                 if self.generation is None:
                     self.generation = current
                 require(current == self.generation, "index changed during build")
