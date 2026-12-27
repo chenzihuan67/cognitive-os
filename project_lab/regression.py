@@ -57,6 +57,7 @@ def binding():
                         "places.json",
                         "open_photos.json",
                         "video_sources.json",
+                        "scene_holdout.json",
                         "GROWTH.json",
                         "utterances.json",
                         "xclip.json",
