@@ -310,6 +310,16 @@ class Project:
 
         return contrast_examples(self._view, key, encoder, examples, margin=margin)
 
+    def indexes(self):
+        from .indexes import inspect
+
+        return inspect(self._view)
+
+    def retire_index(self, ident, inventory):
+        from .indexes import retire
+
+        return retire(self._view, ident, inventory)
+
     def drop_index(self, encoder):
         from media_lab.vision import drop
 

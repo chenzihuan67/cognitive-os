@@ -22,6 +22,10 @@ def run(argv=None):
 
     cmd("init")
     cmd("head")
+    cmd("indexes")
+    c = cmd("retire-index")
+    c.add_argument("profile")
+    c.add_argument("--inventory", required=True)
     cmd("pending")
     cmd("coverage")
     for name in ("export-active", "handover"):
@@ -220,6 +224,10 @@ def run(argv=None):
             else None,
         )
     project = Project(args.root, args.expected)
+    if args.cmd == "indexes":
+        return project.indexes()
+    if args.cmd == "retire-index":
+        return project.retire_index(args.profile, args.inventory)
     if args.cmd == "add":
         files = [args.input] + ([args.subtitles] if args.subtitles else [])
         return dict(
