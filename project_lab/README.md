@@ -1,5 +1,7 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+[重复线索与跨段时间查询](TRACES.md)
+
 [模型替换、逐题回放与索引清理](REPLACEMENT.md)
 
 [首尾状态与短时局部变化](TRANSITIONS.md) · [连续动作与声音](ACTIONS.md) · [疑似重复片段](OVERLAP.md) · [长片接续](REEL.md)
