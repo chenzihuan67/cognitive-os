@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-brackets-47a3671-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 02:06:11 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "47a3671f98409cfaa49c256fc266ebc72a6775b1",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "f7caf781400996c1287965f71d205b0c21ede615",
+  "status": "959cef6 scored 402 object pairs, 6988 frames, 48 independent metric comparisons. Fixed range reader compatibility in 50a27e7, 52042767937 all three green, 255 project plus 113 media per runner.",
+  "releasedAt": "2026-12-27 02:21:41 UTC",
+  "next": "Manual endpoints only. Two of four new clips lost against interpolation. Motion not identity. Fresh CAS for optional standalone Windows tests, no private data or home execution."
 }
