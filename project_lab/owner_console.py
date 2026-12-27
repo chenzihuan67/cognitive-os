@@ -335,6 +335,8 @@ def _operate(app, project, owner, grant, screen, closed, slot):
     if closed.is_set():
         return "closed"
     header.append(scope)
+    if spec["kind"] in ("cues", "reel_cues"):
+        header.append("仅计完整落在同一授权区间内的时标，跨界不计。")
     screen.show(header + ["S 开始   Q 关闭"])
     while True:
         key = screen.read()

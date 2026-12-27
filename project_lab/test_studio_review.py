@@ -557,16 +557,95 @@ class Sound(TestCase):
             {first: "cancelled", second: "cancelled"},
         )
 
+    def _restore_indexed(self, owner):
+        from project_lab.recovery import recover
+
+        root = owner._view.root
+        before = head(root)
+        # Restore to the exact original path and revision with a new owner gate.
+        away = root.parent / "away"
+        mark = owner.handover(away)
+        root.rename(root.parent / "archive")
+        root.with_name(root.name + ".head.sqlite3").rename(
+            root.parent / "archive.head.sqlite3"
+        )
+        backup = root.parent / "copy"
+        Project(away, mark).recovery_copy(backup)
+        recover(away, mark, backup, destination=root)
+        self.assertEqual(head(root), before)
+        restored = Project(root, before)
+        self.assertNotEqual(restored._view.authority, owner._view.authority)
+        return restored
+
+    def test_same_span_different_cuts_restore_at_owner_desk(self):
+        from cognitive_os.studio import Studio
+        from media_lab import decode
+        from project_lab.owner_console import ProjectDesk
+        from project_lab.studio_review import _Bound
+
+        owner, split, sound = self._speech_grants()
+        key = sound["item"]
+        joined = dict(split, windows=[[key, 0, 2, 1]])
+        app, (project, _) = ProjectReview.app(self)
+        desk = ProjectDesk(app)
+        restored = []
+        screens = []
+
+        def restore():
+            restored.append(self._restore_indexed(owner))
+            return "a"
+
+        def show(source, grant, decide, status, expected):
+            _, open_view = desk.select(project, source, grant)
+            screen = _Panel(decide)
+            self.assertEqual(open_view(screen=screen), status)
+            self.assertFalse(screen.visible)
+            self.assertIn("跨界不计", str(screen.history[0]))
+            self.assertIn(f"区间内时标   {expected}", screen.history[-1])
+            self.assertIn(f"{len(grant['windows'])} 个区间", str(screen.history[-1]))
+            self.assertEqual(open_view(screen=screen), "closed")
+            screens.extend(screen.history)
+
+        with (
+            # The owner must copy assets during recovery. The bound desk
+            # must never use that authority to read the original movie.
+            patch.object(_Bound, "asset", side_effect=AssertionError("asset reread")),
+            patch.object(decode, "waveform", side_effect=AssertionError("PCM")),
+            patch.object(decode, "transcribe", side_effect=AssertionError("ASR")),
+        ):
+            show(owner, joined, lambda: "a", "report_accepted", 4)
+            show(owner, split, restore, "unavailable", 3)
+            (fresh,) = restored
+            for stale in (split, joined):
+                with self.assertRaises(ValueError):
+                    desk.select(project, owner, stale)
+            show(fresh, split, lambda: "a", "report_accepted", 3)
+            show(fresh, joined, lambda: "c", "cancelled", 4)
+            show(fresh, split, lambda: "d", "declined", 3)
+        reopened = Studio(self.config)
+        tasks = reopened.snapshot()["tasks"]
+        self.assertEqual(
+            sorted(t["state"] for t in tasks), ["accepted"] * 2 + ["cancelled"] * 3
+        )
+        for task in tasks:
+            if task["state"] == "accepted":
+                self.assertEqual(
+                    json.loads(reopened.result(task["id"])[1]),
+                    {"owner_review": dict(rows=1, known_sum=1, missing=0)},
+                )
+        body = reopened.path.read_bytes()
+        for value in (key, "synthetic-line", str(owner._view.root)):
+            self.assertNotIn(value, str(screens))
+            self.assertNotIn(value.encode(), body)
+        self.assertNotIn(b"indexed_cues", body)
+
     def _restore_pending_pair(self, *, renew_sound):
         from contextlib import nullcontext
         from media_lab import decode
         from project_lab import studio_review as desk
         from project_lab.project import _View
-        from project_lab.recovery import recover
 
         owner, cue, sound = self._speech_grants()
-        root = owner._view.root
-        before = head(root)
         jobs = self.jobs
         pending = []
         previews = {}
@@ -583,19 +662,7 @@ class Sound(TestCase):
             previews[grant["kind"]] = counts
             pending.append((spec, handle, task))
 
-        # Restore to the exact original path and revision with a new owner gate.
-        away = root.parent / "away"
-        mark = owner.handover(away)
-        root.rename(root.parent / "archive")
-        root.with_name(root.name + ".head.sqlite3").rename(
-            root.parent / "archive.head.sqlite3"
-        )
-        backup = root.parent / "copy"
-        Project(away, mark).recovery_copy(backup)
-        recover(away, mark, backup, destination=root)
-        self.assertEqual(head(root), before)
-        restored = Project(root, before)
-        self.assertNotEqual(restored._view.authority, owner._view.authority)
+        restored = self._restore_indexed(owner)
         jobs.reopen()
 
         def check_stale():
