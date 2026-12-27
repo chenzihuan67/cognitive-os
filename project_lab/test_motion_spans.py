@@ -109,3 +109,93 @@ class RealArrays(TestCase):
         self.assertEqual(
             edited["supported_spans"], [dict(first=8, last=16, apparent_scale=1)]
         )
+
+
+class RepeatStream(TestCase):
+    def test_threshold_tail_and_serialized_joins(self):
+        from fractions import Fraction
+        from project_lab.repeats import Repeats
+
+        tick = Fraction(100, 2997)
+        source = "f" * 64
+        frames = "a" * 11 + "b" * 12 + "c" * 13 + "d" + "e" * 12
+        for split in range(1, len(frames)):
+            tracker = Repeats(source, tick, len(frames))
+            spans = []
+            for i, letter in enumerate(frames):
+                if i == split:
+                    blob = tracker.save()
+                    self.assertLessEqual(len(blob), 256)
+                    tracker = Repeats.resume(
+                        blob,
+                        source,
+                        tick,
+                        len(frames),
+                        at=i,
+                        previous=frames[i - 1] * 64,
+                    )
+                found = tracker.add(i, letter * 64)
+                if found:
+                    spans.append(found)
+            spans.append(tracker.end())
+            self.assertEqual(spans, [(11, 23), (23, 36), (37, 49)])
+            with self.assertRaises(ValueError):
+                tracker.end()
+
+    def test_reject_bad_join_and_wrong_source(self):
+        from fractions import Fraction
+        from project_lab.repeats import Repeats
+
+        a, b, tick = "a" * 64, "b" * 64, Fraction(1, 10)
+        tracker = Repeats(a, tick, 6)
+        tracker.add(0, b)
+        for bad in (0, 2, True, 1.0):
+            with self.assertRaises(ValueError):
+                tracker.add(bad, b)
+        with self.assertRaises(ValueError):
+            tracker.end()
+        for src, t, limit, pos, prev in (
+            (b, tick, 6, 1, b),
+            (a, tick * 2, 6, 1, b),
+            (a, tick, 5, 1, b),
+            (a, tick, 6, 2, b),
+            (a, tick, 6, 1, a),
+        ):
+            with self.assertRaises(ValueError):
+                Repeats.resume(tracker.save(), src, t, limit, at=pos, previous=prev)
+        for i in range(1, 4):
+            tracker.add(i, b)
+        self.assertEqual(tracker.add(4, a), (0, 4))
+
+    def test_repeat_transition_at_every_touched_link(self):
+        from project_lab.repeats import boundaries
+
+        marks = list(range(0, 81, 10))
+        # Explicitly compare every legal interval with the slow enumeration.
+        for start in range(83):
+            for end in range(start + 2, 86):
+                cuts = boundaries([(start, end)], marks)
+                actual = spans.partition(marks, cuts, [], [0.04] * 8)["interrupted"]
+                expected = [
+                    i
+                    for i in range(1, 9)
+                    if any(marks[i - 1] < j <= marks[i] for j in range(start + 1, end))
+                ]
+                self.assertEqual(actual, expected)
+        with self.assertRaises(ValueError):
+            boundaries([(1, 3), (2, 4)], marks)
+
+    def test_damaged_origin_does_not_create_a_longer_run(self):
+        from fractions import Fraction
+        from project_lab.repeats import Repeats
+
+        tick = Fraction(100, 2997)
+        source = "f" * 64
+        tracker = Repeats(source, tick, 17)
+        for i, c in enumerate("a" * 6 + "b" * 6):
+            tracker.add(i, c * 64)
+        blob = tracker.save()
+        corrupt = blob.replace(b",12,6,", b",12,2,")
+        self.assertNotEqual(corrupt, blob)
+        with self.assertRaises(ValueError):
+            Repeats.resume(corrupt, source, tick, 17, at=12, previous="b" * 64)
