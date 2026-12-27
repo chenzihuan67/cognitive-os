@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-cpu-audio-e6b41c2-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-model-generation-7845f1b-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 14:30:10 UTC",
-  "scope": "Personal experiment media_lab and project_lab only. Offline bounded CPU regression, public Studio evidence, audio window continuity tests. No remote jobs, private data, core or CI changes, fees or hosted models.",
+  "claimedAt": "2026-12-27 14:45:12 UTC",
+  "scope": "Personal project_lab and media_lab only. Offline model replacement, revocation and restoration, teaching and regression checks. No private data, core, CI, fees, remote tasks or hosted inference.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "7845f1b19f40ae419e5cb57f21160a9c4e0e1853",
-  "status": "Evidence 7845f1b and 2d800e6. CPU d2aa1c7 / eba4035, sound ec85fb6. Linux: 587 projects tests incl one separate Node check, exact 560/560 vectors in one 110.09 MiB public Studio. 24 WAV pairs and 4 embedded tracks checked, UI/API grant rollback fixed. No external models, private media, remote tasks or fees.",
-  "releasedAt": "2026-12-27 14:44:59 UTC",
-  "next": "Recheck PR, protocol, CI and idle writer. 609-test immutable CPU snapshot running independently, do not repeat. Reproduced old index retirement request deleting an identically rebuilt row in a synthetic project. Fix and check model replacement, recovery, isolated controls next."
+  "status": "Bind destructive inventory requests to owner and generation, test rollback and reconstruction, characterize model differences and document fresh project results."
 }
