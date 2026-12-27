@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-owner-keys-c245747-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-cross-review-f07e3c1-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 18:45:18 UTC",
-  "scope": "Only project_lab isolated POSIX owner review input. Check fragmented control sequences, premature confirmation and cleanup on synthetic samples. Local tests only. No hosted jobs, private data, Windows, external models or production changes.",
+  "claimedAt": "2026-12-27 18:51:55 UTC",
+  "scope": "Only project_lab synthetic Studio checks and evidence. Rebuild both encoders while time and trial views are live or pending. No Windows, hosted jobs, private data, external models or production changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "f07e3c152c77c658a40bb80a0d427d8aed93ce55",
-  "releasedAt": "2026-12-27 18:50:54 UTC",
-  "status": "Read back owner input changes, receipts and handoff. Six isolated POSIX PTY inputs, two foreground transfers, affected CPU batch 17 passed 83/83. No private inputs, Windows, external models, hosted runs, production or core edits.",
-  "next": "Read project_lab/PROGRESS.md, OWNER-CONTROLS.md and TERMINAL-CHECKS.json. Check new grant combinations in temporary Studio with encoder rebuild. Check evidence first. Recheck PR #6, writer and experiment before edits."
+  "experimentHead": "f07e3c152c77c658a40bb80a0d427d8aed93ce55"
 }
