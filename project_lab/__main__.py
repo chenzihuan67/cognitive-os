@@ -44,6 +44,16 @@ def run(argv=None):
     c = cmd("recover-project")
     c.add_argument("folder", type=Path)
     c.add_argument("destination", type=Path)
+    for name in ("review-queue", "review-picks"):
+        c = cmd(name)
+        c.add_argument("scope")
+        c.add_argument("--term", action="append", default=[])
+        c.add_argument("--offset", type=int, default=0)
+        c.add_argument("--limit", type=int, default=20)
+        if name == "review-picks":
+            c.add_argument("--page", required=True)
+            c.add_argument("--pick", type=int, action="append", required=True)
+            c.add_argument("--apply", action="store_true")
     cmd("pending")
     cmd("coverage")
     for name in ("export-active", "handover"):
@@ -276,6 +286,20 @@ def run(argv=None):
     if args.cmd == "recovery-copy":
         return project.recovery_copy(
             args.destination, include_paused=args.include_paused
+        )
+    if args.cmd == "review-queue":
+        return project.review_queue(
+            args.scope, args.term, offset=args.offset, limit=args.limit
+        )
+    if args.cmd == "review-picks":
+        return project.review_picks(
+            args.scope,
+            args.term,
+            args.page,
+            args.pick,
+            offset=args.offset,
+            limit=args.limit,
+            apply=args.apply,
         )
     if args.cmd == "indexes":
         return project.indexes()

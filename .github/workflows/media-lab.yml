@@ -41,6 +41,8 @@ jobs:
         run: python -B -m unittest discover -s project_lab -v
       - name: Reconstruct the current reviewed project after a simulated catalog loss
         run: python -B -m project_lab.recovery_trial
+      - name: Check held-out correction boundaries and timed owner review
+        run: python -B -m project_lab.review_trial
       - name: Read an export with Node after removing the original host
         run: python -B -m media_lab.reader_trial
       - name: Reconstruct selected annotation after removing its original project

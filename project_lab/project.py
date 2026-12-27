@@ -146,6 +146,27 @@ class Project:
             files, scope=scope, speech=speech, speech_model_id=speech_model_id
         )
 
+    def review_queue(self, scope, terms=(), *, offset=0, limit=20):
+        from .review import pending
+
+        return pending(self._view, scope, terms, offset=offset, limit=limit)
+
+    def review_picks(
+        self, scope, terms, page, picks, *, offset=0, limit=20, apply=False
+    ):
+        from .review import decide
+
+        return decide(
+            self._view,
+            scope,
+            terms,
+            page,
+            picks,
+            offset=offset,
+            limit=limit,
+            apply=apply,
+        )
+
     def propose(self, term):
         from media_lab.transfer import propose_term
 

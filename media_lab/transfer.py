@@ -29,14 +29,46 @@ def _fold(text):
 
 
 def _name(c):
-    return c.isascii() and (c.isalnum() or c == "_")
+    folded = unicodedata.normalize("NFKC", c)
+    return all(ord(s) < 0x0530 for s in folded) and (folded.isalnum() or folded == "_")
+
+
+def _edge(c):
+    """Conservative term edges for the stdlib-only experiment, not a tokenizer.
+
+    Keep common printable Latin, punctuation, CJK, kana and precomposed
+    Hangul edges. Defer unfamiliar boundaries instead of cutting a cluster.
+    """
+    n = ord(c)
+    return (
+        (
+            0x20 <= n <= 0x02AF
+            or 0x0370 <= n <= 0x052F
+            or 0x2000 <= n <= 0x206F
+            or 0x3000 <= n <= 0x30FF
+            or 0x3400 <= n <= 0x9FFF
+            or 0xAC00 <= n <= 0xD7A3
+            or 0xFF01 <= n <= 0xFF60
+        )
+        and unicodedata.category(c)[0] not in "CM"
+        and c not in "\u2028\u2029"
+    )
+
+
+def _seams(left, fragment, right):
+    return all(
+        _edge(ch) for ch in left[-1:] + fragment[:1] + fragment[-1:] + right[:1]
+    ) and not (
+        (left and _name(left[-1]) and _name(fragment[0]))
+        or (right and _name(right[0]) and _name(fragment[-1]))
+    )
 
 
 def _distinct(raw, term, replacement):
     left, _, right = raw.partition(term)
-    if (left and _name(left[-1]) and _name(term[0])) or (
-        right and _name(right[0]) and _name(term[-1])
-    ):
+    if any(unicodedata.category(ch) == "Cf" for ch in raw + replacement):
+        return False
+    if not (_seams(left, term, right) and _seams(left, replacement, right)):
         return False
     # If both names occur the sentence may be distinguishing them explicitly.
     other = _fold(replacement)
@@ -52,7 +84,8 @@ def iter_proposals(doc, term):
     for key, item in doc["items"].items():
         for n, u in enumerate(item["units"]):
             raw = u["raw"]
-            if raw.count(term) != 1:
+            start = raw.find(term)
+            if start < 0 or raw.find(term, start + 1) != -1:
                 continue
             group = (item["scope"], u["channel"])
             if not u["history"]:
