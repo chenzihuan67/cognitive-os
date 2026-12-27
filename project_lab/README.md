@@ -144,6 +144,8 @@ with TemporaryDirectory() as td:
 
 ## 开发回归和恢复
 
+只核对临时工作室时可用 `python -B -m project_lab.regression "$CHECK" --profile studio`。见[本地分批与中断恢复](LOCAL-STUDIO.md)。选择独立的空目录，避免混用全量回执。子集通过也保持 `complete=false`。
+
 完整公共测试仍用 `python -B -m unittest discover -s project_lab -v`。并行推理占用 CPU 较高时，可在仓库外建一个本机所有者控制的专用空目录，用 `python -B -m project_lab.regression "$CHECK" --limit 1` 跑第一组，之后省略 `--limit 1` 即可接续。每个批次至多 180 秒，任务只运行固定公开测试。Cognitive OS 的 CPU 队列核对测试计数，分组日志只进临时实例。
 
 - 项目测试进程按[已核对的模块](../media_lab/audit.py)分成 17 组。原 16 组的回执仍可保存查阅，不能导入新分组。启动前核对所有测试模块，拒绝遗漏、重复和未登记的模块。每组都保留 180 秒上限。超时、取消或输出超限时不记录该批成功。新增测试模块时需同步更新清单。这个方法另起进程，不能替代常规同进程发现测试。只有通过的整组计数才会写入本地 SQLite。意外退出只需补最后未提交的一组。并发竞争者不能同时运行同一批。
