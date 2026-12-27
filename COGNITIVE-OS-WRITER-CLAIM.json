@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-reel-compare-e7c9eb5-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-removal-review-5d8d27b-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 19:14:04 UTC",
-  "scope": "Only project_lab isolated Linux test of real Node CLI, Python cue/reel boundaries and Studio withdrawal and recovery. Synthetic and previously approved public counts. No Windows, private data, models, hosted jobs or core changes.",
+  "claimedAt": "2026-12-27 19:20:48 UTC",
+  "scope": "Only project_lab temporary Studio removal cost review, scoped reel channel tests and evidence. No Windows, models, hosted jobs, private data or production changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "5d8d27b86f40d3b111e10d67a68255b74e422cdb",
-  "releasedAt": "2026-12-27 19:18:54 UTC",
-  "status": "Linux shell recovered. Read back 5d8d27b and e9fdba7. 772 unique synthetic cases per channel compared with independent Node controls and per-item totals. Temporary Studio recovery and late withdrawal checks, owner shared-error display. Affected CPU batches 11 and 17 passed 154/154. No hosted runs or private data, no production changes.",
-  "next": "See project_lab/PROGRESS.md and REEL-INTEGRATION.json. Verify removal risk display and scoped channel checks. Recheck PR #6, writer and experiment first."
+  "experimentHead": "5d8d27b86f40d3b111e10d67a68255b74e422cdb"
 }
