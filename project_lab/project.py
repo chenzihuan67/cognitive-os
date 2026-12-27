@@ -439,6 +439,12 @@ class Project:
 
         return inspect(self._view, profile, examples, cases)
 
+    def agree_lessons(self, baseline, candidate, examples, targets):
+        """Suggest only when both selected cached profiles independently clear every gate."""
+        from .rehearsal import agree
+
+        return agree(self._view, baseline, candidate, examples, targets)
+
     def compare_lessons(self, baseline, candidate, examples, cases):
         from .rehearsal import compare
 

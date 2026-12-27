@@ -187,3 +187,101 @@ class Trial(unittest.TestCase):
             self.compare()
         with self.assertRaises(KeyError):
             self.live().compare_lessons(*self.ids, self.refs, self.cases)
+
+    def pending(self, red=218, scope="public"):
+        k, n, _ = self.add(red, None, scope)
+        self.owner = self.live()
+        for model in self.models:
+            self.owner.index(model)
+        return (k, n)
+
+    def test_agreement_only_for_unreviewed_target_and_no_inference(self):
+        target = self.pending()
+        before = self.owner.indexes()
+        args = [
+            str(self.root),
+            "--expected",
+            head(self.root),
+            "agree-lessons",
+            *self.ids,
+            "--target",
+            target[0],
+            "0",
+        ]
+        for row in self.refs:
+            args.extend(["--example", *map(str, row)])
+        calls = [m.calls for m in self.models]
+        with patch("media_lab.vision.Onnx", side_effect=AssertionError):
+            item = run(args)
+        self.assertEqual(
+            item["results"],
+            [
+                dict(
+                    item=target[0],
+                    unit=0,
+                    status="suggestion",
+                    text="alpha",
+                    confirmed=False,
+                )
+            ],
+        )
+        self.assertEqual(item["model_calls"], 0)
+        self.assertFalse(item["committed"])
+        self.assertEqual(before, self.owner.indexes())
+        self.assertEqual(calls, [m.calls for m in self.models])
+        for ids, queries in [
+            (self.ids, [self.cases[0][:2]]),
+            (self.ids, [target, target]),
+            (self.ids, [target[:1] + (False,)]),
+            (self.ids[:1] * 2, [target]),
+            (self.ids, [self.refs[0][:2]]),
+        ]:
+            with self.assertRaises(ValueError):
+                self.owner.agree_lessons(*ids, self.refs, queries)
+        self.owner.correct(*target, 0, "beta")
+        with self.assertRaises(ValueError):
+            self.live().agree_lessons(*self.ids, self.refs, [target])
+
+    def test_agreement_blocks_scope_or_inventory_change(self):
+        wrong = self.pending(219, "other")
+        target = self.pending(220)
+        with self.assertRaises(ValueError):
+            self.owner.agree_lessons(*self.ids, self.refs, [wrong])
+        original = visual._check_image
+        fired = []
+
+        def interrupt(*args):
+            if not fired:
+                self.owner.retire_index(self.ids[0], self.owner.indexes()["inventory"])
+                fired.append(True)
+            return original(*args)
+
+        with (
+            patch.object(visual, "_check_image", side_effect=interrupt),
+            self.assertRaises(ValueError),
+        ):
+            self.owner.agree_lessons(*self.ids, self.refs, [target])
+        self.assertTrue(fired)
+        with self.assertRaises(ValueError):
+            self.owner.agree_lessons(*self.ids, self.refs, [target])
+
+    def test_disagreement_and_abstention_hide_both_candidates(self):
+        target = self.pending()
+        for pair, reason in [
+            ([("alpha", None), ("beta", None)], "disagreement"),
+            ([("alpha", None), (None, "weak")], "withheld"),
+        ]:
+            with patch.object(rehearsal, "_predict", side_effect=[[x] for x in pair]):
+                report = self.owner.agree_lessons(*self.ids, self.refs, [target])
+            self.assertEqual(
+                report["results"],
+                [
+                    dict(
+                        item=target[0],
+                        unit=0,
+                        status="insufficient",
+                        reason=reason,
+                        confirmed=False,
+                    )
+                ],
+            )

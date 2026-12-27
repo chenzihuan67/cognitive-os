@@ -74,9 +74,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: |
-          cd /d "%RUNNER_TEMP%\COS-Vision"
+          pushd "%RUNNER_TEMP%\COS-Vision"
           call Check-Windows.cmd --ci
           if errorlevel 1 exit /b 1
+          popd
+          python -B -c "import os,pathlib; from project_lab.report_check import inspect; root=pathlib.Path(os.environ['RUNNER_TEMP'])/'COS-Vision'; p,=root.glob('media-result-*.json'); facts=inspect(p,hosted=True); assert facts['local'] and not facts['complete'] and not facts['rtx3090_project']; print(facts)"
+          if errorlevel 1 exit /b 1
+          cd /d "%RUNNER_TEMP%\COS-Vision"
           python -I -B -c "import json,pathlib; p,=pathlib.Path('.').glob('media-result-*.json'); r=json.loads(p.read_text()); assert r['cpu_vision_verified'] and r['public_suite_passed'] and r['removed'] and r['workbench']['local'] and not r['workbench']['complete']; print(json.dumps(dict(workbench_proof=r['vision']['projects']['cpu'],groups=r['project_tests'],manifest=r['manifest'],tested_cpu=True),sort_keys=True)); p.unlink()"
       - name: Provide the tested standalone Windows ZIP
         if: runner.os == 'Windows'

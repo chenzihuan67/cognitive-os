@@ -86,3 +86,33 @@ class Staging(unittest.TestCase):
         with patch.object(stage, "_download", side_effect=AssertionError("network")):
             with self.assertRaisesRegex(ValueError, "clip missing"):
                 stage.stage(self.root, False)
+
+    def test_place_ranges_are_bounded_and_verified_before_use(self):
+        with patch.object(stage, "_download", side_effect=AssertionError("network")):
+            with self.assertRaises(ValueError):
+                stage._members(
+                    self.root, self.archive, "videos", self.pins, max_size=14 << 20
+                )
+            with self.assertRaises(ValueError):
+                stage._members(
+                    self.root, stage.VIDEOS, "audio", self.pins, max_size=14 << 20
+                )
+
+        def block(name, a, b, size):
+            self.assertLessEqual(b - a, 1024)
+            return self.data[a:b]
+
+        with (
+            patch.object(stage, "VIDEOS", self.archive),
+            patch.object(stage, "TAIL", 1024),
+            patch.object(stage, "MEMBER", 1024),
+            patch.object(stage, "_download", side_effect=block) as fetch,
+        ):
+            self.assertEqual(
+                stage._members(
+                    self.root, self.archive, "videos", self.pins, max_size=14 << 20
+                ),
+                1,
+            )
+            self.assertEqual(fetch.call_count, 4)
+        self.assertEqual((self.root / "a.mp4").read_bytes(), self.a)
