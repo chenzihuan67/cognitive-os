@@ -348,7 +348,20 @@ def run(argv=None):
     c.add_argument("--select", nargs=2, type=int, metavar=("UNIT", "REV"))
     c.add_argument("--context-ms", type=int, default=1000)
     c.add_argument("--limit", type=int, default=16)
+
+    def pcm_options(parser):
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument(
+            "--pcm-proof",
+            action="store_true",
+            help="Compute an ordered 16 kHz mono audio digest for all segments",
+        )
+        mode.add_argument(
+            "--pcm-reference", help="Require this ordered audio digest for all segments"
+        )
+
     c = cmd("trace")
+    pcm_options(c)
     c.add_argument("items", nargs="+")
     c.add_argument(
         "--cue", nargs=2, action="append", metavar=("CHANNEL", "TEXT"), required=True
@@ -367,6 +380,7 @@ def run(argv=None):
     c.add_argument("--reference")
     c.add_argument("--round-us", action="store_true")
     c = cmd("reel")
+    pcm_options(c)
     c.add_argument("items", nargs="+")
     c.add_argument("--reference")
     c.add_argument("--window", nargs=3, type=int, metavar=("START", "END", "RATE"))
@@ -671,6 +685,8 @@ def run(argv=None):
             args.items,
             [query],
             reference=args.reference,
+            pcm_proof=args.pcm_proof,
+            pcm_reference=args.pcm_reference,
             threshold=args.threshold,
             window=args.window,
         )
@@ -685,6 +701,8 @@ def run(argv=None):
             project.reel(
                 args.items,
                 reference=args.reference,
+                pcm_proof=args.pcm_proof,
+                pcm_reference=args.pcm_reference,
                 cues=args.cue,
                 window=args.window,
                 threshold=args.threshold,

@@ -8,7 +8,7 @@ import time
 
 from media_lab.align import _cover, _ref, _verify_audio, relation
 from media_lab.changes import scan_frames
-from media_lab.decode import video
+from media_lab.decode import pcm16, video
 from media_lab.evidence import bounds
 from media_lab.portable import (
     HEX,
@@ -66,7 +66,48 @@ def _plan(doc, keys):
     return plans, scale
 
 
-def _stream(view, doc, plans, rate, proof, parts, *, audio_scan=None):
+class _PCM:
+    """Optional full-track comparison, independent of the displayed-pixel proof."""
+
+    def __init__(self, requested, reference):
+        require(type(requested) is bool)
+        require(
+            reference is None or type(reference) is str and re.fullmatch(HEX, reference)
+        )
+        self.enabled = requested or reference is not None
+        self.reference = reference
+        self.rows = []
+
+    def add(self, length, samples):
+        require(
+            len(samples)
+            and abs(length - Fraction(len(samples), 16000)) <= Fraction(1, 8),
+            "audio duration mismatch",
+        )
+        self.rows.append([_ratio(length), len(samples), digest(pcm16(samples))])
+
+    def report(self, parts):
+        if not self.enabled:
+            return {}
+        require(len(self.rows) == len(parts) > 0, "incomplete audio proof")
+        kind = "ordered-mono-s16le-16000/1"
+        value = digest(encoded([kind, self.rows]))
+        require(
+            self.reference is None or self.reference == value,
+            "audio reference mismatch",
+        )
+        return dict(
+            pcm=dict(
+                format=kind,
+                digest=value,
+                matched_reference=self.reference is not None,
+                segments=len(self.rows),
+                samples=sum(r[1] for r in self.rows),
+            )
+        )
+
+
+def _stream(view, doc, plans, rate, proof, parts, *, pcm, audio_scan=None):
     """Follow one item's clock exactly before moving on to the next item."""
     start = time.monotonic()
     pixels = count = 0
@@ -76,10 +117,18 @@ def _stream(view, doc, plans, rate, proof, parts, *, audio_scan=None):
             blob = view.asset(db, item["assets"][0])
             for a in item["assets"][1:]:
                 view.asset(db, a)
-        if audio_scan is None:
-            audio = _verify_audio(item, blob)
+
+        def observe(samples):
+            if pcm.enabled:
+                pcm.add(length, samples)
+            if audio_scan is not None:
+                audio_scan(key, samples)
+
+        # Reuse the same checked decode for transcriptions, pulses and PCM.
+        if pcm.enabled or audio_scan is not None:
+            audio = _verify_audio(item, blob, observe)
         else:
-            audio = _verify_audio(item, blob, lambda samples: audio_scan(key, samples))
+            audio = _verify_audio(item, blob)
         subset = [u["span"] for u in item["units"] if u["channel"] == "frame"]
         pos = 0
         initial = count
@@ -153,6 +202,8 @@ def play(
     keys,
     *,
     reference=None,
+    pcm_proof=False,
+    pcm_reference=None,
     cues=None,
     window=None,
     threshold=10,
@@ -204,8 +255,9 @@ def play(
     proof = sha256()
     proof.update(b"reel-yuv420p/1\n")
     parts = []
+    pcm = _PCM(pcm_proof, pcm_reference)
     report = scan_frames(
-        _stream(view, doc, plans, rate, proof, parts),
+        _stream(view, doc, plans, rate, proof, parts, pcm=pcm),
         threshold=threshold,
         include_clock=True,
         ordinal=True,
@@ -221,6 +273,7 @@ def play(
         part["start_change"] = edges.get(part["start"])
     result = dict(
         report,
+        **pcm.report(parts),
         receipt=stamp,
         parts=parts,
         rate=rate,

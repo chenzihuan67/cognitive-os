@@ -201,7 +201,17 @@ class Project:
 
         return add_recording(self._view, parts, reference, scope)
 
-    def traces(self, keys, queries, *, reference=None, threshold=10, window=None):
+    def traces(
+        self,
+        keys,
+        queries,
+        *,
+        reference=None,
+        pcm_proof=False,
+        pcm_reference=None,
+        threshold=10,
+        window=None,
+    ):
         from .traces import run
 
         return run(
@@ -209,6 +219,8 @@ class Project:
             keys,
             queries,
             reference=reference,
+            pcm_proof=pcm_proof,
+            pcm_reference=pcm_reference,
             threshold=threshold,
             window=window,
         )
@@ -374,6 +386,8 @@ class Project:
         keys,
         *,
         reference=None,
+        pcm_proof=False,
+        pcm_reference=None,
         cues=None,
         window=None,
         threshold=10,
@@ -386,6 +400,8 @@ class Project:
             self._view,
             keys,
             reference=reference,
+            pcm_proof=pcm_proof,
+            pcm_reference=pcm_reference,
             cues=cues,
             window=window,
             threshold=threshold,

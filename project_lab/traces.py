@@ -86,7 +86,7 @@ def _window(window, duration):
     return F(a, d), F(b, d)
 
 
-def _collect(view, doc, plans, rate, wanted, threshold, reference):
+def _collect(view, doc, plans, rate, wanted, threshold, reference, pcm):
     proof = sha256(b"reel-yuv420p/1\n")
     parts = []
     pulses = {}
@@ -101,6 +101,7 @@ def _collect(view, doc, plans, rate, wanted, threshold, reference):
         rate,
         proof,
         parts,
+        pcm=pcm,
         audio_scan=scan if ("pulse", "any") in wanted else None,
     )
     if ("change", "any") in wanted:
@@ -173,6 +174,7 @@ def _collect(view, doc, plans, rate, wanted, threshold, reference):
         clock,
         layers,
         dict(
+            **pcm.report(parts),
             display_digest=proof.hexdigest(),
             matched_reference=reference is not None,
             decoded=len(clock),
@@ -186,7 +188,17 @@ def _collect(view, doc, plans, rate, wanted, threshold, reference):
     )
 
 
-def run(view, keys, queries, *, reference=None, threshold=10, window=None):
+def run(
+    view,
+    keys,
+    queries,
+    *,
+    reference=None,
+    pcm_proof=False,
+    pcm_reference=None,
+    threshold=10,
+    window=None,
+):
     """One source pass for all patterns. The owner's order establishes playback only."""
     require(type(keys) in (list, tuple) and 1 <= len(keys) <= reel.MAX_PARTS)
     keys = tuple(keys)
@@ -210,7 +222,14 @@ def run(view, keys, queries, *, reference=None, threshold=10, window=None):
         plans, rate = reel._plan(doc, keys)
     begin, end = _window(window, plans[-1][1] + plans[-1][2])
     clock, layers, source = _collect(
-        view, doc, plans, rate, wanted, threshold, reference
+        view,
+        doc,
+        plans,
+        rate,
+        wanted,
+        threshold,
+        reference,
+        reel._PCM(pcm_proof, pcm_reference),
     )
     starts = [row[0] for row in clock]
     stops = [row[1] for row in clock]
@@ -250,7 +269,9 @@ def run(view, keys, queries, *, reference=None, threshold=10, window=None):
         ref = digest(
             encoded(
                 [
-                    "paths/1",
+                    ["paths/2/pcm", source["pcm"]["digest"]]
+                    if "pcm" in source
+                    else "paths/1",
                     stamp,
                     keys,
                     source["display_digest"],
