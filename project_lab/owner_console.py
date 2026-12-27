@@ -51,12 +51,13 @@ def _lesson_line(title, correct, wrong, held, answered, cases):
 
 
 def _lesson_rows(spec, totals):
-    from .studio_lessons import _OUTCOMES, _EFFECTS
+    from .studio_lessons import _OUTCOMES, _EFFECTS, validate_returns
 
     modes = (("regular", "普通"), ("strict", "严格"))
     phases = (("before", "前"), ("after", "后"))
     removals = spec.get("check_removals", False)
-    require(type(removals) is bool)
+    returns = spec.get("check_withheld_errors", False)
+    require(type(removals) is bool and type(returns) is bool)
     allowed = {
         "cases",
         "joint_gained",
@@ -76,8 +77,14 @@ def _lesson_rows(spec, totals):
         )
         if removals:
             allowed.update((mode + "_fragile_gain", mode + "_gain_lost_to_wrong"))
+    if returns:
+        allowed.update(("returned_errors", "affected_omissions"))
     require(set(totals) == allowed and 0 < totals["cases"] <= 32)
-    require(all(x <= totals["cases"] for x in totals.values()))
+    # One question can be wrong under more than one omission.
+    require(all(totals[k] <= totals["cases"] for k in allowed - {"affected_omissions"}))
+    if removals or returns:
+        additions = spec.get("additions")
+        require(type(additions) is list and 1 <= len(additions) <= 32)
     withheld = studio_review._withheld(totals)
     errors = studio_review._error_changes(totals)
     rows = ["试学前后   正确 / 错误 / 暂缓"]
@@ -118,8 +125,6 @@ def _lesson_rows(spec, totals):
     if removals:
         # _lost_gains counts unique cases across omissions. A case that
         # both errs and abstains in different trials belongs to 'wrong'.
-        additions = spec.get("additions")
-        require(type(additions) is list and 1 <= len(additions) <= 32)
         counts = []
         for mode, title in modes:
             gained = totals[mode + "_gained"]
@@ -136,7 +141,18 @@ def _lesson_rows(spec, totals):
                 + "   ".join(counts)
             )
         else:
-            rows.append("撤例复核 · 没有新增答对的题，其他题未统计")
+            rows.append(
+                "撤例复核 · 没有新增答对的题" + ("" if returns else "，其他题未统计")
+            )
+    if returns:
+        validate_returns(totals, totals, len(additions))
+        rows.append(
+            f"严格规则暂缓的 {withheld['after']['wrong']} 道错题中，"
+            f"试撤后曾答错 {totals['returned_errors']} 题（去重）"
+        )
+        rows.append(
+            f"出现这类错答的撤法   {totals['affected_omissions']}/{len(additions)}"
+        )
     return rows
 
 
@@ -326,6 +342,8 @@ def _operate(app, project, owner, grant, screen, closed, slot):
         scope += f" · {len(spec['windows'])} 个区间"
     if spec.get("check_removals"):
         scope += " · 含撤例复核"
+    if spec.get("check_withheld_errors"):
+        scope += " · 试撤后错答复现"
     deadline.check()
     if closed.is_set():
         return "closed"

@@ -28,17 +28,7 @@ def _sources(spec):
     if spec["kind"] == "paired":
         from .studio_lessons import Request
 
-        request = Request.freeze(
-            "public",
-            *spec["profiles"],
-            spec["examples"],
-            spec["additions"],
-            spec["cases"],
-            False,
-            spec["allow_full_decode"],
-            True,
-            spec.get("check_removals", False),
-        )
+        request = Request.from_grant(spec)
         return tuple(row[0] for group in request.groups for row in group)
     _, selection = coverage._windows(
         "public", spec["windows"], separate_windows=spec["separate_windows"]

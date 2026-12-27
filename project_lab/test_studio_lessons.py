@@ -735,6 +735,73 @@ class Studio(TestCase):
 
 
 class Removals(TestCase):
+    def test_withheld_errors_count_distinct_questions_and_omissions(self):
+        from project_lab import lesson_preview as lesson
+
+        cases = [(x, None, True) for x in ("a", "b", "novel", "a", "b")]
+        ordinary = ("b", "a", "a", None, "b")
+        strict = (None, "a", None, None, None)
+        # Already wrong under strict, originally held by both, or withheld
+        # correct answers never belong to the withheld-wrong cohort.
+        only_unrelated = (None, "a", None, "b", "a")
+        omitted = [
+            only_unrelated,
+            ("b", "a", None, None, None),
+            ("b", None, "b", None, None),
+            ("a", None, None, None, "b"),
+        ]
+        self.assertEqual(
+            lesson._withheld_errors(ordinary, strict, omitted, cases),
+            dict(returned_errors=2, affected_omissions=2),
+        )
+        self.assertEqual(
+            lesson._withheld_errors(ordinary, strict, [omitted[1]] * 7, cases),
+            dict(returned_errors=1, affected_omissions=7),
+        )
+        with self.assertRaises(ValueError):
+            lesson._withheld_errors(ordinary, strict, [omitted[0][:-1]], cases)
+
+    def test_error_only_grant_does_not_measure_gains_or_grade_twice(self):
+        from project_lab import lesson_preview as lesson, rehearsal
+
+        base = [("a", 0, True), ("b", 1, True)]
+        cases = [("a", 2, True), ("b", 3, True)]
+        additions = [("a", 4, True), ("b", 5, True)]
+
+        def grade(examples, tests, strict, *, trace):
+            reply = (None if strict and len(examples) == 4 else "b", "b")
+            trace.append(reply)
+            return rehearsal._grade([(x, None) for x in reply], ["a", "b"], {"a", "b"})
+
+        for gains, errors in [(False, True), (True, False), (True, True)]:
+            with patch.object(lesson, "_grade", side_effect=grade) as calls:
+                report = lesson.paired(
+                    base,
+                    additions,
+                    cases,
+                    check_removals=gains,
+                    check_withheld_errors=errors,
+                    checkpoint=lambda: None,
+                )
+                self.assertEqual(calls.call_count, 8)
+                self.assertEqual("removals" in report, gains)
+                self.assertEqual("withheld_errors" in report, errors)
+                if errors:
+                    self.assertEqual(
+                        report["withheld_errors"],
+                        dict(returned_errors=1, affected_omissions=2),
+                    )
+
+        def stop():
+            raise ValueError("ended")
+
+        with patch.object(lesson, "_grade", side_effect=grade) as calls:
+            with self.assertRaisesRegex(ValueError, "ended"):
+                lesson.paired(
+                    base, additions, cases, check_withheld_errors=True, checkpoint=stop
+                )
+            self.assertEqual(calls.call_count, 4)
+
     def test_distinct_questions_only_and_separate_wrong(self):
         from project_lab.lesson_preview import _lost_gains
 

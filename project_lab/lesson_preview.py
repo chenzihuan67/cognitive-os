@@ -68,14 +68,51 @@ def _lost_gains(trace, omitted, cases):
     return dict(fragile_gain=len(lost), gain_lost_to_wrong=len(wrong))
 
 
-def paired(base, additions, cases, *, check_removals=False, checkpoint=None):
+def _review_tag(paired, gains, errors):
+    require(type(gains) is bool and type(errors) is bool)
+    require(type(paired) is bool and (paired or not (gains or errors)))
+    if errors:
+        return "removals-with-errors-1" if gains else "withheld-errors-1"
+    if gains:
+        return "removals-1"
+    return "paired-1" if paired else "2"
+
+
+def _withheld_errors(regular, strict, omitted, cases):
+    """Distinct cases and distinct trials, never positions or a ranking."""
+    withheld = {
+        i
+        for i, (a, b, (answer, _, _)) in enumerate(
+            zip(regular, strict, cases, strict=True)
+        )
+        if a is not None and a != answer and b is None
+    }
+    returned = set()
+    affected = 0
+    for replies in omitted:
+        require(len(replies) == len(cases))
+        wrong = {i for i in withheld if replies[i] not in (None, cases[i][0])}
+        returned.update(wrong)
+        affected += int(bool(wrong))
+    return dict(returned_errors=len(returned), affected_omissions=affected)
+
+
+def paired(
+    base,
+    additions,
+    cases,
+    *,
+    check_removals=False,
+    check_withheld_errors=False,
+    checkpoint=None,
+):
     """Use the same decoded evidence twice. No labels or answers leave this call."""
-    require(type(check_removals) is bool)
+    _review_tag(True, check_removals, check_withheld_errors)
     regular, strict = [], []
     a = compare(base, additions, cases, False, trace=regular)
     b = compare(base, additions, cases, True, trace=strict)
     require(len(regular) == len(strict) == 2)
-    if check_removals:
+    if check_removals or check_withheld_errors:
         require(additions and callable(checkpoint))
         # Reuse the same authorized in-memory observations. No fresh query,
         # decode, encoding or mutation of the training set is necessary.
@@ -94,8 +131,13 @@ def paired(base, additions, cases, *, check_removals=False, checkpoint=None):
             "strict changed an answer",
         )
     report = dict(regular=a, strict=b)
-    if check_removals:
+    if check_removals or check_withheld_errors:
         require(len(regular) == len(strict) == 2 + len(additions))
+    if check_withheld_errors:
+        report["withheld_errors"] = _withheld_errors(
+            regular[1], strict[1], strict[2:], cases
+        )
+    if check_removals:
         report["removals"] = {
             mode: _lost_gains(trace[:2], trace[2:], cases)
             for mode, trace in (("regular", regular), ("strict", strict))
@@ -192,13 +234,14 @@ def preview(
     expected_selection=None,
     compare_modes=False,
     check_removals=False,
+    check_withheld_errors=False,
     studio_expiry=None,
 ):
     require(allow_full_decode is True, "full video access required")
     require(label(scope, 64) and type(strict_frames) is bool and callable(cancel))
     require(first != second, "two profiles required")
     require(type(compare_modes) is bool and not (compare_modes and strict_frames))
-    require(type(check_removals) is bool and (not check_removals or compare_modes))
+    tag = _review_tag(compare_modes, check_removals, check_withheld_errors)
     profiles = [indexes._hex(x) for x in (first, second)]
     if expected_binding is not None:
         indexes._hex(expected_binding)
@@ -240,11 +283,7 @@ def preview(
         binding = digest(
             encoded(
                 [
-                    "scene-preview/removals-1"
-                    if check_removals
-                    else (
-                        "scene-preview/paired-1" if compare_modes else "scene-preview/2"
-                    ),
+                    "scene-preview/" + tag,
                     generation,
                     scope,
                     state["inventory"],
@@ -281,6 +320,7 @@ def preview(
             checked[a:b],
             checked[b:],
             check_removals=check_removals,
+            check_withheld_errors=check_withheld_errors,
             checkpoint=live,
         )
         if compare_modes

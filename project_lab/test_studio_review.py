@@ -1474,6 +1474,101 @@ class HostLessons(TestCase):
         )
         self.assertFalse(report["committed"])
 
+    def test_error_review_is_a_separate_owner_choice(self):
+        from project_lab import studio_review as desk, studio_project, transitions
+
+        grant = self.paired()
+        previous = dict(grant, check_removals=True)
+        errors = dict(grant, check_withheld_errors=True)
+        combined = dict(previous, check_withheld_errors=True)
+        approvals = (grant, previous, errors, combined)
+        app, (project, _) = self.app()
+        self.assertEqual(
+            len({desk.prepare(self.owner, g)["binding"] for g in approvals}), 4
+        )
+        for g in (
+            dict(grant, check_withheld_errors=1),
+            dict(grant, check_withheld_errors=None),
+            dict(Desk.grant(self), check_withheld_errors=True),
+        ):
+            with self.assertRaises(ValueError):
+                desk.prepare(self.owner, g)
+        with patch.object(transitions, "usable", side_effect=AssertionError("decoded")):
+            for before, after in (
+                (grant, errors),
+                (previous, combined),
+                (errors, previous),
+            ):
+                bound = desk._Pending(desk.prepare(self.owner, before))
+                with self.assertRaisesRegex(ValueError, "changed review grant"):
+                    studio_project.review(
+                        app, project, bound, after, decide=lambda _: True
+                    )
+        self.assertFalse(app.snapshot()["tasks"])
+        with coverage.session() as jobs:
+            tickets = []
+            for g in approvals:
+                with patch.object(
+                    transitions, "usable", wraps=transitions.usable
+                ) as reads:
+                    ticket = desk._submit(jobs, self.owner, g)
+                    self.assertEqual(reads.call_count, len(self.refs))
+                tickets.append(ticket)
+                self.assertEqual(jobs.run(self.owner, ticket), "review")
+            self.assertEqual(len(set(tickets)), 4)
+            jobs.reopen()
+            jobs.cancel(self.owner, tickets[2])
+            with self.assertRaises(ValueError):
+                jobs.preview(self.owner, tickets[2])
+            for i in (0, 1, 3):
+                totals = jobs.preview(self.owner, tickets[i])["totals"]
+                self.assertEqual("regular_fragile_gain" in totals, i in (1, 3))
+                self.assertEqual("returned_errors" in totals, i == 3)
+                self.assertEqual("affected_omissions" in totals, i == 3)
+            self.owner.withdraw(self.refs[0][0])
+            for i in (0, 1, 3):
+                with self.assertRaises(ValueError):
+                    jobs.accept(self.owner, tickets[i])
+
+    def test_only_local_owner_sees_requested_error_summary(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (project, _) = self.app()
+        desk = ProjectDesk(app)
+        previous = head(self.root)
+        for gains, errors in (
+            (False, True),
+            (True, True),
+            (True, False),
+            (False, False),
+        ):
+            grant = dict(
+                self.paired(), check_withheld_errors=errors, check_removals=gains
+            )
+            _, show = desk.select(project, self.owner, grant)
+            panel = _Panel(lambda: "a")
+            self.assertEqual(show(screen=panel), "report_accepted")
+            self.assertFalse(panel.visible)
+            history = str(panel.history)
+            self.assertEqual("试撤后错答复现" in str(panel.history[0]), errors)
+            self.assertEqual("出现这类错答的撤法" in history, errors)
+            self.assertEqual("含撤例复核" in history, gains)
+            if errors:
+                self.assertNotIn("其他题未统计", history)
+            for token in (str(self.root), self.refs[0][0], "warm-label"):
+                self.assertNotIn(token, history)
+        self.assertEqual(head(self.root), previous)
+        self.assertEqual(len(app.snapshot()["tasks"]), 4)
+        body = app.path.read_bytes()
+        for token in (
+            "returned_errors",
+            "affected_omissions",
+            "check_withheld_errors",
+            "warm-label",
+            self.refs[0][0],
+        ):
+            self.assertNotIn(token.encode(), body)
+
     def test_invalid_profiles_or_empty_window_cannot_queue(self):
         from project_lab import studio_project
 
@@ -1714,6 +1809,48 @@ class LessonDisplay(TestCase):
     rebuild = fixtures.Preview.rebuild
     paired = Desk.paired
     app = ProjectReview.app
+
+    def test_rebuilt_encoder_cannot_renew_error_audit_or_swap_it_for_gains(self):
+        from project_lab.owner_console import ProjectDesk
+        from project_lab import transitions
+
+        app, (project, _) = self.app()
+        first, other = ProjectDesk(app), ProjectDesk(app)
+        grant = self.paired()
+        gains = dict(grant, check_removals=True)
+        errors = dict(grant, check_withheld_errors=True)
+        _, current = first.select(project, self.owner, errors)
+        _, waiting = other.select(project, self.owner, gains)
+        rebuilt = []
+
+        def retire():
+            plan = self.owner.plan_retirement(
+                self.args[2], self.owner.indexes()["inventory"]
+            )
+            self.owner.retire_index(**plan)
+            self.rebuild()
+            rebuilt.append(True)
+            return "a"
+
+        panel = _Panel(retire)
+        self.assertEqual(current(screen=panel), "unavailable")
+        self.assertEqual(rebuilt, [True])
+        self.assertFalse(panel.visible)
+        self.assertIn("出现这类错答的撤法", str(panel.history))
+        stale = _Panel(lambda: "a")
+        with patch.object(
+            transitions, "usable", side_effect=AssertionError("read retired")
+        ):
+            self.assertEqual(waiting(screen=stale), "unavailable")
+        self.assertFalse(stale.history)
+        _, fresh = other.select(project, self.owner, gains)
+        allowed = _Panel(lambda: "a")
+        self.assertEqual(fresh(screen=allowed), "report_accepted")
+        self.assertNotIn("错答", str(allowed.history))
+        self.assertEqual(
+            sorted(t["state"] for t in app.snapshot()["tasks"]),
+            ["accepted", "cancelled"],
+        )
 
     def test_rebuild_between_two_desks_cannot_reuse_or_cross_review_permissions(self):
         from media_lab.pilot_fixtures import srt
@@ -2121,6 +2258,58 @@ class DisplayLimits(TestCase):
                 )
                 with self.assertRaises(ValueError):
                     _summary(spec, dict(committed=False, active_items=n, totals=totals))
+
+    def test_wrong_again_counts_trials_separately_from_cases(self):
+        from project_lab import lesson_preview as trial, rehearsal, studio_lessons
+        from project_lab.owner_console import _summary
+
+        base = [("a", 0, True), ("b", 1, True)]
+        added = [("a", i, True) for i in range(2, 6)]
+        cases = [("a", 6, True), ("b", 7, True)]
+
+        def grade(examples, tests, strict, *, trace):
+            a = "a" if len(examples) == 2 else "b"
+            reply = (None if strict and len(examples) == 6 else a, "b")
+            trace.append(reply)
+            return rehearsal._grade([(x, None) for x in reply], ["a", "b"], {"a", "b"})
+
+        with patch.object(trial, "_grade", side_effect=grade):
+            report = trial.paired(
+                base, added, cases, check_withheld_errors=True, checkpoint=lambda: None
+            )
+        row = studio_lessons.joint(
+            dict(report, committed=False, model_calls=0), len(cases)
+        )
+        row.update(report["withheld_errors"])
+        spec = dict(kind="paired", check_withheld_errors=True, additions=added)
+
+        def display(grant=spec, **changes):
+            return _summary(grant, dict(committed=False, totals=dict(row, **changes)))
+
+        self.assertIn("试撤后曾答错 1 题", display()[-2])
+        self.assertIn("4/4", display()[-1])
+        for changes in (
+            dict(returned_errors=2),
+            dict(affected_omissions=0),
+            dict(returned_errors=0),
+            dict(affected_omissions=5),
+            dict(affected_omissions=True),
+            dict(returned_errors=True),
+            dict(unapproved=0),
+        ):
+            with self.assertRaises(ValueError):
+                display(**changes)
+        for changes in (
+            dict(check_withheld_errors=False),
+            dict(check_withheld_errors=1),
+            dict(additions=[]),
+            dict(additions=[0]),
+        ):
+            with self.assertRaises(ValueError):
+                display(dict(spec, **changes), affected_omissions=1)
+        del row["returned_errors"]
+        with self.assertRaises(ValueError):
+            display()
 
     def test_separate_removal_review_counts_questions_not_omissions(self):
         from pathlib import Path

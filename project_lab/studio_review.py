@@ -103,9 +103,10 @@ def validate(grant):
         require(
             grant.get("kind") == "paired" and grant.get("allow_full_decode") is True
         )
-        if "check_removals" in grant:
-            common.add("check_removals")
-            require(type(grant["check_removals"]) is bool)
+        for option in ("check_removals", "check_withheld_errors"):
+            if option in grant:
+                common.add(option)
+                require(type(grant[option]) is bool)
         require(set(grant) == common | {"profiles", "examples", "additions", "cases"})
         require(type(grant["profiles"]) is list and len(grant["profiles"]) == 2)
 
@@ -225,18 +226,11 @@ def _submit(jobs, owner, spec):
             expires=spec["expires"],
             allow_full_decode=True,
         )
-    return jobs.submit_lesson_preview(
-        owner,
-        "public",
-        *spec["profiles"],
-        spec["examples"],
-        spec["additions"],
-        spec["cases"],
-        expires=spec["expires"],
-        allow_full_decode=True,
-        compare_modes=True,
-        check_removals=spec.get("check_removals", False),
-    )
+    from .studio_lessons import Request
+
+    expiry = jobs._expiry(owner, spec["expires"])
+    request = Request.from_grant(spec)
+    return jobs._submit(owner, None, lambda: False, expiry=expiry, summary=request)
 
 
 def _withheld(totals):

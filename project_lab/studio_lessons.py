@@ -151,6 +151,24 @@ class Request:
     strict: bool
     compare_modes: bool = False
     check_removals: bool = False
+    check_withheld_errors: bool = False
+
+    @classmethod
+    def from_grant(cls, spec):
+        """Bind the exact paired choices of a validated owner request."""
+        require(spec["kind"] == "paired" and spec["scope"] == "public")
+        return cls.freeze(
+            "public",
+            *spec["profiles"],
+            spec["examples"],
+            spec["additions"],
+            spec["cases"],
+            False,
+            spec["allow_full_decode"],
+            True,
+            spec.get("check_removals", False),
+            spec.get("check_withheld_errors", False),
+        )
 
     @classmethod
     def freeze(
@@ -165,8 +183,9 @@ class Request:
         allow_full_decode,
         compare_modes=False,
         check_removals=False,
+        check_withheld_errors=False,
     ):
-        require(type(check_removals) is bool and (not check_removals or compare_modes))
+        lesson_preview._review_tag(compare_modes, check_removals, check_withheld_errors)
         require(type(compare_modes) is bool and not (compare_modes and strict))
         require(allow_full_decode is True, "full video access required")
         require(label(scope, 64) and type(strict) is bool and first != second)
@@ -177,7 +196,13 @@ class Request:
         tests = tuple(scenes._rows(cases, True, seen, minimum=1))
         require(len(base) + len(extra) <= 32, "combined source budget")
         return cls(
-            scope, profiles, (base, extra, tests), strict, compare_modes, check_removals
+            scope,
+            profiles,
+            (base, extra, tests),
+            strict,
+            compare_modes,
+            check_removals,
+            check_withheld_errors,
         )
 
     def identity(self, view, expiry, cancel):
@@ -201,10 +226,9 @@ class Request:
             require(indexes.review_generation(db) == generation, "lesson index changed")
         # Look up an existing (possibly cancelled) grant before reading vectors.
         return selection, [
-            "scene-summary/removals-1"
-            if self.check_removals
-            else (
-                "scene-summary/paired-1" if self.compare_modes else "scene-summary/2"
+            "scene-summary/"
+            + lesson_preview._review_tag(
+                self.compare_modes, self.check_removals, self.check_withheld_errors
             ),
             self.scope,
             self.profiles,
@@ -225,6 +249,7 @@ class Request:
             strict_frames=self.strict,
             compare_modes=self.compare_modes,
             check_removals=self.check_removals,
+            check_withheld_errors=self.check_withheld_errors,
             expected_binding=None,
             expected_index=review.token,
             expected_selection=review.selection,
@@ -246,4 +271,27 @@ class Request:
                 )
                 row[mode + "_fragile_gain"] = dropped
                 row[mode + "_gain_lost_to_wrong"] = mistaken
+        if self.check_withheld_errors:
+            counts = report["withheld_errors"]
+            require(set(counts) == {"returned_errors", "affected_omissions"})
+            validate_returns(row, counts, len(self.groups[1]))
+            row.update(counts)
         return [row], sum(map(len, self.groups))
+
+
+def validate_returns(row, counts, additions):
+    returned, affected = counts["returned_errors"], counts["affected_omissions"]
+    withheld = sum(
+        row["regular_after_" + key] - row["strict_after_" + key]
+        for key in ("wrong", "novel_wrong")
+    )
+    require(number(returned) and number(affected) and number(additions, 1))
+    require(
+        returned <= withheld
+        and affected <= additions
+        and bool(returned) == bool(affected)
+    )
+    if additions == 1:
+        # The only omission equals the baseline. Returned errors must be
+        # among the strict baseline errors whose answers are now withheld.
+        require(returned <= row["strict_wrong_to_held"])
