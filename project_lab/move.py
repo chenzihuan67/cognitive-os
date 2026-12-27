@@ -8,7 +8,16 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from media_lab.portable import digest, encoded, path_check, read, receipt, require
+from media_lab.portable import (
+    digest,
+    encoded,
+    manifest_bytes,
+    pack_item,
+    path_check,
+    read,
+    receipt,
+    require,
+)
 from .project import _Store, _retained, _seal, head
 
 
@@ -27,7 +36,7 @@ def _populate(db, doc, hidden, *, paused=None):
     token = receipt(doc)
     require(
         db.execute("SELECT head,manifest FROM incoming.live WHERE id=1").fetchone()
-        == (token, encoded(doc))
+        == (token, manifest_bytes(doc))
     )
     require(
         db.execute("SELECT head,active FROM successor.authority WHERE id=1").fetchone()
@@ -41,7 +50,9 @@ def _populate(db, doc, hidden, *, paused=None):
         "CREATE TABLE successor.retention(id INTEGER PRIMARY KEY CHECK(id=1),seal TEXT NOT NULL)"
     )
     for key, item in hidden.items():
-        db.execute("INSERT INTO incoming.retained VALUES(?,?)", (key, encoded(item)))
+        db.execute(
+            "INSERT INTO incoming.retained VALUES(?,?)", (key, encoded(pack_item(item)))
+        )
         for asset in item["assets"]:
             if paused is None:
                 db.execute(

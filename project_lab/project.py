@@ -7,12 +7,14 @@ registry, service, model or media input gets to discover neighboring roots.
 from contextlib import contextmanager
 import json
 
-from media_lab.library import Library, _FileReview, remove_active
+from media_lab.library import Library, _FileReview, remove_active, suspend_review
 from media_lab.portable import (
     MAX_MANIFEST,
     digest,
     encoded,
     label,
+    pack_item,
+    unpack_item,
     receipt,
     require,
     unique,
@@ -44,7 +46,7 @@ def _retained(db, doc):
         require(key not in doc["items"])
         item = json.loads(body, object_pairs_hook=unique)
         require(encoded(item) == body, "invalid retained evidence")
-        hidden[key] = item
+        hidden[key] = unpack_item(item)
     combined = _combined(doc, hidden)
     sizes = {
         a["sha"]: a["size"] for i in combined["items"].values() for a in i["assets"]
@@ -536,15 +538,10 @@ class Project:
             for u in item["units"]:
                 history = u["history"]
                 if history and history[-1]["teach"]:
-                    require(len(history) < 64, "no room for teaching suspension")
-                    history.append(
-                        dict(
-                            revision=len(history) + 1,
-                            value=history[-1]["value"],
-                            teach=False,
-                        )
-                    )
-            db.execute("INSERT INTO retained VALUES(?,?)", (key, encoded(item)))
+                    suspend_review(history)
+            db.execute(
+                "INSERT INTO retained VALUES(?,?)", (key, encoded(pack_item(item)))
+            )
             return self._view.commit(db, doc)
 
     def restore(self, key):

@@ -8,6 +8,10 @@ import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 const hash = data => createHash('sha256').update(data).digest('hex')
 const uint = n => Number.isSafeInteger(n) && n >= 0
+// Match portable.label, including Python's four extra whitespace controls.
+const label = value => typeof value === 'string' && value.length <= 4096 &&
+  !value.includes('\0') && /[^\p{White_Space}\u001c-\u001f]/u.test(value) &&
+  !/[\ud800-\udfff]/u.test(value) && [...value].length <= 2048
 
 function marker(doc, head, key, pos, rev, flag) {
   assert(flag === undefined || flag === '--include-text')
@@ -56,7 +60,13 @@ function query(dir, head, term, ...args) {
   }
   const raw = load('evidence.json', 4 << 20)
   const doc = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(raw))
-  assert.equal(doc.format,'cos-media-public/1')
+  const packed = Object.hasOwn(doc,'cos')
+  if (packed) {
+    assert.equal(doc.cos,2)
+    assert(raw.length + 19 - String(doc.epoch).length <= (4 << 20))
+    assert.deepEqual(Object.keys(doc),['cos','denied','epoch','items','library'])
+  } else assert.equal(doc.format,'cos-media-public/1')
+  let terminalStop = false
   assert(/^[a-f0-9]{32}$/.test(doc.library) && uint(doc.epoch))
   assert.equal(head, doc.library + '.' + doc.epoch + '.' + hash(raw))
   // Require a canonical export, including field order and no duplicate fields.
@@ -104,17 +114,39 @@ function query(dir, head, term, ...args) {
     }
     assert(item.units.length <= 4096)
     for (const [unit,u] of item.units.entries()) {
-      assert(uint(u.asset) && item.assets[u.asset] && u.history.length <= 64)
+      assert(['text','subtitle','speech','ocr','frame','image'].includes(u.channel))
+      assert(uint(u.asset) && item.assets[u.asset] && Array.isArray(u.history) && u.history.length <= 64)
+      if (packed) {
+        const h = u.history
+        const last = h.at(-1)
+        if (last && Object.hasOwn(last,'suspended')) {
+          assert.deepEqual(Object.keys(last),['suspended'])
+          const value = h.pop().suspended
+          assert(label(value))
+          assert(!['image','frame'].includes(u.channel))
+          for (const teach of [true,false]) h.push({revision:h.length+1,teach,value})
+          if (h.length === 65) terminalStop = true
+        } else if (h.length >= 2) {
+          assert(!(h.at(-2).teach && !last.teach && h.at(-2).value === last.value))
+        }
+      }
       assert(u.span === null || (u.span.length === 4 && u.span.every(uint) &&
         u.span[0] < u.span[1] && u.span[2] > 0 && u.span[3] > 0))
       for (const [i,rev] of u.history.entries()) {
-        assert(rev.revision === i+1 && typeof rev.value === 'string' && typeof rev.teach === 'boolean')
+        assert.deepEqual(Object.keys(rev),['revision','teach','value'])
+        assert(!(rev.teach && ['frame','image'].includes(u.channel)))
+        assert(rev.revision === i+1 && label(rev.value) && typeof rev.teach === 'boolean')
       }
       const value = u.history.at(-1)?.value ?? u.raw
       if (!asMarker && !origins && value.includes(term) && hits.length < 20) {
         hits.push({id,unit,channel:u.channel,span:u.span,revision:u.history.length,value})
       }
     }
+  }
+  if (packed && !terminalStop) {
+    const {cos,...plain} = doc
+    plain.format = 'cos-media-public/1'
+    assert(Buffer.byteLength(JSON.stringify(plain)) > (4 << 20))
   }
   assert.deepEqual(new Set(fs.readdirSync(dir)),seen)
   if (origins) {

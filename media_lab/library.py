@@ -1,6 +1,5 @@
 """Small, single-owner public evidence library. No network, no plugins loaded from data."""
 
-import json
 import os
 import re
 import sqlite3
@@ -12,15 +11,15 @@ from pathlib import Path
 from .portable import (
     MAX_MANIFEST,
     digest,
-    encoded,
     inspect_bundle,
+    load_manifest,
+    manifest_bytes,
     label,
     number,
     path_check,
     read,
     receipt,
     require,
-    unique,
     validate,
     value,
 )
@@ -239,11 +238,20 @@ def append_review(doc, key, n, revision, text, *, teach):
     require(number(n) and number(revision) and label(text) and type(teach) is bool)
     u = doc["items"][key]["units"][n]
     require(len(u["history"]) == revision, "revision conflict")
+    require(revision < 64, "review limit")
     # Removing a different recording can split this speech family. Leave
     # room for its non-teaching revision even when this item stays active.
     if teach and u["channel"] == "speech":
         require(revision + 1 < 64, "reserve last speech revision for suspension")
     u["history"].append(dict(revision=revision + 1, value=text, teach=teach))
+
+
+def suspend_review(history):
+    """The only operation allowed to follow a full 64th teaching grant."""
+    require(1 <= len(history) <= 64 and history[-1]["teach"] is True)
+    history.append(
+        dict(revision=len(history) + 1, value=history[-1]["value"], teach=False)
+    )
 
 
 def suspend_split_speech(doc, previous):
@@ -262,11 +270,10 @@ def suspend_split_speech(doc, previous):
     for key, item in doc["items"].items():
         if len(parts.get(previous[key], ())) < 2:
             continue
-        for n, u in enumerate(item["units"]):
+        for u in item["units"]:
             h = u["history"]
             if u["channel"] == "speech" and h and h[-1]["teach"]:
-                require(len(h) < 64, "no room to suspend split speech")
-                append_review(doc, key, n, len(h), h[-1]["value"], teach=False)
+                suspend_review(h)
                 changed += 1
     return changed
 
@@ -313,7 +320,7 @@ class _Review:
             == (head, 1),
             "missing, retired or divergent authority",
         )
-        doc = validate(json.loads(raw, object_pairs_hook=unique))
+        doc = load_manifest(raw)
         require(
             self.identity == doc["library"] and head == receipt(doc),
             "foreign or corrupted state",
@@ -325,7 +332,8 @@ class _Review:
         doc["epoch"] += 1
         validate(doc)
         db.execute(
-            "UPDATE live SET head=?,manifest=? WHERE id=1", (receipt(doc), encoded(doc))
+            "UPDATE live SET head=?,manifest=? WHERE id=1",
+            (receipt(doc), manifest_bytes(doc)),
         )
         require(
             db.execute(
@@ -436,7 +444,7 @@ class _FileReview(_Review):
                 for a in item["assets"]:
                     publish_file(base / a["sha"], self.asset(db, a))
             # Manifest last. Partial exports are never accepted.
-            publish_file(base / "evidence.json", encoded(doc))
+            publish_file(base / "evidence.json", manifest_bytes(doc))
             inspect_bundle(base, receipt(doc))
             return receipt(doc)
 
@@ -470,7 +478,9 @@ class Library(_FileReview):
                     blob = read(Path(restore) / asset["sha"])
                     require(digest(blob) == asset["sha"])
                     db.execute("INSERT INTO assets VALUES(?,?)", (asset["sha"], blob))
-            db.execute("INSERT INTO live VALUES(1,?,?)", (receipt(doc), encoded(doc)))
+            db.execute(
+                "INSERT INTO live VALUES(1,?,?)", (receipt(doc), manifest_bytes(doc))
+            )
         # Independent sibling checkpoint. Never copied by export or restored from data.
         with guard.open("xb"):
             pass

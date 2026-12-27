@@ -4,7 +4,12 @@ from copy import deepcopy
 import re
 from uuid import uuid4
 
-from media_lab.library import origin, source_groups, suspend_split_speech
+from media_lab.library import (
+    origin,
+    source_groups,
+    suspend_review,
+    suspend_split_speech,
+)
 from media_lab.portable import ID, receipt, require
 from .project import _retained
 
@@ -59,8 +64,10 @@ def _update(doc, hidden, keys, mode):
                     continue
                 last = reviews[-1]
                 if last["teach"]:
+                    suspend_review(reviews)
                     suspended += 1
-                elif u["channel"] in ("frame", "image"):
+                    continue
+                if u["channel"] in ("frame", "image"):
                     visual += 1
                 else:
                     continue

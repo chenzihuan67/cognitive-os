@@ -111,6 +111,84 @@ def read(path, cap=MAX_FILE):
     return data
 
 
+def _stopped(history):
+    """Only the last two logical revisions may share one copy of their text."""
+    return (
+        len(history) >= 2
+        and history[-2]["teach"] is True
+        and history[-1]["teach"] is False
+        and history[-2]["value"] == history[-1]["value"]
+    )
+
+
+def pack_item(item):
+    """Losslessly encode a final grant plus its suspension. Never mutate a view."""
+    units = []
+    for u in item["units"]:
+        h = u["history"]
+        if _stopped(h):
+            u = dict(u, history=[*h[:-2], {"suspended": h[-1]["value"]}])
+        units.append(u)
+    return dict(item, units=units)
+
+
+def unpack_item(item):
+    """Expand a freshly parsed item before validation or any use as evidence."""
+    require(type(item) is dict and type(item.get("units")) is list)
+    for u in item["units"]:
+        require(type(u) is dict)
+        h = u.get("history")
+        require(type(h) is list and len(h) <= 64)
+        if h and type(h[-1]) is dict and set(h[-1]) == {"suspended"}:
+            text = h.pop()["suspended"]
+            require(label(text) and u.get("channel") not in ("frame", "image"))
+            for teach in (True, False):
+                h.append(dict(revision=len(h) + 1, value=text, teach=teach))
+    return item
+
+
+def manifest_bytes(doc):
+    """Keep legacy bytes whenever possible. No unbounded decompression."""
+    raw = encoded(doc)
+    if len(raw) <= MAX_MANIFEST and all(
+        len(u["history"]) <= 64 for item in doc["items"].values() for u in item["units"]
+    ):
+        return raw
+    # A separate, shorter header also leaves room for the epoch's decimal
+    # carry when a byte-full archive is paused/restored without any grants.
+    # Ordinary readers cannot mistake this representation for a v1 export.
+    compact = encoded(
+        dict(
+            cos=2,
+            library=doc["library"],
+            epoch=doc["epoch"],
+            items={k: pack_item(v) for k, v in doc["items"].items()},
+            denied=doc["denied"],
+        )
+    )
+    # An ordinary edit must not consume the next decimal digit of the clock.
+    require(
+        len(compact) + 19 - len(str(doc["epoch"])) <= MAX_MANIFEST, "library budget"
+    )
+    return compact
+
+
+def load_manifest(raw):
+    require(len(raw) <= MAX_MANIFEST, "library budget")
+    doc = json.loads(raw, object_pairs_hook=unique)
+    require(type(doc) is dict and type(doc.get("items")) is dict)
+    if "cos" in doc:
+        require(set(doc) == {"cos", "library", "epoch", "items", "denied"})
+        version = doc.pop("cos")
+        require(type(version) is int and version == 2)
+        doc["format"] = "cos-media-public/1"
+        for item in doc["items"].values():
+            unpack_item(item)
+    validate(doc)
+    require(manifest_bytes(doc) == raw, "noncanonical manifest")
+    return doc
+
+
 def validate(doc):
     require(
         type(doc) is dict
@@ -265,10 +343,11 @@ def validate(doc):
                 )
                 a, b, num, den = span
                 require(a < b and num and den and b * num <= 3600 * den)
-            require(type(u["history"]) is list and len(u["history"]) <= 64)
+            require(type(u["history"]) is list and len(u["history"]) <= 65)
             for rev, h in enumerate(u["history"], 1):
                 require(
-                    set(h) == {"revision", "value", "teach"}
+                    type(h) is dict
+                    and set(h) == {"revision", "value", "teach"}
                     and number(h["revision"])
                     and h["revision"] == rev
                 )
@@ -277,12 +356,16 @@ def validate(doc):
                     and type(h["teach"]) is bool
                     and not (visual and h["teach"])
                 )
-    require(total <= MAX_TOTAL and len(encoded(doc)) <= MAX_MANIFEST, "library budget")
+            require(len(u["history"]) <= 64 or _stopped(u["history"]), "review limit")
+    require(
+        total <= MAX_TOTAL and len(manifest_bytes(doc)) <= MAX_MANIFEST,
+        "library budget",
+    )
     return doc
 
 
 def receipt(doc):
-    return f"{doc['library']}.{doc['epoch']}.{digest(encoded(doc))}"
+    return f"{doc['library']}.{doc['epoch']}.{digest(manifest_bytes(doc))}"
 
 
 def value(u):
@@ -296,7 +379,7 @@ def inspect_bundle(folder, expected):
         expected and expected.split(".")[-1] == digest(data),
         "untrusted or stale snapshot",
     )
-    doc = validate(json.loads(data, object_pairs_hook=unique))
+    doc = load_manifest(data)
     require(receipt(doc) == expected, "wrong library or revision")
     expected_files = {"evidence.json"}
     for item in doc["items"].values():

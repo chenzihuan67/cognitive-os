@@ -161,6 +161,30 @@ class Origins(unittest.TestCase):
         self.assertEqual(invalid.returncode, 2)
         self.assertFalse(invalid.stdout)
 
+        # Check the independent reader against an actual packed export too.
+        from media_lab.portable import digest
+
+        view = self.p()._view
+        with view.transaction() as (db, doc):
+            h = doc["items"][self.a]["units"][0]["history"]
+            h.extend(dict(h[0], revision=i) for i in range(2, 65))
+            view.commit(db, doc)
+        self.p().separate([self.a, self.b, self.c])
+        dest = self.folder / "compact"
+        token = self.p().export_active(dest)
+        data = dest / "evidence.json"
+        self.assertEqual(json.loads(readback(token).stdout), self.p().origins(self.a))
+        raw = json.loads(data.read_bytes())
+        self.assertEqual(raw["cos"], 2)
+        row = raw["items"][self.a]["units"][0]
+        for invalid in ("", "\u0085", 3):
+            row["history"][-1] = {"suspended": invalid}
+            payload = encoded(raw)
+            data.write_bytes(payload)
+            result = readback(token.rsplit(".", 1)[0] + "." + digest(payload))
+            self.assertEqual(result.returncode, 2)
+            self.assertFalse(result.stdout)
+
     def test_validation(self):
         with self.p()._view.transaction() as (_, doc):
             snap = deepcopy(doc)
@@ -182,7 +206,7 @@ class Origins(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(snap)
 
-    def test_rollback_on_revision_budget(self):
+    def test_separation_stops_a_full_teaching_history(self):
         self.p().relate([self.a, self.b])
         view = self.p()._view
         with view.transaction() as (db, doc):
@@ -190,10 +214,16 @@ class Origins(unittest.TestCase):
             reviews.extend(dict(reviews[0], revision=i) for i in range(2, 65))
             view.commit(db, doc)
         before = head(self.root)
-        with self.assertRaisesRegex(ValueError, "suspend"):
-            self.p().separate([self.a, self.b])
+        planned = self.p().separate([self.a, self.b], preview=True)
         self.assertEqual(head(self.root), before)
-        self.assertTrue(self.p().origins(self.a)["linked"])
+        self.assertEqual(planned["suspended"], 4)
+        self.p().separate([self.a, self.b])
+        self.assertFalse(self.p().origins(self.a)["linked"])
+        with self.p()._view.transaction() as (_, doc):
+            h = doc["items"][self.b]["units"][0]["history"]
+            self.assertEqual(h[:-1], reviews)
+            self.assertEqual(h[-1], dict(revision=65, teach=False, value="南海站"))
+        self.assertFalse(self.hits())
 
     def test_cli(self):
         def cli(*args):
@@ -379,17 +409,122 @@ class AudioBridge(unittest.TestCase):
             self.assertTrue(owner.find("东海站"))
         self.assertEqual(self.grants()[self.a], [False, False])
 
-    def test_no_space_to_suspend_rolls_back(self):
-        # An existing export may already contain a grant in slot 64.
+    def test_legacy_full_grant_is_suspended_without_rewriting_history(self):
+        from media_lab.portable import inspect_bundle, load_manifest, encoded
+
         self.seed_speech_revisions(64)
         owner = self.live()
+        with owner._view.transaction() as (_, doc):
+            old = doc["items"][self.a]["units"][0]["history"]
         mark = head(self.root)
-        for op in (owner.preview_removal, owner.trash, owner.withdraw):
-            with self.assertRaisesRegex(ValueError, "no room"):
-                op(self.b)
-            self.assertEqual(head(self.root), mark)
-        self.assertFalse(owner.pending())
+        self.assertEqual(owner.preview_removal(self.b)["suspended_speech"], 4)
+        self.assertEqual(mark, head(self.root))
+        with self.assertRaisesRegex(ValueError, "review limit"):
+            owner.correct(self.a, 0, 64, "南海站")
+        owner.withdraw(self.b)
+        dest = self.base / "export"
+        stamp = self.live().export_active(dest)
+        doc = inspect_bundle(dest, stamp)
+        h = doc["items"][self.a]["units"][0]["history"]
+        self.assertEqual(h[:-1], old)
+        self.assertEqual(h[-1], dict(revision=65, teach=False, value="南海站"))
         self.assertFalse(self.new_votes())
+        self.assertNotIn(self.b, doc["items"])
+        wire = json.loads((dest / "evidence.json").read_bytes())
+        self.assertEqual(wire["cos"], 2)
+        physical = wire["items"][self.a]["units"][0]["history"]
+        self.assertEqual(len(physical), 64)
+        self.assertEqual(physical[-1], {"suspended": "南海站"})
+        # No literal 65th row, invented payload, extra field or nonterminal code.
+        for invalid in (
+            h,
+            old,
+            [{"suspended": ""}],
+            [{"suspended": 1}],
+            [{"suspended": "x", "teach": True}],
+            [{"suspended": "x"}, h[1]],
+        ):
+            wire["items"][self.a]["units"][0]["history"] = invalid
+            with self.assertRaises(ValueError):
+                load_manifest(encoded(wire))
+        for invalid in (dict(h[-1], teach=True), dict(h[-1], value="other")):
+            h[-1] = invalid
+            with self.assertRaises(ValueError):
+                validate(doc)
+        self.assertEqual(head(self.root), stamp)
+
+    def test_byte_full_manifest_suspends_split_grants(self):
+        from unittest.mock import patch
+        from media_lab.portable import encoded, manifest_bytes, load_manifest
+        from media_lab import portable
+
+        # Scale the same wire cap down so the normal CPU queue exercises it.
+        view = self.live()._view
+        with view.transaction() as (db, doc):
+            for key in (self.a, self.d):
+                for u in doc["items"][key]["units"]:
+                    u["history"][0]["value"] = "海" * 1024
+            doc["epoch"] = 98
+            view.commit(db, doc)
+        cap = len(encoded(doc))
+        self.assertEqual(manifest_bytes(doc), encoded(doc))
+        with patch.object(portable, "MAX_MANIFEST", cap):
+            owner = self.live()
+            self.assertEqual(owner.preview_removal(self.b)["suspended_speech"], 4)
+            owner.trash(self.b)
+            self.assertEqual(self.live().pending(), [self.b])
+            self.live().restore(self.b)
+            with self.live()._view.transaction() as (_, after):
+                self.assertGreater(len(encoded(after)), cap)
+                self.assertEqual(after["epoch"], 101)
+                raw = manifest_bytes(after)
+                self.assertLessEqual(len(raw), cap)
+                self.assertEqual(load_manifest(raw), after)
+                self.assertEqual(json.loads(raw)["cos"], 2)
+            self.assertEqual(self.grants()[self.a], [False, False])
+            current = head(self.root)
+            with self.assertRaisesRegex(ValueError, "library budget"):
+                self.live().correct(self.target, 0, 0, "山" * 2048)
+            self.assertEqual(head(self.root), current)
+
+    def test_denial_list_limit_does_not_erase_or_regrant(self):
+        view = self.live()._view
+        with view.transaction() as (db, doc):
+            doc["denied"] = [f"{i:064x}" for i in range(4096)]
+            view.commit(db, doc)
+        owner = self.live()
+        old = head(self.root)
+        grants = self.grants()
+        for op in (owner.trash, owner.withdraw):
+            with self.assertRaises(ValueError):
+                op(self.b)
+            self.assertEqual(head(self.root), old)
+            self.assertEqual(self.grants(), grants)
+            self.assertFalse(owner.pending())
+
+    def test_clock_carry_cannot_spend_its_reserve(self):
+        from unittest.mock import patch
+        from media_lab import portable
+        from media_lab.portable import encoded, load_manifest, manifest_bytes
+
+        with self.live()._view.transaction() as (_, doc):
+            doc["epoch"] = 99
+            size = len(encoded(doc))
+            with patch.object(portable, "MAX_MANIFEST", size):
+                self.assertEqual(manifest_bytes(doc), encoded(doc))
+                doc["epoch"] = 100
+                compact = manifest_bytes(doc)
+                self.assertLessEqual(len(compact) + 16, size)
+                self.assertEqual(load_manifest(compact), doc)
+                too_long = deepcopy(doc)
+                too_long["items"][self.target]["units"][0]["raw"] += "x" * 10
+                # This would still fit physically. It would exhaust future carries.
+                with self.assertRaisesRegex(ValueError, "library budget"):
+                    validate(too_long)
+                doc["epoch"] = 2**62 - 1
+                self.assertEqual(load_manifest(manifest_bytes(doc)), doc)
+        with self.assertRaisesRegex(ValueError, "noncanonical"):
+            load_manifest(compact)
 
 
 class Audio(unittest.TestCase):

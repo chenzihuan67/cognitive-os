@@ -16,6 +16,8 @@ from media_lab.portable import (
     digest,
     encoded,
     inspect_bundle,
+    pack_item,
+    unpack_item,
     label,
     path_check,
     read,
@@ -25,6 +27,21 @@ from media_lab.portable import (
 )
 from . import move
 from .project import _Store, _check, _combined, _seal, head
+
+
+def _backup_metadata(token, hidden):
+    plain = encoded(dict(format="project-copy/1", head=token, paused=hidden))
+    if len(plain) <= MAX_MANIFEST + 65536 and all(
+        len(u["history"]) <= 64 for item in hidden.values() for u in item["units"]
+    ):
+        return plain
+    return encoded(
+        dict(
+            format="project-copy/2",
+            head=token,
+            paused={k: pack_item(v) for k, v in hidden.items()},
+        )
+    )
 
 
 def _report(doc, hidden):
@@ -77,12 +94,7 @@ def save(view, destination, *, include_paused=False):
                 for asset in item["assets"]:
                     publish_file(paused / asset["sha"], view.asset(db, asset))
             # This final file is the completion marker. It carries no live gate.
-            publish_file(
-                base / "recovery.json",
-                encoded(
-                    dict(format="project-copy/1", head=receipt(doc), paused=hidden)
-                ),
-            )
+            publish_file(base / "recovery.json", _backup_metadata(receipt(doc), hidden))
     return recover(view.root, view.expected, base)
 
 
@@ -145,16 +157,20 @@ def _payload(root, expected, seal):
         require(
             type(data) is dict
             and set(data) == {"format", "head", "paused"}
-            and data["format"] == "project-copy/1"
+            and data["format"] in ("project-copy/1", "project-copy/2")
             and data["head"] == expected
             and encoded(data) == raw
         )
         hidden = data["paused"]
         require(type(hidden) is dict and hidden)
+        if data["format"] == "project-copy/2":
+            for item in hidden.values():
+                unpack_item(item)
     doc = inspect_bundle(source, expected)
     require(_seal(doc, hidden) == seal, "retention mismatched or omitted")
     _combined(doc, hidden)
     if paused:
+        require(_backup_metadata(expected, hidden) == raw, "noncanonical recovery copy")
         blobs = {a["sha"]: a["size"] for row in hidden.values() for a in row["assets"]}
         require({p.name for p in paused.iterdir()} == set(blobs))
         for key, size in blobs.items():

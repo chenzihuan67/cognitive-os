@@ -220,10 +220,25 @@ class Cases(unittest.TestCase):
         for i in range(64):
             self.current().correct(key, 0, i, "after", teach=True)
         p = self.current()
-        with self.assertRaisesRegex(ValueError, "suspension"):
-            p.trash(key)
-        self.assertTrue(p.find("after"))
-        p.withdraw(key)
+        with self.assertRaisesRegex(ValueError, "review limit"):
+            p.correct(key, 0, 64, "forbidden")
+        p.trash(key)
+        self.assertFalse(self.current().find("after"))
+        backup = self.root / "backup"
+        self.current().recovery_copy(backup, include_paused=True)
+        from project_lab.recovery import recover
+
+        target = self.root / "moved"
+        recover(self.a, head(self.a), backup, destination=target)
+        self.a = target
+        self.current().restore(key)
+        with self.current()._view.transaction() as (_, doc):
+            history = doc["items"][key]["units"][0]["history"]
+            self.assertEqual(len(history), 65)
+            self.assertTrue(all(h["teach"] for h in history[:-1]))
+            self.assertFalse(history[-1]["teach"])
+        self.assertTrue(self.current().find("after"))
+        self.current().withdraw(key)
         self.assertFalse(self.current().find("after"))
 
     def test_stale_rejected_before_input_is_read(self):
