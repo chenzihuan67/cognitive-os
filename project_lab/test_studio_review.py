@@ -420,6 +420,89 @@ class Sound(TestCase):
             jobs.result(partial, small)
         jobs.cancel(partial, small)
 
+    def test_indexed_speech_at_touching_cuts_can_end_without_revoking_sound(self):
+        from types import SimpleNamespace
+        from media_lab import decode
+        from project_lab import studio_review as desk
+        from project_lab.project import _View, create
+
+        # Retain real mux, waveform and project indexing. Supply timestamps
+        # instead of loading a speech model. The third cue crosses the cut
+        # by just one PCM sample on each side.
+        cuts = [
+            (0, 8000),
+            (8000, 16000),
+            (15999, 16001),
+            (16000, 24000),
+            (32000, 40000),
+        ]
+        segments = [
+            SimpleNamespace(start=a / 16000, end=b / 16000, text=f"synthetic-line-{i}")
+            for i, (a, b) in enumerate(cuts)
+        ]
+        root = self.root.parent / "indexed"
+        with (
+            patch("importlib.metadata.version", return_value="fixture"),
+            patch.object(decode, "speech_model") as model,
+        ):
+            model.return_value.transcribe.return_value = (segments, None)
+            key = Project(root, create(root)).add(
+                [self.root.parent / "public-clock.mp4"], speech=self.root.parent
+            )
+            model.return_value.transcribe.assert_called_once()
+        stamp = head(root)
+        owner = Project(root, stamp)
+        cue = dict(
+            kind="cues",
+            scope="public",
+            windows=[[key, 0, 1, 1], [key, 1, 2, 1]],
+            channel="speech",
+            separate_windows=True,
+            compare_frames=False,
+            allow_full_decode=False,
+            expires=self.until,
+        )
+        sound = dict(self.grant, item=key)
+        jobs = self.jobs
+        full = desk._Pending(desk.prepare(owner, sound))
+        audio = desk._submit(jobs, full, sound)
+        self.assertEqual(jobs.run(full, audio), "review")
+
+        with (
+            patch.object(_View, "asset", side_effect=AssertionError("no reread")),
+            patch.object(decode, "waveform", side_effect=AssertionError("no PCM")),
+            patch.object(decode, "transcribe", side_effect=AssertionError("no ASR")),
+        ):
+            limited = desk._Pending(desk.prepare(owner, cue))
+            joined = dict(cue, windows=[[key, 0, 2, 1]])
+            with self.assertRaisesRegex(ValueError, "changed review grant"):
+                desk._submit(jobs, limited, joined)
+            small = desk._submit(jobs, limited, cue)
+            self.assertEqual(jobs.run(limited, small), "review")
+            jobs.reopen()
+            preview = jobs.preview(limited, small)
+            self.assertEqual(preview["totals"], dict(indexed_cues=3))
+            self.assertNotIn("synthetic-line", json.dumps(preview))
+            self.assertNotIn(key, json.dumps(preview))
+            jobs.accept(limited, small)
+            with self.assertRaises(ValueError):
+                jobs.result(full, small)
+            jobs.cancel(limited, small)
+            jobs.reopen()
+            with self.assertRaises(ValueError):
+                jobs.result(limited, small)
+            jobs.accept(full, audio)
+            self.assertEqual(jobs.result(full, audio)["totals"]["peaks"], 4)
+            with self.assertRaises(ValueError):
+                jobs.result(limited, audio)
+            # A separate explicit grant for a single cut includes the straddler.
+            report = desk.once(owner, joined)
+            self.assertEqual(report["totals"], dict(indexed_cues=4))
+            self.assertEqual(head(root), stamp)
+            owner.withdraw(key)
+            with self.assertRaises(ValueError):
+                jobs.result(full, audio)
+
     def test_owner_withdrawal_during_review_rejects_sound_report(self):
         from project_lab import studio_review as review
 
