@@ -28,7 +28,7 @@ class Batches(unittest.TestCase):
 
     def test_complete_partition(self):
         self.assertEqual(len(r.binding()), 64)
-        names = ["test_" + c + ".py" for c in "azglsvqr"]
+        names = sorted(p.name for p in (r.ROOT / "project_lab").glob("test*.py"))
         self.assertEqual(sorted(sum(r.groups(names), [])), sorted(names))
         for unexpected in ("test.py", "test_0.py", names[0]):
             with self.assertRaises(ValueError):
@@ -71,9 +71,9 @@ class Batches(unittest.TestCase):
             )
             final = r.run(self.root)
             self.assertTrue(final["complete"])
-            self.assertEqual(final["totals"]["skipped"], 4)
+            self.assertEqual(final["totals"]["skipped"], len(r.audit.PROJECT_BATCHES))
             self.assertEqual(r.run(self.root)["ran"], 0)
-            self.assertEqual(run.call_count, 3)
+            self.assertEqual(run.call_count, len(r.audit.PROJECT_BATCHES) - 1)
 
     def test_simultaneous_reopen_fails_and_stale_inputs_refused(self):
         def compete(*a, **kw):
@@ -124,3 +124,95 @@ class Batches(unittest.TestCase):
         (self.root / "notes").write_text("hold")
         with self.assertRaises(ValueError):
             r.check_db(self.root)
+
+    def test_closed_project_batch_selection_and_legacy_globs(self):
+        self.assertEqual(
+            r.audit._selection("media_lab", None, None), ("discover", "-s", "media_lab")
+        )
+        for pattern in r.audit.GROUPS:
+            self.assertEqual(
+                r.audit._selection("project_lab", pattern, None),
+                ("discover", "-s", "project_lab", "-p", pattern),
+            )
+        for i, modules in enumerate(r.audit.PROJECT_BATCHES):
+            self.assertEqual(r.audit._selection("project_lab", None, i), modules)
+            for name in modules:
+                self.assertRegex(name, r"^project_lab\.test_[a-z0-9_]+$")
+        for bad in (
+            -1,
+            len(r.audit.PROJECT_BATCHES),
+            True,
+            0.0,
+            "test_origins",
+            ["anything"],
+        ):
+            with self.assertRaises(ValueError):
+                r.audit.run("project_lab", project_batch=bad)
+        for suite, group in (("media_lab", None), ("project_lab", r.audit.GROUPS[0])):
+            with self.assertRaises(ValueError):
+                r.audit.run(suite, group=group, project_batch=0)
+
+    def test_unreviewed_module_missing_file_or_duplicate_refused(self):
+        names = sorted(p.name for p in (r.ROOT / "project_lab").glob("test*.py"))
+        for files in (
+            names[:-1],
+            names + ["test_unapproved.py"],
+            names + ["nested/test_nested.py"],
+        ):
+            with self.assertRaises(ValueError):
+                r.groups(files)
+        with (
+            patch.object(r.audit, "PROJECT_BATCHES", r.audit.PROJECT_BATCHES * 2),
+            self.assertRaises(ValueError),
+        ):
+            r.groups(names * 2)
+
+    def test_timeout_is_not_a_receipt_and_does_not_expose_output(self):
+        with patch.object(r, "binding", return_value="a"):
+            for state in ("timeout", "cancelled", "output_limit", "other"):
+                reason = state if state != "other" else "incomplete"
+                with (
+                    patch(
+                        "compute_lab.providers.invoke",
+                        return_value=(state, "user text", "note"),
+                    ) as child,
+                    self.assertRaises(ValueError) as err,
+                ):
+                    r.run(self.root, limit=1)
+                self.assertEqual(str(err.exception), f"test not completed ({reason})")
+                argv, payload, cwd, env, limit, _ = child.call_args.args
+                self.assertEqual(argv[:5], [r.sys.executable, "-I", "-B", "-X", "utf8"])
+                self.assertEqual(tuple(argv[7:]), r.audit.PROJECT_BATCHES[0])
+                self.assertEqual(env["PATH"], r.os.defpath)
+                self.assertEqual(limit, 180)
+                self.assertEqual(payload, b"")
+                self.assertEqual(cwd, r.ROOT)
+            with patch.object(r.audit, "run", return_value=example()) as step:
+                self.assertEqual(r.run(self.root, limit=1)["reused"], 0)
+                step.assert_called_once_with("project_lab", project_batch=0)
+
+    def test_group_order_system_node_and_bound_affect_binding(self):
+        first = r.binding()
+        with patch.object(r.audit, "PROJECT_BATCHES", r.audit.PROJECT_BATCHES[::-1]):
+            self.assertNotEqual(first, r.binding())
+        with patch.object(r.audit, "TIME_LIMIT", 120):
+            self.assertNotEqual(first, r.binding())
+        with patch.object(r, "_system_node", return_value=["fixture", 100, 1]):
+            self.assertNotEqual(first, r.binding())
+
+    def test_legacy_receipt_is_preserved(self):
+        old = r.encoded(["project-regression-v1", 0, example()])
+        with r.closing(sqlite3.connect(r.check_db(self.root))) as db:
+            db.execute(
+                "CREATE TABLE result(part INTEGER PRIMARY KEY, body BLOB NOT NULL, checksum TEXT NOT NULL)"
+            )
+            db.execute("INSERT INTO result VALUES (0,?,?)", (old, r.digest(old)))
+            db.commit()
+        with (
+            patch.object(r.audit, "run") as child,
+            self.assertRaisesRegex(ValueError, "new dedicated directory"),
+        ):
+            r.run(self.root)
+        child.assert_not_called()
+        with r.closing(sqlite3.connect(r.check_db(self.root))) as db:
+            self.assertEqual(db.execute("SELECT body FROM result").fetchall(), [(old,)])

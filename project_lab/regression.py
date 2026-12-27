@@ -1,12 +1,12 @@
 """Bounded project-lab test groups with resumable owner-only CPU receipts."""
 
 from contextlib import closing
-from fnmatch import fnmatchcase
 from importlib.metadata import version, PackageNotFoundError
 import json
 import os
 from pathlib import Path
 import sqlite3
+import shutil
 import sys
 
 from media_lab import audit
@@ -24,12 +24,28 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def groups(names):
-    batches = [[n for n in names if fnmatchcase(n, g)] for g in audit.GROUPS]
+    """Fail before execution on any unreviewed, missing or repeated test module."""
+    batches = [
+        [module.removeprefix("project_lab.") + ".py" for module in batch]
+        for batch in audit.PROJECT_BATCHES
+    ]
+    reviewed = [name for batch in batches for name in batch]
     require(
-        all(batches) and sorted(sum(batches, [])) == sorted(set(names)),
+        all(batches)
+        and len(reviewed) == len(set(reviewed))
+        and sorted(reviewed) == sorted(names),
         "uncovered tests",
     )
     return batches
+
+
+def _system_node():
+    # Only the isolated child PATH is relevant. Never invoke a user's login shell.
+    executable = shutil.which("node", path=os.defpath)
+    if not executable:
+        return None
+    info = Path(executable).stat()
+    return [executable, info.st_size, info.st_mtime_ns]
 
 
 def binding():
@@ -75,7 +91,10 @@ def binding():
                 read(p) if path_check(p).stat().st_size else b""
             )
     pins["init_instance.py"] = digest(read(ROOT / "init_instance.py"))
-    files = sorted(p.name for p in (ROOT / "project_lab").glob("test*.py"))
+    folder = ROOT / "project_lab"
+    files = sorted(
+        path_check(p).relative_to(folder).as_posix() for p in folder.rglob("test*.py")
+    )
     deps = {}
     for name in ("numpy", "av", "Pillow", "pysubs2", "opencv-python-headless", "scipy"):
         try:
@@ -85,14 +104,16 @@ def binding():
     return digest(
         encoded(
             [
-                "project-regression-v1",
+                "project-regression-v2",
                 sys.version,
                 sys.platform,
                 sys.executable,
                 os.defpath,
                 pins,
                 deps,
-                audit.GROUPS,
+                _system_node(),
+                audit.PROJECT_BATCHES,
+                audit.TIME_LIMIT,
                 groups(files),
             ]
         )
@@ -144,8 +165,10 @@ def check_db(root):
     return path_check(db)
 
 
-def run(root, limit=4):
-    require(number(limit, 1) and limit <= len(audit.GROUPS))
+def run(root, limit=None):
+    if limit is None:
+        limit = len(audit.PROJECT_BATCHES)
+    require(number(limit, 1) and limit <= len(audit.PROJECT_BATCHES))
     token = binding()
     receipts = []
     done = reused = 0
@@ -159,11 +182,12 @@ def run(root, limit=4):
         )
         require(
             not db.execute(
-                "SELECT 1 FROM result WHERE part<0 OR part>=?", (len(audit.GROUPS),)
+                "SELECT 1 FROM result WHERE part<0 OR part>=?",
+                (len(audit.PROJECT_BATCHES),),
             ).fetchone()
         )
         db.commit()
-        for i, pattern in enumerate(audit.GROUPS):
+        for i in range(len(audit.PROJECT_BATCHES)):
             # At most one group is uncommitted. Closing the process rolls it back.
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
@@ -173,7 +197,7 @@ def run(root, limit=4):
                 if done == limit:
                     db.rollback()
                     break
-                report = audit.run("project_lab", group=pattern)
+                report = audit.run("project_lab", project_batch=i)
                 data = validate(report)
                 body = encoded([token, i, report])
                 require(binding() == token, "changed during run")
@@ -185,7 +209,10 @@ def run(root, limit=4):
                     len(body) < 65536 and digest(body) == checksum, "damaged receipt"
                 )
                 old, index, report = json.loads(body, object_pairs_hook=unique)
-                require(old == token and index == i, "stale receipt")
+                require(
+                    old == token and number(index) and index == i,
+                    "stale receipt: use a new dedicated directory",
+                )
                 data = validate(report)
                 reused += 1
             db.commit()
@@ -198,7 +225,7 @@ def run(root, limit=4):
     return dict(
         fingerprint=token,
         groups=receipts,
-        complete=len(receipts) == len(audit.GROUPS),
+        complete=len(receipts) == len(audit.PROJECT_BATCHES),
         ran=done,
         reused=reused,
         totals=totals,
@@ -211,7 +238,9 @@ if __name__ == "__main__":
 
     p = argparse.ArgumentParser(allow_abbrev=False)
     p.add_argument("root", type=Path)
-    p.add_argument("--limit", type=int, choices=range(1, 5), default=4)
+    p.add_argument(
+        "--limit", type=int, choices=range(1, len(audit.PROJECT_BATCHES) + 1)
+    )
     args = p.parse_args()
     result = run(args.root, args.limit)
     print(json.dumps(result, indent=2))

@@ -11,9 +11,48 @@ from .portable import require
 GROUPS = ("test_[a-c]*.py", "test_[d-m]*.py", "test_[n-r]*.py", "test_[s-z]*.py")
 
 
-def run(suite="media_lab", *, group=None):
+# Project regression uses a reviewed list, never test names from the CLI or a receipt.
+PROJECT_BATCHES = tuple(
+    tuple("project_lab.test_" + name for name in row.split())
+    for row in (
+        "action action_audio action_audit align brackets camera changes",
+        "citations coverage",
+        "coverage_ranges",
+        "derivative_trial display_planes ephemeral event_frames event_paths event_pcm",
+        "event_review guard",
+        "examples growth range_trial teaching_steps",
+        "impact impacts indexes lesson_preview",
+        "links marker motion_controls motion_holdout motion_spans move",
+        "origins overlap pcm peak_boundaries perception place_sequence",
+        "points project public_samples pulse_origin qualification",
+        "recovery reel reel_coverage regions regression",
+        "rehearsal representation_check retrieval review sample_projection scene_holdout scene_patterns",
+        "scene_regions scenes",
+        "scratch sequence sheet source_evidence speech_context street_reference",
+        "studio_lessons teaching_trial traces transitions video",
+        "visual workbench",
+    )
+)
+TIME_LIMIT = 180
+
+
+def _selection(suite, group, project_batch):
     require(suite in ("media_lab", "project_lab"))
     require(group is None or group in GROUPS)
+    if project_batch is None:
+        return ("discover", "-s", suite, *(("-p", group) if group else ()))
+    require(
+        suite == "project_lab"
+        and group is None
+        and type(project_batch) is int
+        and 0 <= project_batch < len(PROJECT_BATCHES),
+        "unexpected project batch",
+    )
+    return PROJECT_BATCHES[project_batch]
+
+
+def run(suite="media_lab", *, group=None, project_batch=None):
+    selection = _selection(suite, group, project_batch)
     from compute_lab.independent import run as batch
     from compute_lab.iterate import assess
     from compute_lab.providers import environment, invoke
@@ -32,19 +71,22 @@ def run(suite="media_lab", *, group=None):
                 "utf8",
                 "-c",
                 "import sys,unittest;sys.path.insert(0,'.');unittest.main(module=None,verbosity=2)",
-                "discover",
-                "-s",
-                suite,
-                *(["-p", group] if group else []),
+                *selection,
             ],
             b"",
             source,
             env,
-            180,
+            TIME_LIMIT,
             lambda: False,
         )
         log = out + "\n" + err
-        require(state in ("ok", "failed"), "test not completed")
+        if state not in ("ok", "failed"):
+            reason = (
+                state
+                if state in ("timeout", "output_limit", "cancelled")
+                else "incomplete"
+            )
+            raise ValueError(f"test not completed ({reason})")
         score = assess("plugin", state, log, p / "summary")
         requests = [
             {"op": "triage", "data": {"text": log}},
