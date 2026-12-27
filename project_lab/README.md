@@ -1,6 +1,6 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
-[工作室先预览再复核](OWNER-REVIEW.md) · [连续画面与定格](PICTURE-HOLDS.md) · [CPU 分批复验](REVIEW-CHECKS.json)
+[选定 Studio 项目复核](PROJECT-REVIEW.md) · [工作室先预览再复核](OWNER-REVIEW.md) · [连续画面与定格](PICTURE-HOLDS.md) · [CPU 分批复验](REVIEW-CHECKS.json)
 
 [临时报告授权与到期](LIVE-GRANTS.md) · [当前各部分的接入状态](SYSTEM-STATUS.md) · [满容量撤回、按清单统计与更严格的场景复核](REVOCATION.md)
 
