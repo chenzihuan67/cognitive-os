@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-timing-audit-4ba59fd-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 19:32:28 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "4ba59fd24f2f045880429c0fb64111880aa4e836"
+  "experimentHead": "c999328bcd795b85c347675bb72d3b1b4f0cb05b",
+  "releasedAt": "2026-12-27 19:38:41 UTC",
+  "status": "c999328 read back. V8 isolated counts and 8100 nested comparisons passed. Linux executor unavailable, no native Python or Node result for these changes. No hosted runs, Windows or production changes.",
+  "next": "Read PROGRESS.md and SAMPLING-CHANGES.md, check PR and writer again. Reuse existing clocks. Native per-pair and scoped sound/cue grant checks still required."
 }
