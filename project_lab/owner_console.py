@@ -415,35 +415,82 @@ def _present(app, project, owner, grant, screen, closed, slot):
         return "unavailable"
 
 
+def _foreground():
+    # A controlling terminal's foreground process group is a job-control
+    # signal only. It cannot establish who is watching the display.
+    if os.tcgetpgrp(sys.stdin.fileno()) != os.getpgrp():
+        raise EOFError
+
+
 class _Screen:
     def clear(self):
+        _foreground()
         sys.stdout.write("\033[2J\033[H")
         sys.stdout.flush()
 
     def show(self, lines):
         self.clear()
         # Discard premature approval, but never swallow a pending close.
-        while True:
+        # A busy input stream must not hold the preview past its deadline.
+        for _ in range(16):
             key = self.read(timeout=0)
             if key is None:
                 break
             if key in ("c", "q"):
                 raise EOFError
+        else:
+            raise EOFError
+        _foreground()
         print("\n".join(lines), flush=True)
 
     @staticmethod
     def read(timeout=0.25):
         import select
 
-        if not select.select([sys.stdin], [], [], timeout)[0]:
+        _foreground()
+        ready = select.select([sys.stdin], [], [], timeout)[0]
+        _foreground()
+        if not ready:
             return None
         key = os.read(sys.stdin.fileno(), 4096).lower()
-        if not key or b"\x04" in key:
+        _foreground()
+        # An arrow or bracketed paste can arrive over several reads. Close
+        # at the prefix so a trailing A can never confirm the current report.
+        if not key or any(k in key for k in (b"\x04", b"\x1b", b"\x9b", b"\x8f")):
             raise EOFError
         for signal in (b"q", b"c"):
             if signal in key:
                 return signal.decode("ascii")
         return key.decode("ascii", "ignore") if len(key) == 1 else ""
+
+
+def _restore_terminal(fd, identity, active, old):
+    """Undo our own cbreak mode only. Never drain a successor's input."""
+    import signal
+    import termios
+
+    if not os.path.samestat(identity, os.fstat(fd)) or termios.tcgetattr(fd) != active:
+        return
+    foreground = os.tcgetpgrp(fd) == os.getpgrp()
+    # Do not clear someone else's display. A terminal that is no longer
+    # ours may retain the last frame until its new owner redraws it.
+    try:
+        if foreground and os.path.samestat(identity, os.fstat(sys.stdout.fileno())):
+            print("\033[2J\033[H\033[?25h\033[?1049l", end="", flush=True)
+    finally:
+        # On a background PTY even restoring the previous mode can send
+        # SIGTTOU or fail with EIO. Scope the mask to this thread and call.
+        mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTTOU})
+        try:
+            if (
+                os.path.samestat(identity, os.fstat(fd))
+                and termios.tcgetattr(fd) == active
+            ):
+                still_front = foreground and os.tcgetpgrp(fd) == os.getpgrp()
+                when = termios.TCSAFLUSH if still_front else termios.TCSANOW
+                termios.tcsetattr(fd, when, old)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, mask)
 
 
 @contextmanager
@@ -458,16 +505,17 @@ def _terminal():
     )
     fd = sys.stdin.fileno()
     require(os.ttyname(fd) == os.ttyname(sys.stdout.fileno()))
+    _foreground()
+    identity = os.fstat(fd)
     old = termios.tcgetattr(fd)
+    tty.setcbreak(fd)
+    active = termios.tcgetattr(fd)
     try:
-        tty.setcbreak(fd)
+        _foreground()
         print("\033[?1049h\033[?25l", end="", flush=True)
         yield _Screen()
     finally:
-        try:
-            print("\033[2J\033[H\033[?25h\033[?1049l", end="", flush=True)
-        finally:
-            termios.tcsetattr(fd, termios.TCSAFLUSH, old)
+        _restore_terminal(fd, identity, active, old)
 
 
 def demo():
@@ -509,6 +557,11 @@ if __name__ == "__main__":
         status = demo()
     except (Exception, KeyboardInterrupt):
         status = "unavailable"
+    if sys.stdin.isatty() and sys.stdout.isatty() and hasattr(os, "tcgetpgrp"):
+        try:
+            _foreground()
+        except (EOFError, OSError):
+            raise SystemExit(2)
     print(
         {
             "report_accepted": "已确认报告",

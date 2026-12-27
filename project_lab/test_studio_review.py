@@ -1307,6 +1307,7 @@ class Console(TestCase):
         with (
             patch("select.select", return_value=([1], [], [])),
             patch("os.read", side_effect=[b"aa", b"a\n", b"c\r", b"q"]),
+            patch.object(ui, "_foreground"),
         ):
             self.assertEqual([ui._Screen.read() for _ in range(4)], ["", "", "c", "q"])
 
@@ -2494,6 +2495,111 @@ class ReviewProgress(TestCase):
         self.assertFalse(panel.visible)
         self.assertEqual(show(screen=panel), "closed")
         self.assertEqual(len(app.snapshot()["tasks"]), 1)
+
+
+class TerminalGuard(TestCase):
+    def test_split_escape_and_paste_cannot_turn_into_approval(self):
+        from project_lab import owner_console as ui
+
+        for sequence in (
+            b"\x1b[A",
+            b"\x1bOA",
+            b"\x1b[200~a\x1b[201~",
+            b"\x9bA",
+            b"\x8fA",
+        ):
+            for end in range(1, len(sequence) + 1):
+                with (
+                    patch.object(ui, "_foreground"),
+                    patch("select.select", return_value=([1], [], [])),
+                    patch(
+                        "os.read", side_effect=[sequence[:end], sequence[end:]]
+                    ) as read,
+                    self.assertRaises(EOFError),
+                ):
+                    ui._Screen.read()
+                self.assertEqual(read.call_count, 1)
+
+    def test_foreground_lost_before_wait_after_wait_or_after_read(self):
+        from project_lab import owner_console as ui
+
+        for round_, ready in ((0, True), (1, False), (1, True), (2, True)):
+            with (
+                patch("os.getpgrp", return_value=7, create=True),
+                patch("os.tcgetpgrp", side_effect=[7] * round_ + [8], create=True),
+                patch("select.select", return_value=([1] if ready else [], [], [])),
+                patch("os.read", return_value=b"a") as read,
+                self.assertRaises(EOFError),
+            ):
+                ui._Screen.read()
+            self.assertEqual(read.call_count, int(round_ == 2))
+
+    def test_refuse_show_after_losing_foreground_or_continuous_input(self):
+        from project_lab import owner_console as ui
+
+        screen = ui._Screen()
+        for key in ("a", None):
+            with (
+                patch.object(screen, "clear"),
+                patch.object(screen, "read", return_value=key) as read,
+                patch.object(ui, "_foreground", side_effect=EOFError),
+                patch("builtins.print") as display,
+                self.assertRaises(EOFError),
+            ):
+                screen.show(["not visible"])
+            self.assertLessEqual(read.call_count, 16)
+            display.assert_not_called()
+
+
+@skipUnless(find_spec("termios"), "POSIX terminal only")
+class TerminalRestore(TestCase):
+    def test_background_restore_does_not_flush_or_print_and_preserves_mask(self):
+        import signal
+        import termios
+        from project_lab import owner_console as ui
+
+        fd = 70
+        original = {signal.SIGTTOU}
+        for problem in (False, True):
+            with (
+                patch("os.path.samestat", return_value=True),
+                patch("os.fstat"),
+                patch("os.tcgetpgrp", return_value=2),
+                patch("os.getpgrp", return_value=3),
+                patch("termios.tcgetattr", return_value="ours"),
+                patch(
+                    "termios.tcsetattr", side_effect=OSError if problem else None
+                ) as reset,
+                patch("signal.pthread_sigmask", return_value=original) as mask,
+                patch("builtins.print") as show,
+            ):
+                if problem:
+                    with self.assertRaises(OSError):
+                        ui._restore_terminal(fd, None, "ours", "original")
+                else:
+                    ui._restore_terminal(fd, None, "ours", "original")
+                reset.assert_called_once_with(fd, termios.TCSANOW, "original")
+                show.assert_not_called()
+                self.assertEqual(mask.call_count, 2)
+                self.assertEqual(
+                    mask.call_args_list[0].args, (signal.SIG_BLOCK, {signal.SIGTTOU})
+                )
+                mask.assert_called_with(signal.SIG_SETMASK, original)
+
+    def test_other_terminal_and_changed_modes_are_left_alone(self):
+        from project_lab import owner_console as ui
+
+        for identity, active in ((False, "ours"), (True, "theirs")):
+            with (
+                patch("os.path.samestat", return_value=identity),
+                patch("os.fstat"),
+                patch("termios.tcgetattr", return_value=active),
+                patch("termios.tcsetattr") as reset,
+                patch("builtins.print") as show,
+            ):
+                ui._restore_terminal(70, None, "ours", "old")
+                reset.assert_not_called()
+                show.assert_not_called()
 
 
 class AnswerCoverage(TestCase):
