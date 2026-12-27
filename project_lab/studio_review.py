@@ -128,6 +128,7 @@ class _Bound(_View):
     def __init__(self, spec):
         self._grant = deepcopy(spec["grant"])
         self._binding = spec["binding"]
+        self._review_ticket = object()
         super().__init__(
             _Store(path_check(spec["root"], directory=True)), spec["expected"]
         )
@@ -149,6 +150,13 @@ class _Pending:
 
 
 def _submit(jobs, owner, spec):
+    # Never let a partial-review handle enter a free-form measurement. Check
+    # before projecting a reel, consulting a profile or opening a source.
+    spec = deepcopy(spec)
+    validate(spec)
+    if isinstance(owner._view, _Bound):
+        require(encoded(spec) == encoded(owner._view._grant), "changed review grant")
+        owner = coverage._Dispatch(owner._view)
     if spec["kind"] == "duration":
         return jobs.submit_duration(
             owner,
@@ -186,7 +194,13 @@ def _submit(jobs, owner, spec):
     if spec["kind"] == "ordered_frames":
         from . import ordered_frames
 
-        return ordered_frames.submit(jobs, owner, spec)
+        return jobs._submit(
+            owner,
+            None,
+            lambda: False,
+            expiry=jobs._expiry(owner, spec["expires"]),
+            summary=ordered_frames.request(spec),
+        )
     if spec["kind"] == "sound":
         return jobs.submit_sound_windows(
             owner,

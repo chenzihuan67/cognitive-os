@@ -291,6 +291,23 @@ def _csv(rows):
 
 
 @dataclass(frozen=True)
+class _Dispatch:
+    """Local adapter used only after checking the complete review request."""
+
+    _view: object
+
+
+def _ticket(owner):
+    return getattr(owner._view, "_review_ticket", None)
+
+
+def _admit(owner):
+    ticket = _ticket(owner)
+    require(ticket is None or type(owner) is _Dispatch, "use the exact review grant")
+    return ticket
+
+
+@dataclass(frozen=True)
 class _Binding:
     project: str
     request: str
@@ -305,6 +322,7 @@ class _Binding:
     expiry: _Expiry | None
     review: "Review | None" = None
     strict_cancel: bool = False
+    ticket: object | None = field(default=None, repr=False)
     ended: Event = field(default_factory=Event, compare=False, repr=False)
 
     def check_source(self, db, doc, view):
@@ -374,6 +392,7 @@ class _Session:
             b = self._issued.get(request)
         require(
             b
+            and b.ticket is _ticket(owner)
             and b.source == owner._view.expected
             and b.location == str(owner._view.root)
             and b.authority == owner._view.authority,
@@ -409,6 +428,7 @@ class _Session:
 
     def _expiry(self, owner, expires):
         self._ensure_open()
+        _admit(owner)
         return _Expiry(
             self._clock,
             expires,
@@ -571,6 +591,7 @@ class _Session:
         cues=None,
     ):
         self._ensure_open()
+        ticket = _admit(owner)
         callback = cancel
         require(callable(callback))
 
@@ -632,14 +653,16 @@ class _Session:
         # reuse jobs. Even a return to the original path has a new gate.
         # Neither the path nor the gate identity enters Studio.
         location = str(view.root)
-        key = (location, view.authority, digest(encoded(identity)))
+        # A protected review gets its own lifetime, even for identical grants.
+        # Plain owner calls retain their existing equivalent-selection reuse.
+        key = (location, view.authority, digest(encoded(identity)), ticket)
         with self._lock:
             self._ensure_open()
             prior = next(
                 (
                     b
                     for b in self._issued.values()
-                    if (b.location, b.authority, b.selection_hash) == key
+                    if (b.location, b.authority, b.selection_hash, b.ticket) == key
                 ),
                 None,
             )
@@ -706,6 +729,7 @@ class _Session:
                     len(rows),
                     expiry,
                     review,
+                    ticket=ticket,
                     strict_cancel=summary is not None or cues is not None,
                 )
                 self._issued[request] = binding

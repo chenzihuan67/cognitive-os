@@ -1585,3 +1585,266 @@ class SwitchProject(TestCase):
         self.assertEqual(show(screen=screen), "unavailable")
         self.assertFalse(screen.history)
         self.assertFalse(app.snapshot()["tasks"])
+
+
+class DisplayLimits(TestCase):
+    def test_reject_counters_outside_current_grant(self):
+        from project_lab.owner_console import _summary
+
+        def show(spec, **row):
+            return _summary(spec, dict(committed=False, totals=row))
+
+        for kind in ("cues", "reel_cues"):
+            spec = dict(kind=kind, compare_frames=False)
+            self.assertIn("零命中", str(show(spec, indexed_cues=0)))
+            for extra in (
+                dict(frame_covered_cues=1),
+                dict(within_gap=0),
+                dict(items_with_match=1, items_without_rows=0, items_without_match=0),
+            ):
+                with self.assertRaises(ValueError):
+                    show(spec, indexed_cues=1, **extra)
+            with self.assertRaises(ValueError):
+                show(
+                    dict(spec, compare_frames=True),
+                    indexed_cues=0,
+                    frame_covered_cues=1,
+                )
+        for a, b in [(0, 1), (1, True), (1, 2), (2, 0)]:
+            with self.assertRaises(ValueError):
+                show(dict(kind="ordered_frames"), both_windows=a, within_gap=b)
+        with self.assertRaises(ValueError):
+            show(
+                dict(kind="ordered_frames"),
+                both_windows=1,
+                within_gap=1,
+                indexed_cues=0,
+            )
+
+    def test_public_replay_costs_are_derived_not_free_text(self):
+        from pathlib import Path
+        from project_lab.owner_console import _summary
+
+        data = json.loads(Path(__file__).with_name("OWNER-REVIEW.json").read_bytes())
+        totals = data["paired"]["paired"]
+        preview = dict(
+            committed=False,
+            totals=totals,
+            finding="not for display",
+            error_changes="injected",
+            withheld_by_strict="injected",
+        )
+        rows = _summary(dict(kind="paired"), preview)
+        for line in (
+            "增补前   2 / 0",
+            "增补后   5 / 2",
+            "普通   2 / 0 / 0 / 1",
+            "严格   1 / 0 / 1 / 0",
+            "出现退步的题数（去重）   2",
+        ):
+            self.assertIn(line, rows)
+        for word in ("not for display", "injected", "撤例"):
+            self.assertNotIn(word, str(rows))
+        with self.assertRaises(ValueError):
+            _summary(
+                dict(kind="paired"),
+                dict(preview, totals=dict(totals, strict_fragile_gain=0)),
+            )
+
+
+@skipUnless(DEPS, "public video wheels")
+class IndependentGrants(TestCase):
+    setUp = IndexedCues.setUp
+    app = ProjectReview.app
+
+    def requests(self, a=(0, 250), b=(250, 500)):
+        windows = [[self.key, *cut, 1000] for cut in (a, b)]
+        cue = dict(self.g, compare_frames=False, windows=windows)
+        pair = dict(
+            kind="ordered_frames",
+            scope="public",
+            item=self.key,
+            first=windows[0][1:],
+            second=windows[1][1:],
+            gap_ms=250,
+            expires=self.g["expires"],
+            allow_full_decode=False,
+        )
+        return cue, pair
+
+    def test_two_approvals_per_case_never_disclose_the_other_channel(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (project, _) = self.app()
+        desk = ProjectDesk(app)
+        original = head(self.owner._view.root)
+        with (
+            patch(
+                "project_lab.project._View.asset",
+                side_effect=AssertionError("asset read"),
+            ),
+            patch.object(coverage, "_measure", side_effect=AssertionError("fallback")),
+        ):
+            for first, second, count, both in (
+                ((0, 250), (250, 500), 1, True),
+                ((0, 20), (250, 500), 1, False),
+                ((0, 125), (125, 250), 0, True),
+                ((0, 20), (20, 40), 0, False),
+                ((250, 500), (500, 1000), 2, True),
+            ):
+                cue, pair = self.requests(first, second)
+
+                def open_one(request):
+                    _, show = desk.select(project, self.owner, request)
+                    screen = _Panel(lambda: "a")
+                    self.assertEqual(show(screen=screen), "report_accepted")
+                    self.assertFalse(screen.visible)
+                    output = str(screen.history[-1])
+                    for token in (
+                        self.key,
+                        "local-fixture",
+                        "频道索引",
+                        "画面覆盖的时标",
+                        "可对照画面",
+                    ):
+                        self.assertNotIn(token, output)
+                    return output
+
+                captions = open_one(cue)
+                self.assertIn("字幕", captions)
+                self.assertIn(f"区间内时标   {count}", captions)
+                self.assertNotIn("帧对", captions)
+                frames = open_one(pair)
+                self.assertIn("间隔上限 250 ms", frames)
+                self.assertNotIn("字幕", frames)
+                self.assertNotIn("时标", frames)
+                self.assertEqual("缺少完整帧" in frames, not both)
+        self.assertEqual(head(self.owner._view.root), original)
+        tasks = app.snapshot()["tasks"]
+        self.assertEqual(len(tasks), 10)
+        self.assertEqual(len({app.result(t["id"])[1] for t in tasks}), 1)
+
+    def test_independent_pending_handles_in_one_session(self):
+        from project_lab import studio_review as desk, ordered_frames
+
+        cue, pair = self.requests()
+        ticket = desk.prepare(self.owner, cue)
+        first, copy = desk._Pending(ticket), desk._Pending(ticket)
+        other = desk._Pending(desk.prepare(self.owner, pair))
+        with coverage.session() as jobs:
+            a = desk._submit(jobs, first, cue)
+            b = desk._submit(jobs, copy, cue)
+            c = ordered_frames.submit(jobs, other, pair)
+            self.assertEqual(len({a, b, c}), 3)
+            self.assertEqual(a, desk._submit(jobs, first, cue))
+            for wrong in (other, copy, self.owner):
+                for fn in (jobs.state, jobs.run, jobs.cancel):
+                    with self.assertRaises(ValueError):
+                        fn(wrong, a)
+            jobs.run(first, a)
+            jobs.run(other, c)
+            jobs.reopen()
+            for wrong in (other, copy, self.owner):
+                for fn in (jobs.preview, jobs.accept, jobs.cancel):
+                    with self.assertRaises(ValueError):
+                        fn(wrong, a)
+            jobs.accept(first, a)
+            for wrong in (other, copy, self.owner):
+                with self.assertRaises(ValueError):
+                    jobs.result(wrong, a)
+            self.assertEqual(jobs.result(first, a)["totals"], dict(indexed_cues=1))
+            jobs.cancel(first, a)
+            self.assertEqual(jobs.state(copy, b), "queued")
+            self.assertEqual(
+                jobs.preview(other, c)["totals"], dict(both_windows=1, within_gap=1)
+            )
+            self.owner.withdraw(self.key)
+            with self.assertRaises(ValueError):
+                jobs.preview(other, c)
+            jobs.cancel(copy, b)
+            jobs.cancel(other, c)
+
+    def test_no_implicit_unscoped_or_broader_measurement(self):
+        from project_lab import studio_review as desk
+
+        cue, pair = self.requests()
+        pending = desk._Pending(desk.prepare(self.owner, cue))
+        with (
+            coverage.session() as jobs,
+            patch.object(coverage, "_measure", side_effect=AssertionError("fallback")),
+            patch.object(
+                coverage, "_indexed", side_effect=AssertionError("measurement")
+            ),
+        ):
+            for grant in (
+                pair,
+                dict(cue, compare_frames=True),
+                dict(cue, channel="speech"),
+                dict(cue, allow_channel_presence=True),
+                dict(cue, expires=cue["expires"] + 1),
+            ):
+                with self.assertRaises(ValueError):
+                    desk._submit(jobs, pending, grant)
+            with self.assertRaises(ValueError):
+                jobs.submit(pending)
+            with self.assertRaises(ValueError):
+                jobs.submit_duration(
+                    pending,
+                    "public",
+                    cue["windows"],
+                    expires=cue["expires"],
+                    separate_windows=True,
+                )
+            self.assertFalse(jobs._app.snapshot()["tasks"])
+
+    def test_same_project_switching_purpose_and_expiry(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (project, _) = self.app()
+        desk = ProjectDesk(app)
+        cue, pair = self.requests()
+        later = []
+
+        def switch():
+            later.append(desk.select(project, self.owner, pair))
+            return "a"
+
+        slot, show = desk.select(
+            project,
+            self.owner,
+            dict(cue, compare_frames=True, allow_channel_presence=True),
+        )
+        screen = _Panel(switch)
+        self.assertEqual(show(screen=screen), "closed")
+        self.assertFalse(screen.visible)
+        self.assertIn("可对照画面", str(screen.history[-1]))
+        self.assertIn("频道索引状态", str(screen.history[-1]))
+        [(same, second)] = later
+        self.assertEqual(same, slot)
+        now = int(time() * 10**9)
+
+        def late():
+            nonlocal now
+            now = pair["expires"] * 10**9
+            return "a"
+
+        with patch.object(coverage, "time_ns", side_effect=lambda: now):
+            fresh = _Panel(late)
+            self.assertEqual(second(screen=fresh), "unavailable")
+        self.assertFalse(fresh.visible)
+        self.assertNotIn("字幕", str(fresh.history))
+        self.assertEqual(
+            [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 2
+        )
+
+    def test_closed_host_rejected_even_before_showing_the_grant(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (project, _) = self.app()
+        desk = ProjectDesk(app)
+        _, show = desk.select(project, self.owner, self.g)
+        app.close_project(project)
+        screen = _Panel(lambda: "a")
+        self.assertEqual(show(screen=screen), "unavailable")
+        self.assertFalse(screen.history)
+        self.assertFalse(app.snapshot()["tasks"])

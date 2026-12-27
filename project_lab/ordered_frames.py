@@ -86,10 +86,4 @@ def submit(jobs, owner, grant):
 
     grant = studio_review.prepare(owner, grant)["grant"]
     require(grant["kind"] == "ordered_frames")
-    return jobs._submit(
-        owner,
-        None,
-        lambda: False,
-        expiry=jobs._expiry(owner, grant["expires"]),
-        summary=request(grant),
-    )
+    return studio_review._submit(jobs, owner, grant)

@@ -37,11 +37,73 @@ _COLUMNS = {
 }
 
 
+def _lesson_rows(spec, totals):
+    from .studio_lessons import _OUTCOMES, _EFFECTS
+
+    modes = (("regular", "普通"), ("strict", "严格"))
+    phases = (("before", "前"), ("after", "后"))
+    allowed = {
+        "cases",
+        "joint_gained",
+        "one_mode_gained",
+        "regression_detected",
+        "harmed_cases",
+    }
+    for mode, _ in modes:
+        allowed.update(
+            f"{mode}_{phase}_{key}"
+            for phase, _ in phases
+            for key in (*_OUTCOMES, "answered")
+        )
+        allowed.update(
+            f"{mode}_{key}"
+            for key in (*_EFFECTS, "wrong_to_held", "regression_detected")
+        )
+        if spec.get("check_removals"):
+            allowed.update((mode + "_fragile_gain", mode + "_gain_lost_to_wrong"))
+    require(set(totals) == allowed and 0 < totals["cases"] <= 32)
+    require(all(x <= totals["cases"] for x in totals.values()))
+    withheld = studio_review._withheld(totals)
+    errors = studio_review._error_changes(totals)
+    rows = ["试学前后   正确 / 错误 / 暂缓"]
+    for mode, title in modes:
+        for phase, tag in phases:
+            stem = f"{mode}_{phase}_"
+            wrong = totals[stem + "wrong"] + totals[stem + "novel_wrong"]
+            held = totals[stem + "held"] + totals[stem + "novel_held"]
+            require(held + totals[stem + "answered"] == totals["cases"])
+            rows.append(f"{title}{tag}   {totals[stem + 'correct']} / {wrong} / {held}")
+    rows.append("改用严格后额外暂缓   原本正确 / 原本错误")
+    for phase, tag in phases:
+        costs = withheld[phase]
+        rows.append(f"增补{tag}   {costs['correct']} / {costs['wrong']}")
+    rows.append("增补后   仍错 / 已纠正 / 错转暂缓 / 新错")
+    for mode, title in modes:
+        row = errors[mode]
+        rows.append(
+            f"{title}   {row['still_wrong']} / {row['corrected']} / {row['wrong_to_held']} / {row['new_errors']}"
+        )
+    rows.append(f"出现退步的题数（去重）   {totals['harmed_cases']}")
+    if spec.get("check_removals"):
+        rows.append(
+            "撤去一例可能失去新增正确项"
+            if any(totals[m + "_fragile_gain"] for m, _ in modes)
+            else "未见撤例导致新增正确项丢失"
+        )
+    return rows
+
+
 def _summary(spec, preview):
+    """Require the exact projection. Never interpolate untrusted report text."""
     totals = preview["totals"]
-    require(preview["committed"] is False)
+    require(preview["committed"] is False and type(totals) is dict)
     require(all(number(x) for x in totals.values()))
-    if spec["kind"] == "ordered_frames":
+    kind = spec["kind"]
+    if kind == "paired":
+        return _lesson_rows(spec, totals)
+    if kind == "ordered_frames":
+        require(set(totals) == {"both_windows", "within_gap"})
+        require(totals["within_gap"] <= totals["both_windows"] <= 1)
         if not totals["both_windows"]:
             return ["至少有一段缺少完整帧，暂缓判断。"]
         return [
@@ -51,31 +113,56 @@ def _summary(spec, preview):
             else "已索引帧对均超过间隔上限",
             "仅核对画面覆盖，不判定动作。",
         ]
-    if spec["kind"] == "paired":
-        rows = ["试学前后   正确 / 错误 / 暂缓"]
-        for mode, title in (("regular", "普通"), ("strict", "严格")):
-            for phase, tag in (("before", "前"), ("after", "后")):
-
-                def count(key):
-                    return totals[f"{mode}_{phase}_{key}"]
-
-                wrong = count("wrong") + count("novel_wrong")
-                held = count("held") + count("novel_held")
-                rows.append(f"{title}{tag}   {count('correct')} / {wrong} / {held}")
-        if spec.get("check_removals"):
-            rows.append(
-                "撤去一例可能失去新增正确项"
-                if preview["fragile_gain_detected"]
-                else "未见撤例导致新增正确项丢失"
+    extra = []
+    if kind in ("cues", "reel_cues"):
+        keys = {"indexed_cues"}
+        if spec["compare_frames"]:
+            keys.add("frame_covered_cues")
+        if spec.get("allow_channel_presence"):
+            keys.update(
+                ("items_with_match", "items_without_match", "items_without_rows")
             )
-        return rows
-    rows = [
+        require(set(totals) == keys)
+        if spec["compare_frames"]:
+            require(totals["frame_covered_cues"] <= totals["indexed_cues"])
+            if totals["indexed_cues"] > totals["frame_covered_cues"]:
+                extra.append("部分时标缺少连续画面支持，暂缓判断。")
+        if not totals["indexed_cues"]:
+            extra.append("零命中不能证明没有语音或字幕。")
+    elif kind == "duration":
+        require(
+            set(totals)
+            == {
+                f"{key}_ns_{side}"
+                for key in ("covered", "unrepresented")
+                for side in ("floor", "ceil")
+            }
+        )
+    else:
+        from .sound_windows import KINDS
+
+        require(
+            kind == "sound"
+            and set(totals)
+            == {"peaks", "changed"} | {p + "_" + k for p in ("a", "b") for k in KINDS}
+        )
+        require(totals["changed"] <= totals["peaks"])
+    return [
         f"{title}   {totals[key]}" for key, title in _COLUMNS.items() if key in totals
-    ]
-    require(rows)
-    if spec["kind"] in ("cues", "reel_cues"):
-        rows.append("零命中不能证明没有语音或字幕。")
-    return rows
+    ] + extra
+
+
+def _open_project(app, project):
+    from cognitive_os.studio import Studio
+
+    require(isinstance(app, Studio) and type(project) is str)
+    with app.transaction(False) as db:
+        require(
+            db.execute(
+                "SELECT 1 FROM projects WHERE id=? AND closed=0", (project,)
+            ).fetchone()
+            is not None
+        )
 
 
 class ProjectDesk:
@@ -107,14 +194,7 @@ class ProjectDesk:
                 self._current.set()
             self._current = ended
 
-        require(type(project) is str)
-        with self._app.transaction(False) as db:
-            require(
-                db.execute(
-                    "SELECT 1 FROM projects WHERE id=? AND closed=0", (project,)
-                ).fetchone()
-                is not None
-            )
+        _open_project(self._app, project)
         plan = studio_review.prepare(owner, grant)
         clock = coverage._owner_clock(owner._view)
         coverage._Expiry(clock, plan["grant"]["expires"]).check()
@@ -158,6 +238,8 @@ def _operate(app, project, owner, grant, screen, closed, slot):
         scope += f" · 间隔上限 {spec['gap_ms']} ms"
     if spec["kind"] in ("cues", "reel_cues"):
         scope += " · " + ("字幕" if spec["channel"] == "subtitle" else "转写")
+        if spec["compare_frames"]:
+            scope += " · 可对照画面"
         if spec.get("allow_channel_presence"):
             scope += " · 可查频道索引状态"
     if "windows" in spec:
@@ -167,11 +249,16 @@ def _operate(app, project, owner, grant, screen, closed, slot):
     deadline.check()
     if closed.is_set():
         return "closed"
-    screen.show(header + [scope, "S 开始   Q 关闭"])
+    _open_project(app, project)
+    header.append(scope)
+    screen.show(header + ["S 开始   Q 关闭"])
     while True:
         key = screen.read()
         if closed.is_set() or key in ("q", "c"):
             return "closed"
+        deadline.check()
+        _open_project(app, project)
+        pending._view.current()
         deadline.check()
         if key == "s":
             break
