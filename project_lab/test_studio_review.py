@@ -2065,3 +2065,169 @@ class FrameBreakdown(TestCase):
         self.assertEqual(
             [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 3
         )
+
+
+class StatusOnly(TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from uuid import uuid4
+        from init_instance import initialize
+        from cognitive_os.studio import Studio
+
+        area = TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        self.app = Studio(initialize(Path(area.name).resolve() / "isolated"))
+        self.project = self.app.project("Same synthetic title")
+        self.other = self.app.project("Same synthetic title")
+        self.request = uuid4().hex
+        self.expires = int(time()) + 90
+
+    def read(self, *, cancelled=lambda: False, expires=None, project=None):
+        from project_lab.studio_project import task_state_once
+
+        return task_state_once(
+            self.app,
+            self.project if project is None else project,
+            self.request,
+            expires=self.expires if expires is None else expires,
+            cancelled=cancelled,
+        )
+
+    def test_text_lifecycle_without_loading_prompts_or_answers(self):
+        import sqlite3
+        from contextlib import contextmanager
+        from cognitive_os import studio_tools
+
+        transaction = self.app.transaction
+        reads = set()
+        allowed = {
+            "tasks": {"id", "project", "state", "revoked"},
+            "projects": {"id", "closed"},
+        }
+
+        def authorize(op, table, column, *_):
+            if op == sqlite3.SQLITE_READ:
+                reads.add((table, column))
+                if column not in allowed.get(table, ()):
+                    return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        @contextmanager
+        def narrow(write=True):
+            self.assertFalse(write)
+            with transaction(False) as db:
+                db.set_authorizer(authorize)
+                yield db
+                self.assertEqual(db.total_changes, 0)
+                self.assertEqual(db.execute("PRAGMA query_only").fetchone()[0], 1)
+
+        def check(state):
+            with (
+                patch.object(self.app, "transaction", side_effect=narrow),
+                patch.object(
+                    self.app, "snapshot", side_effect=AssertionError("snapshot")
+                ),
+                patch.object(self.app, "result", side_effect=AssertionError("answer")),
+            ):
+                self.assertEqual(self.read(), state)
+                self.assertEqual(self.read(project=self.other), "unavailable")
+
+        check("unavailable")
+        model = dict(name="synthetic-local", digest="a" * 64)
+
+        def generate(*_):
+            check("running")
+            return dict(
+                model=model["name"],
+                done=True,
+                done_reason="stop",
+                response="fixture answer",
+            )
+
+        with (
+            patch.object(studio_tools, "describe", return_value=model),
+            patch.object(studio_tools, "preflight"),
+            patch.object(studio_tools, "api", side_effect=generate) as backend,
+        ):
+            self.app.submit(
+                self.project,
+                self.request,
+                "text",
+                b"fixture question",
+                model["name"],
+                1,
+                "fixture",
+                "test",
+                model["digest"],
+            )
+            check("queued")
+            self.app.run(self.request)
+            check("review")
+            checksum = self.app.snapshot()["tasks"][0]["hash"]
+            self.app.decide(self.request, "accept", checksum)
+            check("accepted")
+            self.app.close_project(self.project)
+            check("unavailable")
+            self.assertEqual(backend.call_count, 1)
+        self.assertEqual(
+            reads, {(table, name) for table in allowed for name in allowed[table]}
+        )
+
+    def test_expiry_cancellation_revocation_and_unknown_do_not_retry(self):
+        from cognitive_os import studio_tools
+
+        model = dict(name="synthetic-local", digest="b" * 64)
+        with (
+            patch.object(studio_tools, "describe", return_value=model),
+            patch.object(studio_tools, "preflight"),
+            patch.object(studio_tools, "api", side_effect=TimeoutError) as run,
+        ):
+            self.app.submit(
+                self.project,
+                self.request,
+                "text",
+                b"fixture input",
+                model["name"],
+                1,
+                "fixture",
+                "test",
+                model["digest"],
+            )
+            with self.assertRaises(TimeoutError):
+                self.app.run(self.request)
+            self.assertEqual(self.read(), "unknown")
+            self.assertEqual(self.read(project="not-an-id"), "unavailable")
+            self.assertEqual(self.read(expires=True), "unavailable")
+            for value in (None, 0, True):
+                self.assertEqual(self.read(cancelled=lambda: value), "unavailable")
+            votes = iter((False, True))
+            self.assertEqual(self.read(cancelled=votes.__next__), "unavailable")
+            now = int(time() * 10**9)
+
+            def delayed():
+                nonlocal now
+                now += 50 * 10**9
+                return False
+
+            with patch.object(coverage, "time_ns", side_effect=lambda: now):
+                self.assertEqual(self.read(cancelled=delayed), "unavailable")
+                now -= 200 * 10**9
+                self.assertEqual(self.read(), "unavailable")
+            self.app.decide(self.request, "revoke")
+            self.assertEqual(self.read(expires=self.expires + 1000), "unavailable")
+            self.assertEqual(run.call_count, 1)
+
+    def test_host_revoked_between_checkpoints(self):
+        self.app.submit(self.project, self.request, "report", b"id,amount\nfixture,1\n")
+        ticks = 0
+
+        def interrupted():
+            nonlocal ticks
+            ticks += 1
+            if ticks == 2:
+                self.app.decide(self.request, "revoke")
+            return False
+
+        self.assertEqual(self.read(cancelled=interrupted), "unavailable")
+        self.assertEqual(self.read(), "unavailable")

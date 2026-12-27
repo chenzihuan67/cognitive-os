@@ -191,3 +191,67 @@ def _review(app, project, owner, grant, *, choose, cancelled=lambda: False):
     finally:
         if not accepted:
             discard()
+
+
+def task_state_once(app, project, request, *, expires, cancelled):
+    """One trusted owner's local status query for one selected Studio task.
+
+    Supply only an open, isolated Studio and an independently authorized pair
+    of IDs. This is a read projection, not authentication or a remote handler.
+    In particular 'accepted' is the host state, not proof of answer quality.
+    """
+    from sqlite3 import Error
+    from cognitive_os.studio import Studio
+
+    if (
+        not isinstance(app, Studio)
+        or not callable(cancelled)
+        or not all(
+            type(value) is str and re.fullmatch("[a-f0-9]{32}", value)
+            for value in (project, request)
+        )
+    ):
+        return "unavailable"
+
+    try:
+        deadline = coverage._Expiry(coverage._owner_clock(app), expires)
+
+        def check():
+            require(cancelled() is False)
+            deadline.check()
+
+        def lookup():
+            with app.transaction(False) as db:
+                db.execute("PRAGMA query_only=ON")
+                deadline.check()
+                # Avoid snapshot(), result() and fetch(). They would retrieve
+                # unrelated records or content before any application filtering.
+                return db.execute(
+                    """SELECT t.state FROM tasks AS t
+                       JOIN projects AS p ON t.project = p.id
+                       WHERE p.id=? AND p.closed=0 AND t.id=? AND t.revoked=0""",
+                    (project, request),
+                ).fetchone()
+
+        check()
+        row = lookup()
+        # The cancellation check can yield to the owner and change the host.
+        # Never deliver the earlier status if permission or state changed.
+        check()
+        if not row or row != lookup():
+            return "unavailable"
+        deadline.check()
+        if row[0] in (
+            "queued",
+            "running",
+            "review",
+            "accepted",
+            "failed",
+            "unknown",
+            "cancelled",
+            "abandoned",
+        ):
+            return row[0]
+    except (ValueError, OSError, Error):
+        pass
+    return "unavailable"
