@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-review-7fe4a53-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-sheet-545afa4-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 01:05:44 UTC",
-  "scope": "Scoped public correction review, competing suggestions, explicit non-teaching batch decisions, held-out language and subtitle controls, safe word boundaries, independent upstream research and regression. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No automatic approvals, changes to core, main, stable, user devices, relay, private media, paid services or external inference.",
+  "claimedAt": "2026-12-27 01:19:31 UTC",
+  "scope": "Owner-selected, bounded local contact sheets, grounded frame evidence and public non-person point tracking, independent tests, published aggregate controls and upstream research. Only project_lab/, media_lab/ and .github/workflows/media-lab.yml. No core, main, user devices, stable, relay, model downloads, paid services, private media or external inference.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "545afa4aa19973be0bae9e44fad93de818ab7d69",
-  "status": "Code 0b407b1 passed public Windows and Ubuntu and isolated containers in 52036454524. Scoped bilingual and Japanese term controls, overlapping matches and owner review verified on synthetic text and timed subtitles.",
-  "releasedAt": "2026-12-27 01:19:24 UTC",
-  "next": "No private use, home GPU, automatic decisions or Unicode segmentation claims. Fresh writer CAS required for additional public evidence work. Main, stable, core and relay unchanged."
+  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
 }
