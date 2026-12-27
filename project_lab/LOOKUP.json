@@ -1,0 +1,449 @@
+{
+  "commit": "013e88fb6bf444abb9b9e9f73cdceaa582f489a0",
+  "local": {
+    "controls": {
+      "unfiltered": {
+        "items": 2,
+        "lines": 240,
+        "post20": 0,
+        "post100": 0,
+        "pre20": 20
+      },
+      "public_cases": {
+        "groups": 2,
+        "lookup_trial": "retrieval/1",
+        "query_model_calls": 0,
+        "real": {
+          "openclip32": {
+            "queries": [
+              {
+                "first_result_correct": true,
+                "first_video_correct": true,
+                "linked": 4
+              },
+              {
+                "first_result_correct": true,
+                "first_video_correct": true,
+                "linked": 4
+              }
+            ],
+            "vectors": 21
+          },
+          "siglip": {
+            "queries": [
+              {
+                "first_result_correct": true,
+                "first_video_correct": true,
+                "linked": 4
+              },
+              {
+                "first_result_correct": true,
+                "first_video_correct": true,
+                "linked": 4
+              }
+            ],
+            "vectors": 21
+          }
+        },
+        "scoped": true,
+        "sources": 5,
+        "successor": true,
+        "temporary_removed": true
+      },
+      "integer_check": {
+        "clocks": 400,
+        "frames": 22954,
+        "covered": 17636,
+        "disagreement": 0
+      }
+    },
+    "cpu_receipts": [
+      {
+        "fingerprint": "2fcd70b7782c4a1420ccf0f47b494a8fc8faa56dc4570dfa32a34722230abc69",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 55,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 55
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "2fcd70b7782c4a1420ccf0f47b494a8fc8faa56dc4570dfa32a34722230abc69",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 91,
+            "skipped": 1,
+            "total": 92
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 53,
+            "skipped": 0,
+            "total": 53
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 247,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 248
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "2fcd70b7782c4a1420ccf0f47b494a8fc8faa56dc4570dfa32a34722230abc69",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 91,
+            "skipped": 1,
+            "total": 92
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 53,
+            "skipped": 0,
+            "total": 53
+          }
+        ],
+        "complete": true,
+        "ran": 0,
+        "reused": 4,
+        "totals": {
+          "passed": 247,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 248
+        },
+        "model_calls": 0
+      }
+    ],
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "node_separate": "test_portable_group_and_incomplete_transition ... ok"
+  },
+  "ci": {
+    "run": 52041306405,
+    "jobs": [
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160910440301,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160910440628,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160912082698,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "provisional_evidence": 3,
+          "blocked_after_withdrawal": 2,
+          "temporary_closed": true,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "provisional_evidence": 3,
+          "blocked_after_withdrawal": 2,
+          "temporary_closed": true,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "ci_tests": [
+    {
+      "job": 160910440301,
+      "suites": [
+        "Ran 113 tests in 25.443s",
+        "Ran 248 tests in 136.477s"
+      ],
+      "test": [
+        "test_scope_precedes_both_search_caps (test_retrieval.Text.test_scope_precedes_both_search_caps) ... ok"
+      ]
+    },
+    {
+      "job": 160910440628,
+      "suites": [
+        "Ran 113 tests in 4.929s",
+        "Ran 248 tests in 20.281s"
+      ],
+      "test": [
+        "test_scope_precedes_both_search_caps (test_retrieval.Text.test_scope_precedes_both_search_caps) ... ok"
+      ]
+    }
+  ],
+  "hosted": [
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "groups": 2,
+        "lookup_trial": "retrieval/1",
+        "query_model_calls": 0,
+        "scoped": true,
+        "sources": 5,
+        "successor": true,
+        "temporary_removed": true
+      }
+    },
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "groups": 2,
+        "lookup_trial": "retrieval/1",
+        "query_model_calls": 0,
+        "scoped": true,
+        "sources": 5,
+        "successor": true,
+        "temporary_removed": true
+      }
+    }
+  ],
+  "ubuntu": [
+    {
+      "reel_frames": 407,
+      "rate": 245760,
+      "seconds": [
+        713,
+        5
+      ],
+      "reopened_parts": 3,
+      "seams": 2,
+      "version": "0.18.1",
+      "temporary_removed": true,
+      "model_calls": 0
+    },
+    {
+      "abi": 8,
+      "overlapped": true,
+      "workers": 2,
+      "checks": [
+        "allowed",
+        "other_denied",
+        "input_read_only",
+        "creation_denied",
+        "thread_denied",
+        "socket_denied",
+        "filter_loaded",
+        "no_new_privileges"
+      ],
+      "opposite_conventions": true,
+      "images": 10,
+      "change_frames": 20,
+      "change_orders": 4,
+      "change_withdrawals": 2,
+      "withdrawals": 2,
+      "provisional_groups": 2,
+      "blocked_after_withdrawal": 4,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  ],
+  "private_approved": false,
+  "new_home_gpu": false,
+  "summary": "Two public sports photos and two fixed videos reused for development only. Verified queried sources, not universal similarity or human identity."
+}

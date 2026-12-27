@@ -1,5 +1,7 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+[按用途找文字和相似画面](LOOKUP.md)
+
 [临时试学和隔离](SCRATCH.md)
 
 [跨资料引用与撤回](CITATIONS.md)
