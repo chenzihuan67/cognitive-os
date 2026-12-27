@@ -241,6 +241,13 @@ class _Binding:
     count: int
     report_rows: int
     expiry: _Expiry | None
+    review: str | None = None
+
+    def check_source(self, db, doc):
+        if self.review is not None:
+            from .studio_lessons import inventory
+
+            require(self.review == inventory(db, doc), "lesson index changed")
 
     def check_time(self):
         if self.expiry is not None:
@@ -351,12 +358,47 @@ class _Session:
             duration=True,
         )
 
+    def submit_lesson_preview(
+        self,
+        owner,
+        scope,
+        first,
+        second,
+        examples,
+        additions,
+        cases,
+        *,
+        expires,
+        allow_full_decode=False,
+        strict_frames=False,
+        cancel=lambda: False,
+    ):
+        """Only explicit full-video grants can generate lesson totals on the owner side."""
+        from .studio_lessons import Request
+
+        expiry = _Expiry(self._clock, expires)
+        request = Request.freeze(
+            scope,
+            first,
+            second,
+            examples,
+            additions,
+            cases,
+            strict_frames,
+            allow_full_decode,
+        )
+        return self._submit(owner, None, cancel, expiry=expiry, lesson=request)
+
     def _reuse(self, view, prior, cancel):
         # Cancellation belongs to this lookup. Only explicit revoke ends the
         # grant. User callbacks may themselves query Studio or change the project.
         def checkpoint():
             prior.check_time()
-            require(not cancel(), "measurement cancelled")
+            stopped = cancel()
+            require(
+                stopped is False if prior.review is not None else not stopped,
+                "measurement cancelled",
+            )
             prior.check_time()
 
         checkpoint()
@@ -364,16 +406,30 @@ class _Session:
         checkpoint()
         # The status read or the second callback can outlast a grant, change
         # ownership or retire this report. Check both stores after it.
-        with view.transaction():
+        with view.transaction() as (db, doc):
+            prior.check_source(db, doc)
             require(not self._status(prior)[1], "frame grant ended")
         prior.check_time()
         return prior.request
 
-    def _submit(self, owner, selection, cancel, *, expiry=None, duration=False):
+    def _submit(
+        self, owner, selection, cancel, *, expiry=None, duration=False, lesson=None
+    ):
         require(not duration or expiry is not None)
         view = owner._view
         stamp = view.current()
-        if expiry is not None:
+        review = None
+        if lesson is not None:
+            require(
+                selection is None
+                and not duration
+                and expiry is not None
+                and callable(cancel)
+            )
+            expiry.check()
+            review, key_data = lesson.identity(view, expiry)
+            identity = [stamp, key_data]
+        elif expiry is not None:
             expiry.check()
             kind = "indexed-duration/1" if duration else "indexed-frames/1"
             identity = [kind, stamp, selection, expiry.end]
@@ -415,7 +471,9 @@ class _Session:
                 with self._lock:
                     self._rechecking.remove(lookup)
         try:
-            if expiry is None:
+            if lesson is not None:
+                rows, count = lesson.measure(view, expiry, cancel, review)
+            elif expiry is None:
                 rows = _measure(view, cancel, selection)
                 count = len(rows)
             else:
@@ -423,7 +481,11 @@ class _Session:
                 count = len(selection[1])
             payload = _csv(rows)
             totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
-            with view.transaction(), self._lock:
+            with view.transaction() as (db, doc), self._lock:
+                if review is not None:
+                    from .studio_lessons import inventory
+
+                    require(review == inventory(db, doc), "lesson index changed")
                 if expiry is not None:
                     expiry.check()
                 # Same title deliberately. Studio's opaque ID is the binding.
@@ -443,6 +505,7 @@ class _Session:
                     count,
                     len(rows),
                     expiry,
+                    review,
                 )
                 self._issued[request] = binding
                 try:
@@ -499,12 +562,14 @@ class _Session:
     def run(self, owner, request):
         b = self._bound(owner, request)
         b.check_time()
-        owner._view.current()
+        with owner._view.transaction() as (db, doc):
+            b.check_source(db, doc)
         require(self.state(owner, request) == "queued", "no repeat execution")
         b.check_time()
         self._app.run(request)
         try:
-            owner._view.current()
+            with owner._view.transaction() as (db, doc):
+                b.check_source(db, doc)
             b.check_time()
         except (ValueError, OSError):
             if self.state(owner, request) == "review":
@@ -541,7 +606,8 @@ class _Session:
             self._verify(b, task["output"])
             b.check_time()
 
-        with owner._view.transaction():
+        with owner._view.transaction() as (db, doc):
+            b.check_source(db, doc)
             require(self.state(owner, request) == "review")
             suffix, body = self._app.result(request, preview=True)
             require(suffix == "json")
@@ -550,7 +616,8 @@ class _Session:
     def result(self, owner, request):
         b = self._bound(owner, request)
         b.check_time()
-        with owner._view.transaction():
+        with owner._view.transaction() as (db, doc):
+            b.check_source(db, doc)
             require(self.state(owner, request) == "accepted", "no accepted result")
             suffix, body = self._app.result(request)
             require(suffix == "json")
@@ -606,5 +673,35 @@ def check_duration(owner, scope, windows, *, expires, separate_windows=False):
     with session() as jobs:
         request = jobs.submit_duration(
             owner, scope, windows, expires=expires, separate_windows=separate_windows
+        )
+        return _finish(jobs, owner, request)
+
+
+def check_lessons(
+    owner,
+    scope,
+    first,
+    second,
+    examples,
+    additions,
+    cases,
+    *,
+    expires,
+    allow_full_decode=False,
+    strict_frames=False,
+):
+    """Run the fixed local owner preview through one disposable CPU report."""
+    with session() as jobs:
+        request = jobs.submit_lesson_preview(
+            owner,
+            scope,
+            first,
+            second,
+            examples,
+            additions,
+            cases,
+            expires=expires,
+            allow_full_decode=allow_full_decode,
+            strict_frames=strict_frames,
         )
         return _finish(jobs, owner, request)

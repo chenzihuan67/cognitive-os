@@ -51,6 +51,32 @@ def run(argv=None):
         "--pcm-reference", help="Require the event audio digest to match this reference"
     )
     c.add_argument("--binding")
+    c = cmd("coverage-lessons")
+    c.add_argument("scope")
+    c.add_argument("baseline")
+    c.add_argument("candidate")
+    c.add_argument(
+        "--expires",
+        type=int,
+        action="append",
+        required=True,
+        help="Exclusive deadline in UTC Unix seconds",
+    )
+    c.add_argument(
+        "--allow-full-decode",
+        action="store_true",
+        required=True,
+        help="Grant full video access only to the owner's preview",
+    )
+    c.add_argument("--strict-frames", action="store_true")
+    for flag in ("--example", "--addition", "--case"):
+        c.add_argument(
+            flag,
+            nargs=5,
+            action="append",
+            required=True,
+            metavar=("ITEM", "FIRST", "REV1", "LAST", "REV2"),
+        )
     c = cmd("scene-lessons")
     c.add_argument("scope")
     c.add_argument("baseline")
@@ -494,6 +520,26 @@ def run(argv=None):
             pcm_proof=args.pcm_proof,
             pcm_reference=args.pcm_reference,
             expected_binding=args.binding,
+        )
+    if args.cmd == "coverage-lessons":
+        from .coverage import check_lessons
+
+        require(len(args.expires) == 1, "ambiguous expiry")
+
+        def reviewed(rows):
+            return [(k, int(a), int(ra), int(b), int(rb)) for k, a, ra, b, rb in rows]
+
+        return check_lessons(
+            project,
+            args.scope,
+            args.baseline,
+            args.candidate,
+            reviewed(args.example),
+            reviewed(args.addition),
+            reviewed(args.case),
+            expires=args.expires[0],
+            strict_frames=args.strict_frames,
+            allow_full_decode=args.allow_full_decode,
         )
     if args.cmd == "scene-lessons":
         return project.scene_lessons(

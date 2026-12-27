@@ -45,6 +45,10 @@ def compare(base, additions, cases, strict):
     )
 
 
+def index_tag(generation, state):
+    return digest(encoded([generation, state["inventory"]]))
+
+
 def preview(
     view,
     scope,
@@ -59,6 +63,7 @@ def preview(
     strict_frames,
     expected_binding,
     cancel,
+    expected_index=None,
 ):
     require(allow_full_decode is True, "full video access required")
     require(label(scope, 64) and type(strict_frames) is bool and callable(cancel))
@@ -82,6 +87,10 @@ def preview(
         state, rows = scenes._observations(
             db, doc, scope, profiles, base + extra + tests
         )
+        if expected_index is not None:
+            require(
+                index_tag(generation, state) == expected_index, "lesson index changed"
+            )
         binding = digest(
             encoded(
                 [
