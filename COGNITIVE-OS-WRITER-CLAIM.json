@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-native-resume-5b7f9ad-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-native-accept-0be00a0-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 20:31:12 UTC",
-  "scope": "Only experimental project_lab offline native recovery runner, explicit missing-input and skipped-test handling, synthetic runner checks and handoff. No CI, source downloads, Windows tasks, user data or deployments.",
+  "claimedAt": "2026-12-27 21:05:39 UTC",
+  "scope": "Isolated project_lab Linux native acceptance from 0be00a0, sealed public timing and synthetic Studio permissions, focused CPU regression and fixes, evidence and handoff only. No Windows tasks, private input, hosted jobs or deployments.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0be00a0ce649979a1a951620c07d86693b7281ce",
-  "releasedAt": "2026-12-27 20:37:27 UTC",
-  "status": "Read back 275c01a and 0be00a0 on the experiment only. V8 synthetic recovery controls passed (40 in the test file). Linux executor unavailable. Native Node, Python, Studio grants and sealed 354-pair replay are unverified. No hosted runs, Windows jobs, or production changes.",
-  "next": "Read project_lab/PROGRESS.md and NATIVE-RESUME.md and check PR, branch and lock before edits. Resume only unverified stages in a working Linux environment. Public cache not needed for the grant test. Never treat a skipped test as a pass."
+  "experimentHead": "0be00a0ce649979a1a951620c07d86693b7281ce"
 }
