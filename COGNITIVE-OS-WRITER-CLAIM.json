@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-cross-review-f07e3c1-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-reel-evidence-0fc8765-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 18:51:55 UTC",
-  "scope": "Only project_lab synthetic Studio checks and evidence. Rebuild both encoders while time and trial views are live or pending. No Windows, hosted jobs, private data, external models or production changes.",
+  "claimedAt": "2026-12-27 19:05:00 UTC",
+  "scope": "Only project_lab. Isolated offline shared-error review of fixed public records and synthetic reel boundaries. In-memory workspace if shell unavailable. No hosted jobs, external models, private inputs, Windows or core changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0fc8765ed8df3464da6e6fb76f9258f272b97bea",
-  "releasedAt": "2026-12-27 18:53:48 UTC",
-  "status": "Read back test and receipts. Four synthetic paired/cue display and encoder retirement combinations, all eight old views blocked and eight new scoped previews declined. CPU replay checked one new test. No hosted jobs, Windows, private data, external models, stable or core edits.",
-  "next": "Read project_lab/PROGRESS.md and CROSS-REVIEW.json. Compare adjacent, per-item and reel cue gaps across approved cuts. Avoid repeating established results. Recheck latest PR #6, coordination and experiment before edits."
+  "experimentHead": "0fc8765ed8df3464da6e6fb76f9258f272b97bea"
 }
