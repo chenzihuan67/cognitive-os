@@ -194,6 +194,11 @@ class Project:
             window=window,
         )
 
+    def point(self, key, start, x, y, *, steps=120):
+        from .points import inspect
+
+        return inspect(self._view, key, start, x, y, steps=steps)
+
     def regions(self, key, start_ms, end_ms):
         from .regions import inspect
 

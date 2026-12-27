@@ -82,6 +82,7 @@ jobs:
           python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r project_lab/requirements-camera.txt
           python -B -m project_lab.camera_trial
           python -B -m project_lab.region_trial
+          python -B -m project_lab.point_trial
       - name: Check transient timing with separate pinned CPU signal dependency
         run: |
           python -I -B -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r project_lab/requirements-signal.txt

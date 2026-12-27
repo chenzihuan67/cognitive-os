@@ -70,6 +70,16 @@ def run(argv=None):
     c.add_argument("--scope", default="public")
     from .action import CHOICES
 
+    c = cmd("point")
+    c.add_argument("key")
+    c.add_argument("start", type=int)
+    c.add_argument(
+        "x", type=int, help="horizontal position in millionths of displayed width"
+    )
+    c.add_argument(
+        "y", type=int, help="vertical position in millionths of displayed height"
+    )
+    c.add_argument("--steps", type=int, default=120)
     c = cmd("regions")
     c.add_argument("key")
     c.add_argument("start_ms", type=int)
@@ -318,6 +328,8 @@ def run(argv=None):
 
         reference = parse(read(args.checksums, 6 << 20))["reference"]
         return project.add_recording(args.part, reference, scope=args.scope)
+    if args.cmd == "point":
+        return project.point(args.key, args.start, args.x, args.y, steps=args.steps)
     if args.cmd == "regions":
         return project.regions(args.key, args.start_ms, args.end_ms)
     if args.cmd == "overlap":
