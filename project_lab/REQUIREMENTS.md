@@ -1,6 +1,6 @@
 # Cognitive OS 全部需求核对
 
-2026-12-27 · 个人实验分支 `experiment/video-understanding-20261227` · [项目接续记录](PROGRESS.md) · [系统接入边界](SYSTEM-STATUS.md) · [本次实测](PREPROCESS-CHECK.md)
+2026-12-27 · 个人实验分支 `experiment/video-understanding-20261227` · [项目接续记录](PROGRESS.md) · [系统接入边界](SYSTEM-STATUS.md) · [恢复复验](INDEX-REPLAY.md) · [预处理复验](PREPROCESS-CHECK.md)
 
 **算力协作已经用于项目开发。视听、教学与工作室仍处在实验阶段。** 固定测试通过并不意味着可以授权任意工作，也不能据此将私人资料交给实验代码。下表区分仓库实现、旧实机证据和当前验收。
 

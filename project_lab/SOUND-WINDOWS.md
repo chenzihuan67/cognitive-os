@@ -55,4 +55,4 @@ python -B -m unittest -v project_lab.test_sound_windows project_lab.test_sample_
 
 - [d2aa1c7](https://github.com/chenzihuan67/cognitive-os/commit/d2aa1c7b5309e3e58fa580877ff329b537dfaac0) 共 587 项，586 通过、1 跳过。系统隔离路径缺少 Node。单独使用已有 Node 24.22.3 验证导出读取器通过。第 17 次重开复用 16 批，执行 0 批。保留原始跳过。
 - 音频新增与关联测试 36 项通过。此前另两批及一次 CLI 复验有重叠，未叠加。另有原项目统计、教学与回归的 85 项针对性测试通过，版本与覆盖面不同，不合计为总数。
-- [eba4035](https://github.com/chenzihuan67/cognitive-os/commit/eba4035f8d21caecc04b5e696fd8111babf333e3) 复现并修正旧库缺失首批时先写入新批次、同名包可代替受审模块两个问题。复核 Node 只使用绝对目录中的指定可执行文件。针对性 16 项通过。包含新增声音测试的完整 609 项验收另计。
+- [eba4035](https://github.com/chenzihuan67/cognitive-os/commit/eba4035f8d21caecc04b5e696fd8111babf333e3) 复现并修正旧库缺失首批时先写入新批次、同名包可代替受审模块两个问题。复核 Node 只使用绝对目录中的指定可执行文件。针对性 16 项通过。包含新增声音测试的完整回归另计。609 个测试名与模块清单逐项吻合，608 通过，1 项因隔离路径无 Node 而跳过。单独复验时 16 项包含该独立读取器。第 17 次重开复用 16 组，未重新执行。该结果对应 eba4035，不能作为之后索引修改的整套验收。
