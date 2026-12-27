@@ -251,9 +251,10 @@ def _term(units, a, ra, b, rb, canon):
     return text
 
 
-def _read(view, scope, profiles, requests):
+def _read(view, scope, profiles, refs, checks, strict_frames, expected_binding):
     import numpy as np
 
+    requests = refs + checks
     with view.transaction() as (db, doc):
         state = indexes.snapshot(db, doc)
         dims = []
@@ -284,10 +285,33 @@ def _read(view, scope, profiles, requests):
                 for p, d in zip(profiles, dims, strict=True)
             ]
             selected = [units[n] for n in picks]
-            rows.append(
-                (name, vectors, proof, (asset, view.asset(db, asset), selected))
+            rows.append((name, vectors, proof, (asset, selected)))
+        generation = indexes.review_generation(db)
+        proofs = [p for _, _, p, _ in rows]
+        binding = digest(
+            encoded(
+                [
+                    "scene-review/4/strict-frames"
+                    if strict_frames
+                    else "scene-review/4",
+                    generation,
+                    scope,
+                    state["inventory"],
+                    profiles,
+                    refs,
+                    checks,
+                    proofs,
+                ]
             )
-        return state, indexes.retirement(db), rows
+        )
+        if expected_binding is not None:
+            require(binding == expected_binding, "request changed")
+        # Refuse a stale replay before opening any of the original videos.
+        material = [
+            (name, vectors, (asset, view.asset(db, asset), selected))
+            for name, vectors, _, (asset, selected) in rows
+        ]
+        return state, generation, binding, proofs, material
 
 
 def suggest(
@@ -305,26 +329,11 @@ def suggest(
     require(label(scope, 64) and first != second)
     profiles = [indexes._hex(first), indexes._hex(second)]
     refs, checks = _requests(examples, targets)
-    state, retirement, rows = _read(view, scope, profiles, refs + checks)
-    proofs = [p for _, _, p, _ in rows]
-    binding = digest(
-        encoded(
-            [
-                "scene-review/3/strict-frames" if strict_frames else "scene-review/3",
-                retirement,
-                scope,
-                state["inventory"],
-                profiles,
-                refs,
-                checks,
-                proofs,
-            ]
-        )
+    state, generation, binding, proofs, rows = _read(
+        view, scope, profiles, refs, checks, strict_frames, expected_binding
     )
-    if expected_binding is not None:
-        require(binding == expected_binding, "request changed")
     # Never hold a transaction during decode. Fail closed if the inventory moves.
-    checked = [(term, v, transitions.usable(*media)) for term, v, _, media in rows]
+    checked = [(term, v, transitions.usable(*media)) for term, v, media in rows]
 
     def votes(i):
         support = [(name, v[i], ok) for name, v, ok in checked[: len(refs)]]
@@ -342,7 +351,7 @@ def suggest(
         )
         results.append(dict(**proof, confirmed=False, **vote))
     require(
-        indexes.inspect(view, expected_retirement=retirement) == state,
+        indexes.inspect(view, expected_review=generation) == state,
         "inventory changed during scene review",
     )
     return dict(

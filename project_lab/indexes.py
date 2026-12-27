@@ -5,7 +5,7 @@ import math
 import re
 import struct
 
-from media_lab.portable import HEX, digest, encoded, receipt, require
+from media_lab.portable import HEX, ID, digest, encoded, receipt, require
 from media_lab.vision import expected
 
 
@@ -78,11 +78,28 @@ def snapshot(db, doc):
     )
 
 
-def inspect(view, *, expected_retirement=None):
+def review_generation(db):
+    """Original projects have only a content seal. Transfers also bind a local origin."""
+    columns = [r[1] for r in db.execute("PRAGMA gate.table_info(retention)")]
+    if columns == ["id", "seal"]:
+        return None, retirement(db)
+    require(columns == ["id", "seal", "review_origin"], "invalid review gate")
+    (origin,) = db.execute(
+        "SELECT review_origin FROM gate.retention WHERE id=1"
+    ).fetchone()
+    require(type(origin) is str and re.fullmatch(ID, origin), "invalid review origin")
+    return origin, retirement(db)
+
+
+def inspect(view, *, expected_retirement=None, expected_review=None):
     with view.transaction() as (db, doc):
         if expected_retirement is not None:
             require(
                 retirement(db) == expected_retirement, "index retired during review"
+            )
+        if expected_review is not None:
+            require(
+                review_generation(db) == expected_review, "index retired during review"
             )
         return snapshot(db, doc)
 

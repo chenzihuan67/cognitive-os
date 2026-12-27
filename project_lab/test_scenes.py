@@ -480,6 +480,56 @@ class ProjectScenes(unittest.TestCase):
             for trace in new["results"][0]["review"]:
                 self.assertIn("fragile_source_indexes", trace)
 
+    def test_unchanged_scene_vectors_after_handover(self):
+        self._transfer_check(restore=False)
+
+    def test_unchanged_scene_vectors_after_recovery(self):
+        self._transfer_check(restore=True)
+
+    def _transfer_check(self, *, restore):
+        from project_lab.recovery import recover
+
+        def both():
+            return [self.ask(strict_frames=k) for k in (False, True)]
+
+        def rebuild():
+            self.owner.drop_index(Fixed())
+            self.owner.index(Fixed())
+
+        state = self.owner.indexes()
+        initial = both()
+        rebuild()
+        later = both()
+        self.assertNotEqual(initial[0]["binding"], later[0]["binding"])
+        target = self.root.parent / "successor"
+        if restore:
+            backup = self.root.parent / "copy"
+            self.owner.recovery_copy(backup)
+            recover(self.root, head(self.root), backup, destination=target)
+        else:
+            self.owner.handover(target)
+        self.root = target
+        self.owner = self.live()
+        for encoder in (Fixed(), Fixed(3, "second")):
+            self.owner.index(encoder)
+        for before in (initial, later):
+            self.assertEqual(state, self.owner.indexes())
+            with patch.object(
+                self.owner._view, "asset", side_effect=AssertionError("payload")
+            ):
+                for strict, old in zip((False, True), before, strict=True):
+                    with self.assertRaisesRegex(ValueError, "request changed"):
+                        self.ask(strict_frames=strict, expected_binding=old["binding"])
+            fresh = both()
+            self.owner = self.live()
+            for strict, old, new in zip((False, True), before, fresh, strict=True):
+                self.assertEqual(old["results"], new["results"])
+                self.assertNotEqual(old["binding"], new["binding"])
+                self.assertEqual(
+                    self.ask(strict_frames=strict, expected_binding=new["binding"]), new
+                )
+            rebuild()
+
     def test_stale_after_identical_replacement_during_review(self):
         inventory = self.owner.indexes()
         request = self.ask()["binding"]

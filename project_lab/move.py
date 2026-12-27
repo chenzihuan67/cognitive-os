@@ -7,6 +7,7 @@ inside the final SQLite transaction. Cached embeddings are never carried over.
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from media_lab.portable import (
     digest,
@@ -47,7 +48,8 @@ def _populate(db, doc, hidden, *, paused=None):
         "CREATE TABLE incoming.retained(item TEXT PRIMARY KEY, body BLOB NOT NULL)"
     )
     db.execute(
-        "CREATE TABLE successor.retention(id INTEGER PRIMARY KEY CHECK(id=1),seal TEXT NOT NULL)"
+        "CREATE TABLE successor.retention(id INTEGER PRIMARY KEY CHECK(id=1),"
+        "seal TEXT NOT NULL, review_origin TEXT NOT NULL)"
     )
     for key, item in hidden.items():
         db.execute(
@@ -80,7 +82,13 @@ def _populate(db, doc, hidden, *, paused=None):
         require(
             row and len(row[0]) == size and digest(row[0]) == sha, "target integrity"
         )
-    db.execute("INSERT INTO successor.retention VALUES(1,?)", (_seal(doc, hidden),))
+    # A replacement catalog starts its own retirement counter. A fresh local
+    # origin prevents identical rebuilt vectors from reviving earlier bindings.
+    # Commit this on the successor gate in the authority-switch transaction.
+    db.execute(
+        "INSERT INTO successor.retention VALUES(1,?,?)",
+        (_seal(doc, hidden), uuid4().hex),
+    )
 
 
 def _switch(db, token, *, from_guard=False):
