@@ -34,6 +34,23 @@ class Batches(unittest.TestCase):
             with self.assertRaises(ValueError):
                 r.groups(names + [unexpected])
 
+    def test_optional_signal_solver_version_invalidates_cached_skips(self):
+        original = r.version
+
+        def unavailable(name):
+            if name == "scipy":
+                raise r.PackageNotFoundError(name)
+            return original(name)
+
+        with patch.object(r, "version", side_effect=unavailable):
+            before = r.binding()
+        with patch.object(
+            r,
+            "version",
+            side_effect=lambda n: "1.18.1" if n == "scipy" else original(n),
+        ):
+            self.assertNotEqual(before, r.binding())
+
     def test_resume_after_interruption_and_no_repeat(self):
         with (
             patch.object(r, "binding", return_value="a"),

@@ -77,7 +77,7 @@ def binding():
     pins["init_instance.py"] = digest(read(ROOT / "init_instance.py"))
     files = sorted(p.name for p in (ROOT / "project_lab").glob("test*.py"))
     deps = {}
-    for name in ("numpy", "av", "Pillow", "pysubs2", "opencv-python-headless"):
+    for name in ("numpy", "av", "Pillow", "pysubs2", "opencv-python-headless", "scipy"):
         try:
             deps[name] = version(name)
         except PackageNotFoundError:

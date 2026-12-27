@@ -107,7 +107,18 @@ class _PCM:
         )
 
 
-def _stream(view, doc, plans, rate, proof, parts, *, pcm=None, audio_scan=None):
+def _stream(
+    view,
+    doc,
+    plans,
+    rate,
+    proof,
+    parts,
+    *,
+    pcm=None,
+    audio_scan=None,
+    primary_deadline=None,
+):
     """Follow one item's clock exactly before moving on to the next item."""
     if pcm is None:  # Sheet rendering does not request an audio reference.
         pcm = _PCM(False, None)
@@ -116,9 +127,16 @@ def _stream(view, doc, plans, rate, proof, parts, *, pcm=None, audio_scan=None):
     for key, offset, length in plans:
         item = doc["items"][key]
         with view.transaction() as (db, _):
+            if primary_deadline is not None:
+                # Owner's timed pulse projection consumes the movie alone.
+                # Never run user callbacks inside the owner's transaction.
+                primary_deadline.check()
             blob = view.asset(db, item["assets"][0])
-            for a in item["assets"][1:]:
-                view.asset(db, a)
+            if primary_deadline is None:
+                for a in item["assets"][1:]:
+                    view.asset(db, a)
+        if primary_deadline is not None:
+            primary_deadline.check()
 
         def observe(samples):
             if pcm.enabled:
