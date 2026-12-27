@@ -509,3 +509,114 @@ class ContinuousOrder(unittest.TestCase):
                     self.assertEqual(actual, other)
                 checked += 1
         self.assertEqual(checked, 18954)
+
+
+class BurstOrder(unittest.TestCase):
+    def test_matches_every_contiguous_block_on_irregular_clocks(self):
+        from itertools import product
+        from project_lab.burst_order import decide
+
+        # Independent oracle: enumerate every possible *true* block and
+        # compare every known label. Do not use the edge method here.
+        spans = [(0, 2), (2, 3), (5, 6), (7, 10), (10, 11), (12, 14)]
+        checked = 0
+        for flags in product((True, False, None), repeat=len(spans)):
+            frames = [(*s, v) for s, v in zip(spans, flags, strict=True)]
+            rows = [r for r in frames if r[2] is not None]
+            n = len(rows)
+            blocks = []
+            for i in range(n + 1):
+                for j in range(i, n + 1):
+                    errors = [k for k in range(n) if (i <= k < j) != rows[k][2]]
+                    if not errors or errors[-1] - errors[0] < 2:
+                        blocks.append((i, j))
+            for c, d in (
+                (0, 1),
+                (1, 3),
+                (3, 5),
+                (2, 7),
+                (5, 6),
+                (5, 8),
+                (6, 7),
+                (7, 10),
+                (9, 11),
+                (11, 12),
+                (12, 14),
+                (14, 15),
+                (0, 15),
+            ):
+                results = set()
+                direct = True
+                for i, j in blocks:
+                    if i == j:
+                        results.add("hold")
+                    elif i and d <= rows[i - 1][0]:
+                        results.add("sound_first")
+                    elif j < n and rows[j][1] <= c:
+                        results.add("action_first")
+                    elif max(rows[i][0], c) < min(rows[j - 1][1], d):
+                        results.add("overlap")
+                        direct &= any(
+                            v and max(a, c) < min(b, d) for a, b, v in rows[i:j]
+                        )
+                    else:
+                        results.add("hold")
+                answer = (
+                    "conflict"
+                    if not results
+                    else "hold"
+                    if len(results) > 1
+                    else results.pop()
+                )
+                if answer == "overlap":
+                    answer = "witnessed" if direct else "inferred_overlap"
+                self.assertEqual(decide(iter(frames), (c, d)), answer, (flags, c, d))
+                checked += 1
+        self.assertEqual(checked, 9477)
+
+    def test_fast_flips_match_fresh_direct_inputs(self):
+        from project_lab.burst_order import decide, _flips, _scan
+
+        for i in range(10):
+            for j in range(i, 10):
+                frames = [(2 * k, 2 * k + 1, i <= k < j) for k in range(9)]
+                for sound in ((4, 9), (9, 10), (0, 1), (14, 16)):
+                    direct = []
+                    for pos in range(len(frames) - 1):
+                        changed = [
+                            (a, b, not v if k in (pos, pos + 1) else v)
+                            for k, (a, b, v) in enumerate(frames)
+                        ]
+                        direct.append(decide(changed, sound))
+                    self.assertEqual(list(_flips(_scan(frames, sound))), direct)
+
+    def test_gaps_witnesses_conflict_and_assumption_limit(self):
+        from fractions import Fraction
+        from project_lab.burst_order import decide
+
+        def frames(bits):
+            return ((i, i + 1, v) for i, v in enumerate(bits))
+
+        group = [True] * 3 + [None] + [True] * 3
+        self.assertEqual(decide(frames(group), (3, 4)), "inferred_overlap")
+        self.assertEqual(decide(frames(group), (0, Fraction(5, 2))), "witnessed")
+        self.assertEqual(decide(frames([True, None, True]), (0, 3)), "hold")
+        self.assertEqual(decide(frames([True, False] * 3), (0, 3)), "conflict")
+        # Three actual false positives would violate the assumption.
+        self.assertEqual(decide(frames([True] * 3 + [False] * 3), (0, 3)), "witnessed")
+        self.assertEqual(decide(frames([]), (0, 1)), "hold")
+        for row in ((4, 6, None), (6, 8, 1), (7, 7, True)):
+            with self.assertRaises(ValueError):
+                decide([*frames([True, False] * 3), row], (0, 1))
+        with self.assertRaises(ValueError):
+            decide(frames([]), (1, 1))
+
+    def test_unsealed_run_does_not_score(self):
+        from unittest.mock import patch
+        from project_lab import burst_order as burst
+
+        with patch.object(
+            burst.replay.study, "run", side_effect=AssertionError("read")
+        ):
+            with self.assertRaisesRegex(ValueError, "unsealed"):
+                burst.study(None, None, "wrong")
