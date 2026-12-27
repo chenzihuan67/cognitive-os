@@ -18,6 +18,8 @@ grant = dict(kind="duration", scope="public", expires=int(time()) + 120,
 summary = studio_review.once(owner, grant)
 ```
 
+需要核对[已索引字幕或转写](CUE-TRANSFER.md)时，单独申请 `kind="cues"`，明确选择一个频道和是否检查整帧覆盖。该授权不能新建转写或调用整片解码。统计不足只能暂缓。
+
 另一种申请对比两套试学规则。每组中的记录按素材、起始观测序号、该条修订号、终点观测序号、该条修订号排列。必须明确授权核对**每份所选视频的整个文件**。片段时长申请不允许直接升级为这种申请。
 
 ```python
