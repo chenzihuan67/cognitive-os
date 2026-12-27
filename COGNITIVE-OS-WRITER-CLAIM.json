@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-current-reviews-a15c9e9-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-separate-windows-9607414-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 09:32:03 UTC",
-  "scope": "Isolated project_lab and media_lab experiments only. Owner-only review of shared errors, expiring event authorization and cache retirement across project reviews. Authorized public and synthetic controls. No Windows dispatch, private materials, core or CI changes, external models or charges.",
+  "claimedAt": "2026-12-27 09:59:10 UTC",
+  "scope": "Only owner-side index-only multi-window coverage, bounded independent public and generated checks in project_lab and media_lab. No core, Windows, CI, outside models, paid resources or private material.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "9607414270023de40770b99da9e8a1bb8a8cabc1",
-  "status": "Code b3cdc08, a13508a, 793b3a4, 85e2711 and 34b2cb5. Evidence 9607414 in project_lab/CURRENT-REVIEWS.md and PROGRESS.md. Six stale review paths closed. In-memory compatibility failure found in CPU regression and fixed. Verified same-path transfer, expiry and source withdrawal. Optional challenge checks trade wrong answers for abstentions. Linux CPU 418/419 project passes plus a separate Node pass for the only skip, 113 media passes. No Windows, private media, external model, permanent Studio or core changes.",
-  "next": "Recheck PR #6, CI, current branch and coordination before a new claim. See CURRENT-REVIEWS.md for offline generated trial. Keep optional checks off by default. The 58-source replay still has one wrong and 50 withheld, with no evidence of coverage improvement. Seek independently authorized unseen material before changing any decision rule. Keep index-only requests separate from owner full-decode review. Household GPU and deployment remain out of scope.",
-  "releasedAt": "2026-12-27 09:53:37 UTC"
+  "status": "Resuming at 9607414. Prior handoff in project_lab/CURRENT-REVIEWS.md.",
+  "next": "Validate explicit independent windows, compare picture and sound controls, verify CPU regression and document results, then release."
 }
