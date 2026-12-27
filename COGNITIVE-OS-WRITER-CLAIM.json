@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-window-metadata-9522bf2-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-scoped-rebuild-d47e325-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 16:07:28 UTC",
-  "scope": "Personal project_lab and media_lab only. Local public or synthetic interval summaries in disposable Studio, limited metadata authority and revocation, independent learning and continuity controls. No production, private media, CI, Windows, outside inference or costs.",
+  "claimedAt": "2026-12-27 16:31:03 UTC",
+  "scope": "Only project_lab and media_lab, owner-side disposable Studio. Public/synthetic scoped review, retirement, reindex, assessment and continuity. No production, Windows, private files, remote tasks, external inference or costs.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "d47e325a807d2c3566304e45f29468afe5659da0",
-  "status": "Read back d47e325 with all 12 changed project_lab paths. Public Studio indexed cue windows, frame support opt-in, bounded cancellation, 48 public previews and 24 synthetic speech/subtitle checks. Cross-source joint replay 16/1024 steps safe on these 118 known questions. 541f129 CPU 674 passed and one Node skip passed separately, 78f8bb2 affected 141 passed. No adoption, deployment or Windows dispatch.",
-  "releasedAt": "2026-12-27 16:25:58 UTC",
-  "next": "See project_lab/CUE-TRANSFER.md and PROGRESS.md. Keep multi-grant review scoped. Test new public sources without selecting teachers from known answers. No private media or daily Studio access."
+  "status": "Personal Codex running isolated local review and test development.",
+  "next": "Read back experiment tree and document evidence before release."
 }
