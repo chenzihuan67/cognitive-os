@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-current-reviews-a15c9e9-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 09:32:03 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "a15c9e9519981dad5116f4b13a3e6b450d2ad2d2",
-  "status": "Resuming from a15c9e9 in personal experiment. Prior evidence in project_lab/EVENT-REVIEW.md.",
-  "next": "Run isolated synthetic controls and local CPU regressions. Publish evidence only on experiment and release via CAS."
+  "experimentHead": "9607414270023de40770b99da9e8a1bb8a8cabc1",
+  "status": "Code b3cdc08, a13508a, 793b3a4, 85e2711 and 34b2cb5. Evidence 9607414 in project_lab/CURRENT-REVIEWS.md and PROGRESS.md. Six stale review paths closed. In-memory compatibility failure found in CPU regression and fixed. Verified same-path transfer, expiry and source withdrawal. Optional challenge checks trade wrong answers for abstentions. Linux CPU 418/419 project passes plus a separate Node pass for the only skip, 113 media passes. No Windows, private media, external model, permanent Studio or core changes.",
+  "next": "Recheck PR #6, CI, current branch and coordination before a new claim. See CURRENT-REVIEWS.md for offline generated trial. Keep optional checks off by default. The 58-source replay still has one wrong and 50 withheld, with no evidence of coverage improvement. Seek independently authorized unseen material before changing any decision rule. Keep index-only requests separate from owner full-decode review. Household GPU and deployment remain out of scope.",
+  "releasedAt": "2026-12-27 09:53:37 UTC"
 }
