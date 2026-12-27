@@ -1,0 +1,1657 @@
+{
+  "commit": "f49af54a38f97744a0af907321e71ac8519649b9",
+  "as_of_utc": "2026-12-27",
+  "boundary": "Public isolated experiments. All new local inference is on Linux CPU. No home device, private use, billing or permission claim.",
+  "video": {
+    "protocol": [
+      "d3a2cb8b45b8c5665f401ec7e3ded1479efb62e9a43c458f6925f94b871ff742",
+      [
+        "five-displays/1",
+        "a78b0e28d6e288d1dd18c13319806a0ad9cb84bceed8f90e0d180c44c57a3a76",
+        [
+          "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+          "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+        ]
+      ],
+      "41bd9bacf1df8ce344b83c8609f69ac9cbafef0f5d92d4b0f194859d7a2cffb4",
+      "ff019e113aabaf010b8b3a3c667a2f82d68cc2b504605a1f071ba3eebca78ae8"
+    ],
+    "predictions_sha256": "f9bd0513082120d26d5e1484cef19504397850e2c2b204bc54ac7ba792dfc3d2",
+    "scored_report_sha256": "df7a37f4a0e20eebdcb28889e585f00c1302aab91ea831d763bc896d630d7c87",
+    "summary_matches_previous": true,
+    "trace": {
+      "audit": "34cbac19969f6370f72a93c2453e292ab9befa589deeb1da7351ea74ab228b02",
+      "cached_clips": 59,
+      "combined": {
+        "per_class": {
+          "0": {
+            "changed": 34,
+            "sources": 8,
+            "trials": 576
+          },
+          "1": {
+            "changed": 20,
+            "sources": 8,
+            "trials": 576
+          },
+          "2": {
+            "changed": 38,
+            "sources": 4,
+            "trials": 288
+          },
+          "3": {
+            "changed": 22,
+            "sources": 3,
+            "trials": 216
+          }
+        },
+        "per_source": {
+          "video_10277": 8,
+          "video_10325": 1,
+          "video_10398": 5,
+          "video_2168": 1,
+          "video_2292": 5,
+          "video_284": 7,
+          "video_3373": 5,
+          "video_4048": 2,
+          "video_4142": 4,
+          "video_4575": 1,
+          "video_4630": 6,
+          "video_5381": 8,
+          "video_5559": 7,
+          "video_6027": 3,
+          "video_7021": 6,
+          "video_7262": 8,
+          "video_7937": 6,
+          "video_8164": 4,
+          "video_8167": 2,
+          "video_8285": 2,
+          "video_8527": 2,
+          "video_8746": 18,
+          "video_881": 3
+        },
+        "totals": {
+          "changed": 114,
+          "dissent": 64,
+          "frame_decisions": 360,
+          "no_block": 31,
+          "source_sensitive": 39,
+          "time_sensitive": 2,
+          "total": 1656,
+          "unchanged": 1542,
+          "withheld": 0
+        }
+      },
+      "diagnostic": {
+        "per_class": {
+          "0": {
+            "changed": 14,
+            "sources": 8,
+            "trials": 224
+          },
+          "1": {
+            "changed": 11,
+            "sources": 8,
+            "trials": 224
+          },
+          "2": {
+            "changed": 20,
+            "sources": 4,
+            "trials": 112
+          },
+          "3": {
+            "changed": 11,
+            "sources": 3,
+            "trials": 84
+          }
+        },
+        "per_source": {
+          "video_10277": 5,
+          "video_10325": 0,
+          "video_10398": 2,
+          "video_2168": 0,
+          "video_2292": 1,
+          "video_284": 2,
+          "video_3373": 3,
+          "video_4048": 1,
+          "video_4142": 1,
+          "video_4575": 0,
+          "video_4630": 5,
+          "video_5381": 5,
+          "video_5559": 3,
+          "video_6027": 2,
+          "video_7021": 3,
+          "video_7262": 3,
+          "video_7937": 3,
+          "video_8164": 2,
+          "video_8167": 2,
+          "video_8285": 1,
+          "video_8527": 2,
+          "video_8746": 7,
+          "video_881": 3
+        },
+        "totals": {
+          "changed": 56,
+          "dissent": 21,
+          "frame_decisions": 140,
+          "no_block": 16,
+          "source_sensitive": 12,
+          "total": 644,
+          "unchanged": 588,
+          "withheld": 0
+        }
+      },
+      "feature_checksums": "bc8a0683f83030c325d304ffd2581c1f18e8a16995a630feac0532be640aa806",
+      "ground_truth_read": false,
+      "model_calls": 0,
+      "models": [
+        "openclip32",
+        "siglip"
+      ],
+      "new": {
+        "per_class": {
+          "0": {
+            "changed": 20,
+            "sources": 8,
+            "trials": 352
+          },
+          "1": {
+            "changed": 9,
+            "sources": 8,
+            "trials": 352
+          },
+          "2": {
+            "changed": 18,
+            "sources": 4,
+            "trials": 176
+          },
+          "3": {
+            "changed": 11,
+            "sources": 3,
+            "trials": 132
+          }
+        },
+        "per_source": {
+          "video_10277": 3,
+          "video_10325": 1,
+          "video_10398": 3,
+          "video_2168": 1,
+          "video_2292": 4,
+          "video_284": 5,
+          "video_3373": 2,
+          "video_4048": 1,
+          "video_4142": 3,
+          "video_4575": 1,
+          "video_4630": 1,
+          "video_5381": 3,
+          "video_5559": 4,
+          "video_6027": 1,
+          "video_7021": 3,
+          "video_7262": 5,
+          "video_7937": 3,
+          "video_8164": 2,
+          "video_8167": 0,
+          "video_8285": 1,
+          "video_8527": 0,
+          "video_8746": 11,
+          "video_881": 0
+        },
+        "totals": {
+          "changed": 58,
+          "dissent": 43,
+          "frame_decisions": 220,
+          "no_block": 15,
+          "source_sensitive": 27,
+          "time_sensitive": 2,
+          "total": 1012,
+          "unchanged": 954,
+          "withheld": 0
+        }
+      },
+      "project_storage_and_decode_simulated": true,
+      "replay": [
+        {
+          "batches": [
+            22,
+            14
+          ],
+          "mismatches": 0,
+          "route": "frozen_order",
+          "traces": 72
+        },
+        {
+          "batches": [
+            22,
+            14
+          ],
+          "mismatches": 0,
+          "route": "reversed_sources",
+          "traces": 72
+        },
+        {
+          "batches": [
+            1,
+            32,
+            3
+          ],
+          "mismatches": 0,
+          "route": "rebatched_targets",
+          "traces": 72
+        },
+        {
+          "batches": [
+            13,
+            7,
+            16
+          ],
+          "mismatches": 0,
+          "route": "suggest_table",
+          "traces": 72
+        }
+      ],
+      "revision": "f49af54a38f97744a0af907321e71ac8519649b9",
+      "synthetic": {
+        "changed": 2,
+        "decisions": 8,
+        "synthetic_queries": 2,
+        "unchanged": 4,
+        "withheld": 2
+      },
+      "traces_digest": "4bbe3baf5496661a680e02d113ca6bf01f0e832f03d2c58c12eb0fed7b2c6975"
+    },
+    "cpu_recount": {
+      "counts": "1fa43558898f3284e8396ffcbf6df1536a1c367fca1d5659c2bc23da6fa22e61",
+      "matched": true,
+      "metrics": 56,
+      "model_calls": 0,
+      "payload": "3458c1674a15ec30cc70f3969da422cb6ccce5dec256426c8d50baca60426542",
+      "rows": 7344,
+      "temporary_removed": true
+    },
+    "clock_grid": {
+      "counts": {
+        "full_all_five_distinct_available": 4334,
+        "full_fallback": 2817,
+        "full_match": 29988,
+        "full_windows": 6561,
+        "mismatch": 0,
+        "sparse_all_five_distinct_available": 599,
+        "sparse_fallback": 12868,
+        "sparse_match": 19937,
+        "sparse_windows": 6561,
+        "total_marks": 65610
+      },
+      "frames": 8,
+      "lengths": [
+        1,
+        2,
+        5
+      ],
+      "missing": [
+        2,
+        5
+      ],
+      "offset": 19,
+      "synthetic": true,
+      "time_base": [
+        1001,
+        30000
+      ]
+    },
+    "synthetic_projects": {
+      "commit": "f49af54",
+      "scope": "synthetic only",
+      "cli_reverse_reference_order_exact": true,
+      "proof": {
+        "support_hits": [
+          5,
+          5,
+          5,
+          5
+        ],
+        "target_hits": 0,
+        "positions": [
+          2,
+          3,
+          4,
+          6,
+          7
+        ]
+      },
+      "review": {
+        "hidden": true,
+        "channels": 2,
+        "trigger": [
+          "source_sensitive",
+          "source_sensitive"
+        ],
+        "valid_canonical_refs": true,
+        "dissent": [
+          4,
+          6,
+          7
+        ]
+      },
+      "window": {
+        "same_samples": true,
+        "different_window": true,
+        "different_window_spans": true,
+        "stale": "ValueError"
+      },
+      "privacy": {
+        "no_extraneous_payload": true,
+        "blank_trace_hidden": true,
+        "allowed_explicit_suggestion": true,
+        "other_scope": "ValueError",
+        "wrong_purpose": "ValueError"
+      },
+      "no_model_or_edit": true,
+      "another_project": {
+        "other_binding": "ValueError",
+        "other_support": "KeyError",
+        "other_target": "KeyError"
+      },
+      "identical_rebuild": {
+        "same_inventory": true,
+        "binding_changed": true,
+        "old_request": "ValueError",
+        "new_replay": true
+      },
+      "retired_rebuilt_during_decode": {
+        "rejected": "ValueError",
+        "same_inventory": true
+      },
+      "withdrawn": {
+        "stale_owner": "ValueError",
+        "fresh_owner": "KeyError"
+      },
+      "temporary_data_removed": true
+    },
+    "sensitivity": {
+      "inputs": {
+        "audit": "34cbac19969f6370f72a93c2453e292ab9befa589deeb1da7351ea74ab228b02",
+        "predictions": "893a089b8defe84ede23332c7173b2b6fb1de8d277f53d5564f82531763d26bb",
+        "scene_revision": "87dc92e7d6103fe77802862d3d4b1e4df8461457"
+      },
+      "checked_shared_cells": 432,
+      "analyzed_new": 22,
+      "diagnostics_excluded": 14,
+      "references": 23,
+      "deletion_decisions": 1012,
+      "models": [
+        "openclip32",
+        "siglip"
+      ],
+      "groups": {
+        "center_disagreement": 12,
+        "stable_agreement": 3,
+        "source_only": 4,
+        "source_and_time": 3,
+        "time_only": 0
+      },
+      "review_queue": [
+        {
+          "public_id": "video_8746",
+          "affected": 9,
+          "openclip32": 5,
+          "siglip": 6,
+          "on_disagreement": 5,
+          "on_agreement": 4,
+          "both_models_change": 2,
+          "same_new_class": 2,
+          "agreement_to_disagreement": 2,
+          "on_time_consistent_agreement": 3,
+          "sole_source_time_consistent": 2,
+          "disagreement_to_agreement": 2
+        },
+        {
+          "public_id": "video_7262",
+          "affected": 4,
+          "openclip32": 2,
+          "siglip": 3,
+          "on_disagreement": 1,
+          "on_agreement": 3,
+          "both_models_change": 1,
+          "same_new_class": 1,
+          "agreement_to_disagreement": 2,
+          "on_time_consistent_agreement": 1,
+          "sole_source_time_consistent": 1,
+          "disagreement_to_agreement": 0
+        },
+        {
+          "public_id": "video_284",
+          "affected": 4,
+          "openclip32": 3,
+          "siglip": 2,
+          "on_disagreement": 2,
+          "on_agreement": 2,
+          "both_models_change": 1,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 2,
+          "on_time_consistent_agreement": 1,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 1
+        },
+        {
+          "public_id": "video_3373",
+          "affected": 2,
+          "openclip32": 0,
+          "siglip": 2,
+          "on_disagreement": 0,
+          "on_agreement": 2,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 2,
+          "on_time_consistent_agreement": 1,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 0
+        },
+        {
+          "public_id": "video_8164",
+          "affected": 2,
+          "openclip32": 0,
+          "siglip": 2,
+          "on_disagreement": 0,
+          "on_agreement": 2,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 2,
+          "on_time_consistent_agreement": 1,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 0
+        },
+        {
+          "public_id": "video_2292",
+          "affected": 4,
+          "openclip32": 2,
+          "siglip": 2,
+          "on_disagreement": 3,
+          "on_agreement": 1,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 1,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 2
+        },
+        {
+          "public_id": "video_5559",
+          "affected": 4,
+          "openclip32": 0,
+          "siglip": 4,
+          "on_disagreement": 3,
+          "on_agreement": 1,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 1,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 2
+        },
+        {
+          "public_id": "video_10398",
+          "affected": 3,
+          "openclip32": 1,
+          "siglip": 2,
+          "on_disagreement": 2,
+          "on_agreement": 1,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 1,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 2
+        },
+        {
+          "public_id": "video_5381",
+          "affected": 3,
+          "openclip32": 0,
+          "siglip": 3,
+          "on_disagreement": 2,
+          "on_agreement": 1,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 1,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 1
+        },
+        {
+          "public_id": "video_7021",
+          "affected": 3,
+          "openclip32": 1,
+          "siglip": 2,
+          "on_disagreement": 2,
+          "on_agreement": 1,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 1,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 1
+        },
+        {
+          "public_id": "video_7937",
+          "affected": 3,
+          "openclip32": 1,
+          "siglip": 2,
+          "on_disagreement": 2,
+          "on_agreement": 1,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 1,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 2
+        },
+        {
+          "public_id": "video_6027",
+          "affected": 1,
+          "openclip32": 0,
+          "siglip": 1,
+          "on_disagreement": 0,
+          "on_agreement": 1,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 1,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 0
+        },
+        {
+          "public_id": "video_10277",
+          "affected": 3,
+          "openclip32": 2,
+          "siglip": 1,
+          "on_disagreement": 3,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 2
+        },
+        {
+          "public_id": "video_4142",
+          "affected": 3,
+          "openclip32": 3,
+          "siglip": 0,
+          "on_disagreement": 3,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 2
+        },
+        {
+          "public_id": "video_10325",
+          "affected": 1,
+          "openclip32": 0,
+          "siglip": 1,
+          "on_disagreement": 1,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 1
+        },
+        {
+          "public_id": "video_2168",
+          "affected": 1,
+          "openclip32": 0,
+          "siglip": 1,
+          "on_disagreement": 1,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 1
+        },
+        {
+          "public_id": "video_4048",
+          "affected": 1,
+          "openclip32": 1,
+          "siglip": 0,
+          "on_disagreement": 1,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 1
+        },
+        {
+          "public_id": "video_4575",
+          "affected": 1,
+          "openclip32": 1,
+          "siglip": 0,
+          "on_disagreement": 1,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 1
+        },
+        {
+          "public_id": "video_4630",
+          "affected": 1,
+          "openclip32": 0,
+          "siglip": 1,
+          "on_disagreement": 1,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 1
+        },
+        {
+          "public_id": "video_8285",
+          "affected": 1,
+          "openclip32": 0,
+          "siglip": 1,
+          "on_disagreement": 1,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 0
+        },
+        {
+          "public_id": "video_8167",
+          "affected": 0,
+          "openclip32": 0,
+          "siglip": 0,
+          "on_disagreement": 0,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 0
+        },
+        {
+          "public_id": "video_8527",
+          "affected": 0,
+          "openclip32": 0,
+          "siglip": 0,
+          "on_disagreement": 0,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 0
+        },
+        {
+          "public_id": "video_881",
+          "affected": 0,
+          "openclip32": 0,
+          "siglip": 0,
+          "on_disagreement": 0,
+          "on_agreement": 0,
+          "both_models_change": 0,
+          "same_new_class": 0,
+          "agreement_to_disagreement": 0,
+          "on_time_consistent_agreement": 0,
+          "sole_source_time_consistent": 0,
+          "disagreement_to_agreement": 0
+        }
+      ],
+      "sensitive_agreements": [
+        {
+          "target": "video_5818",
+          "base": [
+            0,
+            0
+          ],
+          "frame_votes": [
+            5,
+            4
+          ],
+          "changes": {
+            "video_8164": [
+              0,
+              1
+            ],
+            "video_3373": [
+              0,
+              1
+            ],
+            "video_284": [
+              2,
+              1
+            ],
+            "video_8746": [
+              2,
+              0
+            ]
+          }
+        },
+        {
+          "target": "video_2829",
+          "base": [
+            2,
+            2
+          ],
+          "frame_votes": [
+            4,
+            2
+          ],
+          "changes": {
+            "video_10398": [
+              2,
+              3
+            ],
+            "video_7021": [
+              2,
+              3
+            ],
+            "video_8746": [
+              2,
+              3
+            ],
+            "video_7262": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "target": "video_7305",
+          "base": [
+            2,
+            2
+          ],
+          "frame_votes": [
+            5,
+            4
+          ],
+          "changes": {
+            "video_8746": [
+              3,
+              3
+            ]
+          }
+        },
+        {
+          "target": "video_6883",
+          "base": [
+            1,
+            1
+          ],
+          "frame_votes": [
+            3,
+            4
+          ],
+          "changes": {
+            "video_8164": [
+              1,
+              0
+            ],
+            "video_6027": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "target": "video_10426",
+          "base": [
+            2,
+            2
+          ],
+          "frame_votes": [
+            5,
+            4
+          ],
+          "changes": {
+            "video_8746": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "target": "video_1370",
+          "base": [
+            3,
+            3
+          ],
+          "frame_votes": [
+            5,
+            3
+          ],
+          "changes": {
+            "video_2292": [
+              3,
+              0
+            ],
+            "video_3373": [
+              3,
+              0
+            ],
+            "video_284": [
+              3,
+              0
+            ],
+            "video_5559": [
+              3,
+              0
+            ],
+            "video_5381": [
+              3,
+              0
+            ],
+            "video_7262": [
+              3,
+              0
+            ],
+            "video_7937": [
+              3,
+              0
+            ]
+          }
+        },
+        {
+          "target": "video_8902",
+          "base": [
+            3,
+            3
+          ],
+          "frame_votes": [
+            4,
+            5
+          ],
+          "changes": {
+            "video_7262": [
+              1,
+              1
+            ]
+          }
+        }
+      ],
+      "ground_truth_read": false,
+      "model_calls": 0,
+      "adjusted_thresholds": false
+    },
+    "original_project": {
+      "encodings": 196,
+      "old_binding_denied": true,
+      "original_mp4": true,
+      "profiles": [
+        "openclip32",
+        "siglip"
+      ],
+      "protocol": 3,
+      "replayed": true,
+      "review_model_calls": 0,
+      "summary": [
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "count": 14,
+          "name": "video_10277",
+          "positions": [
+            1,
+            4,
+            6,
+            8,
+            11
+          ]
+        },
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "count": 12,
+          "name": "video_5381",
+          "positions": [
+            1,
+            3,
+            5,
+            8,
+            10
+          ]
+        },
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "count": 18,
+          "name": "video_7262",
+          "positions": [
+            2,
+            5,
+            8,
+            11,
+            15
+          ]
+        },
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "center_agreement": false,
+          "count": 16,
+          "name": "video_7305",
+          "positions": [
+            1,
+            4,
+            7,
+            10,
+            13
+          ],
+          "status": "insufficient"
+        },
+        {
+          "at_mark": [
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "count": 22,
+          "name": "video_8746",
+          "positions": [
+            2,
+            6,
+            10,
+            14,
+            18
+          ]
+        },
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "center_agreement": true,
+          "count": 16,
+          "name": "video_8902",
+          "positions": [
+            1,
+            4,
+            7,
+            10,
+            13
+          ],
+          "status": "insufficient"
+        }
+      ],
+      "swapped_profiles_match": true,
+      "targets": [
+        "video_8902",
+        "video_7305"
+      ],
+      "teaching": [
+        "video_8746",
+        "video_5381",
+        "video_7262",
+        "video_10277"
+      ],
+      "withdrawal_blocked": true,
+      "covered_marks": 1,
+      "total_marks": 30,
+      "index_return": {
+        "openclip32": {
+          "encoded": 8,
+          "profile": "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+          "reused": 90,
+          "stop": "complete",
+          "total": 98
+        },
+        "siglip": {
+          "encoded": 8,
+          "profile": "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad",
+          "reused": 90,
+          "stop": "complete",
+          "total": 98
+        }
+      }
+    }
+  },
+  "audio": {
+    "design": {
+      "id": "speech-time-87-v1",
+      "source": "THCHS-30, Wang & Zhang 2015, OpenSLR 18 Apache 2.0, cached public test split only",
+      "base_manifest_sha256": "8e1a38057374d94161289329418b1dfa05ac556ace9b4260053d8b66e8514f44",
+      "source_slots": [
+        [
+          0,
+          3
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          8,
+          11
+        ]
+      ],
+      "selection": "First six pre-existing group indices in disjoint consecutive pairs. Alternate common-distinct and distinct-common prompts. No choices based on ASR outcomes. No replacements.",
+      "sample_rate": 16000,
+      "silence_samples": 16000,
+      "mix": "Raw PCM16 mono A, exactly one second of digital zero, raw PCM16 mono B. No fades or edits to source signals. Retain natural silence.",
+      "models": [
+        "Vosk small-cn 0.22 unprompted word times",
+        "Whisper Tiny Chinese T0 beam1 VAD off, no preceding context, word timestamps on"
+      ],
+      "score": "Round word boundaries to nearest 16 kHz integer sample. Use half-open intervals. Primary timing classes A inside, B inside, entirely silence, crosses silence, invalid/out-of-bounds. Never clip or repair. Include only fully contained positive intervals in primary text scores. Mark overlaps separately. Also check midpoint assignment as sensitivity only.",
+      "text": "Reuse NFKC casefold plus punctuation and whitespace removal, no script repair. Unit Levenshtein on each assigned string vs own and opposite reference. Positive direction only if nonempty and own distance strictly lower. Correct full order requires both sides in positive direction. Record exact and character edit totals separately.",
+      "limits": "Diagnostic derivation from previously used clips, known timing of joins only. Not a word timing benchmark. Denominators reflect model segmentation. Never merge with earlier acceptance or training."
+    },
+    "origin": {
+      "source": {
+        "name": "THCHS-30 test",
+        "primary": "https://www.openslr.org/18/",
+        "mirror": "https://huggingface.co/datasets/FluidInference/THCHS-30-tests",
+        "revision": "cb125be05c3059f5ef7ad796dfd460a026508dff",
+        "reference_sha256": "278d09ff47f216d7f2121611b2469274363198a017d7a9327807aa1d09f9fdf9",
+        "license": "Apache-2.0",
+        "citation": "Wang & Zhang, THCHS-30: A Free Chinese Speech Corpus, 2015, arXiv 1512.01882",
+        "access": "public, no credentials",
+        "speaker_groups": "Ten prefix groups according to Kaldi THCHS-30 data preparation; no biometric inference"
+      },
+      "models": {
+        "vosk": {
+          "net_sha256": "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba",
+          "wheel_sha256": "25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f",
+          "command_grammar": false,
+          "word_timing_requested": true,
+          "block_pcm_bytes": 4000,
+          "weight_reuse": true
+        },
+        "tiny": {
+          "snapshot_revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+          "weights_sha256": "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1",
+          "language": "zh",
+          "beam": 1,
+          "temperature": 0,
+          "vad": false,
+          "word_timestamps": true,
+          "condition_on_previous_text": false,
+          "weights": "int8",
+          "threads": 1
+        }
+      },
+      "prior_sources_sha256": "804f977e91cb6b5991a4d9232cc46b5b330e1992e0c67dba2e329fa4fe8ba57a",
+      "prior_support_sha256": {
+        "score.py": "eaee842311450ae018e508547034f0ccd4c317c7d0394d3f6ffec463600c5cf2",
+        "diagnostic.py": "eae7334fb7dfea7fdc157632ed8e54a7221469ae4061181a4aea47b100a7524c"
+      },
+      "project_sha256": {
+        "media_lab/align.py": "61daa54d7defbe6dcf2442e89a083e6a69353aa27534ae8d26a3e7ee1c3ef87c",
+        "media_lab/decode.py": "429193e69253a1133e2b42122b746286bf5a26fdb504320ab7bcb57b875c6eb0",
+        "media_lab/portable.py": "716094274d7185396d3ca5763e384e92dc59099271dfab59029c4140ce1355e1",
+        "media_lab/speech_review.py": "6f310aae10a6a28d0e4e3390e6e76020d4ebc8029923873cc6aabe464e8984c8",
+        "media_lab/vosk_review.py": "fd6d6ed85bd3a8d68be8f7bf137a9cdd38a53858eb1434400af146b6fc3a2c97",
+        "cognitive_os/linux_worker_policy.py": "48c2e3633f781ce3c27f694118fba1d0dfbe12d2b864e60f027c61e640957a11"
+      },
+      "limits": "No independent phoneme or word onset truth. Only concatenation order and inserted silence are known."
+    },
+    "trial": {
+      "design": "0b1619ba9ee83c602b8e21948734cc08da32d385b3325156c8995fbdc8deb837",
+      "controls": 9,
+      "verified_pairs": 3,
+      "independent_source_clips": 6,
+      "distinct_reference_sentences": 4,
+      "audio_samples": 917216,
+      "silent_samples_each": 16000,
+      "sample_rate": 16000,
+      "source": "THCHS-30, Wang & Zhang 2015, OpenSLR 18 Apache 2.0, cached public test split only",
+      "limits": "Diagnostic derivation from previously used clips, known timing of joins only. Not a word timing benchmark. Denominators reflect model segmentation. Never merge with earlier acceptance or training.",
+      "estimates": {
+        "vosk": {
+          "summary": {
+            "timing": {
+              "clips": 3,
+              "A": 57,
+              "B": 57,
+              "silence": 0,
+              "crosses_silence": 0,
+              "invalid": 0,
+              "zero_length": 0,
+              "out_of_bounds": 0,
+              "negative_duration": 0,
+              "overlapping_preceding": 0,
+              "silence_midpoint": 0,
+              "intervals": 114,
+              "overlap_silence_sample_sum": 0,
+              "project_word_validation_pass": 3
+            },
+            "strict": {
+              "sides": 6,
+              "direction_correct": 6,
+              "direction_opposite": 0,
+              "ambiguous": 0,
+              "withheld": 0,
+              "exact": 0,
+              "direction_correct_but_content_wrong": 6,
+              "reference_chars": 186,
+              "own_edits": 54,
+              "swapped_edits": 191,
+              "pairs_in_order": 3,
+              "cer": 0.290323
+            },
+            "midpoint_sensitivity": {
+              "sides": 6,
+              "direction_correct": 6,
+              "direction_opposite": 0,
+              "ambiguous": 0,
+              "withheld": 0,
+              "exact": 0,
+              "direction_correct_but_content_wrong": 6,
+              "reference_chars": 186,
+              "own_edits": 54,
+              "swapped_edits": 191,
+              "pairs_in_order": 3,
+              "cer": 0.290323
+            }
+          },
+          "by_pair": [
+            {
+              "timing": {
+                "clips": 1,
+                "A": 20,
+                "B": 17,
+                "silence": 0,
+                "crosses_silence": 0,
+                "invalid": 0,
+                "zero_length": 0,
+                "out_of_bounds": 0,
+                "negative_duration": 0,
+                "overlapping_preceding": 0,
+                "silence_midpoint": 0,
+                "intervals": 37,
+                "overlap_silence_sample_sum": 0,
+                "project_word_validation_pass": 1
+              },
+              "strict": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 23,
+                "swapped_edits": 61,
+                "pairs_in_order": 1
+              },
+              "midpoint_sensitivity": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 23,
+                "swapped_edits": 61,
+                "pairs_in_order": 1
+              }
+            },
+            {
+              "timing": {
+                "clips": 1,
+                "A": 18,
+                "B": 20,
+                "silence": 0,
+                "crosses_silence": 0,
+                "invalid": 0,
+                "zero_length": 0,
+                "out_of_bounds": 0,
+                "negative_duration": 0,
+                "overlapping_preceding": 0,
+                "silence_midpoint": 0,
+                "intervals": 38,
+                "overlap_silence_sample_sum": 0,
+                "project_word_validation_pass": 1
+              },
+              "strict": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 13,
+                "swapped_edits": 66,
+                "pairs_in_order": 1
+              },
+              "midpoint_sensitivity": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 13,
+                "swapped_edits": 66,
+                "pairs_in_order": 1
+              }
+            },
+            {
+              "timing": {
+                "clips": 1,
+                "A": 19,
+                "B": 20,
+                "silence": 0,
+                "crosses_silence": 0,
+                "invalid": 0,
+                "zero_length": 0,
+                "out_of_bounds": 0,
+                "negative_duration": 0,
+                "overlapping_preceding": 0,
+                "silence_midpoint": 0,
+                "intervals": 39,
+                "overlap_silence_sample_sum": 0,
+                "project_word_validation_pass": 1
+              },
+              "strict": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 18,
+                "swapped_edits": 64,
+                "pairs_in_order": 1
+              },
+              "midpoint_sensitivity": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 18,
+                "swapped_edits": 64,
+                "pairs_in_order": 1
+              }
+            }
+          ],
+          "decode_wall_seconds": 47.3011
+        },
+        "tiny": {
+          "summary": {
+            "timing": {
+              "clips": 3,
+              "A": 87,
+              "B": 62,
+              "silence": 0,
+              "crosses_silence": 1,
+              "invalid": 3,
+              "zero_length": 3,
+              "out_of_bounds": 0,
+              "negative_duration": 0,
+              "overlapping_preceding": 0,
+              "silence_midpoint": 0,
+              "intervals": 153,
+              "overlap_silence_sample_sum": 2976,
+              "project_word_validation_pass": 0
+            },
+            "strict": {
+              "sides": 6,
+              "direction_correct": 5,
+              "direction_opposite": 0,
+              "ambiguous": 0,
+              "withheld": 1,
+              "exact": 0,
+              "direction_correct_but_content_wrong": 5,
+              "reference_chars": 186,
+              "own_edits": 133,
+              "swapped_edits": 188,
+              "pairs_in_order": 2,
+              "cer": 0.715054
+            },
+            "midpoint_sensitivity": {
+              "sides": 6,
+              "direction_correct": 5,
+              "direction_opposite": 0,
+              "ambiguous": 0,
+              "withheld": 1,
+              "exact": 0,
+              "direction_correct_but_content_wrong": 5,
+              "reference_chars": 186,
+              "own_edits": 132,
+              "swapped_edits": 189,
+              "pairs_in_order": 2,
+              "cer": 0.709677
+            }
+          },
+          "by_pair": [
+            {
+              "timing": {
+                "clips": 1,
+                "A": 28,
+                "B": 34,
+                "silence": 0,
+                "crosses_silence": 0,
+                "invalid": 1,
+                "zero_length": 1,
+                "out_of_bounds": 0,
+                "negative_duration": 0,
+                "overlapping_preceding": 0,
+                "silence_midpoint": 0,
+                "intervals": 63,
+                "overlap_silence_sample_sum": 0,
+                "project_word_validation_pass": 0
+              },
+              "strict": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 40,
+                "swapped_edits": 64,
+                "pairs_in_order": 1
+              },
+              "midpoint_sensitivity": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 40,
+                "swapped_edits": 64,
+                "pairs_in_order": 1
+              }
+            },
+            {
+              "timing": {
+                "clips": 1,
+                "A": 31,
+                "B": 28,
+                "silence": 0,
+                "crosses_silence": 1,
+                "invalid": 1,
+                "zero_length": 1,
+                "out_of_bounds": 0,
+                "negative_duration": 0,
+                "overlapping_preceding": 0,
+                "silence_midpoint": 0,
+                "intervals": 61,
+                "overlap_silence_sample_sum": 2976,
+                "project_word_validation_pass": 0
+              },
+              "strict": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 42,
+                "swapped_edits": 62,
+                "pairs_in_order": 1
+              },
+              "midpoint_sensitivity": {
+                "sides": 2,
+                "direction_correct": 2,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 0,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 2,
+                "reference_chars": 62,
+                "own_edits": 41,
+                "swapped_edits": 63,
+                "pairs_in_order": 1
+              }
+            },
+            {
+              "timing": {
+                "clips": 1,
+                "A": 28,
+                "B": 0,
+                "silence": 0,
+                "crosses_silence": 0,
+                "invalid": 1,
+                "zero_length": 1,
+                "out_of_bounds": 0,
+                "negative_duration": 0,
+                "overlapping_preceding": 0,
+                "silence_midpoint": 0,
+                "intervals": 29,
+                "overlap_silence_sample_sum": 0,
+                "project_word_validation_pass": 0
+              },
+              "strict": {
+                "sides": 2,
+                "direction_correct": 1,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 1,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 1,
+                "reference_chars": 62,
+                "own_edits": 51,
+                "swapped_edits": 62,
+                "pairs_in_order": 0
+              },
+              "midpoint_sensitivity": {
+                "sides": 2,
+                "direction_correct": 1,
+                "direction_opposite": 0,
+                "ambiguous": 0,
+                "withheld": 1,
+                "exact": 0,
+                "direction_correct_but_content_wrong": 1,
+                "reference_chars": 62,
+                "own_edits": 51,
+                "swapped_edits": 62,
+                "pairs_in_order": 0
+              }
+            }
+          ],
+          "decode_wall_seconds": 17.1311
+        }
+      },
+      "recognized_word_boundaries_independently_verified": false,
+      "training_performed": false
+    },
+    "posthoc_design": {
+      "status": "post-hoc stress check, no inference, no threshold tuning, no promotion",
+      "question": "Do strict cross-model text matches persisting within the same known half also agree in time? Can matched intervals still contain text absent from that half's supplied reference?",
+      "selection": "Use strictly positive words contained in one source segment. Invalid words remain excluded from both candidates and timing proof. Select runs of two or more forced exact characters through all minimum-cost transcript edit paths. Count only runs whose bounds are whole words in both model outputs with no omitted token between them. Require temporal overlap of at least half of the joint span, as in media_lab.speech_review.align. Compare the exact candidate to the corresponding independent reference only afterwards.",
+      "limits": "Analysis of surviving pieces only, never repairs invalid or missing words. The full Tiny tracks still fail the project word validation criterion. The reference is untimed. Folded and strict group counts must not be summed."
+    },
+    "posthoc": {
+      "strict": {
+        "sides": 6,
+        "available_both": 5,
+        "text_runs": 15,
+        "whole_words": 8,
+        "half_union_overlap": 7,
+        "whole_words_absent_reference": 2,
+        "overlap_absent_reference": 1,
+        "overlap_reference_present": 6
+      },
+      "folded": {
+        "sides": 6,
+        "available_both": 5,
+        "text_runs": 15,
+        "whole_words": 9,
+        "half_union_overlap": 7,
+        "whole_words_absent_reference": 3,
+        "overlap_absent_reference": 2,
+        "overlap_reference_present": 5
+      },
+      "design_sha256": "ce51e8a91467b918641e65c4c2ca8c16e5cdabaa652e5aefe65de1f1fa310bc6",
+      "acoustic_truth_available": false,
+      "allow_automatic_acceptance": false
+    }
+  },
+  "hosted": {
+    "run": 52068952060,
+    "commit": "f49af54a38f97744a0af907321e71ac8519649b9",
+    "jobs": [
+      {
+        "name": "public (windows-2022, 3.14)",
+        "job_id": 160999089842,
+        "conclusion": "success",
+        "tests": [
+          "Ran 113 tests in 33.656s",
+          "Ran 327 tests in 256.970s"
+        ],
+        "launcher": {
+          "manifest": "f7c75c7bc15cf4b685e4b9478bfd8334a7d6e2ef7274c8854035101a666d6ced",
+          "cpu": {
+            "input_frames": 32,
+            "provider": "CPUExecutionProvider",
+            "query_inferences": 0,
+            "reference_images": 2,
+            "removed": true,
+            "resumed": 2,
+            "retrievals": 6,
+            "sampled_frames": 7,
+            "secondary_changes": 2,
+            "swapped_and_restored": true,
+            "unique_inputs": 26,
+            "withdrawal_blocked": 2
+          },
+          "groups": {
+            "learning": "pass",
+            "motion": "pass",
+            "recovery": "pass",
+            "review": "pass"
+          },
+          "gpu_confirmed": false
+        },
+        "result": [
+          "OK",
+          "OK"
+        ]
+      },
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "job_id": 160999090167,
+        "conclusion": "success",
+        "tests": [
+          "Ran 113 tests in 5.293s",
+          "Ran 327 tests in 36.068s"
+        ],
+        "result": [
+          "OK",
+          "OK"
+        ]
+      },
+      {
+        "name": "isolated-video",
+        "job_id": 161001534187,
+        "conclusion": "success",
+        "boundary": {
+          "distinct": true,
+          "matched": 14,
+          "temporary_removed": true,
+          "private_approved": false,
+          "sessions": [
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "zero_capabilities": true,
+                "positive_read": true,
+                "job_membership": true,
+                "single_process": true,
+                "denied_read": true,
+                "denied_write": true,
+                "loopback_not_connected": true,
+                "extra_process_denied": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            },
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "zero_capabilities": true,
+                "positive_read": true,
+                "job_membership": true,
+                "single_process": true,
+                "denied_read": true,
+                "denied_write": true,
+                "loopback_not_connected": true,
+                "extra_process_denied": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            }
+          ]
+        }
+      }
+    ],
+    "artifact_metadata": [
+      {
+        "name": "Cognitive-OS-Offline-Reader",
+        "bytes": 13690,
+        "digest": "sha256:53ee09acb7dabba0c0f4d45f74cdc3020c4b1092a27fad8cc7481a9c194d4643"
+      },
+      {
+        "name": "Cognitive-OS-Windows-Vision",
+        "bytes": 143679046,
+        "digest": "sha256:43ec9e45409b23eba8fd7fdd3d36c3d034ceeb06cb2f83ad4818325b587f9b55"
+      }
+    ]
+  }
+}

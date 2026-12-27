@@ -6,6 +6,7 @@
 
 | 想看什么 | 一次运行或直接查看 | 能验证的事 |
 |---|---|---|
+| 哪个样例会改变判断 | [复核每个来源、每帧和音轨边界](SCENE-REVIEW.md) | 改判、并列与未评估分别显示。暂缓的答案保持隐藏 |
 | 从几段视频学习场所 | [22 段新视频、20 段普通话、双模型与撤回](VIDEO-LEARNING.md) | 严格建议答对 3 段、暂缓 19 段。保留文字提示作基线。新旧题集分别统计 |
 | 不装模型先看纠错 | `python -B -m project_lab.learning_trial` | 同词不同上下文、支持与反例、换项目边界 |
 | 对着视频检查草稿 | `python -B -m project_lab.sheet_trial --out review-example` | 三条指定问题、三个片段、九张图，只用生成素材。输出目录须不存在 |
@@ -39,6 +40,16 @@
 - 恢复开发前只读核对远端分支、PR #6、三方交接和当前协调文件。按最新 blob 对已释放写锁进行一次 CAS 并回读，再在独立目录写入。实验分支为 `experiment/video-understanding-20261227`。本页不授予权限，不启动远程任务。
 
 ## 本次可核验的进展
+
+[复核接口 f49af54](https://github.com/chenzihuan67/cognitive-os/commit/f49af54a38f97744a0af907321e71ac8519649b9) · [托管验收](https://github.com/chenzihuan67/cognitive-os/actions/runs/52068952060) · [复核步骤与限制](SCENE-REVIEW.md) · [脱敏汇总](SCENE-REVIEW.json)
+
+- 两平台各通过 440 项测试，两个 Windows AppContainer 的 14 个结果匹配。六段原片完整建索引后发现默认抽样只命中 1 / 30 个指定时刻。未命中的位置单独标明。
+- 两个模型分别指出省去哪些教学来源会改变判断、哪几帧不支持判断。原窗口与五个显示时刻的命中情况可以核对。相同内容的索引退役再重建也要重新请求，解码过程中撤回不再返回旧结果。
+- 1,656 次留一决定中有 114 次改判。重新评分与原有结果一致。已用项目本身的 Studio 复算 7,344 行整数、56 个计数。
+- 三组公开朗读拼接试验验证了已知前后顺序。即使两个系统文字、时间都相近，仍出现共同错误。不能把这些片段自动写入学习材料。
+- 环境选择将来只作为工作室的可选能力。设备停用或没有项目授权时不得探测。上次测试的结果不能代表本次环境可用。工作室不依赖任何特定开发机或第三方平台。当前实验无需安装环境管理服务。
+
+## 多帧学习与识别对照
 
 [多帧复核](https://github.com/chenzihuan67/cognitive-os/commit/ca4845b1c6d21039d4d963bb477127e75c62a07c) · [取帧和跨进程修复](https://github.com/chenzihuan67/cognitive-os/commit/87dc92e7d6103fe77802862d3d4b1e4df8461457) · [三项托管验收](https://github.com/chenzihuan67/cognitive-os/actions/runs/52067622325) · [完整结果](VIDEO-LEARNING.json)
 
