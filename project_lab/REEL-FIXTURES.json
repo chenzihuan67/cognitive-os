@@ -1,0 +1,109 @@
+{
+  "format": "cos-reel-reference/1",
+  "rate": 16,
+  "parts": [
+    {
+      "frames": [
+        [
+          0,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          14,
+          16
+        ]
+      ],
+      "cues": [
+        [
+          2,
+          4
+        ],
+        [
+          12,
+          14
+        ]
+      ]
+    },
+    {
+      "frames": [
+        [
+          0,
+          2
+        ],
+        [
+          10,
+          12
+        ],
+        [
+          14,
+          16
+        ]
+      ],
+      "cues": [
+        [
+          2,
+          4
+        ],
+        [
+          12,
+          14
+        ]
+      ]
+    }
+  ],
+  "edge_cases": [
+    {
+      "split": [],
+      "interior": 4
+    },
+    {
+      "split": [
+        15
+      ],
+      "interior": 3
+    },
+    {
+      "split": [
+        17
+      ],
+      "interior": 3
+    },
+    {
+      "split": [
+        15,
+        17
+      ],
+      "interior": 2
+    }
+  ],
+  "covered_control": [
+    [
+      0,
+      2
+    ],
+    [
+      4,
+      5
+    ]
+  ],
+  "partial_control": [
+    [
+      1,
+      3
+    ],
+    [
+      5,
+      7
+    ]
+  ],
+  "cuts_through_cues": [
+    3,
+    13,
+    19,
+    29
+  ]
+}
