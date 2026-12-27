@@ -4,7 +4,7 @@ from copy import deepcopy
 import re
 from uuid import uuid4
 
-from media_lab.library import origin, source_groups
+from media_lab.library import origin, source_groups, suspend_split_speech
 from media_lab.portable import ID, receipt, require
 from .project import _retained
 
@@ -36,7 +36,7 @@ def _update(doc, hidden, keys, mode):
         and all(origin(i) not in active for i in hidden.values()),
         "incomplete source group",
     )
-    groups, _ = source_groups(doc)
+    groups, audio = source_groups(doc)
     count = len({groups[k] for k in keys})
     if mode == "separated":
         require(count == 1 and len(active) == 1, "select one complete group")
@@ -68,6 +68,9 @@ def _update(doc, hidden, keys, mode):
                 reviews.append(
                     dict(revision=len(reviews) + 1, value=last["value"], teach=False)
                 )
+    if mode == "separated":
+        # A same-track connection may extend beyond the selected visual family.
+        suspended += suspend_split_speech(doc, audio)
     return dict(
         method=mode,
         items=len(keys),

@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from media_lab.library import append_review, proposals
+from media_lab.library import append_review, proposals, remove_active
 from media_lab.portable import digest, encoded, receipt, require, validate
 from media_lab.transfer import iter_proposals
 
@@ -64,13 +64,16 @@ def preview(view, key, *, edit, term):
         require(key in doc["items"], "no active item")
         candidate = deepcopy(doc)
     if edit is None:
-        del candidate["items"][key]
+        _, suspended = remove_active(candidate, key)
     else:
         unit, revision, text, teach = edit
         append_review(candidate, key, unit, revision, text, teach=teach)
-    return compare(
+    result = compare(
         view, doc, candidate, term, "remove_from_active" if edit is None else "correct"
     )
+    if edit is None:
+        result["suspended_speech"] = suspended
+    return result
 
 
 def compare(view, doc, candidate, term, operation):

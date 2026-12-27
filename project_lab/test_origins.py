@@ -222,6 +222,135 @@ class Origins(unittest.TestCase):
         self.assertEqual(self.p().origins(keys[0])["revisions"], ["display"])
 
 
+class AudioBridge(unittest.TestCase):
+    """Different containers connect through equal PCM or a declared family."""
+
+    def setUp(self):
+        from unittest.mock import patch
+        from media_lab.library import unit
+
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.base = Path(d.name).resolve()
+        self.root = self.base / "lab"
+        create(self.root)
+        self.keys = []
+        with patch("importlib.metadata.version", return_value="fixture"):
+            for i, track in enumerate("112234"):
+                p = self.base / "clip.wav"
+                p.write_bytes(bytes([i + 1]))
+
+                def decode(*args, a=track, track=None, **kwargs):
+                    track.append(a * 64)
+                    return [
+                        unit("speech", "蓝海站", [0, 10, 1, 10]),
+                        unit("speech", f"第{i}次蓝海站", [10, 20, 1, 10]),
+                    ]
+
+                with patch("media_lab.decode.extract", side_effect=decode):
+                    self.keys.append(self.live().add([p], speech=self.base))
+        self.a, self.b, self.c, self.d, self.target, self.external = self.keys
+        for n in [0, 3, 5]:
+            self.live().correct(self.keys[n], 0, 0, "南海站", teach=n != 5)
+            self.live().correct(self.keys[n], 1, 0, f"第{n}次南海站", teach=True)
+        self.live().relate([self.b, self.c])
+
+    def live(self):
+        return Project(self.root, head(self.root))
+
+    def grants(self):
+        with self.live()._view.transaction() as (_, doc):
+            return {
+                k: [
+                    u["history"][-1]["teach"] if u["history"] else None
+                    for u in item["units"]
+                ]
+                for k, item in doc["items"].items()
+            }
+
+    def new_votes(self):
+        return [
+            r
+            for r in self.live().find("南海站", suggest=True)
+            if r["item"] == self.target
+        ]
+
+    def test_preview_pause_restore_and_reauthorization(self):
+        before = self.grants()
+        self.assertFalse(self.new_votes())
+        result = self.live().preview_removal(self.b, term="蓝海站")
+        self.assertEqual(result["exact"]["counts"]["added"], 0)
+        self.assertEqual(result["term"]["counts"]["added"], 0)
+        self.assertEqual(result["suspended_speech"], 4)
+        self.assertEqual(self.grants(), before)
+        self.live().trash(self.b)
+        after = self.grants()
+        self.assertEqual(after[self.a], [False, False])
+        self.assertEqual(after[self.d], [False, False])
+        self.assertEqual(after[self.external], before[self.external])
+        self.assertFalse(self.new_votes())
+        self.live().restore(self.b)
+        self.assertFalse(self.new_votes())
+        self.live().withdraw(self.b)
+        self.assertFalse(self.new_votes())
+        for k in (self.a, self.d):
+            self.live().correct(k, 0, 2, "南海站", teach=True)
+        self.assertEqual(len(self.new_votes()), 1)
+
+    def test_media_only_import_cannot_regain_a_vote_on_removal(self):
+        dest = self.base / "copy"
+        stamp = self.live().export_active(dest)
+        copy = Library.create(self.base / "standalone", restore=dest, expected=stamp)
+        copy.withdraw(self.b)
+        self.assertFalse(
+            [r for r in copy.find("南海站", suggest=True) if r["item"] == self.target]
+        )
+        with copy.transaction() as (_, doc):
+            history = doc["items"][self.d]["units"][0]["history"]
+            self.assertEqual([h["teach"] for h in history], [True, False])
+            self.assertEqual(history[0]["value"], history[1]["value"])
+        self.assertTrue(self.grants()[self.d][0])
+
+    def test_permanent_and_explicit_separation(self):
+        before = self.live()
+        preview = before.separate([self.b, self.c], preview=True, term="蓝海站")
+        self.assertEqual(preview["suspended"], 4)
+        self.assertEqual(preview["exact"]["counts"]["added"], 0)
+        actual = before.separate([self.b, self.c])
+        self.assertEqual(actual["suspended"], 4)
+        self.assertFalse(self.new_votes())
+        self.assertEqual(self.grants()[self.external], [False, True])
+
+    def test_active_withdrawal_is_atomic(self):
+        old = self.live()
+        old.withdraw(self.c)
+        self.assertFalse(self.new_votes())
+        with self.assertRaises(ValueError):
+            old.find("南海站", suggest=True)
+        self.assertEqual(self.grants()[self.a], [False, False])
+        self.assertFalse(self.live().pending())
+
+    def test_removing_non_bridge_keeps_grants(self):
+        self.live().withdraw(self.target)
+        self.assertEqual(self.grants()[self.a], [True, True])
+        self.assertEqual(self.grants()[self.d], [True, True])
+
+    def test_no_space_to_suspend_rolls_back(self):
+        view = self.live()._view
+        with view.transaction() as (db, doc):
+            history = doc["items"][self.a]["units"][0]["history"]
+            history.extend(dict(history[0], revision=i) for i in range(2, 65))
+            view.commit(db, doc)
+        owner = self.live()
+        mark = head(self.root)
+        for op in (owner.preview_removal, owner.trash, owner.withdraw):
+            with self.assertRaisesRegex(ValueError, "no room"):
+                op(self.b)
+            self.assertEqual(head(self.root), mark)
+        self.assertFalse(owner.pending())
+        self.assertFalse(self.new_votes())
+
+
 class Audio(unittest.TestCase):
     def test_transitive_tracks_and_families(self):
         def src(track=None, group=None):

@@ -242,6 +242,38 @@ def append_review(doc, key, n, revision, text, *, teach):
     u["history"].append(dict(revision=revision + 1, value=text, teach=teach))
 
 
+def suspend_split_speech(doc, previous):
+    """An active audio family losing a bridge cannot mint extra votes.
+
+    A removed item is never kept as hidden evidence. In the same transaction,
+    append non-teaching revisions on each surviving part of a split family.
+    Use membership partitions, not the incidental representative ID.
+    """
+    _, current = source_groups(doc)
+    parts = {}
+    for key, group in current.items():
+        if group is not None and previous[key] is not None:
+            parts.setdefault(previous[key], set()).add(group)
+    changed = 0
+    for key, item in doc["items"].items():
+        if len(parts.get(previous[key], ())) < 2:
+            continue
+        for n, u in enumerate(item["units"]):
+            h = u["history"]
+            if u["channel"] == "speech" and h and h[-1]["teach"]:
+                require(len(h) < 64, "no room to suspend split speech")
+                append_review(doc, key, n, len(h), h[-1]["value"], teach=False)
+                changed += 1
+    return changed
+
+
+def remove_active(doc, key):
+    """Also used on a private preview copy. The caller owns rollback."""
+    _, before = source_groups(doc)
+    item = doc["items"].pop(key)
+    return item, suspend_split_speech(doc, before)
+
+
 def _empty():
     return dict(
         format="cos-media-public/1",
@@ -350,7 +382,7 @@ class _Review:
 
     def withdraw(self, key):
         with self.transaction() as (db, doc):
-            item = doc["items"].pop(key)
+            item, _ = remove_active(doc, key)
             db.execute("DELETE FROM cache WHERE item=?", (key,))
             for asset in item["assets"]:
                 db.execute("DELETE FROM assets WHERE sha=?", (asset["sha"],))

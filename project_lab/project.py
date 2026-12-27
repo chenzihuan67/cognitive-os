@@ -7,7 +7,7 @@ registry, service, model or media input gets to discover neighboring roots.
 from contextlib import contextmanager
 import json
 
-from media_lab.library import Library, _FileReview
+from media_lab.library import Library, _FileReview, remove_active
 from media_lab.portable import (
     MAX_MANIFEST,
     digest,
@@ -525,7 +525,7 @@ class Project:
     def trash(self, key):
         """Pause all uses, including new imports with the same asset digests."""
         with self._view.transaction() as (db, doc):
-            item = doc["items"].pop(key)
+            item, _ = remove_active(doc, key)
             for asset in item["assets"]:
                 self._view.asset(db, asset)
                 doc["denied"].append(asset["sha"])
@@ -562,7 +562,7 @@ class Project:
         """Permanently veto this project's exact hashes. No claim of physical erasure."""
         with self._view.transaction() as (db, doc):
             if key in doc["items"]:
-                item = doc["items"].pop(key)
+                item, _ = remove_active(doc, key)
                 doc["denied"].extend(a["sha"] for a in item["assets"])
                 doc["denied"].sort()
             else:
