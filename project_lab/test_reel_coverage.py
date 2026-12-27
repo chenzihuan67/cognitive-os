@@ -1,0 +1,170 @@
+from fractions import Fraction
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from media_lab.test_media import DEPS
+from project_lab import coverage, reel_coverage as rc
+from project_lab.project import Project, create, head
+from project_lab.test_changes import film
+
+
+class Projection(unittest.TestCase):
+    def test_mixed_clock_and_touching_grants_stay_separate(self):
+        a, b = "0" * 32, "1" * 32
+        plans = [(a, Fraction(), Fraction(2, 3)), (b, Fraction(2, 3), Fraction(1))]
+        permit = {a: [((1, 2), (2, 3))], b: [((0, 1), (1, 7)), ((1, 7), (1, 1))]}
+        rows = rc._project(plans, [(Fraction(1, 2), Fraction(1))], permit)
+        self.assertEqual(
+            coverage._grouped_windows("demo", rows),
+            coverage._windows(
+                "demo",
+                [(a, 3, 4, 6), (b, 0, 1, 7), (b, 3, 7, 21)],
+                separate_windows=True,
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "ungranted"):
+            rc._project(plans, [(Fraction(1, 3), Fraction(1))], permit)
+        with self.assertRaisesRegex(ValueError, "outside reel"):
+            rc._project(plans, [(Fraction(1, 2), Fraction(2))], permit)
+
+    def test_internal_timebase_can_exceed_public_integer_budget(self):
+        # Three ordinary local time bases whose exact sum has a long denominator.
+        lengths = [Fraction(1, rate) for rate in (16777213, 16777199, 16777183)]
+        offset = sum(lengths)
+        self.assertGreater(offset.denominator.bit_length(), 62)
+        key = "1" * 32
+        parts = rc._project(
+            [(key, offset, Fraction(1))],
+            [(Fraction(1, 2), Fraction(1))],
+            {key: [((0, 1), (1, 1))]},
+        )
+        _, ((_, ((a, b),)),) = coverage._grouped_windows("demo", parts)
+        self.assertEqual(Fraction(*a) + offset, Fraction(1, 2))
+        self.assertEqual(Fraction(*b) + offset, Fraction(1))
+        with self.assertRaises(ValueError):
+            coverage._windows("demo", [(key, 0, 1, offset.denominator)])
+        with self.assertRaises(ValueError):
+            rc._cut((0, 1, offset.denominator))
+
+    def test_limit_after_splitting_not_just_before(self):
+        plans = [("k", Fraction(), Fraction(1))]
+        cuts = [(Fraction(i, 128), Fraction(i + 1, 128)) for i in range(128)]
+        with self.assertRaisesRegex(ValueError, "too many"):
+            rc._project(plans, cuts, {"k": [((0, 1), (1, 256)), ((1, 256), (1, 1))]})
+
+
+@unittest.skipUnless(DEPS, "public video wheels")
+class Timeline(unittest.TestCase):
+    def setUp(self):
+        base = Path(self.enterContext(TemporaryDirectory())).resolve()
+        root = base / "project"
+        create(root)
+        self.keys = []
+        for i in range(3):
+            p = base / "part.mp4"
+            film(p, range(16 + 2 * i), [10, 240] * (8 + i))
+            self.keys.append(
+                Project(root, head(root)).add([p], "other" if i == 2 else "demo")
+            )
+        self.a, self.b, self.c = self.keys
+        self.owner = Project(root, head(root))
+        self.jobs = self.enterContext(coverage.session())
+        self.wall = self.enterContext(patch.object(coverage, "time_ns", return_value=1))
+        self.enterContext(patch.object(coverage, "monotonic_ns", return_value=1))
+        self.enterContext(
+            patch.object(
+                type(self.owner._view), "asset", side_effect=AssertionError("decode")
+            )
+        )
+        self.enterContext(
+            patch.object(coverage, "_measure", side_effect=AssertionError("fallback"))
+        )
+        self.grants = [(self.a, 14, 16, 16), (self.b, 0, 2, 16)]
+
+    def submit(self, **overrides):
+        args = dict(
+            jobs=self.jobs,
+            owner=self.owner,
+            scope="demo",
+            keys=self.keys[:2],
+            windows=[(14, 18, 16)],
+            grants=self.grants,
+            expires=10,
+        )
+        return rc.submit(**{**args, **overrides})
+
+    def finish(self, r):
+        return coverage._finish(self.jobs, self.owner, r)
+
+    def test_direct_equivalence_and_shared_revocation(self):
+        req = self.submit()
+        self.assertEqual(
+            self.finish(req), dict(active_items=2, totals=dict(indexed_positions=4))
+        )
+        other = self.jobs.submit_ranges(self.owner, "demo", self.grants, expires=10)
+        self.assertEqual(req, other)
+        length = self.submit(duration=True)
+        self.assertNotEqual(req, length)
+        self.assertEqual(self.finish(length)["totals"]["covered_ns_floor"], 250000000)
+        self.jobs.cancel(self.owner, other)
+        self.jobs.reopen()
+        with self.assertRaises(ValueError):
+            self.submit()
+        self.assertEqual(self.jobs.result(self.owner, length)["active_items"], 2)
+        self.wall.return_value = 10**10
+        with self.assertRaises(ValueError):
+            self.jobs.result(self.owner, length)
+
+    def test_touching_cuts_and_grants_both_exclude_partial_frames(self):
+        cut = [(28, 29, 32), (29, 36, 32)]
+        grants = [(self.a, 28, 29, 32), (self.a, 29, 32, 32), self.grants[1]]
+        first = self.submit(windows=cut[::-1])
+        self.assertEqual(first, self.submit(grants=grants))
+        self.assertEqual(self.finish(first)["totals"]["indexed_positions"], 3)
+        duration = self.finish(self.submit(windows=cut, duration=True))["totals"]
+        self.assertEqual(duration["unrepresented_ns_floor"], 62500000)
+        self.assertEqual(duration["covered_ns_ceil"], 187500000)
+
+    def test_exact_seam_and_reversed_order(self):
+        local = self.finish(self.submit(windows=[(16, 18, 16)]))
+        self.assertEqual(local, dict(active_items=1, totals=dict(indexed_positions=2)))
+        with self.assertRaisesRegex(ValueError, "ungranted"):
+            self.submit(keys=[self.b, self.a])
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            self.submit(cancel=lambda: True)
+
+    def test_no_implicit_permissions_or_incomplete_results(self):
+        cases = [
+            dict(scope="other"),
+            dict(keys=[self.a, self.c], grants=[self.grants[0], (self.c, 0, 2, 16)]),
+            dict(keys=[self.a, self.a]),
+            dict(grants=self.grants[:1]),
+            dict(grants=[self.grants[0], (self.b, 1, 2, 16)]),
+            dict(grants=[(self.a, 14, 17, 16), self.grants[1]]),
+            dict(grants=[(self.a, 28, 29, 32), (self.a, 30, 32, 32), self.grants[1]]),
+            dict(windows=[(14, 17, 16), (16, 18, 16)]),
+            dict(windows=[]),
+            dict(windows=[(True, 2, 1)]),
+            dict(windows=[(14, 18, 0)]),
+            dict(duration=1),
+            dict(expires=0),
+        ]
+        for extra in cases:
+            with self.subTest(case=extra), self.assertRaises(ValueError):
+                self.submit(**extra)
+        self.assertFalse(self.jobs._issued)
+
+    def test_expiry_during_projection_prevents_submission(self):
+        def slow(*args):
+            self.wall.return_value = 10**10
+            return project(*args)
+
+        project = rc._project
+        with (
+            patch.object(rc, "_project", side_effect=slow),
+            self.assertRaisesRegex(ValueError, "expired"),
+        ):
+            self.submit()
+        self.assertFalse(self.jobs._issued)

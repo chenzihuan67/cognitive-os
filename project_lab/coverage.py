@@ -67,6 +67,12 @@ def _windows(scope, windows, *, separate_windows=False):
         require(number(start) and number(stop) and number(rate, 1) and start < stop)
         a, b = Fraction(start, rate), Fraction(stop, rate)
         chosen.setdefault(key, []).append((a, b))
+    return _grouped_windows(scope, chosen)
+
+
+def _grouped_windows(scope, chosen):
+    """Canonical identity for validated local cuts, including exact reel offsets."""
+    require(1 <= sum(map(len, chosen.values())) <= 128, "too many projected windows")
     grouped = []
     for key, spans in sorted(chosen.items()):
         spans.sort()
