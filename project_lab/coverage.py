@@ -65,11 +65,10 @@ def _windows(scope, windows):
     return scope, tuple(sorted(chosen.items()))
 
 
-def _contained(item, limits):
+def _complete_intervals(item, limits):
     require(item["assets"][0]["kind"] in ("mp4", "mov"), "expected video")
     start, stop = (Fraction(*pair) for pair in limits)
     end = None
-    count = 0
     for row in item["units"]:
         if row["channel"] != "frame":
             continue
@@ -77,13 +76,49 @@ def _contained(item, limits):
         # Gaps are expected in a sparse index. Never infer their contents.
         require(row["asset"] == 0 and (left == 0 if end is None else left >= end))
         require(left < right <= 120, "invalid frame clock")
-        count += start <= left and right <= stop
+        if start <= left and right <= stop:
+            yield left, right
         end = right
     require(end is not None and stop <= end, "outside indexed video")
-    return count
 
 
-def _indexed(view, selection, cancel, expiry):
+def _contained(item, limits):
+    return sum(1 for _ in _complete_intervals(item, limits))
+
+
+class _Duration:
+    """Exact until the final aggregate. Bound work on mixed-denominator catalogs."""
+
+    def __init__(self):
+        self.covered = Fraction()
+        self.requested = Fraction()
+
+    @staticmethod
+    def _add(total, span):
+        result = total + span
+        require(result.denominator.bit_length() <= 16384, "duration precision budget")
+        return result
+
+    def include(self, item, limits):
+        start, stop = (Fraction(*pair) for pair in limits)
+        for left, right in _complete_intervals(item, limits):
+            self.covered = self._add(self.covered, right - left)
+        self.requested = self._add(self.requested, stop - start)
+
+    def report(self):
+        require(0 <= self.covered <= self.requested <= 128 * 120)
+        result = {}
+        for name, value in (
+            ("covered", self.covered),
+            ("unrepresented", self.requested - self.covered),
+        ):
+            low, rem = divmod(value.numerator * 1_000_000_000, value.denominator)
+            result[name + "_ns_floor"] = low
+            result[name + "_ns_ceil"] = low + bool(rem)
+        return result
+
+
+def _indexed(view, selection, cancel, expiry, *, duration=False):
     """Owner-side metadata only. Never use _measure, even for an empty hit set."""
     scope, windows = selection
     expiry.check()
@@ -96,13 +131,17 @@ def _indexed(view, selection, cancel, expiry):
     # Run cancellation callbacks outside the project transaction. A new
     # transaction at submission rechecks this snapshot against the live gate.
     total = 0
+    lengths = _Duration() if duration else None
     for key, limits in windows:
         require(not cancel(), "measurement cancelled")
         expiry.check()
-        total += _contained(items[key], limits)
+        if lengths is None:
+            total += _contained(items[key], limits)
+        else:
+            lengths.include(items[key], limits)
     require(not cancel(), "measurement cancelled")
     expiry.check()
-    return [dict(indexed_positions=total)]
+    return [dict(indexed_positions=total) if lengths is None else lengths.report()]
 
 
 def _measure(view, cancel, selection=None):
@@ -252,12 +291,21 @@ class _Session:
         deadline = _Expiry(self._clock, expires)
         return self._submit(owner, _windows(scope, windows), cancel, expiry=deadline)
 
-    def _submit(self, owner, selection, cancel, *, expiry=None):
+    def submit_duration(self, owner, scope, windows, *, expires, cancel=lambda: False):
+        """Separate grant for aggregate time represented by whole indexed frames."""
+        deadline = _Expiry(self._clock, expires)
+        return self._submit(
+            owner, _windows(scope, windows), cancel, expiry=deadline, duration=True
+        )
+
+    def _submit(self, owner, selection, cancel, *, expiry=None, duration=False):
+        require(not duration or expiry is not None)
         view = owner._view
         stamp = view.current()
         if expiry is not None:
             expiry.check()
-            identity = ["indexed-frames/1", stamp, selection, expiry.end]
+            kind = "indexed-duration/1" if duration else "indexed-frames/1"
+            identity = [kind, stamp, selection, expiry.end]
         elif selection is not None:
             identity = ["selected-video-check/1", stamp, selection]
         else:
@@ -281,7 +329,7 @@ class _Session:
                 rows = _measure(view, cancel, selection)
                 count = len(rows)
             else:
-                rows = _indexed(view, selection, cancel, expiry)
+                rows = _indexed(view, selection, cancel, expiry, duration=duration)
                 count = len(selection[1])
             payload = _csv(rows)
             totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
@@ -426,4 +474,10 @@ def check_selection(owner, scope, items):
 def check_ranges(owner, scope, windows, *, expires):
     with session() as jobs:
         request = jobs.submit_ranges(owner, scope, windows, expires=expires)
+        return _finish(jobs, owner, request)
+
+
+def check_duration(owner, scope, windows, *, expires):
+    with session() as jobs:
+        request = jobs.submit_duration(owner, scope, windows, expires=expires)
         return _finish(jobs, owner, request)

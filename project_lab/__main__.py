@@ -168,16 +168,17 @@ def run(argv=None):
     c = cmd("coverage-selected")
     c.add_argument("scope")
     c.add_argument("items", nargs="+")
-    c = cmd("coverage-ranges")
-    c.add_argument("scope")
-    c.add_argument("--expires", required=True, action="append", type=int)
-    c.add_argument(
-        "--window",
-        required=True,
-        action="append",
-        nargs=4,
-        metavar=("ITEM", "START", "STOP", "RATE"),
-    )
+    for name in ("coverage-ranges", "coverage-duration"):
+        c = cmd(name)
+        c.add_argument("scope")
+        c.add_argument("--expires", required=True, action="append", type=int)
+        c.add_argument(
+            "--window",
+            required=True,
+            action="append",
+            nargs=4,
+            metavar=("ITEM", "START", "STOP", "RATE"),
+        )
     for name in ("export-active", "handover"):
         cmd(name).add_argument("destination", type=Path)
     c = cmd("add")
@@ -564,12 +565,13 @@ def run(argv=None):
         return dict(snapshot=project.export_active(args.destination))
     if args.cmd == "handover":
         return dict(head=project.handover(args.destination))
-    if args.cmd == "coverage-ranges":
-        from .coverage import check_ranges
+    if args.cmd in ("coverage-ranges", "coverage-duration"):
+        from .coverage import check_duration, check_ranges
 
         require(len(args.expires) == 1, "ambiguous expiry")
         ranges = [(k, int(a), int(b), int(rate)) for k, a, b, rate in args.window]
-        return check_ranges(project, args.scope, ranges, expires=args.expires[0])
+        measure = check_duration if args.cmd == "coverage-duration" else check_ranges
+        return measure(project, args.scope, ranges, expires=args.expires[0])
     if args.cmd == "coverage-selected":
         from .coverage import check_selection
 

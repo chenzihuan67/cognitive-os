@@ -404,3 +404,106 @@ class Ranges(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expired"):
             self.submit()
         self.assertFalse(self.job._app.snapshot()["tasks"])
+
+    def test_duration_is_a_separate_grant_with_aggregate_only(self):
+        a, b = self.keys[:2]
+        rows = [(a, 0, 3, 32), (b, 1, 3, 32)]
+        number = self.submit(*rows)
+        task = self.job.submit_duration(self.owner, "demo", rows, expires=2)
+        self.job.reopen()
+        self.assertNotEqual(number, task)
+        self.assertEqual(
+            self.job.submit_duration(self.owner, "demo", rows[::-1], expires=2), task
+        )
+        self.assertEqual(self.finish(number)["totals"], {"indexed_positions": 1})
+        result = dict(
+            covered_ns_floor=62500000,
+            covered_ns_ceil=62500000,
+            unrepresented_ns_floor=93750000,
+            unrepresented_ns_ceil=93750000,
+        )
+        self.assertEqual(self.job._issued[task].payload, coverage._csv([result]))
+        self.assertEqual(self.finish(task), {"active_items": 2, "totals": result})
+        self.wall.return_value = 2_000_000_000
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.job.result(self.owner, task)
+
+    def test_duration_never_opens_asset_for_partial_frame(self):
+        out = run(
+            [
+                str(self.root),
+                "--expected",
+                head(self.root),
+                "coverage-duration",
+                "demo",
+                "--expires",
+                "2",
+                "--window",
+                self.keys[0],
+                "0",
+                "1",
+                "3000000000",
+            ]
+        )
+        self.assertEqual(
+            out["totals"],
+            {
+                "covered_ns_floor": 0,
+                "covered_ns_ceil": 0,
+                "unrepresented_ns_floor": 0,
+                "unrepresented_ns_ceil": 1,
+            },
+        )
+
+    def test_duration_refuses_mixed_purpose_and_retired_authority(self):
+        with self.assertRaises(ValueError):
+            self.job.submit_duration(
+                self.owner, "demo", [self.row(), self.row(2)], expires=2
+            )
+        self.assertFalse(self.job._app.snapshot()["tasks"])
+        task = self.job.submit_duration(self.owner, "demo", [self.row()], expires=2)
+        self.job.run(self.owner, task)
+        self.return_to_origin(True)
+        with self.assertRaises(ValueError):
+            self.job.accept(self.owner, task)
+
+
+class Duration(unittest.TestCase):
+    def test_round_only_after_aggregation(self):
+        item = dict(
+            assets=[dict(kind="mov")],
+            units=[dict(channel="frame", asset=0, span=[0, 1, 1, 3])],
+        )
+        total = coverage._Duration()
+        for _ in range(3):
+            total.include(item, ((0, 1), (1, 3)))
+        self.assertEqual(
+            total.report(),
+            {
+                "covered_ns_floor": 1000000000,
+                "covered_ns_ceil": 1000000000,
+                "unrepresented_ns_floor": 0,
+                "unrepresented_ns_ceil": 0,
+            },
+        )
+
+    def test_disjoint_and_outside_frames(self):
+        for tail in [9, 24]:
+            item = dict(
+                assets=[dict(kind="mp4")],
+                units=[
+                    dict(channel="frame", asset=0, span=[a, b, 1, 8])
+                    for a, b in [(0, 2), (2, 3), (4, 6), (7, tail)]
+                ],
+            )
+            total = coverage._Duration()
+            total.include(item, ((1, 8), (7, 8)))
+            self.assertEqual(set(total.report().values()), {375000000})
+        with self.assertRaises(ValueError):
+            total.include(item, ((0, 1), (4, 1)))
+
+    def test_no_rounding_fallback_on_precision_limit(self):
+        from fractions import Fraction
+
+        with self.assertRaisesRegex(ValueError, "precision"):
+            coverage._Duration._add(Fraction(1, 2**16383), Fraction(1, 3))
