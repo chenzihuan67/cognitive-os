@@ -51,6 +51,25 @@ def run(argv=None):
         "--pcm-reference", help="Require the event audio digest to match this reference"
     )
     c.add_argument("--binding")
+    c = cmd("coverage-sound-windows")
+    c.add_argument("scope")
+    c.add_argument("item")
+    c.add_argument("--expires", type=int, action="append", required=True)
+    c.add_argument(
+        "--allow-full-decode",
+        action="store_true",
+        required=True,
+        help="Grant reading and decoding of this entire movie and embedded audio",
+    )
+    for flag in ("--first", "--second"):
+        c.add_argument(
+            flag,
+            type=int,
+            action="append",
+            required=True,
+            metavar="FRAME",
+            help="Repeat once per internal split, using increasing zero-based frame starts",
+        )
     c = cmd("coverage-lessons")
     c.add_argument("scope")
     c.add_argument("baseline")
@@ -531,6 +550,19 @@ def run(argv=None):
             pcm_proof=args.pcm_proof,
             pcm_reference=args.pcm_reference,
             expected_binding=args.binding,
+        )
+    if args.cmd == "coverage-sound-windows":
+        from .coverage import check_sound_windows
+
+        require(len(args.expires) == 1, "ambiguous expiry")
+        return check_sound_windows(
+            project,
+            args.scope,
+            args.item,
+            args.first,
+            args.second,
+            expires=args.expires[0],
+            allow_full_decode=args.allow_full_decode,
         )
     if args.cmd == "coverage-lessons":
         from .coverage import check_lessons

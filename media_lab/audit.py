@@ -20,7 +20,7 @@ PROJECT_BATCHES = tuple(
         "coverage_ranges",
         "derivative_trial display_planes ephemeral event_frames event_paths event_pcm",
         "event_review guard",
-        "examples growth range_trial teaching_steps",
+        "examples growth range_trial teaching_steps sound_windows",
         "impact impacts indexes lesson_preview",
         "links marker motion_controls motion_holdout motion_spans move",
         "origins overlap pcm peak_boundaries perception place_sequence",

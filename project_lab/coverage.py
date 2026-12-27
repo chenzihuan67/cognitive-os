@@ -38,16 +38,32 @@ class _Clock:
             self._last = (tick, wall)
             return wall
 
+    def remember(self, wall):
+        # Share the highest observation without taking two locks at once.
+        with self._lock:
+            if self._last is None:
+                self._last = (monotonic_ns(), wall)
+            else:
+                tick, previous = self._last
+                self._last = (tick, max(wall, previous))
+
 
 class _Expiry:
-    def __init__(self, clock, expires):
+    def __init__(self, clock, expires, *, owner_clock=None):
         require(number(expires, 1), "invalid expiry")
         self.clock = clock
+        self.owner_clock = owner_clock
         self.end = expires * 1_000_000_000
         self.check()
 
     def check(self):
-        require(self.clock.now() < self.end, "expired frame request")
+        now = self.clock.now()
+        if self.owner_clock is not None:
+            # Never short-circuit before the shared owner observes expiration.
+            now = max(now, self.owner_clock.now())
+            self.owner_clock.remember(now)
+            self.clock.remember(now)
+        require(now < self.end, "expired frame request")
 
 
 def _windows(scope, windows, *, separate_windows=False):
@@ -242,6 +258,7 @@ class _Binding:
     report_rows: int
     expiry: _Expiry | None
     review: str | None = None
+    full_grant: bool = False
 
     def check_source(self, db, doc):
         if self.review is not None:
@@ -387,7 +404,30 @@ class _Session:
             strict_frames,
             allow_full_decode,
         )
-        return self._submit(owner, None, cancel, expiry=expiry, lesson=request)
+        return self._submit(owner, None, cancel, expiry=expiry, summary=request)
+
+    def submit_sound_windows(
+        self,
+        owner,
+        scope,
+        item,
+        first,
+        second,
+        *,
+        expires,
+        allow_full_decode=False,
+        cancel=lambda: False,
+    ):
+        """Compare the local analysis windows of two plans for the same whole movie."""
+        from .sound_windows import Comparison
+
+        request = Comparison.freeze(scope, item, first, second, allow_full_decode)
+        expiry = _Expiry(
+            self._clock,
+            expires,
+            owner_clock=vars(owner._view).setdefault("_event_clock", _Clock()),
+        )
+        return self._submit(owner, None, cancel, expiry=expiry, summary=request)
 
     def _reuse(self, view, prior, cancel):
         # Cancellation belongs to this lookup. Only explicit revoke ends the
@@ -396,7 +436,7 @@ class _Session:
             prior.check_time()
             stopped = cancel()
             require(
-                stopped is False if prior.review is not None else not stopped,
+                stopped is False if prior.full_grant else not stopped,
                 "measurement cancelled",
             )
             prior.check_time()
@@ -413,13 +453,13 @@ class _Session:
         return prior.request
 
     def _submit(
-        self, owner, selection, cancel, *, expiry=None, duration=False, lesson=None
+        self, owner, selection, cancel, *, expiry=None, duration=False, summary=None
     ):
         require(not duration or expiry is not None)
         view = owner._view
         stamp = view.current()
         review = None
-        if lesson is not None:
+        if summary is not None:
             require(
                 selection is None
                 and not duration
@@ -427,7 +467,7 @@ class _Session:
                 and callable(cancel)
             )
             expiry.check()
-            review, key_data = lesson.identity(view, expiry)
+            review, key_data = summary.identity(view, expiry)
             identity = [stamp, key_data]
         elif expiry is not None:
             expiry.check()
@@ -471,8 +511,8 @@ class _Session:
                 with self._lock:
                     self._rechecking.remove(lookup)
         try:
-            if lesson is not None:
-                rows, count = lesson.measure(view, expiry, cancel, review)
+            if summary is not None:
+                rows, count = summary.measure(view, expiry, cancel, review)
             elif expiry is None:
                 rows = _measure(view, cancel, selection)
                 count = len(rows)
@@ -506,6 +546,7 @@ class _Session:
                     len(rows),
                     expiry,
                     review,
+                    full_grant=summary is not None,
                 )
                 self._issued[request] = binding
                 try:
@@ -703,5 +744,22 @@ def check_lessons(
             expires=expires,
             allow_full_decode=allow_full_decode,
             strict_frames=strict_frames,
+        )
+        return _finish(jobs, owner, request)
+
+
+def check_sound_windows(
+    owner, scope, item, first, second, *, expires, allow_full_decode=False
+):
+    """Compare cut plans using a temporary aggregate-only CPU report."""
+    with session() as jobs:
+        request = jobs.submit_sound_windows(
+            owner,
+            scope,
+            item,
+            first,
+            second,
+            expires=expires,
+            allow_full_decode=allow_full_decode,
         )
         return _finish(jobs, owner, request)

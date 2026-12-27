@@ -7,7 +7,7 @@ from media_lab.portable import number, require
 
 
 def edges(clock):
-    require(4 <= len(clock) <= 7200)
+    require(1 <= len(clock) <= 7200)
     boundaries = [F(0)]
     for a, b, n, d in clock:
         require(number(a) and number(b) and number(n, 1) and number(d, 1))
@@ -18,6 +18,7 @@ def edges(clock):
 
 
 def quarters(times):
+    require(len(times) >= 5, "four displays required")
     marks = [
         0,
         *[bisect_left(times, times[-1] * k / 4) for k in (1, 2, 3)],
@@ -69,6 +70,16 @@ def project(clock, size, samples, marks):
     return results
 
 
+def cuts(splits):
+    require(type(splits) in (tuple, list) and 1 <= len(splits) <= 127)
+    splits = tuple(splits)
+    require(
+        all(number(i, 1) and i < 7200 for i in splits)
+        and tuple(sorted(set(splits))) == splits
+    )
+    return splits
+
+
 def measure(
     owner,
     scope,
@@ -85,23 +96,16 @@ def measure(
     Splits are ordinal display frame starts. They do not limit permission.
     Never concatenate multiple assets, move samples, infer actions or retain PCM.
     """
-    from hashlib import sha256
     import re
-    from media_lab import impacts
-    from media_lab.portable import ID, HEX, label, receipt, digest, encoded
-    from . import event_frames, reel
+    from media_lab.portable import ID, HEX, label
+    from . import event_frames
 
     require(
         allow_full_decode is True and number(expires, 1) and callable(cancel),
         "full grant required",
     )
     require(label(scope, 64) and type(key) is str and re.fullmatch(ID, key))
-    require(type(splits) in (tuple, list) and 1 <= len(splits) <= 127)
-    splits = tuple(splits)
-    require(
-        all(number(i, 1) and i < 7200 for i in splits)
-        and tuple(sorted(set(splits))) == splits
-    )
+    splits = cuts(splits)
     require(
         expected_binding is None
         or type(expected_binding) is str
@@ -109,6 +113,40 @@ def measure(
     )
     view = owner._view
     deadline = event_frames._Deadline(view, expires, cancel)
+
+    def detail(clock, size, points):
+        return dict(
+            frames=len(clock),
+            samples=size,
+            parts=len(splits) + 1,
+            events=project(clock, size, points, (0, *splits, len(clock))),
+            model_calls=0,
+            committed=False,
+            semantic_action_confirmed=False,
+        )
+
+    stamp, binding, report = _scan(
+        view, scope, key, (splits,), deadline, expected_binding, detail, expires=expires
+    )
+    return dict(receipt=stamp, binding=binding, **report)
+
+
+def _scan(
+    view,
+    scope,
+    key,
+    plans_to_check,
+    deadline,
+    expected_binding,
+    summary,
+    *,
+    expires=None,
+):
+    """Run the detector once and expose only the requested owner projection."""
+    from hashlib import sha256
+    from media_lab import impacts
+    from media_lab.portable import digest, encoded, receipt
+    from . import reel
 
     def live():
         require(deadline() is False, "projection cancelled")
@@ -121,19 +159,22 @@ def measure(
         )
         plans, rate = reel._plan(doc, [key])
         stamp = receipt(doc)
-        binding = digest(
-            encoded(
-                [
-                    "pulse-partitions/1",
-                    view.authority,
-                    stamp,
-                    scope,
-                    key,
-                    splits,
-                    expires,
-                ]
+        binding = None
+        if expires is not None:
+            (splits,) = plans_to_check
+            binding = digest(
+                encoded(
+                    [
+                        "pulse-partitions/1",
+                        view.authority,
+                        stamp,
+                        scope,
+                        key,
+                        splits,
+                        expires,
+                    ]
+                )
             )
-        )
         require(
             expected_binding is None or binding == expected_binding, "request changed"
         )
@@ -156,25 +197,18 @@ def measure(
             clock.append(span)
     finally:
         stream.close()
-    require(splits[-1] < len(clock) and len(tracks) == 1, "outside original")
+    require(
+        all(group[-1] < len(clock) for group in plans_to_check) and len(tracks) == 1,
+        "outside original",
+    )
     live()
     require(view.current() == stamp)
     deadline.check()
     samples = tracks.pop()
     points = impacts.transients(samples)
     live()
-    rows = project(clock, len(samples), points, (0, *splits, len(clock)))
+    rows = summary(clock, len(samples), points)
     live()
     require(view.current() == stamp)
     deadline.check()
-    return dict(
-        receipt=stamp,
-        binding=binding,
-        frames=len(clock),
-        samples=len(samples),
-        parts=len(splits) + 1,
-        events=rows,
-        model_calls=0,
-        committed=False,
-        semantic_action_confirmed=False,
-    )
+    return stamp, binding, rows
