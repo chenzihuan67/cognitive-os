@@ -4,7 +4,118 @@
     "plan": "Keep the 56 authorized public clips, roles, prior reference and five display starts. Test both yuv420p and yuvj420p sources natively with PyAV libx264 CRF 0, veryfast, B=0. Explicit range signal for JPEG-range samples. Require unchanged frame size, format and range, plane and displayed RGB byte digests, and five consecutive one-second spans. No original rotation, audio, timeline, or video claim. Separately report both populations and the 56-snapshot total. Compare with existing per-item and 160 MiB limits before importing any experimental project. If all controls match and fit, check a disposable Studio with the same two local encoders, both rules and existing 22+8/26 split. Compare aggregate counts to original, disclose any mismatch. Never replace or export a source.\n"
   },
   "platform": "Linux CPU",
-  "range_studio": null,
+  "range_studio": {
+    "by_format": {
+      "yuv420p": {
+        "all_within": true,
+        "clips": 35,
+        "eligible": 35,
+        "minimum_bytes": 80875114,
+        "minimum_within": true,
+        "oversize": 0,
+        "plane_matches": 175,
+        "rgb_matches": 175,
+        "smaller_controls": 35,
+        "trial_bytes": 80875114,
+        "verified": 35
+      },
+      "yuvj420p": {
+        "all_within": true,
+        "clips": 21,
+        "eligible": 21,
+        "minimum_bytes": 34563034,
+        "minimum_within": true,
+        "oversize": 0,
+        "plane_matches": 105,
+        "rgb_matches": 105,
+        "smaller_controls": 21,
+        "trial_bytes": 34563034,
+        "verified": 21
+      }
+    },
+    "exact_vectors": [
+      280,
+      280
+    ],
+    "overall": {
+      "all_within": true,
+      "clips": 56,
+      "eligible": 56,
+      "minimum_bytes": 115438148,
+      "minimum_within": true,
+      "oversize": 0,
+      "plane_matches": 280,
+      "rgb_matches": 280,
+      "smaller_controls": 56,
+      "trial_bytes": 115438148,
+      "verified": 56
+    },
+    "plan": "9cf927b70003ce01c2473f17e75f1e3a0c5f64373538e2f7e15c16c283ff6664",
+    "same_counters": {
+      "regular": true,
+      "strict": true
+    },
+    "seal": "be4b9f706d77c5fc9b197fce74e003156438db2b68d424dba6010558c0263a2e",
+    "studio": {
+      "encodings": [
+        280,
+        280
+      ],
+      "profiles": [
+        "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+        "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+      ],
+      "reports": {
+        "regular": {
+          "after_answered": 11,
+          "after_correct": 8,
+          "after_held": 15,
+          "after_novel_held": 0,
+          "after_novel_wrong": 0,
+          "after_wrong": 3,
+          "before_answered": 7,
+          "before_correct": 5,
+          "before_held": 19,
+          "before_novel_held": 0,
+          "before_novel_wrong": 0,
+          "before_wrong": 2,
+          "cases": 26,
+          "errors_no_longer_returned": 0,
+          "gained": 3,
+          "lost": 0,
+          "new_errors": 1,
+          "regression_detected": 1
+        },
+        "strict": {
+          "after_answered": 4,
+          "after_correct": 3,
+          "after_held": 22,
+          "after_novel_held": 0,
+          "after_novel_wrong": 0,
+          "after_wrong": 1,
+          "before_answered": 5,
+          "before_correct": 3,
+          "before_held": 21,
+          "before_novel_held": 0,
+          "before_novel_wrong": 0,
+          "before_wrong": 2,
+          "cases": 26,
+          "errors_no_longer_returned": 1,
+          "gained": 1,
+          "lost": 1,
+          "new_errors": 0,
+          "regression_detected": 1
+        }
+      },
+      "roles": [
+        22,
+        8,
+        26
+      ],
+      "temporary_removed": true,
+      "version_unchanged": true
+    }
+  },
   "teaching": {
     "model_calls": 0,
     "plan": "9c45d8624bc311bfc7e72188a261ef698514869dc9f8ff0bf578ce167dbf0dd0",
