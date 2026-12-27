@@ -81,6 +81,7 @@ def binding():
                         "source_holdout.json",
                         "GROWTH.json",
                         "OWNER-REVIEW.json",
+                        "MODEL-OPTIONS.json",
                         "SOUND-SUPPORT-PLAN.json",
                         "utterances.json",
                         "xclip.json",

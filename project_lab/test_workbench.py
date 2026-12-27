@@ -167,3 +167,136 @@ class Acceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unverified"):
             model.image(Image.new("RGB", (32, 32), "white"))
         self.assertEqual(model.used, 0)
+
+
+class StoragePreview(unittest.TestCase):
+    def setUp(self):
+        from project_lab import model_storage
+
+        self.lab = model_storage
+        area = TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        self.base = Path(area.name).resolve()
+        self.weights = self.base / "primary.gguf"
+        self.adapter = self.base / "vision.gguf"
+        self.files = {self.weights: b"fixture-a", self.adapter: b"fixture-b"}
+        self.records = [
+            dict(
+                model="synthetic/selected",
+                role="test",
+                total_bytes=18,
+                files=[
+                    dict(
+                        name=k.name,
+                        bytes=len(v),
+                        upstream_lfs_sha256=hashlib.sha256(v).hexdigest(),
+                    )
+                    for k, v in self.files.items()
+                ],
+            )
+        ]
+
+    def test_no_directory_only_returns_the_pinned_plan(self):
+        with patch.object(
+            Path, "iterdir", side_effect=AssertionError("unexpected scan")
+        ):
+            data = self.lab.inventory()
+        self.assertEqual(data["mode"], "plan")
+        self.assertEqual(data["expected_bytes"], 66159205664)
+        self.assertEqual(data["named_bytes"], 0)
+        self.assertEqual(len(data["models"]), 7)
+        self.assertEqual(sum(len(m["files"]) for m in data["models"]), 13)
+        self.assertIn("仅计划", self.lab.report(data))
+        with self.assertRaises(ValueError):
+            self.lab.inventory(verify=True)
+        with (
+            patch.object(self.lab, "read", return_value=b"{}"),
+            self.assertRaises(ValueError),
+        ):
+            self.lab.catalogue()
+
+    def test_unknown_names_are_omitted_and_only_metadata_is_read(self):
+        import json
+
+        (self.base / "not-a-model.txt").write_bytes(b"other")
+        nested = self.base / "not-listed"
+        nested.mkdir()
+        (nested / "private").write_bytes(b"ignored")
+        self.weights.write_bytes(b"fixture-a")
+        with (
+            patch.object(self.lab, "catalogue", return_value=self.records),
+            patch.object(Path, "open", side_effect=AssertionError("unexpected read")),
+        ):
+            data = self.lab.inventory(self.base)
+        self.assertEqual(
+            [r["status"] for r in data["models"][0]["files"]], ["unchecked", "missing"]
+        )
+        self.assertEqual(
+            (
+                data["named_bytes"],
+                data["other_bytes"],
+                data["other_files"],
+                data["excluded_entries"],
+            ),
+            (9, 5, 1, 1),
+        )
+        self.assertFalse(data["models"][0]["verified"])
+        for field in ("not-a-model", "not-listed", "private", str(self.base)):
+            self.assertNotIn(field, json.dumps(data) + self.lab.report(data))
+
+    def test_verified_only_when_all_selected_components_match(self):
+        for path, content in self.files.items():
+            path.write_bytes(content)
+
+        def scan():
+            return self.lab.inventory(self.base, verify=True)["models"][0]
+
+        with patch.object(self.lab, "catalogue", return_value=self.records):
+            self.assertTrue(scan()["verified"])
+            for raw, expected in [
+                (b"", "size_mismatch"),
+                (b"fixture-0", "digest_mismatch"),
+            ]:
+                self.adapter.write_bytes(raw)
+                row = scan()
+                self.assertFalse(row["verified"])
+                self.assertEqual(row["files"][1]["status"], expected)
+            self.assertEqual(self.adapter.read_bytes(), b"fixture-0")
+
+    def test_reject_ambiguous_and_changed_observations(self):
+        self.weights.write_bytes(b"fixture-a")
+        original = self.lab._verify
+
+        def changed(path, *args):
+            result = original(path, *args)
+            self.weights.write_bytes(b"changed length")
+            return result
+
+        with (
+            patch.object(self.lab, "catalogue", return_value=self.records),
+            patch.object(self.lab, "_verify", side_effect=changed),
+            self.assertRaises(ValueError),
+        ):
+            self.lab.inventory(self.base, verify=True)
+        with (
+            patch.object(self.lab, "catalogue", return_value=self.records),
+            patch.object(Path, "iterdir", return_value=(self.weights, self.weights)),
+            self.assertRaises(ValueError),
+        ):
+            self.lab.inventory(self.base)
+        with self.assertRaises(ValueError):
+            self.lab.inventory(Path(self.base.anchor))
+
+    def test_multiply_linked_model_is_not_counted_or_opened(self):
+        self.weights.write_bytes(b"fixture-a")
+        self.adapter.hardlink_to(self.weights)
+        with (
+            patch.object(self.lab, "catalogue", return_value=self.records),
+            patch.object(
+                self.lab, "_verify", side_effect=AssertionError("linked input")
+            ),
+        ):
+            result = self.lab.inventory(self.base, verify=True)
+        self.assertEqual(result["named_bytes"], 0)
+        self.assertEqual(result["excluded_entries"], 2)
+        self.assertFalse(result["models"][0]["verified"])
