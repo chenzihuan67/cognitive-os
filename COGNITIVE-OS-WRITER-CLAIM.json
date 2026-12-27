@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-scene-holdout-763296b-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 10:16:20 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "763296bfc482976777213d6de56aa71fe8087f41",
-  "status": "Resuming at 763296b. Current controls from SEPARATE-WINDOWS.md. Do not alter the rules based on new scores.",
-  "next": "Check prior exclusions and pinned public inputs. Freeze methods before scoring, keep unavailable cases and limitations visible. Commit tests and evidence then release the writer."
+  "experimentHead": "1eff778f675163bef54ae37a5b33167f8ef9700e",
+  "status": "Code 7a63bc5 and 4e8f709, evidence 1eff778 in project_lab/SCENE-HOLDOUT.md, SCENE-PAIRS.md and PROGRESS.md. New fixed 32-target public CC trial exposed single-class skew. Matched 16 pairs scored separately. Linux CPU 430 project tests passed, one skipped passed separately with Node, 4 groups reused after reopen. Initial second group concurrency timeout resolved from checkpoint. 128 windows, 640 aligned display points and 5623840 complete PCM samples. No home or hosted Windows, private media, paid services, external inference or core changes.",
+  "next": "Recheck PR #6, CI, handoff, branch and CAS before any writes. Keep these development sets separate. Investigate scene/background confounding and classes missing from the public sample before any automatic acceptance. No changes to defaults. Resident Studio, long video and household GPU remain unqualified.",
+  "releasedAt": "2026-12-27 10:42:34 UTC"
 }
