@@ -28,7 +28,7 @@ def roles():
     return (base, extras, cases), hashes
 
 
-def _import(root, clips, annotations):
+def _labels(annotations):
     names, hashes = roles()
     raw = read(annotations, 16 << 20)
     require(digest(raw) == holdout.pt.plan()["annotation"])
@@ -36,16 +36,26 @@ def _import(root, clips, annotations):
     labels = {k: holdout.scene._answer(doc[k]) for k in hashes}
     require({k: labels[k] for k in names[0] + names[1]} == holdout.lab.variants()[1])
     require(set(labels[k] for k in names[2]) == set(range(4)))
+    return names, hashes, labels
+
+
+def _import(root, clips, annotations, *, verified=None):
+    names, hashes, labels = _labels(annotations)
     groups = []
     for role in names:
         items = []
         for key in role:
-            blob = read(clips / (key + ".mp4"), 15 << 20)
-            require(digest(blob) == hashes[key], "wrong public clip")
-            marks = holdout.pt.select(blob)
-            require(len(marks) == 5)
             target = root.parent / "five.mp4"
-            movie(target, [image.resize((224, 224)) for _, image in marks], rate=1)
+            if verified is None:
+                blob = read(clips / (key + ".mp4"), 15 << 20)
+                require(digest(blob) == hashes[key], "wrong public clip")
+                marks = holdout.pt.select(blob)
+                require(len(marks) == 5)
+                movie(target, [image.resize((224, 224)) for _, image in marks], rate=1)
+            else:
+                payload, stamp = verified[hashes[key]]
+                require(digest(payload) == stamp)
+                target.write_bytes(payload)
             item = Project(root, head(root)).add([target], "public", scene_marks=True)
             for n in (0, 4):
                 Project(root, head(root)).correct(
@@ -84,11 +94,16 @@ def _check(owner, profiles, groups, strict, jobs):
 
 
 def run(clips, models, annotations):
+    return _practice(clips, models, annotations)
+
+
+def _practice(clips, models, annotations, *, verified=None, audit=None):
     with TemporaryDirectory() as td:
         folder = Path(td).resolve()
         root = folder / "project"
         create(root)
-        groups = _import(root, clips, annotations)
+        groups = _import(root, clips, annotations, verified=verified)
+        require(len({r[0] for g in groups for r in g}) == sum(map(len, groups)))
         receipt = head(root)
         owner = Project(root, receipt)
         profiles = []
@@ -104,6 +119,8 @@ def run(clips, models, annotations):
             profiles.append(expected)
             counts.append(prepared["encoded"])
             del model
+        if audit is not None:
+            audit(owner, groups, profiles)
         with coverage.session() as jobs:
             scratch = jobs._config.parent
             reports = {

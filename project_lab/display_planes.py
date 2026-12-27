@@ -21,12 +21,29 @@ from . import studio_trial, perception_trial as pt, video_trial as video
 PLAN = "a522f76047c15fa633867d977ca03d93903d2cb462dfc475b3c108e1b3cb41e8"
 
 
-def compare(frames):
+def _signals(frame):
+    return (
+        frame.format.name,
+        frame.color_range,
+        frame.colorspace,
+        frame.color_primaries,
+        frame.color_trc,
+    )
+
+
+def native(frames, *, allow_full_range):
+    """Validate five uniform observations. Only the fixed public trial uses the bytes."""
     import av
 
     require(len(frames) == 5)
+    signals = _signals(frames[0])
+    fmt, level, space, primaries, transfer = signals
+    if (fmt, level) not in (("yuv420p", 0), ("yuv420p", 1)) and not (
+        allow_full_range is True and (fmt, level) == ("yuvj420p", 2)
+    ):
+        return None
     if any(
-        im.format.name != "yuv420p" or im.width % 2 or im.height % 2 or im.rotation
+        _signals(im) != signals or im.width % 2 or im.height % 2 or im.rotation
         for im in frames
     ):
         return None
@@ -37,14 +54,17 @@ def compare(frames):
         stream = out.add_stream("libx264", rate=1)
         codec = stream.codec_context
         codec.width, codec.height = frames[0].width, frames[0].height
-        codec.pix_fmt = "yuv420p"
+        codec.pix_fmt = fmt
+        codec.color_range, codec.colorspace = level, space
+        codec.color_primaries, codec.color_trc = primaries, transfer
         codec.thread_count = 1
         codec.max_b_frames = 0
         codec.options = {"crf": "0", "preset": "veryfast"}
         for i, src in enumerate(frames):
-            data = src.to_ndarray(format="yuv420p")
+            data = src.to_ndarray(format=fmt)
             original.append((digest(data.tobytes()), digest(src.to_image().tobytes())))
-            frame = av.VideoFrame.from_ndarray(data, format="yuv420p")
+            frame = av.VideoFrame.from_ndarray(data, format=fmt)
+            frame.color_range = level
             frame.pts = i
             frame.time_base = Fraction(1)
             for packet in stream.encode(frame):
@@ -59,15 +79,22 @@ def compare(frames):
             i < 5
             and a * n == i * d
             and b * n == (i + 1) * d
-            and item.format.name == "yuv420p"
+            and not item.rotation
+            and _signals(item) == signals
         )
         require((item.width, item.height) == (frames[0].width, frames[0].height))
-        planes += int(
-            original[i][0] == digest(item.to_ndarray(format="yuv420p").tobytes())
-        )
+        planes += int(original[i][0] == digest(item.to_ndarray(format=fmt).tobytes()))
         rgb += int(original[i][1] == digest(item.to_image().tobytes()))
         count += 1
     require(count == 5)
+    return blob, planes, rgb
+
+
+def compare(frames):
+    result = native(frames, allow_full_range=False)
+    if result is None:
+        return None
+    blob, planes, rgb = result
     return len(blob), planes, rgb
 
 
