@@ -37,6 +37,13 @@ def run(argv=None):
     c = cmd("retire-index")
     c.add_argument("profile")
     c.add_argument("--inventory", required=True)
+    c = cmd("recovery-copy")
+    c.add_argument("destination", type=Path)
+    c.add_argument("--include-paused", action="store_true")
+    cmd("check-copy").add_argument("folder", type=Path)
+    c = cmd("recover-project")
+    c.add_argument("folder", type=Path)
+    c.add_argument("destination", type=Path)
     cmd("pending")
     cmd("coverage")
     for name in ("export-active", "handover"):
@@ -221,6 +228,15 @@ def run(argv=None):
     if args.cmd in ("init", "head"):
         require(args.expected is None, "unexpected binding")
         return {"head": (create if args.cmd == "init" else head)(args.root)}
+    if args.cmd in ("check-copy", "recover-project"):
+        from .recovery import recover
+
+        return recover(
+            args.root,
+            args.expected,
+            args.folder,
+            destination=getattr(args, "destination", None),
+        )
     if args.cmd == "action":
         from .xclip import confine, XClip
 
@@ -256,6 +272,10 @@ def run(argv=None):
 
         return project.compare_lessons(
             args.baseline, args.candidate, triples(args.example), triples(args.case)
+        )
+    if args.cmd == "recovery-copy":
+        return project.recovery_copy(
+            args.destination, include_paused=args.include_paused
         )
     if args.cmd == "indexes":
         return project.indexes()

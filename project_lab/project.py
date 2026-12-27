@@ -28,7 +28,6 @@ class _Store(Library):
 def _retained(db, doc):
     """Check the whole project against the same budgets as a single catalog."""
     hidden = {}
-    reserved = set()
     # Bound the entire set before SQLite returns any bodies to Python.
     sizes = db.execute(
         "SELECT typeof(body),length(body) FROM retained LIMIT 129"
@@ -46,6 +45,22 @@ def _retained(db, doc):
         item = json.loads(body, object_pairs_hook=unique)
         require(encoded(item) == body, "invalid retained evidence")
         hidden[key] = item
+    combined = _combined(doc, hidden)
+    sizes = {
+        a["sha"]: a["size"] for i in combined["items"].values() for a in i["assets"]
+    }
+    require(
+        dict(db.execute("SELECT sha,length(data) FROM assets LIMIT 257")) == sizes,
+        "asset inventory mismatch",
+    )
+    return hidden
+
+
+def _combined(doc, hidden):
+    require(type(hidden) is dict and len(hidden) <= 128)
+    reserved = set()
+    for key, item in hidden.items():
+        require(key not in doc["items"])
         for asset in item["assets"]:
             sha = asset["sha"]
             require(sha in doc["denied"] and sha not in reserved, "unreserved asset")
@@ -56,14 +71,7 @@ def _retained(db, doc):
         denied=sorted(set(doc["denied"]) - reserved),
     )
     validate(combined)
-    sizes = {
-        a["sha"]: a["size"] for i in combined["items"].values() for a in i["assets"]
-    }
-    require(
-        dict(db.execute("SELECT sha,length(data) FROM assets LIMIT 257")) == sizes,
-        "asset inventory mismatch",
-    )
-    return hidden
+    return combined
 
 
 def _seal(doc, hidden):
@@ -345,6 +353,11 @@ class Project:
     def export_active(self, folder):
         """Explicit plaintext copy. No retained assets, model vectors or authority."""
         return self._view.export(folder)
+
+    def recovery_copy(self, destination, *, include_paused=False):
+        from .recovery import save
+
+        return save(self._view, destination, include_paused=include_paused)
 
     def handover(self, destination):
         from .move import move

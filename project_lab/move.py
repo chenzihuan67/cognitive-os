@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from media_lab.portable import digest, encoded, path_check, receipt, require
+from media_lab.portable import digest, encoded, path_check, read, receipt, require
 from .project import _Store, _retained, _seal, head
 
 
@@ -23,7 +23,7 @@ def _attach(db, target):
         require(db.execute(f"PRAGMA {alias}.quick_check").fetchall() == [("ok",)])
 
 
-def _populate(db, doc, hidden):
+def _populate(db, doc, hidden, *, paused=None):
     token = receipt(doc)
     require(
         db.execute("SELECT head,manifest FROM incoming.live WHERE id=1").fetchone()
@@ -43,10 +43,16 @@ def _populate(db, doc, hidden):
     for key, item in hidden.items():
         db.execute("INSERT INTO incoming.retained VALUES(?,?)", (key, encoded(item)))
         for asset in item["assets"]:
-            db.execute(
-                "INSERT INTO incoming.assets SELECT sha,data FROM main.assets WHERE sha=?",
-                (asset["sha"],),
-            )
+            if paused is None:
+                db.execute(
+                    "INSERT INTO incoming.assets SELECT sha,data FROM main.assets WHERE sha=?",
+                    (asset["sha"],),
+                )
+            else:
+                db.execute(
+                    "INSERT INTO incoming.assets VALUES(?,?)",
+                    (asset["sha"], read(paused / asset["sha"], asset["size"])),
+                )
     needed = {
         a["sha"]: a["size"]
         for t in (doc["items"], hidden)
@@ -66,10 +72,12 @@ def _populate(db, doc, hidden):
     db.execute("INSERT INTO successor.retention VALUES(1,?)", (_seal(doc, hidden),))
 
 
-def _switch(db, token):
+def _switch(db, token, *, from_guard=False):
     require(
         db.execute(
-            "UPDATE gate.authority SET active=0 WHERE id=1 AND active=1 AND head=?",
+            "UPDATE main.authority SET active=0 WHERE id=1 AND active=1 AND head=?"
+            if from_guard
+            else "UPDATE gate.authority SET active=0 WHERE id=1 AND active=1 AND head=?",
             (token,),
         ).rowcount
         == 1
