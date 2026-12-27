@@ -438,5 +438,67 @@
     },
     "interrupted_profile_tests_in_suite": true,
     "cli_limit_5_rejected": true
+  },
+  "synthetic_mixed_clocks": {
+    "cases": [
+      2,
+      1,
+      1,
+      2,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0
+    ],
+    "denied": [
+      "outside_speech",
+      "outside_speech",
+      "outside_subtitle",
+      "outside_subtitle",
+      "cancelled_subtitle_reversed",
+      "during_trash_preview",
+      "restored_ticket",
+      "restored_result",
+      "restored_accept",
+      "withdrawn_result",
+      "withdrawn_resubmit"
+    ],
+    "clocks": [
+      16384,
+      90000
+    ],
+    "intact_single": true,
+    "temporary_removed": true,
+    "code": "6b4070d040bec21426f81e37b30a048e2fca234d",
+    "fixture_table": "media_lab/CUES.json",
+    "fixtures": [
+      "cue2.mp4",
+      "cue3.mp4"
+    ],
+    "models": [
+      "tiny",
+      "small"
+    ],
+    "second_track_remux_sha256": "feb9d48513365260c7d0fe264fd989c41fd7a1d93faa8cec5b82aa32f9fb6bbd",
+    "channel_order": [
+      "speech",
+      "subtitle"
+    ],
+    "order_per_channel": [
+      "AB",
+      "BA"
+    ],
+    "cuts_per_order": [
+      "exact",
+      "advance_A_start_one_pcm_tick",
+      "split_A_at_9s"
+    ],
+    "frame_covered_all_zero": true,
+    "per_asset_text_exported": false,
+    "pcm_s16le_sha256": "d4bdb8752341bbdd87dd74a600849798a398aa439116eebbcb042fcefa749890"
   }
 }
