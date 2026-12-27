@@ -1,0 +1,189 @@
+"""Independent held-out cases and current-state checks on both sides of a replacement."""
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from media_lab.test_media import DEPS
+from media_lab.vision import profile
+from project_lab import rehearsal, visual
+from project_lab.__main__ import run
+from project_lab.project import Project, create, head
+from project_lab.test_indexes import Fixed
+
+
+class Alternate(Fixed):
+    def image(self, im):
+        # Change only unobserved red values. A larger/fresher profile need not be better.
+        n = im.getpixel((0, 0))[0]
+        x = {229: 23, 20: 128, 128: 231}.get(n, n)
+        self.calls += 1
+        return [x, 256 - x, 0]
+
+
+class Review(unittest.TestCase):
+    def test_net_score_can_hide_loss(self):
+        def report(*names):
+            return dict(cases=[dict(outcome=name) for name in names])
+
+        a = report("correct", "wrong", "novel_held")
+        b = report("wrong", "correct", "novel_wrong")
+        self.assertEqual(
+            rehearsal.effects(a, b),
+            dict(
+                lost=[0], gained=[1], new_errors=[0, 2], errors_no_longer_returned=[1]
+            ),
+        )
+
+
+@unittest.skipUnless(DEPS, "public picture stack")
+class Trial(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.base = Path(td.name).resolve()
+        self.root = self.base / "change"
+        create(self.root)
+        self.models = [Fixed(), Alternate(3, "alternate")]
+        self.ids = [profile(model) for model in self.models]
+        self.refs = [
+            self.add(n, label)
+            for n, label in ((245, "alpha"), (212, "alpha"), (4, "beta"), (36, "beta"))
+        ]
+        self.cases = [self.add(n, None) for n in (229, 20, 128)]
+        for model in self.models:
+            self.live().index(model)
+        self.original = []
+        for model in self.models:
+            self.original.append(
+                [
+                    self.live().visual_lesson(k, n, model, self.refs)
+                    for k, n, _ in self.cases
+                ]
+            )
+        for (k, n, _), term in zip(
+            self.cases, ("alpha", "beta", "unseen"), strict=True
+        ):
+            self.live().correct(k, n, 0, term)
+        self.owner = self.live()
+
+    def live(self):
+        return Project(self.root, head(self.root))
+
+    def add(self, n, term, scope="public", flat=False):
+        from PIL import Image
+
+        p = self.base / "sample.png"
+        image = Image.new("RGB", (24, 24), (n, 13, 38))
+        if not flat:
+            image.putpixel((3, 3), (0, 122, 71))
+        image.save(p)
+        key = self.live().add([p], scope)
+        if term is not None:
+            self.live().correct(key, 0, 0, term)
+        return key, 0, 1
+
+    def compare(self):
+        return self.owner.compare_lessons(*self.ids, self.refs, self.cases)
+
+    def test_cli_matches_live_queries_models_missing(self):
+        before = self.owner.indexes()
+        args = [
+            str(self.root),
+            "--expected",
+            head(self.root),
+            "compare-lessons",
+            *self.ids,
+        ]
+        for opt, rows in [("--example", self.refs[::-1]), ("--case", self.cases)]:
+            for row in rows:
+                args.extend([opt, *map(str, row)])
+        with patch("media_lab.vision.Onnx", side_effect=AssertionError("no model")):
+            item = run(args)
+        self.assertEqual(item, self.compare())
+        self.assertEqual(before, self.owner.indexes())
+        self.assertFalse(item["committed"])
+        self.assertEqual(item["model_calls"], 0)
+        self.assertEqual(item["novel"], 1)
+        self.assertEqual(item["changes"]["lost"], [0, 1])
+        self.assertEqual(item["changes"]["new_errors"], [0, 2])
+        self.assertEqual(item["baseline"]["counts"]["correct"], 2)
+        self.assertEqual(item["candidate"]["counts"]["held"], 1)
+        for i, side in enumerate(("baseline", "candidate")):
+            for n, r in enumerate(self.original[i]):
+                got = item[side]["cases"][n]
+                self.assertEqual(r.get("reason"), got["reason"])
+                self.assertEqual("held" in got["outcome"], "text" not in r)
+        reverse = self.owner.compare_lessons(*self.ids[::-1], self.refs, self.cases)
+        self.assertEqual(item["baseline"], reverse["candidate"])
+        self.assertEqual(reverse["changes"]["gained"], [0, 1])
+        self.assertNotIn("unseen", json.dumps(item))
+        self.assertTrue(all(m.calls == 7 for m in self.models))
+
+    def test_current_labels_scopes_related_and_unknown(self):
+        for rows in (
+            self.refs[:2],
+            self.cases[1:],
+            self.cases + self.cases,
+            [*self.cases[:2], (self.cases[2][0], 0, 2)],
+        ):
+            with self.assertRaises(ValueError):
+                self.owner.compare_lessons(*self.ids, self.refs, rows)
+        with self.assertRaises(ValueError):
+            self.owner.compare_lessons(self.ids[0], self.ids[0], self.refs, self.cases)
+        self.owner.relate([self.refs[0][0], self.cases[-1][0]])
+        with self.assertRaises(ValueError):
+            self.live().compare_lessons(*self.ids, self.refs, self.cases)
+        self.live().separate([self.refs[0][0], self.cases[-1][0]])
+        foreign = self.add(93, "alpha", "other")
+        for m in self.models:
+            self.live().index(m)
+        with self.assertRaises(ValueError):
+            self.live().compare_lessons(*self.ids, self.refs, [*self.cases, foreign])
+
+    def test_incomplete_and_blank(self):
+        self.cases.append(self.add(218, "alpha", flat=True))
+        self.owner = self.live()
+        self.owner.index(self.models[0])
+        with self.assertRaises(ValueError):
+            self.compare()
+        self.owner.index(self.models[1])
+        item = self.compare()
+        for side in ("baseline", "candidate"):
+            self.assertEqual(
+                item[side]["cases"][-1], dict(reason="blank", outcome="held")
+            )
+
+    def test_midflight_retirement_and_revision(self):
+        original = visual._check_image
+        for action in ("retire", "correct"):
+            fired = []
+
+            def interrupt(*args):
+                if not fired:
+                    if action == "retire":
+                        old = self.owner.indexes()
+                        self.owner.retire_index(self.ids[0], old["inventory"])
+                    else:
+                        self.owner.correct(self.cases[-1][0], 0, 1, "revised")
+                    fired.append(True)
+                return original(*args)
+
+            with (
+                patch.object(visual, "_check_image", side_effect=interrupt),
+                self.assertRaises(ValueError),
+            ):
+                self.compare()
+            self.assertTrue(fired)
+            if action == "retire":
+                self.owner.index(self.models[0])
+                self.compare()
+
+    def test_no_replay_after_withdrawal(self):
+        self.owner.withdraw(self.refs[-1][0])
+        with self.assertRaises(ValueError):
+            self.compare()
+        with self.assertRaises(KeyError):
+            self.live().compare_lessons(*self.ids, self.refs, self.cases)

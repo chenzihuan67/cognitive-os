@@ -310,6 +310,11 @@ class Project:
 
         return contrast_examples(self._view, key, encoder, examples, margin=margin)
 
+    def compare_lessons(self, baseline, candidate, examples, cases):
+        from .rehearsal import compare
+
+        return compare(self._view, baseline, candidate, examples, cases)
+
     def indexes(self):
         from .indexes import inspect
 

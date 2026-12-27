@@ -22,6 +22,17 @@ def run(argv=None):
 
     cmd("init")
     cmd("head")
+    c = cmd("compare-lessons")
+    c.add_argument("baseline")
+    c.add_argument("candidate")
+    for opt in ("--example", "--case"):
+        c.add_argument(
+            opt,
+            nargs=3,
+            required=True,
+            action="append",
+            metavar=("ITEM", "UNIT", "REV"),
+        )
     cmd("indexes")
     c = cmd("retire-index")
     c.add_argument("profile")
@@ -224,6 +235,14 @@ def run(argv=None):
             else None,
         )
     project = Project(args.root, args.expected)
+    if args.cmd == "compare-lessons":
+
+        def triples(rows):
+            return [(k, int(n), int(rev)) for k, n, rev in rows]
+
+        return project.compare_lessons(
+            args.baseline, args.candidate, triples(args.example), triples(args.case)
+        )
     if args.cmd == "indexes":
         return project.indexes()
     if args.cmd == "retire-index":
