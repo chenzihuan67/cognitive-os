@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-preview-studio-1346d8e-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-derivative-a480bf5-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 13:29:27 UTC",
-  "scope": "Personal project_lab isolated temporary Studio, owner-controlled preview and public CPU checks only. No main, core, CI, remote device, private data, external generation or fee.",
+  "claimedAt": "2026-12-27 13:55:29 UTC",
+  "scope": "Personal project_lab public offline experiment. Controlled feature replay and sample clocks only. No core, CI, remote jobs, private materials, external services or charges.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "a480bf598aa9219deecb33ccdac325792a893e07",
-  "status": "Code f952a0c and 943e52f, evidence a480bf5. See project_lab/STUDIO-LESSONS.md and PROGRESS.md. Verified 22 files. 172 unique targeted Linux tests passed. Temporary Studio on 56 public derivatives, 560 CPU encodings. Strict rule lost a correct result. 24 single-frame controls and two known film changes localized. Reproduced audio drift at seams, added opt-in original verification. No core, private data, external models, home jobs or fees.",
-  "releasedAt": "2026-12-27 13:54:38 UTC",
-  "next": "Recheck protocol, PR #6, CI, branch and latest lock before any edits. Isolate discrepancies in prior public predictions vs derived project clips. Investigate nonintegral audio boundaries without weakening checks. No daily Studio or home verification claimed."
+  "status": "Isolate previously scored public clip preprocessing effects and check the whole-track comparison clock limitations."
 }
