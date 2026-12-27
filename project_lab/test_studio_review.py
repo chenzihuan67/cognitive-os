@@ -1,6 +1,7 @@
 """Local review input, retirement and protected-owner checks."""
 
 from copy import deepcopy
+from importlib.util import find_spec
 import json
 from time import time
 from unittest import TestCase, skipUnless
@@ -252,3 +253,77 @@ class Desk(TestCase):
             review.prepare(self.live(), self.grant())
         with self.assertRaisesRegex(ValueError, "upgrade"):
             review._Pending(ticket)
+
+
+@skipUnless(DEPS and find_spec("scipy"), "audio signal dependencies")
+class Sound(TestCase):
+    def setUp(self):
+        from project_lab import test_sound_windows
+
+        test_sound_windows.Studio.setUp(self)
+        self.grant = dict(
+            kind="sound",
+            scope="public",
+            item=self.key,
+            allow_full_decode=True,
+            expires=self.until,
+            first=[5, 15, 74],
+            second=[6, 16, 75],
+        )
+
+    def test_whole_movie_comparison_survives_only_the_bound_review(self):
+        from project_lab import studio_review as review
+        from media_lab import decode
+
+        stamp = head(self.root)
+        ticket = review.prepare(self.owner, self.grant)
+        pending = review._Pending(ticket)
+        with patch.object(decode, "waveform", wraps=decode.waveform) as wave:
+            result = review.once(pending, self.grant, decide=lambda report: True)
+            self.assertEqual(wave.call_count, 1)
+        self.assertEqual(result["finding"], "sound")
+        self.assertEqual(result["status"], "report_accepted")
+        self.assertEqual(result["totals"]["peaks"], 4)
+        self.assertEqual(result["totals"]["changed"], 3)
+        self.assertNotIn(self.key, json.dumps(result))
+        self.assertEqual(head(self.root), stamp)
+
+    def test_window_changes_and_partial_grants_never_decode_audio(self):
+        from project_lab import studio_review as review
+        from project_lab.project import _View
+
+        ticket = review.prepare(self.owner, self.grant)
+        with patch.object(
+            _View, "asset", side_effect=AssertionError("unexpected decode")
+        ):
+            for other in (
+                dict(self.grant, allow_full_decode=False),
+                dict(self.grant, windows=[[self.key, 0, 1, 1]]),
+                dict(self.grant, second=self.grant["first"]),
+                dict(self.grant, scope="elsewhere"),
+            ):
+                with self.assertRaises(ValueError):
+                    review.once(self.owner, other)
+            altered = deepcopy(ticket)
+            altered["grant"]["first"][0] += 1
+            with self.assertRaises(ValueError):
+                review._Pending(altered)
+            duration = dict(
+                kind="duration",
+                scope="public",
+                expires=self.until,
+                allow_full_decode=False,
+                separate_windows=False,
+                windows=[[self.key, 0, 1, 1]],
+            )
+            self.assertEqual(review.once(self.owner, duration)["finding"], "duration")
+
+    def test_owner_withdrawal_during_review_rejects_sound_report(self):
+        from project_lab import studio_review as review
+
+        def edit(summary):
+            self.owner.trash(self.key)
+            return True
+
+        with self.assertRaises(ValueError):
+            review.once(self.owner, self.grant, decide=edit)

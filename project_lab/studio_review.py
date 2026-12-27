@@ -46,6 +46,17 @@ def validate(grant):
             grant["allow_full_decode"] is False
             and type(grant["separate_windows"]) is bool
         )
+    elif grant.get("kind") == "sound":
+        from .sound_windows import Comparison
+
+        require(set(grant) == common | {"item", "first", "second"})
+        Comparison.freeze(
+            "public",
+            grant["item"],
+            grant["first"],
+            grant["second"],
+            grant["allow_full_decode"],
+        )
     else:
         require(
             grant.get("kind") == "paired" and grant.get("allow_full_decode") is True
@@ -109,6 +120,16 @@ def _submit(jobs, owner, spec):
             separate_windows=spec["separate_windows"],
             expires=spec["expires"],
         )
+    if spec["kind"] == "sound":
+        return jobs.submit_sound_windows(
+            owner,
+            "public",
+            spec["item"],
+            spec["first"],
+            spec["second"],
+            expires=spec["expires"],
+            allow_full_decode=True,
+        )
     return jobs.submit_lesson_preview(
         owner,
         "public",
@@ -141,7 +162,7 @@ def once(owner, grant, *, decide=None):
             require(jobs.run(owner, task) == "review")
             preview = jobs.preview(owner, task)
             require(all(number(x) for x in preview["totals"].values()))
-            finding = "duration"
+            finding = spec["kind"]
             if spec["kind"] == "paired":
                 from .joint_control import review
 
