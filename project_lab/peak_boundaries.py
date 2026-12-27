@@ -19,6 +19,7 @@ from media_lab.portable import (
     unique,
 )
 from . import impact_trial, trace_trial, video_trial
+from .pulse_origin import distribute
 
 PLAN = "482389e0d34912dd6be4286f9e6a425c5399ae1eb312d38187451b4d62e4915f"
 # Historical comparison only. Recompute every sample and frame mapping below.
@@ -40,21 +41,6 @@ def boundaries(clock, size):
     result = [0, *(ceil(ticks[i] * RATE) for i in cuts), size]
     require(all(a < b for a, b in zip(result, result[1:])))
     return result
-
-
-def distribute(points, limits):
-    """Use only an already measured single recording. Never join independent sources."""
-    require(2 <= len(limits) <= 129 and all(number(i) for i in limits))
-    require(limits[0] == 0 and all(a < b for a, b in zip(limits, limits[1:])))
-    require(
-        all(number(i) and i < limits[-1] for i in points)
-        and points == sorted(set(points))
-    )
-    chunks = [[] for _ in limits[1:]]
-    for p in points:
-        j = bisect_right(limits, p) - 1
-        chunks[j].append(p - limits[j])
-    return chunks
 
 
 def changes(original, split, cuts):

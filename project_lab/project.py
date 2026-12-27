@@ -272,6 +272,8 @@ class Project:
         pcm_reference=None,
         threshold=10,
         window=None,
+        pulse_origin=None,
+        allow_full_decode=False,
     ):
         from .traces import run
 
@@ -284,6 +286,8 @@ class Project:
             pcm_reference=pcm_reference,
             threshold=threshold,
             window=window,
+            pulse_origin=pulse_origin,
+            allow_full_decode=allow_full_decode,
         )
 
     def bracket(self, key, first, last):

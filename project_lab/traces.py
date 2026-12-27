@@ -86,7 +86,7 @@ def _window(window, duration):
     return F(a, d), F(b, d)
 
 
-def _collect(view, doc, plans, rate, wanted, threshold, reference, pcm):
+def _collect(view, doc, plans, rate, wanted, threshold, reference, pcm, original=None):
     proof = sha256(b"reel-yuv420p/1\n")
     parts = []
     pulses = {}
@@ -102,7 +102,9 @@ def _collect(view, doc, plans, rate, wanted, threshold, reference, pcm):
         proof,
         parts,
         pcm=pcm,
-        audio_scan=scan if ("pulse", "any") in wanted else None,
+        audio_scan=original.observe
+        if original
+        else (scan if ("pulse", "any") in wanted else None),
     )
     if ("change", "any") in wanted:
         measured = changes.scan_frames(
@@ -117,6 +119,10 @@ def _collect(view, doc, plans, rate, wanted, threshold, reference, pcm):
         reference is None or reference == proof.hexdigest(),
         "source frame verification failed",
     )
+    audio = pcm.report(parts)
+    if original is not None:
+        pulses = original.verify(view, doc, proof.hexdigest())
+        audio["verified_pulse_origin"] = True
     layers = defaultdict(list)
     unmapped = 0
     for (k, start, length), part in zip(plans, parts, strict=True):
@@ -174,7 +180,7 @@ def _collect(view, doc, plans, rate, wanted, threshold, reference, pcm):
         clock,
         layers,
         dict(
-            **pcm.report(parts),
+            **audio,
             display_digest=proof.hexdigest(),
             matched_reference=reference is not None,
             decoded=len(clock),
@@ -198,6 +204,8 @@ def run(
     pcm_reference=None,
     threshold=10,
     window=None,
+    pulse_origin=None,
+    allow_full_decode=False,
 ):
     """One source pass for all patterns. The owner's order establishes playback only."""
     require(type(keys) in (list, tuple) and 1 <= len(keys) <= reel.MAX_PARTS)
@@ -215,11 +223,26 @@ def run(
         and number(threshold, 1)
         and threshold <= 100
     )
+    require(type(pcm_proof) is bool)
     patterns = [_rule(q) for q in queries]
     wanted = {cue for cues, _, _, _ in patterns for cue in cues}
+    require(
+        type(allow_full_decode) is bool
+        and (pulse_origin is not None) == allow_full_decode,
+        "whole pulse comparison requires an original and explicit full access",
+    )
+    original = None
     with view.transaction() as (_, doc):
         stamp = receipt(doc)
         plans, rate = reel._plan(doc, keys)
+        if pulse_origin is not None:
+            from .pulse_origin import Original
+
+            require(
+                ("pulse", "any") in wanted and window is None,
+                "full pulse query required",
+            )
+            original = Original(doc, plans, pulse_origin)
     begin, end = _window(window, plans[-1][1] + plans[-1][2])
     clock, layers, source = _collect(
         view,
@@ -229,7 +252,8 @@ def run(
         wanted,
         threshold,
         reference,
-        reel._PCM(pcm_proof, pcm_reference),
+        reel._PCM(pcm_proof or original is not None, pcm_reference),
+        original,
     )
     starts = [row[0] for row in clock]
     stops = [row[1] for row in clock]
@@ -259,6 +283,9 @@ def run(
             frames=dict(first=first, last=last, count=last - first + 1),
         )
 
+    mode = ["paths/2/pcm", source["pcm"]["digest"]] if "pcm" in source else "paths/1"
+    if original is not None:
+        mode = ["paths/3/original-pulses", pulse_origin, mode]
     results = []
     for cues, gaps, offset, limit in patterns:
         groups = [visible.get(c, []) for c in cues]
@@ -269,9 +296,7 @@ def run(
         ref = digest(
             encoded(
                 [
-                    ["paths/2/pcm", source["pcm"]["digest"]]
-                    if "pcm" in source
-                    else "paths/1",
+                    mode,
                     stamp,
                     keys,
                     source["display_digest"],

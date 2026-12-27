@@ -428,6 +428,17 @@ def run(argv=None):
 
     c = cmd("trace")
     pcm_options(c)
+    c.add_argument(
+        "--pulse-origin",
+        action="append",
+        metavar="ORIGINAL",
+        help="Check one full original before detecting pulses across its parts",
+    )
+    c.add_argument(
+        "--allow-full-decode",
+        action="store_true",
+        help="Authorize reading the chosen full original and all parts",
+    )
     c.add_argument("items", nargs="+")
     c.add_argument(
         "--cue", nargs=2, action="append", metavar=("CHANNEL", "TEXT"), required=True
@@ -786,12 +797,18 @@ def run(argv=None):
             offset=args.offset,
             limit=args.limit,
         )
+        require(
+            args.pulse_origin is None or len(args.pulse_origin) == 1,
+            "ambiguous original",
+        )
         return project.traces(
             args.items,
             [query],
             reference=args.reference,
             pcm_proof=args.pcm_proof,
             pcm_reference=args.pcm_reference,
+            pulse_origin=args.pulse_origin[0] if args.pulse_origin else None,
+            allow_full_decode=args.allow_full_decode,
             threshold=args.threshold,
             window=args.window,
         )

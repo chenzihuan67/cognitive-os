@@ -13,7 +13,7 @@ from project_lab.project import create, head, Project
 POSITIONS = [8000, 24000, 81920, 118400]
 
 
-def make(file, *, samples=None, moving=False):
+def make(file, *, samples=None, moving=False, still=False):
     import av
     import numpy as np
 
@@ -35,7 +35,7 @@ def make(file, *, samples=None, moving=False):
             )
             ticks = len(samples) // 1600
         for tick in range(ticks):
-            pixels = np.full((64, 96, 3), tick * 3, dtype=np.uint8)
+            pixels = np.full((64, 96, 3), 0 if still else tick * 3, dtype=np.uint8)
             if moving:
                 left = 4 + (tick * 3) % 60
                 pixels[8:56, left : left + 28] = [220, 14, 40]
