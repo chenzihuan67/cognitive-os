@@ -503,7 +503,7 @@ class IndexedCues(TestCase):
         self.owner.withdraw(self.key)
         self.assertEqual(self.command(spec, 2), dict(status="rejected"))
 
-    def reel(self, scope="public"):
+    def reel(self, scope="public", *, second_subtitles=True):
         from project_lab.test_changes import film
         from media_lab.pilot_fixtures import srt
 
@@ -511,8 +511,9 @@ class IndexedCues(TestCase):
         clip = root.parent / "part-two.mp4"
         side = root.parent / "second.srt"
         film(clip, range(18), [7, 250] * 9)
-        srt(side, 0, 250, "local-fixture-seam")
-        second = self.owner.add([clip, side], scope)
+        if second_subtitles:
+            srt(side, 0, 250, "local-fixture-seam")
+        second = self.owner.add([clip, side] if second_subtitles else [clip], scope)
         self.owner = Project(root, head(root))
         return dict(
             kind="reel_cues",
@@ -949,6 +950,60 @@ class ProjectReview(TestCase):
                     self.owner, dict(only, channel=ch, allow_channel_presence=False)
                 )
                 self.assertEqual(old["totals"], dict(indexed_cues=0))
+
+    def test_reel_zero_hits_do_not_disclose_mixed_index_state_by_default(self):
+        from project_lab import owner_console, project, studio_review as desk
+
+        reel = self.reel(second_subtitles=False)
+        a, b = reel["keys"]
+        cuts = [[a, 8, 10, 10], [b, 0, 1, 10]]
+        reel.update(compare_frames=False, windows=[[8, 11, 10]], grants=cuts)
+        direct = dict(self.g, compare_frames=False, windows=cuts)
+        enabled = dict(reel, allow_channel_presence=True)
+        with (
+            patch.object(
+                project._View, "asset", side_effect=AssertionError("no media")
+            ),
+            patch.object(coverage, "_measure", side_effect=AssertionError("no decode")),
+            coverage.session() as jobs,
+        ):
+            for spec in (reel, direct):
+                ordinary = desk.once(self.owner, spec)
+                self.assertEqual(ordinary["totals"], dict(indexed_cues=0))
+                self.assertNotIn(
+                    "无索引记录", str(owner_console._summary(spec, ordinary))
+                )
+                grant = dict(spec, allow_channel_presence=True)
+                report = desk.once(self.owner, grant)
+                self.assertEqual(report["active_items"], 2)
+                self.assertEqual(
+                    report["totals"],
+                    dict(
+                        indexed_cues=0,
+                        items_with_match=0,
+                        items_without_match=1,
+                        items_without_rows=1,
+                    ),
+                )
+                lines = owner_console._summary(grant, report)
+                self.assertIn("有索引但未命中   1", lines)
+                self.assertIn("无索引记录   1", lines)
+                with self.assertRaises(ValueError):
+                    owner_console._summary(spec, report)
+            basic = desk._submit(jobs, self.owner, reel)
+            expanded = desk._submit(jobs, self.owner, enabled)
+            equivalent = desk._submit(
+                jobs, self.owner, dict(direct, allow_channel_presence=True)
+            )
+            self.assertNotEqual(expanded, basic)
+            self.assertEqual(equivalent, expanded)
+            jobs.cancel(self.owner, equivalent)
+            with self.assertRaises(ValueError):
+                desk._submit(jobs, self.owner, enabled)
+            self.assertEqual(
+                coverage._finish(jobs, self.owner, basic)["totals"],
+                dict(indexed_cues=0),
+            )
 
     def test_one_count_per_item_even_when_grants_touch(self):
         from project_lab import studio_review as desk
@@ -1441,6 +1496,14 @@ class LessonDisplay(TestCase):
         )
         self.assertEqual(head(self.root), before)
         self.assertIn("严格后", str(screen.history))
+        self.assertTrue(
+            any(
+                line.startswith(("逐一试撤样例", "撤例复核"))
+                for line in screen.history[-1]
+            )
+        )
+        for name in (b"fragile_gain", b"gain_lost_to_wrong"):
+            self.assertNotIn(name, app.path.read_bytes())
         self.assertNotIn(self.args[1], str(screen.history))
 
         def swap():
@@ -1697,6 +1760,80 @@ class SwitchProject(TestCase):
 
 
 class DisplayLimits(TestCase):
+    def test_channel_partition_needs_exact_active_count_and_consistent_hits(self):
+        from project_lab.owner_console import _summary
+
+        for kind in ("cues", "reel_cues"):
+            spec = dict(kind=kind, compare_frames=False, allow_channel_presence=True)
+            for n, hits, other, missing, cues in (
+                (2, 0, 1, 0, 0),
+                (2, 1, 0, 1, 0),
+                (2, 0, 1, 1, 1),
+                (2, 2, 0, 0, 1),
+                (True, 0, 1, 0, 0),
+                (0, 0, 0, 0, 0),
+            ):
+                totals = dict(
+                    indexed_cues=cues,
+                    items_with_match=hits,
+                    items_without_match=other,
+                    items_without_rows=missing,
+                )
+                with self.assertRaises(ValueError):
+                    _summary(spec, dict(committed=False, active_items=n, totals=totals))
+
+    def test_separate_removal_review_counts_questions_not_omissions(self):
+        from pathlib import Path
+        from project_lab.owner_console import _summary
+        from project_lab.lesson_preview import _lost_gains
+
+        data = json.loads(Path(__file__).with_name("OWNER-REVIEW.json").read_bytes())
+        totals = data["paired"]["paired"]
+        replay = json.loads(
+            Path(__file__).with_name("PROJECT-REVIEW.json").read_bytes()
+        )
+        costs = replay["stage_two"]["public_replay"]["removals"]
+        spec = dict(kind="paired", check_removals=True, additions=list(range(8)))
+        for mode, counts in costs.items():
+            totals.update({mode + "_" + k: v for k, v in counts.items()})
+
+        def show(grant=spec, **changes):
+            return _summary(
+                grant, dict(committed=False, totals=dict(totals, **changes))
+            )[-1]
+
+        self.assertIn("普通 3/0/2   严格 1/0/1", show())
+        for bad in (
+            dict(regular_fragile_gain=4),
+            dict(strict_gain_lost_to_wrong=2),
+            dict(regular_gain_lost_to_wrong=True),
+            dict(regular_gained=9),
+        ):
+            with self.assertRaises(ValueError):
+                show(**bad)
+        for override in (
+            dict(check_removals=False),
+            dict(check_removals=1),
+            dict(additions=[]),
+            dict(additions=[0]),
+        ):
+            with self.assertRaises(ValueError):
+                show(dict(spec, **override))
+        single = dict(spec, additions=[0])
+        self.assertIn("普通 3/0/3   严格 1/0/1", show(single, regular_fragile_gain=3))
+        with self.assertRaises(ValueError):
+            show(single, regular_fragile_gain=3, regular_gain_lost_to_wrong=1)
+        # A case can both turn wrong and be held under different omissions.
+        new = ("a", "b", "c")
+        mixed = _lost_gains(
+            ((None, None, None), new),
+            [(None, "a", "c"), (None, None, "c")],
+            [(x, None, True) for x in new],
+        )
+        self.assertIn(
+            "普通 3/1/1", show(**{"regular_" + k: v for k, v in mixed.items()})
+        )
+
     def test_reject_counters_outside_current_grant(self):
         from project_lab.owner_console import _summary
 

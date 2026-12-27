@@ -55,6 +55,8 @@ def _lesson_rows(spec, totals):
 
     modes = (("regular", "普通"), ("strict", "严格"))
     phases = (("before", "前"), ("after", "后"))
+    removals = spec.get("check_removals", False)
+    require(type(removals) is bool)
     allowed = {
         "cases",
         "joint_gained",
@@ -72,7 +74,7 @@ def _lesson_rows(spec, totals):
             f"{mode}_{key}"
             for key in (*_EFFECTS, "wrong_to_held", "regression_detected")
         )
-        if spec.get("check_removals"):
+        if removals:
             allowed.update((mode + "_fragile_gain", mode + "_gain_lost_to_wrong"))
     require(set(totals) == allowed and 0 < totals["cases"] <= 32)
     require(all(x <= totals["cases"] for x in totals.values()))
@@ -113,12 +115,27 @@ def _lesson_rows(spec, totals):
             f"{title}   {row['still_wrong']} / {row['corrected']} / {row['wrong_to_held']} / {row['new_errors']}"
         )
     rows.append(f"出现退步的题数（去重）   {totals['harmed_cases']}")
-    if spec.get("check_removals"):
-        rows.append(
-            "撤去一例可能失去新增正确项"
-            if any(totals[m + "_fragile_gain"] for m, _ in modes)
-            else "未见撤例导致新增正确项丢失"
-        )
+    if removals:
+        # _lost_gains counts unique cases across omissions. A case that
+        # both errs and abstains in different trials belongs to 'wrong'.
+        additions = spec.get("additions")
+        require(type(additions) is list and 1 <= len(additions) <= 32)
+        counts = []
+        for mode, title in modes:
+            gained = totals[mode + "_gained"]
+            lost = totals[mode + "_fragile_gain"]
+            wrong = totals[mode + "_gain_lost_to_wrong"]
+            require(wrong <= lost <= gained <= totals[mode + "_after_correct"])
+            if len(additions) == 1:
+                # Removing the sole example reproduces the baseline.
+                require(lost == gained and wrong == errors[mode]["corrected"])
+            counts.append(f"{title} {gained}/{wrong}/{lost - wrong}")
+        if any(totals[m + "_gained"] for m, _ in modes):
+            rows.append(
+                "逐一试撤样例 · 新增答对/曾转错/失分时仅暂缓   " + "   ".join(counts)
+            )
+        else:
+            rows.append("撤例复核 · 两种规则都没有新增答对的题可核对")
     return rows
 
 
@@ -158,11 +175,18 @@ def _summary(spec, preview):
                 and spec.get("allow_frame_breakdown") is True
             )
             keys.add("interior_gap_cues")
-        if spec.get("allow_channel_presence"):
-            keys.update(
-                ("items_with_match", "items_without_match", "items_without_rows")
-            )
+        presence = spec.get("allow_channel_presence", False)
+        require(type(presence) is bool)
+        categories = ("items_with_match", "items_without_match", "items_without_rows")
+        if presence:
+            keys.update(categories)
         require(set(totals) == keys)
+        if presence:
+            active = preview.get("active_items")
+            hits = totals["items_with_match"]
+            cues = totals["indexed_cues"]
+            require(number(active, 1) and sum(totals[k] for k in categories) == active)
+            require(hits <= cues and bool(hits) == bool(cues))
         if spec["compare_frames"]:
             require(totals["frame_covered_cues"] <= totals["indexed_cues"])
             if spec.get("allow_frame_breakdown"):
