@@ -1,0 +1,554 @@
+{
+  "commit": "55f4bac97487af0ede800e6f5a3ea9a8cd8c2340",
+  "source": "Generated public examples, fresh HTML in offline Chromium context. File URL blocked by managed browser. No browser launch on home Windows.",
+  "local": {
+    "public_clock_crosscheck": [
+      {
+        "decoded": 353,
+        "frames": [
+          65,
+          66,
+          173,
+          279,
+          280
+        ],
+        "max_mean_difference": 2.257740740740741,
+        "timecheck": true
+      },
+      {
+        "decoded": 632,
+        "frames": [
+          65,
+          66,
+          172,
+          279,
+          280
+        ],
+        "max_mean_difference": 2.0586777777777776,
+        "timecheck": true
+      }
+    ],
+    "cpu_receipts": [
+      {
+        "fingerprint": "07f2343a8fcb6c1955382c54e18cd5b683dc76fcafe75a3af7a771d68c8c18c1",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 45,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 45
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "07f2343a8fcb6c1955382c54e18cd5b683dc76fcafe75a3af7a771d68c8c18c1",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 83,
+            "skipped": 1,
+            "total": 84
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 46,
+            "skipped": 0,
+            "total": 46
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 222,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 223
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "07f2343a8fcb6c1955382c54e18cd5b683dc76fcafe75a3af7a771d68c8c18c1",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 83,
+            "skipped": 1,
+            "total": 84
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 46,
+            "skipped": 0,
+            "total": 46
+          }
+        ],
+        "complete": true,
+        "ran": 0,
+        "reused": 4,
+        "totals": {
+          "passed": 222,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 223
+        },
+        "model_calls": 0
+      }
+    ],
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "node_separate": "test_portable_group_and_incomplete_transition ... ok",
+    "sheets": [
+      {
+        "tested": "156.0.8078.79",
+        "cases": [
+          {
+            "width": 1240,
+            "decoded": 9,
+            "all": 9,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": false,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 768,
+            "decoded": 9,
+            "all": 9,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": false,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 390,
+            "decoded": 9,
+            "all": 9,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": false,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 320,
+            "decoded": 9,
+            "all": 9,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": false,
+            "external_requests": 0,
+            "errors": 0
+          }
+        ]
+      },
+      {
+        "tested": "156.0.8078.79",
+        "cases": [
+          {
+            "width": 1240,
+            "decoded": 5,
+            "all": 5,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": true,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 768,
+            "decoded": 5,
+            "all": 5,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": true,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 390,
+            "decoded": 5,
+            "all": 5,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": true,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 320,
+            "decoded": 5,
+            "all": 5,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": true,
+            "external_requests": 0,
+            "errors": 0
+          }
+        ]
+      }
+    ]
+  },
+  "ci": {
+    "run": 52038078007,
+    "jobs": [
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160900146395,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160900146659,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160901731973,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "ci_tests": [
+    {
+      "job": 160900146395,
+      "suites": [
+        "Ran 113 tests in 26.727s",
+        "Ran 223 tests in 135.168s"
+      ],
+      "test": [
+        "test_variable_durations_use_actual_time_not_average_fps (test_sheet.Snapshot.test_variable_durations_use_actual_time_not_average_fps) ... ok"
+      ]
+    },
+    {
+      "job": 160900146659,
+      "suites": [
+        "Ran 113 tests in 3.947s",
+        "Ran 223 tests in 16.940s"
+      ],
+      "test": [
+        "test_variable_durations_use_actual_time_not_average_fps (test_sheet.Snapshot.test_variable_durations_use_actual_time_not_average_fps) ... ok"
+      ]
+    }
+  ],
+  "hosted": [
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "current_only": true,
+        "decoded": 72,
+        "parts": 3,
+        "sheet_trial": "public/1",
+        "shots": 9,
+        "unchanged": true,
+        "unique_marks": 3
+      }
+    },
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "decoded": 96,
+        "model_calls": 0,
+        "opencv": "5.1.0",
+        "point_controls": {
+          "move": {
+            "observed": 48,
+            "stop": "end",
+            "subpixel": true
+          },
+          "occluded": {
+            "observed": 21,
+            "stop": "flow",
+            "subpixel": true
+          }
+        }
+      }
+    },
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "current_only": true,
+        "decoded": 72,
+        "parts": 3,
+        "sheet_trial": "public/1",
+        "shots": 9,
+        "unchanged": true,
+        "unique_marks": 3
+      }
+    },
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "decoded": 96,
+        "model_calls": 0,
+        "opencv": "5.1.0",
+        "point_controls": {
+          "move": {
+            "observed": 48,
+            "stop": "end",
+            "subpixel": true
+          },
+          "occluded": {
+            "observed": 21,
+            "stop": "flow",
+            "subpixel": true
+          }
+        }
+      }
+    }
+  ],
+  "ubuntu": [
+    {
+      "reel_frames": 407,
+      "rate": 245760,
+      "seconds": [
+        713,
+        5
+      ],
+      "reopened_parts": 3,
+      "seams": 2,
+      "version": "0.18.1",
+      "temporary_removed": true,
+      "model_calls": 0
+    },
+    {
+      "abi": 8,
+      "overlapped": true,
+      "workers": 2,
+      "checks": [
+        "allowed",
+        "other_denied",
+        "input_read_only",
+        "creation_denied",
+        "thread_denied",
+        "socket_denied",
+        "filter_loaded",
+        "no_new_privileges"
+      ],
+      "opposite_conventions": true,
+      "images": 10,
+      "change_frames": 20,
+      "change_orders": 4,
+      "change_withdrawals": 2,
+      "withdrawals": 2,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  ],
+  "approval": {
+    "private": false,
+    "new_home_gpu": false,
+    "automatic_corrections": false
+  }
+}

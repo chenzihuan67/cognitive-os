@@ -1,5 +1,7 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+[离线视频核对页](SHEET.md) · [逐点运动与遮挡](POINTS.md)
+
 [多种纠正建议与批量预览](REVIEW.md)
 
 [内容副本与损坏恢复](RECOVERY.md)

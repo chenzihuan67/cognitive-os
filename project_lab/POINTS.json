@@ -1,0 +1,177 @@
+{
+  "commit": "9aa5a7b8a18f814f7dc15e458c1eb773af540ac5",
+  "source": "Perception Test validation subset, Copyright 2022 DeepMind Technologies Limited, CC BY 4.0. Selected public object-track metrics only.",
+  "trial": {
+    "binding": "1bf0958ad8da324a15baad9fd7fe563a98eb18d060a74a82d0e875a86f412d7d",
+    "checked_stops": {
+      "appearance": 101,
+      "end": 85,
+      "flow": 155,
+      "low_texture": 19
+    },
+    "clips": 8,
+    "decoded": 4196,
+    "report": {
+      "checked": {
+        "clips_aj": [
+          0.46510105542780505,
+          0.5202599987947518,
+          0.3662960067428328,
+          0.41885148413769685,
+          0.3452102985531712,
+          0.5159134161388435,
+          0.4678947665095136,
+          0.36752206553152195
+        ],
+        "extra1": 28322,
+        "extra16": 1365,
+        "extra2": 13612,
+        "extra4": 4349,
+        "extra8": 2177,
+        "frames": 172062,
+        "hit1": 40267,
+        "hit16": 67224,
+        "hit2": 54977,
+        "hit4": 64240,
+        "hit8": 66412,
+        "mean_aj": 0.4333811364795171,
+        "moved": 43195,
+        "moved_hit4": 13154,
+        "offered": 68589,
+        "queries": 360,
+        "shown_when_hidden": 1217,
+        "visible": 131432
+      },
+      "flow": {
+        "clips_aj": [
+          0.47764936036648126,
+          0.72135133432461,
+          0.3809058892796334,
+          0.45629674322470953,
+          0.35884013994139885,
+          0.5815980219546977,
+          0.47519680658480096,
+          0.39925716223030217
+        ],
+        "extra1": 36519,
+        "extra16": 3464,
+        "extra2": 20016,
+        "extra4": 9094,
+        "extra8": 5252,
+        "frames": 172062,
+        "hit1": 44494,
+        "hit16": 77549,
+        "hit2": 60997,
+        "hit4": 71919,
+        "hit8": 75761,
+        "mean_aj": 0.48138693223832923,
+        "moved": 43195,
+        "moved_hit4": 14320,
+        "offered": 81013,
+        "queries": 360,
+        "shown_when_hidden": 3236,
+        "visible": 131432
+      },
+      "static": {
+        "clips_aj": [
+          0.0675513665971078,
+          0.7049298070068887,
+          0.7744416842561084,
+          0.05896812433013514,
+          0.25941151120075745,
+          0.7372337138766893,
+          0.6143594183816058,
+          0.1413619276346716
+        ],
+        "extra1": 125236,
+        "extra16": 71215,
+        "extra2": 108868,
+        "extra4": 94634,
+        "extra8": 83825,
+        "frames": 172062,
+        "hit1": 46826,
+        "hit16": 100847,
+        "hit2": 63194,
+        "hit4": 77428,
+        "hit8": 88237,
+        "mean_aj": 0.4197821941604955,
+        "moved": 43195,
+        "moved_hit4": 0,
+        "offered": 172062,
+        "queries": 360,
+        "shown_when_hidden": 40630,
+        "visible": 131432
+      }
+    }
+  },
+  "ffprobe": {
+    "video_10717": {
+      "frames": 632,
+      "expected": 632,
+      "pts_sha": "4a6e62c16cefbf4f2b6316b040a38cc6e544ff4a009794b68cc91768af398b44",
+      "last": "631000/29939"
+    },
+    "video_226": {
+      "frames": 440,
+      "expected": 440,
+      "pts_sha": "01c7f52e58af0d362f8bbf9f238d117d0999949a98a2eae6a25cab766174cb26",
+      "last": "439000/29603"
+    },
+    "video_3775": {
+      "frames": 374,
+      "expected": 374,
+      "pts_sha": "78f95673dbaed503b3b68b7e4556e5f3226c2481412afa5fcbbbda861e0c8bad",
+      "last": "46625/3644"
+    },
+    "video_800": {
+      "frames": 628,
+      "expected": 628,
+      "pts_sha": "3f23a2f9c8a1f32680d4f563f38bb2afc853aa25da501b778c6f21e64b8fda83",
+      "last": "104500/4989"
+    },
+    "video_8884": {
+      "frames": 663,
+      "expected": 663,
+      "pts_sha": "565e52a8bd52f8467d23e385ab2b5ef3d97d104abee4fc2e5ed3bf43b418662f",
+      "last": "331/15"
+    },
+    "video_9375": {
+      "frames": 353,
+      "expected": 353,
+      "pts_sha": "18e27fda9103588238829568b9fd4ea5765697bc3d65ce36523d178c040d233b",
+      "last": "70400/6003"
+    },
+    "video_9542": {
+      "frames": 503,
+      "expected": 503,
+      "pts_sha": "7810db303d84b6f01c785e15fed8e64cef0be8e68af5451f58ac197b26007adf",
+      "last": "502000/30029"
+    },
+    "video_9770": {
+      "frames": 603,
+      "expected": 603,
+      "pts_sha": "7a75bd52856cff6b0d48767d70521a6f82bbb05d60d21667495819b84ac610d8",
+      "last": "120400/6001"
+    }
+  },
+  "independent": {
+    "git_blob": "b81988156c1c5ac2d7f2c699bdf80f67f8ea9028",
+    "results": 24,
+    "maximum_delta": 1.1102230246251565e-16
+  },
+  "resume": [
+    {
+      "binding": "1bf0958ad8da324a15baad9fd7fe563a98eb18d060a74a82d0e875a86f412d7d",
+      "complete": false,
+      "new": 2,
+      "reused": 0
+    },
+    {
+      "binding": "1bf0958ad8da324a15baad9fd7fe563a98eb18d060a74a82d0e875a86f412d7d",
+      "complete": true,
+      "new": 6,
+      "reused": 2
+    }
+  ],
+  "private_approved": false
+}
