@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-cpu-audio-e6b41c2-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 14:30:10 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "e6b41c2a51b58e4d01489574afe07523449daa84",
-  "status": "Use a reviewed partition and verify restart, close exact public Studio evidence, test scope and sound cut context."
+  "experimentHead": "7845f1b19f40ae419e5cb57f21160a9c4e0e1853",
+  "status": "Evidence 7845f1b and 2d800e6. CPU d2aa1c7 / eba4035, sound ec85fb6. Linux: 587 projects tests incl one separate Node check, exact 560/560 vectors in one 110.09 MiB public Studio. 24 WAV pairs and 4 embedded tracks checked, UI/API grant rollback fixed. No external models, private media, remote tasks or fees.",
+  "releasedAt": "2026-12-27 14:44:59 UTC",
+  "next": "Recheck PR, protocol, CI and idle writer. 609-test immutable CPU snapshot running independently, do not repeat. Reproduced old index retirement request deleting an identically rebuilt row in a synthetic project. Fix and check model replacement, recovery, isolated controls next."
 }
