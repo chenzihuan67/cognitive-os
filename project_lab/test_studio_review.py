@@ -1636,7 +1636,7 @@ class DisplayLimits(TestCase):
         )
         rows = _summary(dict(kind="paired"), preview)
         for line in (
-            "增补前   2 / 0",
+            "增补前   2 / 0 · 严格规则少答 2 题，错误数未减少",
             "增补后   5 / 2",
             "普通   2 / 0 / 0 / 1",
             "严格   1 / 0 / 1 / 0",
@@ -1890,6 +1890,12 @@ class IndependentGrants(TestCase):
         grants = (
             *original,
             dict(original[0], compare_frames=True, allow_frame_breakdown=True),
+            dict(
+                original[0],
+                compare_frames=True,
+                allow_frame_breakdown=True,
+                allow_interior_gaps=True,
+            ),
         )
         handles = [desk._Pending(desk.prepare(self.owner, g)) for g in grants]
         with coverage.session() as jobs:
@@ -2029,11 +2035,103 @@ class FrameBreakdown(TestCase):
                 with self.assertRaises(ValueError):
                     owner_console._summary(spec, dict(totals=data, committed=False))
 
+    def test_gap_permission_bound_to_single_or_reel_request(self):
+        from project_lab import studio_review as desk
+        from project_lab.cue_windows import Cues
+
+        with self.assertRaises(ValueError):
+            Cues("speech", True, allow_interior_gaps=True)
+        with self.assertRaises(ValueError):
+            Cues("subtitle", True, allow_frame_breakdown=True, allow_interior_gaps=1)
+        for base in (self.g, self.reel()):
+            grant = dict(base, allow_frame_breakdown=True)
+            for flag in (1, 0, None, "true"):
+                with self.assertRaises(ValueError):
+                    desk.validate(dict(grant, allow_interior_gaps=flag))
+            with self.assertRaises(ValueError):
+                desk.validate(dict(base, allow_interior_gaps=True))
+            extra = dict(grant, allow_interior_gaps=True)
+            plan = desk.prepare(self.owner, grant)
+            with self.assertRaises(ValueError):
+                desk._Pending(dict(plan, grant=extra))
+            with coverage.session() as jobs:
+                with self.assertRaises(ValueError):
+                    desk._submit(jobs, desk._Pending(plan), extra)
+                current = desk._submit(jobs, self.owner, grant)
+                self.assertEqual(
+                    current,
+                    desk._submit(
+                        jobs, self.owner, dict(grant, allow_interior_gaps=False)
+                    ),
+                )
+                wider = desk._submit(jobs, self.owner, extra)
+                self.assertNotEqual(current, wider)
+                jobs.cancel(self.owner, current)
+                row = coverage._finish(jobs, self.owner, wider)["totals"]
+                self.assertEqual(row["interior_gap_cues"], 0)
+                self.assertNotIn("items_with_match", row)
+
+    def test_sparse_clip_never_borrows_from_an_adjacent_grant(self):
+        from media_lab.pilot_fixtures import srt
+        from project_lab import owner_console as ui, studio_review
+        from project_lab.test_changes import film
+        from project_lab.project import _View
+
+        root = self.owner._view.root
+        source = root.parent / "static.mp4"
+        sub = root.parent / "static.srt"
+        film(source, range(16), [17] * 16)
+        srt(sub, 250, 500, "do-not-return")
+        key = self.owner.add([source, sub], "public")
+        owner = Project(root, head(root))
+        app, (project, _) = self.app()
+        grant = dict(
+            self.g,
+            windows=[[key, 0, 1, 1]],
+            allow_frame_breakdown=True,
+            allow_interior_gaps=True,
+        )
+        split = dict(grant, windows=[[key, 0, 1, 2], [key, 1, 2, 2]])
+        with (
+            patch.object(_View, "asset", side_effect=AssertionError("no asset")),
+            patch.object(coverage, "_measure", side_effect=AssertionError("no decode")),
+        ):
+            screen = _Panel(lambda: "a")
+            self.assertEqual(
+                ui.present(app, project, owner, grant, screen=screen), "report_accepted"
+            )
+            body = str(screen.history[-1])
+            self.assertIn("可查区间内缺帧", body)
+            self.assertIn("两帧之间空缺的时标   1", body)
+            self.assertIn("不能据此推断", body)
+            self.assertNotIn("do-not-return", body)
+            self.assertNotIn(key, body)
+            row = studio_review.once(owner, split)["totals"]
+            self.assertEqual(row["unobserved_cues"], 1)
+            self.assertEqual(row["interior_gap_cues"], 0)
+            short = dict(grant, allow_interior_gaps=False)
+            small = studio_review.once(owner, short)["totals"]
+            self.assertNotIn("interior_gap_cues", small)
+            self.assertNotIn(
+                "空缺", str(ui._summary(short, dict(totals=small, committed=False)))
+            )
+            for spec, totals in (
+                (short, row),
+                (grant, small),
+                (grant, dict(row, interior_gap_cues=2)),
+                (grant, dict(row, interior_gap_cues=True)),
+            ):
+                with self.assertRaises(ValueError):
+                    ui._summary(spec, dict(totals=totals, committed=False))
+
     def test_extra_grant_cancel_expire_and_withdrawal(self):
         from project_lab.owner_console import ProjectDesk
 
         grant = dict(
-            self.reel(), allow_frame_breakdown=True, allow_channel_presence=True
+            self.reel(),
+            allow_frame_breakdown=True,
+            allow_channel_presence=True,
+            allow_interior_gaps=True,
         )
         app, (project, _) = self.app()
         desk = ProjectDesk(app)
@@ -2061,6 +2159,7 @@ class FrameBreakdown(TestCase):
                 self.assertEqual(show(screen=panel), status)
                 self.assertFalse(panel.visible)
                 self.assertIn("仅部分覆盖的时标", str(panel.history))
+                self.assertIn("两帧之间空缺的时标", str(panel.history))
                 self.assertIn("命中素材", str(panel.history))
         self.assertEqual(
             [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 3
@@ -2398,6 +2497,31 @@ class ReviewProgress(TestCase):
 
 
 class AnswerCoverage(TestCase):
+    def test_fewer_answers_without_fewer_errors(self):
+        from pathlib import Path
+        from project_lab.owner_console import _summary
+
+        data = json.loads(Path(__file__).with_name("OWNER-REVIEW.json").read_bytes())
+        for extra, omitted in ((0, 0), (3, 0), (0, 1), (2, 1)):
+            totals = dict.fromkeys(data["paired"]["paired"], 0)
+            totals["cases"] = 12
+            for phase in ("before", "after"):
+                for mode in ("regular", "strict"):
+                    stem = f"{mode}_{phase}_"
+                    keep = mode == "regular"
+                    correct = 1 + extra * keep
+                    errors = 1 + omitted * keep
+                    totals[stem + "correct"] = correct
+                    totals[stem + "wrong"] = errors
+                    totals[stem + "novel_wrong"] = 1
+                    totals[stem + "answered"] = correct + errors + 1
+                    totals[stem + "held"] = 12 - correct - errors - 1
+            lines = _summary(dict(kind="paired"), dict(committed=False, totals=totals))
+            warnings = [line for line in lines if "错误数未减少" in line]
+            self.assertEqual(len(warnings), 2 if extra and not omitted else 0)
+            for line in warnings:
+                self.assertIn(f"少答 {extra} 题", line)
+
     def test_all_held_is_not_perfect_accuracy(self):
         from project_lab.owner_console import _lesson_line
 

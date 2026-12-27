@@ -486,6 +486,7 @@ class _Session:
         expires,
         allow_channel_presence=False,
         allow_frame_breakdown=False,
+        allow_interior_gaps=False,
         separate_windows=False,
         cancel=lambda: False,
     ):
@@ -499,7 +500,11 @@ class _Session:
             cancel,
             expiry=deadline,
             cues=Cues(
-                channel, compare_frames, allow_channel_presence, allow_frame_breakdown
+                channel,
+                compare_frames,
+                allow_channel_presence,
+                allow_frame_breakdown,
+                allow_interior_gaps,
             ),
         )
 
@@ -646,6 +651,8 @@ class _Session:
             ]
             if cues.allow_frame_breakdown:
                 identity.append("frame-breakdown/1")
+            if cues.allow_interior_gaps:
+                identity.append("interior-gaps/1")
         elif expiry is not None:
             expiry.check()
             kind = "indexed-duration/1" if duration else "indexed-frames/1"

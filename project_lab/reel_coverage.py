@@ -128,12 +128,19 @@ def submit_cues(
     compare_frames,
     allow_channel_presence=False,
     allow_frame_breakdown=False,
+    allow_interior_gaps=False,
     cancel=lambda: False,
 ):
     """Project one explicit channel onto separate local cuts without decoding."""
     from .cue_windows import Cues
 
-    cues = Cues(channel, compare_frames, allow_channel_presence, allow_frame_breakdown)
+    cues = Cues(
+        channel,
+        compare_frames,
+        allow_channel_presence,
+        allow_frame_breakdown,
+        allow_interior_gaps,
+    )
     deadline = jobs._expiry(owner, expires)
     selection = _selection(
         owner, scope, keys, windows, grants, deadline, frames_only=True

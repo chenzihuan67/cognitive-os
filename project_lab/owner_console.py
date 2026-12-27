@@ -31,6 +31,7 @@ _COLUMNS = {
     "frame_covered_cues": "画面覆盖的时标",
     "partial_frame_cues": "仅部分覆盖的时标",
     "unobserved_cues": "与获准整帧无交集的时标",
+    "interior_gap_cues": "其中落在同一区间两帧之间空缺的时标",
     "items_with_match": "命中素材",
     "items_without_match": "有索引但未命中",
     "items_without_rows": "无索引记录",
@@ -96,7 +97,10 @@ def _lesson_rows(spec, totals):
     rows.append("改用严格后额外暂缓   原本正确 / 原本错误")
     for phase, tag in phases:
         costs = withheld[phase]
-        rows.append(f"增补{tag}   {costs['correct']} / {costs['wrong']}")
+        note = ""
+        if costs["correct"] and not costs["wrong"]:
+            note = f" · 严格规则少答 {costs['correct']} 题，错误数未减少"
+        rows.append(f"增补{tag}   {costs['correct']} / {costs['wrong']}{note}")
     rows.append("增补后   仍错 / 已纠正 / 错转暂缓 / 新错")
     for mode, title in modes:
         row = errors[mode]
@@ -143,6 +147,12 @@ def _summary(spec, preview):
                 spec["allow_frame_breakdown"] is True and spec["compare_frames"] is True
             )
             keys.update(("partial_frame_cues", "unobserved_cues"))
+        if spec.get("allow_interior_gaps"):
+            require(
+                spec["allow_interior_gaps"] is True
+                and spec.get("allow_frame_breakdown") is True
+            )
+            keys.add("interior_gap_cues")
         if spec.get("allow_channel_presence"):
             keys.update(
                 ("items_with_match", "items_without_match", "items_without_rows")
@@ -157,6 +167,10 @@ def _summary(spec, preview):
                     + totals["unobserved_cues"]
                     == totals["indexed_cues"]
                 )
+            if spec.get("allow_interior_gaps"):
+                require(totals["interior_gap_cues"] <= totals["unobserved_cues"])
+                if totals["interior_gap_cues"]:
+                    extra.append("空缺两侧有画面，不能据此推断画面中事件的先后。")
             if totals["indexed_cues"] > totals["frame_covered_cues"]:
                 extra.append("部分时标缺少连续画面支持，暂缓判断。")
         if not totals["indexed_cues"]:
@@ -274,6 +288,8 @@ def _operate(app, project, owner, grant, screen, closed, slot):
             scope += " · 可对照画面"
         if spec.get("allow_frame_breakdown"):
             scope += " · 可区分部分覆盖与无交集"
+        if spec.get("allow_interior_gaps"):
+            scope += " · 可查区间内缺帧"
         if spec.get("allow_channel_presence"):
             scope += " · 可查频道索引状态"
     if "windows" in spec:

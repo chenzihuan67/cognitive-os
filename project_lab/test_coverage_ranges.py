@@ -1111,6 +1111,60 @@ class CueClocks(unittest.TestCase):
                     ),
                 )
 
+    def test_interior_gaps_are_local_to_one_cut_and_one_channel(self):
+        from itertools import combinations
+        from project_lab.cue_windows import Cues
+
+        for channel, asset in (("speech", 0), ("subtitle", 1)):
+            # A gap [4,6) between whole frames. Include boundary touches,
+            # duplicates, one-sided evidence and sub-frame grant endpoints.
+            cues = [*combinations(range(11), 2), (4, 6)]
+            frames = [(0, 2), (2, 4), (6, 8), (8, 10)]
+            self.item["units"] = (
+                [dict(channel="frame", asset=0, span=[a, b, 1, 10]) for a, b in frames]
+                + [
+                    dict(channel=channel, asset=asset, span=[a, b, 2, 20])
+                    for a, b in reversed(cues)
+                ]
+                + [
+                    dict(
+                        channel="speech" if asset else "subtitle",
+                        asset=1 - asset,
+                        span=[4, 6, 1, 10],
+                    )
+                ]
+            )
+            for edges in (*combinations(range(11), 2), *combinations(range(11), 3)):
+                spans = list(zip(edges, edges[1:]))
+                grants = [((a, 10), (b, 10)) for a, b in spans]
+                observed = Cues(
+                    channel, True, allow_frame_breakdown=True, allow_interior_gaps=True
+                ).count(
+                    self.item,
+                    grants,
+                    coverage._complete_intervals(self.item, *grants),
+                    lambda: None,
+                )
+                # Independent tick oracle, no bisect or interval merging.
+                expected = 0
+                for left, right in spans:
+                    kept = {
+                        i
+                        for x, y in frames
+                        if left <= x < y <= right
+                        for i in range(x, y)
+                    }
+                    expected += sum(
+                        left <= a < b <= right
+                        and bool(kept)
+                        and min(kept) < a
+                        and b <= max(kept)
+                        and kept.isdisjoint(range(a, b))
+                        for a, b in cues
+                    )
+                self.assertEqual(observed["interior_gap_cues"], expected)
+                self.assertLessEqual(expected, observed["unobserved_cues"])
+
     def test_breakdown_excludes_touch_and_partial_frame_outside_grant(self):
         from project_lab.cue_windows import Cues
 

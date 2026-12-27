@@ -41,12 +41,18 @@ def validate(grant):
     require(number(grant.get("expires"), 1))
     common = {"scope", "kind", "expires", "allow_full_decode"}
     if grant.get("kind") in ("cues", "reel_cues"):
-        for option in ("allow_channel_presence", "allow_frame_breakdown"):
+        for option in (
+            "allow_channel_presence",
+            "allow_frame_breakdown",
+            "allow_interior_gaps",
+        ):
             if option in grant:
                 common.add(option)
                 require(type(grant[option]) is bool)
         if grant.get("allow_frame_breakdown"):
             require(grant.get("compare_frames") is True)
+        if grant.get("allow_interior_gaps"):
+            require(grant.get("allow_frame_breakdown") is True)
     if grant.get("kind") == "duration":
         require(set(grant) == common | {"windows", "separate_windows"})
         require(
@@ -178,6 +184,7 @@ def _submit(jobs, owner, spec):
             compare_frames=spec["compare_frames"],
             allow_channel_presence=spec.get("allow_channel_presence", False),
             allow_frame_breakdown=spec.get("allow_frame_breakdown", False),
+            allow_interior_gaps=spec.get("allow_interior_gaps", False),
             separate_windows=spec["separate_windows"],
             expires=spec["expires"],
         )
@@ -196,6 +203,7 @@ def _submit(jobs, owner, spec):
             compare_frames=spec["compare_frames"],
             allow_channel_presence=spec.get("allow_channel_presence", False),
             allow_frame_breakdown=spec.get("allow_frame_breakdown", False),
+            allow_interior_gaps=spec.get("allow_interior_gaps", False),
         )
     if spec["kind"] == "ordered_frames":
         from . import ordered_frames
