@@ -94,6 +94,11 @@ def _lesson_rows(spec, totals):
                     totals["cases"],
                 )
             )
+    # paired() checks per question that strict can only withhold or
+    # retain a regular answer. This is not the before/after overlap.
+    shared = totals["strict_after_wrong"] + totals["strict_after_novel_wrong"]
+    if shared:
+        rows.append(f"增补后有 {shared} 题，两个编码器同答，普通和严格规则都答错。")
     rows.append("改用严格后额外暂缓   原本正确 / 原本错误")
     for phase, tag in phases:
         costs = withheld[phase]

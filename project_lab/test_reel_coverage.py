@@ -10,6 +10,124 @@ from project_lab.project import Project, create, head
 from project_lab.test_changes import film
 
 
+class CueSeams(unittest.TestCase):
+    """Synthetic tick control independent of encoded media or Node at runtime."""
+
+    def setUp(self):
+        from contextlib import nullcontext
+        import json
+        from types import SimpleNamespace
+
+        self.keys = ["0" * 32, "1" * 32]
+        fixture = json.loads(
+            Path(__file__).with_name("REEL-FIXTURES.json").read_bytes()
+        )
+        self.assertEqual(fixture["rate"], 16)
+        self.parts = fixture["parts"]
+        self.edges = [r["split"] for r in fixture["edge_cases"]]
+        self.assertEqual(self.edges, [[], [15], [17], [15, 17]])
+        items = {}
+        for index, (key, part) in enumerate(zip(self.keys, self.parts, strict=True)):
+            units = []
+            # Two video clocks, a subtitle clock and a speech clock.
+            for channel, asset, scale, spans in (
+                ("frame", 0, index + 1, part["frames"]),
+                ("subtitle", 1, 3, part["cues"]),
+                ("speech", 0, 1000, part["cues"]),
+            ):
+                for a, b in spans:
+                    units.append(
+                        dict(
+                            channel=channel,
+                            asset=asset,
+                            span=[a * scale, b * scale, 1, 16 * scale],
+                        )
+                    )
+            items[key] = dict(
+                scope="public", assets=[dict(kind="mp4"), dict(kind="srt")], units=units
+            )
+        self.view = SimpleNamespace(
+            transaction=lambda: nullcontext((None, dict(items=items)))
+        )
+        self.owner = SimpleNamespace(_view=self.view)
+        self.deadline = SimpleNamespace(check=lambda: None)
+
+    def compare(self, cuts, grants, channel):
+        from project_lab.cue_windows import Cues
+
+        windows = [[a, b, 16] for a, b in cuts]
+        allowed = [
+            [key, a, b, 16]
+            for key, slices in zip(self.keys, grants, strict=True)
+            for a, b in slices
+        ]
+        selection = rc._selection(
+            self.owner,
+            "public",
+            self.keys,
+            windows,
+            allowed,
+            self.deadline,
+            frames_only=True,
+        )
+        cues = Cues(channel, True, allow_frame_breakdown=True, allow_interior_gaps=True)
+
+        def measure(plan):
+            return coverage._indexed(
+                self.view, plan, lambda: False, self.deadline, cues=cues
+            )[0]
+
+        combined = measure(selection)
+        # Rebuild the local grants from individual ticks, without _project.
+        # A frame cannot borrow even one tick from a different grant.
+        total = dict.fromkeys(combined, 0)
+        for i, key in enumerate(self.keys):
+            local = []
+            for a, b in grants[i]:
+                for x, y in cuts:
+                    ticks = [t for t in range(a, b) if x <= 16 * i + t < y]
+                    if ticks:
+                        local.append([key, ticks[0], ticks[-1] + 1, 16])
+            if local:
+                row = measure(coverage._windows("public", local, separate_windows=True))
+                for name, n in row.items():
+                    total[name] += n
+        self.assertEqual(combined, total)
+        return combined
+
+    def test_all_edge_splits_never_borrow_from_the_neighbor(self):
+        def spans(marks, length):
+            return list(zip([0, *marks], [*marks, length]))
+
+        expected = ((4, 3, 3, 2), (3, 3, 2, 2), (3, 2, 3, 2), (2, 2, 2, 2))
+        for i, cut in enumerate(self.edges):
+            for j, permit in enumerate(self.edges):
+                grants = [
+                    spans([t for t in permit if t < 16], 16),
+                    spans([t - 16 for t in permit if t > 16], 16),
+                ]
+                for channel in ("subtitle", "speech"):
+                    with self.subTest(cut=cut, permit=permit, channel=channel):
+                        totals = self.compare(spans(cut, 32), grants, channel)
+                        self.assertEqual(
+                            totals,
+                            dict(
+                                indexed_cues=4,
+                                frame_covered_cues=0,
+                                partial_frame_cues=0,
+                                unobserved_cues=4,
+                                interior_gap_cues=expected[i][j],
+                            ),
+                        )
+
+    def test_gap_in_permission_rejects_whole_requested_reel(self):
+        for grants in (([(0, 15)], [(0, 16)]), ([(0, 16)], [(1, 16)])):
+            with self.assertRaisesRegex(ValueError, "ungranted"):
+                self.compare([(0, 32)], grants, "subtitle")
+        row = self.compare([(16, 32)], ([(0, 1)], [(0, 16)]), "speech")
+        self.assertEqual((row["indexed_cues"], row["interior_gap_cues"]), (2, 2))
+
+
 class Projection(unittest.TestCase):
     def test_final_tick_shared_even_when_only_session_observed_time_jump(self):
         second = 10**9

@@ -82,6 +82,7 @@ def binding():
                         "GROWTH.json",
                         "OWNER-REVIEW.json",
                         "MODEL-OPTIONS.json",
+                        "REEL-FIXTURES.json",
                         "SOUND-SUPPORT-PLAN.json",
                         "utterances.json",
                         "xclip.json",

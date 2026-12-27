@@ -1747,6 +1747,7 @@ class DisplayLimits(TestCase):
         for line in (
             "增补前   2 / 0 · 严格规则少答 2 题，错误数未减少",
             "增补后   5 / 2",
+            "增补后有 1 题，两个编码器同答，普通和严格规则都答错。",
             "普通   2 / 0 / 0 / 1",
             "严格   1 / 0 / 1 / 0",
             "出现退步的题数（去重）   2",
@@ -2043,6 +2044,151 @@ class FrameBreakdown(TestCase):
     setUp = IndexedCues.setUp
     reel = IndexedCues.reel
     app = ProjectReview.app
+
+    def test_real_two_part_index_has_no_support_from_across_the_join(self):
+        from PIL import Image
+        from media_lab.pilot_fixtures import movie
+        from project_lab import owner_console, studio_review
+        from project_lab.project import _View
+
+        root = self.owner._view.root
+        parts = []
+        for cut in (2, 5):
+            clip = root.parent / f"part{cut}.mp4"
+            side = root.parent / f"sub{cut}.srt"
+            movie(
+                clip,
+                [
+                    Image.new("RGB", (96, 64), (22 if i < cut else 234,) * 3)
+                    for i in range(8)
+                ],
+                rate=8,
+            )
+            side.write_text(
+                f"1\n00:00:00,125 --> 00:00:00,250\nhidden-early-{cut}\n\n"
+                "2\n00:00:00,750 --> 00:00:00,875\nhidden-late\n",
+                encoding="utf8",
+            )
+            parts.append(Project(root, head(root)).add([clip, side], "public"))
+        owner = Project(root, head(root))
+        app, (project, _) = self.app()
+        grant = dict(
+            kind="reel_cues",
+            scope="public",
+            allow_full_decode=False,
+            keys=parts,
+            channel="subtitle",
+            compare_frames=True,
+            allow_frame_breakdown=True,
+            allow_interior_gaps=True,
+            expires=int(time()) + 120,
+            grants=[[key, 0, 1, 1] for key in parts],
+        )
+        with (
+            patch.object(
+                _View, "asset", side_effect=AssertionError("no media")
+            ) as access,
+            patch.object(
+                coverage, "_measure", side_effect=AssertionError("no full decode")
+            ) as decode,
+        ):
+            for marks, expected in (([], 4), ([15], 3), ([17], 3), ([15, 17], 2)):
+                spec = dict(
+                    grant,
+                    windows=[[a, b, 16] for a, b in zip([0, *marks], [*marks, 32])],
+                )
+                screen = _Panel(lambda: "d")
+                self.assertEqual(
+                    owner_console.present(app, project, owner, spec, screen=screen),
+                    "declined",
+                )
+                self.assertFalse(screen.visible)
+                body = str(screen.history[-1])
+                self.assertIn("与获准整帧无交集的时标   4", body)
+                self.assertIn(f"两帧之间空缺的时标   {expected}", body)
+                self.assertNotIn("hidden-", body)
+                self.assertNotIn("命中素材", body)
+            no_grant = dict(spec, allow_interior_gaps=False)
+            self.assertNotIn(
+                "interior_gap_cues", studio_review.once(owner, no_grant)["totals"]
+            )
+            access.assert_not_called()
+            decode.assert_not_called()
+        self.assertEqual(
+            [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 4
+        )
+
+    def test_unselected_reel_member_restoration_and_withdrawal(self):
+        from project_lab import studio_review, owner_console
+        from project_lab.project import _View
+        from project_lab.recovery import recover
+
+        grant = dict(
+            self.reel(),
+            windows=[[1, 2, 2]],
+            allow_frame_breakdown=True,
+            allow_interior_gaps=True,
+        )
+        # Only the first source contributes. Both are required to place the cut.
+        root = self.owner._view.root
+        before = head(root)
+        app, (project, _) = self.app()
+        plan = studio_review.prepare(self.owner, grant)
+        completed = []
+
+        def restore():
+            away = root.parent / "away"
+            mark = self.owner.handover(away)
+            root.rename(root.parent / "old")
+            root.with_name(root.name + ".head.sqlite3").rename(
+                root.parent / "old.head.sqlite3"
+            )
+            copy = root.parent / "copy"
+            Project(away, mark).recovery_copy(copy)
+            recover(away, mark, copy, destination=root)
+            completed.append("restored")
+            return "a"
+
+        screen = _Panel(restore)
+        self.assertEqual(
+            owner_console.present(app, project, self.owner, grant, screen=screen),
+            "unavailable",
+        )
+        self.assertEqual(completed, ["restored"])
+        self.assertFalse(screen.visible)
+        self.assertEqual(before, head(root))
+        current = Project(root, before)
+        with patch.object(
+            _View, "asset", side_effect=AssertionError("no media")
+        ) as access:
+            with self.assertRaises(ValueError):
+                studio_review._Pending(plan)
+            fresh = studio_review.prepare(current, grant)
+            self.assertNotEqual(plan["binding"], fresh["binding"])
+            result = studio_review.once(current, grant)
+            self.assertEqual(result["active_items"], 1)
+            self.assertEqual(result["totals"]["indexed_cues"], 1)
+
+            def withdraw():
+                current.withdraw(grant["keys"][1])
+                completed.append("withdrawn")
+                return "a"
+
+            panel = _Panel(withdraw)
+            self.assertEqual(
+                owner_console.present(app, project, current, grant, screen=panel),
+                "unavailable",
+            )
+            self.assertEqual(completed, ["restored", "withdrawn"])
+            self.assertFalse(panel.visible)
+            with self.assertRaises(ValueError):
+                studio_review._Pending(fresh)
+            with self.assertRaises(ValueError):
+                studio_review.once(Project(root, head(root)), grant)
+            access.assert_not_called()
+        self.assertEqual(
+            [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 2
+        )
 
     def test_extra_counts_need_separate_permission_and_request(self):
         from project_lab import studio_review as desk
@@ -2731,6 +2877,9 @@ class AnswerCoverage(TestCase):
                     totals[stem + "answered"] = correct + errors + 1
                     totals[stem + "held"] = 12 - correct - errors - 1
             lines = _summary(dict(kind="paired"), dict(committed=False, totals=totals))
+            self.assertIn(
+                "增补后有 2 题，两个编码器同答，普通和严格规则都答错。", lines
+            )
             warnings = [line for line in lines if "错误数未减少" in line]
             self.assertEqual(len(warnings), 2 if extra and not omitted else 0)
             for line in warnings:
@@ -2771,3 +2920,4 @@ class AnswerCoverage(TestCase):
         self.assertIn("严格后   0 / 0 / 12   作答 0/12 · 已答正确率无法计算", lines)
         self.assertIn("普通后   0 / 3 / 9   作答 3/12", lines)
         self.assertIn("增补后   0 / 3", lines)
+        self.assertNotIn("两个编码器同答", str(lines))
