@@ -31,8 +31,10 @@ PROJECT_BATCHES = tuple(
         "rehearsal representation_check retrieval review sample_projection scene_holdout scene_patterns",
         "scene_regions scenes",
         "scratch sequence sheet source_evidence speech_context street_reference",
-        "studio_lessons teaching_trial traces transitions video",
-        "visual workbench",
+        # Isolate the costly owner fixtures without increasing TIME_LIMIT.
+        "studio_lessons",
+        "teaching_trial traces transitions video visual workbench",
+        "studio_review",
     )
 )
 TIME_LIMIT = 180
