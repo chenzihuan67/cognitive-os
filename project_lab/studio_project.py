@@ -122,6 +122,24 @@ def _review(app, project, owner, grant, *, choose, cancelled=lambda: False):
             source(db)
             active()
 
+    def run_marker():
+        # Registration and dispatch may be separated by a wait. Recheck in
+        # the worker, not just before scheduling it. Do not hold either
+        # database lock across the native Studio call.
+        check_open()
+        with owner._view.transaction() as (db, _):
+            source(db)
+            with app.transaction(False) as host:
+                task, record = bound(host)
+                require(
+                    task["state"] == "queued"
+                    and not task["revoked"]
+                    and record["owner"] == app.policy("report", "owner review"),
+                    "Studio review ended",
+                )
+        check_open()
+        app.run(ident)
+
     def present(preview):
         live()
         return choose(preview, live)
@@ -165,7 +183,7 @@ def _review(app, project, owner, grant, *, choose, cancelled=lambda: False):
         # A console interrupt reaches the main thread. Let Studio finish
         # its short synchronous CPU transition before discarding the marker.
         with ThreadPoolExecutor(max_workers=1) as pool:
-            pool.submit(app.run, ident).result()
+            pool.submit(run_marker).result()
         suffix, data = app.result(ident, preview=True)
         require(
             suffix == "json"
@@ -186,6 +204,9 @@ def _review(app, project, owner, grant, *, choose, cancelled=lambda: False):
             source(db)
             app.decide(ident, "accept", checksum, guard=guard)
             accepted = True
+        # An accepted host marker cannot be undone. If the selected view
+        # closed while the host was committing it, withhold the late reply.
+        require(not cancelled(), "review closed before delivery")
         deadline.check()
         return result
     finally:

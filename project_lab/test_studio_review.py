@@ -2231,3 +2231,167 @@ class StatusOnly(TestCase):
 
         self.assertEqual(self.read(cancelled=interrupted), "unavailable")
         self.assertEqual(self.read(), "unavailable")
+
+
+@skipUnless(DEPS, "video decoding")
+class ReviewProgress(TestCase):
+    setUp = IndexedCues.setUp
+    app = ProjectReview.app
+
+    def status(self, app, project, ident):
+        from project_lab.studio_project import task_state_once
+
+        return task_state_once(
+            app,
+            project,
+            ident,
+            expires=self.g["expires"] + 300,
+            cancelled=lambda: False,
+        )
+
+    def before_start(self, action):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (selected, other) = self.app()
+        desk = ProjectDesk(app)
+        original = app.submit
+        observed = []
+        later = []
+        now = int(time() * 10**9)
+
+        def register(*args, **kwargs):
+            nonlocal now
+            key = original(*args, **kwargs)
+            observed.append(self.status(app, selected, key))
+            observed.append(self.status(app, other, key))
+            if action == "expire":
+                now = self.g["expires"] * 10**9
+            elif action == "withdraw":
+                app.decide(key, "revoke")
+            elif action == "switch":
+                # The current submit still holds the media project transaction.
+                # Select a same-title host with an independent owner.
+                later.append(desk.select(other, alternate.owner, alternate.g))
+            else:
+                desk.close()
+            return key
+
+        if action == "switch":
+            alternate = IndexedCues()
+            alternate.setUp()
+            self.addCleanup(alternate.doCleanups)
+        _, show = desk.select(selected, self.owner, self.g)
+        panel = _Panel(lambda: "a")
+        with (
+            patch.object(app, "submit", side_effect=register),
+            patch.object(app, "run", wraps=app.run) as run,
+            patch.object(coverage, "time_ns", side_effect=lambda: now),
+        ):
+            self.assertIn(show(screen=panel), ("closed", "unavailable"))
+            self.assertEqual(observed, ["queued", "unavailable"])
+            run.assert_not_called()
+        (old,) = app.snapshot()["tasks"]
+        self.assertEqual(old["state"], "cancelled")
+        self.assertEqual(self.status(app, selected, old["id"]), "unavailable")
+        self.assertFalse(panel.visible)
+        self.assertNotIn("区间内时标", str(panel.history))
+        self.assertEqual(show(screen=panel), "closed")
+        if later:
+            _, open_other = later[0]
+            self.assertEqual(open_other(screen=_Panel(lambda: "a")), "report_accepted")
+
+    def test_switch_after_register(self):
+        self.before_start("switch")
+
+    def test_expire_after_register(self):
+        self.before_start("expire")
+
+    def test_withdraw_after_register(self):
+        self.before_start("withdraw")
+
+    def test_close_after_register(self):
+        self.before_start("close")
+
+    def test_interrupted_cpu_is_not_resubmitted_on_status_or_recovery(self):
+        from cognitive_os import studio_tools
+        from cognitive_os.studio import Studio
+        from project_lab.owner_console import ProjectDesk
+
+        app, (selected, other) = self.app()
+        _, show = ProjectDesk(app).select(selected, self.owner, self.g)
+        task = []
+        states = []
+
+        def interrupt(*_):
+            key = app.snapshot()["tasks"][0]["id"]
+            task.append(key)
+            states.append(self.status(app, selected, key))
+            raise KeyboardInterrupt
+
+        panel = _Panel(lambda: "a")
+        with patch.object(studio_tools, "execute", side_effect=interrupt) as engine:
+            self.assertIn(show(screen=panel), ("closed", "unavailable"))
+            self.assertEqual(states, ["running"])
+            self.assertFalse(panel.visible)
+            self.assertNotIn("区间内时标", str(panel.history))
+            (key,) = task
+            self.assertEqual(self.status(app, selected, key), "running")
+            # Exclusive, isolated host only. No worker remains after show().
+            restarted = Studio(self.config)
+            restarted.recover()
+            self.assertEqual(self.status(restarted, selected, key), "unknown")
+            self.assertEqual(self.status(restarted, other, key), "unavailable")
+            self.assertEqual(show(screen=panel), "closed")
+            self.assertEqual(len(restarted.snapshot()["tasks"]), 1)
+            self.assertEqual(engine.call_count, 1)
+
+    def test_accept_then_interruption_never_claims_delivery(self):
+        from cognitive_os.studio import Studio
+        from project_lab.owner_console import ProjectDesk
+
+        app, (selected, other) = self.app()
+        desk = ProjectDesk(app)
+        original = app.decide
+        seen = []
+
+        def decide(ident, action, *args, **kwargs):
+            seen.append(self.status(app, selected, ident))
+            original(ident, action, *args, **kwargs)
+            if action == "accept":
+                raise EOFError
+
+        _, show = desk.select(selected, self.owner, self.g)
+        panel = _Panel(lambda: "a")
+        with patch.object(app, "decide", side_effect=decide):
+            self.assertEqual(show(screen=panel), "unavailable")
+        self.assertEqual(seen, ["review"])
+        self.assertFalse(panel.visible)
+        reopened = Studio(self.config)
+        (host,) = reopened.snapshot()["tasks"]
+        self.assertEqual(self.status(reopened, selected, host["id"]), "accepted")
+        self.assertEqual(self.status(reopened, other, host["id"]), "unavailable")
+        self.assertEqual(show(screen=panel), "closed")
+        self.assertEqual(len(reopened.snapshot()["tasks"]), 1)
+
+    def test_close_after_host_decision_suppresses_late_delivery(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (selected, _) = self.app()
+        desk = ProjectDesk(app)
+        original = app.decide
+        seen = []
+
+        def leave(ident, action, *args, **kwargs):
+            original(ident, action, *args, **kwargs)
+            if action == "accept":
+                seen.append(self.status(app, selected, ident))
+                desk.close()
+
+        _, show = desk.select(selected, self.owner, self.g)
+        panel = _Panel(lambda: "a")
+        with patch.object(app, "decide", side_effect=leave):
+            self.assertEqual(show(screen=panel), "unavailable")
+        self.assertEqual(seen, ["accepted"])
+        self.assertFalse(panel.visible)
+        self.assertEqual(show(screen=panel), "closed")
+        self.assertEqual(len(app.snapshot()["tasks"]), 1)
