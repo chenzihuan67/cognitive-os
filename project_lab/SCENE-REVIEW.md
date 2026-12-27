@@ -1,5 +1,7 @@
 # 从暂缓的场景建议找到复核位置
 
+**第 4 版绑定**　[迁移、恢复或退役重建后](INDEXED-RANGES.md)旧请求失效。第 3 版绑定不能沿用。确认当前授权后，不带 `--binding` 生成新的复核结果。
+
 新增[可选逐来源逐时点复核](REVOCATION.md)。下文为默认模式。使用 `--strict-frames` 时增加 `fragile_source_indexes` 并单独绑定请求。
 
 [项目命令](VIDEO-LEARNING.md) · [实现](scenes.py) · [本轮证据](SCENE-REVIEW.json) · [公开评测原始汇总](VIDEO-LEARNING.json)

@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "source": {
+    "base": "5644e87cc7911e5d9b9e5dde687a527fc735e835",
+    "intervals": "22b1b9db0385dcf0c6907962fa84f4a34f65909b",
+    "review": "190485a8c7c3cdb57f9fe4283c4b780c9726c12b",
+    "audio": "bc1b8d267689457c75787f6e780453b13fd93e77",
+    "exports": "0b8649ceb69551e0d8d578eafbdf2d15389e31ee"
+  },
+  "execution": "Linux CPU, synthetic and public inputs only",
+  "external_models": 0,
+  "windows_run": false,
+  "home_gpu": false,
+  "intervals": {
+    "plan_sha256": "3c2a8f16b78594cf96361409e3cfb154d2186689a00daf0470df70add3ad0b75",
+    "asset_calls": 0,
+    "raw_fallback": false,
+    "project_unchanged": true,
+    "study": [
+      {
+        "frames": 21,
+        "windows": 903,
+        "empty": 62,
+        "total": 6181,
+        "differences": 0
+      },
+      {
+        "frames": 21,
+        "windows": 903,
+        "empty": 62,
+        "total": 6181,
+        "differences": 0
+      }
+    ],
+    "synthetic_irregular": {
+      "frames": 29,
+      "windows": 1711,
+      "empty": 86,
+      "total": 16269,
+      "differences": 0
+    },
+    "studio_totals": [
+      2,
+      32,
+      6,
+      0,
+      0
+    ],
+    "cli_1ms": {
+      "active_items": 2,
+      "totals": {
+        "indexed_positions": 0
+      }
+    },
+    "studio_recount": {
+      "whole": 12362
+    },
+    "scratch_removed": true,
+    "matched_tags_on_disk": false
+  },
+  "review": {
+    "synthetic_plan": "6aac588f6fa12eea85e28bb7fb087492f5552e4e3fcce10d61c00d3fd501cf48",
+    "public_plan": "1fbbd212806868108f9c519783c087775abadf4d4cc2f0bcb7827a8108248871",
+    "before": {
+      "handover": {
+        "old_accepted": 4,
+        "old_rejected": 0,
+        "same_inventory": true,
+        "new_outputs_equal": true,
+        "missing_index_denied": true,
+        "reused": 1,
+        "filled": 24
+      },
+      "recover": {
+        "old_accepted": 4,
+        "old_rejected": 0,
+        "same_inventory": true,
+        "new_outputs_equal": true,
+        "missing_index_denied": true,
+        "reused": 1,
+        "filled": 24
+      },
+      "public_transfer": {
+        "old_accepted": 2,
+        "old_rejected": 0,
+        "same_inventory_and_new_answers": true,
+        "cache": {
+          "valid_records": 58,
+          "unit_vectors": 580,
+          "withdrawn_skipped": 1
+        },
+        "active": {
+          "files": 5,
+          "rows": 202,
+          "selected": 50,
+          "exact_bytes": 50
+        },
+        "exact_byte_injection": true
+      }
+    },
+    "after": {
+      "handover": {
+        "old_accepted": 0,
+        "old_rejected": 4,
+        "same_inventory": true,
+        "new_outputs_equal": true,
+        "missing_index_denied": true,
+        "reused": 1,
+        "filled": 24
+      },
+      "recover": {
+        "old_accepted": 0,
+        "old_rejected": 4,
+        "same_inventory": true,
+        "new_outputs_equal": true,
+        "missing_index_denied": true,
+        "reused": 1,
+        "filled": 24
+      },
+      "public_transfer": {
+        "old_accepted": 0,
+        "old_rejected": 2,
+        "same_inventory_and_new_answers": true,
+        "cache": {
+          "valid_records": 58,
+          "unit_vectors": 580,
+          "withdrawn_skipped": 1
+        },
+        "active": {
+          "files": 5,
+          "rows": 202,
+          "selected": 50,
+          "exact_bytes": 50
+        },
+        "exact_byte_injection": true
+      }
+    }
+  },
+  "clock": {
+    "plan": "ea0febe5721aab9e31f23ac69d5a6bca3b79ea3f098f9691104eb94e9912d57d",
+    "sources": 4,
+    "clock_matches": 4,
+    "video_frames": 2035,
+    "native_audio_blocks": 3125,
+    "native_audio_clock_misses": 0,
+    "boundary_probes": 6117,
+    "wrong_binds": 0,
+    "unmapped": 12,
+    "cut_pts_intersect_old_marks": 0,
+    "pcm_samples": 1085520,
+    "blocks_different_nb_samples": 2,
+    "blocks_different_pts_or_duration": 0,
+    "display_rejections": {
+      "first": 4,
+      "gap": 4,
+      "overlap": 4,
+      "short_end": 0,
+      "long_end": 0,
+      "nominal": 0,
+      "short_in": 0,
+      "short_out": 4,
+      "long_in": 0,
+      "long_out": 4
+    },
+    "derivative_exact_clock": 20,
+    "derivative_audio_clock_rejects": 8
+  },
+  "ordered_pcm": {
+    "segments": 4,
+    "frames": 144,
+    "samples": 76764,
+    "groups": {
+      "reel": {
+        "baseline_pcm_matched": true,
+        "baseline_video_matched": true,
+        "rejected": {
+          "gap": "audio gap or ambiguous sample clock",
+          "overlap": "audio gap or ambiguous sample clock",
+          "shift": "audio reference mismatch",
+          "swap": "audio reference mismatch",
+          "reverse": "audio reference mismatch"
+        }
+      },
+      "trace": {
+        "baseline_pcm_matched": true,
+        "baseline_video_matched": true,
+        "rejected": {
+          "gap": "audio gap or ambiguous sample clock",
+          "overlap": "audio gap or ambiguous sample clock",
+          "shift": "audio reference mismatch",
+          "swap": "audio reference mismatch",
+          "reverse": "audio reference mismatch"
+        }
+      }
+    },
+    "standalone_visual_matches": 16,
+    "standalone_pcm_rejections": {
+      "shift": 4,
+      "swap": 4,
+      "gap": 4,
+      "overlap": 4
+    },
+    "model_calls": 0,
+    "temporary_removed": true,
+    "control_plan": "2dfbe16c1313f7076d8246505294de5dc50b5b1bcecc6c227dcf183a5c99badb"
+  },
+  "learning": {
+    "plan": "32d636287311f7a81efce9acb9ceaa2f43141f825fa22dabb392a9080bdd6c6f",
+    "eligibility": "323c5d728e9051ad7be5be58b2549f705975367eb68ac5894c063566e92ced0e",
+    "score_sha256": "33f969a28e3a1659d661d7f4b826752dffbee6276c8b27517807612555e48c43",
+    "groups": {
+      "grouped": {
+        "added_holds": {
+          "correct": 2,
+          "wrong": 0
+        },
+        "default": {
+          "correct": 4,
+          "held": 17,
+          "issued": 5,
+          "sources_with_output": 5,
+          "wrong": 1
+        },
+        "queries": 22,
+        "sources": 22,
+        "strict": {
+          "correct": 2,
+          "held": 19,
+          "issued": 3,
+          "sources_with_output": 3,
+          "wrong": 1
+        }
+      },
+      "halves": {
+        "added_holds": {
+          "correct": 0,
+          "wrong": 0
+        },
+        "default": {
+          "correct": 0,
+          "held": 9,
+          "issued": 1,
+          "sources_with_output": 1,
+          "wrong": 1
+        },
+        "queries": 10,
+        "sources": 5,
+        "strict": {
+          "correct": 0,
+          "held": 9,
+          "issued": 1,
+          "sources_with_output": 1,
+          "wrong": 1
+        }
+      },
+      "single": {
+        "added_holds": {
+          "correct": 1,
+          "wrong": 1
+        },
+        "default": {
+          "correct": 3,
+          "held": 16,
+          "issued": 6,
+          "sources_with_output": 6,
+          "wrong": 3
+        },
+        "queries": 22,
+        "sources": 22,
+        "strict": {
+          "correct": 2,
+          "held": 18,
+          "issued": 4,
+          "sources_with_output": 4,
+          "wrong": 2
+        }
+      }
+    },
+    "checks": {
+      "checks_including_wrapper_replay": 432,
+      "facade_invocations": 70
+    },
+    "independent_differences": 0,
+    "new_eligible_sources": 0,
+    "new_blind_test": false
+  },
+  "regression": {
+    "project": {
+      "passed": 368,
+      "failed": 0,
+      "skipped": 1,
+      "expected_or_todo": 0,
+      "total": 369
+    },
+    "parts": [
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 78,
+        "skipped": 0,
+        "total": 78
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 79,
+        "skipped": 0,
+        "total": 79
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 122,
+        "skipped": 1,
+        "total": 123
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 89,
+        "skipped": 0,
+        "total": 89
+      }
+    ],
+    "first": 1,
+    "resumed": 3,
+    "reopened": 4,
+    "separate_host_node_test_passed": 1,
+    "media": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 113,
+      "skipped": 0,
+      "total": 113
+    },
+    "model_calls": 0,
+    "intermediate_sheet_errors": 3,
+    "after_fix_targeted_passed": 9
+  }
+}

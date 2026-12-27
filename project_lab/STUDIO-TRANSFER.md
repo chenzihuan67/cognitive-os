@@ -1,5 +1,7 @@
 # 项目原样换目录后，统计任务需要重新提交
 
+后续已实现[限时片段统计](INDEXED-RANGES.md)，仅使用已有索引。以下保留开发前对照。
+
 [代码 f3a4bf5](https://github.com/chenzihuan67/cognitive-os/commit/f3a4bf5e09f940fd8dff24a7860d0a8a86608716) · [汇总证据](STUDIO-TRANSFER.json) · [按清单统计](REVOCATION.md) · [接入范围](SYSTEM-STATUS.md)
 
 在临时工作室使用 `coverage` 或 `coverage-selected`，若项目已移到新位置，使用新位置的项目重新请求统计。同一个活动目录、同一项目版本和相同清单在本次会话中仍复用已有请求。改变条目顺序不会触发重复测量。

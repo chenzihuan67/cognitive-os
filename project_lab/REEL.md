@@ -1,5 +1,7 @@
 # 跨片查询与逐帧核对
 
+现在可以[另行比对完整音轨](INDEXED-RANGES.md)。用 `--pcm-proof` 建立参考，另一次用 `--pcm-reference HEX` 比对。播放窗口不会缩小素材读取范围。
+
 [代码 eaf2a8f](https://github.com/chenzihuan67/cognitive-os/commit/eaf2a8fd121b5119df34dbc6f13d95d7ce6ece8e) · [计数与时间](REEL.json) · [实验分支检查](https://github.com/chenzihuan67/cognitive-os/actions/runs/52022465461)
 
 ## 可以回答什么
