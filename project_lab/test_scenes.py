@@ -235,6 +235,25 @@ class Window(unittest.TestCase):
         self.assertEqual(proof["positions"], list(range(5)))
         self.assertEqual(proof["displayed_at_mark"], [True, False, False, False, True])
 
+    def test_alternate_never_moves_beyond_scope_or_reuses_frames(self):
+        units = [dict(channel="frame", span=[n, n + 1, 1, 16]) for n in range(20)]
+        a = scenes._sampling(units, 5, 14)
+        b = scenes._alternate(units, a)
+        self.assertEqual(sorted(a["positions"] + b["positions"]), list(range(5, 15)))
+        self.assertIsNone(scenes._alternate(units, scenes._sampling(units, 5, 13)))
+        # Ten observations may still leave a fifth with no alternative.
+        units[-1]["span"] = [100, 101, 1, 16]
+        self.assertIsNone(scenes._alternate(units, scenes._sampling(units, 0, 19)))
+
+    def test_alt_cannot_release_a_withheld_primary(self):
+        decision = dict(status="insufficient", reason="withheld")
+        self.assertEqual(
+            scenes._cross_vote(decision, dict(status="suggestion", text="A")), decision
+        )
+        self.assertNotIn(
+            "text", scenes._cross_vote(dict(status="suggestion", text="A"), decision)
+        )
+
     def test_manifest_membership(self):
         pool = video_trial.plan()
         self.assertEqual(len(pool["teach"]), 23)
@@ -410,6 +429,77 @@ class ProjectScenes(unittest.TestCase):
     def ask(self, scope="demo", **kw):
         return self.owner.scene_lessons(
             scope, *self.profiles, self.refs, [self.target], **kw
+        )
+
+    def test_cross_sample_no_promotion_or_inherited_grant(self):
+        before = self.ask()
+        with self.assertRaisesRegex(ValueError, "request changed"):
+            self.ask(cross_sample=True, expected_binding=before["binding"])
+        second = self.ask(cross_sample=True)
+        self.assertNotEqual(before["binding"], second["binding"])
+        answer = second["results"][0]
+        self.assertEqual(answer["reason"], "missing_alternate_frames")
+        self.assertIsNone(answer["alternate"])
+        self.assertNotIn("text", answer)
+        with self.assertRaises(ValueError):
+            self.ask(cross_sample=1)
+        with self.assertRaisesRegex(ValueError, "request changed"):
+            self.ask(expected_binding=second["binding"])
+
+    def test_disjoint_check_keeps_or_suppresses_without_second_decode(self):
+        from media_lab import decode
+        from media_lab.pilot_fixtures import movie
+        from PIL import Image
+
+        targets = []
+        for other in [226, 35]:
+            path = self.root.parent / "ten.mp4"
+            pictures = []
+            for i in range(10):
+                image = Image.new("RGB", (64, 48), (226 if i % 2 else other, 60, 12))
+                image.paste((23, 211, 180), (10 + i, 10, 25 + i, 25))
+                pictures.append(image)
+            movie(path, pictures, rate=1)
+            key = self.live().add([path], "demo")
+            targets.append((key, 0, 9))
+        self.owner = self.live()
+        for model in [Fixed(), Fixed(3, "second")]:
+            self.owner.index(model)
+        args = [
+            str(self.root),
+            "--expected",
+            head(self.root),
+            "scene-lessons",
+            "demo",
+            *self.profiles,
+        ]
+        for ref in self.refs:
+            args.extend(["--example", *map(str, ref)])
+        for target in targets:
+            args.extend(["--target", *map(str, target)])
+        primary = run(args)
+        self.assertEqual([r["text"] for r in primary["results"]], ["A", "A"])
+        with patch.object(decode, "frames", wraps=decode.frames) as frames:
+            checked = run(args + ["--cross-sample", "--strict-frames"])
+        self.assertEqual(frames.call_count, 6)
+        self.assertEqual(checked["model_calls"], 0)
+        self.assertFalse(checked["committed"])
+        a, b = checked["results"]
+        self.assertEqual(a["text"], "A")
+        self.assertEqual(b["reason"], "sample_sensitive")
+        self.assertNotIn("text", b)
+        for row in (a, b):
+            self.assertFalse(row["confirmed"])
+            self.assertEqual(row["positions"], [1, 3, 5, 7, 9])
+            self.assertEqual(row["alternate"]["positions"], [0, 2, 4, 6, 8])
+        with self.assertRaisesRegex(ValueError, "request changed"):
+            run(args + ["--cross-sample", "--binding", checked["binding"]])
+        self.assertEqual(
+            checked,
+            run(
+                args
+                + ["--cross-sample", "--strict-frames", "--binding", checked["binding"]]
+            ),
         )
 
     def test_cli_replay_scope_order_and_no_model(self):

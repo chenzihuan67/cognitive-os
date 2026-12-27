@@ -545,6 +545,7 @@ class Project:
         *,
         expected_binding=None,
         strict_frames=False,
+        cross_sample=False,
     ):
         from .scenes import suggest
 
@@ -557,6 +558,7 @@ class Project:
             targets,
             expected_binding=expected_binding,
             strict_frames=strict_frames,
+            cross_sample=cross_sample,
         )
 
     def guard_lessons(self, baseline, candidate, examples, negatives, targets):

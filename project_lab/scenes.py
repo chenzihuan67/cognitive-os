@@ -208,6 +208,36 @@ def _sampling(units, first, last):
     )
 
 
+def _alternate(units, proof):
+    """Pick a second, disjoint target set without extending the original window."""
+    first, last = proof["window"]
+    start = bounds(units[first])[0]
+    width = (bounds(units[last])[1] - start) / 5
+    used = set(proof["positions"])
+    bins = [[] for _ in range(5)]
+    for i in range(first, last + 1):
+        if i in used:
+            continue
+        offset = sum(bounds(units[i])) / 2 - start
+        slot = offset // width
+        bins[slot].append((abs(offset - (slot * width + width / 2)), i))
+    if not all(bins):
+        return None
+    positions = [min(group)[1] for group in bins]
+    return dict(positions=positions, spans=[units[i]["span"] for i in positions])
+
+
+def _cross_vote(primary, other):
+    """An additional set can only withhold. Never return either blocked guess."""
+    if primary["status"] != "suggestion":
+        return primary
+    if other is None:
+        return dict(status="insufficient", reason="missing_alternate_frames")
+    if other["status"] != "suggestion" or primary["text"] != other["text"]:
+        return dict(status="insufficient", reason="sample_sensitive")
+    return primary
+
+
 def _requests(examples, targets):
     seen = set()
 
@@ -251,7 +281,16 @@ def _term(units, a, ra, b, rb, canon):
     return text
 
 
-def _read(view, scope, profiles, refs, checks, strict_frames, expected_binding):
+def _read(
+    view,
+    scope,
+    profiles,
+    refs,
+    checks,
+    strict_frames,
+    expected_binding,
+    cross_sample=False,
+):
     import numpy as np
 
     requests = refs + checks
@@ -279,6 +318,10 @@ def _read(view, scope, profiles, refs, checks, strict_frames, expected_binding):
             units = item["units"]
             proof = dict(item=k, **_sampling(units, a, b))
             picks = proof["positions"]
+            if cross_sample and not ra:
+                proof["alternate"] = _alternate(units, proof)
+                if proof["alternate"] is not None:
+                    picks = picks + proof["alternate"]["positions"]
             name = _term(units, a, ra, b, rb, canon)
             vectors = [
                 np.stack([observation(db, doc, scope, k, n, p, d)[1] for n in picks])
@@ -288,12 +331,13 @@ def _read(view, scope, profiles, refs, checks, strict_frames, expected_binding):
             rows.append((name, vectors, proof, (asset, selected)))
         generation = indexes.review_generation(db)
         proofs = [p for _, _, p, _ in rows]
+        mode = "scene-review/4/strict-frames" if strict_frames else "scene-review/4"
+        if cross_sample:
+            mode += "/cross-sample-1"
         binding = digest(
             encoded(
                 [
-                    "scene-review/4/strict-frames"
-                    if strict_frames
-                    else "scene-review/4",
+                    mode,
                     generation,
                     scope,
                     state["inventory"],
@@ -324,13 +368,21 @@ def suggest(
     *,
     expected_binding=None,
     strict_frames=False,
+    cross_sample=False,
 ):
-    require(type(strict_frames) is bool)
+    require(type(strict_frames) is bool and type(cross_sample) is bool)
     require(label(scope, 64) and first != second)
     profiles = [indexes._hex(first), indexes._hex(second)]
     refs, checks = _requests(examples, targets)
     state, generation, binding, proofs, rows = _read(
-        view, scope, profiles, refs, checks, strict_frames, expected_binding
+        view,
+        scope,
+        profiles,
+        refs,
+        checks,
+        strict_frames,
+        expected_binding,
+        cross_sample,
     )
     # Never hold a transaction during decode. Fail closed if the inventory moves.
     checked = [(term, v, transitions.usable(*media)) for term, v, media in rows]
@@ -338,11 +390,36 @@ def suggest(
     def votes(i):
         support = [(name, v[i], ok) for name, v, ok in checked[: len(refs)]]
         queries = [(v[i], ok) for _, v, ok in checked[len(refs) :]]
-        return _checks(support, queries, strict_frames=strict_frames)
+        primary = _checks(
+            support, [(m[:5], ok) for m, ok in queries], strict_frames=strict_frames
+        )
+        additional = [
+            (j, m[5:], ok) for j, (m, ok) in enumerate(queries) if len(m) == 10
+        ]
+        extra = {}
+        if additional:
+            values = _checks(
+                support,
+                [(m, ok) for _, m, ok in additional],
+                strict_frames=strict_frames,
+            )
+            extra = {v[0]: c for v, c in zip(additional, values, strict=True)}
+        return primary, extra
 
+    left, extra_left = votes(0)
+    right, extra_right = votes(1)
     results = []
-    for proof, x, y in zip(proofs[len(refs) :], votes(0), votes(1), strict=True):
+    for j, (proof, x, y) in enumerate(
+        zip(proofs[len(refs) :], left, right, strict=True)
+    ):
         vote = rehearsal._consensus(x.decision(), y.decision())
+        if cross_sample:
+            other = None
+            if proof["alternate"] is not None:
+                other = rehearsal._consensus(
+                    extra_left[j].decision(), extra_right[j].decision()
+                )
+            vote = _cross_vote(vote, other)
         if x.reason or y.reason:
             vote["blocked_by"] = [x.reason, y.reason]
         vote["review"] = [c.trace(proof["positions"]) for c in (x, y)]

@@ -46,6 +46,11 @@ def run(argv=None):
         action="store_true",
         help="Require four supporting frames after omitting each active example",
     )
+    c.add_argument(
+        "--cross-sample",
+        action="store_true",
+        help="Require the same suggestion from another five frames in the target window",
+    )
     c = cmd("speech-context")
     c.add_argument("scope")
     c.add_argument("key")
@@ -454,6 +459,7 @@ def run(argv=None):
             [(k, int(a), int(b)) for k, a, b in args.target],
             expected_binding=args.binding,
             strict_frames=args.strict_frames,
+            cross_sample=args.cross_sample,
         )
     if args.cmd == "speech-context":
         return project.speech_context(
