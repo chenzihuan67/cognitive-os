@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-sheet-545afa4-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 01:19:31 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "545afa4aa19973be0bae9e44fad93de818ab7d69",
-  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
+  "experimentHead": "23a978ce5b7e5333afb60dfea44b09d213740b30",
+  "status": "Code 55f4bac, 52038078007 passed Ubuntu, Windows and isolated video controls. 9aa5a7b froze 360 object points across 8 public videos. 24 TAP-Vid checks reproduced. Offline sheet rendered in isolated test contexts.",
+  "releasedAt": "2026-12-27 01:34:51 UTC",
+  "next": "Point drift and missed tracks persist. Public material only. Home opening and private use unqualified. No main, stable, relay, core or private changes. Fresh writer CAS required."
 }
