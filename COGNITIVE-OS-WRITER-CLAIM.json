@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-source-4d05000-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 12:46:19 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "4d05000b4327bdec0a351f23ffb516e065685753",
-  "status": "Measure source instability and check time alignment using isolated CPU regressions."
+  "experimentHead": "f79a821e6958ab93eb3420b67520e968a7a35a21",
+  "status": "Code 08584db, reference check and evidence f79a821. See project_lab/REQUIREMENTS.md, SOURCE-CHECK.md and PROGRESS.md. Linux CPU 91 targeted tests passed. 92 public regression clips. New errors all living to kitchen. 24959 frames of one 832.8s continuous public film match. Street scene check passed on both offline models, approach proxy failed on SigLIP. No defaults, core, private media, home device tasks or payments.",
+  "releasedAt": "2026-12-27 12:59:47 UTC",
+  "next": "Before writing recheck handoff, PR #6, CI, branch and lock. Predeclare independent temporal annotations for approach versus turn and assess source bias beyond these scored cases. Keep public only. Resident integration, privacy controls and current home GPU validation remain open."
 }
