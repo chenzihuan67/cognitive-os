@@ -12,7 +12,7 @@ SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parent
 
 
-def install(stage, lock):
+def install(stage, lock, *, offline=False):
     args = [
         sys.executable,
         "-I",
@@ -36,6 +36,8 @@ def install(stage, lock):
     wheels = ROOT / "wheels"
     if wheels.is_dir():
         args.extend(["--no-index", "--find-links", str(wheels)])
+    elif offline:
+        return False
     else:
         args.extend(["--index-url", "https://pypi.org/simple"])
     env = {
@@ -134,7 +136,7 @@ def available(read_device, wait_seconds=0, *, sleep=time.sleep, now=time.monoton
     return False
 
 
-def run(*, wait_seconds=0):
+def run(*, wait_seconds=0, projects=False):
     if (
         sys.platform != "win32"
         or sys.version_info[:2] != (3, 14)
@@ -156,7 +158,7 @@ def run(*, wait_seconds=0):
         stage = Path(d)
         print("1/3  Temporary verified dependencies", flush=True)
         try:
-            ready = install(stage, "requirements-public.txt")
+            ready = install(stage, "requirements-public.txt", offline=projects)
         except (OSError, subprocess.SubprocessError):
             ready = False
         report["wheels"] = ready
@@ -189,10 +191,12 @@ def run(*, wait_seconds=0):
             if (ROOT / "wheels").is_dir():
                 weights = ROOT / NAME
                 verify(weights)
+            elif projects:
+                raise ValueError("offline weights missing")
             else:
                 weights = prepare(stage)
-            if ready and install(stage, "requirements-dml.txt"):
-                cpu = "import json;from media_lab.real_vision import check;print(json.dumps(check(sys.argv[1],sys.argv[2]=='True')))"
+            if ready and install(stage, "requirements-dml.txt", offline=projects):
+                cpu = "import json;from media_lab.real_vision import check;print(json.dumps(check(sys.argv[1],sys.argv[2]=='True',projects=sys.argv[3]=='True')))"
                 can_use_gpu = False
                 try:
                     devices = adapters()
@@ -203,7 +207,9 @@ def run(*, wait_seconds=0):
                         report["gpu_limit"] = "busy_or_unmeasured"
                 except (OSError, ValueError, subprocess.SubprocessError):
                     report["gpu_limit"] = "no_unique_qualified_adapter"
-                report["vision"] = invoke(stage, cpu, str(weights), str(can_use_gpu))
+                report["vision"] = invoke(
+                    stage, cpu, str(weights), str(can_use_gpu), str(projects)
+                )
                 if can_use_gpu:
                     try:
                         report["after_worker"] = inventory()
@@ -211,11 +217,26 @@ def run(*, wait_seconds=0):
                         pass
                     if "cpu" not in report["vision"]:
                         report["failed_gpu_attempt"] = True
-                        report["vision"] = invoke(stage, cpu, str(weights), "False")
+                        report["vision"] = invoke(
+                            stage, cpu, str(weights), "False", str(projects)
+                        )
             else:
                 report["vision"] = {"status": "dependencies_not_ready"}
         except (OSError, ValueError, subprocess.SubprocessError):
             report["vision"] = {"status": "unconfirmed"}
+        if projects:
+            print(
+                "Project checks: motion, temporary learning, recovery and offline review",
+                flush=True,
+            )
+            try:
+                if ready and install(stage, "requirements-camera.txt", offline=True):
+                    code = "import json;from project_lab.workbench_check import local;print(json.dumps(local()))"
+                    report["project_tests"] = invoke(stage, code)
+                else:
+                    report["project_tests"] = {"status": "dependencies_not_ready"}
+            except (OSError, ValueError, subprocess.SubprocessError):
+                report["project_tests"] = {"status": "unconfirmed"}
     report["gpu_verified"] = report["vision"].get("rtx3090") == "pass"
     report["cpu_vision_verified"] = report["vision"].get("cpu", {}).get("frames") == 32
     report["removed"] = not stage.exists()

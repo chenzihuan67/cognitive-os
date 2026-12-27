@@ -118,7 +118,7 @@ def predict(data, batch, work, device=None):
     return pred, stats
 
 
-def check(path, use_gpu=False):
+def check(path, use_gpu=False, *, projects=False):
     import numpy as np
 
     data = verify(path)
@@ -147,6 +147,21 @@ def check(path, use_gpu=False):
                 if minimum >= 0.999 and agreement == FRAMES
                 else "mismatch",
             )
+        if projects:
+            from project_lab.workbench_check import replay
+
+            result["projects"] = {}
+            for name, output in [("cpu", reference)] + (
+                [("gpu", scores)] if result["rtx3090"] == "pass" else []
+            ):
+                try:
+                    result["projects"][name] = replay(
+                        work, batch, output, result[name]["provider"]
+                    )
+                except Exception as exc:
+                    result["projects"][name] = dict(
+                        status="unconfirmed", kind=type(exc).__name__
+                    )
     require(not work.exists())
     return result
 
