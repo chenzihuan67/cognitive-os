@@ -7,19 +7,31 @@ adapter. This is an owner-side experiment. No persistence in the real Studio.
 from contextlib import contextmanager
 from dataclasses import dataclass
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 
 from media_lab.align import _verify_audio
 from media_lab.changes import changes
-from media_lab.portable import digest, encoded, require, unique
+from media_lab.portable import ID, digest, encoded, label, require, unique
 
 
-def _measure(view, cancel):
+def _measure(view, cancel, selection=None):
     """Compute one bounded row per active asset group without retaining its text."""
     with view.transaction() as (_, doc):
-        keys = sorted(doc["items"])
+        if selection is None:
+            keys = sorted(doc["items"])
+        else:
+            scope, keys = selection
+            # Resolve the complete list before reading even the first payload.
+            require(
+                all(
+                    k in doc["items"] and doc["items"][k]["scope"] == scope
+                    for k in keys
+                ),
+                "unavailable selection",
+            )
     require(keys, "no active inputs")
     rows = []
     for key in keys:
@@ -113,9 +125,33 @@ class _Session:
         return b
 
     def submit(self, owner, *, cancel=lambda: False):
+        return self._submit(owner, None, cancel)
+
+    def submit_selected(self, owner, scope, items, *, cancel=lambda: False):
+        """Owner chooses an explicit subset. No empty or implicit full selection."""
+        require(
+            label(scope, 64)
+            and type(items) in (list, tuple)
+            and 1 <= len(items) <= 128,
+            "invalid selection",
+        )
+        chosen = tuple(items)
+        require(
+            all(type(k) is str and re.fullmatch(ID, k) for k in chosen)
+            and len(set(chosen)) == len(chosen),
+            "invalid selection",
+        )
+        return self._submit(owner, (scope, tuple(sorted(chosen))), cancel)
+
+    def _submit(self, owner, selection, cancel):
         view = owner._view
         stamp = view.current()
-        request = digest(encoded(["public-video-check/1", stamp]))[:32]
+        identity = (
+            ["public-video-check/1", stamp]
+            if selection is None
+            else ["selected-video-check/1", stamp, selection]
+        )
+        request = digest(encoded(identity))[:32]
         with self._lock:
             prior = self._issued.get(request)
             if prior:
@@ -125,7 +161,7 @@ class _Session:
             require(len(self._issued) + len(self._measuring) < 32, "session budget")
             self._measuring.add(request)
         try:
-            rows = _measure(view, cancel)
+            rows = _measure(view, cancel, selection)
             payload = _csv(rows)
             totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
             with view.transaction(), self._lock:
@@ -218,9 +254,17 @@ def session():
         yield _Session(setup)
 
 
+def _finish(jobs, owner, request):
+    require(jobs.run(owner, request) == "review")
+    jobs.accept(owner, request)
+    return jobs.result(owner, request)
+
+
 def check_project(owner):
     with session() as jobs:
-        request = jobs.submit(owner)
-        require(jobs.run(owner, request) == "review")
-        jobs.accept(owner, request)
-        return jobs.result(owner, request)
+        return _finish(jobs, owner, jobs.submit(owner))
+
+
+def check_selection(owner, scope, items):
+    with session() as jobs:
+        return _finish(jobs, owner, jobs.submit_selected(owner, scope, items))

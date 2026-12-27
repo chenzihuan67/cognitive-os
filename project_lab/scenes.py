@@ -72,6 +72,7 @@ class _Check(NamedTuple):
     changed: tuple = ()
     dissent: tuple = ()
     withheld: tuple = ()
+    fragile: tuple | None = None
 
     def decision(self):
         return (None if self.reason else self.winner, self.reason)
@@ -79,11 +80,14 @@ class _Check(NamedTuple):
     def trace(self, positions):
         if self.winner is None:
             return None
-        return dict(
+        trace = dict(
             changed_source_indexes=list(self.changed),
             withheld_source_indexes=list(self.withheld),
             dissenting_positions=[positions[i] for i in self.dissent],
         )
+        if self.fragile is not None:
+            trace["fragile_source_indexes"] = list(self.fragile)
+        return trace
 
 
 def predict(examples, targets, *, center=True, middle=False, guarded=True):
@@ -91,10 +95,13 @@ def predict(examples, targets, *, center=True, middle=False, guarded=True):
     return [c.decision() for c in checks]
 
 
-def _checks(examples, targets, *, center=True, middle=False, guarded=True):
+def _checks(
+    examples, targets, *, center=True, middle=False, guarded=True, strict_frames=False
+):
     """Each example is (term, matrix, visible), each target (matrix, visible)."""
     import numpy as np
 
+    require(type(strict_frames) is bool and (not strict_frames or guarded))
     counts = Counter(term for term, _, _ in examples)
     require(2 <= len(counts) <= 8 and min(counts.values()) >= 2 and len(examples) <= 32)
     require(1 <= len(targets) <= 32)
@@ -145,7 +152,18 @@ def _checks(examples, targets, *, center=True, middle=False, guarded=True):
             reason = "source_sensitive"
         elif len(dissent) > 1:
             reason = "time_sensitive"
-        return _Check(name, reason, changed, dissent, withheld)
+        fragile = None
+        if strict_frames:
+            # A stable pooled winner can hide a frame-level change. Use only
+            # current references, even if a previous request had more material.
+            fragile = tuple(
+                i
+                for i, fn in enumerate(omissions)
+                if sum(fn(row) == name for row in m) < 4
+            )
+            if fragile and not reason:
+                reason = "frame_source_sensitive"
+        return _Check(name, reason, changed, dissent, withheld, fragile)
 
     return [one(*row) for row in targets]
 
@@ -272,7 +290,18 @@ def _read(view, scope, profiles, requests):
         return state, indexes.retirement(db), rows
 
 
-def suggest(view, scope, first, second, examples, targets, *, expected_binding=None):
+def suggest(
+    view,
+    scope,
+    first,
+    second,
+    examples,
+    targets,
+    *,
+    expected_binding=None,
+    strict_frames=False,
+):
+    require(type(strict_frames) is bool)
     require(label(scope, 64) and first != second)
     profiles = [indexes._hex(first), indexes._hex(second)]
     refs, checks = _requests(examples, targets)
@@ -281,7 +310,7 @@ def suggest(view, scope, first, second, examples, targets, *, expected_binding=N
     binding = digest(
         encoded(
             [
-                "scene-review/3",
+                "scene-review/3/strict-frames" if strict_frames else "scene-review/3",
                 retirement,
                 scope,
                 state["inventory"],
@@ -300,7 +329,7 @@ def suggest(view, scope, first, second, examples, targets, *, expected_binding=N
     def votes(i):
         support = [(name, v[i], ok) for name, v, ok in checked[: len(refs)]]
         queries = [(v[i], ok) for _, v, ok in checked[len(refs) :]]
-        return _checks(support, queries)
+        return _checks(support, queries, strict_frames=strict_frames)
 
     results = []
     for proof, x, y in zip(proofs[len(refs) :], votes(0), votes(1), strict=True):

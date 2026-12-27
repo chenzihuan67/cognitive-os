@@ -459,7 +459,15 @@ class Project:
         return inspect(self._view, profile, examples, cases)
 
     def scene_lessons(
-        self, scope, baseline, candidate, examples, targets, *, expected_binding=None
+        self,
+        scope,
+        baseline,
+        candidate,
+        examples,
+        targets,
+        *,
+        expected_binding=None,
+        strict_frames=False,
     ):
         from .scenes import suggest
 
@@ -471,6 +479,7 @@ class Project:
             examples,
             targets,
             expected_binding=expected_binding,
+            strict_frames=strict_frames,
         )
 
     def guard_lessons(self, baseline, candidate, examples, negatives, targets):

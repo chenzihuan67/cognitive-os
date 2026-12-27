@@ -365,7 +365,14 @@ def validate(doc):
 
 
 def receipt(doc):
-    return f"{doc['library']}.{doc['epoch']}.{digest(manifest_bytes(doc))}"
+    # Some read-only adapters bind a partial snapshot without a catalog schema.
+    # Its existing digest never required traversal of individual units.
+    data = (
+        manifest_bytes(doc)
+        if doc.get("format") == "cos-media-public/1"
+        else encoded(doc)
+    )
+    return f"{doc['library']}.{doc['epoch']}.{digest(data)}"
 
 
 def value(u):

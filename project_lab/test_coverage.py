@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+import json
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -30,8 +31,8 @@ class Coverage(unittest.TestCase):
         self.a, self.b = self.root / "a", self.root / "b"
         self.source = self.root / "name.txt"
         self.source.write_text("off limits text\nsecond line", encoding="utf-8")
-        for path in (self.a, self.b):
-            self.key = Project(path, create(path)).add([self.source])
+        self.first_key = Project(self.a, create(self.a)).add([self.source])
+        self.key = Project(self.b, create(self.b)).add([self.source])
         self.first = Project(self.a, head(self.a))
         self.second = Project(self.b, head(self.b))
 
@@ -78,6 +79,91 @@ class Coverage(unittest.TestCase):
                     ):
                         self.assertNotIn(term, data)
         self.assertFalse(scratch.exists())
+
+    def test_selection_checks_all_members_before_any_asset_read(self):
+        self.source.write_text("different project purpose", encoding="utf-8")
+        other = self.first.add([self.source], "other")
+        p = Project(self.a, head(self.a))
+        with session() as queue:
+            with patch.object(p._view, "asset", side_effect=AssertionError("payload")):
+                for chosen in (
+                    [],
+                    None,
+                    [self.first_key, other],
+                    [self.first_key, "0" * 32],
+                    [self.first_key, self.first_key],
+                    [self.first_key] * 129,
+                    [self.first_key, []],
+                    self.first_key,
+                ):
+                    with self.assertRaises(ValueError):
+                        queue.submit_selected(p, "public", chosen)
+                with self.assertRaises(ValueError):
+                    queue.submit_selected(p, "other", [self.first_key])
+            self.assertFalse(queue._app.snapshot()["tasks"])
+            with patch.object(p._view, "asset", wraps=p._view.asset) as access:
+                q = queue.submit_selected(p, "public", [self.first_key])
+                self.assertEqual(access.call_count, 1)
+                self.assertEqual(
+                    queue.submit_selected(p, "public", [self.first_key]), q
+                )
+                self.assertEqual(access.call_count, 1)
+            self.assertNotEqual(queue.submit(p), q)
+            pending = queue.submit_selected(p, "other", [other])
+            self.assertNotEqual(pending, q)
+            with self.assertRaises(ValueError):
+                queue.run(self.second, q)
+            queue.run(p, q)
+            queue.reopen()
+            queue.accept(p, q)
+            self.assertEqual(queue.result(p, q)["active_items"], 1)
+            p.withdraw(self.first_key)
+            with self.assertRaisesRegex(ValueError, "stale"):
+                queue.result(p, q)
+            with self.assertRaises(ValueError):
+                queue.submit_selected(
+                    Project(self.a, head(self.a)), "public", [self.first_key]
+                )
+            with self.assertRaises(ValueError):
+                queue.run(p, pending)
+            queue.cancel(p, pending)
+            self.assertEqual(queue.state(p, pending), "cancelled")
+
+    def test_selection_identity_and_no_partial_submission(self):
+        self.source.write_text("second public item", encoding="utf-8")
+        other = self.first.add([self.source])
+        p = Project(self.a, head(self.a))
+        with session() as queue:
+            items = [self.first_key, other]
+            q = queue.submit_selected(p, "public", items)
+            self.assertEqual(queue.submit_selected(p, "public", items[::-1]), q)
+            self.assertNotEqual(queue.submit_selected(p, "public", [other]), q)
+            self.assertNotEqual(queue.submit(p), q)
+            self.assertEqual(len(queue._app.snapshot()["tasks"]), 3)
+        args = [
+            str(self.a),
+            "--expected",
+            head(self.a),
+            "coverage-selected",
+            "public",
+            other,
+        ]
+        result = run(args)
+        self.assertEqual(result["active_items"], 1)
+        self.assertEqual(result["totals"]["units"], 1)
+        self.assertNotIn(other, json.dumps(result))
+        with session() as queue:
+
+            def stale():
+                Project(self.a, head(self.a)).trash(other)
+                return False
+
+            with patch.object(
+                p._view, "asset", side_effect=AssertionError("late read")
+            ):
+                with self.assertRaisesRegex(ValueError, "stale"):
+                    queue.submit_selected(p, "public", items, cancel=stale)
+            self.assertFalse(queue._app.snapshot()["tasks"])
 
     def test_count_veto_even_with_valid_studio_digest(self):
         with session() as queue:

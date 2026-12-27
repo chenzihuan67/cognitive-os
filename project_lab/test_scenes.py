@@ -328,6 +328,32 @@ class Decisions(unittest.TestCase):
             choice = scenes.classifier(support)(scenes.unit(row.mean(axis=0)))
             self.assertEqual(choice != both.winner, i in both.changed)
 
+    def test_strict_frames_can_hold_a_stable_pooled_winner(self):
+        import numpy as np
+
+        def clip(angles):
+            a = np.deg2rad(angles)
+            return np.stack([np.cos(a), np.sin(a)], axis=1)
+
+        refs = [
+            (name, clip([angle] * 5), True)
+            for name, angle in (("a", 0), ("a", 12), ("b", 80), ("b", 96))
+        ]
+        # Pooled class never changes. Two individual frames stop supporting it
+        # when either of two different examples is removed.
+        target = clip([15, 15, 15, 45, 45])
+        (original,) = scenes._checks(refs, [(target, True)])
+        (strict,) = scenes._checks(refs, [(target, True)], strict_frames=True)
+        self.assertEqual(original.decision(), ("a", None))
+        self.assertEqual(strict.decision(), (None, "frame_source_sensitive"))
+        self.assertEqual(strict.changed, ())
+        self.assertEqual(strict.dissent, ())
+        self.assertEqual(strict.trace(range(5))["fragile_source_indexes"], [1, 3])
+        self.assertNotIn("fragile_source_indexes", original.trace(range(5)))
+        for invalid in (None, 1, "yes"):
+            with self.assertRaises(ValueError):
+                scenes._checks(refs, [(target, True)], strict_frames=invalid)
+
     def test_mean_degeneracy_and_plateau(self):
         import numpy as np
 
@@ -423,6 +449,36 @@ class ProjectScenes(unittest.TestCase):
         self.profiles.reverse()
         with self.assertRaises(ValueError):
             self.ask(expected_binding=result["binding"])
+
+    def test_strict_frames_has_a_separate_binding_and_no_model(self):
+        old = self.ask()
+        with patch("media_lab.vision.Onnx", side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError, "request changed"):
+                self.ask(strict_frames=True, expected_binding=old["binding"])
+            new = self.ask(strict_frames=True)
+            self.assertNotEqual(old["binding"], new["binding"])
+            self.assertEqual(new["model_calls"], 0)
+            self.assertFalse(new["committed"])
+            args = [
+                str(self.root),
+                "--expected",
+                head(self.root),
+                "scene-lessons",
+                "demo",
+                *self.profiles,
+                "--target",
+                *map(str, self.target),
+                "--binding",
+                new["binding"],
+                "--strict-frames",
+            ]
+            for ref in self.refs:
+                args += ["--example", *map(str, ref)]
+            self.assertEqual(run(args), new)
+            with self.assertRaisesRegex(ValueError, "request changed"):
+                self.ask(expected_binding=new["binding"])
+            for trace in new["results"][0]["review"]:
+                self.assertIn("fragile_source_indexes", trace)
 
     def test_stale_after_identical_replacement_during_review(self):
         inventory = self.owner.indexes()

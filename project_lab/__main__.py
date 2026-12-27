@@ -41,6 +41,11 @@ def run(argv=None):
         metavar=("ITEM", "FIRST", "LAST"),
     )
     c.add_argument("--binding")
+    c.add_argument(
+        "--strict-frames",
+        action="store_true",
+        help="Require four supporting frames after omitting each active example",
+    )
     c = cmd("speech-context")
     c.add_argument("scope")
     c.add_argument("key")
@@ -160,6 +165,9 @@ def run(argv=None):
             c.add_argument("--apply", action="store_true")
     cmd("pending")
     cmd("coverage")
+    c = cmd("coverage-selected")
+    c.add_argument("scope")
+    c.add_argument("items", nargs="+")
     for name in ("export-active", "handover"):
         cmd(name).add_argument("destination", type=Path)
     c = cmd("add")
@@ -420,6 +428,7 @@ def run(argv=None):
             [(k, int(a), int(ra), int(b), int(rb)) for k, a, ra, b, rb in args.example],
             [(k, int(a), int(b)) for k, a, b in args.target],
             expected_binding=args.binding,
+            strict_frames=args.strict_frames,
         )
     if args.cmd == "speech-context":
         return project.speech_context(
@@ -531,6 +540,10 @@ def run(argv=None):
         return dict(snapshot=project.export_active(args.destination))
     if args.cmd == "handover":
         return dict(head=project.handover(args.destination))
+    if args.cmd == "coverage-selected":
+        from .coverage import check_selection
+
+        return check_selection(project, args.scope, args.items)
     if args.cmd == "coverage":
         from .coverage import check_project
 
