@@ -1,0 +1,2238 @@
+{
+  "scope": "Public experiments only, Linux CPU and GitHub-hosted CI. No home claim, billing estimate, or private input.",
+  "date_utc": "2026-12-27",
+  "video": {
+    "design": "Fresh disjoint public video trial v1. Freeze before any target model execution. One source per clip, five presented frames per source (10, 30, 50, 70, 90 percent of display time). Two fixed encoders CLIP and SigLIP 2. Training 8 living and 8 kitchen from frozen transfer support, 4 outdoor transfer, 3 bathroom places. Test on all usable clips selected independently under scene-holdout-663. Retain all exclusions. Separately recheck the other 14 old usable places as a development diagnostic. Main closed evaluation all four classes. Baselines four existing text prompts (each three variants, unchanged five-frame mean), uncentered cosine means, centered single frame. New method normalize mean embedding per clip, normalize mean per class, subtract unweighted mean of the four class prototypes then renormalize prototypes and query for cosine nearest center. Single frame variant uses only middle in both references and queries. Each method evaluated per encoder and agreement. For optional review require both encoders agree on centered video class, same winner after each single training omission, at least 4 of 5 query frames vote for that class per encoder on intact references. No review on flat, duplicate, degenerate or tied data. No post-result tuning. Separately report indoor-only performance with other outputs withheld; outdoor/bathroom explicit alternatives, not unknown. No self-confirmation. No automatic writes.\n",
+    "design_sha256": "0d8be9957c1e68065abb16cca652676c2ba375f2db09e2b22f9e2b99c58881db",
+    "pool_sha256": "f89370b2abc872bc25e22feeaed3ce922811189a8baeb3bfe4d41b8391d175b2",
+    "held_selection": {
+      "downloads_max": 97892110,
+      "exclude": [
+        "video_10108",
+        "video_10277",
+        "video_10325",
+        "video_10398",
+        "video_10511",
+        "video_10613",
+        "video_10625",
+        "video_10717",
+        "video_10836",
+        "video_10842",
+        "video_10909",
+        "video_10953",
+        "video_1101",
+        "video_11153",
+        "video_11162",
+        "video_11378",
+        "video_11471",
+        "video_11528",
+        "video_11601",
+        "video_11607",
+        "video_1219",
+        "video_1258",
+        "video_1525",
+        "video_1530",
+        "video_1539",
+        "video_1553",
+        "video_1560",
+        "video_1598",
+        "video_1609",
+        "video_1757",
+        "video_181",
+        "video_1823",
+        "video_2086",
+        "video_2096",
+        "video_2111",
+        "video_2168",
+        "video_217",
+        "video_226",
+        "video_2292",
+        "video_2331",
+        "video_2344",
+        "video_2361",
+        "video_2481",
+        "video_2498",
+        "video_2535",
+        "video_2569",
+        "video_2611",
+        "video_2687",
+        "video_2737",
+        "video_2764",
+        "video_2776",
+        "video_281",
+        "video_284",
+        "video_2841",
+        "video_2915",
+        "video_2921",
+        "video_2927",
+        "video_3078",
+        "video_3101",
+        "video_3102",
+        "video_3130",
+        "video_3316",
+        "video_3373",
+        "video_3625",
+        "video_3700",
+        "video_373",
+        "video_3757",
+        "video_3775",
+        "video_3787",
+        "video_3815",
+        "video_3939",
+        "video_394",
+        "video_4048",
+        "video_4071",
+        "video_4116",
+        "video_4142",
+        "video_4237",
+        "video_4247",
+        "video_4283",
+        "video_4575",
+        "video_4593",
+        "video_4630",
+        "video_4668",
+        "video_4696",
+        "video_4727",
+        "video_4829",
+        "video_4936",
+        "video_4955",
+        "video_5179",
+        "video_524",
+        "video_5244",
+        "video_5357",
+        "video_5370",
+        "video_5381",
+        "video_5444",
+        "video_5497",
+        "video_5517",
+        "video_5559",
+        "video_5690",
+        "video_5717",
+        "video_5807",
+        "video_5829",
+        "video_5847",
+        "video_5881",
+        "video_5884",
+        "video_5937",
+        "video_5991",
+        "video_6027",
+        "video_6071",
+        "video_6078",
+        "video_6114",
+        "video_6128",
+        "video_617",
+        "video_6181",
+        "video_6260",
+        "video_6353",
+        "video_6359",
+        "video_6452",
+        "video_6488",
+        "video_6508",
+        "video_6548",
+        "video_656",
+        "video_6565",
+        "video_6576",
+        "video_6588",
+        "video_671",
+        "video_6912",
+        "video_7021",
+        "video_7036",
+        "video_7124",
+        "video_7174",
+        "video_7262",
+        "video_7583",
+        "video_7688",
+        "video_7778",
+        "video_783",
+        "video_7880",
+        "video_7937",
+        "video_7994",
+        "video_800",
+        "video_8084",
+        "video_809",
+        "video_8164",
+        "video_8167",
+        "video_8169",
+        "video_819",
+        "video_8280",
+        "video_8285",
+        "video_8375",
+        "video_8399",
+        "video_8443",
+        "video_8527",
+        "video_8564",
+        "video_8722",
+        "video_8727",
+        "video_8746",
+        "video_8807",
+        "video_881",
+        "video_8861",
+        "video_8884",
+        "video_8939",
+        "video_8966",
+        "video_9012",
+        "video_9063",
+        "video_9089",
+        "video_9105",
+        "video_9117",
+        "video_9278",
+        "video_9288",
+        "video_9375",
+        "video_9409",
+        "video_9477",
+        "video_9542",
+        "video_9706",
+        "video_9722",
+        "video_9770",
+        "video_9806",
+        "video_981",
+        "video_9815",
+        "video_9821",
+        "video_9848",
+        "video_9869",
+        "video_9870",
+        "video_9940",
+        "video_9980",
+        "video_9991"
+      ],
+      "meta": {
+        "cut_frame_mapping_valid.json": "3cd9ae2d56f28ba70fa80ccca04aca6481ebab1bf1099f3aabe92afad89a67f7",
+        "mc_question_valid_annotations.json": "174d3fa7ffa0958ae1d61311f85747dd5d0a9ae3d1e21c504dd4a47e723f78c3",
+        "valid_videos.json": "0e7b2ae738fbed368ac4325fb715c4ff0bf077a65d41eb3e1de25489dd3e28a5",
+        "valid_videos.tail": "020bedf17dfbe0f19d0969bb67d722978efb3340fe7823257ba1a288e5258383"
+      },
+      "selected": [
+        "video_10189",
+        "video_27",
+        "video_5818",
+        "video_3925",
+        "video_6069",
+        "video_3590",
+        "video_2829",
+        "video_897",
+        "video_6814",
+        "video_7305",
+        "video_6883",
+        "video_9628",
+        "video_10426",
+        "video_2141",
+        "video_5498",
+        "video_2751",
+        "video_2757",
+        "video_3848",
+        "video_1370",
+        "video_3324",
+        "video_9057",
+        "video_8902"
+      ],
+      "selection": "valid uncut, unique location question, stratified room/kitchen/outdoors/bathroom 8/8/4/4 at most, no replacement, max 1920 long edge, 1-7200 frames, metadata num_frames*W*H <= 1.2e9 pixels, file <= 15 MiB, lowest file sizes then SHA256(cos-public-holdout-663/v1/+ID), final ordering by same hash, no model input",
+      "source": [
+        "valid_videos",
+        75375143328,
+        "020bedf17dfbe0f19d0969bb67d722978efb3340fe7823257ba1a288e5258383"
+      ]
+    },
+    "held_verification": {
+      "decoded": 22,
+      "failures": {},
+      "selected": 22,
+      "sha256": "b0406a6166281fc3679f6c2489a719d3fad6b39a2053b14845554cf697831732",
+      "total_bytes": 97892110
+    },
+    "overlap": {
+      "prior": 23,
+      "holdout": 22,
+      "pairs": 506,
+      "comparisons": 4554,
+      "sampling": [
+        0.1,
+        0.5,
+        0.9
+      ],
+      "same_sha": 0,
+      "near": 0,
+      "similar": 0,
+      "multi": 0,
+      "flagged": [],
+      "max_ncc": 0.7546158676206549,
+      "min_color_mad": 0.13429840686274508,
+      "min_perceptual_hamming": 16,
+      "image_model_calls": 0,
+      "positive_control": true
+    },
+    "image_encodings": [
+      {
+        "new": 4,
+        "reused": 0,
+        "encodings": 40
+      },
+      {
+        "new": 33,
+        "reused": 4,
+        "encodings": 330
+      },
+      {
+        "new": 22,
+        "reused": 0,
+        "encodings": 220
+      }
+    ],
+    "predictions": [
+      {
+        "commit": "ca4845b1c6d21039d4d963bb477127e75c62a07c",
+        "predictions": "f9bd0513082120d26d5e1484cef19504397850e2c2b204bc54ac7ba792dfc3d2",
+        "protocol": [
+          "d3a2cb8b45b8c5665f401ec7e3ded1479efb62e9a43c458f6925f94b871ff742",
+          [
+            "five-displays/1",
+            "a78b0e28d6e288d1dd18c13319806a0ad9cb84bceed8f90e0d180c44c57a3a76",
+            [
+              "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+              "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+            ]
+          ],
+          "41bd9bacf1df8ce344b83c8609f69ac9cbafef0f5d92d4b0f194859d7a2cffb4",
+          "ff960241cde2b0a03f5e29ae56a91266b54e3f01089cfc8ec7f8990a86edee8d"
+        ]
+      },
+      {
+        "commit": "87dc92e7d6103fe77802862d3d4b1e4df8461457",
+        "predictions": "f9bd0513082120d26d5e1484cef19504397850e2c2b204bc54ac7ba792dfc3d2",
+        "protocol": [
+          "d3a2cb8b45b8c5665f401ec7e3ded1479efb62e9a43c458f6925f94b871ff742",
+          [
+            "five-displays/1",
+            "a78b0e28d6e288d1dd18c13319806a0ad9cb84bceed8f90e0d180c44c57a3a76",
+            [
+              "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+              "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+            ]
+          ],
+          "41bd9bacf1df8ce344b83c8609f69ac9cbafef0f5d92d4b0f194859d7a2cffb4",
+          "6c2b050ee1e3718e62901669bed3479c8cfbf1486f9e904e0eac7d993b8e25e0"
+        ]
+      }
+    ],
+    "independent": {
+      "reference": "float64, four vector rules, 36 targets and 3 outputs",
+      "comparisons": 432,
+      "mismatch": 0,
+      "checksums": "bc8a0683f83030c325d304ffd2581c1f18e8a16995a630feac0532be640aa806",
+      "digest": "7de39f7523123d4a385e737bc71d9e1ef5c5cb16599a9920d1c1a00fe1357535"
+    },
+    "studio": {
+      "counts": 300,
+      "groups": {
+        "held": [
+          8,
+          8,
+          4,
+          2
+        ],
+        "previous": [
+          5,
+          6,
+          3,
+          0
+        ]
+      },
+      "model_calls": 0,
+      "outcome": "8f87564af032bb9d934103785d42f2825f7d5241b70cbe3688e241907c66274e",
+      "payload": "fc46de0ae896f2155cd77542261f379a3dc6a7cb7ec1ce999b91a0d408f0f46a",
+      "rows": 5400,
+      "studio_accepted": true,
+      "temporary_removed": true
+    },
+    "posthoc": {
+      "held": {
+        "center_then_checks": {
+          "different_winners": 12,
+          "kept": 3,
+          "source_only": 4,
+          "both_checks": 3
+        },
+        "sensitivity_including_disagreements": {
+          "openclip32_source": 11,
+          "openclip32_time": 5,
+          "siglip_source": 16,
+          "siglip_time": 6
+        },
+        "different_outputs": {
+          "text": 6,
+          "raw": 12,
+          "center": 12,
+          "stable": 7
+        }
+      },
+      "previous": {
+        "center_then_checks": {
+          "different_winners": 7,
+          "source_only": 2,
+          "kept": 5
+        },
+        "sensitivity_including_disagreements": {
+          "openclip32_source": 5,
+          "openclip32_time": 2,
+          "siglip_source": 7,
+          "siglip_time": 3
+        },
+        "different_outputs": {
+          "text": 1,
+          "raw": 6,
+          "center": 7,
+          "stable": 5
+        }
+      }
+    },
+    "results": {
+      "manifest": "d3a2cb8b45b8c5665f401ec7e3ded1479efb62e9a43c458f6925f94b871ff742",
+      "predictions": "f9bd0513082120d26d5e1484cef19504397850e2c2b204bc54ac7ba792dfc3d2",
+      "held": {
+        "clips": 22,
+        "four": {
+          "openclip32": {
+            "text": {
+              "correct": 16,
+              "wrong": 6,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                6,
+                8,
+                0,
+                2
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 11,
+              "wrong": 11,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                4,
+                3,
+                2
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 4,
+                "new_errors": 9,
+                "errors_no_longer_returned": 4
+              }
+            },
+            "mid": {
+              "correct": 9,
+              "wrong": 13,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                3,
+                2,
+                2
+              ],
+              "vs_text": {
+                "lost": 10,
+                "gained": 3,
+                "new_errors": 10,
+                "errors_no_longer_returned": 3
+              }
+            },
+            "center": {
+              "correct": 10,
+              "wrong": 12,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                4,
+                2,
+                2
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 3,
+                "new_errors": 9,
+                "errors_no_longer_returned": 3
+              }
+            },
+            "stable": {
+              "correct": 6,
+              "wrong": 4,
+              "held": 12,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                3,
+                1,
+                0
+              ],
+              "vs_text": {
+                "lost": 12,
+                "gained": 2,
+                "new_errors": 3,
+                "errors_no_longer_returned": 5
+              }
+            }
+          },
+          "siglip": {
+            "text": {
+              "correct": 16,
+              "wrong": 6,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                5,
+                8,
+                1,
+                2
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 10,
+              "wrong": 12,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                3,
+                3,
+                4,
+                0
+              ],
+              "vs_text": {
+                "lost": 10,
+                "gained": 4,
+                "new_errors": 10,
+                "errors_no_longer_returned": 4
+              }
+            },
+            "mid": {
+              "correct": 9,
+              "wrong": 13,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                6,
+                1,
+                1
+              ],
+              "vs_text": {
+                "lost": 8,
+                "gained": 1,
+                "new_errors": 8,
+                "errors_no_longer_returned": 1
+              }
+            },
+            "center": {
+              "correct": 11,
+              "wrong": 11,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                5,
+                3,
+                1
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 4,
+                "new_errors": 9,
+                "errors_no_longer_returned": 4
+              }
+            },
+            "stable": {
+              "correct": 3,
+              "wrong": 2,
+              "held": 17,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                3,
+                0,
+                0
+              ],
+              "vs_text": {
+                "lost": 13,
+                "gained": 0,
+                "new_errors": 1,
+                "errors_no_longer_returned": 5
+              }
+            }
+          },
+          "agreement": {
+            "text": {
+              "correct": 14,
+              "wrong": 2,
+              "held": 6,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                4,
+                8,
+                0,
+                2
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 6,
+              "wrong": 4,
+              "held": 12,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                3,
+                3,
+                0
+              ],
+              "vs_text": {
+                "lost": 11,
+                "gained": 3,
+                "new_errors": 4,
+                "errors_no_longer_returned": 2
+              }
+            },
+            "mid": {
+              "correct": 6,
+              "wrong": 5,
+              "held": 11,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                3,
+                1,
+                1
+              ],
+              "vs_text": {
+                "lost": 10,
+                "gained": 2,
+                "new_errors": 4,
+                "errors_no_longer_returned": 1
+              }
+            },
+            "center": {
+              "correct": 6,
+              "wrong": 4,
+              "held": 12,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                4,
+                1,
+                1
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 1,
+                "new_errors": 4,
+                "errors_no_longer_returned": 2
+              }
+            },
+            "stable": {
+              "correct": 3,
+              "wrong": 0,
+              "held": 19,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                3,
+                0,
+                0
+              ],
+              "vs_text": {
+                "lost": 11,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 2
+              }
+            }
+          }
+        },
+        "indoor": {
+          "openclip32": {
+            "text": {
+              "correct": 14,
+              "wrong": 2,
+              "held": 0,
+              "novel_held": 2,
+              "novel_wrong": 4,
+              "by_class": [
+                6,
+                8
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 6,
+              "wrong": 4,
+              "held": 6,
+              "novel_held": 5,
+              "novel_wrong": 1,
+              "by_class": [
+                2,
+                4
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 1,
+                "new_errors": 3,
+                "errors_no_longer_returned": 4
+              }
+            },
+            "mid": {
+              "correct": 5,
+              "wrong": 4,
+              "held": 7,
+              "novel_held": 5,
+              "novel_wrong": 1,
+              "by_class": [
+                2,
+                3
+              ],
+              "vs_text": {
+                "lost": 10,
+                "gained": 1,
+                "new_errors": 3,
+                "errors_no_longer_returned": 4
+              }
+            },
+            "center": {
+              "correct": 6,
+              "wrong": 4,
+              "held": 6,
+              "novel_held": 5,
+              "novel_wrong": 1,
+              "by_class": [
+                2,
+                4
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 1,
+                "new_errors": 3,
+                "errors_no_longer_returned": 4
+              }
+            },
+            "stable": {
+              "correct": 5,
+              "wrong": 0,
+              "held": 11,
+              "novel_held": 5,
+              "novel_wrong": 1,
+              "by_class": [
+                2,
+                3
+              ],
+              "vs_text": {
+                "lost": 10,
+                "gained": 1,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            }
+          },
+          "siglip": {
+            "text": {
+              "correct": 13,
+              "wrong": 2,
+              "held": 1,
+              "novel_held": 5,
+              "novel_wrong": 1,
+              "by_class": [
+                5,
+                8
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 6,
+              "wrong": 7,
+              "held": 3,
+              "novel_held": 5,
+              "novel_wrong": 1,
+              "by_class": [
+                3,
+                3
+              ],
+              "vs_text": {
+                "lost": 8,
+                "gained": 1,
+                "new_errors": 7,
+                "errors_no_longer_returned": 2
+              }
+            },
+            "mid": {
+              "correct": 7,
+              "wrong": 7,
+              "held": 2,
+              "novel_held": 3,
+              "novel_wrong": 3,
+              "by_class": [
+                1,
+                6
+              ],
+              "vs_text": {
+                "lost": 6,
+                "gained": 0,
+                "new_errors": 9,
+                "errors_no_longer_returned": 2
+              }
+            },
+            "center": {
+              "correct": 7,
+              "wrong": 5,
+              "held": 4,
+              "novel_held": 6,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                5
+              ],
+              "vs_text": {
+                "lost": 7,
+                "gained": 1,
+                "new_errors": 4,
+                "errors_no_longer_returned": 2
+              }
+            },
+            "stable": {
+              "correct": 3,
+              "wrong": 2,
+              "held": 11,
+              "novel_held": 6,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                3
+              ],
+              "vs_text": {
+                "lost": 10,
+                "gained": 0,
+                "new_errors": 1,
+                "errors_no_longer_returned": 2
+              }
+            }
+          },
+          "agreement": {
+            "text": {
+              "correct": 12,
+              "wrong": 1,
+              "held": 3,
+              "novel_held": 5,
+              "novel_wrong": 1,
+              "by_class": [
+                4,
+                8
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 3,
+              "wrong": 2,
+              "held": 11,
+              "novel_held": 6,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                3
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 0,
+                "new_errors": 2,
+                "errors_no_longer_returned": 2
+              }
+            },
+            "mid": {
+              "correct": 4,
+              "wrong": 3,
+              "held": 9,
+              "novel_held": 5,
+              "novel_wrong": 1,
+              "by_class": [
+                1,
+                3
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 1,
+                "new_errors": 3,
+                "errors_no_longer_returned": 1
+              }
+            },
+            "center": {
+              "correct": 4,
+              "wrong": 1,
+              "held": 11,
+              "novel_held": 6,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                4
+              ],
+              "vs_text": {
+                "lost": 8,
+                "gained": 0,
+                "new_errors": 1,
+                "errors_no_longer_returned": 2
+              }
+            },
+            "stable": {
+              "correct": 3,
+              "wrong": 0,
+              "held": 13,
+              "novel_held": 6,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                3
+              ],
+              "vs_text": {
+                "lost": 9,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 2
+              }
+            }
+          }
+        }
+      },
+      "previous": {
+        "clips": 14,
+        "four": {
+          "openclip32": {
+            "text": {
+              "correct": 8,
+              "wrong": 6,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                6,
+                1,
+                0
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 11,
+              "wrong": 3,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                4,
+                5,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 2,
+                "gained": 5,
+                "new_errors": 2,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "mid": {
+              "correct": 11,
+              "wrong": 3,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                4,
+                5,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 2,
+                "gained": 5,
+                "new_errors": 2,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "center": {
+              "correct": 10,
+              "wrong": 4,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                4,
+                4,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 5,
+                "new_errors": 3,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "stable": {
+              "correct": 8,
+              "wrong": 1,
+              "held": 5,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                3,
+                3,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 4,
+                "gained": 4,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            }
+          },
+          "siglip": {
+            "text": {
+              "correct": 8,
+              "wrong": 6,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                6,
+                1,
+                0
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 8,
+              "wrong": 6,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                4,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 3,
+                "new_errors": 3,
+                "errors_no_longer_returned": 3
+              }
+            },
+            "mid": {
+              "correct": 6,
+              "wrong": 8,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                4,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 1,
+                "new_errors": 3,
+                "errors_no_longer_returned": 1
+              }
+            },
+            "center": {
+              "correct": 7,
+              "wrong": 7,
+              "held": 0,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                4,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 2,
+                "new_errors": 3,
+                "errors_no_longer_returned": 2
+              }
+            },
+            "stable": {
+              "correct": 6,
+              "wrong": 1,
+              "held": 7,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                4,
+                1,
+                0
+              ],
+              "vs_text": {
+                "lost": 4,
+                "gained": 2,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            }
+          },
+          "agreement": {
+            "text": {
+              "correct": 8,
+              "wrong": 5,
+              "held": 1,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                6,
+                1,
+                0
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 8,
+              "wrong": 0,
+              "held": 6,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                4,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 3,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "mid": {
+              "correct": 6,
+              "wrong": 0,
+              "held": 8,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                4,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 1,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "center": {
+              "correct": 7,
+              "wrong": 0,
+              "held": 7,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                4,
+                2,
+                0
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 2,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "stable": {
+              "correct": 5,
+              "wrong": 0,
+              "held": 9,
+              "novel_held": 0,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                3,
+                1,
+                0
+              ],
+              "vs_text": {
+                "lost": 5,
+                "gained": 2,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            }
+          }
+        },
+        "indoor": {
+          "openclip32": {
+            "text": {
+              "correct": 7,
+              "wrong": 4,
+              "held": 0,
+              "novel_held": 1,
+              "novel_wrong": 2,
+              "by_class": [
+                1,
+                6
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 9,
+              "wrong": 1,
+              "held": 1,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                4,
+                5
+              ],
+              "vs_text": {
+                "lost": 2,
+                "gained": 4,
+                "new_errors": 1,
+                "errors_no_longer_returned": 6
+              }
+            },
+            "mid": {
+              "correct": 9,
+              "wrong": 0,
+              "held": 2,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                4,
+                5
+              ],
+              "vs_text": {
+                "lost": 2,
+                "gained": 4,
+                "new_errors": 0,
+                "errors_no_longer_returned": 6
+              }
+            },
+            "center": {
+              "correct": 8,
+              "wrong": 0,
+              "held": 3,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                4,
+                4
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 4,
+                "new_errors": 0,
+                "errors_no_longer_returned": 6
+              }
+            },
+            "stable": {
+              "correct": 6,
+              "wrong": 0,
+              "held": 5,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                3,
+                3
+              ],
+              "vs_text": {
+                "lost": 4,
+                "gained": 3,
+                "new_errors": 0,
+                "errors_no_longer_returned": 6
+              }
+            }
+          },
+          "siglip": {
+            "text": {
+              "correct": 7,
+              "wrong": 3,
+              "held": 1,
+              "novel_held": 1,
+              "novel_wrong": 2,
+              "by_class": [
+                1,
+                6
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 6,
+              "wrong": 0,
+              "held": 5,
+              "novel_held": 2,
+              "novel_wrong": 1,
+              "by_class": [
+                2,
+                4
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 2,
+                "new_errors": 0,
+                "errors_no_longer_returned": 4
+              }
+            },
+            "mid": {
+              "correct": 4,
+              "wrong": 1,
+              "held": 6,
+              "novel_held": 2,
+              "novel_wrong": 1,
+              "by_class": [
+                0,
+                4
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 3
+              }
+            },
+            "center": {
+              "correct": 5,
+              "wrong": 0,
+              "held": 6,
+              "novel_held": 2,
+              "novel_wrong": 1,
+              "by_class": [
+                1,
+                4
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 1,
+                "new_errors": 0,
+                "errors_no_longer_returned": 4
+              }
+            },
+            "stable": {
+              "correct": 5,
+              "wrong": 0,
+              "held": 6,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                4
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 1,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            }
+          },
+          "agreement": {
+            "text": {
+              "correct": 7,
+              "wrong": 3,
+              "held": 1,
+              "novel_held": 1,
+              "novel_wrong": 2,
+              "by_class": [
+                1,
+                6
+              ],
+              "vs_text": {
+                "lost": 0,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 0
+              }
+            },
+            "raw": {
+              "correct": 6,
+              "wrong": 0,
+              "held": 5,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                2,
+                4
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 2,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "mid": {
+              "correct": 4,
+              "wrong": 0,
+              "held": 7,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                0,
+                4
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 0,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "center": {
+              "correct": 5,
+              "wrong": 0,
+              "held": 6,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                4
+              ],
+              "vs_text": {
+                "lost": 3,
+                "gained": 1,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            },
+            "stable": {
+              "correct": 4,
+              "wrong": 0,
+              "held": 7,
+              "novel_held": 3,
+              "novel_wrong": 0,
+              "by_class": [
+                1,
+                3
+              ],
+              "vs_text": {
+                "lost": 4,
+                "gained": 1,
+                "new_errors": 0,
+                "errors_no_longer_returned": 5
+              }
+            }
+          }
+        }
+      }
+    },
+    "owner_reencoded_smoke": {
+      "cli_binding_matches": true,
+      "confirmed": 0,
+      "displayed_per_clip": 5,
+      "encoders": [
+        "openclip32",
+        "siglip"
+      ],
+      "index_unchanged": true,
+      "partial_then_resume": 5,
+      "public_proxies": [
+        "video_10398",
+        "video_284",
+        "video_10325",
+        "video_2168",
+        "video_10613",
+        "video_2086"
+      ],
+      "rate": 1,
+      "review_model_calls": 0,
+      "size": [
+        320,
+        240
+      ],
+      "targets": 2,
+      "teaching": 4,
+      "temporary_removed": true,
+      "withdrawal_denied": true
+    }
+  },
+  "speech": {
+    "aggregate": {
+      "design_sha256": "4598ee196b2a0fd4761dc7299b38ce6785323c849311948d8326e60ec56c6a10",
+      "sources_sha256": "804f977e91cb6b5991a4d9232cc46b5b330e1992e0c67dba2e329fa4fe8ba57a",
+      "summary_sha256": "1910b5c2d6cb819f5dbe35c9dd9910f71aaf0b520f4345cd8eecb0c0361a9200",
+      "origin": {
+        "name": "THCHS-30 test",
+        "primary": "https://www.openslr.org/18/",
+        "mirror": "https://huggingface.co/datasets/FluidInference/THCHS-30-tests",
+        "revision": "cb125be05c3059f5ef7ad796dfd460a026508dff",
+        "reference_sha256": "278d09ff47f216d7f2121611b2469274363198a017d7a9327807aa1d09f9fdf9",
+        "license": "Apache-2.0",
+        "citation": "Wang & Zhang, THCHS-30: A Free Chinese Speech Corpus, 2015, arXiv 1512.01882",
+        "access": "public, no credentials",
+        "speaker_groups": "Ten prefix groups according to Kaldi THCHS-30 data preparation; no biometric inference"
+      },
+      "scope": "local research only; no redistribution, training, tuning, speaker identification or deployment",
+      "normalization": "NFKC then casefold. Drop whitespace and punctuation, no script, number, homophone or synonym repair.",
+      "sample": "all ten file prefix groups in lexical order. Sort common identical-transcript document numbers numerically. Each group reads index 0 (shared sentence) and index 1+floor(group_index*common_count/10) (new sentence by group). No substitution. Report transport failures.",
+      "models": [
+        "Vosk small cn 0.22 unprompted",
+        "Whisper tiny zh beam=1 T=0 single utterance no prompting, VAD or previous context",
+        "accept only identical nonempty normalized strings"
+      ],
+      "limits": [
+        "Vosk model card already cites THCHS. Upstream training overlap unknown.",
+        "Read speech, shared sentence repeated ten times. Not representative of short commands or conversation.",
+        "Tiny deliberately uses forced zh with VAD and word timing disabled. This is an isolated comparison, not a production default result.",
+        "Linux syscall policy blocks network and subprocess execution, not full filesystem confinement. No sensitive files used.",
+        "Public derived comparison only. No redistribution of source recordings, transcripts or speaker tags."
+      ],
+      "sampling_checks": {
+        "pcm_identity_stdlib_vs_project": 20,
+        "all_distinct_audio": true,
+        "utterances": 20,
+        "speaker_groups": 10,
+        "distinct_sentences": 11,
+        "all_references_chars": 618,
+        "total_audio_seconds": 178.1675,
+        "total_wav_bytes": 5702240
+      },
+      "strict": {
+        "total": {
+          "vosk": {
+            "n": 20,
+            "exact": 2,
+            "wrong": 18,
+            "abstain": 0,
+            "accepted_coverage": 1.0,
+            "edits": 186,
+            "reference_chars": 618,
+            "cer": 0.300971,
+            "accepted_cer": 0.300971
+          },
+          "tiny": {
+            "n": 20,
+            "exact": 0,
+            "wrong": 20,
+            "abstain": 0,
+            "accepted_coverage": 1.0,
+            "edits": 366,
+            "reference_chars": 618,
+            "cer": 0.592233,
+            "accepted_cer": 0.592233
+          },
+          "agreement": {
+            "n": 20,
+            "exact": 0,
+            "wrong": 0,
+            "abstain": 20,
+            "accepted_coverage": 0.0,
+            "edits": 618,
+            "reference_chars": 618,
+            "cer": 1.0,
+            "accepted_cer": null
+          }
+        },
+        "strata": {
+          "common": {
+            "vosk": {
+              "n": 10,
+              "exact": 0,
+              "wrong": 10,
+              "abstain": 0,
+              "accepted_coverage": 1.0,
+              "edits": 123,
+              "reference_chars": 300,
+              "cer": 0.41,
+              "accepted_cer": 0.41
+            },
+            "tiny": {
+              "n": 10,
+              "exact": 0,
+              "wrong": 10,
+              "abstain": 0,
+              "accepted_coverage": 1.0,
+              "edits": 190,
+              "reference_chars": 300,
+              "cer": 0.633333,
+              "accepted_cer": 0.633333
+            },
+            "agreement": {
+              "n": 10,
+              "exact": 0,
+              "wrong": 0,
+              "abstain": 10,
+              "accepted_coverage": 0.0,
+              "edits": 300,
+              "reference_chars": 300,
+              "cer": 1.0,
+              "accepted_cer": null
+            }
+          },
+          "distinct": {
+            "vosk": {
+              "n": 10,
+              "exact": 2,
+              "wrong": 8,
+              "abstain": 0,
+              "accepted_coverage": 1.0,
+              "edits": 63,
+              "reference_chars": 318,
+              "cer": 0.198113,
+              "accepted_cer": 0.198113
+            },
+            "tiny": {
+              "n": 10,
+              "exact": 0,
+              "wrong": 10,
+              "abstain": 0,
+              "accepted_coverage": 1.0,
+              "edits": 176,
+              "reference_chars": 318,
+              "cer": 0.553459,
+              "accepted_cer": 0.553459
+            },
+            "agreement": {
+              "n": 10,
+              "exact": 0,
+              "wrong": 0,
+              "abstain": 10,
+              "accepted_coverage": 0.0,
+              "edits": 318,
+              "reference_chars": 318,
+              "cer": 1.0,
+              "accepted_cer": null
+            }
+          }
+        },
+        "change_vosk_to_tiny": {
+          "fewer_edits": 0,
+          "equal_edits": 0,
+          "more_edits": 20,
+          "exact_lost": 2,
+          "exact_gained": 0,
+          "identical_but_wrong": 0
+        }
+      },
+      "by_group_range": {
+        "tiny": {
+          "min_cer": 0.5,
+          "max_cer": 0.723077
+        },
+        "vosk": {
+          "min_cer": 0.177419,
+          "max_cer": 0.483333
+        }
+      },
+      "same_sentence_across_groups": {
+        "tiny": {
+          "reference_chars": 30,
+          "min_edits": 17,
+          "max_edits": 22
+        },
+        "vosk": {
+          "reference_chars": 30,
+          "min_edits": 11,
+          "max_edits": 14
+        }
+      },
+      "icu76_diagnostic": {
+        "mode": "secondary-only",
+        "design_sha256": "e6b8d641bbebbdceaf6726a1952ecc9b00e48ee8ac430ee91f370cea1ea31946",
+        "fold_edits": {
+          "ref": 0,
+          "vosk": 0,
+          "tiny": 205
+        },
+        "total": {
+          "vosk": {
+            "n": 20,
+            "exact": 2,
+            "wrong": 18,
+            "abstain": 0,
+            "accepted_coverage": 1.0,
+            "edits": 186,
+            "reference_chars": 618,
+            "cer": 0.300971,
+            "accepted_cer": 0.300971
+          },
+          "tiny": {
+            "n": 20,
+            "exact": 0,
+            "wrong": 20,
+            "abstain": 0,
+            "accepted_coverage": 1.0,
+            "edits": 239,
+            "reference_chars": 618,
+            "cer": 0.386731,
+            "accepted_cer": 0.386731
+          },
+          "agreement": {
+            "n": 20,
+            "exact": 0,
+            "wrong": 0,
+            "abstain": 20,
+            "accepted_coverage": 0.0,
+            "edits": 618,
+            "reference_chars": 618,
+            "cer": 1.0,
+            "accepted_cer": null
+          }
+        },
+        "change_vosk_to_tiny": {
+          "fewer_edits": 9,
+          "equal_edits": 0,
+          "more_edits": 11
+        },
+        "deltas_after_folding": {
+          "vosk": {
+            "edit_delta": 0,
+            "exact_delta": 0,
+            "abstain_delta": 0
+          },
+          "tiny": {
+            "edit_delta": -127,
+            "exact_delta": 0,
+            "abstain_delta": 0
+          },
+          "agreement": {
+            "edit_delta": 0,
+            "exact_delta": 0,
+            "abstain_delta": 0
+          }
+        },
+        "additional_agreements": 0,
+        "new_reference_collisions": 0
+      },
+      "agreement_span_diagnostic": {
+        "design_sha256": "d7c67552bbd8fc6f0723a304b252e64d1c26affa57a2387bc7cdfe63008f9ab7",
+        "strict": {
+          "forced": 156,
+          "retained": 166,
+          "runs": 58,
+          "runs_with_wrong": 7,
+          "wrong": 10,
+          "transcript_chars": 603,
+          "answered_sentences": 20,
+          "sentences_with_wrong": 7
+        },
+        "folded": {
+          "forced": 278,
+          "wrong": 26,
+          "retained": 304,
+          "runs": 66,
+          "runs_with_wrong": 18,
+          "transcript_chars": 603,
+          "answered_sentences": 20,
+          "sentences_with_wrong": 13
+        }
+      },
+      "interpretation": {
+        "cer": "All reference code points. Holds count as complete deletion. Accepted-only CER undefined if no answers.",
+        "orthography": "ICU Traditional-Simplified folding symmetric, secondary only. It can conflate distinct characters.",
+        "spans": "Only forced identical neighboring characters through every minimum edit path are retained. Reference used after selection only. Wrong denotes no possible matching position on any shortest path to the reference; ambiguous is separate.",
+        "sample": "Ten distinct longer read utterances plus the same sentence read by all ten. No short-command generalization."
+      }
+    },
+    "provenance": {
+      "resources": {
+        "slr18": {
+          "url": "https://www.openslr.org/18/",
+          "bytes": 5166,
+          "sha256": "fb51a10aecce7f30161b7ae3cff4dffa61bd89d14c3b2b5d331662f4d0f5f5c2"
+        },
+        "a6": {
+          "url": "https://huggingface.co/api/datasets/FluidInference/THCHS-30-tests",
+          "bytes": 85141,
+          "sha256": "2a044592da9f93148f75b424b4b56beec45589ff7670c9ddbb10854a60f96a93"
+        },
+        "r6": {
+          "url": "https://huggingface.co/datasets/FluidInference/THCHS-30-tests/raw/cb125be05c3059f5ef7ad796dfd460a026508dff/README.md",
+          "bytes": 1207,
+          "sha256": "332db17389ec72b42cb5ba62d106ae1eeb425b4ec65a3c440481026cb6279c8b"
+        },
+        "refs-kaldi": {
+          "url": "https://raw.githubusercontent.com/kaldi-asr/kaldi/master/egs/thchs30/s5/local/thchs-30_data_prep.sh",
+          "bytes": 1985,
+          "sha256": "78019243cc102d2d72dce36129063dc59641d11ddbb8dd7a8214cd6e46759df5"
+        },
+        "refs-jiwer": {
+          "url": "https://raw.githubusercontent.com/jitsi/jiwer/master/src/jiwer/process.py",
+          "bytes": 13699,
+          "sha256": "29c424bed1750ad785b76f3491caed6f4bcef582e9bf884667ae6626b73e0110"
+        },
+        "refs-vosk": {
+          "url": "https://alphacephei.com/vosk/models",
+          "bytes": 43888,
+          "sha256": "54ea4c1e367e18a67e8f4fce6232de62e5a467f8ec094266be7650efa1d7e77a"
+        },
+        "refs-whisper": {
+          "url": "https://raw.githubusercontent.com/openai/whisper/main/model-card.md",
+          "bytes": 7307,
+          "sha256": "3c2dc15e0c4bf2f1067db8530b1ecd6675abb431c4bc09fad3bc4453434f3333"
+        },
+        "refs-ct": {
+          "url": "https://raw.githubusercontent.com/SYSTRAN/faster-whisper/master/faster_whisper/transcribe.py",
+          "bytes": 82355,
+          "sha256": "0c5feaa718a73a8bf3a1c1537315b72b6aca2148cd5e3bd6760b1ba7a091ee11"
+        },
+        "icu-docs": {
+          "url": "https://unicode-org.github.io/icu/userguide/transforms/general/",
+          "bytes": 122566,
+          "sha256": "55384ab20e8abda84fdba37772b4d0c14f9529d2f6910b65d06ac00b4b0873e4"
+        },
+        "icu-header": {
+          "url": "https://raw.githubusercontent.com/unicode-org/icu/release-76-1/icu4c/source/i18n/unicode/utrans.h",
+          "bytes": 26157,
+          "sha256": "344ed6e76086019e72e30ffd68fd6e49333439fc30972e1b8b6d1d11a2d9b7b1"
+        },
+        "icu-license": {
+          "url": "https://raw.githubusercontent.com/unicode-org/icu/release-76-1/LICENSE",
+          "bytes": 26487,
+          "sha256": "01edac20612b1e590c1c1cfb02b7218c6adc7b0a944eda7a1e03aeee10725aed"
+        }
+      },
+      "source": {
+        "name": "THCHS-30 test",
+        "primary": "https://www.openslr.org/18/",
+        "mirror": "https://huggingface.co/datasets/FluidInference/THCHS-30-tests",
+        "revision": "cb125be05c3059f5ef7ad796dfd460a026508dff",
+        "reference_sha256": "278d09ff47f216d7f2121611b2469274363198a017d7a9327807aa1d09f9fdf9",
+        "license": "Apache-2.0",
+        "citation": "Wang & Zhang, THCHS-30: A Free Chinese Speech Corpus, 2015, arXiv 1512.01882",
+        "access": "public, no credentials",
+        "speaker_groups": "Ten prefix groups according to Kaldi THCHS-30 data preparation; no biometric inference"
+      },
+      "models": {
+        "vosk": {
+          "net_sha256": "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba",
+          "wheel_sha256": "25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f",
+          "command_grammar": false,
+          "word_timing_requested": true,
+          "block_pcm_bytes": 4000,
+          "weight_reuse": true
+        },
+        "tiny": {
+          "snapshot_revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+          "weights_sha256": "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1",
+          "language": "zh",
+          "beam": 1,
+          "temperature": 0,
+          "vad": false,
+          "word_timestamps": false,
+          "condition_on_previous_text": false,
+          "weights": "int8",
+          "threads": 1
+        }
+      },
+      "runtime": {
+        "environment": "cloud Linux offline single CPU, no GPU",
+        "python": "3.12.14",
+        "dependencies": {
+          "av": "19.1.0",
+          "numpy": "2.5.5",
+          "cffi": "2.1.1",
+          "faster-whisper": "1.2.1",
+          "ctranslate2": "4.9.5",
+          "onnxruntime": "1.32.0"
+        },
+        "repo_sha256": {
+          "media_lab/vosk_review.py": "fd6d6ed85bd3a8d68be8f7bf137a9cdd38a53858eb1434400af146b6fc3a2c97",
+          "media_lab/decode.py": "429193e69253a1133e2b42122b746286bf5a26fdb504320ab7bcb57b875c6eb0",
+          "media_lab/models.json": "47a118bbd6a04905cfa3c421db43ebf6894b2d641c47a9158a3cda71478baf23",
+          "cognitive_os/linux_worker_policy.py": "48c2e3633f781ce3c27f694118fba1d0dfbe12d2b864e60f027c61e640957a11"
+        }
+      },
+      "verification": {
+        "pcm_identity_stdlib_vs_project": 20,
+        "all_distinct_audio": true,
+        "utterances": 20,
+        "speaker_groups": 10,
+        "distinct_sentences": 11,
+        "all_references_chars": 618,
+        "total_audio_seconds": 178.1675,
+        "total_wav_bytes": 5702240
+      },
+      "limits": [
+        "Vosk model card already cites THCHS. Upstream training overlap unknown.",
+        "Read speech, shared sentence repeated ten times. Not representative of short commands or conversation.",
+        "Tiny deliberately uses forced zh with VAD and word timing disabled. This is an isolated comparison, not a production default result.",
+        "Linux syscall policy blocks network and subprocess execution, not full filesystem confinement. No sensitive files used.",
+        "Public derived comparison only. No redistribution of source recordings, transcripts or speaker tags."
+      ]
+    }
+  },
+  "controls": {
+    "clocks_before": {
+      "cfr_5to60": {
+        "all": 56,
+        "eligible": 56,
+        "different": 28,
+        "disjoint": 6,
+        "first_containing_mismatch": 0
+      },
+      "vfr9": {
+        "all": 512,
+        "eligible": 495,
+        "different": 189,
+        "disjoint": 0,
+        "first_containing_mismatch": 0
+      }
+    },
+    "clocks_after": {
+      "cfr_5to60": {
+        "all": 56,
+        "eligible": 56,
+        "different": 0,
+        "disjoint": 0,
+        "first_containing_mismatch": 0
+      },
+      "vfr9": {
+        "all": 512,
+        "eligible": 495,
+        "different": 0,
+        "disjoint": 0,
+        "first_containing_mismatch": 0
+      }
+    },
+    "index_after": {
+      "normal": {
+        "begin": [
+          "partial",
+          1
+        ],
+        "at": [
+          null
+        ],
+        "final": null,
+        "result": "ValueError index changed during build"
+      },
+      "empty_race": {
+        "begin": null,
+        "at": [
+          null
+        ],
+        "final": null,
+        "result": "ValueError index changed during build"
+      },
+      "retire_rebuild": {
+        "begin": [
+          "partial",
+          1
+        ],
+        "at": [
+          [
+            "partial",
+            1
+          ]
+        ],
+        "final": [
+          "partial",
+          1
+        ],
+        "result": "ValueError index changed during build"
+      },
+      "duplicate_initial": {
+        "begin": null,
+        "at": [
+          [
+            "partial",
+            1
+          ]
+        ],
+        "final": [
+          "partial",
+          1
+        ],
+        "result": "ValueError index write conflict"
+      },
+      "withdrawal": {
+        "begin": null,
+        "at": [],
+        "final": null,
+        "result": "ValueError wrong project or stale revision"
+      },
+      "removed": true
+    }
+  },
+  "local": {
+    "before": "One project regression batch exceeded its time limit under concurrent model load at ca4845b. Not counted. New code verified with a fresh checkpoint.",
+    "suite": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "schedule": [
+      {
+        "ran": 1,
+        "reused": 0,
+        "complete": false
+      },
+      {
+        "ran": 3,
+        "reused": 1,
+        "complete": true
+      },
+      {
+        "ran": 0,
+        "reused": 4,
+        "complete": true
+      }
+    ],
+    "project": {
+      "fingerprint": "11b9dba8d0b00901a48bf7f706f14f2c6aa576de680ade199231f9dc80a9d32a",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 61,
+          "skipped": 0,
+          "total": 61
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 79,
+          "skipped": 0,
+          "total": 79
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 106,
+          "skipped": 1,
+          "total": 107
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 75,
+          "skipped": 0,
+          "total": 75
+        }
+      ],
+      "complete": true,
+      "ran": 0,
+      "reused": 4,
+      "totals": {
+        "passed": 321,
+        "failed": 0,
+        "skipped": 1,
+        "expected_or_todo": 0,
+        "total": 322
+      },
+      "model_calls": 0
+    },
+    "separate": "test_portable_group_and_incomplete_transition passed in the separate Node-capable environment"
+  },
+  "hosted": {
+    "run": 52067622325,
+    "commit": "87dc92e7d6103fe77802862d3d4b1e4df8461457",
+    "jobs": [
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "job_id": 160994808350,
+        "conclusion": "success",
+        "tests": [
+          "Ran 113 tests in 4.813s",
+          "Ran 322 tests in 32.987s"
+        ],
+        "outcomes": [
+          "OK",
+          "OK"
+        ]
+      },
+      {
+        "name": "public (windows-2022, 3.14)",
+        "job_id": 160994808668,
+        "conclusion": "success",
+        "tests": [
+          "Ran 113 tests in 25.087s",
+          "Ran 322 tests in 188.471s"
+        ],
+        "launcher": {
+          "manifest": "26b67aa646f552c9afa6fddf72a4417996b51a35748e353389c802ae458dd400",
+          "cpu": {
+            "input_frames": 32,
+            "provider": "CPUExecutionProvider",
+            "query_inferences": 0,
+            "reference_images": 2,
+            "removed": true,
+            "resumed": 2,
+            "retrievals": 6,
+            "sampled_frames": 7,
+            "secondary_changes": 2,
+            "swapped_and_restored": true,
+            "unique_inputs": 26,
+            "withdrawal_blocked": 2
+          },
+          "groups": {
+            "learning": "pass",
+            "motion": "pass",
+            "recovery": "pass",
+            "review": "pass"
+          },
+          "gpu_confirmed": false
+        },
+        "outcomes": [
+          "OK",
+          "OK"
+        ]
+      },
+      {
+        "name": "isolated-video",
+        "job_id": 160996799079,
+        "conclusion": "success",
+        "boundary": {
+          "distinct": true,
+          "matched": 14,
+          "temporary_removed": true,
+          "private_approved": false,
+          "sessions": [
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "zero_capabilities": true,
+                "positive_read": true,
+                "job_membership": true,
+                "single_process": true,
+                "denied_read": true,
+                "denied_write": true,
+                "loopback_not_connected": true,
+                "extra_process_denied": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            },
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "zero_capabilities": true,
+                "positive_read": true,
+                "job_membership": true,
+                "single_process": true,
+                "denied_read": true,
+                "denied_write": true,
+                "loopback_not_connected": true,
+                "extra_process_denied": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            }
+          ]
+        }
+      }
+    ],
+    "artifact_metadata": [
+      [
+        "Cognitive-OS-Offline-Reader",
+        13688,
+        "sha256:51ede1e9df2380516794639dcb1a47b2bf744b770d0fcddd982231479af04f96"
+      ],
+      [
+        "Cognitive-OS-Windows-Vision",
+        143678311,
+        "sha256:bd26c5de4d636830e9054e70f9d67d8a68cac2b49800f6234adf70744e94864f"
+      ]
+    ]
+  }
+}
