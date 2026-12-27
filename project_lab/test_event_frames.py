@@ -1,0 +1,153 @@
+"""Explicit full-video checks must not inherit a range-count grant."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from media_lab import decode
+from media_lab.test_media import DEPS
+from project_lab.__main__ import run
+from project_lab.event_frames import _windows
+from project_lab.project import Project, create, head
+from project_lab.test_changes import film
+
+
+class Requests(unittest.TestCase):
+    def test_empty_duplicate_overlong_and_non_integer_clocks(self):
+        for bad in (
+            [],
+            [(0, 1, 2), (0, 2, 4)],
+            [(0, 121, 1)],
+            [(0, True, 1)],
+            [(0, 1, 0)],
+            [(0, 1.0, 1)],
+            [(1, 1, 1)],
+            [(i, i + 1, 1) for i in range(65)],
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                _windows(bad)
+
+
+@unittest.skipUnless(DEPS, "public video wheels")
+class Events(unittest.TestCase):
+    def setUp(self):
+        d = TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name).resolve() / "db"
+        clip = self.root.parent / "test.mp4"
+        film(clip, range(16), [15, 195] * 8, patterned=True)
+        self.key = Project(self.root, create(self.root)).add([clip], "demo")
+        self.p = Project(self.root, head(self.root))
+
+    def check_events(self, *rows, **opts):
+        return self.p.event_frames(
+            "demo", self.key, list(rows), allow_full_decode=True, **opts
+        )
+
+    def test_no_implicit_full_access_or_partial_batch(self):
+        with patch.object(self.p._view, "asset", side_effect=AssertionError):
+            for permission in (False, None, 1, "true"):
+                with self.assertRaisesRegex(ValueError, "full video"):
+                    self.p.event_frames(
+                        "demo", self.key, [(0, 1, 1)], allow_full_decode=permission
+                    )
+            with self.assertRaises(ValueError):
+                self.p.event_frames(
+                    "other", self.key, [(0, 1, 1)], allow_full_decode=True
+                )
+            with self.assertRaisesRegex(ValueError, "outside"):
+                self.check_events((0, 1, 1), (0, 17, 16))
+            with self.assertRaisesRegex(ValueError, "request changed"):
+                self.check_events((0, 1, 1), expected_binding="f" * 64)
+
+    def test_batch_boundary_and_ordered_cli_replay(self):
+        initial = head(self.root)
+        with patch.object(decode, "video", wraps=decode.video) as calls:
+            data = self.check_events((0, 10, 16), (0, 1, 1), (0, 1, 16), (1, 3, 32))
+        self.assertEqual(calls.call_count, 1)
+        self.assertEqual(data["decoded"], 16)
+        self.assertFalse(data["model_calls"] or data["committed"])
+        first, whole, tiny, edge = data["events"]
+        for row in (first, whole):
+            self.assertEqual(row["status"], "sampled")
+            self.assertEqual(len(row["digest"]), 64)
+        self.assertEqual(
+            [s[0] * s[2] * 16 // s[3] for s in first["spans"]], [1, 3, 5, 7, 9]
+        )
+        self.assertNotEqual(first["digest"], whole["digest"])
+        self.assertEqual(tiny, dict(status="insufficient", reason="repeated_frame"))
+        self.assertEqual(edge, dict(status="insufficient", reason="partial_frame"))
+        with self.assertRaisesRegex(ValueError, "request changed"):
+            self.check_events(
+                (0, 1, 1),
+                (0, 10, 16),
+                (0, 1, 16),
+                (1, 3, 32),
+                expected_binding=data["binding"],
+            )
+        cmd = [
+            str(self.root),
+            "--expected",
+            initial,
+            "event-frames",
+            "demo",
+            self.key,
+            "--allow-full-decode",
+            "--binding",
+            data["binding"],
+        ]
+        for row in [(0, 5, 8), (0, 1, 1), (0, 1, 16), (1, 3, 32)]:
+            cmd += ["--event", *map(str, row)]
+        self.assertEqual(run(cmd), data)
+        self.assertEqual(head(self.root), initial)
+
+    def test_no_partial_success_on_late_clock_damage(self):
+        original = decode.video
+
+        def altered(*args, **kw):
+            for i, (span, frame) in enumerate(original(*args, **kw)):
+                if i == 14:
+                    span[0] += 1
+                yield span, frame
+
+        with (
+            patch.object(decode, "video", side_effect=altered),
+            self.assertRaisesRegex(ValueError, "clock"),
+        ):
+            self.check_events((0, 5, 16))
+
+    def test_cancel_during_decode_and_withdraw_before_return(self):
+        steps = iter([False] * 5 + [True])
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            self.check_events((0, 5, 16), cancel=lambda: next(steps))
+        ticks = 0
+
+        def withdraw():
+            nonlocal ticks
+            ticks += 1
+            if ticks == 18:
+                self.p.withdraw(self.key)
+            return False
+
+        with self.assertRaisesRegex(ValueError, "stale"):
+            self.check_events((0, 5, 16), cancel=withdraw)
+
+    def test_migration_requires_fresh_binding(self):
+        data = self.check_events((0, 1, 1))
+        next_root = self.root.parent / "new"
+        new = Project(next_root, self.p.handover(next_root))
+        with (
+            patch.object(new._view, "asset", side_effect=AssertionError),
+            self.assertRaisesRegex(ValueError, "request changed"),
+        ):
+            new.event_frames(
+                "demo",
+                self.key,
+                [(0, 1, 1)],
+                allow_full_decode=True,
+                expected_binding=data["binding"],
+            )
+        fresh = new.event_frames("demo", self.key, [(0, 1, 1)], allow_full_decode=True)
+        self.assertEqual(fresh["events"], data["events"])
+        self.assertNotEqual(fresh["binding"], data["binding"])

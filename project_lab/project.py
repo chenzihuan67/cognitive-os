@@ -535,6 +535,28 @@ class Project:
 
         return inspect(self._view, profile, examples, cases)
 
+    def event_frames(
+        self,
+        scope,
+        key,
+        events,
+        *,
+        allow_full_decode=False,
+        expected_binding=None,
+        cancel=lambda: False,
+    ):
+        from .event_frames import check
+
+        return check(
+            self._view,
+            scope,
+            key,
+            events,
+            allow_full_decode=allow_full_decode,
+            expected_binding=expected_binding,
+            cancel=cancel,
+        )
+
     def scene_lessons(
         self,
         scope,

@@ -22,6 +22,24 @@ def run(argv=None):
 
     cmd("init")
     cmd("head")
+    c = cmd("event-frames")
+    c.add_argument("scope")
+    c.add_argument("item")
+    c.add_argument(
+        "--event",
+        action="append",
+        nargs=3,
+        type=int,
+        required=True,
+        metavar=("START", "STOP", "RATE"),
+    )
+    c.add_argument(
+        "--allow-full-decode",
+        action="store_true",
+        required=True,
+        help="The owner grants reading and decoding the entire video",
+    )
+    c.add_argument("--binding")
     c = cmd("scene-lessons")
     c.add_argument("scope")
     c.add_argument("baseline")
@@ -450,6 +468,14 @@ def run(argv=None):
             else None,
         )
     project = Project(args.root, args.expected)
+    if args.cmd == "event-frames":
+        return project.event_frames(
+            args.scope,
+            args.item,
+            args.event,
+            allow_full_decode=args.allow_full_decode,
+            expected_binding=args.binding,
+        )
     if args.cmd == "scene-lessons":
         return project.scene_lessons(
             args.scope,
