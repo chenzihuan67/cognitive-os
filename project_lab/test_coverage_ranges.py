@@ -84,6 +84,77 @@ class Ranges(unittest.TestCase):
     def finish(self, r):
         return coverage._finish(self.job, self.owner, r)
 
+    def cue(self, channel="subtitle", compare=False, **kwargs):
+        return self.job.submit_cues(
+            self.owner,
+            "demo",
+            [self.row()],
+            expires=2,
+            channel=channel,
+            compare_frames=compare,
+            **kwargs,
+        )
+
+    def test_cue_grants_scope_identity_and_cancellation(self):
+        with patch.object(
+            coverage, "_complete_intervals", side_effect=AssertionError("scope")
+        ):
+            with self.assertRaises(ValueError):
+                self.job.submit_cues(
+                    self.owner,
+                    "demo",
+                    [self.row(), self.row(2)],
+                    expires=2,
+                    channel="subtitle",
+                    compare_frames=True,
+                )
+        for v in (True, None, 0):
+            with self.assertRaisesRegex(ValueError, "cancelled"):
+                self.cue(cancel=lambda: v)
+        self.assertFalse(self.job._app.snapshot()["tasks"])
+        request = self.cue()
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            self.cue(cancel=lambda: None)
+        compared = self.cue(compare=True)
+        self.assertEqual(
+            len(
+                {
+                    self.submit(),
+                    self.job.submit_duration(
+                        self.owner, "demo", [self.row()], expires=2
+                    ),
+                    self.cue("speech"),
+                    request,
+                    compared,
+                }
+            ),
+            5,
+        )
+        self.assertEqual(self.finish(request)["totals"], dict(indexed_cues=0))
+        self.job.cancel(self.owner, compared)
+        with self.assertRaises(ValueError):
+            self.job.run(self.owner, compared)
+        self.wall.return_value = 2_000_000_000
+        self.job.reopen()
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.job.result(self.owner, request)
+
+    def test_cue_recovery_and_withdrawal(self):
+        request = self.cue()
+        self.finish(request)
+        self.return_to_origin(True)
+        with self.assertRaises(ValueError):
+            self.job.result(self.owner, request)
+        fresh = self.cue()
+        self.assertNotEqual(fresh, request)
+        self.finish(fresh)
+        self.owner.withdraw(self.keys[0])
+        with self.assertRaises(ValueError):
+            self.job.result(self.owner, fresh)
+        self.owner = self.live()
+        with self.assertRaises(ValueError):
+            self.cue()
+
     def test_separate_cuts_keep_boundaries_and_measure_once_per_item(self):
         a, b = self.keys[:2]
         # A frame straddling the first cut may not be recovered by merging.
@@ -873,3 +944,102 @@ class Duration(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "precision"):
             coverage._Duration._add(Fraction(1, 2**16383), Fraction(1, 3))
+
+
+class CueClocks(unittest.TestCase):
+    def setUp(self):
+        def unit(channel, asset, a, b, rate):
+            # Deliberately no raw text or history in this timing-only fixture.
+            return dict(channel=channel, asset=asset, span=[a, b, 1, rate])
+
+        self.item = dict(
+            assets=[dict(kind="mp4"), dict(kind="srt")],
+            units=[unit("frame", 0, i, i + 1, 4) for i in (0, 1, 3)]
+            + [
+                unit("subtitle", 1, a, b, 1000)
+                for a, b in ((500, 850), (450, 550), (100, 400))
+            ]
+            + [
+                unit("speech", 0, a, b, 16000)
+                for a, b in ((12000, 16000), (7999, 8001), (4000, 8000))
+            ],
+        )
+
+    def count(self, channel, *cuts):
+        from project_lab.cue_windows import Cues
+
+        windows = tuple(zip(cuts, cuts[1:]))
+        return Cues(channel, True).count(
+            self.item,
+            windows,
+            coverage._complete_intervals(self.item, *windows),
+            lambda: None,
+        )
+
+    def test_sparse_frames_touching_grants_reverse_order_and_duplicates(self):
+        start, mid, end = (0, 1), (1, 2), (1, 1)
+        for name, aligned in (("speech", 2), ("subtitle", 1)):
+            for cuts, n in (((start, mid, end), 2), ((start, end), 3)):
+                self.assertEqual(
+                    self.count(name, *cuts),
+                    dict(indexed_cues=n, frame_covered_cues=aligned),
+                )
+        self.item["units"].append(self.item["units"][-1])
+        self.assertEqual(self.count("speech", start, mid, end)["indexed_cues"], 3)
+
+    def test_subframe_cut_and_one_tick_precision(self):
+        self.item["units"].extend(
+            dict(channel="speech", asset=0, span=[a, b, 2, 32000])
+            for a, b in ((7999, 8000), (8000, 8001))
+        )
+        for a in (7999, 8000):
+            self.assertEqual(
+                self.count("speech", (a, 16000), (a + 1, 16000)),
+                dict(indexed_cues=1, frame_covered_cues=0),
+            )
+        for channel in ("speech", "subtitle"):
+            with self.assertRaises(ValueError):
+                self.count(channel, (0, 1), (16001, 16000))
+        self.item["units"][-1]["asset"] = 1
+        with self.assertRaises(ValueError):
+            self.count("speech", (0, 1), (1, 1))
+
+    def test_every_short_cut_pair_against_tick_oracle(self):
+        from project_lab.cue_windows import Cues
+        from itertools import combinations
+
+        # Vary the gap, grant edge, entry length and frame alignment independently.
+        units = self.item["units"][:3]
+        for gap in range(1, 4):
+            frames = [(a, a + 2) for a in range(0, 10, 2) if a != gap * 2]
+            cues = list(combinations(range(11), 2))
+            self.item["units"] = [
+                dict(units[0], span=[a, b, 1, 10]) for a, b in frames
+            ] + [
+                dict(channel="subtitle", asset=1, span=[a, b, 3, 30])
+                for a, b in reversed(cues)
+            ]
+            for lo, middle, hi in combinations(range(11), 3):
+                spans = [(lo, middle), (middle, hi)]
+                grants = [((a, 10), (b, 10)) for a, b in spans]
+
+                def inside(a, b):
+                    return any(left <= a and b <= right for left, right in spans)
+
+                covered = {i for a, b in frames if inside(a, b) for i in range(a, b)}
+                allowed = [(a, b) for a, b in cues if inside(a, b)]
+                observed = Cues("subtitle", True).count(
+                    self.item,
+                    grants,
+                    coverage._complete_intervals(self.item, *grants),
+                    lambda: None,
+                )
+                self.assertEqual(
+                    observed,
+                    dict(
+                        indexed_cues=len(allowed),
+                        frame_covered_cues=sum(
+                            set(range(a, b)) <= covered for a, b in allowed
+                        ),
+                    ),
+                )

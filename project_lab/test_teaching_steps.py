@@ -167,3 +167,49 @@ class JointControl(TestCase):
             (r["regular_wrong_to_held"], r["strict_wrong_to_held"]), (1, 0)
         )
         self.assertEqual((r["per_case_pass"], r["any_gain"]), (1, 0))
+
+
+class JointTransfer(TestCase):
+    def test_transitions_require_all_groups_safe(self):
+        from project_lab import joint_transfer as jt
+
+        def example(before, after):
+            return jt._grades([[[x], [x]] for x in (before, after)], ["0"])
+
+        inputs = {k: example(None, None) for k in jt.GROUPS}
+        inputs["original"] = example(None, "0")
+        inputs["single"] = example(None, "0")
+        inputs["transfer"] = example("0", None)
+        totals = jt.compare(inputs, 1)["edges"]
+        self.assertEqual(
+            (
+                totals["all_safe"],
+                totals["lost_original_pass"],
+                totals["shared_gain_repeated"],
+            ),
+            (0, 1, 0),
+        )
+        inputs["transfer"] = example(None, None)
+        totals = jt.compare(inputs, 1)["edges"]
+        self.assertEqual(
+            (
+                totals["all_safe"],
+                totals["original_gain_still_safe"],
+                totals["shared_gain_repeated"],
+            ),
+            (1, 1, 1),
+        )
+        del inputs["patterns"]
+        with self.assertRaises(ValueError):
+            jt.compare(inputs, 1)
+
+    def test_phase_or_rule_mismatch_rejected(self):
+        from project_lab import joint_transfer as jt
+
+        with self.assertRaises(ValueError):
+            jt._grades([[["0"], ["1"]]], ["1"])
+        for invalid in ([], ["4"], ["0"] * 33):
+            with self.assertRaises(ValueError):
+                jt._grades([], invalid)
+        with self.assertRaises(ValueError):
+            jt.compare({k: [] for k in ("original", *jt.GROUPS)}, 1)

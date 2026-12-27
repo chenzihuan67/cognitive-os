@@ -178,7 +178,7 @@ class _Duration:
         return result
 
 
-def _indexed(view, selection, cancel, expiry, *, duration=False):
+def _indexed(view, selection, cancel, expiry, *, duration=False, cues=None):
     """Owner-side metadata only. Never use _measure, even for an empty hit set."""
     scope, windows = selection
     expiry.check()
@@ -192,15 +192,32 @@ def _indexed(view, selection, cancel, expiry, *, duration=False):
     # transaction at submission rechecks this snapshot against the live gate.
     total = 0
     lengths = _Duration() if duration else None
-    for key, spans in windows:
-        require(not cancel(), "measurement cancelled")
+    cue_totals = {}
+
+    def checkpoint():
         expiry.check()
-        if lengths is None:
+        stopped = cancel()
+        require(
+            stopped is False if cues is not None else not stopped,
+            "measurement cancelled",
+        )
+        expiry.check()
+
+    for key, spans in windows:
+        checkpoint()
+        if cues is not None:
+            row = cues.count(
+                items[key], spans, _complete_intervals(items[key], *spans), checkpoint
+            )
+            for name, value in row.items():
+                cue_totals[name] = cue_totals.get(name, 0) + value
+        elif lengths is None:
             total += _contained(items[key], *spans)
         else:
             lengths.include(items[key], *spans)
-    require(not cancel(), "measurement cancelled")
-    expiry.check()
+    checkpoint()
+    if cues is not None:
+        return [cue_totals]
     return [dict(indexed_positions=total) if lengths is None else lengths.report()]
 
 
@@ -277,7 +294,7 @@ class _Binding:
     report_rows: int
     expiry: _Expiry | None
     review: "Review | None" = None
-    full_grant: bool = False
+    strict_cancel: bool = False
     ended: Event = field(default_factory=Event, compare=False, repr=False)
 
     def check_source(self, db, doc, view):
@@ -420,6 +437,30 @@ class _Session:
             duration=True,
         )
 
+    def submit_cues(
+        self,
+        owner,
+        scope,
+        windows,
+        *,
+        channel,
+        compare_frames,
+        expires,
+        separate_windows=False,
+        cancel=lambda: False,
+    ):
+        """Authorize one indexed channel. Frame support needs a separate opt-in."""
+        from .cue_windows import Cues
+
+        deadline = self._expiry(owner, expires)
+        return self._submit(
+            owner,
+            _windows(scope, windows, separate_windows=separate_windows),
+            cancel,
+            expiry=deadline,
+            cues=Cues(channel, compare_frames),
+        )
+
     def submit_lesson_preview(
         self,
         owner,
@@ -479,7 +520,7 @@ class _Session:
             prior.check_time(view)
             stopped = cancel()
             require(
-                stopped is False if prior.full_grant else not stopped,
+                stopped is False if prior.strict_cancel else not stopped,
                 "measurement cancelled",
             )
             prior.check_time(view)
@@ -498,7 +539,15 @@ class _Session:
         return prior.request
 
     def _submit(
-        self, owner, selection, cancel, *, expiry=None, duration=False, summary=None
+        self,
+        owner,
+        selection,
+        cancel,
+        *,
+        expiry=None,
+        duration=False,
+        summary=None,
+        cues=None,
     ):
         self._ensure_open()
         callback = cancel
@@ -511,6 +560,13 @@ class _Session:
             return value
 
         require(not duration or expiry is not None)
+        if cues is not None:
+            require(
+                not duration
+                and summary is None
+                and expiry is not None
+                and selection is not None
+            )
         view = owner._view
         stamp = view.current()
         review = None
@@ -532,6 +588,16 @@ class _Session:
                 with self._lock:
                     self._identifying.remove(thread)
             identity = [stamp, key_data]
+        elif cues is not None:
+            expiry.check()
+            identity = [
+                "indexed-cues/1",
+                stamp,
+                selection,
+                expiry.end,
+                cues.channel,
+                cues.compare_frames,
+            ]
         elif expiry is not None:
             expiry.check()
             kind = "indexed-duration/1" if duration else "indexed-frames/1"
@@ -587,7 +653,9 @@ class _Session:
                 rows = _measure(view, cancel, selection)
                 count = len(rows)
             else:
-                rows = _indexed(view, selection, cancel, expiry, duration=duration)
+                rows = _indexed(
+                    view, selection, cancel, expiry, duration=duration, cues=cues
+                )
                 count = len(selection[1])
             payload = _csv(rows)
             totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
@@ -616,7 +684,7 @@ class _Session:
                     len(rows),
                     expiry,
                     review,
-                    full_grant=summary is not None,
+                    strict_cancel=summary is not None or cues is not None,
                 )
                 self._issued[request] = binding
                 try:

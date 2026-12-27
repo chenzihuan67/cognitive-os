@@ -327,3 +327,128 @@ class Sound(TestCase):
 
         with self.assertRaises(ValueError):
             review.once(self.owner, self.grant, decide=edit)
+
+
+@skipUnless(DEPS, "video decoding")
+class IndexedCues(TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from project_lab.test_changes import film
+        from project_lab.project import create
+
+        d = TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        root = Path(d.name).resolve() / "project"
+        clip = root.parent / "movie.mp4"
+        sub = root.parent / "cues.srt"
+        film(clip, range(16), [10, 240] * 8)
+        sub.write_text(
+            "1\n00:00:00,250 --> 00:00:00,500\nlocal-fixture-1\n\n"
+            "2\n00:00:00,499 --> 00:00:00,501\nlocal-fixture-2\n\n"
+            "3\n00:00:00,500 --> 00:00:00,800\nlocal-fixture-3\n",
+            encoding="utf8",
+        )
+        self.key = k = Project(root, create(root)).add([clip, sub], "public")
+        self.owner = Project(root, head(root))
+        self.g = dict(
+            scope="public",
+            kind="cues",
+            channel="subtitle",
+            compare_frames=True,
+            allow_full_decode=False,
+            windows=[[k, 500, 1000, 1000], [k, 0, 1, 2]],
+            separate_windows=True,
+            expires=int(time()) + 120,
+        )
+
+    def command(self, spec, code=0):
+        from io import BytesIO, StringIO
+        from project_lab import studio_review
+
+        out = StringIO()
+        self.assertEqual(
+            studio_review.command(BytesIO(json.dumps(spec).encode()), out), code
+        )
+        for token in (
+            self.key,
+            str(spec["root"]),
+            "local-fixture",
+            spec["binding"],
+            spec["expected"],
+        ):
+            self.assertNotIn(token, out.getvalue())
+        return json.loads(out.getvalue())
+
+    def test_cues_never_reopen_movie_or_return_text(self):
+        from project_lab import studio_review, project
+        from cognitive_os.studio import tools
+        from contextlib import ExitStack
+
+        spec = studio_review.prepare(self.owner, self.g)
+        with ExitStack() as stack:
+            for obj, name in (
+                (project._View, "asset"),
+                (coverage, "_measure"),
+                (coverage, "_verify_audio"),
+                (coverage, "changes"),
+            ):
+                stack.enter_context(
+                    patch.object(obj, name, side_effect=AssertionError(name))
+                )
+            with patch.object(tools, "report", wraps=tools.report) as adapter:
+                r = self.command(spec)
+                adapter.assert_called_once_with(
+                    b"id,amount\nindexed_cues,2\nframe_covered_cues,2\n"
+                )
+            self.assertEqual(
+                r,
+                dict(
+                    status="preview_only",
+                    finding="cues",
+                    committed=False,
+                    active_items=1,
+                    totals=dict(indexed_cues=2, frame_covered_cues=2),
+                ),
+            )
+            for name, count in (("subtitle", 3), ("speech", 0)):
+                grant = dict(
+                    self.g,
+                    channel=name,
+                    compare_frames=False,
+                    windows=[[self.key, 0, 1, 1]],
+                )
+                fresh = studio_review.prepare(self.owner, grant)
+                self.assertEqual(
+                    self.command(fresh)["totals"], dict(indexed_cues=count)
+                )
+        self.assertEqual(head(self.owner._view.root), spec["expected"])
+
+    def test_no_repurpose_of_ticket_or_unknown_defaults(self):
+        from project_lab import studio_review
+
+        spec = studio_review.prepare(self.owner, self.g)
+        for change in (
+            dict(channel="speech"),
+            dict(compare_frames=False),
+            dict(windows=[[self.key, 0, 1, 1]]),
+        ):
+            changed = dict(spec, grant=dict(self.g, **change))
+            self.assertEqual(self.command(changed, 2), dict(status="rejected"))
+        for change in (
+            dict(scope="private"),
+            dict(channel="all"),
+            dict(allow_full_decode=True),
+            dict(compare_frames=0),
+            dict(separate_windows=False),
+            dict(text=True),
+        ):
+            with self.assertRaises(ValueError):
+                studio_review.prepare(self.owner, dict(self.g, **change))
+        for key in ("channel", "compare_frames"):
+            with self.assertRaises(ValueError):
+                studio_review.prepare(
+                    self.owner, {k: v for k, v in self.g.items() if k != key}
+                )
+        self.owner.withdraw(self.key)
+        self.assertEqual(self.command(spec, 2), dict(status="rejected"))

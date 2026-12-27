@@ -46,6 +46,18 @@ def validate(grant):
             grant["allow_full_decode"] is False
             and type(grant["separate_windows"]) is bool
         )
+    elif grant.get("kind") == "cues":
+        from .cue_windows import Cues
+
+        require(
+            set(grant)
+            == common | {"windows", "separate_windows", "channel", "compare_frames"}
+        )
+        require(grant["allow_full_decode"] is False)
+        Cues(grant["channel"], grant["compare_frames"])
+        coverage._windows(
+            "public", grant["windows"], separate_windows=grant["separate_windows"]
+        )
     elif grant.get("kind") == "sound":
         from .sound_windows import Comparison
 
@@ -117,6 +129,16 @@ def _submit(jobs, owner, spec):
             owner,
             "public",
             spec["windows"],
+            separate_windows=spec["separate_windows"],
+            expires=spec["expires"],
+        )
+    if spec["kind"] == "cues":
+        return jobs.submit_cues(
+            owner,
+            "public",
+            spec["windows"],
+            channel=spec["channel"],
+            compare_frames=spec["compare_frames"],
             separate_windows=spec["separate_windows"],
             expires=spec["expires"],
         )
