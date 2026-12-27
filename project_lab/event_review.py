@@ -11,6 +11,25 @@ from . import event_frames, indexes, rehearsal, scenes, transitions
 from .reel import _plan, _ratio
 
 
+def _distinct_evidence(pairs):
+    """Reject equivalent cosine evidence even across different vector spaces.
+
+    Matching on the selected examples is enough to abstain. Different
+    similarities do not prove that the encoders make independent mistakes.
+    """
+    import numpy as np
+
+    def gram(i):
+        x = np.concatenate([scenes.feature(pair[i]) for pair in pairs])
+        x = x / np.linalg.norm(x, axis=1, keepdims=True)
+        return x @ x.T
+
+    require(
+        not np.allclose(gram(0), gram(1), rtol=0, atol=1e-6),
+        "equivalent example features",
+    )
+
+
 def _prepare(view, scope, key, windows, refs, profiles, expected):
     with view.transaction() as (db, doc):
         sources = [r[0] for r in refs]
@@ -39,7 +58,7 @@ def _prepare(view, scope, key, windows, refs, profiles, expected):
         binding = digest(
             encoded(
                 [
-                    "owner-event-review/1/strict-frames",
+                    "owner-event-review/2/strict-frames",
                     view.authority,
                     generation,
                     state["inventory"],
@@ -52,6 +71,7 @@ def _prepare(view, scope, key, windows, refs, profiles, expected):
             )
         )
         require(expected is None or binding == expected, "request changed")
+        _distinct_evidence([vectors for _, vectors, _, _ in rows])
         asset = item["assets"][0]
         return (
             state,

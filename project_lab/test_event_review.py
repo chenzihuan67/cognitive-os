@@ -13,12 +13,14 @@ from project_lab.test_indexes import Fixed
 
 
 class Mean:
+    calls = 0
     identity = "public-test-red-mean"
     dimension = 2
 
     def image(self, picture):
         from PIL import ImageStat
 
+        self.calls += 1
         red = ImageStat.Stat(picture).mean[0]
         return [red, 256 - red]
 
@@ -59,7 +61,7 @@ class Review(unittest.TestCase):
         clip(path, [226] * 10 + [35] * 10 + [225] * 10 + [36] * 10, 10)
         self.key = self.live().add([path], "demo")
         self.owner = self.live()
-        self.first, self.second = Fixed(), Fixed(3, "second")
+        self.first, self.second = Fixed(), Mean()
         for e in (self.first, self.second):
             self.owner.index(e)
             e.calls = 0
@@ -132,13 +134,31 @@ class Review(unittest.TestCase):
                     self.ask(**options)
         self.assertEqual(self.first.calls + self.second.calls, 0)
 
+    def test_padded_or_rotated_features_are_not_independent_evidence(self):
+        class Rotated(Fixed):
+            def image(self, picture):
+                a, b = super().image(picture)
+                return [-b, a]
+
+        for duplicate in (Fixed(3, "padded"), Rotated(2, "rotated")):
+            self.owner.index(duplicate)
+            duplicate.calls = 0
+            with (
+                patch.object(
+                    self.owner._view, "asset", side_effect=AssertionError("payload")
+                ),
+                self.assertRaisesRegex(ValueError, "equivalent example features"),
+            ):
+                self.ask(candidate=duplicate)
+            self.assertEqual((self.first.calls, duplicate.calls), (0, 0))
+
     def test_retirement_replacement_recovery_and_transfer(self):
         from project_lab.recovery import recover
 
-        model = Mean()
+        model = Fixed(3, "padded-corner")
         self.owner.index(model)
         r = self.ask()
-        replacement = self.ask(candidate=model)
+        replacement = self.ask(baseline=model)
         self.assertEqual(replacement["results"], r["results"])
 
         def reject(owner, binding):
@@ -179,7 +199,7 @@ class Review(unittest.TestCase):
     def test_changed_or_retired_while_encoding(self):
         def drop(im):
             self.owner.drop_index(self.second)
-            self.owner.index(Fixed(3, "second"))
+            self.owner.index(Mean())
             return [1, 0]
 
         with (
