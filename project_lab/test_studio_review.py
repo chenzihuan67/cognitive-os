@@ -1500,3 +1500,88 @@ class OrderedDisplay(TestCase):
             "report_accepted",
         )
         self.assertIn("两段各有至少一个完整索引帧", str(screen.history))
+
+
+@skipUnless(DEPS, "public video wheels")
+class SwitchProject(TestCase):
+    setUp = IndexedCues.setUp
+    app = ProjectReview.app
+
+    def test_switch_visible_same_title_cannot_accept_late_key_or_clear_peer(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (first, second) = self.app()
+        desk = ProjectDesk(app)
+        slot, show = desk.select(first, self.owner, self.g)
+        new = []
+
+        def switch():
+            other, enter = desk.select(second, self.owner, self.g)
+            new.append((other, enter, enter(screen=screen), screen.visible))
+            return "a"
+
+        screen = _Panel(switch)
+        self.assertEqual(show(screen=screen), "closed")
+        self.assertFalse(screen.visible)
+        [(other, enter, busy, previous)] = new
+        self.assertNotEqual(slot, other)
+        self.assertEqual(busy, "busy")
+        self.assertIn("区间内时标", str(previous))
+        self.assertNotIn(first, str(previous))
+        screen = _Panel(lambda: "a")
+        self.assertEqual(enter(screen=screen), "report_accepted")
+        self.assertIn(f"本次工作室项目 {other}", str(screen.history))
+        self.assertNotIn(second, str(screen.history))
+        screen.visible = ("other",)
+        for call in (show, enter):
+            self.assertEqual(call(screen=screen), "closed")
+            self.assertEqual(screen.visible, ("other",))
+        tasks = {t["project"]: t["state"] for t in app.snapshot()["tasks"]}
+        self.assertEqual(tasks, {first: "cancelled", second: "accepted"})
+
+    def test_switch_back_and_failed_selection_both_invalidate_old_callbacks(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (first, second) = self.app()
+        desk = ProjectDesk(app)
+        slot, a = desk.select(first, self.owner, self.g)
+        _, b = desk.select(second, self.owner, self.g)
+        again, c = desk.select(first, self.owner, self.g)
+        self.assertEqual(again, slot)
+        app.close_project(second)
+        with self.assertRaises(ValueError):
+            desk.select(second, self.owner, self.g)
+        _, d = desk.select(first, self.owner, self.g)
+        desk.close()
+        screen = _Panel(lambda: "a")
+        for fn in (a, b, c, d):
+            self.assertEqual(fn(screen=screen), "closed")
+        self.assertFalse(screen.history)
+        self.assertFalse(app.snapshot()["tasks"])
+
+    def test_frozen_selection_ignores_later_permission_addition(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (first, _) = self.app()
+        desk = ProjectDesk(app)
+        _, show = desk.select(first, self.owner, self.g)
+        self.g["allow_channel_presence"] = True
+        self.g["windows"].clear()
+        screen = _Panel(lambda: "d")
+        self.assertEqual(show(screen=screen), "declined")
+        self.assertIn("2 个区间", str(screen.history))
+        self.assertNotIn("命中素材", str(screen.history))
+        self.assertNotIn("频道索引状态", str(screen.history))
+        self.assertEqual(show(screen=screen), "closed")
+
+    def test_selection_cannot_survive_source_withdrawal(self):
+        from project_lab.owner_console import ProjectDesk
+
+        app, (first, _) = self.app()
+        desk = ProjectDesk(app)
+        _, show = desk.select(first, self.owner, self.g)
+        self.owner.withdraw(self.key)
+        screen = _Panel(lambda: "a")
+        self.assertEqual(show(screen=screen), "unavailable")
+        self.assertFalse(screen.history)
+        self.assertFalse(app.snapshot()["tasks"])

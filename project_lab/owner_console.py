@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event
+from threading import Event, Lock
 from time import time
 import os
 import sys
@@ -78,7 +78,72 @@ def _summary(spec, preview):
     return rows
 
 
-def _operate(app, project, owner, grant, screen):
+class ProjectDesk:
+    """One selection per local Studio. Slots only exist in this owner process."""
+
+    def __init__(self, app):
+        self._app = app
+        self._lock = Lock()
+        self._display = Lock()
+        self._slots = {}
+        self._current = None
+
+    def close(self):
+        """Invalidate even an unused launch action. Never close the host project."""
+        with self._lock:
+            if self._current is not None:
+                self._current.set()
+            self._current = None
+
+    def select(self, project, owner, grant):
+        """Return (local project number, single-use open action).
+
+        Switching projects invalidates the original selection even if the new
+        request fails, or the owner immediately switches back to the first.
+        """
+        ended = Event()
+        with self._lock:
+            if self._current is not None:
+                self._current.set()
+            self._current = ended
+
+        require(type(project) is str)
+        with self._app.transaction(False) as db:
+            require(
+                db.execute(
+                    "SELECT 1 FROM projects WHERE id=? AND closed=0", (project,)
+                ).fetchone()
+                is not None
+            )
+        plan = studio_review.prepare(owner, grant)
+        clock = coverage._owner_clock(owner._view)
+        coverage._Expiry(clock, plan["grant"]["expires"]).check()
+        with self._lock:
+            require(not ended.is_set())
+            slot = self._slots.setdefault(project, len(self._slots) + 1)
+
+        def show(*, screen=None):
+            # A delayed callback must never clear another project's screen.
+            if not self._display.acquire(blocking=False):
+                return "busy"
+            try:
+                if ended.is_set():
+                    return "closed"
+                pending = studio_review._Pending(plan)
+                pending._view._event_clock = clock
+                return _present(
+                    self._app, project, pending, plan["grant"], screen, ended, slot
+                )
+            except Exception:
+                return "unavailable"
+            finally:
+                ended.set()
+                self._display.release()
+
+        return slot, show
+
+
+def _operate(app, project, owner, grant, screen, closed, slot):
     plan = studio_review.prepare(owner, grant)
     spec = plan["grant"]
     pending = studio_review._Pending(plan)
@@ -86,6 +151,8 @@ def _operate(app, project, owner, grant, screen):
     pending._view._event_clock = clock
     deadline = coverage._Expiry(clock, spec["expires"])
     header = ["Cognitive OS   ·   本地所有者复核", _TITLES[spec["kind"]]]
+    if slot is not None:
+        header.insert(1, f"本次工作室项目 {slot}")
     scope = "整片访问已授权" if spec["allow_full_decode"] else "仅授权片段的索引"
     if spec["kind"] == "ordered_frames":
         scope += f" · 间隔上限 {spec['gap_ms']} ms"
@@ -93,11 +160,17 @@ def _operate(app, project, owner, grant, screen):
         scope += " · " + ("字幕" if spec["channel"] == "subtitle" else "转写")
         if spec.get("allow_channel_presence"):
             scope += " · 可查频道索引状态"
+    if "windows" in spec:
+        scope += f" · {len(spec['windows'])} 个区间"
+    if spec.get("check_removals"):
+        scope += " · 含撤例复核"
     deadline.check()
+    if closed.is_set():
+        return "closed"
     screen.show(header + [scope, "S 开始   Q 关闭"])
     while True:
         key = screen.read()
-        if key in ("q", "c"):
+        if closed.is_set() or key in ("q", "c"):
             return "closed"
         deadline.check()
         if key == "s":
@@ -105,7 +178,7 @@ def _operate(app, project, owner, grant, screen):
 
     # One worker and one screen per request. The worker never touches the
     # terminal. Waking it without an explicit acceptance cannot approve a job.
-    closed, ready, decided = Event(), Event(), Event()
+    ready, decided = Event(), Event()
     display = []
     accepted = False
 
@@ -132,6 +205,9 @@ def _operate(app, project, owner, grant, screen):
             )
             visible = False
             while not job.done():
+                if closed.is_set():
+                    stop = "closed"
+                    break
                 deadline.check()
                 if ready.is_set() and not visible:
                     lines, live = display
@@ -146,7 +222,7 @@ def _operate(app, project, owner, grant, screen):
                     )
                     visible = True
                 key = screen.read()
-                if key in ("c", "q"):
+                if closed.is_set() or key in ("c", "q"):
                     stop = "cancelled" if key == "c" else "closed"
                     break
                 if visible and key in ("a", "d"):
@@ -178,12 +254,16 @@ def present(app, project, owner, grant, *, screen=None):
     """Return status only. Custom trusted local displays must poll briefly,
     clear on close, and discard buffered decisions on each new view.
     """
+    return _present(app, project, owner, grant, screen, Event(), None)
+
+
+def _present(app, project, owner, grant, screen, closed, slot):
     try:
         if screen is None:
             with _terminal() as local:
-                return _operate(app, project, owner, grant, local)
+                return _operate(app, project, owner, grant, local, closed, slot)
         try:
-            return _operate(app, project, owner, grant, screen)
+            return _operate(app, project, owner, grant, screen, closed, slot)
         finally:
             screen.clear()
     except (EOFError, KeyboardInterrupt):
