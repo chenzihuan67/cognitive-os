@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-scene-probe-efbf572-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 11:41:54 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "efbf572a95198040b547f91ab1d6e4124c657beb",
-  "status": "Starting from efbf572. Preserve existing default rules. Contrast spatial interventions matched for area after predeclaring variants.",
-  "next": "Commit tested increment, summarize errors and abstentions separately, verify branch and release."
+  "experimentHead": "32b736f9a97fbe100c7541d22bc2adb06da44dcc",
+  "status": "Code d3429ae, evidence 32b736f in project_lab/SCENE-REGIONS.md and PROGRESS.md. Public regression only. Two equal-area controls both withheld the same 3 of 5 prior strict errors, 2 errors persist. Combined check cost 2 correct answers. No default rule change. 112 distinct Linux tests passed, temporal masks checked for 1280 blocks, predictions and scores independently verified. No core, Windows, private inputs, costs or hosted inference.",
+  "next": "Recheck handoff, PR #6, branch, CI and writer status before work. Keep existing cohorts regression-only. Seek authorized independent fixed-object / varying-background and converse controls. Do not equate pixel change with an object. Long videos, resident Studio and home GPU remain unqualified.",
+  "releasedAt": "2026-12-27 11:51:58 UTC"
 }
