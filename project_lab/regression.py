@@ -180,11 +180,51 @@ def _cached(row, token, i):
     return validate(report)
 
 
-def run(root, limit=None):
+# Select only already reviewed batches. No test names, commands or paths
+# can enter the execution plan from a project file or a past receipt.
+_STUDIO = (
+    "project_lab.test_coverage_ranges",
+    "project_lab.test_reel_coverage",
+    "project_lab.test_studio_lessons",
+    "project_lab.test_studio_review",
+)
+
+
+def _plan(profile):
+    require(
+        type(profile) is str and profile in ("full", "studio"),
+        "unexpected local test profile",
+    )
+    if profile == "full":
+        return tuple(range(len(audit.PROJECT_BATCHES)))
+    chosen = []
+    for name in _STUDIO:
+        matches = [i for i, group in enumerate(audit.PROJECT_BATCHES) if name in group]
+        require(len(matches) == 1, "unreviewed or duplicated batch")
+        chosen.extend(matches)
+    return tuple(sorted(set(chosen)))
+
+
+def _check_profile(db, profile):
+    require(
+        db.execute("SELECT profile FROM selection LIMIT 2").fetchall() == [(profile,)],
+        "stale receipt: use a new dedicated directory",
+    )
+
+
+def run(root, limit=None, *, profile="full"):
+    plan = _plan(profile)
     if limit is None:
-        limit = len(audit.PROJECT_BATCHES)
-    require(number(limit, 1) and limit <= len(audit.PROJECT_BATCHES))
-    token = binding()
+        limit = len(plan)
+    require(number(limit, 1) and limit <= len(plan))
+
+    def fingerprint():
+        base = binding()
+        if profile == "full":
+            return base
+        return digest(encoded(["project-local/1", profile, plan, base]))
+
+    token = fingerprint()
     receipts = []
     done = reused = 0
     with closing(
@@ -201,14 +241,24 @@ def run(root, limit=None):
             db.execute("SELECT part,body,checksum FROM result ORDER BY part")
         ):
             require(
-                number(part) and part == i < len(audit.PROJECT_BATCHES),
+                number(part) and part == i < len(plan),
                 "incomplete receipt prefix",
             )
-            _cached((body, checksum), token, i)
+            _cached((body, checksum), token, plan[i])
+        # Bind the directory before the first child can be interrupted, even
+        # if it never produces a receipt. Adopt older databases only after
+        # verifying the entire existing prefix against this plan above.
+        if not db.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='selection'"
+        ).fetchone():
+            db.execute("CREATE TABLE selection(profile TEXT NOT NULL PRIMARY KEY)")
+            db.execute("INSERT INTO selection VALUES (?)", (profile,))
+        _check_profile(db, profile)
         db.commit()
-        for i in range(len(audit.PROJECT_BATCHES)):
+        for i, batch in enumerate(plan):
             # At most one group is uncommitted. Closing the process rolls it back.
             db.execute("BEGIN IMMEDIATE")
+            _check_profile(db, profile)
             row = db.execute(
                 "SELECT body,checksum FROM result WHERE part=?", (i,)
             ).fetchone()
@@ -216,18 +266,18 @@ def run(root, limit=None):
                 if done == limit:
                     db.rollback()
                     break
-                report = audit.run("project_lab", project_batch=i)
+                report = audit.run("project_lab", project_batch=batch)
                 data = validate(report)
-                body = encoded([token, i, report])
-                require(binding() == token, "changed during run")
+                body = encoded([token, batch, report])
+                require(fingerprint() == token, "changed during run")
                 db.execute("INSERT INTO result VALUES (?,?,?)", (i, body, digest(body)))
                 done += 1
             else:
-                data = _cached(row, token, i)
+                data = _cached(row, token, batch)
                 reused += 1
             db.commit()
             receipts.append(data)
-    require(binding() == token, "changed during run")
+    require(fingerprint() == token, "changed during run")
     totals = {
         k: sum(c[k] for c in receipts)
         for k in ("passed", "failed", "skipped", "expected_or_todo", "total")
@@ -235,7 +285,10 @@ def run(root, limit=None):
     return dict(
         fingerprint=token,
         groups=receipts,
-        complete=len(receipts) == len(audit.PROJECT_BATCHES),
+        profile=profile,
+        batches=[i + 1 for i in plan],
+        profile_complete=len(receipts) == len(plan),
+        complete=profile == "full" and len(receipts) == len(plan),
         ran=done,
         reused=reused,
         totals=totals,
@@ -251,8 +304,16 @@ if __name__ == "__main__":
     p.add_argument(
         "--limit", type=int, choices=range(1, len(audit.PROJECT_BATCHES) + 1)
     )
+    p.add_argument("--profile", choices=("full", "studio"), default="full")
     args = p.parse_args()
-    result = run(args.root, args.limit)
+    maximum = len(_plan(args.profile))
+    if args.limit is not None and args.limit > maximum:
+        p.error(f"--limit must be at most {maximum} for {args.profile}")
+    result = run(args.root, args.limit, profile=args.profile)
     print(json.dumps(result, indent=2))
-    if not result["complete"] or result["totals"]["skipped"]:
+    if (
+        not result["profile_complete"]
+        or result["totals"]["skipped"]
+        or (args.profile == "studio" and result["totals"]["expected_or_todo"])
+    ):
         raise SystemExit(2)

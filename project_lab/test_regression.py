@@ -278,3 +278,82 @@ class Batches(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "damaged"):
                 r.run(self.root)
             child.assert_not_called()
+
+
+class LocalStudio(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.object(r, "binding", return_value="pinned"))
+
+    def test_local_resume_reuses_only_the_matching_profile(self):
+        with patch.object(
+            r.audit, "run", side_effect=[example(), KeyboardInterrupt()]
+        ) as jobs:
+            with self.assertRaises(KeyboardInterrupt):
+                r.run(self.root, profile="studio")
+            self.assertEqual(
+                [q.kwargs["project_batch"] for q in jobs.call_args_list], [2, 10]
+            )
+        with patch.object(r.audit, "run", return_value=example()) as jobs:
+            with self.assertRaisesRegex(ValueError, "stale receipt"):
+                r.run(self.root)
+            jobs.assert_not_called()
+            part = r.run(self.root, 1, profile="studio")
+            self.assertFalse(part["profile_complete"])
+            self.assertEqual((part["ran"], part["reused"]), (1, 1))
+            done = r.run(self.root, profile="studio")
+            self.assertEqual(done["batches"], [3, 11, 15, 17])
+            self.assertEqual(
+                [q.kwargs["project_batch"] for q in jobs.call_args_list], [10, 14, 16]
+            )
+            self.assertTrue(done["profile_complete"])
+            self.assertFalse(done["complete"])
+            self.assertEqual(done["totals"]["skipped"], 4)
+            again = r.run(self.root, profile="studio")
+            self.assertEqual((again["ran"], again["reused"]), (0, 4))
+            self.assertEqual(jobs.call_count, 3)
+
+    def test_full_receipt_and_unrecognized_profiles_never_select_work(self):
+        with patch.object(r.audit, "run", return_value=example()) as jobs:
+            r.run(self.root, limit=1)
+            for name in ("studio", "project_lab.test_studio_review", "", 0, None):
+                with self.assertRaises(ValueError):
+                    r.run(self.root, profile=name)
+            self.assertEqual(jobs.call_count, 1)
+
+    def test_batch_substitution_is_rejected_even_with_recomputed_checksum(self):
+        with patch.object(r.audit, "run", return_value=example()) as jobs:
+            row = r.run(self.root, limit=1, profile="studio")
+            altered = r.encoded([row["fingerprint"], 0, example()])
+            with r.closing(sqlite3.connect(r.check_db(self.root))) as db:
+                db.execute(
+                    "UPDATE result SET body=?,checksum=? WHERE part=0",
+                    (altered, r.digest(altered)),
+                )
+                db.commit()
+            with self.assertRaisesRegex(ValueError, "stale receipt"):
+                r.run(self.root, profile="studio")
+            self.assertEqual(jobs.call_count, 1)
+
+    def test_empty_interrupted_directory_still_pins_selection(self):
+        for source, other in (("studio", "full"), ("full", "studio")):
+            root = self.root / source
+            root.mkdir()
+            with patch.object(r.audit, "run", side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    r.run(root, profile=source)
+            with patch.object(r.audit, "run", return_value=example()) as jobs:
+                with self.assertRaisesRegex(ValueError, "stale receipt"):
+                    r.run(root, profile=other)
+                jobs.assert_not_called()
+                self.assertEqual(r.run(root, 1, profile=source)["ran"], 1)
+
+    def test_missing_selection_row_stops_before_next_batch(self):
+        with patch.object(r.audit, "run", return_value=example()) as jobs:
+            r.run(self.root, 1, profile="studio")
+            with r.closing(sqlite3.connect(self.root / "regression.sqlite3")) as db:
+                db.execute("DELETE FROM selection")
+                db.commit()
+            with self.assertRaisesRegex(ValueError, "stale receipt"):
+                r.run(self.root, profile="studio")
+            self.assertEqual(jobs.call_count, 1)
