@@ -43,6 +43,53 @@ def _project(plans, cuts, allowed):
     return parts
 
 
+def _terms(scope, keys, windows, grants):
+    require(type(keys) in (list, tuple) and 2 <= len(keys) <= reel.MAX_PARTS)
+    keys = tuple(keys)
+    require(all(type(k) is str for k in keys) and len(set(keys)) == len(keys))
+    _, ranges = coverage._windows(scope, grants, separate_windows=True)
+    allowed = dict(ranges)
+    require(set(keys) == set(allowed), "explicit grants required")
+    require(type(windows) in (list, tuple) and 1 <= len(windows) <= 128)
+    cuts = sorted(map(_cut, windows))
+    require(
+        all(x[1] <= y[0] for x, y in zip(cuts, cuts[1:])), "overlapping reel intervals"
+    )
+    return keys, cuts, allowed
+
+
+def _selection(owner, scope, keys, windows, grants, deadline, *, frames_only):
+    keys, cuts, allowed = _terms(scope, keys, windows, grants)
+    view = owner._view
+    with view.transaction() as (_, doc):
+        items = doc["items"]
+        require(
+            all(k in items and items[k]["scope"] == scope for k in keys),
+            "unavailable selection",
+        )
+        if frames_only:
+            # Only the display clock places the joins. In particular, a cue
+            # on an unrequested channel must not influence the choice of cuts.
+            clocks = {}
+            for key in keys:
+                deadline.check()
+                item = items[key]
+                clocks[key] = dict(
+                    scope=scope,
+                    assets=item["assets"],
+                    units=[u for u in item["units"] if u["channel"] == "frame"],
+                )
+            doc = dict(items=clocks)
+        plans, _ = reel._plan(doc, keys)
+    parts = _project(plans, cuts, allowed)
+    # Use the exact same representation, expiry, identity and access checks as
+    # direct grants. The public integer limits still apply at both inputs,
+    # but exact differences can need more bits than either input individually.
+    selection = coverage._grouped_windows(scope, parts)
+    deadline.check()
+    return selection
+
+
 def submit(
     jobs,
     owner,
@@ -62,29 +109,31 @@ def submit(
     """
     require(type(duration) is bool)
     deadline = jobs._expiry(owner, expires)
-    require(type(keys) in (list, tuple) and 2 <= len(keys) <= reel.MAX_PARTS)
-    keys = tuple(keys)
-    require(all(type(k) is str for k in keys) and len(set(keys)) == len(keys))
-    _, ranges = coverage._windows(scope, grants, separate_windows=True)
-    allowed = dict(ranges)
-    require(set(keys) == set(allowed), "explicit grants required")
-    require(type(windows) in (list, tuple) and 1 <= len(windows) <= 128)
-    cuts = sorted(map(_cut, windows))
-    require(
-        all(x[1] <= y[0] for x, y in zip(cuts, cuts[1:])), "overlapping reel intervals"
+    selection = _selection(
+        owner, scope, keys, windows, grants, deadline, frames_only=False
     )
-    view = owner._view
-    with view.transaction() as (_, doc):
-        items = doc["items"]
-        require(
-            all(k in items and items[k]["scope"] == scope for k in keys),
-            "unavailable selection",
-        )
-        plans, _ = reel._plan(doc, keys)
-    parts = _project(plans, cuts, allowed)
-    # Use the exact same representation, expiry, identity and access checks as
-    # direct grants. The public integer limits still apply at both inputs,
-    # but exact differences can need more bits than either input individually.
-    selection = coverage._grouped_windows(scope, parts)
-    deadline.check()
     return jobs._submit(owner, selection, cancel, expiry=deadline, duration=duration)
+
+
+def submit_cues(
+    jobs,
+    owner,
+    scope,
+    keys,
+    windows,
+    *,
+    grants,
+    expires,
+    channel,
+    compare_frames,
+    cancel=lambda: False,
+):
+    """Project one explicit channel onto separate local cuts without decoding."""
+    from .cue_windows import Cues
+
+    cues = Cues(channel, compare_frames)
+    deadline = jobs._expiry(owner, expires)
+    selection = _selection(
+        owner, scope, keys, windows, grants, deadline, frames_only=True
+    )
+    return jobs._submit(owner, selection, cancel, expiry=deadline, cues=cues)

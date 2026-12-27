@@ -58,6 +58,17 @@ def validate(grant):
         coverage._windows(
             "public", grant["windows"], separate_windows=grant["separate_windows"]
         )
+    elif grant.get("kind") == "reel_cues":
+        from . import reel_coverage
+        from .cue_windows import Cues
+
+        require(
+            set(grant)
+            == common | {"keys", "windows", "grants", "channel", "compare_frames"}
+        )
+        require(grant["allow_full_decode"] is False)
+        Cues(grant["channel"], grant["compare_frames"])
+        reel_coverage._terms("public", grant["keys"], grant["windows"], grant["grants"])
     elif grant.get("kind") == "sound":
         from .sound_windows import Comparison
 
@@ -142,6 +153,20 @@ def _submit(jobs, owner, spec):
             separate_windows=spec["separate_windows"],
             expires=spec["expires"],
         )
+    if spec["kind"] == "reel_cues":
+        from . import reel_coverage
+
+        return reel_coverage.submit_cues(
+            jobs,
+            owner,
+            "public",
+            spec["keys"],
+            spec["windows"],
+            grants=spec["grants"],
+            expires=spec["expires"],
+            channel=spec["channel"],
+            compare_frames=spec["compare_frames"],
+        )
     if spec["kind"] == "sound":
         return jobs.submit_sound_windows(
             owner,
@@ -163,6 +188,38 @@ def _submit(jobs, owner, spec):
         allow_full_decode=True,
         compare_modes=True,
     )
+
+
+def _withheld(totals):
+    """Only for paired reports. The paired grader verifies the per-case subset."""
+    costs = {}
+    for phase in ("before", "after"):
+
+        def counts(mode):
+            row = {
+                outcome: totals[f"{mode}_{phase}_{outcome}"]
+                for outcome in ("correct", "wrong", "held", "novel_wrong", "novel_held")
+            }
+            require(
+                all(number(n) for n in row.values())
+                and sum(row.values()) == totals["cases"]
+            )
+            return row
+
+        regular, strict = counts("regular"), counts("strict")
+        changes = {
+            name: regular[name] - strict[name]
+            for name in ("correct", "wrong", "novel_wrong")
+        }
+        require(all(n >= 0 for n in changes.values()))
+        require(
+            strict["held"] - regular["held"] == changes["correct"] + changes["wrong"]
+        )
+        require(strict["novel_held"] - regular["novel_held"] == changes["novel_wrong"])
+        costs[phase] = dict(
+            correct=changes["correct"], wrong=changes["wrong"] + changes["novel_wrong"]
+        )
+    return costs
 
 
 def once(owner, grant, *, decide=None):
@@ -190,6 +247,10 @@ def once(owner, grant, *, decide=None):
 
                 finding = review(preview["totals"])
             proposal = dict(**preview, finding=finding, committed=False)
+            if spec["kind"] == "paired":
+                # Derived locally from already permitted counts. Never send
+                # more data to the worker or convert withheld answers to wins.
+                proposal["withheld_by_strict"] = _withheld(preview["totals"])
             state = "preview_only"
             if decide is not None:
                 choice = decide(deepcopy(proposal))

@@ -99,6 +99,8 @@ class Desk(TestCase):
         accepted = studio_review.once(self.owner, self.paired(), decide=accept)
         self.assertEqual(accepted["status"], "report_accepted")
         self.assertEqual(accepted["totals"], r["totals"])
+        self.assertEqual(r["withheld_by_strict"], studio_review._withheld(r["totals"]))
+        self.assertEqual(accepted["withheld_by_strict"], r["withheld_by_strict"])
         self.assertEqual(head(self.root), before)
 
     def test_no_accept_on_decline_interruption_or_stale_owner(self):
@@ -236,6 +238,54 @@ class Desk(TestCase):
                 with self.assertRaises(sqlite3.OperationalError):
                     db.execute(f"DELETE FROM {table} WHERE 0")
         self.assertEqual(review.once(pending, before)["status"], "preview_only")
+
+    def test_retirement_separates_current_timeline_reports_from_old_inputs(self):
+        from project_lab import studio_review as review, retrieval
+
+        a, b = self.refs[-2][0], self.refs[-1][0]
+        grant = dict(
+            kind="reel_cues",
+            scope="public",
+            keys=[a, b],
+            windows=[[7, 13, 2]],
+            grants=[[a, 7, 10, 2], [b, 0, 3, 2]],
+            allow_full_decode=False,
+            expires=int(time()) + 600,
+            channel="subtitle",
+            compare_frames=True,
+        )
+        request = self.paired()
+        stamps = [review.prepare(self.owner, g) for g in (grant, request)]
+        with coverage.session() as jobs:
+            metadata = review._submit(jobs, self.owner, grant)
+            first = coverage._finish(jobs, self.owner, metadata)
+            lesson = review._submit(jobs, self.owner, request)
+            self.assertEqual(jobs.run(self.owner, lesson), "review")
+            previous = jobs.preview(self.owner, lesson)
+            self.assertEqual(previous["totals"]["cases"], 2)
+            plan = self.owner.plan_retirement(
+                self.args[1], self.owner.indexes()["inventory"]
+            )
+            self.owner.retire_index(**plan)
+            self.rebuild()
+            jobs.reopen()
+            with patch.object(
+                retrieval,
+                "checked_row",
+                side_effect=AssertionError("retired input read"),
+            ):
+                for spec in stamps:
+                    with self.assertRaisesRegex(ValueError, "stale request"):
+                        review._Pending(spec)
+                for action in (jobs.preview, jobs.accept):
+                    with self.assertRaisesRegex(ValueError, "lesson index changed"):
+                        action(self.owner, lesson)
+                jobs.cancel(self.owner, lesson)
+                self.assertEqual(jobs.result(self.owner, metadata), first)
+                self.assertEqual(review._submit(jobs, self.owner, grant), metadata)
+            fresh = review._submit(jobs, self.owner, request)
+            self.assertNotEqual(fresh, lesson)
+            self.assertEqual(coverage._finish(jobs, self.owner, fresh), previous)
 
     def test_unprotected_legacy_origin_cannot_issue_or_reuse(self):
         from project_lab import studio_review as review
@@ -452,3 +502,129 @@ class IndexedCues(TestCase):
                 )
         self.owner.withdraw(self.key)
         self.assertEqual(self.command(spec, 2), dict(status="rejected"))
+
+    def reel(self, scope="public"):
+        from project_lab.test_changes import film
+        from media_lab.pilot_fixtures import srt
+
+        root = self.owner._view.root
+        clip = root.parent / "part-two.mp4"
+        side = root.parent / "second.srt"
+        film(clip, range(18), [7, 250] * 9)
+        srt(side, 0, 250, "local-fixture-seam")
+        second = self.owner.add([clip, side], scope)
+        self.owner = Project(root, head(root))
+        return dict(
+            kind="reel_cues",
+            scope="public",
+            channel="subtitle",
+            compare_frames=True,
+            allow_full_decode=False,
+            expires=self.g["expires"],
+            keys=[self.key, second],
+            grants=[[self.key, 1, 2, 2], [second, 0, 1, 4]],
+            windows=[[2, 5, 4]],
+        )
+
+    def test_reel_cuts_share_active_direct_grant_and_revoke(self):
+        from project_lab import studio_review, project
+
+        g = self.reel()
+        stamp = studio_review.prepare(self.owner, g)
+        with (
+            patch.object(project._View, "asset", side_effect=AssertionError("no film")),
+            patch.object(
+                coverage, "_measure", side_effect=AssertionError("no fallback")
+            ),
+            coverage.session() as jobs,
+        ):
+            answer = self.command(stamp)
+            self.assertEqual(
+                answer["totals"], dict(indexed_cues=2, frame_covered_cues=2)
+            )
+            self.assertEqual(answer["active_items"], 2)
+            self.assertNotIn("withheld_by_strict", answer)
+            req = studio_review._submit(jobs, self.owner, g)
+            direct = jobs.submit_cues(
+                self.owner,
+                "public",
+                g["grants"],
+                channel="subtitle",
+                compare_frames=True,
+                expires=g["expires"],
+            )
+            self.assertEqual(req, direct)
+            speech = studio_review._submit(jobs, self.owner, dict(g, channel="speech"))
+            self.assertNotEqual(speech, direct)
+            jobs.cancel(self.owner, direct)
+            with self.assertRaises(ValueError):
+                studio_review._submit(jobs, self.owner, g)
+            self.assertEqual(
+                coverage._finish(jobs, self.owner, speech)["totals"]["indexed_cues"], 0
+            )
+            self.assertEqual(
+                self.command(dict(stamp, grant=dict(g, channel="speech")), 2),
+                dict(status="rejected"),
+            )
+
+    def test_touching_global_cuts_and_local_grants_remain_separate(self):
+        from project_lab import studio_review
+
+        g = self.reel()
+        a, b = g["keys"]
+        for delta in (
+            dict(windows=[[4, 6, 8], [6, 10, 8]]),
+            dict(grants=[[a, 2, 3, 4], [a, 3, 4, 4], [b, 0, 1, 4]]),
+        ):
+            row = studio_review.once(self.owner, dict(g, compare_frames=False, **delta))
+            self.assertEqual(row["totals"], dict(indexed_cues=1))
+        for delta in (
+            dict(grants=[[a, 2, 3, 4], [b, 0, 1, 4]]),
+            dict(grants=[[a, 2, 4, 4]]),
+            dict(windows=[[2, 6, 4]]),
+            dict(allow_full_decode=True),
+            dict(channel="all"),
+            dict(separate_windows=True),
+            dict(compare_frames=1),
+            dict(keys=[a, a]),
+        ):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                studio_review.once(self.owner, dict(g, **delta))
+
+    def test_no_clock_work_on_mixed_scope(self):
+        from project_lab import studio_review, reel
+
+        grant = self.reel("other")
+        with (
+            patch.object(
+                reel, "_plan", side_effect=AssertionError("unpermitted clock")
+            ),
+            self.assertRaises(ValueError),
+        ):
+            studio_review.once(self.owner, grant)
+
+
+class Cost(TestCase):
+    def test_withheld_is_not_fixed_and_unknown_classes_remain_separate(self):
+        from project_lab.studio_review import _withheld
+
+        keys = ("correct", "wrong", "held", "novel_wrong", "novel_held")
+        row = {"cases": 6}
+        for prefix, counts in (
+            ("regular_before", (2, 1, 1, 2, 0)),
+            ("strict_before", (1, 0, 3, 1, 1)),
+            ("regular_after", (2, 2, 0, 0, 2)),
+            ("strict_after", (1, 2, 1, 0, 2)),
+        ):
+            row.update({f"{prefix}_{k}": n for k, n in zip(keys, counts, strict=True)})
+        self.assertEqual(
+            _withheld(row),
+            dict(before=dict(correct=1, wrong=2), after=dict(correct=1, wrong=0)),
+        )
+        for delta in (
+            dict(strict_after_correct=True),
+            dict(strict_before_held=2, strict_before_novel_held=2),
+            dict(strict_after_wrong=3, strict_after_held=0),
+        ):
+            with self.assertRaises(ValueError):
+                _withheld(dict(row, **delta))
