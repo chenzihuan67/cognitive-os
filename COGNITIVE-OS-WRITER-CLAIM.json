@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-owner-0cc9be5-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 16:56:34 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0cc9be5122dd87b623a8d4d5862d8762df9d2592"
+  "experimentHead": "c7ae12b2761388ed2e3d779acdd4304611c442f4",
+  "releasedAt": "2026-12-27 17:12:29 UTC",
+  "status": "Verified 16 project_lab paths. Selected Studio project lifecycle, five review types, 32 public checks, aggregate index presence, removal sensitivity and 118-case stability. Staged CPU checks and final 17 targeted tests passed. No Windows or production deployment.",
+  "next": "Read PROJECT-REVIEW.md and PROGRESS.md. Next isolate owner-facing Studio controls and check expiry/revocation, public temporal evidence and transfer of error patterns. Do not trigger hosted workflows or contact Windows."
 }
