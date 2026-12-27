@@ -119,3 +119,51 @@ class Steps(TestCase):
             with self.assertRaises(ValueError):
                 trial.predict(None, folder)
             self.assertEqual(call.call_count, 512)
+
+
+class JointControl(TestCase):
+    answers = ["0", "1", "2", "3"]
+    empty = [None] * 4
+
+    def test_swap_hidden_in_both_rules(self):
+        from project_lab.joint_control import evaluate
+
+        a, b = ["0", "2", None, None], ["1", "1", None, None]
+        r = evaluate([[a, a], [b, b]], self.answers, 1)
+        self.assertEqual((r["net_pass"], r["per_case_pass"], r["hidden"]), (1, 0, 1))
+        self.assertEqual((r["shared_harm"], r["harmed_cases"]), (1, 1))
+        self.assertEqual(r["same_case_gain"], 0)
+
+    def test_both_gain_is_not_same_case_gain(self):
+        from project_lab.joint_control import evaluate
+
+        x, y = ["0", None, None, None], ["0", "1", None, None]
+        r = evaluate([[x, self.empty], [y, x]], self.answers, 1)
+        self.assertEqual(
+            (r["any_gain"], r["both_gain"], r["same_case_gain"]), (1, 1, 0)
+        )
+        r = evaluate([[self.empty, self.empty], [y, x]], self.answers, 1)
+        self.assertEqual(r["same_case_gain"], 1)
+
+    def test_incoherent_strict_answer_is_not_an_abstention(self):
+        from project_lab.joint_control import evaluate
+
+        with self.assertRaises(ValueError):
+            evaluate(
+                [[["0", None, None, None], [None, "1", None, None]]] * 2,
+                self.answers,
+                1,
+            )
+
+    def test_removing_wrong_can_be_abstention_without_new_gain(self):
+        from project_lab.joint_control import evaluate
+
+        r = evaluate(
+            [[["2", None, None, None], self.empty], [self.empty, self.empty]],
+            self.answers,
+            1,
+        )
+        self.assertEqual(
+            (r["regular_wrong_to_held"], r["strict_wrong_to_held"]), (1, 0)
+        )
+        self.assertEqual((r["per_case_pass"], r["any_gain"]), (1, 0))

@@ -703,3 +703,142 @@ class Studio(TestCase):
         self.assertEqual(
             run(grant + deadline + ["--strict-frames"])["totals"]["cases"], 2
         )
+
+
+@skipUnless(DEPS, "public video wheels")
+class Desk(TestCase):
+    live = fixtures.Preview.live
+    rebuild = fixtures.Preview.rebuild
+    setUp = fixtures.Preview.setUp
+
+    def grant(self):
+        return dict(
+            kind="duration",
+            scope="public",
+            allow_full_decode=False,
+            expires=int(time()) + 600,
+            separate_windows=False,
+            windows=[[self.refs[0][0], 0, 2, 1]],
+        )
+
+    def paired(self):
+        return dict(
+            kind="paired",
+            scope="public",
+            allow_full_decode=True,
+            expires=int(time()) + 600,
+            profiles=self.args[1:3],
+            examples=self.args[3],
+            additions=self.args[4],
+            cases=self.args[5],
+        )
+
+    def send(self, g):
+        from io import BytesIO, StringIO
+        from project_lab import studio_review as review
+
+        spec = dict(root=str(self.root), expected=head(self.root), grant=g)
+        out = StringIO()
+        code = review.command(BytesIO(json.dumps(spec).encode()), out)
+        text = out.getvalue()
+        for item in [
+            str(self.root),
+            *self.args[1:3],
+            self.refs[0][0],
+            "warm-label",
+            "cold-label",
+        ]:
+            self.assertNotIn(item, text)
+        return code, json.loads(text)
+
+    def test_public_preview_cli_closes_without_accept_or_decode(self):
+        from project_lab.project import _View
+
+        with (
+            patch.object(
+                _View, "asset", side_effect=AssertionError("unexpected payload")
+            ),
+            patch.object(
+                coverage._Session,
+                "accept",
+                side_effect=AssertionError("unexpected accept"),
+            ),
+        ):
+            code, row = self.send(self.grant())
+        self.assertEqual(
+            (code, row["status"], row["active_items"]), (0, "preview_only", 1)
+        )
+        self.assertFalse(row["committed"])
+        self.assertEqual(row["finding"], "duration")
+
+    def test_paired_preview_does_not_become_teaching(self):
+        from project_lab import studio_review
+
+        before = head(self.root)
+        code, r = self.send(self.paired())
+        self.assertEqual(
+            (code, r["status"], r["totals"]["cases"]), (0, "preview_only", 2)
+        )
+
+        def accept(summary):
+            summary["totals"].clear()
+            return True
+
+        accepted = studio_review.once(self.owner, self.paired(), decide=accept)
+        self.assertEqual(accepted["status"], "report_accepted")
+        self.assertEqual(accepted["totals"], r["totals"])
+        self.assertEqual(head(self.root), before)
+
+    def test_no_accept_on_decline_interruption_or_stale_owner(self):
+        from project_lab import studio_review
+
+        scratch = []
+        original = coverage._Session.cancel
+
+        def capture(jobs, *args):
+            scratch.append(jobs._config.parent)
+            return original(jobs, *args)
+
+        def interrupted(summary):
+            raise KeyboardInterrupt()
+
+        with (
+            patch.object(coverage._Session, "cancel", capture),
+            patch.object(
+                coverage._Session,
+                "accept",
+                side_effect=AssertionError("unexpected accept"),
+            ),
+        ):
+            row = studio_review.once(
+                self.owner, self.grant(), decide=lambda summary: False
+            )
+            self.assertEqual(row, dict(status="declined", committed=False))
+            with self.assertRaises(KeyboardInterrupt):
+                studio_review.once(self.owner, self.grant(), decide=interrupted)
+            with self.assertRaises(ValueError):
+                studio_review.once(self.owner, self.grant(), decide=lambda summary: 1)
+        self.assertEqual(len(scratch), 3)
+        self.assertTrue(all(not x.exists() for x in scratch))
+
+        def edit(summary):
+            self.live().trash(self.refs[0][0])
+            return True
+
+        with self.assertRaises(ValueError):
+            studio_review.once(self.owner, self.grant(), decide=edit)
+
+    def test_declines_ambiguous_or_broader_request(self):
+        from project_lab.studio_review import parse
+
+        for raw in (b'{"root":"a","root":"b"}', b" " * 65537):
+            with self.assertRaises(ValueError):
+                parse(raw)
+        for g in (
+            dict(self.grant(), scope="other"),
+            dict(self.grant(), expires=1),
+            dict(self.grant(), allow_full_decode=True),
+            dict(self.grant(), unknown="label"),
+            dict(self.paired(), allow_full_decode=1),
+        ):
+            self.assertEqual(self.send(g), (2, dict(status="rejected")))

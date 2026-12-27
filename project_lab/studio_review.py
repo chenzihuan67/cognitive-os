@@ -1,0 +1,122 @@
+"""One owner-initiated public trial. No network, interactive prompts or writes to memory."""
+
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+
+from media_lab.portable import label, number, path_check, require, unique
+from . import coverage
+from .project import Project
+
+
+def parse(raw):
+    """Local JSON on standard input. Keep item and project names out of argv."""
+
+    require(type(raw) is bytes and 0 < len(raw) <= 65536)
+    spec = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    require(type(spec) is dict and set(spec) == {"root", "expected", "grant"})
+    require(type(spec["root"]) is str and Path(spec["root"]).is_absolute())
+    require(label(spec["expected"], 128))
+    validate(spec["grant"])
+    return spec
+
+
+def validate(grant):
+    require(type(grant) is dict and grant.get("scope") == "public")
+    require(number(grant.get("expires"), 1))
+    common = {"scope", "kind", "expires", "allow_full_decode"}
+    if grant.get("kind") == "duration":
+        require(set(grant) == common | {"windows", "separate_windows"})
+        require(
+            grant["allow_full_decode"] is False
+            and type(grant["separate_windows"]) is bool
+        )
+    else:
+        require(
+            grant.get("kind") == "paired" and grant.get("allow_full_decode") is True
+        )
+        require(set(grant) == common | {"profiles", "examples", "additions", "cases"})
+        require(type(grant["profiles"]) is list and len(grant["profiles"]) == 2)
+
+
+def _submit(jobs, owner, spec):
+    if spec["kind"] == "duration":
+        return jobs.submit_duration(
+            owner,
+            "public",
+            spec["windows"],
+            separate_windows=spec["separate_windows"],
+            expires=spec["expires"],
+        )
+    return jobs.submit_lesson_preview(
+        owner,
+        "public",
+        *spec["profiles"],
+        spec["examples"],
+        spec["additions"],
+        spec["cases"],
+        expires=spec["expires"],
+        allow_full_decode=True,
+        compare_modes=True,
+    )
+
+
+def once(owner, grant, *, decide=None):
+    """The optional trusted local UI callback can accept a report only.
+
+    No callback means preview only. Neither choice adopts labels or features.
+    Release this request on every return, including an interrupted UI.
+    """
+    require(decide is None or callable(decide))
+    spec = deepcopy(grant)
+    validate(spec)
+    with coverage.session() as jobs:
+        task = _submit(jobs, owner, spec)
+        try:
+            require(jobs.run(owner, task) == "review")
+            preview = jobs.preview(owner, task)
+            require(all(number(x) for x in preview["totals"].values()))
+            finding = "duration"
+            if spec["kind"] == "paired":
+                from .joint_control import review
+
+                finding = review(preview["totals"])
+            proposal = dict(**preview, finding=finding, committed=False)
+            state = "preview_only"
+            if decide is not None:
+                choice = decide(deepcopy(proposal))
+                require(type(choice) is bool, "invalid review decision")
+                if choice:
+                    jobs.accept(owner, task)
+                    require(jobs.result(owner, task) == preview)
+                    state = "report_accepted"
+                else:
+                    return dict(status="declined", committed=False)
+            return dict(status=state, **proposal)
+        finally:
+            jobs.cancel(owner, task)
+
+
+def command(src, out):
+    try:
+        spec = parse(src.read(65537))
+        owner = Project(path_check(spec["root"], directory=True), spec["expected"])
+        report = once(owner, spec["grant"])
+    except (Exception, KeyboardInterrupt):
+        # Fixed public rejection. Never print arbitrary exception text, a local
+        # path, selection, label, binding, request identifier or model output.
+        print('{"status":"rejected"}', file=out)
+        return 2
+    print(json.dumps(report, allow_nan=False, sort_keys=True), file=out)
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 1 or sys.stdin.isatty():
+        print(
+            "Use a local redirected JSON request on stdin. Preview only.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    raise SystemExit(command(sys.stdin.buffer, sys.stdout))
