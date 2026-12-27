@@ -203,5 +203,84 @@
       }
     ],
     "height": 24
+  },
+  "edge_order": {
+    "head": "900ed5c91ca57c4a8d6069419fb28065a7a1856f",
+    "tree": "10ccc979b077e248aa583988e26c22078290e7e7",
+    "counts": {
+      "all": {
+        "abstained": 1,
+        "action_first": 115,
+        "hold": 1,
+        "no_positive": 0,
+        "ordered": 277,
+        "previous_correct_held": 1,
+        "previous_error_held": 0,
+        "sound_first": 162,
+        "witnessed": 76,
+        "wrong_order": 0
+      },
+      "marked": {
+        "abstained": 81,
+        "action_first": 92,
+        "hold": 32,
+        "no_positive": 49,
+        "ordered": 228,
+        "previous_correct_held": 7,
+        "previous_error_held": 21,
+        "sound_first": 136,
+        "witnessed": 45,
+        "wrong_order": 0
+      },
+      "periodic": {
+        "abstained": 101,
+        "action_first": 89,
+        "hold": 37,
+        "no_positive": 64,
+        "ordered": 213,
+        "previous_correct_held": 9,
+        "previous_error_held": 24,
+        "sound_first": 124,
+        "witnessed": 40,
+        "wrong_order": 0
+      }
+    },
+    "seal": "21b3cc85c0f3f29307d70444fc7a93288f4b13be0891885c37fc79b69baeeb89",
+    "conditions": "retrospective whole-frame labels from continuous event intervals with a shared clock",
+    "synthetic_grid": 20736,
+    "focused_passed": 3,
+    "skipped": 0,
+    "included_in": {
+      "batch": 4,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 50,
+        "skipped": 0,
+        "total": 50
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    }
+  },
+  "boundary_stress": {
+    "head": "6e54fb303a520db2ac2e189df4520603e7a6d253",
+    "tree": "e19d50a9509865abcc7a3b454654143bd4a4afdd",
+    "passed": 1,
+    "skipped": 0,
+    "missing_errors": 0,
+    "incorrect_action_first": 44,
+    "incorrect_errors": 20,
+    "incorrect_hold": 222,
+    "incorrect_runs": 936,
+    "incorrect_sound_first": 44,
+    "incorrect_witnessed": 626,
+    "missing_action_first": 12,
+    "missing_hold": 286,
+    "missing_runs": 936,
+    "missing_sound_first": 12,
+    "missing_witnessed": 626
   }
 }

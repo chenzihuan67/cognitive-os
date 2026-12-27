@@ -57,6 +57,30 @@ python3 -B -m project_lab.scope_observed timing "$PERCEPTION" "$CLOCKS" --seal "
 python3 -B -m project_lab.scope_observed learning "$REFERENCE" "$FEATURES" "$WORK" "$PREVIOUS" --seal "$LEARNING_SEAL" --answers "$PERCEPTION/mc_question_valid_annotations.json"
 ```
 
+## 有边界证据才报先后会牺牲多少判断
+
+[离线判据](edge_order.py)假设动作只有一个连续区间，动作和声音共用时钟。对每个采样帧，先由已有动作标注生成“完全在内”“已知不完全在内”或“未知”。判定函数只接收帧区间、这些标记和声音时标。它不接收动作起止点。真实使用时无法从没有索引或未检出动作推导第二种标记，因此没有接入日常决策或扩大工作室读取范围。
+
+有完整正帧才能作答。与声音有正时长交集时可确认重叠。若动作之前有已核验的非完整成员帧，则该帧的起点早于动作起点。声音最晚到这里结束才报声音在先。反向使用动作后方非完整成员帧的终点。该帧可能与动作部分重叠，不能用靠近动作的一端作界限。没有支持证据时暂缓。两条正帧之间插入一条明确负帧与连续性假设冲突，拒绝判定。
+
+900ed5c 在原 354 对公开时标上先封存判据，再与[原规则一](SAMPLING-CHANGES.md)逐对比较。下表“改为暂缓”仅计原规则给过先后顺序的情况。
+
+|取帧|报先后|其中错误|重叠证据|全部暂缓|原误判改为暂缓|原正确改为暂缓|
+|---|---:|---:|---:|---:|---:|---:|
+|周期|213|0|40|101|24|9|
+|增补|228|0|45|81|21|7|
+|完整时钟|277|0|76|1|0|1|
+
+增补时的 21 对误判没有得到新的识别结果，全部转为暂缓。另有 7 对原本正确的判断也转为暂缓。即使完整时钟也有 1 对缺少侧面证据。真实标注同时用于生成理想成员关系和判定对错，这只验证时间推理的取舍，不能用来估计动作检测器表现。
+
+**误标会破坏结论。** [合成检验](test_event_paths.py)在四帧、八刻度网格上穷举动作与声音区间及已知标记的所有缺失组合，共 20,736 种。另在至少有两条完整正帧时，将第一条或最后一条分别改为未知和错误负标。每种干预各 936 组。未知时报先后 24 次，错误 0 次。错误负标时报先后 88 次，错误 20 次。两个场景各自还有 626 次直接重叠。没有可靠标注时必须保留未知。合成样本不代表自然误标比例。
+
+```sh
+python3 -B -m project_lab.edge_order "$PERCEPTION" "$CLOCKS"
+python3 -B -m project_lab.edge_order "$PERCEPTION" "$CLOCKS" --seal "$EDGE_SEAL"
+python3 -B -m unittest project_lab.test_event_paths.WholeFrameBounds project_lab.test_event_paths.MembershipReliability
+```
+
 ## 复核边界
 
 80035c8 在隔离 V8 中运行两个 CommonJS 入口，32 条检查通过，含不一致输入和来源核对。只使用[回执列出的固定文件](SCOPE-COUNTS.json)。6b4c6b8 的原生 Node 复验与 V8 相符。两项 Python 恢复隔离测试均已通过，详见[交接](PROGRESS.md)。
