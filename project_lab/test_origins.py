@@ -335,12 +335,53 @@ class AudioBridge(unittest.TestCase):
         self.assertEqual(self.grants()[self.a], [True, True])
         self.assertEqual(self.grants()[self.d], [True, True])
 
-    def test_no_space_to_suspend_rolls_back(self):
+    def seed_speech_revisions(self, count):
         view = self.live()._view
         with view.transaction() as (db, doc):
             history = doc["items"][self.a]["units"][0]["history"]
-            history.extend(dict(history[0], revision=i) for i in range(2, 65))
+            history.extend(dict(history[0], revision=i) for i in range(2, count + 1))
             view.commit(db, doc)
+
+    def test_speech_last_revision_reserved_for_suspension(self):
+        self.seed_speech_revisions(62)
+        self.live().correct(self.a, 0, 62, "南海站", teach=True)
+        owner = self.live()
+        mark = head(self.root)
+        for edit in (owner.preview, owner.correct):
+            with self.assertRaisesRegex(ValueError, "reserve.*suspension"):
+                edit(self.a, 0, 63, "南海站", teach=True)
+            self.assertEqual(head(self.root), mark)
+        self.assertEqual(owner.preview_removal(self.b)["suspended_speech"], 4)
+        owner.withdraw(self.b)
+        with self.live()._view.transaction() as (_, doc):
+            history = doc["items"][self.a]["units"][0]["history"]
+            self.assertEqual(len(history), 64)
+            self.assertTrue(history[-2]["teach"])
+            self.assertFalse(history[-1]["teach"])
+            self.assertEqual(history[-1]["value"], "南海站")
+        self.assertFalse(self.new_votes())
+
+    def test_last_speech_edit_may_save_without_teaching(self):
+        self.seed_speech_revisions(63)
+        dest = self.base / "before-final-edit"
+        stamp = self.live().export_active(dest)
+        other = Library.create(self.base / "other", restore=dest, expected=stamp)
+        with self.assertRaisesRegex(ValueError, "reserve.*suspension"):
+            other.correct(self.a, 0, 63, "南海站", teach=True)
+        self.assertEqual(other.current(), stamp)
+        self.assertFalse(self.live().preview(self.a, 0, 63, "东海站")["committed"])
+        for owner in (other, self.live()):
+            owner.correct(self.a, 0, 63, "东海站")
+        other.withdraw(self.b)
+        self.live().trash(self.b)
+        self.live().restore(self.b)
+        for owner in (other, self.live()):
+            self.assertTrue(owner.find("东海站"))
+        self.assertEqual(self.grants()[self.a], [False, False])
+
+    def test_no_space_to_suspend_rolls_back(self):
+        # An existing export may already contain a grant in slot 64.
+        self.seed_speech_revisions(64)
         owner = self.live()
         mark = head(self.root)
         for op in (owner.preview_removal, owner.trash, owner.withdraw):

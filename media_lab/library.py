@@ -239,6 +239,10 @@ def append_review(doc, key, n, revision, text, *, teach):
     require(number(n) and number(revision) and label(text) and type(teach) is bool)
     u = doc["items"][key]["units"][n]
     require(len(u["history"]) == revision, "revision conflict")
+    # Removing a different recording can split this speech family. Leave
+    # room for its non-teaching revision even when this item stays active.
+    if teach and u["channel"] == "speech":
+        require(revision + 1 < 64, "reserve last speech revision for suspension")
     u["history"].append(dict(revision=revision + 1, value=text, teach=teach))
 
 
