@@ -1,5 +1,7 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+[把草稿和选定的来源放在一起核对](LINKS.md)
+
 [Windows 单入口项目验收](WINDOWS.md)
 
 [用两处标点复查中间运动](BRACKETS.md)
