@@ -441,3 +441,71 @@ class DisjointOrder(unittest.TestCase):
         ):
             disjoint_order.study(None, None, "bad")
         run.assert_not_called()
+
+
+class ContinuousOrder(unittest.TestCase):
+    def test_inference_is_not_a_direct_witness(self):
+        from project_lab.continuous_order import decide
+
+        frames = [(0, 1, True), (1, 2, True), (2, 3, None), (3, 4, True), (4, 5, True)]
+        self.assertEqual(decide(frames, (2, 3)), "inferred_overlap")
+        self.assertEqual(decide(frames, (0, 2)), "witnessed")
+        self.assertEqual(decide(frames, (0, 1)), "hold")
+        self.assertEqual(
+            decide([(0, 1, True), (1, 2, False), (2, 3, True)], (1, 2)), "hold"
+        )
+        self.assertEqual(
+            decide([(i, i + 1, i % 2 == 0) for i in range(5)], (0, 5)), "conflict"
+        )
+        with self.assertRaises(ValueError):
+            decide([(0, 2, None), (1, 3, True)], (0, 3))
+
+    def test_against_all_continuous_intervals_including_partial_edges(self):
+        from project_lab.continuous_order import decide
+        from project_lab.disjoint_order import compare
+
+        # Frame and sound endpoints are multiples of three. Each open gap
+        # has two spare points, so even a subframe event fits. Include the
+        # region beyond the final frame; no implicit video-end constraint.
+        spans = [(0, 6), (6, 12), (15, 18), (21, 27), (27, 33)]
+        actions = [
+            (a, b, tuple(a <= x and y <= b for x, y in spans))
+            for a in range(38)
+            for b in range(a + 1, 39)
+        ]
+        sounds = [(a, b) for a in range(0, 36, 3) for b in range(a + 3, 37, 3)]
+        checked = 0
+        for flags in product((False, True, None), repeat=5):
+            possible = [
+                (a, b)
+                for a, b, ideal in actions
+                if sum(
+                    v is not None and v != w for v, w in zip(flags, ideal, strict=True)
+                )
+                <= 1
+            ]
+            frames = [(a, b, v) for (a, b), v in zip(spans, flags, strict=True)]
+            for c, d in sounds:
+                answers = {
+                    "action_first" if b <= c else "sound_first" if d <= a else "overlap"
+                    for a, b in possible
+                }
+                expected = (
+                    "conflict"
+                    if not answers
+                    else "hold"
+                    if len(answers) > 1
+                    else next(iter(answers))
+                )
+                actual = decide(frames, (c, d))
+                self.assertEqual(
+                    "overlap"
+                    if actual in ("inferred_overlap", "witnessed")
+                    else actual,
+                    expected,
+                )
+                other = compare(frames, (c, d))[1]
+                if other != "hold":
+                    self.assertEqual(actual, other)
+                checked += 1
+        self.assertEqual(checked, 18954)
