@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-teaching-c3a165b-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 12:19:47 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c3a165bd2cb9c0a3e86ad083ba04f4b52d369302",
-  "status": "Measure source replacement, abstention cost and cross-window checks with temporary Studio and isolated CPU tools."
+  "experimentHead": "4d05000b4327bdec0a351f23ffb516e065685753",
+  "status": "Code 73cd6e6, evidence 4d05000 in project_lab/TEACHING-TRIAL.md, REEL-GRANTS.md and PROGRESS.md. 193 distinct Linux CPU tests passed after splitting one incomplete combined run. Two multi-file timelines passed precise index grants and recovery checks. 16 new public targets, regular baseline 3 correct, replacement 2 and expansion 6, remaining held. Expansion introduced one new regular error and lost 3 prior correct answers on 76 scored regressions. No defaults changed. No Windows, core, private media, external inference or cost.",
+  "releasedAt": "2026-12-27 12:37:26 UTC",
+  "next": "Recheck PR #6, CI, branch, collaboration handoff and CAS. Use scored cases for regression only. Investigate source and class bias versus frame instability in new errors. Natural long video, resident Studio and home GPU remain unqualified."
 }
