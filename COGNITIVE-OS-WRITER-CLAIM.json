@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-separate-windows-9607414-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 09:59:10 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "9607414270023de40770b99da9e8a1bb8a8cabc1",
-  "status": "Resuming at 9607414. Prior handoff in project_lab/CURRENT-REVIEWS.md.",
-  "next": "Validate explicit independent windows, compare picture and sound controls, verify CPU regression and document results, then release."
+  "experimentHead": "763296bfc482976777213d6de56aa71fe8087f41",
+  "status": "Code 0a450e1. Evidence 763296b in project_lab/SEPARATE-WINDOWS.md, SEPARATE-WINDOWS.json and PROGRESS.md. Explicit disjoint grants for repeated videos. 44 index-only reports without payload reads, 88 separate full-media timeline and PCM checks, 2048 generated clocks, 231 paired teacher-loss conditions, recovery and encoder replacement checks. Initial group 2 timeout during concurrent decode, recovered from first checkpoint. Linux 423 project tests passed and one Node skip passed separately. No Windows, core edits, private media, external models or paid services.",
+  "next": "Recheck PR #6, CI, collaboration protocol, branch and CAS before work. Do not repeat the same study or change defaults based on coverage of old material. Keep index-only cut boundaries independent. Future quality evaluation should use newly eligible and independent public sources, with control selection frozen before scoring. No household GPU or resident Studio qualification.",
+  "releasedAt": "2026-12-27 10:14:19 UTC"
 }
