@@ -370,3 +370,74 @@ class MembershipReliability(unittest.TestCase):
             self.assertEqual(
                 counts[kind + "_action_first"], counts[kind + "_sound_first"]
             )
+
+
+class DisjointOrder(unittest.TestCase):
+    @staticmethod
+    def frames(bits):
+        return [(i, i + 1, x) for i, x in enumerate(bits)]
+
+    def test_both_groups_must_support_the_same_claim(self):
+        from project_lab.disjoint_order import compare
+
+        self.assertEqual(
+            compare(self.frames([False, False, True, True]), (0, 1)),
+            ("sound_first", "hold"),
+        )
+        self.assertEqual(
+            compare(self.frames([False, False, False, True, True]), (0, 1)),
+            ("sound_first", "sound_first"),
+        )
+        self.assertEqual(
+            compare(self.frames([True] * 4), (F(5, 4), F(7, 4))), ("witnessed", "hold")
+        )
+        self.assertEqual(
+            compare(self.frames([True] * 4), (1, 3)), ("witnessed", "witnessed")
+        )
+        self.assertEqual(
+            compare(self.frames([True, False, True]), (0, 3)), ("conflict", "hold")
+        )
+        with self.assertRaises(ValueError):
+            compare([(0, 3, True), (2, 4, True)], (1, 3))
+        with self.assertRaises(ValueError):
+            compare([(0, 4, True), (2, 4, None)], (0, 2))
+        with self.assertRaises(ValueError):
+            compare(self.frames([False, 1, True]), (1, 2))
+
+    def test_irregular_gaps_unknowns_and_time_reversal(self):
+        from project_lab.disjoint_order import compare
+
+        swap = {"action_first": "sound_first", "sound_first": "action_first"}
+        cases = [(0, 1), (1, 4), (3, 6), (2, 9), (7, 10), (9, 11)]
+        outcomes = set()
+        for flags in product((True, False, None), repeat=5):
+            spans = [(i, i + 1, v) for i, v in zip((0, 2, 4, 7, 9), flags, strict=True)]
+            for c, d in cases:
+                original = compare(spans, (c, d))
+                known = [t for t in spans if t[2] is not None]
+                self.assertEqual(compare(known, (c, d)), original)
+                reverse = [(11 - b, 11 - a, t) for a, b, t in reversed(spans)]
+                self.assertEqual(
+                    compare(reverse, (11 - d, 11 - c)),
+                    tuple(swap.get(v, v) for v in original),
+                )
+                outcomes.add(original[1])
+        self.assertEqual(outcomes, {"action_first", "sound_first", "witnessed", "hold"})
+
+    def test_beyond_single_error_assumption_can_be_wrong(self):
+        from project_lab.disjoint_order import compare
+
+        # For a true action [2,4) the first TWO frame labels are false
+        # positives. No disjoint vote protects against this shared error.
+        self.assertEqual(compare(self.frames([True] * 4), (0, 2))[1], "witnessed")
+
+    def test_unsealed_comparison_never_opens_previous_scoring(self):
+        from project_lab import disjoint_order
+        from unittest.mock import patch
+
+        with (
+            patch.object(disjoint_order.prior, "run") as run,
+            self.assertRaisesRegex(ValueError, "unsealed"),
+        ):
+            disjoint_order.study(None, None, "bad")
+        run.assert_not_called()
