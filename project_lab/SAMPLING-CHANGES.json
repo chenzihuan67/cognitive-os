@@ -1,0 +1,97 @@
+{
+  "format": "cos-sampling-changes/1",
+  "base": "4ba59fd24f2f045880429c0fb64111880aa4e836",
+  "timing": "e6efbce0318f32a5e6d703f23060ed02047bc7e1",
+  "pending_python": "e70f94073d0aaced5226e0a47994704476603ca1",
+  "input": "REVIEW-LIFECYCLE.json",
+  "input_blob": "529bb862c5a061a3cde2fa083b4bb173b33c2e90",
+  "source_seal": "257ea8920ddc7c7eef917c91baf65fafb542bd607f5867f890f483d0aba83a43",
+  "execution": "isolated V8 CommonJS subset, in-memory project_lab directory",
+  "private_material": false,
+  "production": false,
+  "hosted_jobs": false,
+  "windows": false,
+  "model_calls": 0,
+  "node_cli": false,
+  "studio_executed": false,
+  "public_pair_ids_replayed": false,
+  "counts_only": {
+    "pairs": 354,
+    "rules": {
+      "periodic": {
+        "envelope": {
+          "calls": 246,
+          "errors": 24,
+          "held": 68,
+          "overlapSeen": 40
+        },
+        "noHit": {
+          "calls": 250,
+          "errors": 28,
+          "held": 64,
+          "overlapSeen": 40
+        }
+      },
+      "marked": {
+        "envelope": {
+          "calls": 256,
+          "errors": 21,
+          "held": 53,
+          "overlapSeen": 45
+        },
+        "noHit": {
+          "calls": 260,
+          "errors": 25,
+          "held": 49,
+          "overlapSeen": 45
+        }
+      },
+      "all": {
+        "envelope": {
+          "calls": 278,
+          "errors": 0,
+          "held": 0,
+          "overlapSeen": 76
+        },
+        "noHit": {
+          "calls": 278,
+          "errors": 0,
+          "held": 0,
+          "overlapSeen": 76
+        }
+      }
+    },
+    "delta": {
+      "tables": 80,
+      "ranges": {
+        "falseOrderToWitness": [
+          0,
+          5
+        ],
+        "falseOrderToGap": [
+          0,
+          4
+        ],
+        "gapToWitness": [
+          0,
+          4
+        ],
+        "missingToFalseOrder": [
+          0,
+          2
+        ],
+        "persistentFalseOrder": [
+          19,
+          21
+        ]
+      },
+      "newlyWitnessed": 5,
+      "newlySeparate": 13
+    }
+  },
+  "test": {
+    "assertions": 8209,
+    "tables": 80,
+    "nested": 8100
+  }
+}
