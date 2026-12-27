@@ -328,3 +328,45 @@ class WholeFrameBounds(unittest.TestCase):
                     self.assertIn(result, ("hold", "no_positive"))
                 counts += 1
         self.assertEqual(counts, 20736)
+
+
+class MembershipReliability(unittest.TestCase):
+    def test_missing_and_wrong_edge_labels_have_different_costs(self):
+        from collections import Counter
+        from project_lab.edge_order import decide
+
+        # Drop the first OR last complete member of a continuous action.
+        # Compare a missing label with a wrong negative for that same frame.
+        intervals = [(a, b) for a in range(8) for b in range(a + 1, 9)]
+        counts = Counter()
+        for lo, hi in intervals:
+            frames = [(i, i + 2, lo <= i and i + 2 <= hi) for i in range(0, 8, 2)]
+            positive = [i for i, (_, _, ok) in enumerate(frames) if ok]
+            if len(positive) < 2:
+                continue
+            for edge in (positive[0], positive[-1]):
+                for sound in intervals:
+                    c, d = sound
+                    for replacement in (None, False):
+                        sample = frames.copy()
+                        sample[edge] = (*frames[edge][:2], replacement)
+                        result = decide(sample, sound)
+                        kind = "missing" if replacement is None else "incorrect"
+                        counts[kind + "_runs"] += 1
+                        counts[kind + "_" + result] += 1
+                        if (
+                            result == "sound_first"
+                            and d > lo
+                            or result == "action_first"
+                            and hi > c
+                        ):
+                            counts[kind + "_errors"] += 1
+                        if result == "witnessed":
+                            self.assertLess(max(c, lo), min(d, hi))
+        self.assertEqual(counts["missing_errors"], 0)
+        self.assertGreater(counts["incorrect_errors"], 0)
+        self.assertEqual(counts["missing_runs"], counts["incorrect_runs"])
+        for kind in ("missing", "incorrect"):
+            self.assertEqual(
+                counts[kind + "_action_first"], counts[kind + "_sound_first"]
+            )
