@@ -52,10 +52,11 @@ def _text_positions(data):
     return rows
 
 
-def _entries(view, db, doc, scope, marks):
+def _entries(view, db, doc, scope, marks, *, verified=None):
     require(label(scope, 64) and type(marks) in (list, tuple) and 1 <= len(marks) <= 32)
     seen = set()
-    verified = {}
+    if verified is None:
+        verified = {}
     result = []
     for selection in marks:
         require(type(selection) in (list, tuple) and len(selection) == 3)
@@ -124,7 +125,7 @@ def issue(view, scope, marks):
         return _issue(doc, _entries(view, db, doc, scope, marks))
 
 
-def _validate(view, db, doc, scope, packet):
+def _validate(view, db, doc, scope, packet, *, verified=None):
     require(
         type(packet) is dict
         and set(packet) == {"format", "version", "references", "seal"}
@@ -153,7 +154,7 @@ def _validate(view, db, doc, scope, packet):
         )
     )
     require(label(packet["seal"], 64))
-    entries = _entries(view, db, doc, scope, [r[:3] for r in refs])
+    entries = _entries(view, db, doc, scope, [r[:3] for r in refs], verified=verified)
     require([r for r, _, _ in entries] == refs, "source changed")
     payload = dict(format=FORMAT, version=version, references=refs)
     require(digest(encoded(payload)) == packet["seal"], "changed reference list")

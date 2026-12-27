@@ -240,6 +240,35 @@ class Project:
 
         return change(self._view, keys, split=True, preview=preview, term=term)
 
+    def bind_note(self, scope, mark, packet):
+        from .links import bind
+
+        return bind(self._view, scope, mark, packet)
+
+    def refresh_note(self, scope, note):
+        from .links import refresh
+
+        return refresh(self._view, scope, note)
+
+    def linked_notes(self, scope, notes):
+        from .links import page
+
+        return page(self._view, scope, notes)
+
+    def note_sheet(
+        self, scope, notes, destination, *, include_text=False, neighbors=False
+    ):
+        from .links import export
+
+        return export(
+            self._view,
+            scope,
+            notes,
+            destination,
+            include_text=include_text,
+            neighbors=neighbors,
+        )
+
     def cite(self, scope, marks):
         from .citations import issue
 

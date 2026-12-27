@@ -27,6 +27,23 @@ def run(argv=None):
     c.add_argument("unit", type=int)
     c.add_argument("language", choices=("eng", "chi_sim", "jpn"))
     c.add_argument("--tessdata", type=Path, required=True)
+    c = cmd("bind-note")
+    c.add_argument("scope")
+    c.add_argument("key")
+    c.add_argument("unit", type=int)
+    c.add_argument("revision", type=int)
+    c.add_argument("packet", type=Path)
+    c = cmd("refresh-note")
+    c.add_argument("scope")
+    c.add_argument("file", type=Path)
+    for name in ("linked-notes", "note-sheet"):
+        c = cmd(name)
+        c.add_argument("scope")
+        if name == "note-sheet":
+            c.add_argument("destination", type=Path)
+            c.add_argument("--include-text", action="store_true")
+            c.add_argument("--neighbors", action="store_true")
+        c.add_argument("notes", nargs="+", type=Path)
     c = cmd("cite")
     c.add_argument("scope")
     c.add_argument(
@@ -466,6 +483,26 @@ def run(argv=None):
         return dict(removed=project.drop_index(model))
     if args.cmd == "screen":
         return project.screen(args.key, args.unit, args.language, args.tessdata)
+    if args.cmd in ("bind-note", "refresh-note", "linked-notes", "note-sheet"):
+        from .citations import from_file
+
+        if args.cmd == "bind-note":
+            return project.bind_note(
+                args.scope, (args.key, args.unit, args.revision), from_file(args.packet)
+            )
+        if args.cmd == "refresh-note":
+            return project.refresh_note(args.scope, from_file(args.file))
+        require(len(args.notes) <= 8)
+        notes = [from_file(p) for p in args.notes]
+        if args.cmd == "linked-notes":
+            return project.linked_notes(args.scope, notes)
+        return project.note_sheet(
+            args.scope,
+            notes,
+            args.destination,
+            include_text=args.include_text,
+            neighbors=args.neighbors,
+        )
     if args.cmd == "cite":
         return project.cite(args.scope, [(k, int(n), int(r)) for k, n, r in args.mark])
     if args.cmd in ("resolve", "refresh-citations"):

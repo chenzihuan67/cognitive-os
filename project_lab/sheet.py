@@ -135,6 +135,13 @@ def _card(i, row, parts):
         if "text" in row
         else ""
     )
+    lines = []
+    for draft in row.get("draft", []):
+        line = f"草稿单元 {draft['unit']} · 修订 {draft['revision']}"
+        quoted = (
+            f'<bdi dir="auto">{_plain(draft["text"])}</bdi>' if "text" in draft else ""
+        )
+        lines.append(f'<div class="note"><span>{line}</span>{quoted}</div>')
     images = []
     for n, shot in sorted(row["shots"].items()):
         label = " / ".join(shot["at"])
@@ -144,7 +151,7 @@ def _card(i, row, parts):
             f"<figcaption>{label}<span>#{local}</span></figcaption></figure>"
         )
     return f"""<article>
-    <header><span class="id">{i:02}</span><h2>{title}</h2><span class="badge">片段 {source + 1} · 单元 {row["unit"]} · 修订 {rev}</span></header>
+    {"".join(lines)}<header><span class="id">{i:02}</span><h2>{title}</h2><span class="badge">片段 {source + 1} · 单元 {row["unit"]} · 修订 {rev}</span></header>
     <p class="clock">{interval} 秒</p>{content}
     <div class="strip">{"".join(images)}</div></article>"""
 
@@ -160,15 +167,18 @@ def render(stamp, parts, rows):
     cards = "".join(_card(i, r, parts) for i, r in enumerate(rows, 1))
     count = sum(p["frames"] for p in parts)
     text = "含选定文字" if "text" in rows[0] else "未导出文字字段"
+    linked = "draft" in rows[0]
+    heading = "草稿与画面核对" if linked else "视频证据"
+    caveat = "关联由人选定，内容是否吻合需核对。" if linked else ""
     raw = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>视频证据 · Cognitive OS</title><style>{css}</style></head>
+<title>{heading} · Cognitive OS</title><style>{css}</style></head>
 <body><main>
 <div class="brand"><span>COGNITIVE OS</span><span>本地副本 · {text}</span></div>
-<h1>视频证据</h1><p class="intro">{len(rows)} 条标记　{len(parts)} 段视频　{count:,} 帧已解码</p>
-<aside>画面本身可能包含文字和人物。此页是独立的明文副本，源项目撤回或校正后不会更新。</aside>
+<h1>{heading}</h1><p class="intro">{len(rows)} 条标记　{len(parts)} 段视频　{count:,} 帧已解码</p>
+<aside>{caveat}画面本身可能包含文字和人物。此页是独立的明文副本，源项目撤回或校正后不会更新。</aside>
 {cards}
 <footer>按片段内的显示时间选帧。帧号从 0 开始。画面是缩略图，不能代替完整录像。<br>项目快照 {digest(stamp.encode())[:16]}</footer>
 </main></body></html>"""
@@ -178,6 +188,16 @@ def render(stamp, parts, rows):
 
 
 def export(view, destination, marks, *, include_text=False, neighbors=False):
+    return _export(
+        view,
+        destination,
+        lambda db, doc: _select(doc, marks, include_text),
+        include_text,
+        neighbors,
+    )
+
+
+def _export(view, destination, select, include_text, neighbors):
     require(type(include_text) is bool and type(neighbors) is bool)
     dest = Path(destination)
     parent = path_check(dest.parent, True)
@@ -194,9 +214,9 @@ def export(view, destination, marks, *, include_text=False, neighbors=False):
             else dest.is_reserved()
         )
         require(":" not in dest.name and not reserved)
-    with view.transaction() as (_, doc):
+    with view.transaction() as (db, doc):
         token = receipt(doc)
-        keys, rows = _select(doc, marks, include_text)
+        keys, rows = select(db, doc)
     parts, proof = _gather(view, doc, keys, rows, neighbors)
     data = render(token, parts, rows)
     # No plaintext on disk until a second, live owner transaction.

@@ -32,12 +32,32 @@ def demo(base, out):
             p.correct(key, unit, 0, "背包向右移动，经过车身。")
             revision = 1
         marks.append((key, unit, revision))
+    draft = base / "questions.txt"
+    draft.write_text(
+        "方块最后停在框内还是框外？\n背包朝哪边移动？\n圆形最初和最后各是什么颜色？\n未选段落",
+        encoding="utf-8",
+    )
+    draft_key = Project(root, head(root)).add([draft])
     start = head(root)
     reference = Project(root, start).reel([k for k, _, _ in marks])["display_digest"]
-    args = [str(root), "--expected", start, "sheet", str(out), "--include-text"]
-    for key, n, revision in marks:
-        args += ["--mark", key, str(n), str(revision)]
-    result = run(args)
+    p = Project(root, start)
+    args = [str(root), "--expected", start]
+    files = []
+    for i, mark in enumerate(marks):
+        packet = p.cite("public", [mark])
+        if i == 1:
+            observed = p.lookup("public", text="经过车身")
+            require(observed["sources"] == packet and observed["model_calls"] == 0)
+        note = p.bind_note("public", (draft_key, i, 0), packet)
+        file = base / f"note-{i}.json"
+        file.write_text(json.dumps(note), encoding="utf-8")
+        files.append(str(file))
+    linked = run(args + ["linked-notes", "public", *files])
+    require(
+        len(linked["items"]) == 3
+        and all(i["motivation"] == "linking" for i in linked["items"])
+    )
+    result = run(args + ["note-sheet", "public", str(out), *files, "--include-text"])
     data = read(out / "index.html")
     require(start == head(root) and reference == result["display_digest"])
     require(
@@ -47,7 +67,13 @@ def demo(base, out):
     )
     require("向左" not in data.decode() and "经过车身" in data.decode())
     require(all(k.encode() not in data for k, _, _ in marks))
+    require(
+        "未选段落" not in data.decode()
+        and "背包朝哪边" in data.decode()
+        and draft_key.encode() not in data
+    )
     return dict(
+        draft_links=3,
         sheet_trial="public/1",
         parts=3,
         decoded=72,
