@@ -6,16 +6,90 @@ adapter. This is an owner-side experiment. No persistence in the real Studio.
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+from fractions import Fraction
 import json
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Lock
+from threading import Event, Lock
+from time import monotonic_ns, time_ns
 from uuid import uuid4
 
 from media_lab.align import _verify_audio
 from media_lab.changes import changes
-from media_lab.portable import ID, digest, encoded, label, require, unique
+from media_lab.evidence import bounds
+from media_lab.portable import ID, digest, encoded, label, number, require, unique
+
+
+class _Expiry:
+    """A reopened session must not renew a grant, even if the wall clock moves."""
+
+    def __init__(self, expires):
+        require(number(expires, 1), "invalid expiry")
+        self.end = expires * 1_000_000_000
+        self.limit = monotonic_ns() + self.end - time_ns()
+        self.elapsed = Event()
+        self.check()
+
+    def check(self):
+        if time_ns() >= self.end or monotonic_ns() >= self.limit:
+            self.elapsed.set()
+        require(not self.elapsed.is_set(), "expired frame request")
+
+
+def _windows(scope, windows):
+    """Copy the owner's explicit list. Equivalent rational times deduplicate."""
+    require(label(scope, 64) and type(windows) in (list, tuple))
+    require(1 <= len(windows) <= 128)
+    chosen = {}
+    for row in windows:
+        require(type(row) in (list, tuple) and len(row) == 4)
+        key, start, stop, rate = row
+        require(type(key) is str and re.fullmatch(ID, key) and key not in chosen)
+        require(number(start) and number(stop) and number(rate, 1) and start < stop)
+        a, b = Fraction(start, rate), Fraction(stop, rate)
+        chosen[key] = (a.as_integer_ratio(), b.as_integer_ratio())
+    return scope, tuple(sorted(chosen.items()))
+
+
+def _contained(item, limits):
+    require(item["assets"][0]["kind"] in ("mp4", "mov"), "expected video")
+    start, stop = (Fraction(*pair) for pair in limits)
+    end = None
+    count = 0
+    for row in item["units"]:
+        if row["channel"] != "frame":
+            continue
+        left, right = bounds(row)
+        # Gaps are expected in a sparse index. Never infer their contents.
+        require(row["asset"] == 0 and (left == 0 if end is None else left >= end))
+        require(left < right <= 120, "invalid frame clock")
+        count += start <= left and right <= stop
+        end = right
+    require(end is not None and stop <= end, "outside indexed video")
+    return count
+
+
+def _indexed(view, selection, cancel, expiry):
+    """Owner-side metadata only. Never use _measure, even for an empty hit set."""
+    scope, windows = selection
+    expiry.check()
+    with view.transaction() as (_, doc):
+        items = doc["items"]
+        require(
+            all(k in items and items[k]["scope"] == scope for k, _ in windows),
+            "unavailable selection",
+        )
+    # Run cancellation callbacks outside the project transaction. A new
+    # transaction at submission rechecks this snapshot against the live gate.
+    total = 0
+    for key, limits in windows:
+        require(not cancel(), "measurement cancelled")
+        expiry.check()
+        total += _contained(items[key], limits)
+    require(not cancel(), "measurement cancelled")
+    expiry.check()
+    return [dict(indexed_positions=total)]
 
 
 def _measure(view, cancel, selection=None):
@@ -87,6 +161,12 @@ class _Binding:
     payload: bytes
     totals: bytes
     count: int
+    report_rows: int
+    expiry: _Expiry | None
+
+    def check_time(self):
+        if self.expiry is not None:
+            self.expiry.check()
 
 
 class _Session:
@@ -151,14 +231,21 @@ class _Session:
         )
         return self._submit(owner, (scope, tuple(sorted(chosen))), cancel)
 
-    def _submit(self, owner, selection, cancel):
+    def submit_ranges(self, owner, scope, windows, *, expires, cancel=lambda: False):
+        """Grant one [start, stop) interval per video until a UTC Unix second."""
+        deadline = _Expiry(expires)
+        return self._submit(owner, _windows(scope, windows), cancel, expiry=deadline)
+
+    def _submit(self, owner, selection, cancel, *, expiry=None):
         view = owner._view
         stamp = view.current()
-        identity = (
-            ["public-video-check/1", stamp]
-            if selection is None
-            else ["selected-video-check/1", stamp, selection]
-        )
+        if expiry is not None:
+            expiry.check()
+            identity = ["indexed-frames/1", stamp, selection, expiry.end]
+        elif selection is not None:
+            identity = ["selected-video-check/1", stamp, selection]
+        else:
+            identity = ["public-video-check/1", stamp]
         # Handover preserves the content revision, but not the authority to
         # reuse jobs. Keep the location in this bounded session only. Neither
         # the local path nor a deterministic path token enters Studio.
@@ -168,23 +255,46 @@ class _Session:
             for prior in self._issued.values():
                 if (prior.location, prior.selection_hash) == key:
                     require(prior.source == stamp)
+                    prior.check_time()
                     return prior.request
             require(key not in self._measuring, "already measuring")
             require(len(self._issued) + len(self._measuring) < 32, "session budget")
             self._measuring.add(key)
         try:
-            rows = _measure(view, cancel, selection)
+            if expiry is None:
+                rows = _measure(view, cancel, selection)
+                count = len(rows)
+            else:
+                rows = _indexed(view, selection, cancel, expiry)
+                count = len(selection[1])
             payload = _csv(rows)
             totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
             with view.transaction(), self._lock:
+                if expiry is not None:
+                    expiry.check()
                 # Same title deliberately. Studio's opaque ID is the binding.
                 request = uuid4().hex
                 require(request not in self._issued)
                 project = self._app.project("Public evidence")
                 self._app.submit(project, request, "report", payload)
-                self._issued[request] = _Binding(
-                    project, request, stamp, location, key[1], payload, totals, len(rows)
+                binding = _Binding(
+                    project,
+                    request,
+                    stamp,
+                    location,
+                    key[1],
+                    payload,
+                    totals,
+                    count,
+                    len(rows),
+                    expiry,
                 )
+                self._issued[request] = binding
+                try:
+                    binding.check_time()
+                except ValueError:
+                    self._app.decide(request, "revoke")
+                    raise
             return request
         finally:
             with self._lock:
@@ -201,12 +311,15 @@ class _Session:
         self._app.decide(request, "revoke")
 
     def run(self, owner, request):
-        self._bound(owner, request)
+        b = self._bound(owner, request)
+        b.check_time()
         owner._view.current()
         require(self.state(owner, request) == "queued", "no repeat execution")
+        b.check_time()
         self._app.run(request)
         try:
             owner._view.current()
+            b.check_time()
         except (ValueError, OSError):
             if self.state(owner, request) == "review":
                 self.cancel(owner, request)
@@ -221,7 +334,11 @@ class _Session:
             encoded(summary)
             == encoded(
                 {
-                    name: dict(rows=b.count, known_sum=value, missing=0)
+                    name: dict(
+                        rows=b.report_rows,
+                        known_sum=value,
+                        missing=0,
+                    )
                     for name, value in counts.items()
                 }
             ),
@@ -231,10 +348,12 @@ class _Session:
 
     def accept(self, owner, request):
         b = self._bound(owner, request)
+        b.check_time()
 
         def guard(db):
             task = self._check(db, b)
             self._verify(b, task["output"])
+            b.check_time()
 
         with owner._view.transaction():
             require(self.state(owner, request) == "review")
@@ -244,11 +363,14 @@ class _Session:
 
     def result(self, owner, request):
         b = self._bound(owner, request)
+        b.check_time()
         with owner._view.transaction():
             require(self.state(owner, request) == "accepted", "no accepted result")
             suffix, body = self._app.result(request)
             require(suffix == "json")
-            return dict(active_items=b.count, totals=self._verify(b, body))
+            report = dict(active_items=b.count, totals=self._verify(b, body))
+        b.check_time()
+        return report
 
     def reopen(self):
         """Reopen the same live scratch session. No retries or forced takeover."""
@@ -282,3 +404,9 @@ def check_project(owner):
 def check_selection(owner, scope, items):
     with session() as jobs:
         return _finish(jobs, owner, jobs.submit_selected(owner, scope, items))
+
+
+def check_ranges(owner, scope, windows, *, expires):
+    with session() as jobs:
+        request = jobs.submit_ranges(owner, scope, windows, expires=expires)
+        return _finish(jobs, owner, request)
