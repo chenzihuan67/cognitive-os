@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-public-errors-96ef5e7-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-restored-pair-native-6b4c6b8-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 21:29:42 UTC",
-  "scope": "Isolated project_lab only. Offline counts for held answers after removal and clip-level timing evidence; focused checks and handoff. Native recovery tests in separate read-only context if available. No private inputs, hosted jobs or deployments.",
+  "claimedAt": "2026-12-27 21:39:02 UTC",
+  "scope": "Isolated project_lab Linux verification of two pending recovery grants and scope counters, targeted fixes, public timing and learning checks, handoff. No real private material, model calls, hosted jobs, Windows, configuration or production changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "6b4c6b8a6eef5cbbaaf48b61fcdce999f0620b64",
-  "releasedAt": "2026-12-27 21:33:54 UTC",
-  "status": "Re-read experimental head and 5 project_lab changes. V8 checks passed (32, including independent enumeration of 35960 layouts). No private inputs, model calls, Windows or hosted CI. Linux failed before process entry; no verified native result for the pending pair.",
-  "next": "Follow project_lab/PROGRESS.md. Check for any new receipt before running the two pending Sound.test_same_path_recovery_renews_only_* tests on working Linux. Verify both ran without skips. Review SCOPE-COUNTS.md for new offline findings, do not rerun old training or replay."
+  "experimentHead": "6b4c6b8a6eef5cbbaaf48b61fcdce999f0620b64"
 }
