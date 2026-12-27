@@ -1,0 +1,121 @@
+from collections import Counter
+from math import comb
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from project_lab import teaching_steps as trial
+
+
+class Steps(TestCase):
+    def test_every_single_addition_once(self):
+        rows = list(trial.additions(8))
+        self.assertEqual(len(rows), 1024)
+        self.assertEqual(len(set(rows)), 1024)
+        self.assertTrue(all(a & b == a and (b ^ a).bit_count() == 1 for a, b in rows))
+        self.assertEqual(
+            Counter(a.bit_count() for a, b in rows),
+            {k: comb(8, k) * (8 - k) for k in range(8)},
+        )
+        for width in (True, 0, 9, 1.0):
+            with self.assertRaises(ValueError):
+                list(trial.additions(width))
+
+    def test_counts_can_hide_loss_and_new_error_in_same_step(self):
+        answers = ["0", "1", "2", "3"]
+        a = ["0", "2", None, None]
+        b = ["1", "1", None, None]
+        results = trial.evaluate([[a, a], [b, b]], answers, 1)
+        for report in results["rules"].values():
+            self.assertEqual(report["initial"], report["final"])
+            counts = report["totals"]
+            for col in (
+                "gained",
+                "lost",
+                "new_errors",
+                "errors_no_longer_returned",
+                "hidden_losses",
+                "hidden_new_errors",
+            ):
+                self.assertEqual(counts[col], 1)
+
+    def test_abstention_cost_is_not_a_correction(self):
+        answers = ["0", "1", "2", "3"]
+        pair = [["0", "0", None, "3"], [None, None, None, "3"]]
+        results = trial.evaluate([pair] * 4, answers, 2)
+        self.assertEqual(
+            results["strict_cost"], {"lost_correct": 4, "removed_wrong": 4}
+        )
+        self.assertEqual(results["rules"]["strict"]["final"]["correct"], 1)
+        self.assertEqual(results["rules"]["strict"]["totals"]["steps"], 4)
+        self.assertEqual(results["rules"]["regular"]["totals"]["hidden_losses"], 0)
+
+    def test_partial_or_incoherent_results_are_rejected(self):
+        answers = ["0", "1", "2", "3"]
+        for pair in (
+            (answers, answers),
+            [answers, answers[:-1]],
+            [answers, answers[::-1]],
+            [[None] * 4, answers],
+            [[0] * 4, [None] * 4],
+            [["x"] * 4, [None] * 4],
+        ):
+            with self.assertRaises(ValueError):
+                trial.evaluate([pair] * 2, answers, 1)
+        with self.assertRaises(ValueError):
+            trial.evaluate([[answers, answers]] * 3, answers, 2)
+        with self.assertRaises(ValueError):
+            trial.evaluate([[answers, answers]] * 2, answers[:-1], 1)
+
+    def test_unsealed_result_cannot_open_public_answers(self):
+        roles = ([], [], ["a", "b", "c", "d"])
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            pair = [["0", "1", "2", "3"]] * 2
+            for part in range(16):
+                trial.pt.checkpoint(
+                    folder / f"part-{part}.json", ["token", part], [pair] * 16
+                )
+            with (
+                patch.object(trial, "_inputs", return_value=(roles, {}, {}, "token")),
+                patch.object(trial.studio_trial, "_labels") as open_answers,
+            ):
+                with self.assertRaisesRegex(ValueError, "unsealed"):
+                    trial.score(None, folder, None, "bad")
+                open_answers.assert_not_called()
+                seal = trial.digest(trial.encoded(["token", None, [pair] * 256]))
+                open_answers.return_value = (
+                    roles,
+                    {},
+                    dict(zip(roles[2], range(4), strict=True)),
+                )
+                result = trial.score(None, folder, None, seal)
+                self.assertEqual(result["rules"]["strict"]["totals"]["steps"], 1024)
+                self.assertEqual(result["strict_cost"]["lost_correct"], 0)
+
+    def test_shard_order_reuse_no_labels_and_partial_recovery(self):
+        roles = (["base"], [str(k) for k in range(8)], ["one"])
+
+        def fake(features, refs, cases, labels, arm, strict):
+            self.assertNotIn("one", labels)
+            return [(str(len(refs) % 4), None)]
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(trial, "_inputs", return_value=(roles, {}, {}, "t")),
+            patch.object(trial.comparison, "suggestions", side_effect=fake) as call,
+        ):
+            folder = Path(tmp)
+            sealed = trial.predict(None, folder, 3)
+            self.assertEqual(sealed["sets"], 64)
+            self.assertEqual(trial.predict(None, folder, 3), sealed)
+            self.assertEqual(call.call_count, 128)
+            final = trial.predict(None, folder)
+            self.assertEqual(final["sets"], 256)
+            self.assertNotEqual(final["seal"], sealed["seal"])
+            self.assertEqual(call.call_count, 512)
+            (folder / "part-3.json").write_text("{}")
+            with self.assertRaises(ValueError):
+                trial.predict(None, folder)
+            self.assertEqual(call.call_count, 512)
