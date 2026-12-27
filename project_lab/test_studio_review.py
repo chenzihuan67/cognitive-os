@@ -368,6 +368,58 @@ class Sound(TestCase):
             )
             self.assertEqual(review.once(self.owner, duration)["finding"], "duration")
 
+    def test_same_clip_sound_and_speech_have_separate_rights_after_reopen(self):
+        from media_lab import decode
+        from project_lab import studio_review as desk
+        from project_lab.project import _View
+
+        cue = dict(
+            kind="cues",
+            scope="public",
+            windows=[[self.key, 0, 1, 1]],
+            channel="speech",
+            allow_full_decode=False,
+            compare_frames=False,
+            separate_windows=True,
+            expires=self.until,
+        )
+        partial = desk._Pending(desk.prepare(self.owner, cue))
+        whole = desk._Pending(desk.prepare(self.owner, self.grant))
+        jobs = self.jobs
+        with patch.object(_View, "asset", side_effect=AssertionError("no decode")):
+            for handle, other in ((partial, self.grant), (whole, cue)):
+                with self.assertRaisesRegex(ValueError, "changed review grant"):
+                    desk._submit(jobs, handle, other)
+            small = desk._submit(jobs, partial, cue)
+            self.assertEqual(jobs.run(partial, small), "review")
+
+        with patch.object(decode, "waveform", wraps=decode.waveform) as wave:
+            audio = desk._submit(jobs, whole, self.grant)
+            self.assertNotEqual(small, audio)
+            self.assertEqual(jobs.run(whole, audio), "review")
+            self.assertEqual(wave.call_count, 1)
+
+        with patch.object(_View, "asset", side_effect=AssertionError("no reread")):
+            jobs.reopen()
+            for handle, other in ((partial, audio), (whole, small)):
+                for op in (jobs.preview, jobs.accept, jobs.cancel):
+                    with self.assertRaises(ValueError):
+                        op(handle, other)
+            counts = jobs.preview(whole, audio)["totals"]
+            self.assertEqual((counts["peaks"], counts["changed"]), (4, 3))
+            jobs.cancel(whole, audio)
+            jobs.reopen()
+            with self.assertRaises(ValueError):
+                desk._submit(jobs, whole, self.grant)
+            jobs.accept(partial, small)
+            self.assertEqual(
+                jobs.result(partial, small)["totals"], dict(indexed_cues=0)
+            )
+        self.owner.withdraw(self.key)
+        with self.assertRaises(ValueError):
+            jobs.result(partial, small)
+        jobs.cancel(partial, small)
+
     def test_owner_withdrawal_during_review_rejects_sound_report(self):
         from project_lab import studio_review as review
 

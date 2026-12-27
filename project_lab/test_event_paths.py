@@ -233,3 +233,36 @@ class ActionSoundOverlap(unittest.TestCase):
                 else:
                     expected = "interior_gap"
                 self.assertEqual(evidence(frames, act, sound), expected)
+
+
+class SamplingReplay(unittest.TestCase):
+    def test_false_order_may_turn_into_a_gap_not_a_witness(self):
+        from project_lab.sampling_replay import transitions
+
+        cells = {
+            ("looks_before", "witnessed", "witnessed"): 1,
+            ("looks_after", "interior_gap", "witnessed"): 2,
+            ("interior_gap", "witnessed", "witnessed"): 3,
+            ("missing_overlap", "looks_before", "witnessed"): 4,
+            ("looks_before", "looks_before", "witnessed"): 5,
+            ("missing_separate", "separate", "separate"): 6,
+        }
+        self.assertEqual(
+            transitions(cells),
+            dict(
+                falseOrderToWitness=1,
+                falseOrderToGap=2,
+                gapToWitness=3,
+                missingToFalseOrder=4,
+                persistentFalseOrder=5,
+            ),
+        )
+        for invalid in (
+            ("looks_after", "looks_before", "witnessed"),
+            ("witnessed", "interior_gap", "witnessed"),
+            ("interior_gap", "looks_after", "witnessed"),
+            ("missing_overlap", "witnessed", "separate"),
+            ("separate", "separate", "witnessed"),
+        ):
+            with self.assertRaises(ValueError):
+                transitions({invalid: 1})
