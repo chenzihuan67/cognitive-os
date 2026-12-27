@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-indexed-frames-5644e87-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 08:01:29 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "5644e87cc7911e5d9b9e5dde687a527fc735e835",
-  "status": "Single writer. Independent read-only studies alongside isolated project_lab development.",
-  "next": "Verify through local Linux CPU regression only and release with evidence."
+  "experimentHead": "823022466b7ff2a0442e8632b7ee1c24a126a255",
+  "status": "Code 22b1b9d, 190485a, bc1b8d2 and 0b8649c, evidence 8230224. See project_lab/INDEXED-RANGES.md and PROGRESS.md. Owner indexed-range counts matched 3517 intervals with no payload reads. Restored scene bindings now reject 10 obsolete replays. Reissue v4 bindings. Separate optional ordered audio reference detected all 16 track variants. Fixed three export errors discovered in regression. Final Linux project CPU 368 passed and 1 skipped, skipped Node case passed separately. Media CPU 113 passed. Strict review withheld correct answers too. No new CI, household dispatch, private inputs, weights, paid services or core changes.",
+  "next": "Recheck PR #6, latest branch, protocol on handoff/three-ai-collaboration-20261226 and the CAS writer. Prefer independently annotated public segments with complete five-frame coverage. Compare exact vs nearby sampling and strict abstention costs without reusing earlier accuracy scores. Probe compatibility of older readers after review retirement in synthetic projects. Daily Studio integration, private media and household GPU remain unqualified. No Windows dispatch.",
+  "releasedAt": "2026-12-27 08:22:06 UTC"
 }
