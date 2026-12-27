@@ -130,3 +130,61 @@ class Holdout(unittest.TestCase):
             trial.compare(
                 [(v, [p[0], p[0]], ok) for v, p, ok in teachers], controls, tests
             )
+
+    @unittest.skipUnless(find_spec("numpy"), "matrix replay")
+    def test_rewrapped_roles_rejected_even_for_one_encoder_or_reverse_order(self):
+        import numpy as np
+
+        def pair(seed):
+            x = np.random.default_rng(seed).normal(size=(2, 5, 9))
+            return list(x / np.linalg.norm(x, axis=2, keepdims=True))
+
+        teachers = [(0, pair(1), True)]
+        controls = [(1, pair(2), True)]
+        targets = {"other": (pair(3), True)}
+        trial._distinct_roles(teachers, controls, targets)
+        for slot in (0, 1):
+            for alias in (teachers, controls):
+                query = pair(3)
+                query[slot] = alias[0][1][slot][::-1]
+                with self.assertRaisesRegex(ValueError, "same frames"):
+                    trial.compare(teachers, controls, {"copy": (query, True)})
+        with self.assertRaisesRegex(ValueError, "same frames"):
+            trial.compare(teachers, teachers, targets)
+
+    @unittest.skipUnless(find_spec("numpy"), "matrix replay")
+    def test_limit_stops_before_next_input_is_opened(self):
+        from unittest.mock import Mock
+        import numpy as np
+
+        video = trial.video
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            first = root / "first.mp4"
+            first.write_bytes(b"stub")
+            row = ("first", (first, digest(b"stub"), None))
+            second = ("unavailable", (root / "missing.mp4", digest(b"absent"), None))
+            image = Mock()
+            image.convert.return_value.getextrema.return_value = [(0, 255)]
+
+            def engine(tag, path):
+                n = {"siglip": 768, "openclip32": 512}[tag]
+                result = Mock(dimension=n)
+                result.image.return_value = np.ones(n)
+                return result
+
+            with (
+                patch.object(video, "Onnx", side_effect=engine),
+                patch.object(video, "profile", side_effect=video.PROFILES),
+                patch.object(
+                    video.pt, "select", return_value=list(enumerate([image] * 5))
+                ),
+                patch.object(video, "cache_id", return_value=["fixture"]),
+            ):
+                result = video.measure(root, dict([row, second]), root, limit=1)
+                self.assertEqual(result["new"], 1)
+                self.assertEqual(
+                    video.measure(root, dict([row]), root, limit=1)["reused"], 1
+                )
+                with self.assertRaises(FileNotFoundError):
+                    video.measure(root, dict([row, second]), root, limit=1)

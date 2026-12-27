@@ -54,8 +54,26 @@ def sources(cfg):
     return {**{k: old[k] for k in [*teachers, *controls]}, **targets}
 
 
+def _distinct_roles(support, controls, tests):
+    """Catch rewrapped or reordered copies with identical five-view evidence."""
+    for slot in (0, 1):
+
+        def signature(pair):
+            return tuple(sorted(row.tobytes() for row in scenes.feature(pair[slot])))
+
+        examples = {signature(pair) for _, pair, _ in support}
+        challenges = {signature(pair) for _, pair, _ in controls}
+        targets = {signature(pair) for pair, _ in tests.values()}
+        require(
+            examples.isdisjoint(challenges)
+            and targets.isdisjoint(examples | challenges),
+            "same frames across roles",
+        )
+
+
 def compare(support, controls, tests):
     """Controls can withhold a suggestion but can never vote or change its class."""
+    _distinct_roles(support, controls, tests)
     event_review._distinct_evidence([pair for _, pair, _ in support])
     veto = event_review._veto(support, controls)
     results = {name: {} for name in tests}

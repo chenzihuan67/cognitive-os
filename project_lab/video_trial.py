@@ -51,6 +51,8 @@ def measure(work, paths, models, *, limit=None):
     done = reused = 0
     require(limit is None or type(limit) is int and limit > 0)
     for name, (path, sha, clock) in paths.items():
+        if limit is not None and done >= limit:
+            break
         blob = read(path, 15 << 20)
         require(digest(blob) == sha)
         out = work / (sha + ".json")
@@ -59,8 +61,6 @@ def measure(work, paths, models, *, limit=None):
             validate(pt.load(out, signature), clock)
             reused += 1
             continue
-        if limit is not None and done >= limit:
-            break
         images = pt.select(blob)
         pts = [p for p, _ in images]
         require(
