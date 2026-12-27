@@ -8,8 +8,12 @@ from pathlib import Path
 from .portable import require
 
 
-def run(suite="media_lab"):
+GROUPS = ("test_[a-c]*.py", "test_[d-m]*.py", "test_[n-r]*.py", "test_[s-z]*.py")
+
+
+def run(suite="media_lab", *, group=None):
     require(suite in ("media_lab", "project_lab"))
+    require(group is None or group in GROUPS)
     from compute_lab.independent import run as batch
     from compute_lab.iterate import assess
     from compute_lab.providers import environment, invoke
@@ -31,6 +35,7 @@ def run(suite="media_lab"):
                 "discover",
                 "-s",
                 suite,
+                *(["-p", group] if group else []),
             ],
             b"",
             source,
