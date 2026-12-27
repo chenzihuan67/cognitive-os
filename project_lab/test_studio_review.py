@@ -1440,3 +1440,63 @@ class OrderedDisplay(TestCase):
         self.assertFalse(screen.visible)
         self.assertIn("存在间隔", str(screen.history))
         self.assertEqual(app.snapshot()["tasks"][0]["state"], "cancelled")
+
+    def test_direct_submit_checks_operation_binding_and_extra_keys(self):
+        from project_lab import ordered_frames, studio_review
+
+        pending = studio_review._Pending(studio_review.prepare(self.owner, self.grant))
+        with coverage.session() as jobs:
+            for owner, grant in [
+                (self.owner, self.g),
+                (self.owner, dict(self.grant, include_middle=True)),
+                (pending, dict(self.grant, gap_ms=251)),
+            ]:
+                with self.assertRaises(ValueError):
+                    ordered_frames.submit(jobs, owner, grant)
+            self.assertFalse(jobs._app.snapshot()["tasks"])
+            one = ordered_frames.submit(jobs, pending, self.grant)
+            self.assertEqual(
+                coverage._finish(jobs, pending, one)["totals"],
+                dict(both_windows=1, within_gap=1),
+            )
+
+    def test_display_cannot_reuse_grant_on_same_path_after_recovery(self):
+        from project_lab import owner_console
+        from project_lab.recovery import recover
+
+        app, (project, _) = self.app()
+        root = self.owner._view.root
+        token = head(root)
+
+        def restore():
+            away = root.parent / "away"
+            mark = self.owner.handover(away)
+            root.rename(root.parent / "archive")
+            root.with_name(root.name + ".head.sqlite3").rename(
+                root.parent / "archive.head.sqlite3"
+            )
+            copy = root.parent / "copy"
+            Project(away, mark).recovery_copy(copy)
+            recover(away, mark, copy, destination=root)
+            return "a"
+
+        screen = _Panel(restore)
+        self.assertEqual(
+            owner_console.present(app, project, self.owner, self.grant, screen=screen),
+            "unavailable",
+        )
+        self.assertFalse(screen.visible)
+        self.assertEqual(head(root), token)
+        self.assertEqual([t["state"] for t in app.snapshot()["tasks"]], ["cancelled"])
+        screen = _Panel(lambda: "a")
+        self.assertEqual(
+            owner_console.present(
+                app,
+                project,
+                Project(root, token),
+                dict(self.grant, expires=int(time()) + 200),
+                screen=screen,
+            ),
+            "report_accepted",
+        )
+        self.assertIn("两段各有至少一个完整索引帧", str(screen.history))

@@ -80,7 +80,12 @@ def request(grant):
 
 
 def submit(jobs, owner, grant):
-    require(grant["scope"] == "public" and grant["allow_full_decode"] is False)
+    # Direct local callers must meet the same schema and binding rules as
+    # the interactive review, including retirement and modified grants.
+    from . import studio_review
+
+    grant = studio_review.prepare(owner, grant)["grant"]
+    require(grant["kind"] == "ordered_frames")
     return jobs._submit(
         owner,
         None,

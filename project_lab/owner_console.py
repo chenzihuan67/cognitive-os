@@ -17,7 +17,7 @@ from media_lab.portable import number, require
 from . import coverage, studio_project, studio_review
 
 _TITLES = {
-    "ordered_frames": "两段画面的先后与间隔",
+    "ordered_frames": "指定两段的索引帧间隔",
     "duration": "片段内完整帧时长",
     "cues": "片段时标",
     "reel_cues": "连续片段时标",
@@ -45,7 +45,7 @@ def _summary(spec, preview):
         if not totals["both_windows"]:
             return ["至少有一段缺少完整帧，暂缓判断。"]
         return [
-            "两段均有完整帧",
+            "两段各有至少一个完整索引帧",
             "存在间隔不超过上限的帧对"
             if totals["within_gap"]
             else "已索引帧对均超过间隔上限",
