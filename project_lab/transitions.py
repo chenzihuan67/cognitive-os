@@ -9,7 +9,7 @@ from media_lab.lessons import observation
 from media_lab.library import independent
 from media_lab.portable import label, number, receipt, require
 from media_lab.vision import normalized, profile
-from .indexes import review_generation
+from .indexes import local_generation
 
 
 def _delta(pair):
@@ -84,7 +84,7 @@ def _bound(view, ident, dim, key, first, last, refs, pictures):
     classes = {}
     with view.transaction() as (db, doc):
         stamp = receipt(doc)
-        generation = review_generation(db)
+        generation = local_generation(view, db)
         scope = doc["items"][key]["scope"]
         require(
             len(independent(doc, key, "frame", (r[0] for r in refs))) == len(refs),

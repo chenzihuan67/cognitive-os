@@ -85,6 +85,23 @@ def review_generation(db):
     return _gate(db).origin, retirement(db)
 
 
+def local_generation(view, db):
+    """Shared image and transition checks also run in exact in-memory sessions."""
+    from media_lab.transient import _Session
+
+    if type(view) is not _Session:
+        return review_generation(db)
+    # _Session.transaction has validated the live authority, identity and manifest.
+    # It has no project retention table. Never infer a session from a missing gate.
+    require(
+        db is view._db
+        and db.in_transaction
+        and all(path == "" for _, _, path in db.execute("PRAGMA database_list")),
+        "invalid transient review",
+    )
+    return ("session", view.identity, retirement(db))
+
+
 def inspect(view, *, expected_retirement=None, expected_review=None):
     with view.transaction() as (db, doc):
         if expected_retirement is not None:

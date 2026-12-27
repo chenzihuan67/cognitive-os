@@ -30,6 +30,45 @@ class Fixed:
 
 
 class Bare(unittest.TestCase):
+    def test_transient_generation_requires_own_live_memory_only_session(self):
+        from contextlib import closing
+        from media_lab.transient import _Session
+
+        with (
+            closing(sqlite3.connect(":memory:")) as db,
+            closing(sqlite3.connect(":memory:")) as other,
+            tempfile.TemporaryDirectory() as folder,
+        ):
+            view = _Session(db)
+            second = _Session(other)
+            with self.assertRaisesRegex(ValueError, "invalid transient"):
+                indexes.local_generation(view, db)
+            with view.transaction(), second.transaction():
+                self.assertNotEqual(
+                    indexes.local_generation(view, db),
+                    indexes.local_generation(second, other),
+                )
+                with self.assertRaisesRegex(ValueError, "invalid transient"):
+                    indexes.local_generation(view, other)
+                with self.assertRaisesRegex(ValueError, "unknown retention"):
+                    indexes.local_generation(object(), db)
+            db.execute("ATTACH DATABASE ? AS extra", (str(Path(folder) / "file"),))
+            with (
+                view.transaction(),
+                self.assertRaisesRegex(ValueError, "invalid transient"),
+            ):
+                indexes.local_generation(view, db)
+
+    def test_file_review_never_downgrades_to_memory_after_gate_loss(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve() / "project"
+            owner = Project(root, create(root))
+            with self.assertRaisesRegex(ValueError, "unknown retention"):
+                with owner._view.transaction() as (db, _):
+                    db.execute("DROP TABLE gate.retention")
+                    indexes.local_generation(owner._view, db)
+            self.assertEqual(owner.indexes()["profiles"], {})
+
     def test_empty_no_vision_dependencies(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td).resolve() / "area"

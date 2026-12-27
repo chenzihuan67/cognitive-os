@@ -8,7 +8,7 @@ from media_lab.lessons import observation
 from media_lab.library import independent
 from media_lab.portable import label, number, receipt, require
 from media_lab.vision import normalized, profile
-from .indexes import review_generation
+from .indexes import local_generation
 
 
 def _scores(q, groups):
@@ -54,7 +54,7 @@ def _read(lib, model, key, index, refs, *, pictures):
     ident = profile(model)
     with lib.transaction() as (db, doc):
         stamp = receipt(doc)
-        generation = review_generation(db)
+        generation = local_generation(lib, db)
         scope = doc["items"][key]["scope"]
         require(
             len(independent(doc, key, "frame", (s for s, _, _ in refs))) == len(refs),
