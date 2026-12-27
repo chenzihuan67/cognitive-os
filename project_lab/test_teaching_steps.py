@@ -390,3 +390,106 @@ class OmissionAudit(TestCase):
         matrix[254] = [[None], ["0"]]
         with self.assertRaises(ValueError):
             audit._slices(matrix, 1)
+
+
+class ScopeObserved(TestCase):
+    def test_pair_correction_is_not_clip_clearance(self):
+        from project_lab import scope_observed as audit
+
+        rows = [
+            {
+                ("looks_after", "witnessed"),
+                ("looks_before", "looks_before"),
+                ("interior_gap", "interior_gap"),
+            },
+            {("missing_separate", "separate")},
+            {("looks_before", "witnessed")},
+        ]
+        self.assertEqual(
+            audit.by_clip(rows),
+            {
+                "clips": 3,
+                "error_before": 2,
+                "error_after": 1,
+                "error_cleared": 1,
+                "witness_and_error": 1,
+                "held_before": 2,
+                "held_after": 1,
+                "hold_cleared": 1,
+                "corrected_pair_present": 2,
+                "corrected_but_still_wrong": 1,
+            },
+        )
+        with self.assertRaises(ValueError):
+            audit.by_clip([set()])
+
+    def test_same_question_totals_but_different_joint_omissions(self):
+        from project_lab import scope_observed as audit
+
+        truth = ["1"] * 4
+        full = [["0", "0", "1", None], [None] * 4]
+
+        def trial_row(a, b):
+            row = [a, b, "0", "0"]
+            return [row, row]
+
+        together = [trial_row("0", "0"), trial_row(None, None)]
+        apart = [trial_row("0", None), trial_row(None, "0")]
+        self.assertEqual(audit._returns(full, together, truth), (2, 2, [2, 0]))
+        self.assertEqual(audit._returns(full, apart, truth), (2, 2, [1, 1]))
+        with self.assertRaisesRegex(ValueError, "strict added"):
+            audit._returns(full, [[[None] * 4, ["0"] * 4]], truth)
+
+    def test_unknown_label_is_not_a_wrong_answer(self):
+        from project_lab import scope_observed as audit
+
+        scene = audit.omissions.lab.transfer.lab.scene
+        with self.assertRaisesRegex(ValueError, "invalid answer"):
+            audit._truth(scene, {"a": {"mc_question": []}}, ["a"])
+
+    def test_unsealed_observer_cannot_score_or_open_labels(self):
+        from project_lab import scope_observed as audit
+
+        with patch.object(audit.replay.study, "run") as run:
+            with self.assertRaisesRegex(ValueError, "unsealed timing"):
+                audit.timing(None, None, "unknown")
+            run.assert_not_called()
+        cases = {"one": ["a"]}
+        matrix = [[["0"], [None]]] * 256
+        method = audit.digest(
+            audit.read(Path(audit.omissions.__file__)).replace(b"\r\n", b"\n")
+        )
+        selection = {"one": audit.omissions._slices(matrix, 1)}
+        frozen = audit.digest(
+            audit.encoded(
+                [
+                    "public-omissions/1",
+                    method,
+                    audit.omissions.lab.PREDICTIONS,
+                    cases,
+                    selection,
+                ]
+            )
+        )
+        with (
+            patch.object(
+                audit.omissions.lab, "_inputs", return_value=(cases, {"one": matrix})
+            ),
+            patch.object(audit, "STUDY", frozen),
+            patch.object(audit, "read", wraps=audit.read) as opened,
+        ):
+            with self.assertRaisesRegex(ValueError, "unsealed omissions"):
+                audit.learning(
+                    None, None, None, None, seal="bad", answers=Path("not-read")
+                )
+            self.assertEqual(
+                [c.args[0] for c in opened.call_args_list],
+                [
+                    Path(audit.omissions.__file__),
+                    Path(audit.__file__),
+                    Path(audit.omissions.lab.transfer.lab.scene.__file__),
+                    Path(
+                        audit.omissions.lab.transfer.lab.scene.perception_score.__file__
+                    ),
+                ],
+            )
