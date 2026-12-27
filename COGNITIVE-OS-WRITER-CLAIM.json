@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-native-accept-0be00a0-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-live-pair-restore-c15f592-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 21:05:39 UTC",
-  "scope": "Isolated project_lab Linux native acceptance from 0be00a0, sealed public timing and synthetic Studio permissions, focused CPU regression and fixes, evidence and handoff only. No Windows tasks, private input, hosted jobs or deployments.",
+  "claimedAt": "2026-12-27 21:16:33 UTC",
+  "scope": "Isolated project_lab only. Regression coverage for two pending synthetic speech and audio reviews after same-path recovery and one-purpose renewal. Static checks and focused handoff if Linux unavailable. No production writes, Windows tasks, private inputs or hosted runs.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c15f592a65bdfe1443ba75e9fcb446183b80abef",
-  "releasedAt": "2026-12-27 21:11:48 UTC",
-  "status": "Linux recovered. Native 0be00a0 five stages passed, public 354-pair replay (3 recovered, 21 persistent false order), CPU batches 4 and 17 passed 47/47 and 90/90. On 8ccb908 two additional synthetic speech and real temporary Studio tests passed. Read back c15f592 handoff. No hosted jobs, Windows or model calls.",
-  "next": "Read project_lab/NATIVE-RESUME.md, NATIVE-RESULTS.json and PROGRESS.md. Check PR, branch and CAS before changes. Continue uncovered restore and withdrawal combinations for nonempty speech vs sound. No repeated baseline tests."
+  "experimentHead": "c15f592a65bdfe1443ba75e9fcb446183b80abef"
 }
