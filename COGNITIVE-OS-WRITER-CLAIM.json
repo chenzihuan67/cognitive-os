@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-owner-controls-c7ae12b-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-mixed-review-2ee46f2-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 17:17:29 UTC",
-  "scope": "Only project_lab and media_lab. Isolated owner controls, learning diagnostics, temporal evidence, revocation. No Windows, private data, costs, hosted jobs, external models or production.",
+  "claimedAt": "2026-12-27 17:46:04 UTC",
+  "scope": "Only project_lab and media_lab. Independent owner grants, learning costs, sparse picture and timing controls. Local CPU, public and synthetic only. No hosted jobs, Windows, external models, fees, or production.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "2ee46f25daa42eecb383cc778f0faf89eb9e789e",
-  "releasedAt": "2026-12-27 17:34:19 UTC",
-  "status": "Verified 13 project_lab files at 2ee46f2. Owner console, project switch, 33 indexed public clips and 92 public questions. Linux CPU affected batches 149 at d8882c5 and final group 17 51/51 at a29dc14, overlapping. No hosted jobs, deployment, private data or Windows tasks.",
-  "next": "Read project_lab/PROGRESS.md and OWNER-CONTROLS.md. Keep cue and ordered-window grants independent. Next check mixed evidence, withdrawal and owner-only cost display. Recheck PR, experiment and writer before any changes."
+  "experimentHead": "2ee46f25daa42eecb383cc778f0faf89eb9e789e"
 }
