@@ -21,6 +21,14 @@ def _windows(events):
     return windows
 
 
+def _rgb(width, height, data):
+    return digest(encoded([width, height, digest(data)]))
+
+
+def _summary(selected):
+    return digest(encoded(["event-rgb24/1", selected]))
+
+
 def _observe(blob, indexed, windows, cancel):
     # Sort marks across the batch. Overlapping events can share a frame,
     # but within each event we need five distinct, fully contained frames.
@@ -58,9 +66,7 @@ def _observe(blob, indexed, windows, cancel):
             if pixels is None:
                 image = frame.to_ndarray(format="rgb24")
                 require(image.shape == (frame.height, frame.width, 3))
-                pixels = digest(
-                    encoded([frame.width, frame.height, digest(image.tobytes())])
-                )
+                pixels = _rgb(frame.width, frame.height, image.tobytes())
             picks[j].append((span, pixels))
     require(
         matched == len(indexed)
@@ -78,7 +84,7 @@ def _observe(blob, indexed, windows, cancel):
                 dict(
                     status="sampled",
                     spans=[span for span, _ in selected],
-                    digest=digest(encoded(["event-rgb24/1", selected])),
+                    digest=_summary(selected),
                 )
             )
     return decoded, answers

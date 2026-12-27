@@ -238,30 +238,30 @@ def _cross_vote(primary, other):
     return primary
 
 
+def _rows(source, teach, seen):
+    require(type(source) is list and (4 if teach else 1) <= len(source) <= 32)
+    out = []
+    for entry in source:
+        require(type(entry) in (tuple, list))
+        fields = tuple(entry)
+        require(len(fields) == (5 if teach else 3))
+        k = fields[0]
+        require(label(k, 32) and k not in seen, "one window per source")
+        seen.add(k)
+        if teach:
+            _, a, ra, b, rb = fields
+            require(number(ra, 1) and number(rb, 1))
+        else:
+            _, a, b = fields
+            ra = rb = 0
+        require(number(a) and number(b) and b >= a + 4)
+        out.append((k, a, ra, b, rb))
+    return out
+
+
 def _requests(examples, targets):
     seen = set()
-
-    def rows(source, teach):
-        require(type(source) is list and (4 if teach else 1) <= len(source) <= 32)
-        out = []
-        for entry in source:
-            require(type(entry) in (tuple, list))
-            fields = tuple(entry)
-            require(len(fields) == (5 if teach else 3))
-            k = fields[0]
-            require(label(k, 32) and k not in seen, "one window per source")
-            seen.add(k)
-            if teach:
-                _, a, ra, b, rb = fields
-                require(number(ra, 1) and number(rb, 1))
-            else:
-                _, a, b = fields
-                ra = rb = 0
-            require(number(a) and number(b) and b >= a + 4)
-            out.append((k, a, ra, b, rb))
-        return out
-
-    return sorted(rows(examples, True)), rows(targets, False)
+    return sorted(_rows(examples, True, seen)), _rows(targets, False, seen)
 
 
 def _term(units, a, ra, b, rb, canon):
@@ -281,6 +281,46 @@ def _term(units, a, ra, b, rb, canon):
     return text
 
 
+def _observations(db, doc, scope, profiles, requests, *, cross_sample=False):
+    import numpy as np
+
+    state = indexes.snapshot(db, doc)
+    dims = []
+    for ident in profiles:
+        info = state["profiles"].get(ident)
+        require(info and info["status"] == "ready", "incomplete index")
+        dims.append(info["dimension"])
+    keys = [row[0] for row in requests]
+    require(
+        len(independent(doc, keys[0], "frame", keys[1:])) == len(keys) - 1,
+        "related sources",
+    )
+    canon = {}
+    rows = []
+    for k, a, ra, b, rb in requests:
+        item = doc["items"][k]
+        asset = item["assets"][0]
+        require(
+            item["scope"] == scope and asset["kind"] in VIDEO,
+            "wrong scope or medium",
+        )
+        units = item["units"]
+        proof = dict(item=k, **_sampling(units, a, b))
+        picks = proof["positions"]
+        if cross_sample and not ra:
+            proof["alternate"] = _alternate(units, proof)
+            if proof["alternate"] is not None:
+                picks = picks + proof["alternate"]["positions"]
+        name = _term(units, a, ra, b, rb, canon)
+        vectors = [
+            np.stack([observation(db, doc, scope, k, n, p, d)[1] for n in picks])
+            for p, d in zip(profiles, dims, strict=True)
+        ]
+        selected = [units[n] for n in picks]
+        rows.append((name, vectors, proof, (asset, selected)))
+    return state, rows
+
+
 def _read(
     view,
     scope,
@@ -291,44 +331,10 @@ def _read(
     expected_binding,
     cross_sample=False,
 ):
-    import numpy as np
-
-    requests = refs + checks
     with view.transaction() as (db, doc):
-        state = indexes.snapshot(db, doc)
-        dims = []
-        for ident in profiles:
-            info = state["profiles"].get(ident)
-            require(info and info["status"] == "ready", "incomplete index")
-            dims.append(info["dimension"])
-        keys = [row[0] for row in requests]
-        require(
-            len(independent(doc, keys[0], "frame", keys[1:])) == len(keys) - 1,
-            "related sources",
+        state, rows = _observations(
+            db, doc, scope, profiles, refs + checks, cross_sample=cross_sample
         )
-        canon = {}
-        rows = []
-        for k, a, ra, b, rb in requests:
-            item = doc["items"][k]
-            asset = item["assets"][0]
-            require(
-                item["scope"] == scope and asset["kind"] in VIDEO,
-                "wrong scope or medium",
-            )
-            units = item["units"]
-            proof = dict(item=k, **_sampling(units, a, b))
-            picks = proof["positions"]
-            if cross_sample and not ra:
-                proof["alternate"] = _alternate(units, proof)
-                if proof["alternate"] is not None:
-                    picks = picks + proof["alternate"]["positions"]
-            name = _term(units, a, ra, b, rb, canon)
-            vectors = [
-                np.stack([observation(db, doc, scope, k, n, p, d)[1] for n in picks])
-                for p, d in zip(profiles, dims, strict=True)
-            ]
-            selected = [units[n] for n in picks]
-            rows.append((name, vectors, proof, (asset, selected)))
         generation = indexes.review_generation(db)
         proofs = [p for _, _, p, _ in rows]
         mode = "scene-review/4/strict-frames" if strict_frames else "scene-review/4"

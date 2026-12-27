@@ -557,6 +557,36 @@ class Project:
             cancel=cancel,
         )
 
+    def event_lessons(
+        self,
+        scope,
+        key,
+        events,
+        baseline,
+        candidate,
+        examples,
+        *,
+        allow_full_decode=False,
+        allow_local_encode=False,
+        expected_binding=None,
+        cancel=lambda: False,
+    ):
+        """Review complete event frames with two trusted local encoder objects."""
+        from .event_review import suggest
+
+        return suggest(
+            self._view,
+            scope,
+            key,
+            events,
+            (baseline, candidate),
+            examples,
+            allow_full_decode=allow_full_decode,
+            allow_local_encode=allow_local_encode,
+            expected_binding=expected_binding,
+            cancel=cancel,
+        )
+
     def scene_lessons(
         self,
         scope,

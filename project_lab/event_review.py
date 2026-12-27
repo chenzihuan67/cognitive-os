@@ -1,0 +1,195 @@
+"""Owner-only comparison of explicitly selected events against current scene examples."""
+
+from collections import Counter
+import re
+
+from media_lab import decode, vision
+from media_lab.evidence import bounds
+from media_lab.library import independent
+from media_lab.portable import HEX, ID, digest, encoded, label, require
+from . import event_frames, indexes, rehearsal, scenes, transitions
+from .reel import _plan, _ratio
+
+
+def _prepare(view, scope, key, windows, refs, profiles, expected):
+    with view.transaction() as (db, doc):
+        sources = [r[0] for r in refs]
+        require(all(k in doc["items"] for k in [key, *sources]), "missing source")
+        item = doc["items"][key]
+        require(item["scope"] == scope, "wrong purpose")
+        require(
+            len(independent(doc, key, "frame", sources)) == len(refs), "related sources"
+        )
+        plans, _ = _plan(doc, [key])
+        require(all(b <= plans[0][2] for _, b in windows), "event outside video")
+        frames = [u for u in item["units"] if u["channel"] == "frame"]
+        for u in frames:
+            if u["history"]:
+                start, stop = bounds(u)
+                require(
+                    all(b <= start or stop <= a for a, b in windows), "already reviewed"
+                )
+        state, rows = scenes._observations(db, doc, scope, profiles, refs)
+        counts = Counter(r[0] for r in rows)
+        require(
+            2 <= len(counts) <= 8 and min(counts.values()) >= 2,
+            "independent examples required",
+        )
+        generation = indexes.review_generation(db)
+        binding = digest(
+            encoded(
+                [
+                    "owner-event-review/1/strict-frames",
+                    view.authority,
+                    generation,
+                    state["inventory"],
+                    profiles,
+                    scope,
+                    key,
+                    refs,
+                    [[_ratio(a), _ratio(b)] for a, b in windows],
+                ]
+            )
+        )
+        require(expected is None or binding == expected, "request changed")
+        asset = item["assets"][0]
+        return (
+            state,
+            generation,
+            binding,
+            rows,
+            asset,
+            [u["span"] for u in frames],
+            view.asset(db, asset),
+        )
+
+
+def _encode(asset, blob, good, encoders, guard):
+    """Replay only complete sets. Overlapping windows share one encoding per PTS."""
+    spans = sorted({tuple(s) for event in good for s in event["spans"]})
+    units = [dict(channel="frame", span=list(s)) for s in spans]
+    evidence = {}
+    for n, picture in decode.frames(asset, blob, units):
+        rgb = picture.convert("RGB")
+        stamp = event_frames._rgb(*rgb.size, rgb.tobytes())
+        visible = max(hi - lo for lo, hi in rgb.getextrema()) > 4
+        vectors = []
+        for encoder in encoders:
+            guard()
+            vectors.append(
+                vision.normalized(encoder.image(rgb.copy()), encoder.dimension)
+            )
+        evidence[spans[n]] = stamp, visible, vectors
+    require(len(evidence) == len(spans), "missing event frame")
+    targets = []
+    for row in good:
+        selected = [evidence[tuple(s)] for s in row["spans"]]
+        stamp = event_frames._summary(
+            [(s, x[0]) for s, x in zip(row["spans"], selected, strict=True)]
+        )
+        require(stamp == row["digest"], "event pixels changed")
+        targets.append(
+            (
+                list(zip(*(r[2] for r in selected), strict=True)),
+                all(x[1] for x in selected),
+            )
+        )
+    return targets, len(spans) * len(encoders)
+
+
+def suggest(
+    view,
+    scope,
+    key,
+    events,
+    encoders,
+    examples,
+    *,
+    allow_full_decode,
+    allow_local_encode,
+    expected_binding,
+    cancel,
+):
+    """Encoders are trusted local code. Never construct one from an untrusted request."""
+    require(
+        allow_full_decode is True and allow_local_encode is True,
+        "owner authorization required",
+    )
+    require(label(scope, 64) and type(key) is str and re.fullmatch(ID, key))
+    require(
+        expected_binding is None
+        or type(expected_binding) is str
+        and re.fullmatch(HEX, expected_binding)
+    )
+    windows = event_frames._windows(events)
+    require(len(windows) <= 32, "review budget")
+    refs = sorted(scenes._rows(examples, True, {key}))
+    profiles = [vision.profile(e) for e in encoders]
+    require(len(profiles) == len(set(profiles)) == 2, "two different encoders required")
+
+    def checkpoint():
+        require(not cancel(), "event review cancelled")
+        require(profiles == [vision.profile(e) for e in encoders], "encoder changed")
+
+    checkpoint()
+    state, generation, binding, rows, asset, indexed, blob = _prepare(
+        view, scope, key, windows, refs, profiles, expected_binding
+    )
+
+    def guard():
+        checkpoint()
+        with view.transaction() as (db, _):
+            require(
+                indexes.review_generation(db) == generation,
+                "index retired during review",
+            )
+
+    decoded, sampled = event_frames._observe(blob, indexed, windows, cancel)
+    good = [r for r in sampled if r["status"] == "sampled"]
+    results = [dict(r, confirmed=False) for r in sampled]
+    calls = 0
+    if good:
+        support = []
+        for name, vectors, _, (source, units) in rows:
+            checkpoint()
+            with view.transaction() as (db, _):
+                require(
+                    indexes.review_generation(db) == generation,
+                    "index retired during review",
+                )
+                data = view.asset(db, source)
+            support.append((name, vectors, transitions.usable(source, data, units)))
+            del data
+        targets, calls = _encode(asset, blob, good, encoders, guard)
+
+        def vote(i):
+            return scenes._checks(
+                [(name, v[i], ok) for name, v, ok in support],
+                [(v[i], ok) for v, ok in targets],
+                strict_frames=True,
+            )
+
+        votes = iter(zip(vote(0), vote(1), strict=True))
+        for row in results:
+            if row["status"] == "sampled":
+                left, right = next(votes)
+                row.update(rehearsal._consensus(left.decision(), right.decision()))
+                if left.reason or right.reason:
+                    row["blocked_by"] = [left.reason, right.reason]
+    checkpoint()
+    require(
+        indexes.inspect(view, expected_review=generation) == state,
+        "inventory changed during event review",
+    )
+    return dict(
+        receipt=state["receipt"],
+        inventory=state["inventory"],
+        binding=binding,
+        profiles=profiles,
+        references=refs,
+        item=key,
+        decoded=decoded,
+        encoder_calls=calls,
+        results=results,
+        committed=False,
+    )
