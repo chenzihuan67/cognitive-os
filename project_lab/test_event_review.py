@@ -166,6 +166,26 @@ class Review(unittest.TestCase):
             self.ask(**args, cancel=lambda: self.first.calls >= 9)
         self.assertEqual((self.first.calls, self.second.calls), (9, 8))
 
+    def test_last_encoder_cancellation_stops_before_decoder_tail(self):
+        replay = decode.frames
+
+        def until_last(asset, blob, units):
+            for n, image in replay(asset, blob, units):
+                yield n, image
+                if len(units) == 10 and n == 9:
+                    self.fail("continued decoding after cancellation")
+
+        with (
+            patch.object(decode, "frames", until_last),
+            self.assertRaisesRegex(ValueError, "cancelled"),
+        ):
+            self.ask(
+                cross_sample=True,
+                events=self.events[:1],
+                cancel=lambda: self.second.calls >= 10,
+            )
+        self.assertEqual((self.first.calls, self.second.calls), (10, 10))
+
     def test_two_grids_retire_restore_and_rebuild(self):
         from project_lab.recovery import recover
 

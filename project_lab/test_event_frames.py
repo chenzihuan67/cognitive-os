@@ -1,6 +1,9 @@
 """Explicit full-video checks must not inherit a range-count grant."""
 
+from bisect import bisect_right
+from collections import Counter
 from pathlib import Path
+import random
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -8,12 +11,83 @@ from unittest.mock import patch
 from media_lab import decode
 from media_lab.test_media import DEPS
 from project_lab.__main__ import run
-from project_lab.event_frames import _windows
+from project_lab.event_frames import _observe, _windows
 from project_lab.project import Project, create, head
 from project_lab.test_changes import film
 
 
 class Requests(unittest.TestCase):
+    def test_two_grids_against_integer_clock(self):
+        # An independent lookup in unscaled integer ticks. No codec or weights.
+        class Frame:
+            width = height = 2
+            shape = (2, 2, 3)
+
+            def to_ndarray(self, *, format):
+                return self
+
+            def tobytes(self):
+                return bytes(12)
+
+        def select(a, b, ticks, offset):
+            found = []
+            for mark in range(offset, 20, 4):
+                point = (20 - mark) * a + mark * b
+                slot = bisect_right(ticks, point // 20) - 1
+                if ticks[slot] < a or ticks[slot + 1] > b:
+                    return "partial_frame"
+                if slot in found:
+                    return "repeated_frame"
+                found.append(slot)
+            return found
+
+        rng = random.Random(251227)
+        counts = Counter()
+        for trial in range(256):
+            ticks = [0]
+            for _ in range(rng.randrange(18, 98)):
+                ticks.append(ticks[-1] + rng.randrange(1, 13))
+            hz = max(100, ticks[-1])
+            scale = (2**62 - 1) // hz if trial % 4 == 0 else 1
+            spans = [
+                [a * scale, b * scale, 1, hz * scale] for a, b in zip(ticks, ticks[1:])
+            ]
+            cuts = {(0, ticks[-1])}
+            while len(cuts) < 16:
+                cuts.add(tuple(sorted(rng.sample(range(ticks[-1] + 1), 2))))
+            ordered = sorted(cuts)
+            windows = _windows([(a * scale, b * scale, hz * scale) for a, b in ordered])
+            indexed = spans[1::5]
+            if indexed[-1] != spans[-1]:
+                indexed.append(spans[-1])
+            frames = [(span, Frame()) for span in spans]
+            with patch.object(decode, "video", return_value=frames):
+                n, rows = _observe(
+                    b"", indexed, windows, lambda: False, cross_sample=True
+                )
+            self.assertEqual(n, len(spans))
+            for (a, b), row in zip(ordered, rows, strict=True):
+                primary = select(a, b, ticks, 2)
+                other = select(a, b, ticks, 1)
+                if isinstance(primary, str):
+                    reason = primary
+                elif isinstance(other, str) or set(primary).intersection(other):
+                    reason = "missing_alternate_frames"
+                else:
+                    self.assertEqual(row["spans"], [spans[i] for i in primary])
+                    self.assertEqual(
+                        row["alternate"]["spans"], [spans[i] for i in other]
+                    )
+                    counts["sampled"] += 1
+                    continue
+                self.assertEqual(row, dict(status="insufficient", reason=reason))
+                counts[reason] += 1
+        self.assertEqual(sum(counts.values()), 4096)
+        self.assertEqual(
+            set(counts),
+            {"sampled", "partial_frame", "repeated_frame", "missing_alternate_frames"},
+        )
+
     def test_empty_duplicate_overlong_and_non_integer_clocks(self):
         for bad in (
             [],

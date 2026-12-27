@@ -139,6 +139,7 @@ def _encode(asset, blob, good, encoders, guard):
     spans = sorted({tuple(s) for event in good for s in event["spans"]})
     units = [dict(channel="frame", span=list(s)) for s in spans]
     evidence = {}
+    guard()
     for n, picture in decode.frames(asset, blob, units):
         rgb = picture.convert("RGB")
         stamp = event_frames._rgb(*rgb.size, rgb.tobytes())
@@ -149,6 +150,9 @@ def _encode(asset, blob, good, encoders, guard):
             vectors.append(
                 vision.normalized(encoder.image(rgb.copy()), encoder.dimension)
             )
+        # Advancing the iterator can consume the entire remaining video, even
+        # after the last selected frame. Check the last encoder's return first.
+        guard()
         evidence[spans[n]] = stamp, visible, vectors
     require(len(evidence) == len(spans), "missing event frame")
     targets = []

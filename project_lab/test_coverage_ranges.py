@@ -558,6 +558,21 @@ class Ranges(unittest.TestCase):
             self.job.result(self.owner, r)
         self.assertNotEqual(r, self.submit())
 
+    def test_duplicate_expires_during_studio_lookup(self):
+        self.submit()
+        status = self.job._status
+
+        def slow_lookup(binding):
+            result = status(binding)
+            self.wall.return_value = 2_000_000_000
+            return result
+
+        with (
+            patch.object(self.job, "_status", side_effect=slow_lookup),
+            self.assertRaisesRegex(ValueError, "expired"),
+        ):
+            self.submit()
+
     def test_expired_at_handoff_and_while_verifying_result(self):
         submit = self.job._app.submit
 

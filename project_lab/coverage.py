@@ -371,6 +371,8 @@ class _Session:
                             not self._status(prior)[1],
                             "frame grant ended",
                         )
+                        # The Studio lookup can outlast the original grant.
+                        prior.check_time()
                     return prior.request
             require(key not in self._measuring, "already measuring")
             require(len(self._issued) + len(self._measuring) < 32, "session budget")
