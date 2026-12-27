@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-fullrange-88086ba-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-cpu-audio-e6b41c2-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 14:18:59 UTC",
-  "scope": "Personal project_lab public offline experiment. Exact public frame storage, CPU tests only. No core, CI, remote jobs, private materials, external services or charges.",
+  "claimedAt": "2026-12-27 14:30:10 UTC",
+  "scope": "Personal experiment media_lab and project_lab only. Offline bounded CPU regression, public Studio evidence, audio window continuity tests. No remote jobs, private data, core or CI changes, fees or hosted models.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "e6b41c2a51b58e4d01489574afe07523449daa84",
-  "status": "Code de7183f, 4b1783b. Evidence e6b41c2. 47 distinct Linux tests passed. Frozen public learning audit 256 sets and 1024 one-step comparisons per rule. Exact display Studio integration passed preflight and reached import, no verified final yet. No private media, remote jobs, external model or fees.",
-  "releasedAt": "2026-12-27 14:29:59 UTC",
-  "next": "Check PR, CI, latest branch and protocol before edits. An isolated read-only public Studio test is in progress, do not duplicate it. Next split the long project CPU test groups, verify resume and preserve original timeouts."
+  "status": "Use a reviewed partition and verify restart, close exact public Studio evidence, test scope and sound cut context."
 }
