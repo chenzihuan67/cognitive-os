@@ -2,7 +2,7 @@
 
 [程序](scope_counts.cjs) · [回执](SCOPE-COUNTS.json) · [对照测试](test_scope_counts.cjs)
 
-只读既有公开汇总。这里的观察用于核对复核规则，不给工作室增加统计权限。没有读取素材、重新预测、选择训练例或写入记忆。
+前两节只读既有公开汇总，先确定能证明的范围。第三节再用固定公开时标和归档预测求实际交集。没有解码媒体、重新预测、选择训练例或写入记忆。工作室中如需新的统计，须另行[明确授权](OMISSION-REVIEW.md)。
 
 ## 严格规则多暂缓了哪些题
 
@@ -40,9 +40,26 @@
 - 有一片两窗都没有完整帧。重叠证据和先后误报只能出现在其余 32 片中，至少 27 + 10 − 32 = 5 片两者兼有。某处有重叠证据不能证明全片判断可靠。
 - [逐对转换](NATIVE-RESULTS.json)中有 4 片始终存在内部空缺。若将内部空缺也记为暂缓，新增齐备的 3 片中，整片不再有任何暂缓的只能保证 0 至 3 片。对照程序将 4 个缺口来源分配至上述 32 片，枚举 35,960 个位置组合，得到 14 组前后暂缓片数。它们只反映这些汇总约束，不能当作真实位置或概率。
 
+## 从汇总范围到实际交集
+
+[离线程序](scope_observed.py) · [按版本区分的回执](SCOPE-OBSERVED.json)。在 f6fa06d 上，先核验原封存，再绑定本次计数方法。复核后将时标判定代码、答案读取及标签映射代码一同纳入第二版封存，复算结果相同。这是已知公开资料的回顾性核验，不能当作新来源的盲测成绩。
+
+- **视频**　按片去重，存在至少一处先后误判的从 17 片降到 16 片。3 对改正分属 3 片，其中 2 片另有误判。增补后，12 片同时存在重叠证据与先后误判。至少一处缺少完整帧或落入帧间空缺的从 15 片降到 12 片。解除这类暂缓的 3 片不能直接记为答对。独立用有理数区间比较和集合运算复核，与程序的十个按片计数相符。
+- **学习**　普通规则在全增补时答错、严格规则当时暂缓的 2 题，在八种试撤中都曾被严格规则答错。逐种撤法对齐五组后，3 种没有让这两题答错，5 种各出现 1 题，未观察到两题同时出错。这只描述这两题，不能推断其余题目没有退步。不会按撤法排名或输出问题编号。
+- **隔离**　时标复核在独立进程中观察原有遍历，逐项检查原研究结果、354 对转换计数和按片去重计数。学习复核在校验原始批次、题序、预测和方法摘要后才读取固定标注。缺失答案或格式异常会中止。只输出汇总。未重训、未调用模型、未修改旧封存。
+
+在具有对应公开实验缓存的独立目录运行。变量指向[时标资料](SAMPLING-CHANGES.md)和[试学归档](OMISSION-REVIEW.md)，末两条使用前两条输出的各自 seal。与回执不一致时应先查版本和资料。
+
+```sh
+python3 -B -m project_lab.scope_observed timing "$PERCEPTION" "$CLOCKS"
+python3 -B -m project_lab.scope_observed learning "$REFERENCE" "$FEATURES" "$WORK" "$PREVIOUS"
+python3 -B -m project_lab.scope_observed timing "$PERCEPTION" "$CLOCKS" --seal "$TIMING_SEAL"
+python3 -B -m project_lab.scope_observed learning "$REFERENCE" "$FEATURES" "$WORK" "$PREVIOUS" --seal "$LEARNING_SEAL" --answers "$PERCEPTION/mc_question_valid_annotations.json"
+```
+
 ## 复核边界
 
-80035c8 在隔离 V8 中运行两个 CommonJS 入口，32 条检查通过，含不一致输入和来源核对。只使用[回执列出的固定文件](SCOPE-COUNTS.json)。以下是原生 Node 复验命令。两个待执行的 Python 工作室恢复用例单列于[交接](PROGRESS.md)。
+80035c8 在隔离 V8 中运行两个 CommonJS 入口，32 条检查通过，含不一致输入和来源核对。只使用[回执列出的固定文件](SCOPE-COUNTS.json)。6b4c6b8 的原生 Node 复验与 V8 相符。两项 Python 恢复隔离测试均已通过，详见[交接](PROGRESS.md)。
 
 ```sh
 node project_lab/test_scope_counts.cjs
