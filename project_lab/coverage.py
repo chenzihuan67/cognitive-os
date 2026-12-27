@@ -14,6 +14,10 @@ from tempfile import TemporaryDirectory
 from threading import Lock, get_ident
 from time import monotonic_ns, time_ns
 from uuid import uuid4
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .studio_lessons import Review
 
 from media_lab.align import _verify_audio
 from media_lab.changes import changes
@@ -62,7 +66,8 @@ def _owner_clock(view):
 
 
 class _Expiry:
-    def __init__(self, clock, expires, *, owner_clock=None):
+    def __init__(self, clock, expires, *, owner_clock=None, active=None):
+        self.active = active
         require(number(expires, 1), "invalid expiry")
         self.clock = clock
         self.owner_clock = owner_clock
@@ -70,6 +75,8 @@ class _Expiry:
         self.check()
 
     def check(self, view=None):
+        if self.active is not None:
+            self.active()
         if self.owner_clock is None:
             now = self.clock.now()
         else:
@@ -269,15 +276,13 @@ class _Binding:
     count: int
     report_rows: int
     expiry: _Expiry | None
-    review: str | None = None
+    review: "Review | None" = None
     full_grant: bool = False
 
     def check_source(self, db, doc, view):
         self.check_time(view)
         if self.review is not None:
-            from .studio_lessons import inventory
-
-            require(self.review == inventory(db, doc), "lesson index changed")
+            self.review.verify(db, doc, lambda: self.check_time(view))
 
     def check_time(self, view=None):
         if self.expiry is not None:
@@ -291,11 +296,20 @@ class _Session:
         self._app = Studio(config)
         self._config = config
         self._clock = _Clock()
+        self._closed = False
         self._issued = {}
         self._measuring = set()
         self._rechecking = set()
         self._identifying = set()
         self._lock = Lock()
+
+    def _ensure_open(self):
+        require(not self._closed, "closed report session")
+
+    def _close(self):
+        with self._lock:
+            self._closed = True
+            self._issued.clear()
 
     def _check(self, db, b):
         from cognitive_os.studio import fetch, check
@@ -321,6 +335,7 @@ class _Session:
 
     def _bound(self, owner, request):
         with self._lock:
+            self._ensure_open()
             b = self._issued.get(request)
         require(
             b
@@ -351,10 +366,12 @@ class _Session:
         return self._submit(owner, (scope, tuple(sorted(chosen))), cancel)
 
     def _expiry(self, owner, expires):
+        self._ensure_open()
         return _Expiry(
             self._clock,
             expires,
             owner_clock=_owner_clock(owner._view),
+            active=self._ensure_open,
         )
 
     def submit_ranges(
@@ -464,6 +481,8 @@ class _Session:
         # The status read or the second callback can outlast a grant, change
         # ownership or retire this report. Check both stores after it.
         with view.transaction() as (db, doc):
+            if prior.review is not None:
+                require(not self._status(prior)[1], "frame grant ended")
             prior.check_source(db, doc, view)
             require(not self._status(prior)[1], "frame grant ended")
         prior.check_time(view)
@@ -472,6 +491,16 @@ class _Session:
     def _submit(
         self, owner, selection, cancel, *, expiry=None, duration=False, summary=None
     ):
+        self._ensure_open()
+        callback = cancel
+        require(callable(callback))
+
+        def cancel():
+            self._ensure_open()
+            value = callback()
+            self._ensure_open()
+            return value
+
         require(not duration or expiry is not None)
         view = owner._view
         stamp = view.current()
@@ -508,6 +537,7 @@ class _Session:
         location = str(view.root)
         key = (location, view.authority, digest(encoded(identity)))
         with self._lock:
+            self._ensure_open()
             prior = next(
                 (
                     b
@@ -536,6 +566,12 @@ class _Session:
                 with self._lock:
                     self._rechecking.remove(lookup)
         try:
+            if review is not None:
+                from .studio_lessons import inventory, Review
+
+                with view.transaction() as (db, doc):
+                    expiry.check()
+                    review = Review(review, inventory(db, doc, review, expiry.check))
             if summary is not None:
                 rows, count = summary.measure(view, expiry, cancel, review)
             elif expiry is None:
@@ -547,11 +583,10 @@ class _Session:
             payload = _csv(rows)
             totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
             with view.transaction() as (db, doc), self._lock:
+                self._ensure_open()
                 if review is not None:
-                    from .studio_lessons import inventory
-
                     expiry.check()
-                    require(review == inventory(db, doc), "lesson index changed")
+                    review.verify(db, doc, expiry.check)
                 if expiry is not None:
                     expiry.check()
                 # Same title deliberately. Studio's opaque ID is the binding.
@@ -626,16 +661,31 @@ class _Session:
                     raise
                 self._app.close_project(b.project, guard=accepted)
 
-    def run(self, owner, request):
+    def _live(self, owner, request, expected):
         b = self._bound(owner, request)
         b.check_time(owner._view)
+        if b.review is not None:
+            # Refuse a stale phase before any permitted vector is fetched.
+            require(
+                self._status(b) == (expected, False), "no live " + expected + " report"
+            )
+        return b
+
+    def run(self, owner, request):
+        b = self._live(owner, request, "queued")
         with owner._view.transaction() as (db, doc):
+            if b.review is not None:
+                require(self._status(b) == ("queued", False), "no repeat execution")
             b.check_source(db, doc, owner._view)
         require(self.state(owner, request) == "queued", "no repeat execution")
         b.check_time(owner._view)
         self._app.run(request)
         try:
             with owner._view.transaction() as (db, doc):
+                if b.review is not None:
+                    state, ended = self._status(b)
+                    if ended or state != "review":
+                        return state
                 b.check_source(db, doc, owner._view)
             b.check_time(owner._view)
         except (ValueError, OSError):
@@ -665,8 +715,7 @@ class _Session:
         return counts
 
     def accept(self, owner, request):
-        b = self._bound(owner, request)
-        b.check_time(owner._view)
+        b = self._live(owner, request, "review")
 
         def guard(db):
             task = self._check(db, b)
@@ -674,32 +723,43 @@ class _Session:
             b.check_time(owner._view)
 
         with owner._view.transaction() as (db, doc):
+            require(self._status(b) == ("review", False))
             b.check_source(db, doc, owner._view)
-            require(self.state(owner, request) == "review")
             suffix, body = self._app.result(request, preview=True)
             require(suffix == "json")
             self._app.decide(request, "accept", digest(body), guard=guard)
 
-    def result(self, owner, request):
-        b = self._bound(owner, request)
-        b.check_time(owner._view)
+    def _read(self, owner, request, *, preview):
+        phase = "review" if preview else "accepted"
+        b = self._live(owner, request, phase)
         with owner._view.transaction() as (db, doc):
+            require(self._status(b) == (phase, False), "no " + phase + " result")
             b.check_source(db, doc, owner._view)
-            require(self.state(owner, request) == "accepted", "no accepted result")
-            suffix, body = self._app.result(request)
+            suffix, body = (
+                self._app.result(request, preview=True)
+                if preview
+                else self._app.result(request)
+            )
             require(suffix == "json")
             report = dict(active_items=b.count, totals=self._verify(b, body))
-            if b.expiry is not None:
-                # Observe the final Studio status while the source and any
-                # lesson inventory are still protected by the owner.
-                require(self._status(b) == ("accepted", False), "frame grant ended")
+            if preview or b.expiry is not None:
+                require(self._status(b) == (phase, False), "frame grant ended")
+        self._ensure_open()
         b.check_time(owner._view)
         return report
+
+    def preview(self, owner, request):
+        """Read a pending aggregate without accepting it or enabling teaching."""
+        return self._read(owner, request, preview=True)
+
+    def result(self, owner, request):
+        return self._read(owner, request, preview=False)
 
     def reopen(self):
         """Reopen the same live scratch session. No retries or forced takeover."""
         from cognitive_os.studio import Studio
 
+        self._ensure_open()
         self._app = Studio(self._config)
 
 
@@ -711,7 +771,11 @@ def session():
     with TemporaryDirectory() as name:
         folder = Path(name).resolve()
         setup = initialize(folder / "public")
-        yield _Session(setup)
+        jobs = _Session(setup)
+        try:
+            yield jobs
+        finally:
+            jobs._close()
 
 
 def _finish(jobs, owner, request):

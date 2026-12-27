@@ -221,6 +221,189 @@ class Studio(TestCase):
         ):
             self.jobs.result(self.owner, r)
 
+    def test_only_requested_live_vectors_ever_reach_the_reader(self):
+        from contextlib import contextmanager
+        from pathlib import Path
+        from PIL import Image
+        from media_lab.pilot_fixtures import movie
+        from project_lab.test_indexes import Fixed
+
+        # Extend all seven sources beyond the granted endpoint. Keep other
+        # purposes, an unselected item in this purpose and a third profile.
+        with patch(
+            "media_lab.pilot_fixtures.movie",
+            side_effect=lambda p, frames, rate: movie(
+                p, frames + frames[:2], rate=rate
+            ),
+        ):
+            fixtures.Preview.setUp(self)
+        for i, purpose in enumerate(("public", "unrelated")):
+            tile = Path(self.root).parent / "extra.png"
+            Image.new("RGB", (12, 12), (10 + i, 99, 2)).save(tile)
+            self.live().add([tile], purpose)
+        self.live().correct(self.refs[0][0], 6, 0, "warm-label")
+        self.refs[0][3] = 6
+        self.rebuild()
+        self.owner.index(Fixed(3, "unused"))
+        allowed = {
+            (k, n, model)
+            for k, *_ in self.refs
+            for n in ((0, 2, 3, 4, 6) if k == self.refs[0][0] else range(5))
+            for model in self.args[1:3]
+        }
+        seen = set()
+
+        def guard(key, n, model, raw):
+            seen.add((key, n, model))
+            return raw
+
+        view = self.owner._view
+        transaction = view.transaction
+
+        @contextmanager
+        def watch():
+            with transaction() as (db, doc):
+                db.create_function("watch_vec", 4, guard)
+                db.execute(
+                    "CREATE TEMP VIEW cache AS SELECT item,n,profile,watch_vec(item,n,profile,vec) AS vec,checksum FROM main.cache"
+                )
+                yield db, doc
+
+        with patch.object(view, "transaction", watch):
+            self.owner.preview_scene_lessons(*self.args, allow_full_decode=True)
+            self.assertEqual(len(seen), 70)
+            self.assertEqual(seen, allowed)
+            seen.clear()
+            q = self.issue()
+            self.jobs.run(self.owner, q)
+            pending = self.jobs.preview(self.owner, q)
+            self.jobs.accept(self.owner, q)
+            self.assertEqual(self.jobs.result(self.owner, q), pending)
+            self.assertEqual(q, self.issue())
+            self.assertEqual(seen, allowed)
+            seen.clear()
+            self.jobs.cancel(self.owner, q)
+            with self.assertRaises(ValueError):
+                self.jobs.result(self.owner, q)
+            with self.assertRaises(ValueError):
+                self.issue()
+            self.assertEqual(seen, set())
+
+    def test_revoke_at_last_callback_prevents_cache_reads(self):
+        q = self.issue()
+        calls = 0
+
+        def end():
+            nonlocal calls
+            calls += 1
+            if calls == 3:
+                self.jobs.cancel(self.owner, q)
+            return False
+
+        with (
+            patch.object(
+                trial,
+                "inventory",
+                side_effect=AssertionError("read after cancellation"),
+            ),
+            self.assertRaises(ValueError),
+        ):
+            self.issue(cancel=end)
+        self.assertEqual(calls, 3)
+
+    def test_revoke_while_running_stops_before_cache_recheck(self):
+        q = self.issue()
+
+        def end(request):
+            self.jobs.cancel(self.owner, request)
+            self.enterContext(
+                patch.object(
+                    trial, "inventory", side_effect=AssertionError("late vectors")
+                )
+            )
+
+        with patch.object(self.jobs._app, "run", side_effect=end):
+            self.assertEqual(self.jobs.run(self.owner, q), "cancelled")
+
+    def test_close_during_callback_prevents_cache_access(self):
+        def stop():
+            self.jobs._close()
+            return False
+
+        with (
+            patch.object(trial, "inventory", side_effect=AssertionError("closed")),
+            self.assertRaisesRegex(ValueError, "closed"),
+        ):
+            self.issue(cancel=stop)
+
+    def test_pending_cannot_read_after_accept_or_cancel(self):
+        for action in ("accept", "cancel"):
+            self.until += 10
+            q = self.issue()
+            with patch.object(
+                trial, "inventory", side_effect=AssertionError("early vector")
+            ):
+                with self.assertRaises(ValueError):
+                    self.jobs.preview(self.owner, q)
+                with self.assertRaises(ValueError):
+                    self.jobs.result(self.owner, q)
+            self.jobs.run(self.owner, q)
+            pending = self.jobs.preview(self.owner, q)
+            self.assertEqual(self.jobs.state(self.owner, q), "review")
+            with patch.object(
+                trial, "inventory", side_effect=AssertionError("early vector")
+            ):
+                with self.assertRaises(ValueError):
+                    self.jobs.result(self.owner, q)
+            getattr(self.jobs, action)(self.owner, q)
+            with patch.object(
+                trial, "inventory", side_effect=AssertionError("late vector")
+            ):
+                with self.assertRaises(ValueError):
+                    self.jobs.preview(self.owner, q)
+            if action == "accept":
+                self.assertEqual(self.jobs.result(self.owner, q), pending)
+
+    def test_revoke_while_preview_is_returning(self):
+        q = self.issue()
+        self.jobs.run(self.owner, q)
+        original = self.jobs._app.result
+
+        def revoke(*args, **kwargs):
+            body = original(*args, **kwargs)
+            self.jobs.cancel(self.owner, q)
+            return body
+
+        with (
+            patch.object(self.jobs._app, "result", side_effect=revoke),
+            self.assertRaises(ValueError),
+        ):
+            self.jobs.preview(self.owner, q)
+
+    def test_closed_session_forgets_bindings_before_reuse(self):
+        with coverage.session() as empty:
+            q = empty.submit_lesson_preview(
+                self.owner, *self.args, allow_full_decode=True, expires=self.until
+            )
+        self.assertFalse(empty._issued)
+        with (
+            patch.object(
+                self.owner._view, "current", side_effect=AssertionError("stale read")
+            ),
+            patch.object(
+                self.owner._view, "transaction", side_effect=AssertionError("stale db")
+            ),
+        ):
+            for fn in (
+                empty.reopen,
+                lambda: empty.submit(self.owner),
+                lambda: empty.state(self.owner, q),
+                lambda: empty.preview(self.owner, q),
+                lambda: empty.cancel(self.owner, q),
+            ):
+                with self.assertRaisesRegex(ValueError, "closed"):
+                    fn()
+
     def test_aggregate_roundtrip_and_no_metadata_in_studio(self):
         start = head(self.root)
         with patch.object(tools, "api", side_effect=AssertionError("external")):

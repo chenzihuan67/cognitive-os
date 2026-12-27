@@ -9,11 +9,23 @@ _OUTCOMES = ("correct", "wrong", "held", "novel_held", "novel_wrong")
 _EFFECTS = ("lost", "gained", "new_errors", "errors_no_longer_returned")
 
 
-def inventory(db, doc):
-    """Rebuilding identical features still retires every previous review."""
+def inventory(db, doc, selection, check):
+    """Hash only the granted observations. A retirement ends older grants."""
     return lesson_preview.index_tag(
-        indexes.review_generation(db), indexes.snapshot(db, doc)
+        selection.generation, selection.snapshot(db, doc, check)
     )
+
+
+@dataclass(frozen=True)
+class Review:
+    selection: lesson_preview.Selection
+    token: str
+
+    def verify(self, db, doc, check):
+        require(
+            self.token == inventory(db, doc, self.selection, check),
+            "lesson index changed",
+        )
 
 
 def counters(report, count):
@@ -114,24 +126,28 @@ class Request:
         # callback silently replace the original index we are about to read.
         with view.transaction() as (db, doc):
             expiry.check()
-            lesson_preview.preflight(
-                doc, self.scope, [row for group in self.groups for row in group]
+            selection = lesson_preview.Selection.choose(
+                db,
+                doc,
+                self.scope,
+                self.profiles,
+                [row for group in self.groups for row in group],
             )
-            generation = indexes.review_generation(db)
+            generation = selection.generation
         expiry.check()
         require(cancel() is False, "lesson preview cancelled")
         with view.transaction() as (db, doc):
             expiry.check()
             require(indexes.review_generation(db) == generation, "lesson index changed")
-            token = inventory(db, doc)
-        return token, [
-            "scene-summary/1",
+        # Look up an existing (possibly cancelled) grant before reading vectors.
+        return selection, [
+            "scene-summary/2",
             self.scope,
             self.profiles,
             self.groups,
             self.strict,
             expiry.end,
-            token,
+            generation,
         ]
 
     def measure(self, view, expiry, cancel, review):
@@ -144,7 +160,8 @@ class Request:
             expires=expiry.end // 1_000_000_000,
             strict_frames=self.strict,
             expected_binding=None,
-            expected_index=review,
+            expected_index=review.token,
+            expected_selection=review.selection,
             cancel=cancel,
             studio_expiry=expiry,
         )

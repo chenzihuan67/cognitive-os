@@ -4,7 +4,9 @@ Selection is explicit for this call only. No persistent visual teaching grants,
 labels, vectors or media are returned. Case positions follow the caller's order.
 """
 
-from media_lab.portable import digest, encoded, label, require
+from dataclasses import dataclass
+from media_lab.portable import digest, encoded, label, receipt, require
+from . import retrieval
 from . import event_frames, event_review, indexes, rehearsal, scenes, transitions
 
 
@@ -60,6 +62,62 @@ def preflight(doc, scope, rows):
         )
 
 
+@dataclass(frozen=True)
+class Selection:
+    """Owner memory only. A grant is never a catalog-wide integrity check."""
+
+    scope: str
+    profiles: tuple
+    slots: tuple
+    generation: tuple
+
+    @classmethod
+    def choose(cls, db, doc, scope, profiles, rows):
+        preflight(doc, scope, rows)
+        keys = [r[0] for r in rows]
+        require(
+            len(scenes.independent(doc, keys[0], "frame", keys[1:])) == len(keys) - 1,
+            "related sources",
+        )
+        selected = []
+        canon = {}
+        for key, a, ra, b, rb in rows:
+            units = doc["items"][key]["units"]
+            picks = scenes.slots(units, a, b)
+            scenes._term(units, a, ra, b, rb, canon)
+            selected.extend((key, n) for n in picks)
+        return cls(
+            scope, tuple(profiles), tuple(selected), indexes.review_generation(db)
+        )
+
+    def snapshot(self, db, doc, check):
+        require(
+            indexes.review_generation(db) == self.generation, "lesson index changed"
+        )
+        stamps = []
+        dimensions = {}
+        for key, n in self.slots:
+            item = doc["items"][key]
+            require(
+                item["scope"] == self.scope and item["units"][n]["channel"] == "frame"
+            )
+            for ident in self.profiles:
+                check()
+                raw, checksum = retrieval.checked_row(db, key, n, ident)
+                size = len(raw) // 4
+                require(
+                    dimensions.setdefault(ident, size) == size,
+                    "mixed vector dimensions",
+                )
+                stamps.append([key, n, ident, size, checksum])
+        check()
+        return dict(
+            receipt=receipt(doc),
+            dimensions=dimensions,
+            inventory=digest(encoded(["lesson-selection/1", self.scope, stamps])),
+        )
+
+
 def preview(
     view,
     scope,
@@ -75,6 +133,7 @@ def preview(
     expected_binding,
     cancel,
     expected_index=None,
+    expected_selection=None,
     studio_expiry=None,
 ):
     require(allow_full_decode is True, "full video access required")
@@ -90,27 +149,38 @@ def preview(
     def live():
         require(deadline() is False, "lesson preview cancelled")
 
-    live()
     seen = set()
     base = sorted(scenes._rows(examples, True, seen))
     extra = sorted(scenes._rows(additions, True, seen, minimum=1))
     tests = scenes._rows(cases, True, seen, minimum=1)
     require(len(base) + len(extra) <= 32, "combined source budget")
+    live()
     with view.transaction() as (db, doc):
         deadline.check()
-        preflight(doc, scope, base + extra + tests)
-        generation = indexes.review_generation(db)
-        state, rows = scenes._observations(
-            db, doc, scope, profiles, base + extra + tests
+        selection = Selection.choose(db, doc, scope, profiles, base + extra + tests)
+        require(
+            expected_selection is None or selection == expected_selection,
+            "lesson index changed",
         )
+        generation = selection.generation
+        state = selection.snapshot(db, doc, deadline.check)
         if expected_index is not None:
             require(
                 index_tag(generation, state) == expected_index, "lesson index changed"
             )
+        _, rows = scenes._observations(
+            db,
+            doc,
+            scope,
+            profiles,
+            base + extra + tests,
+            selected=state,
+            check=deadline.check,
+        )
         binding = digest(
             encoded(
                 [
-                    "scene-preview/1",
+                    "scene-preview/2",
                     generation,
                     scope,
                     state["inventory"],
@@ -146,7 +216,9 @@ def preview(
     with view.transaction() as (db, doc):
         deadline.check()
         require(indexes.review_generation(db) == generation, "index retired")
-        require(indexes.snapshot(db, doc) == state, "inventory changed")
+        require(
+            selection.snapshot(db, doc, deadline.check) == state, "inventory changed"
+        )
     deadline.check()
     return dict(
         **result,

@@ -57,18 +57,23 @@ def _anchors(doc, matches, keys):
     return sources
 
 
-def _load(db, key, n, profile):
+def checked_row(db, key, n, profile):
     row = db.execute(
         """SELECT vec,checksum FROM cache WHERE item=? AND n=? AND profile=?
         AND typeof(vec)='blob' AND length(vec) BETWEEN 4 AND 16384
-        AND typeof(checksum)='text' AND length(checksum)=64""",
+        AND typeof(checksum)='text' AND length(CAST(checksum AS BLOB))=64""",
         (key, n, profile),
     ).fetchone()
     require(row is not None, "incomplete visual index for purpose")
     b, h = row
     d = len(b) // 4
     require(digest(b) == h and indexes._valid(b, d), "damaged visual index")
-    return struct.unpack(f"<{d}f", b)
+    return b, h
+
+
+def _load(db, key, n, profile):
+    b, _ = checked_row(db, key, n, profile)
+    return struct.unpack(f"<{len(b) // 4}f", b)
 
 
 def _similar(db, doc, sample, profile, matches):

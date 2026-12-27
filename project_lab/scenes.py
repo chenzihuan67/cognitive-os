@@ -283,15 +283,28 @@ def _term(units, a, ra, b, rb, canon):
     return text
 
 
-def _observations(db, doc, scope, profiles, requests, *, cross_sample=False):
+def _observations(
+    db, doc, scope, profiles, requests, *, cross_sample=False, selected=None, check=None
+):
     import numpy as np
 
-    state = indexes.snapshot(db, doc)
-    dims = []
-    for ident in profiles:
-        info = state["profiles"].get(ident)
-        require(info and info["status"] == "ready", "incomplete index")
-        dims.append(info["dimension"])
+    if selected is None:
+        state = indexes.snapshot(db, doc)
+        dims = []
+        for ident in profiles:
+            info = state["profiles"].get(ident)
+            require(info and info["status"] == "ready", "incomplete index")
+            dims.append(info["dimension"])
+    else:
+        require(not cross_sample and callable(check))
+        state = selected
+        dims = [state["dimensions"][ident] for ident in profiles]
+
+    def read(key, n, profile, dim):
+        if check is not None:
+            check()
+        return observation(db, doc, scope, key, n, profile, dim)[1]
+
     keys = [row[0] for row in requests]
     require(
         len(independent(doc, keys[0], "frame", keys[1:])) == len(keys) - 1,
@@ -315,7 +328,7 @@ def _observations(db, doc, scope, profiles, requests, *, cross_sample=False):
                 picks = picks + proof["alternate"]["positions"]
         name = _term(units, a, ra, b, rb, canon)
         vectors = [
-            np.stack([observation(db, doc, scope, k, n, p, d)[1] for n in picks])
+            np.stack([read(k, n, p, d) for n in picks])
             for p, d in zip(profiles, dims, strict=True)
         ]
         selected = [units[n] for n in picks]
