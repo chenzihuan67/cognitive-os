@@ -80,6 +80,10 @@ jobs:
           popd
           python -B -c "import os,pathlib; from project_lab.report_check import inspect; root=pathlib.Path(os.environ['RUNNER_TEMP'])/'COS-Vision'; p,=root.glob('media-result-*.json'); facts=inspect(p,hosted=True); assert facts['local'] and not facts['complete'] and not facts['rtx3090_project']; print(facts)"
           if errorlevel 1 exit /b 1
+          python -B -m project_lab.receipt_app "%RUNNER_TEMP%\COS-Report.pyz" --kit "%RUNNER_TEMP%\COS-Vision"
+          if errorlevel 1 exit /b 1
+          python -B -c "import sys,pathlib,os,subprocess,json; root=pathlib.Path(os.environ['RUNNER_TEMP']); f,=(root/'COS-Vision').glob('media-result-*.json'); r=subprocess.run([sys.executable,'-I','-S','-B',str(root/'COS-Report.pyz'),str(f)],capture_output=True,timeout=15); assert r.returncode==3 and json.loads(r.stdout)['local'] and not r.stderr"
+          if errorlevel 1 exit /b 1
           cd /d "%RUNNER_TEMP%\COS-Vision"
           python -I -B -c "import json,pathlib; p,=pathlib.Path('.').glob('media-result-*.json'); r=json.loads(p.read_text()); assert r['cpu_vision_verified'] and r['public_suite_passed'] and r['removed'] and r['workbench']['local'] and not r['workbench']['complete']; print(json.dumps(dict(workbench_proof=r['vision']['projects']['cpu'],groups=r['project_tests'],manifest=r['manifest'],tested_cpu=True),sort_keys=True)); p.unlink()"
       - name: Provide the tested standalone Windows ZIP
@@ -91,6 +95,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 1
+      - name: Provide only the tested offline report reader
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cognitive-OS-Offline-Reader
+          path: ${{ runner.temp }}/COS-Report.pyz
+          if-no-files-found: error
+          retention-days: 30
       - name: Reuse offline camera wheel on Windows
         if: runner.os == 'Windows'
         run: >-

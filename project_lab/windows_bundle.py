@@ -5,9 +5,9 @@ import shutil
 from media_lab.portable import digest, require
 
 
-INCLUDED = """__init__ __main__ action bracket_trial brackets citations ephemeral growth growth_trial links rehearsal
+INCLUDED = """__init__ __main__ action bracket_trial brackets citations ephemeral guard growth growth_trial links rehearsal
 event_paths indexes move origins point_trial points project recovery recovery_trial
-reel retrieval review scratch scratch_trial sheet sheet_trial traces transition_trial
+reel report_check retrieval review scratch scratch_trial sheet sheet_trial traces transition_trial
 transitions visual workbench_check""".split()
 
 ENTRY = r"""@echo off

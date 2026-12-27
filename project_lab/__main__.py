@@ -22,6 +22,13 @@ def run(argv=None):
 
     cmd("init")
     cmd("head")
+    c = cmd("speech-context")
+    c.add_argument("scope")
+    c.add_argument("key")
+    c.add_argument("start", type=int, help="first sample at 16 kHz")
+    c.add_argument("stop", type=int, help="exclusive end sample at 16 kHz")
+    c.add_argument("folder", type=Path)
+    c.add_argument("--lead", type=int, default=24000)
     c = cmd("screen")
     c.add_argument("key")
     c.add_argument("unit", type=int)
@@ -76,14 +83,22 @@ def run(argv=None):
         action="store_true",
         help="also export adjacent frames inside each segment",
     )
-    for name in ("lesson-effects", "compare-lessons", "agree-lessons"):
+    for name in ("lesson-effects", "compare-lessons", "agree-lessons", "guard-lessons"):
         c = cmd(name)
         if name == "lesson-effects":
             c.add_argument("profile")
         else:
             c.add_argument("baseline")
             c.add_argument("candidate")
-        if name == "agree-lessons":
+        if name == "guard-lessons":
+            c.add_argument(
+                "--negative",
+                nargs=3,
+                required=True,
+                action="append",
+                metavar=("ITEM", "UNIT", "REV"),
+            )
+        if name in ("agree-lessons", "guard-lessons"):
             c.add_argument(
                 "--target",
                 nargs=2,
@@ -92,7 +107,9 @@ def run(argv=None):
                 metavar=("ITEM", "UNIT"),
             )
         for opt in (
-            ("--example",) if name == "agree-lessons" else ("--example", "--case")
+            ("--example",)
+            if name in ("agree-lessons", "guard-lessons")
+            else ("--example", "--case")
         ):
             c.add_argument(
                 opt,
@@ -371,7 +388,16 @@ def run(argv=None):
             else None,
         )
     project = Project(args.root, args.expected)
-    if args.cmd in ("compare-lessons", "lesson-effects", "agree-lessons"):
+    if args.cmd == "speech-context":
+        return project.speech_context(
+            args.scope, args.key, args.start, args.stop, args.folder, lead=args.lead
+        )
+    if args.cmd in (
+        "compare-lessons",
+        "lesson-effects",
+        "agree-lessons",
+        "guard-lessons",
+    ):
 
         def triples(rows):
             return [(k, int(n), int(rev)) for k, n, rev in rows]
@@ -379,6 +405,14 @@ def run(argv=None):
         if args.cmd == "lesson-effects":
             return project.lesson_effects(
                 args.profile, triples(args.example), triples(args.case)
+            )
+        if args.cmd == "guard-lessons":
+            return project.guard_lessons(
+                args.baseline,
+                args.candidate,
+                triples(args.example),
+                triples(args.negative),
+                [(k, int(n)) for k, n in args.target],
             )
         if args.cmd == "agree-lessons":
             return project.agree_lessons(

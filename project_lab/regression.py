@@ -55,6 +55,7 @@ def binding():
                         "state_split.json",
                         "transfer.json",
                         "places.json",
+                        "open_photos.json",
                         "GROWTH.json",
                         "utterances.json",
                         "xclip.json",

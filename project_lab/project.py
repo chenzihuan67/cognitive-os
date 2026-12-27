@@ -146,6 +146,11 @@ class Project:
             files, scope=scope, speech=speech, speech_model_id=speech_model_id
         )
 
+    def speech_context(self, scope, key, start, stop, folder, *, lead=24000):
+        from .speech_context import review
+
+        return review(self._view, scope, key, start, stop, folder, lead=lead)
+
     def review_queue(self, scope, terms=(), *, offset=0, limit=20):
         from .review import pending
 
@@ -438,6 +443,12 @@ class Project:
         from .growth import inspect
 
         return inspect(self._view, profile, examples, cases)
+
+    def guard_lessons(self, baseline, candidate, examples, negatives, targets):
+        """Compare active examples to explicitly selected out-of-scope observations."""
+        from .guard import suggest
+
+        return suggest(self._view, baseline, candidate, examples, negatives, targets)
 
     def agree_lessons(self, baseline, candidate, examples, targets):
         """Suggest only when both selected cached profiles independently clear every gate."""

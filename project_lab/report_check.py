@@ -6,12 +6,12 @@ ownership or freshness. This module never discovers reports or sends receipts.
 
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 
 from media_lab.portable import digest, encoded, read, require, unique
-from media_lab.vision_receipt import summary
-from .one_windows import assess, verify
+from media_lab.vision_facts import summary
 
 KITS = {
     # Public Windows build 151c17f, workflow run 52054613710.
@@ -22,11 +22,37 @@ KITS = {
 GROUPS = "4c8f4ca0b2bd3523723560944687210eb39e0979d32fdb2248705c4b99561b6b"
 
 
-def check(report, manifest):
+def _check_adapter(report, vision):
+    h = report["hardware"]
+    total = h.get("total_mib")
+    require(type(total) is int and 22000 <= total <= 24576)
+    for name, limit in [("free_mib", total), ("gpu_utilization", 100)]:
+        value = h.get(name)
+        require(type(value) is int and 0 <= value <= limit)
+    if "gpu_admission" in report or "hardware_start" in report:
+        require(
+            report.get("gpu_admission") == "measured"
+            and type(report.get("hardware_start")) is dict
+        )
+        require(h["free_mib"] >= 4096 and h["gpu_utilization"] < 60)
+    idx = vision.get("adapter")
+    # EnumAdapters must encounter DXGI_ERROR_NOT_FOUND within the 32 probes.
+    require(type(idx) is int and 0 <= idx < 31)
+    live = vision["gpu"].get("free_mib_live")
+    require(live is None or type(live) is int and 0 <= live <= total)
+    projects = vision["projects"]
+    for k in ("unique_inputs", "input_frames", "sampled_frames", "reference_images"):
+        require(projects["cpu"][k] == projects["gpu"][k], "different replay inputs")
+
+
+def check(report, manifest, *, assessor=None):
+    if assessor is None:
+        from .one_windows import assess as assessor
+
     require(
         type(report) is dict and report.get("manifest") == manifest, "manifest mismatch"
     )
-    computed = assess(report)
+    computed = assessor(report)
     require(
         encoded(report.get("workbench")) == encoded(computed),
         "inconsistent project summary",
@@ -69,6 +95,27 @@ def check(report, manifest):
         local == computed["local"] and device == computed["rtx3090_project"],
         "missing independent evidence",
     )
+    if local or device:
+        require(
+            "status" not in report and "status" not in vision and "status" not in tests
+        )
+        require(vision.get("model") == "MobileNetV2 ImageNet")
+        require(report.get("windows_acl_isolation") == "not_qualified")
+        require(tests.get("total") == 97)
+        for name in ("cpu", "gpu"):
+            if name not in vision:
+                continue
+            row = vision[name]
+            require("status" not in row)
+            for key in ("load_ms", "infer_ms"):
+                value = row.get(key)
+                require(
+                    type(value) in (int, float) and math.isfinite(value) and value >= 0
+                )
+        require("status" not in vision["projects"]["cpu"])
+    if device:
+        require(local and "status" not in vision["projects"]["gpu"])
+        _check_adapter(report, vision)
     return dict(
         local=local,
         rtx3090_project=device,
@@ -86,20 +133,34 @@ def inspect(path, *, hosted=False):
     manifest = doc.get("manifest")
     require(type(manifest) is str and re.fullmatch("[0-9a-f]{64}", manifest))
     if hosted:
+        from .one_windows import verify
+
         require(verify(path.parent) == manifest)
     else:
         require(manifest in KITS, "unrecognized frozen package")
     return check(doc, manifest)
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         result = inspect(args.file)
-    except (ValueError, OSError, RecursionError, OverflowError, TypeError):
+    except (
+        ValueError,
+        OSError,
+        RecursionError,
+        OverflowError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ):
         print('{"status":"unconfirmed"}')
-        raise SystemExit(2)
+        return 2
     print(json.dumps(result))
-    raise SystemExit(0 if result["complete"] else 3)
+    return 0 if result["complete"] else 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -190,6 +190,14 @@ def main():
     try:
         result = run(projects=True, wait_seconds=0 if os.environ.get("CI") else 1200)
         summary = assess(result)
+        from project_lab.report_check import check
+
+        result.update(workbench=summary, manifest=mark)
+        try:
+            check(result, mark, assessor=assess)
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            result["status"] = "unconfirmed"
+            summary = assess({})
     except Exception as exc:
         result = {"status": "unconfirmed", "kind": type(exc).__name__}
         summary = assess(result)

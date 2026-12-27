@@ -17,6 +17,11 @@ def synthetic():
         Path(__file__).with_name("GROWTH.json").read_text(encoding="utf-8")
     )["hosted"][0]["proof"]
     raw = sample()
+    raw["hardware"].update(free_mib=21980, gpu_utilization=13)
+    raw["windows_acl_isolation"] = "not_qualified"
+    raw["vision"]["model"] = "MobileNetV2 ImageNet"
+    for name in ("cpu", "gpu"):
+        raw["vision"][name].update(load_ms=90, infer_ms=520.5)
     cpu = proof["workbench_proof"]
     raw["vision"]["projects"] = {
         "cpu": cpu,

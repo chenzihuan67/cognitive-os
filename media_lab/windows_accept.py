@@ -115,17 +115,30 @@ def invoke(stage, code, *args):
 
 
 def available(read_device, wait_seconds=0, *, sleep=time.sleep, now=time.monotonic):
+    return quiet_sample(read_device, wait_seconds, sleep=sleep, now=now) is not None
+
+
+def quiet_sample(read_device, wait_seconds=0, *, sleep=time.sleep, now=time.monotonic):
     """Bounded wait for a quiet adapter. No changes to other applications."""
     deadline = now() + wait_seconds
     for attempt in range(61):
         value = read_device()
-        if value.get("rtx3090") != "detected":
-            return False
-        if value.get("free_mib", 0) >= 4096 and value.get("gpu_utilization", 100) < 60:
-            return True
+        if type(value) is not dict or value.get("rtx3090") != "detected":
+            return None
+        free, used = value.get("free_mib"), value.get("gpu_utilization")
+        total = value.get("total_mib", 24576)
+        if not (
+            type(free) is type(used) is type(total) is int
+            and 22000 <= total <= 24576
+            and 0 <= free <= total
+            and 0 <= used <= 100
+        ):
+            return None
+        if free >= 4096 and used < 60:
+            return value.copy()
         remaining = deadline - now()
         if remaining <= 0 or attempt == 60:
-            return False
+            return None
         if not attempt:
             print(
                 "GPU busy. Waiting up to 20 minutes for a quiet interval.",
@@ -133,7 +146,7 @@ def available(read_device, wait_seconds=0, *, sleep=time.sleep, now=time.monoton
                 file=sys.stderr,
             )
         sleep(min(20, remaining))
-    return False
+    return None
 
 
 def run(*, wait_seconds=0, projects=False):
@@ -202,7 +215,12 @@ def run(*, wait_seconds=0, projects=False):
                     devices = adapters()
                     report["dxgi_enumerated"] = True
                     select(devices)
-                    can_use_gpu = available(inventory, wait_seconds)
+                    observed = quiet_sample(inventory, wait_seconds)
+                    can_use_gpu = observed is not None and "total_mib" in observed
+                    if can_use_gpu:
+                        report["hardware_start"] = report["hardware"]
+                        report["hardware"] = observed
+                        report["gpu_admission"] = "measured"
                     if not can_use_gpu:
                         report["gpu_limit"] = "busy_or_unmeasured"
                 except (OSError, ValueError, subprocess.SubprocessError):
