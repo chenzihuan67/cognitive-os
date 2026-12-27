@@ -737,7 +737,11 @@ class Desk(TestCase):
         from io import BytesIO, StringIO
         from project_lab import studio_review as review
 
-        spec = dict(root=str(self.root), expected=head(self.root), grant=g)
+        try:
+            spec = review.prepare(self.owner, g)
+        except ValueError:
+            spec = review.prepare(self.owner, self.grant())
+            spec["grant"] = g
         out = StringIO()
         code = review.command(BytesIO(json.dumps(spec).encode()), out)
         text = out.getvalue()
@@ -842,3 +846,60 @@ class Desk(TestCase):
             dict(self.paired(), allow_full_decode=1),
         ):
             self.assertEqual(self.send(g), (2, dict(status="rejected")))
+
+    def test_old_input_fails_before_vectors_even_after_identical_rebuild(self):
+        from project_lab import studio_review as review, retrieval
+
+        grant = self.paired()
+        spec = review.prepare(self.owner, grant)
+        before = self.owner.indexes()
+        plan = self.owner.plan_retirement(self.args[1], before["inventory"])
+        self.owner.retire_index(**plan)
+        self.rebuild()
+        self.assertEqual(before, self.owner.indexes())
+        self.assertEqual(spec["expected"], head(self.root))
+        with patch.object(
+            retrieval, "checked_row", side_effect=AssertionError("stale read")
+        ):
+            with self.assertRaises(ValueError):
+                review._Pending(spec)
+        self.assertNotEqual(
+            review.prepare(self.owner, grant)["binding"], spec["binding"]
+        )
+        self.assertEqual(self.send(grant)[0], 0)
+
+    def test_stale_after_open_and_changed_interval_fail_closed(self):
+        from project_lab import studio_review as review
+
+        spec = review.prepare(self.owner, self.grant())
+        pending = review._Pending(spec)
+        altered = deepcopy(spec)
+        altered["grant"]["windows"][0][2] = 3
+        with self.assertRaises(ValueError):
+            review._Pending(altered)
+        self.assertEqual(pending._view.current(), spec["expected"])
+        plan = self.owner.plan_retirement(
+            self.args[1], self.owner.indexes()["inventory"]
+        )
+        self.owner.retire_index(**plan)
+        with self.assertRaises(ValueError):
+            pending._view.current()
+
+    def test_same_path_after_recovery_requires_fresh_request(self):
+        from project_lab import studio_review as review
+        from project_lab.recovery import recover
+
+        spec = review.prepare(self.owner, self.grant())
+        folder = self.root.parent
+        away = folder / "away"
+        mark = self.owner.handover(away)
+        self.root.rename(folder / "archived")
+        self.root.with_name("lab.head.sqlite3").rename(folder / "archived.head.sqlite3")
+        backup = folder / "copy"
+        Project(away, mark).recovery_copy(backup)
+        recover(away, mark, backup, destination=self.root)
+        self.assertEqual(spec["expected"], head(self.root))
+        with self.assertRaises(ValueError):
+            review._Pending(spec)
+        self.owner = self.live()
+        self.assertEqual(self.send(spec["grant"])[0], 0)

@@ -1,13 +1,24 @@
 """One owner-initiated public trial. No network, interactive prompts or writes to memory."""
 
+from contextlib import contextmanager
 from copy import deepcopy
 import json
 from pathlib import Path
+import re
 import sys
 
-from media_lab.portable import label, number, path_check, require, unique
-from . import coverage
-from .project import Project
+from media_lab.portable import (
+    HEX,
+    digest,
+    encoded,
+    label,
+    number,
+    path_check,
+    require,
+    unique,
+)
+from . import coverage, indexes
+from .project import _Store, _View
 
 
 def parse(raw):
@@ -15,9 +26,12 @@ def parse(raw):
 
     require(type(raw) is bytes and 0 < len(raw) <= 65536)
     spec = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
-    require(type(spec) is dict and set(spec) == {"root", "expected", "grant"})
+    require(
+        type(spec) is dict and set(spec) == {"root", "expected", "grant", "binding"}
+    )
     require(type(spec["root"]) is str and Path(spec["root"]).is_absolute())
     require(label(spec["expected"], 128))
+    require(type(spec["binding"]) is str and re.fullmatch(HEX, spec["binding"]))
     validate(spec["grant"])
     return spec
 
@@ -38,6 +52,47 @@ def validate(grant):
         )
         require(set(grant) == common | {"profiles", "examples", "additions", "cases"})
         require(type(grant["profiles"]) is list and len(grant["profiles"]) == 2)
+
+
+def _stamp(view, db, grant):
+    # A stale-request check in the trusted owner process, never authentication.
+    generation = indexes.review_generation(db)
+    require(generation[0] is not None, "upgrade the owner gate first")
+    return digest(
+        encoded(["studio-local/1", str(view.root), view.expected, generation, grant])
+    )
+
+
+def prepare(owner, grant):
+    """Bind explicit choices at the owner. Never auto-issue a replacement."""
+    frozen = deepcopy(grant)
+    validate(frozen)
+    view = owner._view
+    with view.transaction() as (db, _):
+        binding = _stamp(view, db, frozen)
+    return dict(
+        root=str(view.root), expected=view.expected, grant=frozen, binding=binding
+    )
+
+
+class _Bound(_View):
+    def __init__(self, spec):
+        self._grant = spec["grant"]
+        self._binding = spec["binding"]
+        super().__init__(
+            _Store(path_check(spec["root"], directory=True)), spec["expected"]
+        )
+
+    @contextmanager
+    def _snapshot(self):
+        with super()._snapshot() as (db, doc, gate):
+            require(self._binding == _stamp(self, db, self._grant), "stale request")
+            yield db, doc, gate
+
+
+class _Pending:
+    def __init__(self, spec):
+        self._view = _Bound(spec)
 
 
 def _submit(jobs, owner, spec):
@@ -101,7 +156,7 @@ def once(owner, grant, *, decide=None):
 def command(src, out):
     try:
         spec = parse(src.read(65537))
-        owner = Project(path_check(spec["root"], directory=True), spec["expected"])
+        owner = _Pending(spec)
         report = once(owner, spec["grant"])
     except (Exception, KeyboardInterrupt):
         # Fixed public rejection. Never print arbitrary exception text, a local
