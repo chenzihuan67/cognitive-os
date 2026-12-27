@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-import shutil
 import sys
 
 from media_lab import audit
@@ -41,7 +40,7 @@ def groups(names):
 
 def _system_node():
     # Only the isolated child PATH is relevant. Never invoke a user's login shell.
-    executable = shutil.which("node", path=os.defpath)
+    executable = audit.node_reader(os.defpath)
     if not executable:
         return None
     info = Path(executable).stat()
@@ -95,6 +94,8 @@ def binding():
     files = sorted(
         path_check(p).relative_to(folder).as_posix() for p in folder.rglob("test*.py")
     )
+    batches = groups(files)
+    audit.check_modules(folder, [name for row in audit.PROJECT_BATCHES for name in row])
     deps = {}
     for name in ("numpy", "av", "Pillow", "pysubs2", "opencv-python-headless", "scipy"):
         try:
@@ -114,7 +115,7 @@ def binding():
                 _system_node(),
                 audit.PROJECT_BATCHES,
                 audit.TIME_LIMIT,
-                groups(files),
+                batches,
             ]
         )
     )
@@ -165,6 +166,20 @@ def check_db(root):
     return path_check(db)
 
 
+def _cached(row, token, i):
+    body, checksum = row
+    require(
+        type(body) is bytes and len(body) < 65536 and digest(body) == checksum,
+        "damaged receipt",
+    )
+    old, index, report = json.loads(body, object_pairs_hook=unique)
+    require(
+        old == token and number(index) and index == i,
+        "stale receipt: use a new dedicated directory",
+    )
+    return validate(report)
+
+
 def run(root, limit=None):
     if limit is None:
         limit = len(audit.PROJECT_BATCHES)
@@ -180,12 +195,16 @@ def run(root, limit=None):
         db.execute(
             "CREATE TABLE IF NOT EXISTS result(part INTEGER PRIMARY KEY, body BLOB NOT NULL, checksum TEXT NOT NULL)"
         )
-        require(
-            not db.execute(
-                "SELECT 1 FROM result WHERE part<0 OR part>=?",
-                (len(audit.PROJECT_BATCHES),),
-            ).fetchone()
-        )
+        # Validate the whole prefix before appending any new work. Each row is
+        # checked again in the batch transaction after the preflight lock is released.
+        for i, (part, body, checksum) in enumerate(
+            db.execute("SELECT part,body,checksum FROM result ORDER BY part")
+        ):
+            require(
+                number(part) and part == i < len(audit.PROJECT_BATCHES),
+                "incomplete receipt prefix",
+            )
+            _cached((body, checksum), token, i)
         db.commit()
         for i in range(len(audit.PROJECT_BATCHES)):
             # At most one group is uncommitted. Closing the process rolls it back.
@@ -204,16 +223,7 @@ def run(root, limit=None):
                 db.execute("INSERT INTO result VALUES (?,?,?)", (i, body, digest(body)))
                 done += 1
             else:
-                body, checksum = row
-                require(
-                    len(body) < 65536 and digest(body) == checksum, "damaged receipt"
-                )
-                old, index, report = json.loads(body, object_pairs_hook=unique)
-                require(
-                    old == token and number(index) and index == i,
-                    "stale receipt: use a new dedicated directory",
-                )
-                data = validate(report)
+                data = _cached(row, token, i)
                 reused += 1
             db.commit()
             receipts.append(data)

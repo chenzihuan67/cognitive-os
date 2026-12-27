@@ -1,11 +1,13 @@
 """Use the existing CPU queue to classify this public test suite, with checkpoint recovery."""
 
 import json
+from importlib.machinery import PathFinder
+import os
 import sys
 import tempfile
 from pathlib import Path
 
-from .portable import require
+from .portable import require, path_check
 
 
 GROUPS = ("test_[a-c]*.py", "test_[d-m]*.py", "test_[n-r]*.py", "test_[s-z]*.py")
@@ -36,6 +38,31 @@ PROJECT_BATCHES = tuple(
 TIME_LIMIT = 180
 
 
+def node_reader(search):
+    """Resolve the optional reader once. No current directory or PATHEXT lookup."""
+    name = "node.exe" if os.name == "nt" else "node"
+    for entry in search.split(os.pathsep):
+        directory = Path(entry)
+        if not directory.is_absolute() or entry.startswith(("//", chr(92) * 2)):
+            continue
+        candidate = directory / name
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate.resolve(strict=True))
+    return None
+
+
+def check_modules(folder, modules):
+    for module in modules:
+        approved = path_check(folder / (module.rsplit(".", 1)[1] + ".py"))
+        spec = PathFinder.find_spec(module, [str(folder)])
+        require(
+            spec is not None
+            and spec.submodule_search_locations is None
+            and spec.origin == str(approved),
+            "unexpected test module",
+        )
+
+
 def _selection(suite, group, project_batch):
     require(suite in ("media_lab", "project_lab"))
     require(group is None or group in GROUPS)
@@ -58,6 +85,8 @@ def run(suite="media_lab", *, group=None, project_batch=None):
     from compute_lab.providers import environment, invoke
 
     source = Path(__file__).resolve().parents[1]
+    if project_batch is not None:
+        check_modules(source / "project_lab", selection)
     with tempfile.TemporaryDirectory() as td:
         p = Path(td)
         env = environment(p)

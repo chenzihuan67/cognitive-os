@@ -216,3 +216,65 @@ class Batches(unittest.TestCase):
         child.assert_not_called()
         with r.closing(sqlite3.connect(r.check_db(self.root))) as db:
             self.assertEqual(db.execute("SELECT body FROM result").fetchall(), [(old,)])
+
+    def test_missing_first_receipt_never_starts_new_work(self):
+        with (
+            patch.object(r, "binding", return_value="token"),
+            patch.object(r.audit, "run", return_value=example()),
+        ):
+            r.run(self.root, limit=2)
+        with r.closing(sqlite3.connect(r.check_db(self.root))) as db:
+            db.execute("DELETE FROM result WHERE part=0")
+            db.commit()
+        with (
+            patch.object(r, "binding", return_value="next"),
+            patch.object(r.audit, "run", return_value=example()) as child,
+        ):
+            with self.assertRaises(ValueError):
+                r.run(self.root)
+            child.assert_not_called()
+        with r.closing(sqlite3.connect(r.check_db(self.root))) as db:
+            self.assertEqual(db.execute("SELECT part FROM result").fetchall(), [(1,)])
+
+    def test_test_package_cannot_replace_a_reviewed_module(self):
+        lab = self.root / "project_lab"
+        lab.mkdir()
+        (lab / "test_dummy.py").write_text("# approved\n")
+        package = lab / "test_dummy"
+        package.mkdir()
+        (package / "__init__.py").write_text("raise AssertionError()\n")
+        with (
+            patch.object(r, "ROOT", self.root),
+            patch.object(r.audit, "PROJECT_BATCHES", (("project_lab.test_dummy",),)),
+        ):
+            (self.root / "init_instance.py").write_text("# public\n")
+            for folder in ("media_lab", "compute_lab", "cognitive_os"):
+                (self.root / folder).mkdir()
+            with self.assertRaisesRegex(ValueError, "module"):
+                r.binding()
+
+    def test_optional_reader_never_searches_relative_directories(self):
+        self.assertIsNone(
+            r.audit.node_reader(r.os.pathsep.join(["", ".", "tools", "../bin"]))
+        )
+        fake = self.root / ("node.exe" if r.os.name == "nt" else "node")
+        fake.write_text("placeholder")
+        fake.chmod(0o700)
+        self.assertEqual(r.audit.node_reader(str(self.root)), str(fake.resolve()))
+
+    def test_preflight_rejects_stale_second_receipt_before_execution(self):
+        with (
+            patch.object(r, "binding", return_value="a"),
+            patch.object(r.audit, "run", return_value=example()),
+        ):
+            r.run(self.root, limit=2)
+        with r.closing(sqlite3.connect(r.check_db(self.root))) as db:
+            db.execute("UPDATE result SET checksum='invalid' WHERE part=1")
+            db.commit()
+        with (
+            patch.object(r, "binding", return_value="a"),
+            patch.object(r.audit, "run") as child,
+        ):
+            with self.assertRaisesRegex(ValueError, "damaged"):
+                r.run(self.root)
+            child.assert_not_called()

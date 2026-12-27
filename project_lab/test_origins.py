@@ -1,16 +1,21 @@
 from copy import deepcopy
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 import tempfile
 import unittest
 
+from media_lab.audit import node_reader
 from media_lab.library import independent, Library
 from media_lab.portable import validate
 from media_lab.test_media import DEPS
 from project_lab.__main__ import run
 from project_lab.project import Project, create, head
+
+
+NODE = node_reader(os.environ.get("PATH", os.defpath))
 
 
 class Origins(unittest.TestCase):
@@ -126,7 +131,7 @@ class Origins(unittest.TestCase):
         self.p().relate([self.c, self.b, self.a])
         self.assertEqual(len(self.p().origins(self.a)["members"]), 3)
 
-    @unittest.skipUnless(shutil.which("node"), "independent Node reader")
+    @unittest.skipUnless(NODE, "independent Node reader")
     def test_portable_group_and_incomplete_transition(self):
         from media_lab.portable import receipt, encoded
 
@@ -142,7 +147,7 @@ class Origins(unittest.TestCase):
 
         def readback(v):
             return subprocess.run(
-                ["node", str(js), str(dest), v, "--origins", self.a],
+                [NODE, str(js), str(dest), v, "--origins", self.a],
                 cwd=self.folder,
                 capture_output=True,
                 timeout=12,
