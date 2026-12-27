@@ -26,6 +26,18 @@ class Batches(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
 
+    def test_changed_owner_evidence_invalidates_old_receipts(self):
+        original = r.read
+        baseline = r.binding()
+        for name in ("OWNER-REVIEW.json", "SOUND-SUPPORT-PLAN.json"):
+
+            def changed(path, *args, **kwargs):
+                data = original(path, *args, **kwargs)
+                return data + b" " if Path(path).name == name else data
+
+            with patch.object(r, "read", side_effect=changed):
+                self.assertNotEqual(r.binding(), baseline)
+
     def test_complete_partition(self):
         self.assertEqual(len(r.binding()), 64)
         names = sorted(p.name for p in (r.ROOT / "project_lab").glob("test*.py"))

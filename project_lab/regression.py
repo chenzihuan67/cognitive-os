@@ -80,6 +80,8 @@ def binding():
                         "street_trial.json",
                         "source_holdout.json",
                         "GROWTH.json",
+                        "OWNER-REVIEW.json",
+                        "SOUND-SUPPORT-PLAN.json",
                         "utterances.json",
                         "xclip.json",
                     )

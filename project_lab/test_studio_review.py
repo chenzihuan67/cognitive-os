@@ -1848,3 +1848,72 @@ class IndependentGrants(TestCase):
         self.assertEqual(show(screen=screen), "unavailable")
         self.assertFalse(screen.history)
         self.assertFalse(app.snapshot()["tasks"])
+
+    def test_switch_or_expiry_while_host_is_opening(self):
+        from project_lab import owner_console as ui
+
+        app, (project, _) = self.app()
+        desk = ui.ProjectDesk(app)
+        original = ui._open_project
+        now = int(time() * 10**9)
+        for phase in ("first", "start", "expiry"):
+            _, show = desk.select(project, self.owner, self.g)
+            screen = _Panel(lambda: "a")
+
+            def reopen(*args):
+                nonlocal now
+                original(*args)
+                if phase == "expiry":
+                    now = self.g["expires"] * 10**9
+                elif phase == "first" or screen.history:
+                    desk.close()
+
+            with (
+                patch.object(ui, "_open_project", side_effect=reopen),
+                patch.object(coverage, "time_ns", side_effect=lambda: now),
+            ):
+                self.assertEqual(
+                    show(screen=screen),
+                    "unavailable" if phase == "expiry" else "closed",
+                )
+            self.assertEqual(len(screen.history), int(phase == "start"))
+            self.assertFalse(screen.visible)
+        self.assertFalse(app.snapshot()["tasks"])
+
+    def test_same_revision_restored_does_not_reactivate_either_grant(self):
+        from project_lab import studio_review as desk
+        from project_lab.recovery import recover
+
+        root = self.owner._view.root
+        before = head(root)
+        grants = self.requests()
+        handles = [desk._Pending(desk.prepare(self.owner, g)) for g in grants]
+        with coverage.session() as jobs:
+            tasks = [
+                desk._submit(jobs, h, g) for h, g in zip(handles, grants, strict=True)
+            ]
+            for h, t in zip(handles, tasks, strict=True):
+                jobs.run(h, t)
+                jobs.accept(h, t)
+            away = root.parent / "away"
+            mark = self.owner.handover(away)
+            root.rename(root.parent / "archive")
+            root.with_name(root.name + ".head.sqlite3").rename(
+                root.parent / "archive.head.sqlite3"
+            )
+            backup = root.parent / "copy"
+            Project(away, mark).recovery_copy(backup)
+            recover(away, mark, backup, destination=root)
+            self.assertEqual(before, head(root))
+            new = Project(root, before)
+            for h, t, g in zip(handles, tasks, grants, strict=True):
+                with self.assertRaises(ValueError):
+                    jobs.result(h, t)
+                jobs.cancel(h, t)
+                fresh = desk._Pending(desk.prepare(new, g))
+                with self.assertRaises(ValueError):
+                    jobs.result(fresh, t)
+                task = desk._submit(jobs, fresh, g)
+                self.assertNotIn(task, tasks)
+                self.assertEqual(jobs.run(fresh, task), "review")
+                jobs.cancel(fresh, task)

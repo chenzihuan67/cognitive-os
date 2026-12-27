@@ -250,6 +250,10 @@ def _operate(app, project, owner, grant, screen, closed, slot):
     if closed.is_set():
         return "closed"
     _open_project(app, project)
+    pending._view.current()
+    deadline.check()
+    if closed.is_set():
+        return "closed"
     header.append(scope)
     screen.show(header + ["S 开始   Q 关闭"])
     while True:
@@ -260,6 +264,8 @@ def _operate(app, project, owner, grant, screen, closed, slot):
         _open_project(app, project)
         pending._view.current()
         deadline.check()
+        if closed.is_set():
+            return "closed"
         if key == "s":
             break
 

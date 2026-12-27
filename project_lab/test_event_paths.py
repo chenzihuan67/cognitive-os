@@ -127,3 +127,64 @@ class ActionWindows(unittest.TestCase):
             with self.assertRaises(ValueError):
                 windows.score(None, None, "b")
             opened.assert_not_called()
+
+
+class SoundSupport(unittest.TestCase):
+    def test_first_nonoverlap_is_chronological_and_uses_complete_frames(self):
+        from project_lab.sound_support import _sound
+
+        full = [[i, i + 1, 1, 4] for i in range(16)]
+        sparse = full[::15]
+        marked = [full[0], full[12], full[-1]]
+        events = [
+            dict(timestamps=window)
+            for window in [(3000000, 3250000), (250000, 3100000), (0, 1000000)]
+        ]
+        rows = dict(all=full, marked=marked, periodic=sparse)
+        result = _sound(rows, events)
+        self.assertEqual(result, _sound(rows, events[::-1]))
+        self.assertEqual(result["all"]["near_supported"], 1)
+        self.assertEqual(result["periodic"]["near_missing"], 1)
+        self.assertEqual(result["marked"]["near_widened"], 1)
+        self.assertEqual(result["all"]["with_frame"], 3)
+        self.assertEqual(result["periodic"]["with_frame"], 1)
+        self.assertEqual(_sound(rows, events[:2])["all"]["no_pair"], 1)
+        for t in ([0, 4000001], [1, 1], [True, 200]):
+            with self.assertRaises(ValueError):
+                _sound(rows, [dict(timestamps=t)])
+
+    def test_clock_crossing_splice_is_not_restored_by_touching_grants(self):
+        from project_lab.sound_support import _speech
+
+        result = _speech(
+            [
+                [400, 800, "a"],
+                [15990, 16010, "b"],
+                [20000, 23000, "c"],
+                [32000, 32640, "d"],
+            ],
+            48000,
+            16000,
+            32000,
+        )
+        self.assertEqual(result["across_cut"], 1)
+        self.assertEqual(result["silence_words"], 1)
+        self.assertEqual(result["dense_sides"], 2)
+        self.assertEqual(result["sparse_sides"], 1)
+        self.assertNotIn('"b"', str(result))
+        self.assertEqual(
+            _speech([[0, 100, "a"], [101, 101, "bad"]], 48000, 16000, 32000),
+            dict(rejected=1),
+        )
+
+    def test_mismatched_seal_cannot_open_annotations(self):
+        from unittest.mock import patch
+        from project_lab import sound_support as study
+
+        with (
+            patch.object(study, "freeze", return_value=("frozen", {})),
+            patch.object(study, "_pinned") as opened,
+        ):
+            with self.assertRaises(ValueError):
+                study.run(None, None, None, "changed")
+            opened.assert_not_called()
