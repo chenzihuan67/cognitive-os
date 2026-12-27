@@ -628,3 +628,370 @@ class Cost(TestCase):
         ):
             with self.assertRaises(ValueError):
                 _withheld(dict(row, **delta))
+
+
+class ErrorChanges(TestCase):
+    def test_persistent_and_withheld_are_not_corrections(self):
+        from project_lab.studio_review import _error_changes
+
+        counts = dict(cases=6)
+        for name in ("regular", "strict"):
+            fields = dict(
+                before_wrong=2,
+                before_novel_wrong=1,
+                after_wrong=1,
+                after_novel_wrong=1,
+                errors_no_longer_returned=2,
+                wrong_to_held=1,
+                gained=2,
+                new_errors=1,
+            )
+            counts.update({name + "_" + k: v for k, v in fields.items()})
+        self.assertEqual(
+            _error_changes(counts)["regular"],
+            dict(still_wrong=1, corrected=1, wrong_to_held=1, new_errors=1),
+        )
+        for invalid in (
+            dict(strict_wrong_to_held=3),
+            dict(strict_new_errors=False),
+            dict(strict_after_wrong=0),
+            dict(regular_gained=0),
+            dict(strict_before_wrong=3, strict_after_wrong=2),
+        ):
+            with self.assertRaises(ValueError):
+                _error_changes(dict(counts, **invalid))
+
+
+@skipUnless(DEPS, "public video wheels")
+class ProjectReview(TestCase):
+    setUp = IndexedCues.setUp
+    reel = IndexedCues.reel
+
+    def app(self):
+        from cognitive_os.studio import Studio
+        from cognitive_os.studio_server import dispatch
+        from init_instance import initialize
+
+        self.config = initialize(self.owner._view.root.parent / "studio-host")
+        app = Studio(self.config)
+        projects = [dispatch(app, "project", dict(title="Same name")) for _ in range(2)]
+        return app, projects
+
+    def test_host_reopen_keeps_only_operation_not_result(self):
+        from cognitive_os.studio import Studio
+        from project_lab import studio_project
+
+        app, (other, selected) = self.app()
+        grant = dict(self.reel(), allow_channel_presence=True)
+
+        def approve(preview):
+            preview["totals"].clear()
+            return True
+
+        row = studio_project.review(app, selected, self.owner, grant, decide=approve)
+        self.assertEqual(row["totals"]["items_with_match"], 2)
+        self.assertFalse(row["committed"])
+        reopened = Studio(self.config)
+        (task,) = reopened.snapshot()["tasks"]
+        self.assertEqual((task["project"], task["state"]), (selected, "accepted"))
+        self.assertNotEqual(other, selected)
+        self.owner.withdraw(self.key)
+        reopened.close_project(selected)
+        self.assertEqual(
+            json.loads(reopened.result(task["id"])[1]),
+            {"owner_review": dict(known_sum=1, missing=0, rows=1)},
+        )
+        body = reopened.path.read_bytes()
+        for value in [
+            *grant["keys"],
+            "indexed_cues",
+            "items_with_match",
+            "local-fixture",
+            str(self.owner._view.root),
+            "subtitle",
+        ]:
+            self.assertNotIn(value.encode(), body)
+        with self.assertRaises(ValueError):
+            studio_project.review(app, selected, self.owner, grant, decide=approve)
+        self.assertEqual(len(app.snapshot()["tasks"]), 1)
+
+    def test_revoke_or_native_early_accept_cannot_publish(self):
+        from cognitive_os.studio_server import dispatch
+        from project_lab import studio_project
+
+        app, (first, _) = self.app()
+        for action in ("revoke", "accept"):
+
+            def intervene(_):
+                task = app.snapshot()["tasks"][0]
+                dispatch(
+                    app,
+                    "decide",
+                    dict(ident=task["id"], action=action, note=task["hash"]),
+                )
+                return True
+
+            with self.assertRaisesRegex(ValueError, "Studio review ended"):
+                studio_project.review(app, first, self.owner, self.g, decide=intervene)
+        self.assertEqual(
+            [x["state"] for x in app.snapshot()["tasks"]], ["accepted", "cancelled"]
+        )
+
+    def test_interrupted_stale_or_declined_do_not_close_host(self):
+        from project_lab import studio_project
+
+        app, (first, _) = self.app()
+
+        def invoke(callback):
+            return studio_project.review(
+                app, first, self.owner, self.g, decide=callback
+            )
+
+        def interrupted(_):
+            raise KeyboardInterrupt
+
+        self.assertEqual(
+            invoke(lambda _: False), dict(status="declined", committed=False)
+        )
+        with self.assertRaises(KeyboardInterrupt):
+            invoke(interrupted)
+        with self.assertRaises(ValueError):
+            invoke(lambda _: 1)
+
+        def changed(_):
+            self.owner.trash(self.key)
+            return True
+
+        with self.assertRaises(ValueError):
+            invoke(changed)
+        self.assertEqual(
+            [x["state"] for x in app.snapshot()["tasks"]], ["cancelled"] * 4
+        )
+        self.assertEqual([x["closed"] for x in app.snapshot()["projects"]], [0, 0])
+
+    def test_scope_expiry_and_unrelated_project(self):
+        from project_lab import studio_project
+
+        app, (first, second) = self.app()
+        for target, g in (
+            (first, dict(self.g, scope="private")),
+            (first, dict(self.g, expires=1)),
+            ("0" * 32, self.g),
+            ("Same name", self.g),
+        ):
+            with self.assertRaises(ValueError):
+                studio_project.review(app, target, self.owner, g, decide=lambda _: True)
+        self.assertFalse(app.snapshot()["tasks"])
+        app.close_project(second)
+        with self.assertRaises(ValueError):
+            studio_project.review(
+                app, second, self.owner, self.g, decide=lambda _: True
+            )
+
+        def timeout(_):
+            clock.return_value = (self.g["expires"] + 1) * 10**9
+            return True
+
+        with patch.object(
+            coverage, "time_ns", return_value=int(time()) * 10**9
+        ) as clock:
+            with self.assertRaisesRegex(ValueError, "expired"):
+                studio_project.review(app, first, self.owner, self.g, decide=timeout)
+        self.assertEqual(app.snapshot()["tasks"][0]["state"], "cancelled")
+
+    def test_desk_revocation_during_counting_blocks_callback(self):
+        from project_lab import cue_windows, studio_project
+        from unittest.mock import Mock
+
+        app, (first, _) = self.app()
+        observed = Mock()
+        original = cue_windows.Cues.count
+
+        def interrupt(*args):
+            (task,) = app.snapshot()["tasks"]
+            app.decide(task["id"], "revoke")
+            return original(*args)
+
+        with (
+            patch.object(cue_windows.Cues, "count", interrupt),
+            self.assertRaisesRegex(ValueError, "ended"),
+        ):
+            studio_project.review(app, first, self.owner, self.g, decide=observed)
+        observed.assert_not_called()
+        self.assertEqual(app.snapshot()["tasks"][0]["state"], "cancelled")
+
+    def test_extra_disclosure_is_opt_in_and_projected(self):
+        from project_lab import studio_review as desk, project
+
+        grant = self.reel()
+        a, b = grant["keys"]
+        presence = dict(grant, allow_channel_presence=True)
+        ordinary = desk.prepare(self.owner, grant)
+        changed = dict(ordinary, grant=presence)
+        with self.assertRaises(ValueError):
+            desk._Pending(changed)
+        with self.assertRaises(ValueError):
+            desk.prepare(self.owner, dict(grant, allow_channel_presence=1))
+        with (
+            patch.object(
+                project._View, "asset", side_effect=AssertionError("no media")
+            ),
+            coverage.session() as jobs,
+        ):
+            basic = desk._submit(jobs, self.owner, grant)
+            self.assertEqual(
+                basic,
+                desk._submit(
+                    jobs, self.owner, dict(grant, allow_channel_presence=False)
+                ),
+            )
+            elevated = desk._submit(jobs, self.owner, presence)
+            self.assertNotEqual(basic, elevated)
+            direct = jobs.submit_cues(
+                self.owner,
+                "public",
+                grant["grants"],
+                channel="subtitle",
+                compare_frames=True,
+                allow_channel_presence=True,
+                expires=grant["expires"],
+            )
+            self.assertEqual(direct, elevated)
+            jobs.cancel(self.owner, direct)
+            with self.assertRaises(ValueError):
+                desk._submit(jobs, self.owner, presence)
+            self.assertEqual(
+                coverage._finish(jobs, self.owner, basic)["totals"],
+                dict(indexed_cues=2, frame_covered_cues=2),
+            )
+            only = dict(presence, windows=[[8, 9, 10]], compare_frames=False)
+            one = desk.once(self.owner, only)
+            self.assertEqual(one["active_items"], 1)
+            self.assertEqual(
+                one["totals"],
+                dict(
+                    indexed_cues=0,
+                    items_with_match=0,
+                    items_without_match=1,
+                    items_without_rows=0,
+                ),
+            )
+            absent = desk.once(self.owner, dict(only, channel="speech"))
+            self.assertEqual(
+                absent["totals"],
+                dict(
+                    indexed_cues=0,
+                    items_with_match=0,
+                    items_without_match=0,
+                    items_without_rows=1,
+                ),
+            )
+            for ch in ("speech", "subtitle"):
+                old = desk.once(
+                    self.owner, dict(only, channel=ch, allow_channel_presence=False)
+                )
+                self.assertEqual(old["totals"], dict(indexed_cues=0))
+
+    def test_one_count_per_item_even_when_grants_touch(self):
+        from project_lab import studio_review as desk
+
+        grant = dict(self.g, allow_channel_presence=True)
+        report = desk.once(self.owner, grant)
+        self.assertEqual(report["active_items"], 1)
+        self.assertEqual(
+            report["totals"],
+            dict(
+                indexed_cues=2,
+                frame_covered_cues=2,
+                items_with_match=1,
+                items_without_match=0,
+                items_without_rows=0,
+            ),
+        )
+        with self.assertRaises(ValueError):
+            desk.validate(
+                dict(
+                    scope="public",
+                    kind="duration",
+                    expires=grant["expires"],
+                    separate_windows=True,
+                    windows=grant["windows"],
+                    allow_full_decode=False,
+                    allow_channel_presence=True,
+                )
+            )
+
+
+@skipUnless(DEPS, "public video wheels")
+class HostLessons(TestCase):
+    setUp = fixtures.Preview.setUp
+    live = fixtures.Preview.live
+    rebuild = fixtures.Preview.rebuild
+    paired = Desk.paired
+    app = ProjectReview.app
+
+    def test_host_withdrawal_stops_before_second_vector(self):
+        from project_lab import retrieval, studio_project
+
+        app, (project, _) = self.app()
+        original = retrieval.checked_row
+
+        def interrupt(*args):
+            result = original(*args)
+            (task,) = app.snapshot()["tasks"]
+            app.decide(task["id"], "revoke")
+            return result
+
+        with patch.object(retrieval, "checked_row", side_effect=interrupt) as read:
+            with self.assertRaisesRegex(ValueError, "ended"):
+                studio_project.review(
+                    app, project, self.owner, self.paired(), decide=lambda _: True
+                )
+            self.assertEqual(read.call_count, 1)
+
+    def test_host_does_not_reissue_after_retirement(self):
+        from project_lab import retrieval, studio_project
+
+        app, (project, _) = self.app()
+        original = app.run
+
+        def retire(task):
+            original(task)
+            plan = self.owner.plan_retirement(
+                self.args[1], self.owner.indexes()["inventory"]
+            )
+            self.owner.retire_index(**plan)
+
+        with (
+            patch.object(app, "run", side_effect=retire),
+            patch.object(
+                retrieval, "checked_row", side_effect=AssertionError("stale read")
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, "stale request"):
+                studio_project.review(
+                    app, project, self.owner, self.paired(), decide=lambda _: True
+                )
+        self.assertEqual(app.snapshot()["tasks"][0]["state"], "cancelled")
+
+    def test_accepted_preview_has_no_lesson_or_evidence_in_host(self):
+        from project_lab import studio_project
+
+        app, (project, _) = self.app()
+        stamp = head(self.root)
+        r = studio_project.review(
+            app, project, self.owner, self.paired(), decide=lambda _: True
+        )
+        self.assertEqual(set(r["error_changes"]), {"regular", "strict"})
+        self.assertEqual(r["totals"]["cases"], 2)
+        self.assertFalse(r["committed"])
+        self.assertEqual(stamp, head(self.root))
+        body = app.path.read_bytes()
+        for item in (
+            self.refs[0][0],
+            *self.args[1:3],
+            "warm-label",
+            "wrong_to_held",
+            "cases",
+        ):
+            self.assertNotIn(item.encode(), body)

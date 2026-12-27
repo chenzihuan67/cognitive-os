@@ -12,10 +12,14 @@ from media_lab.portable import require
 class Cues:
     channel: str
     compare_frames: bool
+    allow_channel_presence: bool = False
 
     def __post_init__(self):
         require(type(self.channel) is str and self.channel in ("subtitle", "speech"))
-        require(type(self.compare_frames) is bool)
+        require(
+            type(self.compare_frames) is bool
+            and type(self.allow_channel_presence) is bool
+        )
 
     def count(self, item, spans, complete_frames, checkpoint):
         # Exhaust the video iterator even if no whole frame fits. It validates
@@ -30,6 +34,7 @@ class Cues:
                     ends.append(b)
         limits = [Fraction(*a) for a, _ in spans]
         stops = [Fraction(*b) for _, b in spans]
+        seen = False
         total = aligned = 0
         for i, unit in enumerate(item["units"]):
             if i % 64 == 0:
@@ -44,6 +49,7 @@ class Cues:
                     and len(item["assets"]) == 2
                     and item["assets"][1]["kind"] in ("srt", "vtt")
                 )
+            seen = True
             a, b = bounds(unit)
             require(0 <= a < b)
             # Independent lookups also handle out-of-order, nested or repeated
@@ -58,4 +64,12 @@ class Cues:
         row = dict(indexed_cues=total)
         if self.compare_frames:
             row["frame_covered_cues"] = aligned
+        # Presence outside the granted cuts is a distinct disclosure. It
+        # says nothing about whether indexing was attempted or completed.
+        if self.allow_channel_presence:
+            row.update(
+                items_with_match=int(total > 0),
+                items_without_match=int(seen and not total),
+                items_without_rows=int(not seen),
+            )
         return row

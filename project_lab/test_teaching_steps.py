@@ -213,3 +213,67 @@ class JointTransfer(TestCase):
                 jt._grades([], invalid)
         with self.assertRaises(ValueError):
             jt.compare({k: [] for k in ("original", *jt.GROUPS)}, 1)
+
+
+class Stability(TestCase):
+    def test_consistency_does_not_imply_correctness(self):
+        from project_lab.lesson_stability import census
+
+        matrix = [
+            [None, "1", None, "1", "1"],
+            [None, "1", "0", "0", "2"],
+            [None, "1", None, "2", "2"],
+            [None, "1", "0", "0", "2"],
+        ]
+        pairs = [[row, [None] * 5] for row in matrix]
+        frozen = census(pairs, 2, 5)
+        self.assertEqual(
+            frozen["regular"],
+            dict(always_held=1, constant=1, intermittent=1, changed_label=2),
+        )
+        self.assertEqual(frozen["strict"]["always_held"], 5)
+        result = census(pairs, 2, 5, ["0", "0", "0", "0", "2"])
+        self.assertEqual(
+            result["regular"],
+            dict(
+                constant_wrong=1,
+                both_correct_and_wrong=2,
+                gained=3,
+                fragile_gain=2,
+                gain_lost_to_wrong=1,
+            ),
+        )
+        self.assertFalse(any(result["strict"].values()))
+
+    def test_bad_shapes_and_strict_substitution_fail(self):
+        from project_lab.lesson_stability import census
+
+        row = [["0"], [None]]
+        for args in (
+            ([row], 1, 1),
+            ([row] * 2, True, 1),
+            ([row] * 2, 1, 0),
+            ([row] * 2, 1, 1, [0]),
+            ([row] * 2, 1, 1, []),
+            ([[["0"], ["1"]]] * 2, 1, 1),
+        ):
+            with self.assertRaises(ValueError):
+                census(*args)
+
+    def test_census_mismatch_precedes_annotation_read(self):
+        from project_lab import lesson_stability as lab
+
+        cases = {"original": ["a"]}
+        rows = {"original": [[["0"], [None]] for _ in range(256)]}
+        with patch.object(lab, "_inputs", return_value=(cases, rows)):
+            marker = lab.inspect(None, None, None, None)
+            rows["original"][2] = [[None], [None]]
+            with patch.object(lab, "read", wraps=lab.read) as opened:
+                with self.assertRaisesRegex(ValueError, "unsealed census"):
+                    lab.score(
+                        None, None, None, None, Path("private-not-read"), marker["seal"]
+                    )
+                self.assertEqual(
+                    [call.args[0] for call in opened.call_args_list],
+                    [Path(lab.__file__)],
+                )

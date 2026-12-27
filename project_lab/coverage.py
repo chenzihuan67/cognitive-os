@@ -324,11 +324,12 @@ class _Binding:
 
 
 class _Session:
-    def __init__(self, config):
+    def __init__(self, config, *, host_guard=None):
         from cognitive_os.studio import Studio
 
         self._app = Studio(config)
         self._config = config
+        self._host_guard = host_guard
         self._clock = _Clock()
         self._closed = False
         self._issued = {}
@@ -399,13 +400,20 @@ class _Session:
         )
         return self._submit(owner, (scope, tuple(sorted(chosen))), cancel)
 
+    def _active(self):
+        # Trusted, read-only host check. Unlike cancellation callbacks this
+        # also runs under locks and must not mutate or re-enter this session.
+        self._ensure_open()
+        if self._host_guard is not None:
+            self._host_guard()
+
     def _expiry(self, owner, expires):
         self._ensure_open()
         return _Expiry(
             self._clock,
             expires,
             owner_clock=_owner_clock(owner._view),
-            active=self._ensure_open,
+            active=self._active,
         )
 
     def submit_ranges(
@@ -456,6 +464,7 @@ class _Session:
         channel,
         compare_frames,
         expires,
+        allow_channel_presence=False,
         separate_windows=False,
         cancel=lambda: False,
     ):
@@ -468,7 +477,7 @@ class _Session:
             _windows(scope, windows, separate_windows=separate_windows),
             cancel,
             expiry=deadline,
-            cues=Cues(channel, compare_frames),
+            cues=Cues(channel, compare_frames, allow_channel_presence),
         )
 
     def submit_lesson_preview(
@@ -607,6 +616,7 @@ class _Session:
                 expiry.end,
                 cues.channel,
                 cues.compare_frames,
+                cues.allow_channel_presence,
             ]
         elif expiry is not None:
             expiry.check()
@@ -852,14 +862,14 @@ class _Session:
 
 
 @contextmanager
-def session():
+def session(*, _host_guard=None):
     """No path or executable supplied by a caller or a project."""
     from init_instance import initialize
 
     with TemporaryDirectory() as name:
         folder = Path(name).resolve()
         setup = initialize(folder / "public")
-        jobs = _Session(setup)
+        jobs = _Session(setup, host_guard=_host_guard)
         try:
             yield jobs
         finally:

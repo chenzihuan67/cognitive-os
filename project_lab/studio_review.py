@@ -40,6 +40,9 @@ def validate(grant):
     require(type(grant) is dict and grant.get("scope") == "public")
     require(number(grant.get("expires"), 1))
     common = {"scope", "kind", "expires", "allow_full_decode"}
+    if grant.get("kind") in ("cues", "reel_cues") and "allow_channel_presence" in grant:
+        common.add("allow_channel_presence")
+        require(type(grant["allow_channel_presence"]) is bool)
     if grant.get("kind") == "duration":
         require(set(grant) == common | {"windows", "separate_windows"})
         require(
@@ -103,6 +106,8 @@ def prepare(owner, grant):
     frozen = deepcopy(grant)
     validate(frozen)
     view = owner._view
+    if isinstance(view, _Bound):
+        require(encoded(frozen) == encoded(view._grant), "changed review grant")
     with view.transaction() as (db, _):
         binding = _stamp(view, db, frozen)
     return dict(
@@ -150,6 +155,7 @@ def _submit(jobs, owner, spec):
             spec["windows"],
             channel=spec["channel"],
             compare_frames=spec["compare_frames"],
+            allow_channel_presence=spec.get("allow_channel_presence", False),
             separate_windows=spec["separate_windows"],
             expires=spec["expires"],
         )
@@ -166,6 +172,7 @@ def _submit(jobs, owner, spec):
             expires=spec["expires"],
             channel=spec["channel"],
             compare_frames=spec["compare_frames"],
+            allow_channel_presence=spec.get("allow_channel_presence", False),
         )
     if spec["kind"] == "sound":
         return jobs.submit_sound_windows(
@@ -222,12 +229,46 @@ def _withheld(totals):
     return costs
 
 
+def _error_changes(totals):
+    """A dropped suggestion is not necessarily a corrected answer."""
+
+    def counts(mode):
+        def n(key):
+            value = totals[mode + "_" + key]
+            require(number(value) and value <= totals["cases"])
+            return value
+
+        before = n("before_wrong") + n("before_novel_wrong")
+        after = n("after_wrong") + n("after_novel_wrong")
+        cleared = n("errors_no_longer_returned")
+        delayed = n("wrong_to_held")
+        new = n("new_errors")
+        corrected = cleared - delayed
+        require(0 <= corrected <= min(n("gained"), n("before_wrong")))
+        require(before - cleared == after - new >= 0)
+        require(before + new <= totals["cases"])
+        return dict(
+            still_wrong=before - cleared,
+            corrected=corrected,
+            wrong_to_held=delayed,
+            new_errors=new,
+        )
+
+    rows = {mode: counts(mode) for mode in ("regular", "strict")}
+    require(rows["strict"]["still_wrong"] <= rows["regular"]["still_wrong"])
+    return rows
+
+
 def once(owner, grant, *, decide=None):
     """The optional trusted local UI callback can accept a report only.
 
     No callback means preview only. Neither choice adopts labels or features.
     Release this request on every return, including an interrupted UI.
     """
+    return _once(owner, grant, decide=decide, host_guard=None)
+
+
+def _once(owner, grant, *, decide, host_guard):
     require(decide is None or callable(decide))
     spec = deepcopy(grant)
     validate(spec)
@@ -235,7 +276,7 @@ def once(owner, grant, *, decide=None):
     require(view.authority[1] is True, "protected owner gate required")
     if isinstance(view, _Bound):
         require(encoded(spec) == encoded(view._grant), "changed review grant")
-    with coverage.session() as jobs:
+    with coverage.session(_host_guard=host_guard) as jobs:
         task = _submit(jobs, owner, spec)
         try:
             require(jobs.run(owner, task) == "review")
@@ -251,6 +292,7 @@ def once(owner, grant, *, decide=None):
                 # Derived locally from already permitted counts. Never send
                 # more data to the worker or convert withheld answers to wins.
                 proposal["withheld_by_strict"] = _withheld(preview["totals"])
+                proposal["error_changes"] = _error_changes(preview["totals"])
             state = "preview_only"
             if decide is not None:
                 choice = decide(deepcopy(proposal))
