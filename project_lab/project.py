@@ -575,6 +575,7 @@ class Project:
         allow_full_decode=False,
         expires=None,
         allow_local_encode=False,
+        challenges=None,
         expected_binding=None,
         cancel=lambda: False,
     ):
@@ -591,6 +592,7 @@ class Project:
             allow_full_decode=allow_full_decode,
             expires=expires,
             allow_local_encode=allow_local_encode,
+            challenges=challenges,
             expected_binding=expected_binding,
             cancel=cancel,
         )

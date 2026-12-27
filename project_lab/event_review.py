@@ -30,14 +30,48 @@ def _distinct_evidence(pairs):
     )
 
 
-def _prepare(view, scope, key, windows, refs, profiles, expected, deadline):
+def _veto(support, controls):
+    """Only withhold existing answers. No fit, relabel or fallback to other sources."""
+
+    def pool(vectors):
+        return [scenes.unit(scenes.feature(m).mean(axis=0)) for m in vectors]
+
+    positives = [(name, pool(v)) for name, v, _ in support]
+    reviewed = [(name, pool(v)) for name, v, _ in controls]
+    require(
+        all(clear for _, _, clear in controls)
+        and all(x is not None for _, pair in reviewed for x in pair),
+        "unusable challenge",
+    )
+
+    def check(vote, vectors):
+        if vote["status"] != "suggestion":
+            return vote
+        label = vote["text"]
+        for slot, q in enumerate(pool(vectors)):
+            # A base suggestion already passed visibility and norm checks.
+            nearest = max(
+                float(q @ pair[slot]) for name, pair in positives if name == label
+            )
+            if any(
+                name != label and float(q @ pair[slot]) >= nearest - 1e-9
+                for name, pair in reviewed
+            ):
+                return dict(status="insufficient", reason="review_conflict")
+        return vote
+
+    return check
+
+
+def _prepare(view, scope, key, windows, refs, controls, profiles, expected, deadline):
     with view.transaction() as (db, doc):
-        sources = [r[0] for r in refs]
+        sources = [r[0] for r in refs + controls]
         require(all(k in doc["items"] for k in [key, *sources]), "missing source")
         item = doc["items"][key]
         require(item["scope"] == scope, "wrong purpose")
         require(
-            len(independent(doc, key, "frame", sources)) == len(refs), "related sources"
+            len(independent(doc, key, "frame", sources)) == len(sources),
+            "related sources",
         )
         plans, _ = _plan(doc, [key])
         require(all(b <= plans[0][2] for _, b in windows), "event outside video")
@@ -48,8 +82,9 @@ def _prepare(view, scope, key, windows, refs, profiles, expected, deadline):
                 require(
                     all(b <= start or stop <= a for a, b in windows), "already reviewed"
                 )
-        state, rows = scenes._observations(db, doc, scope, profiles, refs)
-        counts = Counter(r[0] for r in rows)
+        state, rows = scenes._observations(db, doc, scope, profiles, refs + controls)
+        teachers = rows[: len(refs)]
+        counts = Counter(r[0] for r in teachers)
         require(
             2 <= len(counts) <= 8 and min(counts.values()) >= 2,
             "independent examples required",
@@ -68,11 +103,12 @@ def _prepare(view, scope, key, windows, refs, profiles, expected, deadline):
                     refs,
                     [[_ratio(a), _ratio(b)] for a, b in windows],
                     *deadline.binding,
+                    *([["challenges/1", controls]] if controls else []),
                 ]
             )
         )
         require(expected is None or binding == expected, "request changed")
-        _distinct_evidence([vectors for _, vectors, _, _ in rows])
+        _distinct_evidence([vectors for _, vectors, _, _ in teachers])
         deadline.check()
         asset = item["assets"][0]
         return (
@@ -130,6 +166,7 @@ def suggest(
     allow_full_decode,
     expires,
     allow_local_encode,
+    challenges,
     expected_binding,
     cancel,
 ):
@@ -147,7 +184,14 @@ def suggest(
     cancel = event_frames._Deadline(view, expires, cancel)
     windows = event_frames._windows(events)
     require(len(windows) <= 32, "review budget")
-    refs = sorted(scenes._rows(examples, True, {key}))
+    seen = {key}
+    refs = sorted(scenes._rows(examples, True, seen))
+    controls = (
+        []
+        if challenges is None
+        else sorted(scenes._rows(challenges, True, seen, minimum=1))
+    )
+    require(len(refs) + len(controls) <= 32, "combined source budget")
     profiles = [vision.profile(e) for e in encoders]
     require(len(profiles) == len(set(profiles)) == 2, "two different encoders required")
 
@@ -157,7 +201,7 @@ def suggest(
 
     checkpoint()
     state, generation, binding, rows, asset, indexed, blob = _prepare(
-        view, scope, key, windows, refs, profiles, expected_binding, cancel
+        view, scope, key, windows, refs, controls, profiles, expected_binding, cancel
     )
 
     def guard():
@@ -189,6 +233,10 @@ def suggest(
             cancel.check()
             support.append((name, vectors, transitions.usable(source, data, units)))
             del data
+        veto = None
+        if controls:
+            support, reviewed = support[: len(refs)], support[len(refs) :]
+            veto = _veto(support, reviewed)
         targets, calls = _encode(asset, blob, good, encoders, guard)
 
         def vote(i):
@@ -198,11 +246,12 @@ def suggest(
                 strict_frames=True,
             )
 
-        votes = iter(zip(vote(0), vote(1), strict=True))
+        votes = iter(zip(vote(0), vote(1), targets, strict=True))
         for row in results:
             if row["status"] == "sampled":
-                left, right = next(votes)
-                row.update(rehearsal._consensus(left.decision(), right.decision()))
+                left, right, (vectors, _) = next(votes)
+                decision = rehearsal._consensus(left.decision(), right.decision())
+                row.update(veto(decision, vectors) if veto else decision)
                 if left.reason or right.reason:
                     row["blocked_by"] = [left.reason, right.reason]
     checkpoint()
@@ -217,6 +266,7 @@ def suggest(
         binding=binding,
         profiles=profiles,
         references=refs,
+        **({"challenges": controls} if controls else {}),
         item=key,
         decoded=decoded,
         encoder_calls=calls,

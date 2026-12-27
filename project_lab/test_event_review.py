@@ -323,3 +323,118 @@ class Review(unittest.TestCase):
         self.assertEqual(first["reason"], "disagreement")
         self.assertEqual(second["blocked_by"], ["blank", "blank"])
         self.assertTrue(all("text" not in x for x in (first, second)))
+
+    def challenge(self, red=225, label="low", scope="demo", *, blank=False):
+        from PIL import Image
+
+        path = self.root.parent / "challenge.mp4"
+        if blank:
+            movie(path, [Image.new("RGB", (64, 48), (red, 60, 12))] * 5, rate=1)
+        else:
+            clip(path, [red] * 5)
+        k = self.live().add([path], scope)
+        for i in (0, 4):
+            self.live().correct(k, i, 0, label)
+        self.owner = self.live()
+        for e in (self.first, self.second):
+            self.owner.index(e)
+            e.calls = 0
+        return (k, 0, 1, 4, 1)
+
+    def test_conflict_only_withholds_and_cannot_be_replayed_without_challenge(self):
+        ref = self.challenge()
+        normal = self.ask(events=self.events[:2])
+        guarded = self.ask(challenges=[ref], events=self.events[:2])
+        self.assertEqual(guarded["challenges"], [ref])
+        self.assertEqual(guarded["references"], normal["references"])
+        self.assertEqual(normal["encoder_calls"], guarded["encoder_calls"])
+        self.assertNotEqual(normal["binding"], guarded["binding"])
+        self.assertEqual(normal["results"][0]["text"], "high")
+        held, kept = guarded["results"]
+        self.assertEqual(held["reason"], "review_conflict")
+        self.assertNotIn("text", held)
+        self.assertEqual(kept, normal["results"][1])
+        with patch.object(
+            self.owner._view, "asset", side_effect=AssertionError("payload")
+        ):
+            for ctrl, binding in [
+                (None, guarded["binding"]),
+                ([ref], normal["binding"]),
+            ]:
+                with self.assertRaisesRegex(ValueError, "request changed"):
+                    self.ask(
+                        challenges=ctrl,
+                        events=self.events[:2],
+                        expected_binding=binding,
+                    )
+        self.owner.correct(ref[0], 0, 1, "high")
+        self.owner = self.live()
+        with self.assertRaisesRegex(ValueError, "stale endpoints"):
+            self.ask(challenges=[ref])
+        self.owner.correct(ref[0], 4, 1, "high")
+        self.owner = self.live()
+        changed = [(ref[0], 0, 2, 4, 2)]
+        self.assertEqual(
+            self.ask(challenges=changed, events=self.events[:1])["results"][0]["text"],
+            "high",
+        )
+        self.owner.withdraw(ref[0])
+        self.owner = self.live()
+        with self.assertRaisesRegex(ValueError, "missing source"):
+            self.ask(challenges=changed)
+
+    def test_independent_challenges_must_be_visible_and_current(self):
+        other = self.challenge(31, "high", "second")
+        ref = self.challenge(216, blank=True)
+        with patch.object(
+            self.owner._view, "asset", side_effect=AssertionError("payload")
+        ):
+            for ctrl in [
+                [],
+                [other],
+                [self.refs[1]],
+                [ref, ref],
+                [(self.key, 0, 1, 4, 1)],
+            ]:
+                with self.assertRaises(ValueError):
+                    self.ask(challenges=ctrl)
+        with self.assertRaisesRegex(ValueError, "unusable challenge"):
+            self.ask(challenges=[ref], events=self.events[:1])
+        self.assertEqual(self.first.calls + self.second.calls, 0)
+        self.owner.relate([ref[0], self.key])
+        self.owner = self.live()
+        with self.assertRaisesRegex(ValueError, "related sources"):
+            self.ask(challenges=[ref])
+
+    def test_withdraw_challenge_during_encoding(self):
+        ref = self.challenge()
+
+        def withdraw(im):
+            self.owner.withdraw(ref[0])
+            return [1, 0]
+
+        with (
+            patch.object(self.first, "image", side_effect=withdraw),
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            self.ask(challenges=[ref], events=self.events[:1])
+        self.assertEqual(self.second.calls, 0)
+
+
+@unittest.skipUnless(DEPS, "public video stack")
+class ChallengeDecisions(unittest.TestCase):
+    def test_one_view_can_veto_but_no_control_can_vote(self):
+        from project_lab.event_review import _veto
+
+        yes = dict(status="suggestion", text="high")
+        held = dict(status="insufficient", reason="withheld")
+        a = [[1.0, 0.0]] * 5
+        b = [[0.0, 1.0]] * 5
+        support = [("high", (a, a), True), ("low", (b, b), True)]
+        for rival in ((a, b), (b, a)):
+            veto = _veto(support, [("low", rival, True)])
+            self.assertEqual(
+                veto(yes, (a, a)), dict(status="insufficient", reason="review_conflict")
+            )
+            self.assertEqual(veto(held, (b, b)), held)
+        self.assertEqual(_veto(support, [("high", (a, a), True)])(yes, (a, a)), yes)

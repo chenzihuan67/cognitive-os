@@ -238,8 +238,10 @@ def _cross_vote(primary, other):
     return primary
 
 
-def _rows(source, teach, seen):
-    require(type(source) is list and (4 if teach else 1) <= len(source) <= 32)
+def _rows(source, teach, seen, *, minimum=None):
+    if minimum is None:
+        minimum = 4 if teach else 1
+    require(type(source) is list and minimum <= len(source) <= 32)
     out = []
     for entry in source:
         require(type(entry) in (tuple, list))
