@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-replacement-40bed98-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-cues-20fbb61-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 00:32:51 UTC",
-  "scope": "Project-only visual model replacement and regression trials, preserving reviewed lessons and restoring or retiring derived indexes, scoped CPU controls and prior public media. Limited to project_lab/, media_lab/ and .github/workflows/media-lab.yml. No automatic switching, vendor binding, private media, external inference, fees, main, core, stable, relay or home changes.",
+  "claimedAt": "2026-12-27 00:43:35 UTC",
+  "scope": "Read-only repeated temporal queries, shared public video decode, ordered multi-clip cues and evidence, public audio controls, independent verification, recovery tests within project_lab/, media_lab/ and .github/workflows/media-lab.yml only. No always-on service, private data, automatic teaching, external inference, fees, main, core, stable, relay or home changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "20fbb612d1487c38db9a59675d7935b996ac8a1f",
-  "status": "db75d5c passed all three CI jobs in 52032565356. Two coexisting image indexes and 56/56 replay agreement on 44 fixed public images. Cold retirement, competing edits and handover verified. No automatic switching.",
-  "releasedAt": "2026-12-27 00:43:24 UTC",
-  "next": "One profile loses 4 previously correct cases and gains 2 on this public sample. No private or home approval. New CAS and fresh PR review required. Main, core, stable unchanged."
+  "status": "Experimental project isolation, reversible learning and temporal evidence regression. Public and synthetic fixtures only."
 }
