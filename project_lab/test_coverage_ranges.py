@@ -84,6 +84,165 @@ class Ranges(unittest.TestCase):
     def finish(self, r):
         return coverage._finish(self.job, self.owner, r)
 
+    def test_separate_cuts_keep_boundaries_and_measure_once_per_item(self):
+        a, b = self.keys[:2]
+        # A frame straddling the first cut may not be recovered by merging.
+        cuts = [(a, 1, 4, 32), (b, 0, 1, 16), (a, 0, 1, 32)]
+        with self.assertRaises(ValueError):
+            self.submit(*cuts)
+        with patch.object(coverage, "bounds", wraps=coverage.bounds) as scanned:
+            req = self.submit(*cuts, separate_windows=True)
+            self.assertEqual(scanned.call_count, 16 + 18)
+        equivalent = [(a, 0, 2, 64), (a, 2, 8, 64), (b, 0, 2, 32)]
+        self.assertEqual(req, self.submit(*equivalent, separate_windows=True))
+        joined = self.submit((a, 0, 2, 16), (b, 0, 1, 16))
+        self.assertNotEqual(req, joined)
+        timed = self.job.submit_duration(
+            self.owner, "demo", cuts, expires=2, separate_windows=True
+        )
+        self.assertNotEqual(timed, req)
+        self.job.reopen()
+        with patch.object(tools, "report", wraps=tools.report) as invoke:
+            self.assertEqual(
+                self.finish(req), dict(active_items=2, totals=dict(indexed_positions=2))
+            )
+            invoke.assert_called_once_with(b"id,amount\nindexed_positions,2\n")
+        self.assertEqual(self.finish(joined)["totals"]["indexed_positions"], 3)
+        self.assertEqual(
+            self.finish(timed),
+            dict(
+                active_items=2,
+                totals=dict(
+                    covered_ns_floor=125000000,
+                    covered_ns_ceil=125000000,
+                    unrepresented_ns_floor=62500000,
+                    unrepresented_ns_ceil=62500000,
+                ),
+            ),
+        )
+
+    def test_disjoint_cli_gap_and_subframe_budget(self):
+        k = self.keys[0]
+        cuts = [(k, i, i + 1, 128) for i in reversed(range(128))]
+        req = self.submit(*cuts, separate_windows=True)
+        self.assertEqual(self.finish(req)["totals"], {"indexed_positions": 0})
+        with self.assertRaises(ValueError):
+            self.submit(*cuts, (self.keys[1], 0, 1, 16), separate_windows=True)
+        for cmd in ("coverage-ranges", "coverage-duration"):
+            args = [
+                str(self.root),
+                "--expected",
+                head(self.root),
+                cmd,
+                "demo",
+                "--expires",
+                "2",
+                "--window",
+                k,
+                "0",
+                "1",
+                "16",
+                "--window",
+                k,
+                "2",
+                "4",
+                "16",
+            ]
+            with self.assertRaises(ValueError):
+                run(args)
+            report = run([*args, "--separate-windows"])
+            self.assertEqual(report["active_items"], 1)
+            if cmd == "coverage-ranges":
+                self.assertEqual(report["totals"], {"indexed_positions": 3})
+            else:
+                self.assertEqual(report["totals"]["covered_ns_floor"], 187500000)
+                self.assertEqual(report["totals"]["unrepresented_ns_ceil"], 0)
+
+    def test_separate_cuts_validate_every_interval_and_scope(self):
+        k = self.keys[0]
+        first = (k, 0, 3, 32)
+        for bad in [
+            (k, 0, 6, 64),
+            (k, 1, 2, 16),
+            (k, 3, 33, 32),
+            self.row(2),
+            ("0" * 32, 1, 2, 16),
+        ]:
+            for measure in (self.job.submit_ranges, self.job.submit_duration):
+                with self.assertRaises(ValueError):
+                    measure(
+                        self.owner,
+                        "demo",
+                        [bad, first],
+                        expires=2,
+                        separate_windows=True,
+                    )
+        for bad in (None, 1, "true"):
+            with self.assertRaises(ValueError):
+                self.submit(first, separate_windows=bad)
+        self.assertFalse(self.job._app.snapshot()["tasks"])
+
+    def test_separate_cuts_recovery_and_revocation(self):
+        k = self.keys[0]
+        cuts = [(k, 0, 1, 16), (k, 3, 4, 16)]
+
+        def fresh():
+            task = self.submit(*cuts, separate_windows=True)
+            self.assertEqual(self.finish(task)["totals"]["indexed_positions"], 2)
+            return task
+
+        first = fresh()
+        other = self.base / "other"
+        outsider = Project(other, create(other))
+        with self.assertRaises(ValueError):
+            self.job.result(outsider, first)
+        self.return_to_origin(True)
+        with self.assertRaises(ValueError):
+            self.job.result(self.owner, first)
+        second = fresh()
+        with self.owner_io():
+            self.owner.trash(k)
+            self.live().restore(k)
+        self.owner = self.live()
+        with self.assertRaises(ValueError):
+            self.job.result(self.owner, second)
+        third = fresh()
+        self.assertEqual(len({first, second, third}), 3)
+        self.owner.withdraw(k)
+        with self.assertRaises(ValueError):
+            self.job.result(self.owner, third)
+        self.owner = self.live()
+        with self.assertRaises(ValueError):
+            self.submit(*cuts, separate_windows=True)
+
+    def test_separate_duration_expiry_and_cancellation(self):
+        def timed(**kw):
+            return self.job.submit_duration(
+                self.owner,
+                "demo",
+                [self.row(), (self.keys[0], 4, 5, 16)],
+                separate_windows=True,
+                **kw,
+            )
+
+        for sequence in ([True], [False, True]):
+            with self.assertRaisesRegex(ValueError, "cancelled"):
+                timed(expires=2, cancel=iter(sequence).__next__)
+        self.assertFalse(self.job._app.snapshot()["tasks"])
+        cancelled = timed(expires=2)
+        self.job.cancel(self.owner, cancelled)
+        with self.assertRaises(ValueError):
+            self.job.run(self.owner, cancelled)
+        accepted = timed(expires=3)
+        self.finish(accepted)
+        self.wall.return_value = 3_000_000_000
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.job.result(self.owner, accepted)
+        self.wall.return_value = 1
+        self.job.reopen()
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.job.result(self.owner, accepted)
+
     def test_rational_boundaries_no_neighbors_or_asset_access(self):
         k = self.keys[0]
         for a, b, expected in [

@@ -204,6 +204,11 @@ def run(argv=None):
     c.add_argument("items", nargs="+")
     for name in ("coverage-ranges", "coverage-duration"):
         c = cmd(name)
+        c.add_argument(
+            "--separate-windows",
+            action="store_true",
+            help="Allow multiple non-overlapping cuts per video. Never merge adjacent cuts.",
+        )
         c.add_argument("scope")
         c.add_argument("--expires", required=True, action="append", type=int)
         c.add_argument(
@@ -617,7 +622,13 @@ def run(argv=None):
         require(len(args.expires) == 1, "ambiguous expiry")
         ranges = [(k, int(a), int(b), int(rate)) for k, a, b, rate in args.window]
         measure = check_duration if args.cmd == "coverage-duration" else check_ranges
-        return measure(project, args.scope, ranges, expires=args.expires[0])
+        return measure(
+            project,
+            args.scope,
+            ranges,
+            expires=args.expires[0],
+            separate_windows=args.separate_windows,
+        )
     if args.cmd == "coverage-selected":
         from .coverage import check_selection
 

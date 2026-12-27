@@ -50,24 +50,41 @@ class _Expiry:
         require(self.clock.now() < self.end, "expired frame request")
 
 
-def _windows(scope, windows):
-    """Copy the owner's explicit list. Equivalent rational times deduplicate."""
+def _windows(scope, windows, *, separate_windows=False):
+    """Canonicalize the explicit grants without joining touching intervals."""
+    require(type(separate_windows) is bool, "invalid window mode")
     require(label(scope, 64) and type(windows) in (list, tuple))
     require(1 <= len(windows) <= 128)
     chosen = {}
     for row in windows:
         require(type(row) in (list, tuple) and len(row) == 4)
         key, start, stop, rate = row
-        require(type(key) is str and re.fullmatch(ID, key) and key not in chosen)
+        require(
+            type(key) is str
+            and re.fullmatch(ID, key)
+            and (separate_windows or key not in chosen)
+        )
         require(number(start) and number(stop) and number(rate, 1) and start < stop)
         a, b = Fraction(start, rate), Fraction(stop, rate)
-        chosen[key] = (a.as_integer_ratio(), b.as_integer_ratio())
-    return scope, tuple(sorted(chosen.items()))
+        chosen.setdefault(key, []).append((a, b))
+    grouped = []
+    for key, spans in sorted(chosen.items()):
+        spans.sort()
+        require(
+            all(prev[1] <= curr[0] for prev, curr in zip(spans, spans[1:])),
+            "overlapping windows",
+        )
+        grouped.append(
+            (key, tuple((a.as_integer_ratio(), b.as_integer_ratio()) for a, b in spans))
+        )
+    return scope, tuple(grouped)
 
 
-def _complete_intervals(item, limits):
+def _complete_intervals(item, limits, *more):
+    """Sweep disjoint ranges without fusing even exactly adjacent grants."""
     require(item["assets"][0]["kind"] in ("mp4", "mov"), "expected video")
-    start, stop = (Fraction(*pair) for pair in limits)
+    spans = [(Fraction(*a), Fraction(*b)) for a, b in (limits, *more)]
+    pos = 0
     end = None
     for row in item["units"]:
         if row["channel"] != "frame":
@@ -76,14 +93,16 @@ def _complete_intervals(item, limits):
         # Gaps are expected in a sparse index. Never infer their contents.
         require(row["asset"] == 0 and (left == 0 if end is None else left >= end))
         require(left < right <= 120, "invalid frame clock")
-        if start <= left and right <= stop:
+        while pos < len(spans) and spans[pos][1] <= left:
+            pos += 1
+        if pos < len(spans) and spans[pos][0] <= left and right <= spans[pos][1]:
             yield left, right
         end = right
-    require(end is not None and stop <= end, "outside indexed video")
+    require(end is not None and spans[-1][1] <= end, "outside indexed video")
 
 
-def _contained(item, limits):
-    return sum(1 for _ in _complete_intervals(item, limits))
+def _contained(item, limits, *more):
+    return sum(1 for _ in _complete_intervals(item, limits, *more))
 
 
 class _Duration:
@@ -99,11 +118,11 @@ class _Duration:
         require(result.denominator.bit_length() <= 16384, "duration precision budget")
         return result
 
-    def include(self, item, limits):
-        start, stop = (Fraction(*pair) for pair in limits)
-        for left, right in _complete_intervals(item, limits):
+    def include(self, item, limits, *more):
+        for left, right in _complete_intervals(item, limits, *more):
             self.covered = self._add(self.covered, right - left)
-        self.requested = self._add(self.requested, stop - start)
+        for a, b in (limits, *more):
+            self.requested = self._add(self.requested, Fraction(*b) - Fraction(*a))
 
     def report(self):
         require(0 <= self.covered <= self.requested <= 128 * 120)
@@ -132,13 +151,13 @@ def _indexed(view, selection, cancel, expiry, *, duration=False):
     # transaction at submission rechecks this snapshot against the live gate.
     total = 0
     lengths = _Duration() if duration else None
-    for key, limits in windows:
+    for key, spans in windows:
         require(not cancel(), "measurement cancelled")
         expiry.check()
         if lengths is None:
-            total += _contained(items[key], limits)
+            total += _contained(items[key], *spans)
         else:
-            lengths.include(items[key], limits)
+            lengths.include(items[key], *spans)
     require(not cancel(), "measurement cancelled")
     expiry.check()
     return [dict(indexed_positions=total) if lengths is None else lengths.report()]
@@ -286,16 +305,43 @@ class _Session:
         )
         return self._submit(owner, (scope, tuple(sorted(chosen))), cancel)
 
-    def submit_ranges(self, owner, scope, windows, *, expires, cancel=lambda: False):
-        """Grant one [start, stop) interval per video until a UTC Unix second."""
+    def submit_ranges(
+        self,
+        owner,
+        scope,
+        windows,
+        *,
+        expires,
+        separate_windows=False,
+        cancel=lambda: False,
+    ):
+        """Grant one interval per video, or explicitly opt in to independent cuts."""
         deadline = _Expiry(self._clock, expires)
-        return self._submit(owner, _windows(scope, windows), cancel, expiry=deadline)
+        return self._submit(
+            owner,
+            _windows(scope, windows, separate_windows=separate_windows),
+            cancel,
+            expiry=deadline,
+        )
 
-    def submit_duration(self, owner, scope, windows, *, expires, cancel=lambda: False):
+    def submit_duration(
+        self,
+        owner,
+        scope,
+        windows,
+        *,
+        expires,
+        separate_windows=False,
+        cancel=lambda: False,
+    ):
         """Separate grant for aggregate time represented by whole indexed frames."""
         deadline = _Expiry(self._clock, expires)
         return self._submit(
-            owner, _windows(scope, windows), cancel, expiry=deadline, duration=True
+            owner,
+            _windows(scope, windows, separate_windows=separate_windows),
+            cancel,
+            expiry=deadline,
+            duration=True,
         )
 
     def _submit(self, owner, selection, cancel, *, expiry=None, duration=False):
@@ -471,13 +517,17 @@ def check_selection(owner, scope, items):
         return _finish(jobs, owner, jobs.submit_selected(owner, scope, items))
 
 
-def check_ranges(owner, scope, windows, *, expires):
+def check_ranges(owner, scope, windows, *, expires, separate_windows=False):
     with session() as jobs:
-        request = jobs.submit_ranges(owner, scope, windows, expires=expires)
+        request = jobs.submit_ranges(
+            owner, scope, windows, expires=expires, separate_windows=separate_windows
+        )
         return _finish(jobs, owner, request)
 
 
-def check_duration(owner, scope, windows, *, expires):
+def check_duration(owner, scope, windows, *, expires, separate_windows=False):
     with session() as jobs:
-        request = jobs.submit_duration(owner, scope, windows, expires=expires)
+        request = jobs.submit_duration(
+            owner, scope, windows, expires=expires, separate_windows=separate_windows
+        )
         return _finish(jobs, owner, request)
