@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-factor-32b736f-20261227",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 11:58:48 UTC",
@@ -10,7 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "32b736f9a97fbe100c7541d22bc2adb06da44dcc",
-  "status": "Starting from 32b736f. Review repeated timed grants with cancellation, verify new scene controls with fixed object footprints and fresh public clips. No change to default learning.",
-  "next": "Commit tested increment, summarize errors and abstentions separately, verify branch and release."
+  "experimentHead": "c3a165bd2cb9c0a3e86ad083ba04f4b52d369302",
+  "status": "Code 9769b5f, evidence c3a165b in project_lab/SCENE-PATTERNS.md and PROGRESS.md. 117 distinct Linux CPU tests passed. Timed duplicate cancellation fixed, 48 duplicate cancellations, 24 closed reports, 12 new public clips. Original regular 2 correct 1 wrong 9 held. Strict held all. 380 picture marks and 48 audio windows checked. Both encoder inventories rebuilt on 28 units, old grant rejected. No household or hosted Windows, core, private data, payments or external inference.",
+  "next": "Recheck handoff, PR #6, branch, CI and CAS before writes. Keep scored cases as regression. Test source diversity and abstention cost without changing defaults. Controlled bands are synthetic. Resident Studio, long video, household GPU remain unqualified.",
+  "releasedAt": "2026-12-27 12:13:30 UTC"
 }
