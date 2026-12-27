@@ -1383,7 +1383,7 @@ class HostLessons(TestCase):
     paired = Desk.paired
     app = ProjectReview.app
 
-    def _during_trial(self, interrupt, at=5):
+    def _during_trial(self, interrupt, at=5, *, after_encoder=None):
         from cognitive_os.studio import Studio
         from media_lab.pilot_fixtures import movie
         from PIL import Image
@@ -1414,35 +1414,52 @@ class HostLessons(TestCase):
         shown = []
         now = int(time() * 10**9)
 
-        def grade(examples, cases, strict, **kw):
+        def stop():
             nonlocal now
+            host = Studio(self.config)
+            (task,) = host.snapshot()["tasks"]
+            self.assertEqual((task["project"], task["state"]), (project, "review"))
+            if interrupt == "withdraw":
+                # The first trial omits the first source in canonical order.
+                self.owner.withdraw(min(grant["additions"])[0])
+            elif interrupt == "cancel":
+                host.decide(task["id"], "revoke")
+            elif interrupt == "retire":
+                self.owner.retire_index(
+                    **self.owner.plan_retirement(
+                        self.args[1], self.owner.indexes()["inventory"]
+                    )
+                )
+            elif interrupt == "expire":
+                now = grant["expires"] * 10**9
+            else:
+                self.fail("unexpected interruption")
+            cut.append(interrupt)
+
+        def grade(examples, cases, strict, **kw):
             result = prior(examples, cases, strict, **kw)
             events.append((len(examples), strict))
-            if len(events) == at:
-                host = Studio(self.config)
-                (task,) = host.snapshot()["tasks"]
-                self.assertEqual((task["project"], task["state"]), (project, "review"))
-                if interrupt == "withdraw":
-                    # The first trial omits the first source in canonical order.
-                    self.owner.withdraw(min(grant["additions"])[0])
-                elif interrupt == "cancel":
-                    host.decide(task["id"], "revoke")
-                elif interrupt == "retire":
-                    self.owner.retire_index(
-                        **self.owner.plan_retirement(
-                            self.args[1], self.owner.indexes()["inventory"]
-                        )
-                    )
-                elif interrupt == "expire":
-                    now = grant["expires"] * 10**9
-                else:
-                    self.fail("unexpected interruption")
-                cut.append(interrupt)
+            if after_encoder is None and len(events) == at:
+                stop()
+            return result
+
+        score = lesson.scenes._checks
+        scored = []
+
+        def encoder(*args, **kw):
+            result = score(*args, **kw)
+            scored.append(len(args[0]))
+            if (
+                after_encoder is not None
+                and len(scored) == 2 * (at - 1) + after_encoder
+            ):
+                stop()
             return result
 
         with (
             patch.object(coverage, "time_ns", side_effect=lambda: now),
             patch.object(lesson, "_grade", side_effect=grade),
+            patch.object(lesson.scenes, "_checks", side_effect=encoder),
             patch.object(
                 lesson, "_withheld_errors", wraps=lesson._withheld_errors
             ) as errors,
@@ -1460,6 +1477,9 @@ class HostLessons(TestCase):
         self.assertFalse(shown)
         (task,) = Studio(self.config).snapshot()["tasks"]
         self.assertEqual((task["state"], task["project"]), ("cancelled", project))
+        if after_encoder is not None:
+            at -= 1
+            self.assertEqual(len(scored), 2 * at + after_encoder)
         self.assertEqual((len(events), errors.call_count, gains.call_count), (at, 0, 0))
         self.assertEqual(
             events,
@@ -1501,6 +1521,12 @@ class HostLessons(TestCase):
 
     def test_expiry_during_last_omission_suppresses_aggregates(self):
         self._during_trial("expire", at=8)
+
+    def test_withdraw_between_encoders_drops_remaining_omission(self):
+        self._during_trial("withdraw", after_encoder=1)
+
+    def test_host_revokes_before_merging_encoder_outputs(self):
+        self._during_trial("cancel", after_encoder=2)
 
     def test_host_withdrawal_stops_before_second_vector(self):
         from project_lab import retrieval, studio_project
@@ -2470,7 +2496,7 @@ class DisplayLimits(TestCase):
         added = [("a", i, True) for i in range(2, 6)]
         cases = [("a", 6, True), ("b", 7, True)]
 
-        def grade(examples, tests, strict, *, trace):
+        def grade(examples, tests, strict, *, trace, checkpoint=None):
             a = "a" if len(examples) == 2 else "b"
             reply = (None if strict and len(examples) == 6 else a, "b")
             trace.append(reply)

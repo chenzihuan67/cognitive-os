@@ -768,7 +768,7 @@ class Removals(TestCase):
         cases = [("a", 2, True), ("b", 3, True)]
         additions = [("a", 4, True), ("b", 5, True)]
 
-        def grade(examples, tests, strict, *, trace):
+        def grade(examples, tests, strict, *, trace, checkpoint=None):
             reply = (None if strict and len(examples) == 4 else "b", "b")
             trace.append(reply)
             return rehearsal._grade([(x, None) for x in reply], ["a", "b"], {"a", "b"})
@@ -843,7 +843,7 @@ class Removals(TestCase):
         labels = [c[0] for c in cases]
         traces = []
 
-        def grade(examples, tests, strict, *, trace):
+        def grade(examples, tests, strict, *, trace, checkpoint=None):
             keys = tuple(x[1] for x in examples)
             traces.append((keys, strict))
             predictions = {

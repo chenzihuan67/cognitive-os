@@ -10,18 +10,23 @@ from . import retrieval
 from . import event_frames, event_review, indexes, rehearsal, scenes, transitions
 
 
-def _grade(examples, cases, strict, *, trace=None):
+def _grade(examples, cases, strict, *, trace=None, checkpoint=None):
     event_review._distinct_evidence([v for _, v, _ in examples])
     known = {k for k, _, _ in examples}
     answers = [k for k, _, _ in cases]
-    decisions = [
-        scenes._checks(
-            [(name, pair[i], ok) for name, pair, ok in examples],
-            [(pair[i], ok) for _, pair, ok in cases],
-            strict_frames=strict,
+    decisions = []
+    for i in (0, 1):
+        decisions.append(
+            scenes._checks(
+                [(name, pair[i], ok) for name, pair, ok in examples],
+                [(pair[i], ok) for _, pair, ok in cases],
+                strict_frames=strict,
+            )
         )
-        for i in (0, 1)
-    ]
+        # Keep a completed side local until the grant is rechecked, even
+        # when both sides have been computed and only the merge remains.
+        if checkpoint is not None:
+            checkpoint()
     combined = []
     for left, right in zip(*decisions, strict=True):
         response = rehearsal._consensus(left.decision(), right.decision())
@@ -40,10 +45,10 @@ def compare(base, additions, cases, strict, *, trace=None, checkpoint=None):
     require(known <= {k for k, _, _ in cases}, "missing reviewed class")
     if checkpoint is not None:
         checkpoint()
-    before = _grade(base, cases, strict, trace=trace)
+    before = _grade(base, cases, strict, trace=trace, checkpoint=checkpoint)
     if checkpoint is not None:
         checkpoint()
-    after = _grade(base + additions, cases, strict, trace=trace)
+    after = _grade(base + additions, cases, strict, trace=trace, checkpoint=checkpoint)
     if checkpoint is not None:
         checkpoint()
     changes = rehearsal.effects(before, after)
@@ -130,7 +135,7 @@ def paired(
                 if len(additions) == 1:
                     trace.append(trace[0])
                 else:
-                    _grade(reduced, cases, mode, trace=trace)
+                    _grade(reduced, cases, mode, trace=trace, checkpoint=checkpoint)
     for left, right in zip(regular, strict, strict=True):
         require(len(left) == len(right) == len(cases))
         require(
