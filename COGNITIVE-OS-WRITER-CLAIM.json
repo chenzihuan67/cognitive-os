@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-live-pair-restore-c15f592-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 21:16:33 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c15f592a65bdfe1443ba75e9fcb446183b80abef"
+  "experimentHead": "96ef5e74192d2bd4ea337fc8dda20d7194ebb674",
+  "releasedAt": "2026-12-27 21:18:27 UTC",
+  "status": "Read back two focused regression tests at e83bee6 and handoff. Only static interface and patch checks. Linux failed before process creation. No native pass claimed; no hosted jobs, Windows tasks or production changes.",
+  "next": "Follow project_lab/PROGRESS.md at the latest branch tip. Run both new Sound.test_same_path_recovery_renews_only_* tests on working Linux. Verify no skips. Read PR and lock before writing. Do not repeat prior sampling and training studies."
 }
