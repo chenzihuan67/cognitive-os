@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-scene-probe-efbf572-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-factor-32b736f-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 11:41:54 UTC",
-  "scope": "Independent project_lab experiment on existing authorized public clips and synthetic controls only. Spatial sensitivity of scene review, bounded tests, CPU and temporary Studio. No main, CI, core, household devices, private media, external inference or cost.",
+  "claimedAt": "2026-12-27 11:58:48 UTC",
+  "scope": "Independent project_lab experiment on approved public and synthetic controls only. Timed grant reuse, spatial scene and timeline comparison, bounded tests, CPU and temporary Studio. No main, CI, core, household devices, private media, external inference or cost.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "32b736f9a97fbe100c7541d22bc2adb06da44dcc",
-  "status": "Code d3429ae, evidence 32b736f in project_lab/SCENE-REGIONS.md and PROGRESS.md. Public regression only. Two equal-area controls both withheld the same 3 of 5 prior strict errors, 2 errors persist. Combined check cost 2 correct answers. No default rule change. 112 distinct Linux tests passed, temporal masks checked for 1280 blocks, predictions and scores independently verified. No core, Windows, private inputs, costs or hosted inference.",
-  "next": "Recheck handoff, PR #6, branch, CI and writer status before work. Keep existing cohorts regression-only. Seek authorized independent fixed-object / varying-background and converse controls. Do not equate pixel change with an object. Long videos, resident Studio and home GPU remain unqualified.",
-  "releasedAt": "2026-12-27 11:51:58 UTC"
+  "status": "Starting from 32b736f. Review repeated timed grants with cancellation, verify new scene controls with fixed object footprints and fresh public clips. No change to default learning.",
+  "next": "Commit tested increment, summarize errors and abstentions separately, verify branch and release."
 }
