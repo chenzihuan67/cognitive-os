@@ -111,7 +111,8 @@ with TemporaryDirectory() as td:
 | `impacts ITEM --offset 0 --limit 32` | 定位短促声音与对应原片画面。可指定经核对的 `--yamnet MODEL`。所有候选均保留，详见[声音定位](IMPACTS.md) |
 | `visual-lesson MODEL DIR ITEM UNIT --from-example A 0 1 …` | 每份教学材料指定一次选项，至少两类，每类至少两份已标记的独立来源。建议只供复核，详见[异样本实测](TRANSFER.md) |
 | `camera ITEM` | 用选装 OpenCV 估计短片中背景整体运动，返回时间、跟踪覆盖数和候选结果。画面信息不足时返回空判断 |
-| `event-frames SCOPE ITEM --allow-full-decode --event START STOP RATE` | [拥有整片读取权限时按事件取五个完整帧](EVENT-FRAMES.md)，只返回时间和摘要 |
+| `event-frames SCOPE ITEM --allow-full-decode --event START STOP RATE` | [拥有整片读取权限时按事件取五个完整帧](EVENT-FRAMES.md)，只返回时间和摘要。另加 [`--pcm-proof`](EVENT-REVIEW.md) 单独核对相同时段的采样 |
+| `Project.event_lessons(...)` | [所有者明确选用两个本地编码器复核事件](EVENT-REVIEW.md)。仅开放 Python 接口，需要整片和本地编码权限 |
 | `coverage-duration SCOPE --expires UTC_SECONDS --window ITEM START STOP RATE` | [只汇总授权区域的完整帧覆盖时长和未覆盖时长](TRANSFER-CHECKS.md)，需要独立授权 |
 | `coverage-ranges SCOPE --expires UTC_SECONDS --window ITEM START STOP RATE` | [只统计完整落入授权片段的索引帧](INDEXED-RANGES.md)，不读取原片，不推断未索引画面 |
 | `coverage-selected SCOPE ITEM [ITEM ...]` | 按用途和清单选择。重开当前目录可复用请求，[换目录须重新提交](STUDIO-TRANSFER.md) |
