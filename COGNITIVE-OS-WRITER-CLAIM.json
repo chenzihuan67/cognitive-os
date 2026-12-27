@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-restored-pair-native-6b4c6b8-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-mid-review-frame-confirm-95d3872-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 21:39:02 UTC",
-  "scope": "Isolated project_lab Linux verification of two pending recovery grants and scope counters, targeted fixes, public timing and learning checks, handoff. No real private material, model calls, hosted jobs, Windows, configuration or production changes.",
+  "claimedAt": "2026-12-27 22:00:10 UTC",
+  "scope": "Isolated project_lab only. Verify interruption during opt-in lesson review with synthetic files in temporary Studio. Evaluate disjoint timing evidence on synthetic and pinned public clocks. No private files, model calls, hosted jobs, Windows or core changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "95d38721295f5d6a4045d45a70ac644da0ca0821",
-  "releasedAt": "2026-12-27 21:58:13 UTC",
-  "status": "Linux CPU verified same-path sound and indexed speech recovery 2/2 in batch 17 94/94 at 6b4c6b8. Public scope replay, separate opt-in counts for returning errors and live owner recovery now tested. At a0861f9 batches 7,15,17 passed 42/42,38/38,99/99. Added lifecycle and timing tests after that. Batch 4 at 900ed5c 50/50. See project_lab/SCOPE-OBSERVED.json and PROGRESS.md. No private inputs, Windows, hosted CI runs, remote channels, model calls or deployment.",
-  "next": "Read PROGRESS and SCOPE-COUNTS first. Check owner revocation mid omission scoring and single-label uncertainty with independent evidence. No reruns of completed recovery pairs, no auto grants."
+  "experimentHead": "95d38721295f5d6a4045d45a70ac644da0ca0821"
 }
