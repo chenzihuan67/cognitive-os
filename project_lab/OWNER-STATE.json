@@ -1,0 +1,150 @@
+{
+  "format": "cos-owner-state/1",
+  "platform": "Linux CPU",
+  "hosted": false,
+  "private_material": false,
+  "windows": false,
+  "coverage": {
+    "commit": "26fee5c656eb3188b5c6bfab983ec128e5398e96",
+    "tree": "31455def57195d76f13626223a014159c47c5fa0",
+    "regression": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 63,
+            "skipped": 0,
+            "total": 63
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 87.51,
+          "temporary_removed": true
+        },
+        {
+          "batch": 11,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 66,
+            "skipped": 0,
+            "total": 66
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 23.36,
+          "temporary_removed": true
+        },
+        {
+          "batch": 3,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 46,
+            "skipped": 0,
+            "total": 46
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 31.23,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "47347bbe9d81d86ae4affbecd369708fae9741ac6d4c5bf326a8fa48b0227765",
+      "fingerprint": "3de456f4e605686c21c69f46dd1bfad3f86c482cb1a00630a0661065b0c33444",
+      "registered": 749
+    },
+    "synthetic_panel": {
+      "dense": [
+        {
+          "accepted": 1,
+          "covered": 37,
+          "cues": 37,
+          "partial": 0,
+          "unobserved": 0
+        },
+        {
+          "accepted": 1,
+          "covered": 38,
+          "cues": 38,
+          "partial": 0,
+          "unobserved": 0
+        },
+        {
+          "accepted": 1,
+          "covered": 39,
+          "cues": 39,
+          "partial": 0,
+          "unobserved": 0
+        }
+      ],
+      "sparse": [
+        {
+          "accepted": 1,
+          "covered": 0,
+          "cues": 37,
+          "partial": 13,
+          "unobserved": 24
+        },
+        {
+          "accepted": 1,
+          "covered": 0,
+          "cues": 38,
+          "partial": 17,
+          "unobserved": 21
+        },
+        {
+          "accepted": 1,
+          "covered": 0,
+          "cues": 39,
+          "partial": 15,
+          "unobserved": 24
+        }
+      ]
+    }
+  },
+  "task_state": {
+    "commit": "5387a379050acb644fa7995b37ab106e88d421d3",
+    "tree": "8d41506e5f429431f1b4530f7fca9c3e9dda7c33",
+    "regression": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 66,
+            "skipped": 0,
+            "total": 66
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 103.78,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "ac80294d4063a564904b6076ecb618eb586787a7f24245034f599ec1e4e95282",
+      "fingerprint": "492a0192985468657715efed0c7f6703b654fa90467c09baf631410c3ae351a8",
+      "registered": 752
+    },
+    "scope": "isolated Studio, synthetic text, simulated engine and timeout",
+    "columns": {
+      "projects": [
+        "id",
+        "closed"
+      ],
+      "tasks": [
+        "id",
+        "project",
+        "state",
+        "revoked"
+      ]
+    }
+  }
+}
