@@ -1,0 +1,256 @@
+"""Five real decoded frames still count as one independent source."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from media_lab.test_media import DEPS
+from media_lab.vision import profile
+from project_lab import scenes, video_trial
+from project_lab.__main__ import run
+from project_lab.project import Project, create, head
+from project_lab.test_indexes import Fixed
+
+
+class Window(unittest.TestCase):
+    def test_different_durations_and_missing_clocks(self):
+        units = [dict(channel="frame", span=[i, i + 1, 1, 10]) for i in range(10)]
+        self.assertEqual(scenes.slots(units, 0, 9), [0, 2, 4, 6, 8])
+        units[-1]["span"][1] = 100
+        self.assertEqual(scenes.slots(units, 0, 9), [5, 6, 7, 8, 9])
+        units[4] = units[3]
+        with self.assertRaises(ValueError):
+            scenes.slots(units, 0, 9)
+        with self.assertRaises(ValueError):
+            scenes.slots(units, 0, 3)
+
+    def test_manifest_membership(self):
+        pool = video_trial.plan()
+        self.assertEqual(len(pool["teach"]), 23)
+        self.assertEqual(len(pool["held"]), 22)
+        self.assertEqual(len(pool["media"]), 37)
+        self.assertFalse(set(pool["media"]) & set(pool["held"]))
+
+
+@unittest.skipUnless(DEPS, "video decoding")
+class Decisions(unittest.TestCase):
+    def test_one_source_and_time_veto(self):
+        import numpy as np
+
+        def clip(angle):
+            theta = np.deg2rad(angle)
+            return np.tile([np.cos(theta), np.sin(theta)], (5, 1))
+
+        pos = [
+            (term, clip(a), True)
+            for term, a in [("a", 0), ("a", 12), ("b", 80), ("b", 96)]
+        ]
+        steady = clip(6)
+        mixed = steady.copy()
+        mixed[:2] = clip(90)[:2]
+        tests = [
+            (steady, True),
+            (clip(12), True),
+            (steady, False),
+            (mixed, True),
+            (clip(47), True),
+            (clip(46), True),
+        ]
+        out = scenes.predict(pos, tests)
+        self.assertEqual(
+            out[:4],
+            [
+                ("a", None),
+                (None, "duplicate"),
+                (None, "blank"),
+                (None, "time_sensitive"),
+            ],
+        )
+        self.assertEqual(out[4], (None, "tie"))
+        self.assertEqual(out[5], (None, "source_sensitive"))
+        with self.assertRaises(ValueError):
+            scenes.predict(pos[:3], tests)
+        with self.assertRaises(ValueError):
+            scenes.predict(pos, [(steady[:4], True)])
+
+    def test_mean_degeneracy_and_plateau(self):
+        import numpy as np
+
+        angles = np.arange(5) * 2 * np.pi / 5
+        cycle = np.stack([np.cos(angles), np.sin(angles)], axis=1)
+        self.assertEqual(
+            scenes.predict(
+                [("a", cycle, True)] * 2 + [("b", cycle, True)] * 2, [(cycle, True)]
+            ),
+            [(None, "degenerate")],
+        )
+        self.assertIsNone(
+            scenes.classifier([("a", np.ones(3)), ("b", np.ones(3))])(np.ones(3))
+        )
+
+
+@unittest.skipUnless(DEPS, "video decoding")
+class ProjectScenes(unittest.TestCase):
+    def setUp(self):
+        from media_lab.pilot_fixtures import movie
+        from PIL import Image
+
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        base = Path(d.name).resolve()
+        root = base / "library"
+        create(root)
+        self.root = root
+        self.refs = []
+        for i, red in enumerate([245, 209, 15, 55, 226]):
+            images = []
+            for j in range(5):
+                im = Image.new("RGB", (64, 48), (red, 60, 12))
+                im.paste((23, 211, 180), (10 + j, 10, 25 + j, 25))
+                images.append(im)
+            p = base / "clip.mp4"
+            movie(p, images, rate=1)
+            k = self.live().add([p], "demo")
+            if i < 4:
+                for n in (0, 4):
+                    self.live().correct(k, n, 0, "A" if i < 2 else "B")
+                self.refs.append([k, 0, 1, 4, 1])
+            else:
+                self.target = (k, 0, 4)
+        self.owner = self.live()
+        self.profiles = []
+        for model in [Fixed(), Fixed(3, "second")]:
+            self.owner.index(model)
+            self.profiles.append(profile(model))
+
+    def live(self):
+        return Project(self.root, head(self.root))
+
+    def ask(self, scope="demo", **kw):
+        return self.owner.scene_lessons(
+            scope, *self.profiles, self.refs, [self.target], **kw
+        )
+
+    def test_cli_replay_scope_order_and_no_model(self):
+        before = self.owner.indexes()
+        result = self.ask()
+        (row,) = result["results"]
+        self.assertEqual(row["text"], "A")
+        self.assertFalse(
+            row["confirmed"] or result["committed"] or result["model_calls"]
+        )
+        self.assertEqual(row["positions"], list(range(5)))
+        args = [
+            str(self.root),
+            "--expected",
+            head(self.root),
+            "scene-lessons",
+            "demo",
+            *self.profiles,
+            "--target",
+            *map(str, self.target),
+            "--binding",
+            result["binding"],
+        ]
+        for r in reversed(self.refs):
+            args += ["--example", *map(str, r)]
+        with patch("media_lab.vision.Onnx", side_effect=AssertionError):
+            self.assertEqual(result, run(args))
+        self.assertEqual(self.owner.indexes(), before)
+        with self.assertRaises(ValueError):
+            self.ask("other")
+        with self.assertRaises(ValueError):
+            self.ask(expected_binding="0" * 64)
+        self.profiles.reverse()
+        with self.assertRaises(ValueError):
+            self.ask(expected_binding=result["binding"])
+
+    def test_same_video_or_conflicting_review(self):
+        key = self.refs[0][0]
+        with self.assertRaises(ValueError):
+            self.owner.scene_lessons("demo", *self.profiles, self.refs, [(key, 0, 4)])
+        self.owner.correct(key, 2, 0, "conflicting")
+        self.owner = self.live()
+        with self.assertRaisesRegex(ValueError, "conflicting"):
+            self.ask()
+
+    def test_revocation_during_decode(self):
+        old = scenes.transitions.usable
+
+        def change(*a):
+            if not getattr(self, "revoked", False):
+                self.owner.withdraw(self.refs[0][0])
+                self.revoked = True
+            return old(*a)
+
+        with (
+            patch.object(scenes.transitions, "usable", side_effect=change),
+            self.assertRaises(ValueError),
+        ):
+            self.ask()
+
+    def test_one_pass_and_bad_inventory(self):
+        from media_lab import decode
+
+        with patch.object(decode, "frames", wraps=decode.frames) as frames:
+            self.ask()
+        self.assertEqual(frames.call_count, 5)
+        with patch.object(scenes.indexes, "inspect", return_value={}):
+            with self.assertRaisesRegex(ValueError, "inventory changed"):
+                self.ask()
+
+    def test_revised_window_or_linked_origin(self):
+        self.owner.relate([self.refs[0][0], self.target[0]])
+        self.owner = self.live()
+        with self.assertRaisesRegex(ValueError, "related sources"):
+            self.ask()
+
+
+@unittest.skipUnless(DEPS, "video stack")
+class Record(unittest.TestCase):
+    def test_prediction_checkpoint_and_replacement_counts(self):
+        import numpy as np
+        from project_lab import perception_trial as pt
+        from media_lab.portable import digest
+
+        def make(i):
+            rng = np.random.default_rng(i)
+            vectors = {}
+            for tag, n in (("siglip", 768), ("openclip32", 512)):
+                sample = rng.normal(size=(5, n))
+                sample /= np.linalg.norm(sample, axis=1, keepdims=True)
+                vectors[tag] = sample.astype("<f4").tobytes().hex()
+            return dict(vectors=vectors, pts=[1, 4, 7, 9, 15], flat=False)
+
+        with (
+            patch.object(pt, "fingerprint", return_value="synthetic"),
+            tempfile.TemporaryDirectory() as td,
+        ):
+            root = Path(td).resolve()
+            p = root / "x.mp4"
+            p.write_bytes(b"fake")
+            sha = digest(p.read_bytes())
+            pt.checkpoint(
+                root / (sha + ".json"), [video_trial.cache_id(), sha], make(0)
+            )
+            rows = {"x": (p, sha, [1, 4, 7, 9, 15])}
+            with patch.object(video_trial, "Onnx", side_effect=AssertionError):
+                self.assertEqual(video_trial.measure(root, rows, root)["reused"], 1)
+            with self.assertRaises(ValueError):
+                video_trial.measure(root, {"x": (p, sha, [1, 3, 7, 9, 15])}, root)
+        text = {"siglip": np.eye(4, 768), "openclip32": np.eye(4, 512)}
+        guessed = video_trial.replay(
+            [(i % 2, make(i)) for i in range(4)], [make(6)], text
+        )
+        self.assertEqual(set(guessed), {"agreement", "siglip", "openclip32"})
+        self.assertEqual(set(guessed["agreement"]), set(video_trial.METHODS))
+        label = {
+            name: {k: v[0] for k, v in rows.items()} for name, rows in guessed.items()
+        }
+        summary = video_trial.totals({"x": label}, {"x": 3}, {0, 1})
+        self.assertEqual(
+            summary["agreement"]["stable"]["novel_held"]
+            + summary["agreement"]["stable"]["novel_wrong"],
+            1,
+        )

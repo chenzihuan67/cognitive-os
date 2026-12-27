@@ -1,0 +1,265 @@
+"""Five displayed observations per source, one vote per independent video.
+
+Suggestions refer to a selected window. Endpoints do not authorize automatic
+labelling of the interval, and the inspection never changes a project.
+"""
+
+from collections import Counter
+from fractions import Fraction
+import unicodedata
+
+from media_lab.decode import VIDEO
+from media_lab.evidence import bounds
+from media_lab.lessons import observation
+from media_lab.library import independent
+from media_lab.portable import digest, encoded, label, number, require
+from . import indexes, rehearsal, transitions, visual
+
+
+def unit(x):
+    import numpy as np
+
+    norm = np.linalg.norm(x)
+    return x / norm if norm > 1e-9 else None
+
+
+def feature(x):
+    import numpy as np
+
+    m = np.asarray(x, dtype="float64")
+    require(m.ndim == 2 and m.shape[0] == 5 and 0 < m.shape[1] <= 4096)
+    require(
+        np.isfinite(m).all() and np.allclose(np.linalg.norm(m, axis=1), 1, atol=1e-5)
+    )
+    return m
+
+
+def classifier(samples, omit=None, *, center=True):
+    """Spherical source means, followed by one center per class (equal prior)."""
+    import numpy as np
+
+    by_term = {}
+    for i, (name, x) in enumerate(samples):
+        if i != omit:
+            by_term.setdefault(name, []).append(x)
+    means = [unit(np.mean(group, axis=0)) for group in by_term.values()]
+    if any(x is None for x in means):
+        return lambda x: None
+    origin = np.mean(means, axis=0) if center else 0
+    weights = [unit(x - origin) for x in means]
+    if any(x is None for x in weights):
+        return lambda x: None
+    weights = np.stack(weights)
+    labels = list(by_term)
+
+    def choose(x):
+        q = unit(x - origin)
+        if q is None:
+            return None
+        scores = weights @ q
+        high, second = scores.argsort()[-2:][::-1]
+        return labels[high] if scores[high] - scores[second] > 1e-9 else None
+
+    return choose
+
+
+def predict(examples, targets, *, center=True, middle=False, guarded=True):
+    """Each example is (term, matrix, visible), each target (matrix, visible)."""
+    import numpy as np
+
+    counts = Counter(term for term, _, _ in examples)
+    require(2 <= len(counts) <= 8 and min(counts.values()) >= 2 and len(examples) <= 32)
+    require(1 <= len(targets) <= 32)
+
+    def pool(m):
+        return m[2] if middle else unit(np.mean(m, axis=0))
+
+    train = [(name, pool(feature(x))) for name, x, _ in examples]
+    refs = [x for _, x in train]
+    if not all(ok for _, _, ok in examples):
+        return [(None, "blank")] * len(targets)
+    if any(x is None for x in refs):
+        return [(None, "degenerate")] * len(targets)
+    if not visual._distinct(refs):
+        return [(None, "duplicate")] * len(targets)
+    choose = classifier(train, center=center)
+    omissions = (
+        [classifier(train, i, center=center) for i in range(len(train))]
+        if guarded
+        else []
+    )
+
+    def one(x, visible):
+        if not visible:
+            return None, "blank"
+        m = feature(x)
+        q = pool(m)
+        if q is None:
+            return None, "degenerate"
+        if any(float(q @ r) > 0.99995 for r in refs):
+            return None, "duplicate"
+        name = choose(q)
+        if name is None:
+            return None, "tie"
+        if guarded:
+            if any(fn(q) != name for fn in omissions):
+                return None, "source_sensitive"
+            if sum(choose(row) == name for row in m) < 4:
+                return None, "time_sensitive"
+        return name, None
+
+    return [one(*row) for row in targets]
+
+
+def slots(units, first, last):
+    """Choose five distinct stored observations nearest their display-time marks."""
+    require(number(first) and number(last) and first + 4 <= last < len(units))
+    window = units[first : last + 1]
+    require(all(u["channel"] == "frame" for u in window))
+    clock = [bounds(u) for u in window]
+    require(
+        all(a < b for a, b in clock)
+        and all(a[1] <= b[0] for a, b in zip(clock, clock[1:]))
+    )
+    begin, end = clock[0][0], clock[-1][1]
+    left = 0
+    selected = []
+    for i in range(5):
+        when = begin + (end - begin) * Fraction(2 * i + 1, 10)
+        j = min(
+            range(left, len(clock) - 4 + i), key=lambda n: abs(sum(clock[n]) / 2 - when)
+        )
+        selected.append(first + j)
+        left = j + 1
+    return selected
+
+
+def _requests(examples, targets):
+    seen = set()
+
+    def rows(source, teach):
+        require(type(source) is list and (4 if teach else 1) <= len(source) <= 32)
+        out = []
+        for entry in source:
+            require(type(entry) in (tuple, list))
+            fields = tuple(entry)
+            require(len(fields) == (5 if teach else 3))
+            k = fields[0]
+            require(label(k, 32) and k not in seen, "one window per source")
+            seen.add(k)
+            if teach:
+                _, a, ra, b, rb = fields
+                require(number(ra, 1) and number(rb, 1))
+            else:
+                _, a, b = fields
+                ra = rb = 0
+            require(number(a) and number(b) and b >= a + 4)
+            out.append((k, a, ra, b, rb))
+        return out
+
+    return sorted(rows(examples, True)), rows(targets, False)
+
+
+def _term(units, a, ra, b, rb, canon):
+    histories = [u["history"] for u in units[a : b + 1]]
+    require(len(histories[0]) == ra and len(histories[-1]) == rb, "stale endpoints")
+    values = [h[-1]["value"] for h in histories if h]
+    if not ra:
+        require(not values, "already reviewed")
+        return None
+    text = values[0]
+    require(
+        label(text, 80) and text.strip() == text and all(v == text for v in values),
+        "conflicting window",
+    )
+    key = unicodedata.normalize("NFKC", text).casefold()
+    require(canon.setdefault(key, text) == text, "ambiguous labels")
+    return text
+
+
+def _read(view, scope, profiles, requests):
+    import numpy as np
+
+    with view.transaction() as (db, doc):
+        state = indexes.snapshot(db, doc)
+        dims = []
+        for ident in profiles:
+            info = state["profiles"].get(ident)
+            require(info and info["status"] == "ready", "incomplete index")
+            dims.append(info["dimension"])
+        keys = [row[0] for row in requests]
+        require(
+            len(independent(doc, keys[0], "frame", keys[1:])) == len(keys) - 1,
+            "related sources",
+        )
+        canon = {}
+        rows = []
+        for k, a, ra, b, rb in requests:
+            item = doc["items"][k]
+            asset = item["assets"][0]
+            require(
+                item["scope"] == scope and asset["kind"] in VIDEO,
+                "wrong scope or medium",
+            )
+            units = item["units"]
+            picks = slots(units, a, b)
+            name = _term(units, a, ra, b, rb, canon)
+            vectors = [
+                np.stack([observation(db, doc, scope, k, n, p, d)[1] for n in picks])
+                for p, d in zip(profiles, dims, strict=True)
+            ]
+            selected = [units[n] for n in picks]
+            proof = dict(item=k, positions=picks, spans=[u["span"] for u in selected])
+            rows.append(
+                (name, vectors, proof, (asset, view.asset(db, asset), selected))
+            )
+        return state, rows
+
+
+def suggest(view, scope, first, second, examples, targets, *, expected_binding=None):
+    require(label(scope, 64) and first != second)
+    profiles = [indexes._hex(first), indexes._hex(second)]
+    refs, checks = _requests(examples, targets)
+    state, rows = _read(view, scope, profiles, refs + checks)
+    proofs = [p for _, _, p, _ in rows]
+    binding = digest(
+        encoded(
+            [
+                "scene-review/1",
+                scope,
+                state["inventory"],
+                profiles,
+                refs,
+                checks,
+                proofs,
+            ]
+        )
+    )
+    if expected_binding is not None:
+        require(binding == expected_binding, "request changed")
+    # Never hold a transaction during decode. Fail closed if the inventory moves.
+    checked = [(term, v, transitions.usable(*media)) for term, v, _, media in rows]
+
+    def votes(i):
+        support = [(name, v[i], ok) for name, v, ok in checked[: len(refs)]]
+        queries = [(v[i], ok) for _, v, ok in checked[len(refs) :]]
+        return predict(support, queries)
+
+    results = []
+    for proof, x, y in zip(proofs[len(refs) :], votes(0), votes(1), strict=True):
+        vote = rehearsal._consensus(x, y)
+        if x[1] or y[1]:
+            vote["blocked_by"] = [x[1], y[1]]
+        results.append(dict(**proof, confirmed=False, **vote))
+    require(indexes.inspect(view) == state, "inventory changed during scene review")
+    return dict(
+        receipt=state["receipt"],
+        inventory=state["inventory"],
+        profiles=profiles,
+        binding=binding,
+        references=refs,
+        sources=proofs[: len(refs)],
+        results=results,
+        model_calls=0,
+        committed=False,
+    )

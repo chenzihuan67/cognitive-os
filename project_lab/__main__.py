@@ -22,6 +22,25 @@ def run(argv=None):
 
     cmd("init")
     cmd("head")
+    c = cmd("scene-lessons")
+    c.add_argument("scope")
+    c.add_argument("baseline")
+    c.add_argument("candidate")
+    c.add_argument(
+        "--example",
+        nargs=5,
+        action="append",
+        required=True,
+        metavar=("ITEM", "FIRST", "REV1", "LAST", "REV2"),
+    )
+    c.add_argument(
+        "--target",
+        nargs=3,
+        action="append",
+        required=True,
+        metavar=("ITEM", "FIRST", "LAST"),
+    )
+    c.add_argument("--binding")
     c = cmd("speech-context")
     c.add_argument("scope")
     c.add_argument("key")
@@ -388,6 +407,15 @@ def run(argv=None):
             else None,
         )
     project = Project(args.root, args.expected)
+    if args.cmd == "scene-lessons":
+        return project.scene_lessons(
+            args.scope,
+            args.baseline,
+            args.candidate,
+            [(k, int(a), int(ra), int(b), int(rb)) for k, a, ra, b, rb in args.example],
+            [(k, int(a), int(b)) for k, a, b in args.target],
+            expected_binding=args.binding,
+        )
     if args.cmd == "speech-context":
         return project.speech_context(
             args.scope, args.key, args.start, args.stop, args.folder, lead=args.lead

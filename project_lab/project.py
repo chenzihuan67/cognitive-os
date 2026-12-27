@@ -408,7 +408,7 @@ class Project:
 
     def index(self, encoder, *, limit=1024, cancel=lambda: False):
         """An owner-selected encoder sees decoded images, never the project store."""
-        from media_lab.vision import build
+        from .indexes import build
 
         return build(self._view, encoder, limit=limit, cancel=cancel)
 
@@ -443,6 +443,21 @@ class Project:
         from .growth import inspect
 
         return inspect(self._view, profile, examples, cases)
+
+    def scene_lessons(
+        self, scope, baseline, candidate, examples, targets, *, expected_binding=None
+    ):
+        from .scenes import suggest
+
+        return suggest(
+            self._view,
+            scope,
+            baseline,
+            candidate,
+            examples,
+            targets,
+            expected_binding=expected_binding,
+        )
 
     def guard_lessons(self, baseline, candidate, examples, negatives, targets):
         """Compare active examples to explicitly selected out-of-scope observations."""

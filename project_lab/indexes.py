@@ -108,3 +108,50 @@ def retire(view, ident, inventory):
             profile=ident,
             **after,
         )
+
+
+def build(view, encoder, *, limit, cancel):
+    """Fence project cache retirement without holding a lock during inference.
+
+    The project retires a whole profile in one transaction. Keep a witness to
+    that profile from the first nonempty transaction, including partial builds.
+    """
+    from contextlib import contextmanager
+    from media_lab import vision
+
+    ident = vision.profile(encoder)
+
+    class Session:
+        asset = staticmethod(view.asset)
+        witness = None
+
+        @contextmanager
+        def transaction(self):
+            with view.transaction() as (db, doc):
+                if self.witness is not None:
+                    require(
+                        db.execute(
+                            "SELECT 1 FROM cache WHERE profile=? AND item=? AND n=? AND checksum=?",
+                            (ident, *self.witness),
+                        ).fetchone(),
+                        "index changed during build",
+                    )
+                yield db, doc
+                if self.witness is None:
+                    self.witness = db.execute(
+                        "SELECT item,n,checksum FROM cache WHERE profile=? LIMIT 1",
+                        (ident,),
+                    ).fetchone()
+
+    result = vision.build(Session(), encoder, limit=limit, cancel=cancel)
+    require(ident == result["profile"] == vision.profile(encoder), "encoder changed")
+    if result["stop"] == "complete":
+        entry = inspect(view)["profiles"].get(ident)
+        require(
+            entry
+            and entry["status"] == "ready"
+            and entry["dimension"] == encoder.dimension
+            and entry["vectors"] == result["total"],
+            "index changed during build",
+        )
+    return result

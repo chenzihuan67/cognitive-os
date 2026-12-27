@@ -115,7 +115,11 @@ class _Ranges(io.RawIOBase):
 def _members(root, archive, folder, pins, *, max_size=MEMBER):
     require(
         max_size == MEMBER
-        or (max_size == 14 << 20 and archive == VIDEOS and folder == "videos")
+        or (
+            max_size in (14 << 20, 15 << 20)
+            and archive == VIDEOS
+            and folder == "videos"
+        )
         or (max_size == 8 << 20 and archive[0] == "point_tracking_valid_videos")
     )
     todo = [key for key in pins if _missing(root / key, pins[key])]
@@ -134,7 +138,7 @@ def _members(root, archive, folder, pins, *, max_size=MEMBER):
             )
             a = info.header_offset
             b = min(size, a + info.compress_size + 2048)
-            if max_size == 14 << 20:
+            if max_size in (14 << 20, 15 << 20):
                 block = b"".join(
                     _download(suffix, j, min(j + MEMBER, b), size)
                     for j in range(a, b, MEMBER)

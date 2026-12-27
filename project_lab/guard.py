@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from media_lab.portable import require
+from media_lab.portable import digest, encoded, require
 from media_lab.vision import normalized
 from . import indexes, rehearsal, visual
 
@@ -76,17 +76,32 @@ def suggest(view, first, second, examples, negatives, targets):
     require(type(negatives) is list and 2 <= len(negatives) <= 32 - len(examples))
     require(type(targets) is list and 1 <= len(targets) <= 32)
     require(all(type(t) in (list, tuple) and len(t) == 2 for t in targets))
+
+    # Copy the role and address together. No caller-owned list is read after this.
+    def snapshot(rows):
+        result = []
+        for row in rows:
+            require(type(row) in (tuple, list) and len(row) == 3)
+            result.append(tuple(row))
+        return result
+
+    positive_refs = snapshot(examples)
+    negative_refs = snapshot(negatives)
+    cut = len(positive_refs)
+    require(4 <= cut <= 30 and 2 <= len(negative_refs) <= 32 - cut)
     refs, checks = rehearsal._refs(
-        examples + negatives, [(k, n, 0) for k, n in targets], pending=True
+        positive_refs + negative_refs, [(k, n, 0) for k, n in targets], pending=True
     )
-    reject = {tuple(row) for row in negatives}
+    reject = set(negative_refs)
     refs.sort(key=lambda row: row in reject)
-    before, rows = rehearsal._read(view, profiles, refs, checks, pending=True)
+    before, rows = rehearsal._read(
+        view, profiles, refs, checks, pending=True, positives=cut
+    )
     checked = [
         (name, vectors, visual._check_image(*media)) for name, vectors, media in rows
     ]
-    positive = checked[: len(examples)]
-    outside = checked[len(examples) : len(refs)]
+    positive = checked[:cut]
+    outside = checked[cut : len(refs)]
     tests = [(v, ok) for _, v, ok in checked[len(refs) :]]
     a, b = [predict(positive, outside, tests, slot) for slot in (0, 1)]
     results = []
@@ -100,8 +115,20 @@ def suggest(view, first, second, examples, negatives, targets):
         receipt=before["receipt"],
         inventory=before["inventory"],
         profiles=profiles,
-        references=refs[: len(examples)],
-        counterexamples=refs[len(examples) :],
+        references=refs[:cut],
+        counterexamples=refs[cut:],
+        binding=digest(
+            encoded(
+                [
+                    "guard/2",
+                    before["inventory"],
+                    profiles,
+                    refs[:cut],
+                    refs[cut:],
+                    checks,
+                ]
+            )
+        ),
         results=results,
         committed=False,
         model_calls=0,

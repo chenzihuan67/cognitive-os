@@ -170,3 +170,52 @@ class Reviewed(unittest.TestCase):
         result = suggest(neg)["results"][0]
         self.assertNotIn("text", result)
         self.assertEqual(result["blocked_by"], ["counterexample"] * 2)
+
+    def test_negative_labels_need_not_agree_and_role_cannot_change(self):
+        neg = [self.add(110, "train"), self.add(138, "bike")]
+        target = self.pending(135)
+
+        def ask(rows, outside):
+            return self.owner.guard_lessons(*self.ids, rows, outside, [target])
+
+        stable = ask(self.refs, neg)
+        self.assertNotIn("text", stable["results"][0])
+        rows = [list(r) for r in self.refs]
+        outside = [list(r) for r in neg]
+        real = guard.visual._check_image
+
+        def mutate(*a):
+            if outside:
+                rows.extend(outside)
+                outside.clear()
+            return real(*a)
+
+        with patch.object(guard.visual, "_check_image", side_effect=mutate):
+            self.assertEqual(ask(rows, outside), stable)
+        self.assertEqual(ask(self.refs[::-1], neg[::-1])["binding"], stable["binding"])
+        self.assertEqual(len(stable["references"]), 4)
+        self.assertEqual(len(stable["counterexamples"]), 2)
+
+    def test_retiring_during_resume_is_not_complete(self):
+        model = self.models[0]
+
+        def retire():
+            self.owner.retire_index(self.ids[0], self.owner.indexes()["inventory"])
+
+        retire()
+        self.assertEqual(self.owner.index(model, limit=1)["stop"], "limit")
+        real = model.image
+
+        def change(im):
+            if not getattr(model, "removed", False):
+                retire()
+                model.removed = True
+            return real(im)
+
+        with patch.object(model, "image", side_effect=change):
+            with self.assertRaisesRegex(ValueError, "index changed"):
+                self.owner.index(model)
+        self.assertNotIn(self.ids[0], self.owner.indexes()["profiles"])
+        self.assertEqual(
+            self.owner.index(model)["encoded"], len(self.refs + self.cases)
+        )

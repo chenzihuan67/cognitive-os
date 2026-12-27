@@ -29,7 +29,7 @@ def _refs(examples, cases, *, pending=False):
     ]
 
 
-def _read(view, profiles, examples, cases, *, pending=False):
+def _read(view, profiles, examples, cases, *, pending=False, positives=None):
     with view.transaction() as (db, doc):
         status = indexes.snapshot(db, doc)
         dims = []
@@ -63,7 +63,11 @@ def _read(view, profiles, examples, cases, *, pending=False):
                 require(terms.setdefault(canon, term) == term, "ambiguous labels")
             asset = doc["items"][k]["assets"][0]
             records.append((term, vectors, (asset, view.asset(db, asset), unit)))
-        support = Counter(r[0] for r in records[: len(examples)])
+        # Counterexamples are individual vetoes, never positive class prototypes.
+        if positives is None:
+            positives = len(examples)
+        require(number(positives, 4) and positives <= len(examples))
+        support = Counter(r[0] for r in records[:positives])
         test = Counter(r[0] for r in records[len(examples) :])
         require(
             2 <= len(support) <= 8 and min(support.values()) >= 2,
