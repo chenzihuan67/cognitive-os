@@ -13,6 +13,168 @@ from project_lab.project import Project, create, head
 from project_lab.test_indexes import Fixed
 
 
+class Recipe(unittest.TestCase):
+    def test_existing_extraction_fingerprint_and_opt_in(self):
+        from media_lab.decode import profile as recipe
+        from media_lab.portable import digest, encoded
+
+        assets = [dict(kind="mp4")]
+        with patch("importlib.metadata.version", return_value="same"):
+            old = "media-extract/2:" + digest(encoded([[("av", "same")], None]))
+            self.assertEqual(recipe(assets), old)
+            self.assertEqual(recipe(assets, scene_marks=False), old)
+            self.assertNotEqual(recipe(assets, scene_marks=True), old)
+            for bad in (0, 1, None, "false"):
+                with self.assertRaises(ValueError):
+                    recipe(assets, scene_marks=bad)
+            with self.assertRaises(ValueError):
+                recipe([dict(kind="png")], scene_marks=True)
+
+    def test_extra_frames_do_not_turn_one_speech_engine_into_two(self):
+        from media_lab.library import Library
+        from media_lab.speech_review import review
+        from media_lab.decode import unit
+
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d).resolve()
+            path = base / "stub.mp4"
+            path.write_bytes(b"stub")
+            db = Library.create(base / "db")
+            words = [unit("speech", "sample", [0, 10, 1, 10])]
+            with (
+                patch("importlib.metadata.version", return_value="same"),
+                patch("media_lab.decode.extract", return_value=words),
+                patch("media_lab.speech_review.transcribe", return_value=words),
+            ):
+                k = db.add([path], speech=base, scene_marks=True)
+                self.assertFalse(review(db, k, base, "tiny")["distinct_profile"])
+                self.assertTrue(review(db, k, base, "base")["distinct_profile"])
+
+
+@unittest.skipUnless(DEPS, "public movie stack")
+class MarkedImport(unittest.TestCase):
+    def movie(self, folder, n=70):
+        from PIL import Image
+        from media_lab.pilot_fixtures import movie
+
+        path = folder / "trial.mp4"
+        movie(
+            path,
+            [
+                Image.new("RGB", (64, 48), (20 if i < 26 else 190, 30, 41))
+                for i in range(n)
+            ],
+            rate=10,
+        )
+        return path
+
+    def test_full_window_hits_and_existing_samples_retained(self):
+        from media_lab.decode import video
+        from project_lab.perception_trial import select
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            path = self.movie(root)
+            raw = path.read_bytes()
+            sparse = [s for s, _ in video(raw)]
+            project = root / "lab"
+            cmd = [
+                str(project),
+                "--expected",
+                create(project),
+                "add",
+                str(path),
+                "--scene-marks",
+            ]
+            with patch("media_lab.decode.video", wraps=video) as decode:
+                k = run(cmd)["item"]
+                self.assertEqual(decode.call_count, 1)
+            owner = Project(project, head(project))
+            with owner._view.transaction() as (_, doc):
+                units = doc["items"][k]["units"]
+            stored = [u["span"] for u in units]
+            self.assertTrue(all(s in stored for s in sparse))
+            self.assertLessEqual(len(stored), len(sparse) + 5)
+            proof = scenes._sampling(units, 0, len(units) - 1)
+            self.assertEqual(proof["displayed_at_mark"], [True] * 5)
+            self.assertEqual(
+                [s[0] for s in proof["spans"]], [n for n, _ in select(raw)]
+            )
+            with patch("media_lab.decode.video", side_effect=AssertionError):
+                self.assertEqual(owner.add([path], scene_marks=True), k)
+                with self.assertRaisesRegex(ValueError, "duplicate"):
+                    owner.add([path])
+
+    def test_short_failure_no_commit_and_default_remains_separate(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            p = self.movie(root, 4)
+            mark = create(root / "project")
+            owner = Project(root / "project", mark)
+            with self.assertRaisesRegex(ValueError, "share a frame"):
+                owner.add([p], scene_marks=True)
+            self.assertEqual(head(root / "project"), mark)
+            owner.add([p])
+            current = head(root / "project")
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                Project(root / "project", current).add([p], scene_marks=True)
+            self.assertEqual(head(root / "project"), current)
+
+    def test_missing_ticks_and_truncated_stream_rejected(self):
+        from contextlib import nullcontext
+        from fractions import Fraction
+        from types import SimpleNamespace as NS
+        from media_lab.decode import video
+        import numpy as np
+
+        tick = Fraction(1, 10)
+
+        def mock_video(pts, duration):
+            stream = NS(
+                start_time=0,
+                duration=duration,
+                time_base=tick,
+                frames=len(pts),
+                codec_context=NS(name="mpeg4", width=64, height=48),
+            )
+
+            class Streams(list):
+                video = [stream]
+
+            small = NS(to_ndarray=lambda: np.zeros((36, 64), dtype="uint8"))
+            samples = [
+                NS(
+                    pts=t,
+                    duration=1,
+                    time_base=tick,
+                    rotation=0,
+                    width=64,
+                    height=48,
+                    reformat=lambda **kw: small,
+                )
+                for t in pts
+            ]
+            return nullcontext(
+                NS(streams=Streams([stream]), decode=lambda s: iter(samples))
+            )
+
+        for frames, duration in [
+            (range(1, 11), 11),
+            ([0, 1, 2, 4, 5, 6, 7, 8, 9], 10),
+            (range(10), 11),
+        ]:
+            with (
+                patch(
+                    "media_lab.decode.opened", return_value=mock_video(frames, duration)
+                ),
+                self.assertRaisesRegex(ValueError, "scene clock"),
+            ):
+                list(video(b"0000ftyp", scene_marks=True))
+        for conflicting in [dict(targets={1}), dict(continuous=True)]:
+            with self.assertRaisesRegex(ValueError, "incompatible"):
+                list(video(b"0000ftyp", scene_marks=True, **conflicting))
+
+
 class Window(unittest.TestCase):
     def test_different_durations_and_missing_clocks(self):
         units = [dict(channel="frame", span=[i, i + 1, 1, 10]) for i in range(10)]

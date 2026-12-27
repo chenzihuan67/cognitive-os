@@ -58,10 +58,14 @@ def speech_model(folder, model=None):
     )
 
 
-def profile(assets, *, speech=None, speech_model_id=None):
+def profile(assets, *, speech=None, speech_model_id=None, scene_marks=False):
     from importlib.metadata import version
 
     kind = assets[0]["kind"]
+    require(
+        type(scene_marks) is bool and (not scene_marks or kind in VIDEO),
+        "scene marks require video",
+    )
     require(kind in (*VIDEO, *PHOTO, *AUDIO, *SUB, "txt"), "unsupported source")
     require(
         len(assets) == 1 or kind in VIDEO and assets[1]["kind"] in SUB,
@@ -87,6 +91,8 @@ def profile(assets, *, speech=None, speech_model_id=None):
             [
                 [(d, version(d)) for d in deps],
                 PINS[speech_tag(speech_model_id)]["rev"] if speech else None,
+                # Existing recipes stay byte-identical without the optional clock.
+                *(["five-display-marks/1"] if scene_marks else []),
             ]
         )
     )
@@ -126,12 +132,17 @@ def opened(blob, fmt):
     )
 
 
-def video(blob, *, targets=None, continuous=False):
+def video(blob, *, targets=None, continuous=False, scene_marks=False):
     """Yield periodic and luminance-change samples or replay exactly selected PTS.
     The pilot accepts only zero-origin streams with trustworthy frame durations.
     """
     import numpy as np
 
+    require(
+        type(scene_marks) is bool
+        and (not scene_marks or (targets is None and not continuous)),
+        "incompatible frame selection",
+    )
     start = time.monotonic()
     require(b"ftyp" == blob[4:8], "self-contained MP4/MOV required")
     with opened(blob, "mov") as c:
@@ -151,6 +162,8 @@ def video(blob, *, targets=None, continuous=False):
         last = -1
         last_sent = -1
         prev = None
+        expected_start = 0
+        mark = 1
         second = 0
         rotation = None
         pixels = 0
@@ -198,6 +211,19 @@ def video(blob, *, targets=None, continuous=False):
                     second = int(t) + 1
             else:
                 take = last in targets
+            if scene_marks:
+                # Use integer stream ticks. Keep periodic and scene-change frames
+                # in the same decode pass. Adjacent marks cannot share a frame.
+                require(last == expected_start, "discontinuous scene clock")
+                expected_start = span[1]
+                if mark < 10 and mark * s.duration < 10 * expected_start:
+                    require(10 * last <= mark * s.duration, "missing scene frame")
+                    take = True
+                    mark += 2
+                    require(
+                        mark >= 10 or mark * s.duration >= 10 * expected_start,
+                        "scene marks share a frame",
+                    )
             if take:
                 yield span, displayed(frame)
                 last_sent = last
@@ -205,6 +231,10 @@ def video(blob, *, targets=None, continuous=False):
             last >= 0 and (not s.frames or s.frames == n + 1),
             "empty or incomplete video",
         )
+        if scene_marks:
+            require(
+                mark == 11 and expected_start == s.duration, "incomplete scene clock"
+            )
         if targets is None and last_sent != last:
             yield span, displayed(frame)
 
@@ -327,12 +357,19 @@ def transcribe(blob, kind, folder, *, model_id=None, track=None):
     return result
 
 
-def extract(assets, blobs, *, speech=None, speech_model_id=None, track=None):
+def extract(
+    assets, blobs, *, speech=None, speech_model_id=None, track=None, scene_marks=False
+):
     kind = assets[0]["kind"]
     blob = blobs[0]
+    require(
+        type(scene_marks) is bool and (not scene_marks or kind in VIDEO),
+        "scene marks require video",
+    )
     result = []
     if kind in VIDEO:
-        result = [unit("frame", span=span) for span, _ in video(blob)]
+        stream = video(blob, scene_marks=True) if scene_marks else video(blob)
+        result = [unit("frame", span=span) for span, _ in stream]
         if len(blobs) == 2:
             subs = captions(assets[1]["kind"], blobs[1], 1)
             end = result[-1]["span"]

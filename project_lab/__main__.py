@@ -163,6 +163,11 @@ def run(argv=None):
     for name in ("export-active", "handover"):
         cmd(name).add_argument("destination", type=Path)
     c = cmd("add")
+    c.add_argument(
+        "--scene-marks",
+        action="store_true",
+        help="Also require five distinct exact display marks across the entire new video",
+    )
     c.add_argument("input", type=Path)
     c.add_argument("--subtitles", type=Path)
     c.add_argument("--scope", default="public")
@@ -478,7 +483,11 @@ def run(argv=None):
         files = [args.input] + ([args.subtitles] if args.subtitles else [])
         return dict(
             item=project.add(
-                files, args.scope, speech=args.speech, speech_model_id=args.speech_model
+                files,
+                args.scope,
+                speech=args.speech,
+                speech_model_id=args.speech_model,
+                scene_marks=args.scene_marks,
             )
         )
     if args.cmd == "add-recording":

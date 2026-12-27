@@ -139,11 +139,23 @@ class Project:
         self._view = _View(_Store(root), expected)
         self._view.current()
 
-    def add(self, files, scope="public", *, speech=None, speech_model_id=None):
+    def add(
+        self,
+        files,
+        scope="public",
+        *,
+        speech=None,
+        speech_model_id=None,
+        scene_marks=False,
+    ):
         """The media loader rechecks the bound version after decoding."""
         self._view.current()
         return self._view.add(
-            files, scope=scope, speech=speech, speech_model_id=speech_model_id
+            files,
+            scope=scope,
+            speech=speech,
+            speech_model_id=speech_model_id,
+            scene_marks=scene_marks,
         )
 
     def speech_context(self, scope, key, start, stop, folder, *, lead=24000):

@@ -82,6 +82,11 @@ def review(lib, key, folder, model_id, *, expected=None):
         revision = PINS[speech_tag(model_id)]["rev"]
         options = dict(speech=folder, speech_model_id=model_id)
         target = profile(item["assets"], **options)
+        # A different frame selection is not a new speech engine.
+        if asset["kind"] in VIDEO and item["profile"].partition(TRACK)[0] == profile(
+            item["assets"], **options, scene_marks=True
+        ):
+            target = item["profile"].partition(TRACK)[0]
         rows = transcribe(blob, asset["kind"], folder, model_id=model_id)
     result = align(item["units"], rows)
     with lib.transaction() as (_, doc):
