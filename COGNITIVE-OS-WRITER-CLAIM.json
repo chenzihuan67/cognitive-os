@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-owner-keys-c245747-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 18:45:18 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c2457479e350bac3c156f5da5c67521794401127"
+  "experimentHead": "f07e3c152c77c658a40bb80a0d427d8aed93ce55",
+  "releasedAt": "2026-12-27 18:50:54 UTC",
+  "status": "Read back owner input changes, receipts and handoff. Six isolated POSIX PTY inputs, two foreground transfers, affected CPU batch 17 passed 83/83. No private inputs, Windows, external models, hosted runs, production or core edits.",
+  "next": "Read project_lab/PROGRESS.md, OWNER-CONTROLS.md and TERMINAL-CHECKS.json. Check new grant combinations in temporary Studio with encoder rebuild. Check evidence first. Recheck PR #6, writer and experiment before edits."
 }
