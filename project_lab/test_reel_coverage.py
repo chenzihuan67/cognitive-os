@@ -11,6 +11,22 @@ from project_lab.test_changes import film
 
 
 class Projection(unittest.TestCase):
+    def test_scheduling_delay_not_counted_twice_by_shared_clocks(self):
+        samples = [0, 600000000] + [600000000] * 12
+        with (
+            patch.object(coverage, "time_ns", side_effect=samples),
+            patch.object(coverage, "monotonic_ns", side_effect=samples),
+        ):
+            expiry = coverage._Expiry(
+                coverage._Clock(), 1, owner_clock=coverage._Clock()
+            )
+            expiry.check()
+            with (
+                patch.object(coverage, "monotonic_ns", return_value=1000000000),
+                self.assertRaisesRegex(ValueError, "expired"),
+            ):
+                expiry.check()
+
     def test_mixed_clock_and_touching_grants_stay_separate(self):
         a, b = "0" * 32, "1" * 32
         plans = [(a, Fraction(), Fraction(2, 3)), (b, Fraction(2, 3), Fraction(1))]
@@ -97,6 +113,69 @@ class Timeline(unittest.TestCase):
 
     def finish(self, r):
         return coverage._finish(self.jobs, self.owner, r)
+
+    def test_expired_owner_does_not_poison_other_live_handle(self):
+        other = Project(self.owner._view.root, self.owner._view.expected)
+        with coverage.session() as second:
+            a = self.jobs.submit_ranges(self.owner, "demo", self.grants, expires=10)
+            self.finish(a)
+            self.wall.return_value = 10 * 10**9
+            with self.assertRaisesRegex(ValueError, "expired"):
+                self.jobs.result(self.owner, a)
+            self.wall.return_value = 1
+            with self.assertRaisesRegex(ValueError, "expired"):
+                self.submit(jobs=second)
+            with coverage.session() as independent:
+                r = self.submit(jobs=independent, owner=other)
+                self.assertEqual(independent.state(other, r), "queued")
+                independent.cancel(other, r)
+
+    def test_reel_expiry_ends_duration_after_rollback(self):
+        with coverage.session() as second:
+            a = self.submit()
+            self.finish(a)
+            b = second.submit_duration(self.owner, "demo", self.grants, expires=10)
+            coverage._finish(second, self.owner, b)
+            self.wall.return_value = 10 * 10**9
+            with self.assertRaisesRegex(ValueError, "expired"):
+                self.jobs.result(self.owner, a)
+            self.wall.return_value = 1
+            with self.assertRaisesRegex(ValueError, "expired"):
+                second.result(self.owner, b)
+            with self.assertRaisesRegex(ValueError, "expired"):
+                second.submit_ranges(self.owner, "demo", self.grants, expires=10)
+            self.finish(self.submit(expires=11))
+
+    def test_final_status_checked_under_owner_transaction(self):
+        from contextlib import contextmanager
+
+        r = self.submit()
+        self.finish(r)
+        view = self.owner._view
+        tx = view.transaction
+        active = []
+        status = self.jobs._status
+        observed = []
+
+        @contextmanager
+        def wrapped():
+            with tx() as state:
+                active.append(True)
+                try:
+                    yield state
+                finally:
+                    active.pop()
+
+        def observe(b):
+            observed.append(bool(active))
+            return status(b)
+
+        with (
+            patch.object(view, "transaction", wrapped),
+            patch.object(self.jobs, "_status", observe),
+        ):
+            self.jobs.result(self.owner, r)
+        self.assertEqual(observed, [True, True])
 
     def test_direct_equivalence_and_shared_revocation(self):
         req = self.submit()

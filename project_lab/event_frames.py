@@ -14,15 +14,27 @@ from .reel import _plan, _ratio
 class _Deadline:
     """One monotonic clock per live owner handle, shared with event reviews."""
 
-    def __init__(self, view, expires, cancel):
+    def __init__(self, view, expires, cancel, *, studio_expiry=None):
         self.cancel = cancel
         self.binding = []
         self.limit = None
+        require(studio_expiry is None or expires is not None)
         if expires is not None:
             from .coverage import _Clock, _Expiry
 
             clock = vars(view).setdefault("_event_clock", _Clock())
-            self.limit = _Expiry(clock, expires)
+            if studio_expiry is None:
+                self.limit = _Expiry(clock, expires)
+            else:
+                require(
+                    type(studio_expiry) is _Expiry
+                    and studio_expiry.owner_clock is clock
+                    and number(expires, 1)
+                    and studio_expiry.end == expires * 1_000_000_000,
+                    "mismatched Studio deadline",
+                )
+                self.limit = studio_expiry
+                self.check()
             self.binding = [["expires", expires]]
 
     def check(self):

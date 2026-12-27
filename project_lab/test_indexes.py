@@ -323,6 +323,31 @@ class Catalog(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.live()
 
+    def test_old_drop_command_cannot_erase_new_vectors(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        old = [
+            str(self.root),
+            "--expected",
+            self.mark,
+            "drop-index",
+            "siglip",
+            str(self.base),
+        ]
+        self.owner.retire_index(**self.plans[self.codes[1]])
+        self.owner.index(self.models[1], limit=1)
+        self.assertEqual(self.owner.indexes(), self.start)
+        with (
+            patch("media_lab.vision.Onnx", return_value=self.models[1]) as factory,
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit) as err,
+        ):
+            run(old)
+        self.assertEqual(err.exception.code, 2)
+        factory.assert_not_called()
+        self.assertEqual(self.owner.indexes(), self.start)
+
     def test_content_rebuild_never_reactivates_retirement(self):
         key = self.codes[1]
         plan = self.plans[key]

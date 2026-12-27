@@ -61,7 +61,7 @@ def submit(
     to the temporary Studio. Equivalent local selections share its revocation.
     """
     require(type(duration) is bool)
-    deadline = coverage._Expiry(jobs._clock, expires)
+    deadline = jobs._expiry(owner, expires)
     require(type(keys) in (list, tuple) and 2 <= len(keys) <= reel.MAX_PARTS)
     keys = tuple(keys)
     require(all(type(k) is str for k in keys) and len(set(keys)) == len(keys))

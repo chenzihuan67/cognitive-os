@@ -371,7 +371,6 @@ def run(argv=None):
     for name in (
         "index",
         "rank",
-        "drop-index",
         "contrast",
         "examples",
         "visual-lesson",
@@ -740,7 +739,6 @@ def run(argv=None):
     if args.cmd in (
         "index",
         "rank",
-        "drop-index",
         "contrast",
         "examples",
         "visual-lesson",
@@ -776,7 +774,7 @@ def run(argv=None):
                 after=args.after,
                 window=args.window,
             )
-        return dict(removed=project.drop_index(model))
+        raise ValueError("unknown model operation")
     if args.cmd == "screen":
         return project.screen(args.key, args.unit, args.language, args.tessdata)
     if args.cmd in ("bind-note", "refresh-note", "linked-notes", "note-sheet"):

@@ -64,6 +64,7 @@ def preview(
     expected_binding,
     cancel,
     expected_index=None,
+    studio_expiry=None,
 ):
     require(allow_full_decode is True, "full video access required")
     require(label(scope, 64) and type(strict_frames) is bool and callable(cancel))
@@ -71,7 +72,9 @@ def preview(
     profiles = [indexes._hex(x) for x in (first, second)]
     if expected_binding is not None:
         indexes._hex(expected_binding)
-    deadline = event_frames._Deadline(view, expires, cancel)
+    deadline = event_frames._Deadline(
+        view, expires, cancel, studio_expiry=studio_expiry
+    )
 
     def live():
         require(deadline() is False, "lesson preview cancelled")

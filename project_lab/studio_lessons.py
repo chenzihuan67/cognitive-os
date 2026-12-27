@@ -122,12 +122,6 @@ class Request:
         ]
 
     def measure(self, view, expiry, cancel, review):
-        def checkpoint():
-            expiry.check()
-            ended = cancel()
-            expiry.check()
-            return ended
-
         report = lesson_preview.preview(
             view,
             self.scope,
@@ -138,7 +132,8 @@ class Request:
             strict_frames=self.strict,
             expected_binding=None,
             expected_index=review,
-            cancel=checkpoint,
+            cancel=cancel,
+            studio_expiry=expiry,
         )
         require(report["receipt"] == view.expected)
         return [counters(report, len(self.groups[-1]))], sum(map(len, self.groups))

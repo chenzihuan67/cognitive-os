@@ -38,14 +38,16 @@ class _Clock:
             self._last = (tick, wall)
             return wall
 
-    def remember(self, wall):
-        # Share the highest observation without taking two locks at once.
+    def remember(self, tick, wall):
+        # Compare at one monotonic instant. Assigning a later UTC value to
+        # the earlier reader's old tick would charge scheduling delay twice.
         with self._lock:
-            if self._last is None:
-                self._last = (monotonic_ns(), wall)
-            else:
-                tick, previous = self._last
-                self._last = (tick, max(wall, previous))
+            if self._last is not None:
+                prior_tick, prior_wall = self._last
+                tick = max(tick, prior_tick)
+                wall = max(wall, prior_wall + tick - prior_tick)
+            self._last = (tick, wall)
+            return wall
 
 
 class _Expiry:
@@ -61,8 +63,9 @@ class _Expiry:
         if self.owner_clock is not None:
             # Never short-circuit before the shared owner observes expiration.
             now = max(now, self.owner_clock.now())
-            self.owner_clock.remember(now)
-            self.clock.remember(now)
+            tick = monotonic_ns()
+            now = self.owner_clock.remember(tick, now)
+            now = self.clock.remember(tick, now)
         require(now < self.end, "expired frame request")
 
 
@@ -336,6 +339,13 @@ class _Session:
         )
         return self._submit(owner, (scope, tuple(sorted(chosen))), cancel)
 
+    def _expiry(self, owner, expires):
+        return _Expiry(
+            self._clock,
+            expires,
+            owner_clock=vars(owner._view).setdefault("_event_clock", _Clock()),
+        )
+
     def submit_ranges(
         self,
         owner,
@@ -347,7 +357,7 @@ class _Session:
         cancel=lambda: False,
     ):
         """Grant one interval per video, or explicitly opt in to independent cuts."""
-        deadline = _Expiry(self._clock, expires)
+        deadline = self._expiry(owner, expires)
         return self._submit(
             owner,
             _windows(scope, windows, separate_windows=separate_windows),
@@ -366,7 +376,7 @@ class _Session:
         cancel=lambda: False,
     ):
         """Separate grant for aggregate time represented by whole indexed frames."""
-        deadline = _Expiry(self._clock, expires)
+        deadline = self._expiry(owner, expires)
         return self._submit(
             owner,
             _windows(scope, windows, separate_windows=separate_windows),
@@ -393,7 +403,7 @@ class _Session:
         """Only explicit full-video grants can generate lesson totals on the owner side."""
         from .studio_lessons import Request
 
-        expiry = _Expiry(self._clock, expires)
+        expiry = self._expiry(owner, expires)
         request = Request.freeze(
             scope,
             first,
@@ -422,11 +432,7 @@ class _Session:
         from .sound_windows import Comparison
 
         request = Comparison.freeze(scope, item, first, second, allow_full_decode)
-        expiry = _Expiry(
-            self._clock,
-            expires,
-            owner_clock=vars(owner._view).setdefault("_event_clock", _Clock()),
-        )
+        expiry = self._expiry(owner, expires)
         return self._submit(owner, None, cancel, expiry=expiry, summary=request)
 
     def _reuse(self, view, prior, cancel):
@@ -663,8 +669,10 @@ class _Session:
             suffix, body = self._app.result(request)
             require(suffix == "json")
             report = dict(active_items=b.count, totals=self._verify(b, body))
-        if b.expiry is not None:
-            require(self._status(b) == ("accepted", False), "frame grant ended")
+            if b.expiry is not None:
+                # Observe the final Studio status while the source and any
+                # lesson inventory are still protected by the owner.
+                require(self._status(b) == ("accepted", False), "frame grant ended")
         b.check_time()
         return report
 

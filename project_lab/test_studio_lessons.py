@@ -105,6 +105,74 @@ class Studio(TestCase):
         self.jobs.accept(self.owner, request)
         return self.jobs.result(self.owner, request)
 
+    def test_lesson_deadline_cannot_change_owner_or_end(self):
+        from types import SimpleNamespace
+        from project_lab.event_frames import _Deadline
+
+        view = self.owner._view
+        grant = self.jobs._expiry(self.owner, self.until)
+        for owner, end in (
+            (SimpleNamespace(), self.until),
+            (view, self.until + 1),
+            (view, None),
+        ):
+            with self.assertRaises(ValueError):
+                _Deadline(owner, end, lambda: False, studio_expiry=grant)
+        self.assertFalse(
+            _Deadline(view, self.until, lambda: False, studio_expiry=grant)()
+        )
+
+    def test_expiry_shared_across_two_lesson_sessions(self):
+        with coverage.session() as second:
+            a = self.issue()
+            self.finish(a)
+            b = second.submit_lesson_preview(
+                self.owner, *self.args, allow_full_decode=True, expires=self.until
+            )
+            coverage._finish(second, self.owner, b)
+            with patch.object(coverage, "time_ns", return_value=self.until * 10**9):
+                with self.assertRaisesRegex(ValueError, "expired"):
+                    self.jobs.result(self.owner, a)
+            with patch.object(
+                coverage, "time_ns", return_value=(self.until - 300) * 10**9
+            ):
+                with self.assertRaisesRegex(ValueError, "expired"):
+                    second.result(self.owner, b)
+
+    def test_queued_lesson_wait_expires_before_asset(self):
+        from contextlib import contextmanager
+
+        view = self.owner._view
+        transaction = view.transaction
+        checks = 0
+
+        def checkpoint():
+            nonlocal checks
+            checks += 1
+            return False
+
+        @contextmanager
+        def wait():
+            with transaction() as value:
+                if checks >= 2:
+                    with patch.object(
+                        self.jobs._clock, "now", return_value=self.until * 10**9
+                    ):
+                        yield value
+                else:
+                    yield value
+
+        with (
+            patch.object(view, "transaction", wait),
+            patch.object(
+                view, "asset", side_effect=AssertionError("expired lesson read")
+            ),
+            self.assertRaisesRegex(ValueError, "expired"),
+        ):
+            self.issue(cancel=checkpoint)
+        self.assertEqual(checks, 2)
+        self.assertFalse(self.jobs._issued)
+
     def test_aggregate_roundtrip_and_no_metadata_in_studio(self):
         start = head(self.root)
         with patch.object(tools, "api", side_effect=AssertionError("external")):
