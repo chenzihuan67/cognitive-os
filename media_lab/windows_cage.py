@@ -42,6 +42,9 @@ try:
     from project_lab.ephemeral import SequenceMobile
     from project_lab.transition_trial import exercise as changes
     reply["transition"]=changes(limited(convention,16),SequenceMobile(weights))
+    stage="references"
+    from project_lab.scratch import exercise as notes
+    reply["notes"]=notes(limited(convention,16))
     stage="postcheck"
     try:
         with Path(forbidden).with_name("convention").open("rb"):
@@ -138,6 +141,7 @@ def _run_one(root, exe, runtime, work, chosen, other, expected, env):
                     "catalog",
                     "teaching",
                     "transition",
+                    "references",
                     "postcheck",
                 ):
                     if result.stdout.rstrip().endswith(
@@ -183,6 +187,8 @@ def run():
             "real_vision.py",
             "contained_vision.py",
             "transient.py",
+            "marker.py",
+            "transfer.py",
             "locate.py",
             "evidence.py",
             "vision.py",
@@ -199,6 +205,9 @@ def run():
             "__init__.py",
             "visual.py",
             "ephemeral.py",
+            "citations.py",
+            "review.py",
+            "scratch.py",
             "transitions.py",
             "transition_trial.py",
         ):
@@ -223,6 +232,7 @@ def run():
         # The host reference is for these two generated public fixtures only.
         # There is no caller-supplied path and no fallback after a sandbox failure.
         fixtures = [(f / "scene.mp4").read_bytes() for f in (a, b)]
+        from project_lab.scratch import expected as notes_result
         from project_lab.ephemeral import expected as lesson_result
 
         from project_lab.transition_trial import expected as transition_result
@@ -231,6 +241,7 @@ def run():
         for idx, (data, proof) in enumerate(zip(fixtures, reference, strict=True)):
             proof.update(
                 lesson=lesson_result(idx == 0),
+                notes=notes_result(idx == 0),
                 transition=transition_result(idx == 0),
                 lesson_denied=True,
                 lesson_read_only=True,

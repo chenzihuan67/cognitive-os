@@ -117,6 +117,14 @@ def compare(payload, reference):
             and reference.get("lesson_read_only") is True
             and reference["lesson"].get("withdrawal_rejected") is True
         )
+    if "notes" in reference:
+        from project_lab.scratch import expected as notes_check
+
+        require(
+            "lesson" in reference
+            and encoded(reference["notes"])
+            == encoded(notes_check(reference["lesson"]["blue"]))
+        )
     if "transition" in reference:
         from project_lab.transition_trial import validate
 
@@ -144,6 +152,15 @@ def compare(payload, reference):
                 "change_calls_after_index": reference["transition"]["post_index_calls"],
             }
             if "transition" in reference
+            else {}
+        ),
+        **(
+            dict(
+                provisional_evidence=reference["notes"]["evidence"],
+                blocked_after_withdrawal=reference["notes"]["stale_blocked"],
+                temporary_closed=reference["notes"]["closed"],
+            )
+            if "notes" in reference
             else {}
         ),
         cpu_verified=True,

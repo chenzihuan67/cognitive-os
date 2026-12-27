@@ -83,6 +83,9 @@ def worker(tag):
 
     from project_lab.transition_trial import exercise as change
 
+    from project_lab.scratch import exercise as try_notes
+
+    notes = try_notes(payload)
     lesson = exercise(payload, Grid())
     transition = change(payload, Grid())
     require(denied(rival, "rb") and denied(mine, "r+b"))
@@ -92,18 +95,24 @@ def worker(tag):
         abi=abi,
         checks=checks,
         lesson=lesson,
+        notes=notes,
         transition=transition,
     )
 
 
 def validate(blob, first):
     from media_lab.portable import require, number, unique
+    from .scratch import expected as note_check
+    from media_lab.portable import encoded
     from .ephemeral import validate as check_proof
     from .transition_trial import validate as check_transition
 
     require(type(blob) is bytes and 0 < len(blob) <= 2048)
     proof = json.loads(blob, object_pairs_hook=unique)
-    require(set(proof) == {"start", "stop", "abi", "checks", "lesson", "transition"})
+    require(
+        set(proof)
+        == {"start", "stop", "abi", "checks", "lesson", "transition", "notes"}
+    )
     checks = proof["checks"]
     require(
         type(checks) is dict
@@ -115,6 +124,7 @@ def validate(blob, first):
         and number(proof["stop"], proof["start"] + 1)
         and number(proof["abi"], 3)
     )
+    require(encoded(proof["notes"]) == encoded(note_check(first)))
     check_proof(proof["lesson"], first)
     check_transition(proof["transition"], first)
     return proof["start"], proof["stop"], proof["abi"]
@@ -174,6 +184,8 @@ def run():
         change_orders=4,
         change_withdrawals=2,
         withdrawals=2,
+        provisional_groups=2,
+        blocked_after_withdrawal=4,
         temporary_removed=True,
         private_approved=False,
     )
