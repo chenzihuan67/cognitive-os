@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-scoped-rebuild-d47e325-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-owner-0cc9be5-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 16:31:03 UTC",
-  "scope": "Only project_lab and media_lab, owner-side disposable Studio. Public/synthetic scoped review, retirement, reindex, assessment and continuity. No production, Windows, private files, remote tasks, external inference or costs.",
+  "claimedAt": "2026-12-27 16:56:34 UTC",
+  "scope": "Only project_lab and media_lab on experiment branch. Local isolated Studio integration, learning assessment, scoped cue evidence and revocation. No Windows, private inputs, hosted artifacts, external inference, production or core changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0cc9be5122dd87b623a8d4d5862d8762df9d2592",
-  "status": "Read back 12 project_lab paths. Studio local CPU 161/161 with resumable checks. Public encoder recovery, 10 display/PCM controls and 12 mixed-clock cue counts with 11 denials. No production or Windows operation.",
-  "next": "Read project_lab/PROGRESS.md and LOCAL-STUDIO.md. Check missing versus zero evidence for explicitly authorized cue channels without decoding or disclosing other channels. Use local checks only.",
-  "releasedAt": "2026-12-27 16:51:14 UTC"
+  "experimentHead": "0cc9be5122dd87b623a8d4d5862d8762df9d2592"
 }
