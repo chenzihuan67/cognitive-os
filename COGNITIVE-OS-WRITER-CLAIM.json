@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-timing-audit-4ba59fd-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-stability-scope-c999328-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 19:32:28 UTC",
-  "scope": "Only project_lab in isolated experiment branch. Offline V8 public timing evidence, Studio sound and cue scope checks, synthetic controls, and handoff. No core, private material, Windows, models, hosted runs or deployment.",
+  "claimedAt": "2026-12-27 19:39:10 UTC",
+  "scope": "Only isolated project_lab offline public review and controls. Contrast full-set, single-omission and all-subset stability on fixed 118-question counts. No training, private inputs, user device, CI jobs or production changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c999328bcd795b85c347675bb72d3b1b4f0cb05b",
-  "releasedAt": "2026-12-27 19:38:41 UTC",
-  "status": "c999328 read back. V8 isolated counts and 8100 nested comparisons passed. Linux executor unavailable, no native Python or Node result for these changes. No hosted runs, Windows or production changes.",
-  "next": "Read PROGRESS.md and SAMPLING-CHANGES.md, check PR and writer again. Reuse existing clocks. Native per-pair and scoped sound/cue grant checks still required."
+  "experimentHead": "c999328bcd795b85c347675bb72d3b1b4f0cb05b"
 }
