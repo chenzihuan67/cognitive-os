@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-event-review-b503eaf-20261227",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-current-reviews-a15c9e9-20261227",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 09:11:48 UTC",
-  "scope": "Isolated project_lab and media_lab experiments only. Explicit owner-only opt-in for reviewing five complete event frames with two replaceable locally trusted encoders. Public and synthetic clocks only. No Windows dispatch, private materials, core or CI changes, external models or charges.",
+  "claimedAt": "2026-12-27 09:32:03 UTC",
+  "scope": "Isolated project_lab and media_lab experiments only. Owner-only review of shared errors, expiring event authorization and cache retirement across project reviews. Authorized public and synthetic controls. No Windows dispatch, private materials, core or CI changes, external models or charges.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "a15c9e9519981dad5116f4b13a3e6b450d2ad2d2",
-  "status": "Code d190bc7, ef6ee7d, c53bf0d; evidence a15c9e9. See project_lab/EVENT-REVIEW.md, PROGRESS.md and SYSTEM-STATUS.md. CC Perception material, 183 event audio digests and 800 picture timestamps matched controls. 19/19 withdrawn requests denied. Synthetic 32-window failure led to rejecting equivalent teaching features, with costs reported. Linux 405 project tests passed + one separate Node pass and 113 media at ef6ee7d; 9 targeted tests passed for duplicate evidence fix. No new Windows, private materials, external models or core changes.",
-  "next": "Recheck PR #6, CI, collaboration protocol, experimental branch and CAS. Resume isolated owner-side project_lab and media_lab work only. Prioritize checking correlated errors when two representations differ, measuring correct, wrong and withheld against independent eligible data. Explore selective conflict review against current reversible corrections; no auto-teaching. Clear time evidence is not action/sound accuracy. Keep whole-media review strictly separate from index-only range grants. Run full CPU regression at next code change with heavy decoding staggered. Do not dispatch Windows tasks or change stable/core/remote configuration. No new charges. Household GPU and daily Studio integration remain unqualified.",
-  "releasedAt": "2026-12-27 09:30:42 UTC"
+  "status": "Resuming from a15c9e9 in personal experiment. Prior evidence in project_lab/EVENT-REVIEW.md.",
+  "next": "Run isolated synthetic controls and local CPU regressions. Publish evidence only on experiment and release via CAS."
 }
