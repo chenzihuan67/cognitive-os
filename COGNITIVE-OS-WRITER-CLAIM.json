@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-mixed-review-2ee46f2-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 17:46:04 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "2ee46f25daa42eecb383cc778f0faf89eb9e789e"
+  "experimentHead": "5bb0302d850d51f2d5e0fa9e0cf7b8278054b558",
+  "releasedAt": "2026-12-27 18:14:51 UTC",
+  "status": "Read back 20 project_lab files. 00feb10 independent grants and learning costs, 33d0460 public timing and waits, 26fee5c optional frame detail (175 affected Linux checks), 5387a37 scoped isolated status (66, overlapping). 5bb0302 records evidence. No Windows, private data, fees, hosted runs or production changes.",
+  "next": "Read project_lab/PROGRESS.md and OWNER-STATE.md. Check scoped status under active review, cancellation and interrupted recovery, then independent audiovisual and learning checks. Recheck PR #6, writer, branch before edits."
 }
