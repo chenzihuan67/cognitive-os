@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-reel-evidence-0fc8765-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 19:05:00 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0fc8765ed8df3464da6e6fb76f9258f272b97bea"
+  "experimentHead": "e7c9eb5f5350bad944e19a6f5b7e03a10619d626",
+  "releasedAt": "2026-12-27 19:13:34 UTC",
+  "status": "Verified four experimental commits and eight scoped paths. Standalone public vote review and synthetic reel reference passed 31 and 792 V8 assertions. Linux shell service returned HTTP 502. No Node CLI or Python Studio run in this batch. No production, private inputs, hosted jobs, Windows or model use.",
+  "next": "See project_lab/REEL-REVIEW.md, REEL-REVIEW.json and PROGRESS.md. Recheck PR #6, lock and head before edits. Resume a clean checkout from this head when shell returns. Compare Python reel and source-local outputs with fixed fixtures, check revocation and restoration."
 }
