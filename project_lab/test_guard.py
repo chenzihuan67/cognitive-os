@@ -200,7 +200,11 @@ class Reviewed(unittest.TestCase):
         model = self.models[0]
 
         def retire():
-            self.owner.retire_index(self.ids[0], self.owner.indexes()["inventory"])
+            self.owner.retire_index(
+                **self.owner.plan_retirement(
+                    self.ids[0], self.owner.indexes()["inventory"]
+                )
+            )
 
         retire()
         self.assertEqual(self.owner.index(model, limit=1)["stop"], "limit")

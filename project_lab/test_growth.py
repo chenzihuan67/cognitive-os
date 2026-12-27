@@ -95,7 +95,11 @@ class Replay(unittest.TestCase):
         def remove(*args):
             val = f(*args)
             if self.p.indexes()["profiles"]:
-                self.p.retire_index(self.profile, self.p.indexes()["inventory"])
+                self.p.retire_index(
+                    **self.p.plan_retirement(
+                        self.profile, self.p.indexes()["inventory"]
+                    )
+                )
             return val
 
         with (

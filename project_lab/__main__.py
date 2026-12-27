@@ -222,9 +222,12 @@ def run(argv=None):
                 metavar=("ITEM", "UNIT", "REV"),
             )
     cmd("indexes")
-    c = cmd("retire-index")
-    c.add_argument("profile")
-    c.add_argument("--inventory", required=True)
+    for action in ("plan-retirement", "retire-index"):
+        c = cmd(action)
+        c.add_argument("profile")
+        c.add_argument("--inventory", action="append", required=True)
+        if action == "retire-index":
+            c.add_argument("--binding", action="append", required=True)
     c = cmd("recovery-copy")
     c.add_argument("destination", type=Path)
     c.add_argument("--include-paused", action="store_true")
@@ -651,8 +654,14 @@ def run(argv=None):
         )
     if args.cmd == "indexes":
         return project.indexes()
-    if args.cmd == "retire-index":
-        return project.retire_index(args.profile, args.inventory)
+    if args.cmd in ("plan-retirement", "retire-index"):
+        require(len(args.inventory) == 1, "ambiguous inventory")
+        if args.cmd == "plan-retirement":
+            return project.plan_retirement(args.profile, args.inventory[0])
+        require(len(args.binding) == 1, "ambiguous retirement binding")
+        return project.retire_index(
+            args.profile, args.inventory[0], binding=args.binding[0]
+        )
     if args.cmd == "add":
         files = [args.input] + ([args.subtitles] if args.subtitles else [])
         return dict(

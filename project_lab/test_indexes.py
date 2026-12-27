@@ -94,6 +94,10 @@ class Catalog(unittest.TestCase):
         self.owner.index(self.models[0])
         self.owner.index(self.models[1], limit=1)
         self.start = self.owner.indexes()
+        self.plans = {
+            code: self.owner.plan_retirement(code, self.start["inventory"])
+            for code in self.codes
+        }
 
     def live(self):
         return Project(self.root, head(self.root))
@@ -137,7 +141,16 @@ class Catalog(unittest.TestCase):
             return json.loads(res.stdout)
 
         self.assertEqual(command("indexes"), self.start)
-        after = command("retire-index", other, "--inventory", self.start["inventory"])
+        plan = command("plan-retirement", other, "--inventory", self.start["inventory"])
+        self.assertEqual(plan, self.plans[other])
+        after = command(
+            "retire-index",
+            other,
+            "--inventory",
+            self.start["inventory"],
+            "--binding",
+            plan["binding"],
+        )
         self.assertEqual((after["removed"], after["removed_payload_bytes"]), (1, 20))
         self.assertEqual(after["profiles"], {first: self.start["profiles"][first]})
         self.assertEqual(self.mark, head(self.root))
@@ -148,17 +161,21 @@ class Catalog(unittest.TestCase):
         self.owner.index(self.models[1])
         for bad in (self.codes[0], "x", "f" * 64, self.codes[0].upper(), None):
             with self.assertRaises(ValueError):
-                self.owner.retire_index(bad, self.start["inventory"])
+                self.owner.retire_index(
+                    bad,
+                    self.start["inventory"],
+                    binding=self.plans[self.codes[0]]["binding"],
+                )
         self.assertEqual(len(self.owner.indexes()["profiles"]), 2)
         other = self.base / "other"
         other_owner = Project(other, create(other))
         with self.assertRaises(ValueError):
-            other_owner.retire_index(self.codes[0], self.owner.indexes()["inventory"])
+            other_owner.retire_index(**self.plans[self.codes[0]])
         self.owner.correct(self.keys[0], 0, 0, "new")
         with self.assertRaises(ValueError):
             self.owner.indexes()
         with self.assertRaises(ValueError):
-            self.live().retire_index(self.codes[0], self.start["inventory"])
+            self.live().retire_index(**self.plans[self.codes[0]])
 
     def test_retire_and_identically_rebuild_in_another_process(self):
         model = self.models[1]
@@ -175,12 +192,13 @@ class Catalog(unittest.TestCase):
                     "from project_lab.project import Project\n"
                     "from project_lab.test_indexes import Fixed\n"
                     "p=Project(Path(sys.argv[1]),sys.argv[2])\n"
-                    "p.retire_index(sys.argv[3],sys.argv[4])\n"
+                    "p.retire_index(sys.argv[3],sys.argv[4],binding=sys.argv[5])\n"
                     "p.index(Fixed(5,'second'),limit=1)\n",
                     str(self.root),
                     self.mark,
                     self.codes[1],
                     self.start["inventory"],
+                    self.plans[self.codes[1]]["binding"],
                 ],
                 cwd=Path(__file__).resolve().parents[1],
                 timeout=30,
@@ -248,8 +266,10 @@ class Catalog(unittest.TestCase):
         self.assertEqual(result["profiles"][first]["invalid_vectors"], 4)
         self.assertEqual(result["profiles"][other], self.start["profiles"][other])
         with self.assertRaises(ValueError):
-            self.owner.retire_index(first, old)
-        self.owner.retire_index(first, result["inventory"])
+            self.owner.retire_index(first, old, binding=self.plans[first]["binding"])
+        self.owner.retire_index(
+            **self.owner.plan_retirement(first, result["inventory"])
+        )
         self.owner.index(self.models[0])
         self.assertEqual(self.start, self.owner.indexes())
 
@@ -264,7 +284,7 @@ class Catalog(unittest.TestCase):
     def test_single_winner_and_rollback(self):
         def attempt(code):
             try:
-                return self.owner.retire_index(code, self.start["inventory"])["removed"]
+                return self.owner.retire_index(**self.plans[code])["removed"]
             except ValueError:
                 return 0
 
@@ -302,3 +322,118 @@ class Catalog(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             self.live()
+
+    def test_content_rebuild_never_reactivates_retirement(self):
+        key = self.codes[1]
+        plan = self.plans[key]
+        self.assertEqual(self.owner.retire_index(**plan)["removed"], 1)
+        self.assertEqual(self.owner.index(self.models[1], limit=1)["encoded"], 1)
+        self.assertEqual(self.owner.indexes(), self.start)
+        with self.assertRaisesRegex(ValueError, "stale retirement"):
+            self.live().retire_index(**plan)
+        self.assertEqual(self.owner.indexes(), self.start)
+        new = self.live().plan_retirement(key, self.start["inventory"])
+        self.assertNotEqual(plan["binding"], new["binding"])
+        self.assertEqual(self.owner.retire_index(**new)["removed"], 1)
+        self.assertIn(self.codes[0], self.owner.indexes()["profiles"])
+
+    def test_profile_and_inventory_are_both_required(self):
+        first, second = self.codes
+        inventory = self.start["inventory"]
+        with self.assertRaisesRegex(ValueError, "binding required"):
+            self.owner.retire_index(first, inventory)
+        for wrong in (self.plans[second]["binding"], inventory, "000", False, None):
+            with self.assertRaises(ValueError):
+                self.owner.retire_index(first, inventory, binding=wrong)
+        self.assertEqual(self.owner.indexes(), self.start)
+        self.owner.index(self.models[1])
+        with self.assertRaises(ValueError):
+            self.owner.plan_retirement(first, inventory)
+        with self.assertRaises(ValueError):
+            self.owner.retire_index(**self.plans[first])
+
+    def test_removal_then_rebuild_other_index_ends_prior_plan(self):
+        first, second = self.codes
+        self.owner.drop_index(self.models[1])
+        self.owner.index(self.models[1], limit=1)
+        with self.assertRaisesRegex(ValueError, "stale retirement"):
+            self.owner.retire_index(**self.plans[first])
+        self.assertEqual(self.start, self.owner.indexes())
+
+    def test_recovery_preserves_evidence_without_retirement_authority(self):
+        from project_lab.recovery import recover
+
+        dest = self.base / "restored"
+        backup = self.base / "backup"
+        self.owner.recovery_copy(backup)
+        recover(self.root, self.mark, backup, destination=dest)
+        other = Project(dest, self.mark)
+        self.assertEqual(other.indexes()["profiles"], {})
+        other.index(self.models[0])
+        other.index(self.models[1], limit=1)
+        self.assertEqual(other.indexes(), self.start)
+        for token in self.plans.values():
+            with self.assertRaisesRegex(ValueError, "stale retirement"):
+                other.retire_index(**token)
+        self.assertEqual(other.indexes(), self.start)
+        self.assertEqual(
+            other.retire_index(
+                **other.plan_retirement(self.codes[0], self.start["inventory"])
+            )["removed"],
+            4,
+        )
+
+    def test_cli_rejects_duplicate_or_unbound_arguments(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        ident = self.codes[1]
+        args = [str(self.root), "--expected", self.mark, "retire-index", ident]
+        stamp = ["--inventory", self.start["inventory"]]
+        proof = ["--binding", self.plans[ident]["binding"]]
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            run(args + stamp)
+        for duplicate in (stamp, proof):
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                run(args + stamp + proof + duplicate)
+        self.assertEqual(self.owner.indexes(), self.start)
+
+    def test_recovery_back_to_the_same_path_also_changes_the_binding(self):
+        from project_lab.recovery import recover
+
+        away = self.base / "away"
+        self.owner.handover(away)
+        self.root.rename(self.base / "archived")
+        self.root.with_name("work.head.sqlite3").rename(
+            self.base / "archived.head.sqlite3"
+        )
+        current = Project(away, self.mark)
+        backup = self.base / "copy"
+        current.recovery_copy(backup)
+        recover(away, self.mark, backup, destination=self.root)
+        latest = self.live()
+        latest.index(self.models[0])
+        latest.index(self.models[1], limit=1)
+        self.assertEqual(latest.indexes(), self.start)
+        with self.assertRaisesRegex(ValueError, "stale retirement"):
+            latest.retire_index(**self.plans[self.codes[0]])
+        with self.assertRaisesRegex(ValueError, "stale authority"):
+            self.owner.retire_index(**self.plans[self.codes[0]])
+        self.assertEqual(latest.indexes(), self.start)
+
+    def test_two_senders_cannot_consume_the_same_plan_twice(self):
+        ident = self.codes[1]
+        plan = self.plans[ident]
+
+        def apply(_):
+            try:
+                return self.live().retire_index(**plan)["removed"]
+            except ValueError:
+                return 0
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(apply, range(2))), [0, 1])
+        self.assertEqual(
+            self.live().indexes()["profiles"],
+            {self.codes[0]: self.start["profiles"][self.codes[0]]},
+        )

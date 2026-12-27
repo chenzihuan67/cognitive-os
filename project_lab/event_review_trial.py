@@ -164,7 +164,9 @@ def _mixed(base):
                 )
             )
     predictions = digest(json.dumps(outputs, sort_keys=True).encode())
-    owner.retire_index(vision.profile(models[-1]), state["inventory"])
+    owner.retire_index(
+        **owner.plan_retirement(vision.profile(models[-1]), state["inventory"])
+    )
     require(state == _rebuild(owner, models[-1:]))
     _deny(
         lambda: ask(models[-1], expected_binding=ordinary["binding"]), "request changed"

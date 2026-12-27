@@ -165,7 +165,9 @@ class Trial(unittest.TestCase):
                 if not fired:
                     if action == "retire":
                         old = self.owner.indexes()
-                        self.owner.retire_index(self.ids[0], old["inventory"])
+                        self.owner.retire_index(
+                            **self.owner.plan_retirement(self.ids[0], old["inventory"])
+                        )
                     else:
                         self.owner.correct(self.cases[-1][0], 0, 1, "revised")
                     fired.append(True)
@@ -203,7 +205,9 @@ class Trial(unittest.TestCase):
                     nonlocal changed
                     if not changed:
                         changed = True
-                        p.retire_index(self.ids[0], state["inventory"])
+                        p.retire_index(
+                            **p.plan_retirement(self.ids[0], state["inventory"])
+                        )
                         p.index(self.models[0])
                         self.assertEqual(state, p.indexes())
                     return old(*args)
@@ -290,7 +294,11 @@ class Trial(unittest.TestCase):
 
         def interrupt(*args):
             if not fired:
-                self.owner.retire_index(self.ids[0], self.owner.indexes()["inventory"])
+                self.owner.retire_index(
+                    **self.owner.plan_retirement(
+                        self.ids[0], self.owner.indexes()["inventory"]
+                    )
+                )
                 fired.append(True)
             return original(*args)
 

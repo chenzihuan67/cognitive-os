@@ -10,7 +10,7 @@
 2. 通过原有 `index` 明确指定另一编码器。新旧索引分开保留。重跑会补齐同一摘要尚缺的向量，部分完成的模型不可参加对照。完整只表示当前条目均有对应向量、每行摘要和单位向量检查通过、维数一致。不能证明向量真的出自某个模型或适合特定用途。整个项目仍受 4096 个视觉单元、16384 条缓存记录的上限约束。
 3. 在同一个版本上，用 `compare-lessons` 选择 4 至 32 个当前示例和 2 至 32 个已校对的考题。每项参数依次为条目标识、单元序号、当前修订号。至少两个相互竞争的已知类别，每类至少两个独立教学来源和一道考题。可另外加入未教过的类别。跨用途、关联来源、重复条目、歧义拼写及过期引用直接拒绝。需要 NumPy 和原有图片或视频解码器，两个原模型都可以不在场。
 4. 逐条检查 `changes` 的下标，按输入的考题顺序从零开始。重点看丢失的正确答案、新增的错误和陌生类别的误答。纠正了历史错误和不再回答都可能让错误消失，两者可在每条 outcome 中分别核对。弱匹配继续暂缓。旧模型仍可通过原有命令明确选择。反向对照可以评估回切成本，任何一方的向量都不能喂给另一方。
-5. 只有在明确放弃某套派生索引时，才对刚查看过的清单执行 `retire-index`。下列最后一行会实际移除指定缓存。既有更正、媒体和其他模型的缓存保持不变。将来复用需要重新取得相同模型并重建。不会删除模型文件，也不保证 SQLite 文件立刻缩小或安全擦除。
+5. 只有在明确放弃某套派生索引时，才对刚查看过的清单用 `plan-retirement` 生成计划，再用该计划的 binding 执行 `retire-index`。下列最后一行会实际移除指定缓存。既有更正、媒体和其他模型的缓存保持不变。将来复用需要重新取得相同模型并重建。不会删除模型文件，也不保证 SQLite 文件立刻缩小或安全擦除。
 
 ```sh
 python -B -m project_lab "$ROOT" --expected "$HEAD" index siglip "$MODELS/siglip" --limit 64
@@ -18,10 +18,22 @@ python -B -m project_lab "$ROOT" --expected "$HEAD" indexes
 python -B -m project_lab "$ROOT" --expected "$HEAD" compare-lessons "$OLD" "$NEW" \
   --example "$A1" 0 1 --example "$A2" 0 1 --example "$B1" 0 1 --example "$B2" 0 1 \
   --case "$QA" 0 1 --case "$QB" 0 1
-python -B -m project_lab "$ROOT" --expected "$HEAD" retire-index "$RETIRED" --inventory "$INVENTORY"
+PLAN=$(python -B -m project_lab "$ROOT" --expected "$HEAD" plan-retirement "$RETIRED" --inventory "$INVENTORY") || exit 1
+BINDING=$(printf '%s' "$PLAN" | python -I -B -c 'import sys,json;print(json.load(sys.stdin)["binding"])') || exit 1
+python -B -m project_lab "$ROOT" --expected "$HEAD" retire-index "$RETIRED" --inventory "$INVENTORY" --binding "$BINDING"
 ```
 
 OLD、NEW 和 RETIRED 是 indexes 返回的 64 位十六进制 profile，INVENTORY 是整张清单的 inventory。清单摘要绑定当前项目版本和所有索引的内容。模型建索引本身不改变项目校对版本，所以单独核对清单。两者都是内容快照，同样的数据完整重建后可以得到原值。摘要不具备防篡改或防全盘回滚功能。移除操作在同一个 SQLite 事务内复查和执行。解码或模型推理期间不持有写事务。运行中的建索引任务之后仍可能重新生成派生数据，清理前先停止同一索引的生产者。
+
+退役计划把当前本地项目位置、授权代次、索引退役次数、版本、清单摘要及目标模型绑定在一起。原来的 `retire-index` 命令如果只带清单摘要会被拒绝。Python 实验接口也需要保留计划，执行时传入同一份记录。先前由内容相同而复用旧请求的做法不再适用。
+
+```python
+plan = owner.plan_retirement(profile, catalog["inventory"])
+# Only after deciding to remove this derived profile
+result = owner.retire_index(**plan)
+```
+
+异步调用者在决定时保存计划。提交时不得自动刷新绑定，退役失败后不得用新计划盲目重试。绑定用于发现过时的请求，不是授权凭据。读旧项目、查询清单和比较特征的接口保持不变。加载了编码器的所有者直接调用 `drop_index` 仍是立即清理操作，不能拿它代替有计划的退役请求。没有更改核心和磁盘格式。
 
 ## 真实与合成对照
 

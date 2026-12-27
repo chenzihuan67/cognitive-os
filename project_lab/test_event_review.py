@@ -197,7 +197,9 @@ class Review(unittest.TestCase):
         self.assertEqual(swapped["results"], initial["results"])
         self.assertNotEqual(initial["binding"], swapped["binding"])
         self.owner.retire_index(
-            vision.profile(model), self.owner.indexes()["inventory"]
+            **self.owner.plan_retirement(
+                vision.profile(model), self.owner.indexes()["inventory"]
+            )
         )
         self.owner.index(model)
         with self.assertRaisesRegex(ValueError, "request changed"):
@@ -339,7 +341,11 @@ class Review(unittest.TestCase):
 
         reject(self.owner, replacement["binding"])
         state = self.owner.indexes()
-        self.owner.retire_index(vision.profile(self.second), state["inventory"])
+        self.owner.retire_index(
+            **self.owner.plan_retirement(
+                vision.profile(self.second), state["inventory"]
+            )
+        )
         with self.assertRaisesRegex(ValueError, "incomplete"):
             self.ask()
         self.owner.index(self.second)

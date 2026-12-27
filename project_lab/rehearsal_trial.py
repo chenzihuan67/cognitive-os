@@ -123,7 +123,7 @@ def run(data, models):
                 prediction_digest=digest(encoded(observed[i])),
             )
         old, new = identities
-        retired = owner.retire_index(old, status["inventory"])
+        retired = owner.retire_index(**owner.plan_retirement(old, status["inventory"]))
         require(
             retired["removed"] == 44
             and retired["profiles"] == {new: status["profiles"][new]}

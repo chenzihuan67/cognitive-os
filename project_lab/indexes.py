@@ -165,16 +165,47 @@ def drop(view, encoder):
         return _remove(db, ident)
 
 
-def retire(view, ident, inventory):
-    """One named cache, only if the entire observed inventory still matches."""
+def _plan(view, db, state, ident, inventory):
+    # Rebuilding the same model should reproduce the content digest. Deletion
+    # additionally needs the live owner and retirement generation.
+    require(
+        state["inventory"] == inventory and ident in state["profiles"],
+        "unknown or stale inventory",
+    )
+    binding = digest(
+        encoded(
+            [
+                "retire-index/1",
+                str(view.root),
+                view.authority,
+                retirement(db),
+                state["receipt"],
+                inventory,
+                ident,
+            ]
+        )
+    )
+    return dict(ident=ident, inventory=inventory, binding=binding)
+
+
+def plan_retirement(view, ident, inventory):
+    """Bind the observed content and target to this generation, without writing."""
     _hex(ident)
     _hex(inventory)
     with view.transaction() as (db, doc):
+        return _plan(view, db, snapshot(db, doc), ident, inventory)
+
+
+def retire(view, ident, inventory, *, binding=None):
+    """Retire only a previously observed profile, under one write transaction."""
+    _hex(ident)
+    _hex(inventory)
+    require(binding is not None, "retirement binding required")
+    _hex(binding)
+    with view.transaction() as (db, doc):
         old = snapshot(db, doc)
-        require(
-            old["inventory"] == inventory and ident in old["profiles"],
-            "unknown or stale inventory",
-        )
+        current = _plan(view, db, old, ident, inventory)
+        require(current["binding"] == binding, "stale retirement binding")
         remaining = old["profiles"].copy()
         selected = remaining.pop(ident)
         changed = _remove(db, ident)

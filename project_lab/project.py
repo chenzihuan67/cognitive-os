@@ -684,10 +684,15 @@ class Project:
 
         return inspect(self._view)
 
-    def retire_index(self, ident, inventory):
+    def plan_retirement(self, ident, inventory):
+        from .indexes import plan_retirement
+
+        return plan_retirement(self._view, ident, inventory)
+
+    def retire_index(self, ident, inventory, *, binding=None):
         from .indexes import retire
 
-        return retire(self._view, ident, inventory)
+        return retire(self._view, ident, inventory, binding=binding)
 
     def drop_index(self, encoder):
         from .indexes import drop
