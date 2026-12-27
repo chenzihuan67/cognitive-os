@@ -1,5 +1,7 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+[内容副本与损坏恢复](RECOVERY.md)
+
 [重复线索与跨段时间查询](TRACES.md)
 
 [模型替换、逐题回放与索引清理](REPLACEMENT.md)
