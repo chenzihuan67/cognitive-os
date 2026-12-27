@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-stability-scope-c999328-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 19:39:10 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c999328bcd795b85c347675bb72d3b1b4f0cb05b"
+  "experimentHead": "5b7f9adfa3c28eb744e9d7b628a9a6b6f2fcce05",
+  "releasedAt": "2026-12-27 19:41:26 UTC",
+  "status": "5b7f9ad read back. V8 controls passed (51 including 31 existing). Stable correct 17 and 10 across nine trials vs 10 and 5 across all subsets. No new predictions or host runs. Linux executor unavailable for native checks.",
+  "next": "Read PROGRESS.md, SAMPLING-CHANGES.md, OMISSION-REVIEW.md. Recheck PR, lock and ref. Verify native Node and selected Python, same-source sound and speech grants and sealed pair replay when Linux is available."
 }
