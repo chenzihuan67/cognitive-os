@@ -1004,6 +1004,53 @@ class CueClocks(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.count("speech", (0, 1), (1, 1))
 
+    def test_empty_hits_still_check_expiry_and_cancel_during_frame_scan(self):
+        from contextlib import nullcontext
+        from types import SimpleNamespace
+        from project_lab.cue_windows import Cues
+
+        item = dict(
+            scope="public",
+            assets=[dict(kind="mp4")],
+            units=[
+                dict(channel="frame", asset=0, span=[i, i + 1, 1, 100])
+                for i in range(1024)
+            ],
+        )
+        view = SimpleNamespace(
+            transaction=lambda: nullcontext((None, dict(items=dict(clip=item))))
+        )
+        selection = ("public", (("clip", (((0, 1), (1, 1000)),)),))
+        for options in (
+            dict(),
+            dict(duration=True),
+            dict(cues=Cues("speech", False)),
+            dict(cues=Cues("speech", True)),
+        ):
+            for failure in ("expired", "cancelled"):
+                with (
+                    self.subTest(options=options, failure=failure),
+                    patch.object(coverage, "bounds", wraps=coverage.bounds) as reads,
+                ):
+
+                    def deadline():
+                        if reads.call_count and failure == "expired":
+                            raise ValueError("expired")
+
+                    def stop():
+                        return reads.call_count > 0 and failure == "cancelled"
+
+                    with self.assertRaisesRegex(ValueError, failure):
+                        coverage._indexed(
+                            view,
+                            selection,
+                            stop,
+                            SimpleNamespace(check=deadline),
+                            **options,
+                        )
+                    self.assertGreater(reads.call_count, 0)
+                    self.assertLessEqual(reads.call_count, 64)
+
     def test_every_short_cut_pair_against_tick_oracle(self):
         from project_lab.cue_windows import Cues
         from itertools import combinations

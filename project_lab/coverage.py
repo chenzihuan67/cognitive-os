@@ -121,13 +121,16 @@ def _grouped_windows(scope, chosen):
     return scope, tuple(grouped)
 
 
-def _complete_intervals(item, limits, *more):
+def _complete_intervals(item, limits, *more, checkpoint=None):
     """Sweep disjoint ranges without fusing even exactly adjacent grants."""
     require(item["assets"][0]["kind"] in ("mp4", "mov"), "expected video")
     spans = [(Fraction(*a), Fraction(*b)) for a, b in (limits, *more)]
     pos = 0
     end = None
-    for row in item["units"]:
+    for i, row in enumerate(item["units"]):
+        # Bound cancellation latency even when the iterator never yields.
+        if checkpoint is not None and i and i % 64 == 0:
+            checkpoint()
         if row["channel"] != "frame":
             continue
         left, right = bounds(row)
@@ -142,8 +145,10 @@ def _complete_intervals(item, limits, *more):
     require(end is not None and spans[-1][1] <= end, "outside indexed video")
 
 
-def _contained(item, limits, *more):
-    return sum(1 for _ in _complete_intervals(item, limits, *more))
+def _contained(item, limits, *more, checkpoint=None):
+    return sum(
+        1 for _ in _complete_intervals(item, limits, *more, checkpoint=checkpoint)
+    )
 
 
 class _Duration:
@@ -159,8 +164,10 @@ class _Duration:
         require(result.denominator.bit_length() <= 16384, "duration precision budget")
         return result
 
-    def include(self, item, limits, *more):
-        for left, right in _complete_intervals(item, limits, *more):
+    def include(self, item, limits, *more, checkpoint=None):
+        for left, right in _complete_intervals(
+            item, limits, *more, checkpoint=checkpoint
+        ):
             self.covered = self._add(self.covered, right - left)
         for a, b in (limits, *more):
             self.requested = self._add(self.requested, Fraction(*b) - Fraction(*a))
@@ -207,14 +214,17 @@ def _indexed(view, selection, cancel, expiry, *, duration=False, cues=None):
         checkpoint()
         if cues is not None:
             row = cues.count(
-                items[key], spans, _complete_intervals(items[key], *spans), checkpoint
+                items[key],
+                spans,
+                _complete_intervals(items[key], *spans, checkpoint=checkpoint),
+                checkpoint,
             )
             for name, value in row.items():
                 cue_totals[name] = cue_totals.get(name, 0) + value
         elif lengths is None:
-            total += _contained(items[key], *spans)
+            total += _contained(items[key], *spans, checkpoint=checkpoint)
         else:
-            lengths.include(items[key], *spans)
+            lengths.include(items[key], *spans, checkpoint=checkpoint)
     checkpoint()
     if cues is not None:
         return [cue_totals]
