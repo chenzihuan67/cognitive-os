@@ -1,0 +1,989 @@
+{
+  "format": "cos-local-owner-controls/1",
+  "platform": "Linux CPU",
+  "baseline": "c7ae12b2761388ed2e3d779acdd4304611c442f4",
+  "windows_run": false,
+  "private_material": false,
+  "deployed": false,
+  "hosted_jobs": false,
+  "initial": {
+    "commit": "d8882c5ca7e2fa21bd1fc8104773fbb9767c7d0b",
+    "tree": "e82f0a501b56819b6e787804849533b47f14710a",
+    "affected": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 93.09,
+          "temporary_removed": true
+        },
+        {
+          "batch": 4,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 41,
+            "skipped": 0,
+            "total": 41
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 9.74,
+          "temporary_removed": true
+        },
+        {
+          "batch": 6,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 63,
+            "skipped": 0,
+            "total": 63
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 30.85,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "c36ea789ce04baeb4be14ac855635dd695029e3211478ca345d9baee4d268a6a",
+      "fingerprint": "83031d8658c1c1b00338b426a4216bd6d331222d0a1c364f5951529192201c0e",
+      "registered": 726
+    },
+    "six_operations": {
+      "accepted": [
+        "sound",
+        "duration",
+        "cues",
+        "reel_cues",
+        "paired",
+        "ordered_frames"
+      ],
+      "host_closed": true,
+      "stale_source_blocked": true,
+      "temporary_removed": true
+    },
+    "pty": {
+      "accepted": 1,
+      "declined": 1,
+      "cancelled": 2,
+      "closed": 4,
+      "temporary_removed": true
+    },
+    "action_clock": {
+      "excluded_count_mismatch": 1,
+      "groups": {
+        "combined": {
+          "all": {
+            "all_three": 27,
+            "both": 33,
+            "first": 33,
+            "frames": 18433,
+            "middle": 27,
+            "near": 13,
+            "near_missing": 0,
+            "near_supported": 13,
+            "near_widened": 0,
+            "pairs": 33,
+            "second": 33
+          },
+          "marked": {
+            "all_three": 18,
+            "both": 24,
+            "first": 28,
+            "frames": 824,
+            "middle": 27,
+            "near": 13,
+            "near_missing": 4,
+            "near_supported": 7,
+            "near_widened": 2,
+            "pairs": 33,
+            "second": 28
+          },
+          "periodic": {
+            "all_three": 16,
+            "both": 21,
+            "first": 27,
+            "frames": 664,
+            "middle": 27,
+            "near": 13,
+            "near_missing": 5,
+            "near_supported": 6,
+            "near_widened": 2,
+            "pairs": 33,
+            "second": 26
+          }
+        },
+        "test": {
+          "all": {
+            "all_three": 24,
+            "both": 26,
+            "first": 26,
+            "frames": 13844,
+            "middle": 24,
+            "near": 8,
+            "near_missing": 0,
+            "near_supported": 8,
+            "near_widened": 0,
+            "pairs": 26,
+            "second": 26
+          },
+          "marked": {
+            "all_three": 18,
+            "both": 20,
+            "first": 22,
+            "frames": 627,
+            "middle": 24,
+            "near": 8,
+            "near_missing": 3,
+            "near_supported": 3,
+            "near_widened": 2,
+            "pairs": 26,
+            "second": 23
+          },
+          "periodic": {
+            "all_three": 16,
+            "both": 17,
+            "first": 21,
+            "frames": 501,
+            "middle": 24,
+            "near": 8,
+            "near_missing": 4,
+            "near_supported": 2,
+            "near_widened": 2,
+            "pairs": 26,
+            "second": 21
+          }
+        },
+        "uncommon": {
+          "all": {
+            "all_three": 3,
+            "both": 7,
+            "first": 7,
+            "frames": 4589,
+            "middle": 3,
+            "near": 5,
+            "near_missing": 0,
+            "near_supported": 5,
+            "near_widened": 0,
+            "pairs": 7,
+            "second": 7
+          },
+          "marked": {
+            "all_three": 0,
+            "both": 4,
+            "first": 6,
+            "frames": 197,
+            "middle": 3,
+            "near": 5,
+            "near_missing": 1,
+            "near_supported": 4,
+            "near_widened": 0,
+            "pairs": 7,
+            "second": 5
+          },
+          "periodic": {
+            "all_three": 0,
+            "both": 4,
+            "first": 6,
+            "frames": 163,
+            "middle": 3,
+            "near": 5,
+            "near_missing": 1,
+            "near_supported": 4,
+            "near_widened": 0,
+            "pairs": 7,
+            "second": 5
+          }
+        }
+      },
+      "model_calls": 0,
+      "plan": "ordered-actions/1:nonlearn:complete-half-open:gap<=2s:skip-count-mismatch",
+      "seal": "7bfc78e8945a219d6755a0558d579cc99d97769d31536d44275eec88f9c42b86"
+    },
+    "indexed_studio": {
+      "api": 33,
+      "both": 24,
+      "clips": 33,
+      "marked": true,
+      "near": 7,
+      "no_fallback": true,
+      "panel": 33,
+      "seal": "7bfc78e8945a219d6755a0558d579cc99d97769d31536d44275eec88f9c42b86",
+      "temporary_removed": true
+    },
+    "votes": {
+      "committed": false,
+      "model_calls": 0,
+      "order": [
+        "openclip32",
+        "siglip"
+      ],
+      "prior": "1073fafe060a770a7dae7f9f664f1a57fe0236edcd859a6b95344c63bd9de7a3",
+      "questions": 92,
+      "scores": {
+        "pairs": {
+          "after": {
+            "regular": {
+              "agreement": {
+                "correct": 9,
+                "held": 22,
+                "wrong": 1
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 6,
+              "paired": {
+                "correct_correct": 9,
+                "correct_held": 3,
+                "correct_wrong": 1,
+                "held_correct": 4,
+                "held_held": 7,
+                "held_wrong": 1,
+                "wrong_correct": 5,
+                "wrong_held": 1,
+                "wrong_wrong": 1
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 13,
+                  "held": 12,
+                  "wrong": 7
+                },
+                "siglip": {
+                  "correct": 18,
+                  "held": 11,
+                  "wrong": 3
+                }
+              },
+              "questions": 32,
+              "same_wrong": 1
+            },
+            "strict": {
+              "agreement": {
+                "correct": 7,
+                "held": 24,
+                "wrong": 1
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 5,
+              "paired": {
+                "correct_correct": 7,
+                "correct_held": 2,
+                "correct_wrong": 1,
+                "held_correct": 4,
+                "held_held": 11,
+                "held_wrong": 0,
+                "wrong_correct": 4,
+                "wrong_held": 2,
+                "wrong_wrong": 1
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 10,
+                  "held": 15,
+                  "wrong": 7
+                },
+                "siglip": {
+                  "correct": 15,
+                  "held": 15,
+                  "wrong": 2
+                }
+              },
+              "questions": 32,
+              "same_wrong": 1
+            },
+            "withheld_by": {
+              "both": {
+                "correct": 0,
+                "wrong": 0
+              },
+              "openclip32": {
+                "correct": 2,
+                "wrong": 0
+              },
+              "siglip": {
+                "correct": 0,
+                "wrong": 0
+              }
+            }
+          },
+          "before": {
+            "regular": {
+              "agreement": {
+                "correct": 9,
+                "held": 20,
+                "wrong": 3
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 1,
+              "paired": {
+                "correct_correct": 9,
+                "correct_held": 3,
+                "correct_wrong": 0,
+                "held_correct": 4,
+                "held_held": 9,
+                "held_wrong": 0,
+                "wrong_correct": 1,
+                "wrong_held": 3,
+                "wrong_wrong": 3
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 12,
+                  "held": 13,
+                  "wrong": 7
+                },
+                "siglip": {
+                  "correct": 14,
+                  "held": 15,
+                  "wrong": 3
+                }
+              },
+              "questions": 32,
+              "same_wrong": 3
+            },
+            "strict": {
+              "agreement": {
+                "correct": 6,
+                "held": 23,
+                "wrong": 3
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 0,
+              "paired": {
+                "correct_correct": 6,
+                "correct_held": 5,
+                "correct_wrong": 0,
+                "held_correct": 3,
+                "held_held": 13,
+                "held_wrong": 0,
+                "wrong_correct": 0,
+                "wrong_held": 2,
+                "wrong_wrong": 3
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 11,
+                  "held": 16,
+                  "wrong": 5
+                },
+                "siglip": {
+                  "correct": 9,
+                  "held": 20,
+                  "wrong": 3
+                }
+              },
+              "questions": 32,
+              "same_wrong": 3
+            },
+            "withheld_by": {
+              "both": {
+                "correct": 0,
+                "wrong": 0
+              },
+              "openclip32": {
+                "correct": 1,
+                "wrong": 0
+              },
+              "siglip": {
+                "correct": 2,
+                "wrong": 0
+              }
+            }
+          }
+        },
+        "patterns": {
+          "after": {
+            "regular": {
+              "agreement": {
+                "correct": 2,
+                "held": 10,
+                "wrong": 0
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 1,
+              "paired": {
+                "correct_correct": 2,
+                "correct_held": 1,
+                "correct_wrong": 0,
+                "held_correct": 2,
+                "held_held": 4,
+                "held_wrong": 0,
+                "wrong_correct": 1,
+                "wrong_held": 2,
+                "wrong_wrong": 0
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 3,
+                  "held": 6,
+                  "wrong": 3
+                },
+                "siglip": {
+                  "correct": 5,
+                  "held": 7,
+                  "wrong": 0
+                }
+              },
+              "questions": 12,
+              "same_wrong": 0
+            },
+            "strict": {
+              "agreement": {
+                "correct": 0,
+                "held": 12,
+                "wrong": 0
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 0,
+              "paired": {
+                "correct_correct": 0,
+                "correct_held": 0,
+                "correct_wrong": 0,
+                "held_correct": 2,
+                "held_held": 8,
+                "held_wrong": 0,
+                "wrong_correct": 0,
+                "wrong_held": 2,
+                "wrong_wrong": 0
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 0,
+                  "held": 10,
+                  "wrong": 2
+                },
+                "siglip": {
+                  "correct": 2,
+                  "held": 10,
+                  "wrong": 0
+                }
+              },
+              "questions": 12,
+              "same_wrong": 0
+            },
+            "withheld_by": {
+              "both": {
+                "correct": 1,
+                "wrong": 0
+              },
+              "openclip32": {
+                "correct": 1,
+                "wrong": 0
+              },
+              "siglip": {
+                "correct": 0,
+                "wrong": 0
+              }
+            }
+          },
+          "before": {
+            "regular": {
+              "agreement": {
+                "correct": 2,
+                "held": 9,
+                "wrong": 1
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 0,
+              "paired": {
+                "correct_correct": 2,
+                "correct_held": 0,
+                "correct_wrong": 0,
+                "held_correct": 0,
+                "held_held": 5,
+                "held_wrong": 1,
+                "wrong_correct": 0,
+                "wrong_held": 3,
+                "wrong_wrong": 1
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 2,
+                  "held": 6,
+                  "wrong": 4
+                },
+                "siglip": {
+                  "correct": 2,
+                  "held": 8,
+                  "wrong": 2
+                }
+              },
+              "questions": 12,
+              "same_wrong": 1
+            },
+            "strict": {
+              "agreement": {
+                "correct": 0,
+                "held": 12,
+                "wrong": 0
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 0,
+              "paired": {
+                "correct_correct": 0,
+                "correct_held": 0,
+                "correct_wrong": 0,
+                "held_correct": 1,
+                "held_held": 8,
+                "held_wrong": 1,
+                "wrong_correct": 0,
+                "wrong_held": 2,
+                "wrong_wrong": 0
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 0,
+                  "held": 10,
+                  "wrong": 2
+                },
+                "siglip": {
+                  "correct": 1,
+                  "held": 10,
+                  "wrong": 1
+                }
+              },
+              "questions": 12,
+              "same_wrong": 0
+            },
+            "withheld_by": {
+              "both": {
+                "correct": 1,
+                "wrong": 1
+              },
+              "openclip32": {
+                "correct": 1,
+                "wrong": 0
+              },
+              "siglip": {
+                "correct": 0,
+                "wrong": 0
+              }
+            }
+          }
+        },
+        "single": {
+          "after": {
+            "regular": {
+              "agreement": {
+                "correct": 4,
+                "held": 23,
+                "wrong": 5
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 5,
+              "paired": {
+                "correct_correct": 4,
+                "correct_held": 1,
+                "correct_wrong": 0,
+                "held_correct": 1,
+                "held_held": 6,
+                "held_wrong": 1,
+                "wrong_correct": 5,
+                "wrong_held": 9,
+                "wrong_wrong": 5
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 5,
+                  "held": 8,
+                  "wrong": 19
+                },
+                "siglip": {
+                  "correct": 10,
+                  "held": 16,
+                  "wrong": 6
+                }
+              },
+              "questions": 32,
+              "same_wrong": 5
+            },
+            "strict": {
+              "agreement": {
+                "correct": 1,
+                "held": 26,
+                "wrong": 5
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 5,
+              "paired": {
+                "correct_correct": 1,
+                "correct_held": 1,
+                "correct_wrong": 0,
+                "held_correct": 4,
+                "held_held": 8,
+                "held_wrong": 0,
+                "wrong_correct": 5,
+                "wrong_held": 8,
+                "wrong_wrong": 5
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 2,
+                  "held": 12,
+                  "wrong": 18
+                },
+                "siglip": {
+                  "correct": 10,
+                  "held": 17,
+                  "wrong": 5
+                }
+              },
+              "questions": 32,
+              "same_wrong": 5
+            },
+            "withheld_by": {
+              "both": {
+                "correct": 0,
+                "wrong": 0
+              },
+              "openclip32": {
+                "correct": 3,
+                "wrong": 0
+              },
+              "siglip": {
+                "correct": 0,
+                "wrong": 0
+              }
+            }
+          },
+          "before": {
+            "regular": {
+              "agreement": {
+                "correct": 1,
+                "held": 22,
+                "wrong": 9
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 1,
+              "paired": {
+                "correct_correct": 1,
+                "correct_held": 3,
+                "correct_wrong": 0,
+                "held_correct": 2,
+                "held_held": 6,
+                "held_wrong": 2,
+                "wrong_correct": 1,
+                "wrong_held": 8,
+                "wrong_wrong": 9
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 4,
+                  "held": 10,
+                  "wrong": 18
+                },
+                "siglip": {
+                  "correct": 4,
+                  "held": 17,
+                  "wrong": 11
+                }
+              },
+              "questions": 32,
+              "same_wrong": 9
+            },
+            "strict": {
+              "agreement": {
+                "correct": 1,
+                "held": 28,
+                "wrong": 3
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 0,
+              "paired": {
+                "correct_correct": 1,
+                "correct_held": 1,
+                "correct_wrong": 0,
+                "held_correct": 1,
+                "held_held": 15,
+                "held_wrong": 2,
+                "wrong_correct": 0,
+                "wrong_held": 9,
+                "wrong_wrong": 3
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 2,
+                  "held": 18,
+                  "wrong": 12
+                },
+                "siglip": {
+                  "correct": 2,
+                  "held": 25,
+                  "wrong": 5
+                }
+              },
+              "questions": 32,
+              "same_wrong": 3
+            },
+            "withheld_by": {
+              "both": {
+                "correct": 0,
+                "wrong": 1
+              },
+              "openclip32": {
+                "correct": 0,
+                "wrong": 1
+              },
+              "siglip": {
+                "correct": 0,
+                "wrong": 4
+              }
+            }
+          }
+        },
+        "transfer": {
+          "after": {
+            "regular": {
+              "agreement": {
+                "correct": 6,
+                "held": 10,
+                "wrong": 0
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 1,
+              "paired": {
+                "correct_correct": 6,
+                "correct_held": 0,
+                "correct_wrong": 0,
+                "held_correct": 2,
+                "held_held": 5,
+                "held_wrong": 2,
+                "wrong_correct": 1,
+                "wrong_held": 0,
+                "wrong_wrong": 0
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 6,
+                  "held": 9,
+                  "wrong": 1
+                },
+                "siglip": {
+                  "correct": 9,
+                  "held": 5,
+                  "wrong": 2
+                }
+              },
+              "questions": 16,
+              "same_wrong": 0
+            },
+            "strict": {
+              "agreement": {
+                "correct": 2,
+                "held": 14,
+                "wrong": 0
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 0,
+              "paired": {
+                "correct_correct": 2,
+                "correct_held": 3,
+                "correct_wrong": 0,
+                "held_correct": 3,
+                "held_held": 7,
+                "held_wrong": 1,
+                "wrong_correct": 0,
+                "wrong_held": 0,
+                "wrong_wrong": 0
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 5,
+                  "held": 11,
+                  "wrong": 0
+                },
+                "siglip": {
+                  "correct": 5,
+                  "held": 10,
+                  "wrong": 1
+                }
+              },
+              "questions": 16,
+              "same_wrong": 0
+            },
+            "withheld_by": {
+              "both": {
+                "correct": 0,
+                "wrong": 0
+              },
+              "openclip32": {
+                "correct": 1,
+                "wrong": 0
+              },
+              "siglip": {
+                "correct": 3,
+                "wrong": 0
+              }
+            }
+          },
+          "before": {
+            "regular": {
+              "agreement": {
+                "correct": 3,
+                "held": 13,
+                "wrong": 0
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 0,
+              "paired": {
+                "correct_correct": 3,
+                "correct_held": 2,
+                "correct_wrong": 0,
+                "held_correct": 4,
+                "held_held": 4,
+                "held_wrong": 2,
+                "wrong_correct": 0,
+                "wrong_held": 1,
+                "wrong_wrong": 0
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 5,
+                  "held": 10,
+                  "wrong": 1
+                },
+                "siglip": {
+                  "correct": 7,
+                  "held": 7,
+                  "wrong": 2
+                }
+              },
+              "questions": 16,
+              "same_wrong": 0
+            },
+            "strict": {
+              "agreement": {
+                "correct": 2,
+                "held": 14,
+                "wrong": 0
+              },
+              "different_wrong": 0,
+              "nonempty_conflicts": 0,
+              "paired": {
+                "correct_correct": 2,
+                "correct_held": 2,
+                "correct_wrong": 0,
+                "held_correct": 2,
+                "held_held": 9,
+                "held_wrong": 0,
+                "wrong_correct": 0,
+                "wrong_held": 1,
+                "wrong_wrong": 0
+              },
+              "per_encoder": {
+                "openclip32": {
+                  "correct": 4,
+                  "held": 11,
+                  "wrong": 1
+                },
+                "siglip": {
+                  "correct": 4,
+                  "held": 12,
+                  "wrong": 0
+                }
+              },
+              "questions": 16,
+              "same_wrong": 0
+            },
+            "withheld_by": {
+              "both": {
+                "correct": 0,
+                "wrong": 0
+              },
+              "openclip32": {
+                "correct": 1,
+                "wrong": 0
+              },
+              "siglip": {
+                "correct": 0,
+                "wrong": 0
+              }
+            }
+          }
+        }
+      },
+      "seal": "ac09e3b146235e5586afde4726575910f764a3cfd5deaa454fb867bb3c2568f8"
+    },
+    "teaching_transitions": {
+      "pairs": {
+        "regular": {
+          "correct_to_correct": 7,
+          "correct_to_held": 2,
+          "held_to_correct": 2,
+          "held_to_held": 18,
+          "wrong_to_held": 2,
+          "wrong_to_wrong": 1
+        },
+        "strict": {
+          "correct_to_correct": 5,
+          "correct_to_held": 1,
+          "held_to_correct": 2,
+          "held_to_held": 21,
+          "wrong_to_held": 2,
+          "wrong_to_wrong": 1
+        }
+      },
+      "patterns": {
+        "regular": {
+          "correct_to_correct": 1,
+          "correct_to_held": 1,
+          "held_to_correct": 1,
+          "held_to_held": 8,
+          "wrong_to_held": 1
+        },
+        "strict": {
+          "held_to_held": 12
+        }
+      },
+      "single": {
+        "regular": {
+          "correct_to_correct": 1,
+          "held_to_correct": 3,
+          "held_to_held": 18,
+          "held_to_wrong": 1,
+          "wrong_to_held": 5,
+          "wrong_to_wrong": 4
+        },
+        "strict": {
+          "correct_to_held": 1,
+          "held_to_correct": 1,
+          "held_to_held": 24,
+          "held_to_wrong": 3,
+          "wrong_to_held": 1,
+          "wrong_to_wrong": 2
+        }
+      },
+      "transfer": {
+        "regular": {
+          "correct_to_correct": 3,
+          "held_to_correct": 3,
+          "held_to_held": 10
+        },
+        "strict": {
+          "correct_to_correct": 2,
+          "held_to_held": 14
+        }
+      }
+    }
+  },
+  "direct_binding": {
+    "commit": "26c3a531b16eaafc67fc08515b14d9ced4f7d7ed",
+    "tree": "b0cb93c3c0ff6e3d8be1f5f78297c62b5f2bc6ee",
+    "subset": "project_lab.test_studio_review.OrderedDisplay",
+    "passed": 5,
+    "skipped": 0,
+    "full_suite": false
+  }
+}
