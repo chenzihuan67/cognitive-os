@@ -1,5 +1,7 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
+[模型替换、逐题回放与索引清理](REPLACEMENT.md)
+
 [首尾状态与短时局部变化](TRANSITIONS.md) · [连续动作与声音](ACTIONS.md) · [疑似重复片段](OVERLAP.md) · [长片接续](REEL.md)
 
 [同源资料去重计票](ORIGINS.md) · [两项目隔离校对与撤回](ISOLATED-LESSONS.md) · [音画对齐与开放标注](ALIGNMENT.md) · [实测与反例](FINDINGS.md) · [脱敏计数](EVIDENCE.json) · [视听插件](../media_lab/README.md) · [已有并行开发调查](../media_lab/PARALLEL.md)
