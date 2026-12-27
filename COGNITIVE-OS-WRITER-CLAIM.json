@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-window-metadata-9522bf2-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-27 16:07:28 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "9522bf24b3d6c32f375fec08a0f7dc7ed3216da7",
-  "status": "Continue 9522bf2. Check interval-only subtitle and speech coverage, reject excess access, correlate public evidence and verify CPU groups."
+  "experimentHead": "d47e325a807d2c3566304e45f29468afe5659da0",
+  "status": "Read back d47e325 with all 12 changed project_lab paths. Public Studio indexed cue windows, frame support opt-in, bounded cancellation, 48 public previews and 24 synthetic speech/subtitle checks. Cross-source joint replay 16/1024 steps safe on these 118 known questions. 541f129 CPU 674 passed and one Node skip passed separately, 78f8bb2 affected 141 passed. No adoption, deployment or Windows dispatch.",
+  "releasedAt": "2026-12-27 16:25:58 UTC",
+  "next": "See project_lab/CUE-TRANSFER.md and PROGRESS.md. Keep multi-grant review scoped. Test new public sources without selecting teachers from known answers. No private media or daily Studio access."
 }
