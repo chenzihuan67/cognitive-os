@@ -1,0 +1,215 @@
+{
+  "system": "Linux CPU",
+  "public_and_synthetic_only": true,
+  "windows": false,
+  "hosted": false,
+  "production": false,
+  "registration": {
+    "commit": "f7f2e3f1e18036200a58b21252c4ac454241379c",
+    "tree": "e0712fde4994739c331ecf814fc0da280529684a",
+    "affected": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 73,
+            "skipped": 0,
+            "total": 73
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 85.41,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "41082e653f0babda639c2c5c9a2e43d6919b22d6d52350223eed4f467db602d1",
+      "fingerprint": "1414b1175a2f4db45f41121d6faa0aa50c63a838d86ee699caedc5b143242257",
+      "registered": 759
+    },
+    "before": {
+      "invalidated_requests_reaching_run": 4,
+      "late_acknowledgement": 1
+    },
+    "after": {
+      "invalidated_requests_reaching_run": 0,
+      "late_acknowledgement": 0
+    }
+  },
+  "overlap": {
+    "commit": "59c4899aabe28236bdeb0535399682319b7223c1",
+    "tree": "ef4712b4981f51ae21c178cb0df76102869f95f8",
+    "affected": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 75,
+            "skipped": 0,
+            "total": 75
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 80.49,
+          "temporary_removed": true
+        },
+        {
+          "batch": 4,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 46,
+            "skipped": 0,
+            "total": 46
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 6.76,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "c7441690c534bec6399ba94fa6fe91835ba817374dfe2847bd103a3aeea35971",
+      "fingerprint": "a72fb6e378f95fce6e975b649ac48591bebdf0292f0cbbe8e17a0a141c860458",
+      "registered": 763
+    },
+    "tty": {
+      "terminal": "POSIX PTY",
+      "input": "synthetic",
+      "coverage_lines": 4,
+      "review_costs": true,
+      "outcome": "declined",
+      "replay_blocked": true,
+      "unchanged_source": true,
+      "temporary_removed": true
+    },
+    "freeze": {
+      "clips": 33,
+      "plan": "action-sound/1; all 33 non-teaching clocks with matching frame counts; both fixed same-object actions times every official sound in each clip; half-open intervals, compare known overlaps with first-to-last whole-frame envelopes, then require a positive intersection with a retained frame. Separate missing, false order on each side, and unsupported interior.",
+      "seal": "257ea8920ddc7c7eef917c91baf65fafb542bd607f5867f890f483d0aba83a43"
+    },
+    "study": {
+      "counts": {
+        "all": {
+          "separate": 278,
+          "witnessed": 76
+        },
+        "marked": {
+          "interior_gap": 4,
+          "looks_after": 9,
+          "looks_before": 12,
+          "missing_overlap": 6,
+          "missing_separate": 43,
+          "separate": 235,
+          "witnessed": 45
+        },
+        "periodic": {
+          "interior_gap": 4,
+          "looks_after": 11,
+          "looks_before": 13,
+          "missing_overlap": 8,
+          "missing_separate": 56,
+          "separate": 222,
+          "witnessed": 40
+        }
+      },
+      "model_calls": 0,
+      "seal": "257ea8920ddc7c7eef917c91baf65fafb542bd607f5867f890f483d0aba83a43",
+      "sources_with_status": {
+        "all": {
+          "separate": 33,
+          "witnessed": 33
+        },
+        "marked": {
+          "interior_gap": 4,
+          "looks_after": 9,
+          "looks_before": 10,
+          "missing_overlap": 5,
+          "missing_separate": 9,
+          "separate": 32,
+          "witnessed": 27
+        },
+        "periodic": {
+          "interior_gap": 4,
+          "looks_after": 10,
+          "looks_before": 10,
+          "missing_overlap": 7,
+          "missing_separate": 12,
+          "separate": 32,
+          "witnessed": 26
+        }
+      }
+    },
+    "previous_public_counts": {
+      "pairs": {
+        "regular": {
+          "cases": 32,
+          "answered": 10,
+          "correct": 9,
+          "held": 22,
+          "wrong": 1
+        },
+        "strict": {
+          "cases": 32,
+          "answered": 8,
+          "correct": 7,
+          "held": 24,
+          "wrong": 1
+        }
+      },
+      "patterns": {
+        "regular": {
+          "cases": 12,
+          "answered": 2,
+          "correct": 2,
+          "held": 10,
+          "wrong": 0
+        },
+        "strict": {
+          "cases": 12,
+          "answered": 0,
+          "correct": 0,
+          "held": 12,
+          "wrong": 0
+        }
+      },
+      "single": {
+        "regular": {
+          "cases": 32,
+          "answered": 9,
+          "correct": 4,
+          "held": 23,
+          "wrong": 5
+        },
+        "strict": {
+          "cases": 32,
+          "answered": 6,
+          "correct": 1,
+          "held": 26,
+          "wrong": 5
+        }
+      },
+      "transfer": {
+        "regular": {
+          "cases": 16,
+          "answered": 6,
+          "correct": 6,
+          "held": 10,
+          "wrong": 0
+        },
+        "strict": {
+          "cases": 16,
+          "answered": 2,
+          "correct": 2,
+          "held": 14,
+          "wrong": 0
+        }
+      }
+    }
+  }
+}
