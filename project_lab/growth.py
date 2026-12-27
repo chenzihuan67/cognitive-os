@@ -13,7 +13,7 @@ def inspect(view, profile, examples, cases):
     canonical, tests = rehearsal._refs(examples, cases)
     order = [tuple(mark) for mark in examples]
     try:
-        before, rows = rehearsal._read(view, [ident], canonical, tests)
+        before, generation, rows = rehearsal._read(view, [ident], canonical, tests)
     except KeyError:
         raise ValueError("lesson source not active") from None
     # Read pixels once. The row order for scoring matches visual.suggest.
@@ -59,13 +59,25 @@ def inspect(view, profile, examples, cases):
         step(grade(order[:i] + order[i + 1 :]), previous, omitted=i)
         for i in range(count)
     ]
-    require(indexes.inspect(view) == before, "inventory changed during lesson replay")
+    require(
+        indexes.inspect(view, expected_review=generation) == before,
+        "inventory changed during lesson replay",
+    )
     return dict(
         profile=ident,
         receipt=before["receipt"],
         inventory=before["inventory"],
         binding=digest(
-            encoded(["lesson-effects/1", before["inventory"], ident, order, tests])
+            encoded(
+                [
+                    "lesson-effects/2",
+                    generation,
+                    before["inventory"],
+                    ident,
+                    order,
+                    tests,
+                ]
+            )
         ),
         examples=count,
         cases=len(tests),

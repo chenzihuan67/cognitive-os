@@ -93,7 +93,8 @@ def inspect(view, *, expected_retirement=None, expected_review=None):
             )
         if expected_review is not None:
             require(
-                review_generation(db) == expected_review, "index retired during review"
+                review_generation(db) == expected_review,
+                "inventory changed (index retired during review)",
             )
         return snapshot(db, doc)
 

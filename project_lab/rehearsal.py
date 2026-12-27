@@ -32,6 +32,7 @@ def _refs(examples, cases, *, pending=False):
 def _read(view, profiles, examples, cases, *, pending=False, positives=None):
     with view.transaction() as (db, doc):
         status = indexes.snapshot(db, doc)
+        generation = indexes.review_generation(db)
         dims = []
         for ident in profiles:
             entry = status["profiles"].get(ident)
@@ -75,7 +76,7 @@ def _read(view, profiles, examples, cases, *, pending=False, positives=None):
         )
         if not pending:
             require(set(support) <= set(test), "missing known class in cases")
-    return status, records
+    return status, generation, records
 
 
 def _predict(support, tests, slot):
@@ -149,7 +150,7 @@ def compare(view, old, new, examples, cases):
     profiles = [indexes._hex(old), indexes._hex(new)]
     require(old != new, "distinct indexes required")
     refs, checks = _refs(examples, cases)
-    before, rows = _read(view, profiles, refs, checks)
+    before, generation, rows = _read(view, profiles, refs, checks)
     # Replay pixels once across both encoders, with no database locks during decoding.
     checked = [
         (name, vectors, visual._check_image(*media)) for name, vectors, media in rows
@@ -160,12 +161,24 @@ def compare(view, old, new, examples, cases):
     answers = [name for name, _, _ in checked[len(refs) :]]
     known = {r[0] for r in train}
     a, b = [_grade(preds, answers, known) for preds in predictions]
-    require(indexes.inspect(view) == before, "inventory changed during rehearsal")
+    require(
+        indexes.inspect(view, expected_review=generation) == before,
+        "inventory changed during rehearsal",
+    )
     return dict(
         receipt=before["receipt"],
         inventory=before["inventory"],
         binding=digest(
-            encoded(["visual-rehearsal/1", before["inventory"], profiles, refs, checks])
+            encoded(
+                [
+                    "visual-rehearsal/2",
+                    generation,
+                    before["inventory"],
+                    profiles,
+                    refs,
+                    checks,
+                ]
+            )
         ),
         baseline=dict(profile=old, **a),
         candidate=dict(profile=new, **b),
@@ -193,7 +206,7 @@ def agree(view, baseline, candidate, examples, targets):
     require(type(targets) is list and 1 <= len(targets) <= 32)
     require(all(type(row) in (list, tuple) and len(row) == 2 for row in targets))
     refs, checks = _refs(examples, [(k, n, 0) for k, n in targets], pending=True)
-    before, rows = _read(view, profiles, refs, checks, pending=True)
+    before, generation, rows = _read(view, profiles, refs, checks, pending=True)
     checked = [
         (name, vectors, visual._check_image(*media)) for name, vectors, media in rows
     ]
@@ -204,7 +217,10 @@ def agree(view, baseline, candidate, examples, targets):
         dict(item=k, unit=n, confirmed=False, **_consensus(a, b))
         for (k, n, _), a, b in zip(checks, left, right, strict=True)
     ]
-    require(indexes.inspect(view) == before, "inventory changed during agreement")
+    require(
+        indexes.inspect(view, expected_review=generation) == before,
+        "inventory changed during agreement",
+    )
     return dict(
         receipt=before["receipt"],
         inventory=before["inventory"],

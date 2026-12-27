@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from media_lab.portable import digest, encoded, require
-from . import guard, rehearsal, visual
+from . import guard, indexes, rehearsal, visual
 from .perception_trial import plan, load, binding, fingerprint
 from .open_trial import PIN, TAGS, BANKS, KNOWN, catalog, split, opened, confine
 
@@ -65,8 +65,9 @@ def predict(work, ref):
     ids = saved["ids"]
     items = catalog()
     groups, queries = split(items)
-    before = owner.indexes()
-    with owner._view.transaction() as (_, doc):
+    with owner._view.transaction() as (db, doc):
+        before = indexes.snapshot(db, doc)
+        generation = indexes.review_generation(db)
         require(set(ids.values()) == set(doc["items"]) and len(doc["items"]) == 96)
         for k, uid in ids.items():
             item = doc["items"][uid]
@@ -93,14 +94,14 @@ def predict(work, ref):
     for start in range(0, len(queries), 24):
         targets = [(ids[k], 0) for k in queries[start : start + 24]]
         refs_all = pos + refs(BANKS[0]) + refs(BANKS[1])
-        status, rows = rehearsal._read(
+        status, current, rows = rehearsal._read(
             owner._view,
             PROFILES,
             refs_all,
             [(k, n, 0) for k, n in targets],
             pending=True,
         )
-        require(before == status)
+        require(before == status and current == generation)
         checked = [
             (term, vectors, visual._check_image(*media))
             for term, vectors, media in rows
@@ -126,7 +127,7 @@ def predict(work, ref):
                 strict=True,
             ):
                 require(r.get("text") == (a if a == b else None) and not r["confirmed"])
-    require(before == owner.indexes())
+    require(before == indexes.inspect(owner._view, expected_review=generation))
     first, second = preds.values()
     preds["agreement"] = {
         m: [a if a == b else None for a, b in zip(v, second[m], strict=True)]

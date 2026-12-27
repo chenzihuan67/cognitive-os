@@ -181,6 +181,44 @@ class Trial(unittest.TestCase):
                 self.owner.index(self.models[0])
                 self.compare()
 
+    def test_identical_rebuild_cancels_all_inflight_image_reviews(self):
+        outside = [self.add(red, "outside") for red in (110, 138)]
+        target = self.pending()
+        p = self.owner
+        calls = dict(
+            compare=self.compare,
+            agree=lambda: p.agree_lessons(*self.ids, self.refs, [target]),
+            guard=lambda: p.guard_lessons(*self.ids, self.refs, outside, [target]),
+            effects=lambda: p.lesson_effects(self.ids[0], self.refs, self.cases),
+            single=lambda: p.visual_lesson(*target, self.models[0], self.refs),
+        )
+        old = visual._check_image
+        for name, call in calls.items():
+            with self.subTest(name=name):
+                start = call()
+                state = p.indexes()
+                changed = False
+
+                def replace(*args):
+                    nonlocal changed
+                    if not changed:
+                        changed = True
+                        p.retire_index(self.ids[0], state["inventory"])
+                        p.index(self.models[0])
+                        self.assertEqual(state, p.indexes())
+                    return old(*args)
+
+                with (
+                    patch.object(visual, "_check_image", side_effect=replace),
+                    self.assertRaisesRegex(ValueError, "changed"),
+                ):
+                    call()
+                self.assertTrue(changed)
+                fresh = call()
+                if "binding" in start:
+                    self.assertNotEqual(start.pop("binding"), fresh.pop("binding"))
+                self.assertEqual(start, fresh)
+
     def test_no_replay_after_withdrawal(self):
         self.owner.withdraw(self.refs[-1][0])
         with self.assertRaises(ValueError):

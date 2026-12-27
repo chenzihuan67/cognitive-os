@@ -8,6 +8,7 @@ from media_lab.lessons import observation
 from media_lab.library import independent
 from media_lab.portable import label, number, receipt, require
 from media_lab.vision import normalized, profile
+from .indexes import review_generation
 
 
 def _scores(q, groups):
@@ -53,6 +54,7 @@ def _read(lib, model, key, index, refs, *, pictures):
     ident = profile(model)
     with lib.transaction() as (db, doc):
         stamp = receipt(doc)
+        generation = review_generation(db)
         scope = doc["items"][key]["scope"]
         require(
             len(independent(doc, key, "frame", (s for s, _, _ in refs))) == len(refs),
@@ -77,7 +79,7 @@ def _read(lib, model, key, index, refs, *, pictures):
                 blobs.append((asset, lib.asset(db, asset), unit))
             rows.append((term, x))
         require(2 <= len(terms) <= 8, "rival examples required")
-    return stamp, ident, rows, blobs
+    return generation, stamp, ident, rows, blobs
 
 
 def _distinct(vectors):
@@ -100,7 +102,9 @@ def suggest(lib, model, key, index, examples):
         seen.add(src)
         refs.append((src, n, rev))
     refs.sort()
-    stamp, ident, rows, blobs = _read(lib, model, key, index, refs, pictures=True)
+    generation, stamp, ident, rows, blobs = _read(
+        lib, model, key, index, refs, pictures=True
+    )
     q = rows[0][1]
     groups = defaultdict(list)
     for term, x in rows[1:]:
@@ -112,9 +116,10 @@ def suggest(lib, model, key, index, examples):
         if all(_check_image(*p) for p in blobs):
             winner, reason, score, gap = _scores(q, groups)
     # A cache can be dropped without changing the project version.
-    new, again, check, _ = _read(lib, model, key, index, refs, pictures=False)
+    latest, new, again, check, _ = _read(lib, model, key, index, refs, pictures=False)
     require(
-        stamp == new
+        generation == latest
+        and stamp == new
         and again == ident
         and all(
             a == b and x.tobytes() == y.tobytes()

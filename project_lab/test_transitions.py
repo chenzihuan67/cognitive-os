@@ -200,6 +200,29 @@ class Owner(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.result()
 
+    def test_rebuilt_identical_transition_index_during_replay(self):
+        previous = self.result()
+        before = self.live().indexes()
+        original = transitions.usable
+        rebuilt = False
+
+        def replace(*args):
+            nonlocal rebuilt
+            if not rebuilt:
+                rebuilt = True
+                self.live().drop_index(self.model)
+                self.live().index(self.model)
+                self.assertEqual(self.live().indexes(), before)
+            return original(*args)
+
+        with (
+            patch.object(transitions, "usable", side_effect=replace),
+            self.assertRaisesRegex(ValueError, "changed"),
+        ):
+            self.result()
+        self.assertTrue(rebuilt)
+        self.assertEqual(previous, self.result())
+
     def test_revision_and_scope_during_replay(self):
         k = self.refs[0][0]
         old = transitions.usable

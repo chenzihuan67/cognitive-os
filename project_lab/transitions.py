@@ -9,6 +9,7 @@ from media_lab.lessons import observation
 from media_lab.library import independent
 from media_lab.portable import label, number, receipt, require
 from media_lab.vision import normalized, profile
+from .indexes import review_generation
 
 
 def _delta(pair):
@@ -83,6 +84,7 @@ def _bound(view, ident, dim, key, first, last, refs, pictures):
     classes = {}
     with view.transaction() as (db, doc):
         stamp = receipt(doc)
+        generation = review_generation(db)
         scope = doc["items"][key]["scope"]
         require(
             len(independent(doc, key, "frame", (r[0] for r in refs))) == len(refs),
@@ -122,7 +124,7 @@ def _bound(view, ident, dim, key, first, last, refs, pictures):
                     vectors.reverse()
             pairs.append(vectors)
     require(len(classes) == 2)
-    return stamp, [classes[k] for k in sorted(classes)], pairs, media
+    return generation, stamp, [classes[k] for k in sorted(classes)], pairs, media
 
 
 def usable(asset, blob, units):
@@ -160,11 +162,12 @@ def suggest(view, model, key, first, last, examples, *, preview=False):
     refs = _options(key, first, last, examples)
     ident = profile(model)
     args = (view, ident, model.dimension, key, first, last, refs)
-    before, labels, pairs, proof = _bound(*args, True)
+    generation, before, labels, pairs, proof = _bound(*args, True)
     usable_rows = [usable(*row) for row in proof]
-    after, current, again, _ = _bound(*args, False)
+    latest, after, current, again, _ = _bound(*args, False)
     require(
         profile(model) == ident
+        and generation == latest
         and before == after
         and current == labels
         and all(

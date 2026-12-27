@@ -94,7 +94,7 @@ def suggest(view, first, second, examples, negatives, targets):
     )
     reject = set(negative_refs)
     refs.sort(key=lambda row: row in reject)
-    before, rows = rehearsal._read(
+    before, generation, rows = rehearsal._read(
         view, profiles, refs, checks, pending=True, positives=cut
     )
     checked = [
@@ -110,7 +110,10 @@ def suggest(view, first, second, examples, negatives, targets):
         if x[1] or y[1]:
             vote["blocked_by"] = [x[1], y[1]]
         results.append(dict(item=k, unit=n, confirmed=False, **vote))
-    require(indexes.inspect(view) == before, "inventory changed during review")
+    require(
+        indexes.inspect(view, expected_review=generation) == before,
+        "inventory changed during review",
+    )
     return dict(
         receipt=before["receipt"],
         inventory=before["inventory"],
@@ -120,7 +123,8 @@ def suggest(view, first, second, examples, negatives, targets):
         binding=digest(
             encoded(
                 [
-                    "guard/2",
+                    "guard/3",
+                    generation,
                     before["inventory"],
                     profiles,
                     refs[:cut],
