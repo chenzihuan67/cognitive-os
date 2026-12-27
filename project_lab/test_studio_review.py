@@ -1803,6 +1803,7 @@ class DisplayLimits(TestCase):
             )[-1]
 
         self.assertIn("普通 3/0/2   严格 1/0/1", show())
+        self.assertIn("只看新增答对", show())
         for bad in (
             dict(regular_fragile_gain=4),
             dict(strict_gain_lost_to_wrong=2),
@@ -3014,6 +3015,14 @@ class AnswerCoverage(TestCase):
                     totals[stem + "answered"] = correct + errors + 1
                     totals[stem + "held"] = 12 - correct - errors - 1
             lines = _summary(dict(kind="paired"), dict(committed=False, totals=totals))
+            zero = dict(totals)
+            for mode in ("regular", "strict"):
+                zero[mode + "_fragile_gain"] = zero[mode + "_gain_lost_to_wrong"] = 0
+            no_gains = _summary(
+                dict(kind="paired", check_removals=True, additions=[0]),
+                dict(committed=False, totals=zero),
+            )
+            self.assertIn("其他题未统计", no_gains[-1])
             self.assertIn(
                 "增补后有 2 题，两个编码器同答，普通和严格规则都答错。", lines
             )

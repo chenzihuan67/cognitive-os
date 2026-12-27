@@ -1,0 +1,290 @@
+{
+  "format": "cos-scoped-omissions/1",
+  "platform": "Linux CPU",
+  "hosted": false,
+  "windows": false,
+  "private_material": false,
+  "model_calls": 0,
+  "core_changes": false,
+  "owner": {
+    "commit": "a78d9de6faaf519dd923bd95a687f2ae486d0ba6",
+    "tree": "6d440bc0b92162b5914ad50718b4db5e94cb8ba8",
+    "selected_cpu": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 89,
+            "skipped": 0,
+            "total": 89
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 71.84,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "28f1de057f1e0afe5704d74514ad6ae6999191205eea15c3c570ed3ffb4e71ed",
+      "fingerprint": "09f5c0c7a08f5e5ebce585e378ab183f2a0513b35cf7386fff19228e4dc284eb",
+      "registered": 785
+    }
+  },
+  "combined_synthetic": {
+    "temporary_studio": true,
+    "synthetic_movies": 2,
+    "same_title_projects": 2,
+    "cuts_tenths": [
+      5,
+      8
+    ],
+    "end_tenths": 11,
+    "channels": [
+      "speech",
+      "subtitle"
+    ],
+    "frame_permissions": 2,
+    "index_presence_permissions": 2,
+    "declined": 16,
+    "hits": 4,
+    "closed_on_second_open": 16,
+    "host_statistics_found": false,
+    "unchanged_revision": true,
+    "reopen_media": 0,
+    "temporary_removed": true
+  },
+  "public": {
+    "commit": "338210557de252c6ff044d5eb2b19cac0a8efdbc",
+    "tree": "8dcf378e8038b88c05b7d8ae07e38a4e6815f830",
+    "selected_cpu": {
+      "batches": [
+        {
+          "batch": 6,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 65,
+            "skipped": 0,
+            "total": 65
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 13.03,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "27253bf4182316846d41f95510e15b3ab53ae86ead5a5b8d00dccaafe9293a13",
+      "fingerprint": "3e09991cf94ba5df87117aceb1adf48ffa732c4341ccbd178b0158ad287fba1f",
+      "registered": 787
+    }
+  },
+  "retrospective": {
+    "committed": false,
+    "groups": {
+      "original": {
+        "regular": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 2,
+          "full_correct": 8,
+          "full_held": 15,
+          "full_wrong": 3,
+          "held_to_wrong": 0,
+          "retained_correct_at_risk": 0,
+          "wrong_after_every_omission": 1,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 2
+        },
+        "strict": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 1,
+          "full_correct": 3,
+          "full_held": 22,
+          "full_wrong": 1,
+          "held_to_wrong": 2,
+          "retained_correct_at_risk": 1,
+          "wrong_after_every_omission": 1,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 0
+        }
+      },
+      "pairs": {
+        "regular": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 2,
+          "full_correct": 9,
+          "full_held": 22,
+          "full_wrong": 1,
+          "held_to_wrong": 1,
+          "retained_correct_at_risk": 1,
+          "wrong_after_every_omission": 1,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 0
+        },
+        "strict": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 1,
+          "full_correct": 7,
+          "full_held": 24,
+          "full_wrong": 1,
+          "held_to_wrong": 1,
+          "retained_correct_at_risk": 0,
+          "wrong_after_every_omission": 1,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 0
+        }
+      },
+      "patterns": {
+        "regular": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 1,
+          "full_correct": 2,
+          "full_held": 10,
+          "full_wrong": 0,
+          "held_to_wrong": 0,
+          "retained_correct_at_risk": 0,
+          "wrong_after_every_omission": 0,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 0
+        },
+        "strict": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 0,
+          "full_correct": 0,
+          "full_held": 12,
+          "full_wrong": 0,
+          "held_to_wrong": 0,
+          "retained_correct_at_risk": 0,
+          "wrong_after_every_omission": 0,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 0
+        }
+      },
+      "single": {
+        "regular": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 2,
+          "full_correct": 4,
+          "full_held": 23,
+          "full_wrong": 5,
+          "held_to_wrong": 2,
+          "retained_correct_at_risk": 1,
+          "wrong_after_every_omission": 4,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 1
+        },
+        "strict": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 0,
+          "full_correct": 1,
+          "full_held": 26,
+          "full_wrong": 5,
+          "held_to_wrong": 1,
+          "retained_correct_at_risk": 0,
+          "wrong_after_every_omission": 4,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 1
+        }
+      },
+      "transfer": {
+        "regular": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 3,
+          "full_correct": 6,
+          "full_held": 10,
+          "full_wrong": 0,
+          "held_to_wrong": 0,
+          "retained_correct_at_risk": 0,
+          "wrong_after_every_omission": 0,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 0
+        },
+        "strict": {
+          "correct_to_wrong": 0,
+          "fragile_gain": 0,
+          "full_correct": 2,
+          "full_held": 14,
+          "full_wrong": 0,
+          "held_to_wrong": 0,
+          "retained_correct_at_risk": 0,
+          "wrong_after_every_omission": 0,
+          "wrong_once_corrected": 0,
+          "wrong_once_held": 0
+        }
+      }
+    },
+    "model_calls": 0,
+    "omissions": 8,
+    "questions": 118,
+    "seal": "b2005cdecc1dc454e5b8b9cad160621ff16c1b478a66a95ed43df12665574b81"
+  },
+  "independent": {
+    "matched_group_counters": 100,
+    "totals": {
+      "regular": {
+        "correct_to_wrong": 0,
+        "fragile_gain": 10,
+        "full_correct": 29,
+        "full_held": 80,
+        "full_wrong": 9,
+        "held_to_wrong": 3,
+        "retained_correct_at_risk": 2,
+        "wrong_after_every_omission": 6,
+        "wrong_once_corrected": 0,
+        "wrong_once_held": 3
+      },
+      "strict": {
+        "correct_to_wrong": 0,
+        "fragile_gain": 2,
+        "full_correct": 13,
+        "full_held": 98,
+        "full_wrong": 7,
+        "held_to_wrong": 4,
+        "retained_correct_at_risk": 1,
+        "wrong_after_every_omission": 6,
+        "wrong_once_corrected": 0,
+        "wrong_once_held": 1
+      }
+    },
+    "per_case_overlap": {
+      "both_held_to_wrong": 2,
+      "both_wrong_throughout": 6,
+      "neither_held_to_wrong": 113,
+      "regular_only_held_to_wrong": 1,
+      "strict_only_held_to_wrong": 2
+    }
+  },
+  "last_display": {
+    "tree_before_documentation": "ef3d7b993c4d1a1e70e946a201cb6c862a2f8f24",
+    "selected": 5,
+    "passed": 5,
+    "skipped": 0,
+    "pty": {
+      "platform": "Linux PTY",
+      "source": [
+        "OWNER-REVIEW.json",
+        "PROJECT-REVIEW.json"
+      ],
+      "removed_regular": [
+        3,
+        0,
+        2
+      ],
+      "removed_strict": [
+        1,
+        0,
+        1
+      ],
+      "size": [
+        24,
+        90
+      ],
+      "rows_only": true,
+      "shared_after": 1,
+      "held_correct_before": 2,
+      "temporary_removed": true
+    }
+  }
+}
