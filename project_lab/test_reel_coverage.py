@@ -11,6 +11,26 @@ from project_lab.test_changes import film
 
 
 class Projection(unittest.TestCase):
+    def test_final_tick_shared_even_when_only_session_observed_time_jump(self):
+        second = 10**9
+        with (
+            patch.object(coverage, "time_ns", return_value=second) as utc,
+            patch.object(coverage, "monotonic_ns", return_value=0) as tick,
+        ):
+            owner = coverage._Clock()
+            a = coverage._Expiry(coverage._Clock(), 10, owner_clock=owner)
+            b = coverage._Expiry(coverage._Clock(), 10, owner_clock=owner)
+            utc.return_value = 9 * second
+            coverage._Expiry(a.clock, 10, owner_clock=coverage._Clock())
+            utc.return_value = second
+            tick.side_effect = [0, second, second]
+            with self.assertRaisesRegex(ValueError, "expired"):
+                a.check()
+            tick.side_effect = None
+            tick.return_value = second
+            with self.assertRaisesRegex(ValueError, "expired"):
+                b.check()
+
     def test_scheduling_delay_not_counted_twice_by_shared_clocks(self):
         samples = [0, 600000000] + [600000000] * 12
         with (
@@ -129,6 +149,24 @@ class Timeline(unittest.TestCase):
                 r = self.submit(jobs=independent, owner=other)
                 self.assertEqual(independent.state(other, r), "queued")
                 independent.cancel(other, r)
+
+    def test_report_consults_current_handle_and_issuer(self):
+        owner = self.owner
+        other = Project(owner._view.root, owner._view.expected)
+        with coverage.session() as second:
+            r = self.submit()
+            self.finish(r)
+            q = self.submit(jobs=second, owner=other)
+            self.wall.return_value = 10**10
+            with self.assertRaisesRegex(ValueError, "expired"):
+                second.run(other, q)
+            self.wall.return_value = 1
+            with self.assertRaisesRegex(ValueError, "expired"):
+                self.jobs.result(other, r)
+            with self.assertRaisesRegex(ValueError, "expired"):
+                self.jobs.result(owner, r)
+            self.jobs.cancel(other, r)
+            self.assertEqual(self.jobs.state(owner, r), "access_ended")
 
     def test_reel_expiry_ends_duration_after_rollback(self):
         with coverage.session() as second:

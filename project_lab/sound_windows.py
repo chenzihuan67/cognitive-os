@@ -64,9 +64,10 @@ class Comparison:
         require(a != b, "identical cut plans")
         return cls(scope, item, a, b)
 
-    def identity(self, view, expiry):
+    def identity(self, view, expiry, cancel):
         # No model or derived index is involved. Content and authority are bound by Studio.
         with view.transaction() as (_, doc):
+            expiry.check()
             require(
                 self.item in doc["items"]
                 and doc["items"][self.item]["scope"] == self.scope,

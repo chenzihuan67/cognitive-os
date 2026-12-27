@@ -4,7 +4,7 @@ Only comma-separated fixed metric names and integers enter the CPU report
 adapter. This is an owner-side experiment. No persistence in the real Studio.
 """
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from fractions import Fraction
 import json
@@ -38,16 +38,27 @@ class _Clock:
             self._last = (tick, wall)
             return wall
 
-    def remember(self, tick, wall):
-        # Compare at one monotonic instant. Assigning a later UTC value to
-        # the earlier reader's old tick would charge scheduling delay twice.
-        with self._lock:
-            if self._last is not None:
-                prior_tick, prior_wall = self._last
-                tick = max(tick, prior_tick)
-                wall = max(wall, prior_wall + tick - prior_tick)
-            self._last = (tick, wall)
+    @staticmethod
+    def synchronize(*clocks):
+        # Sample without holding another lock. With all clocks then locked
+        # in stable order, project every observation to ONE monotonic tick.
+        # No reader can be left with a lower watermark than a peer.
+        peers = tuple(dict.fromkeys(clocks))
+        wall = max(c.now() for c in peers)
+        with ExitStack() as stack:
+            for clock in sorted(peers, key=id):
+                stack.enter_context(clock._lock)
+            observations = [c._last for c in peers if c._last is not None]
+            tick = max([monotonic_ns()] + [t for t, _ in observations])
+            for earlier, value in observations:
+                wall = max(wall, value + tick - earlier)
+            for c in peers:
+                c._last = (tick, wall)
             return wall
+
+
+def _owner_clock(view):
+    return vars(view).setdefault("_event_clock", _Clock())
 
 
 class _Expiry:
@@ -58,14 +69,12 @@ class _Expiry:
         self.end = expires * 1_000_000_000
         self.check()
 
-    def check(self):
-        now = self.clock.now()
-        if self.owner_clock is not None:
-            # Never short-circuit before the shared owner observes expiration.
-            now = max(now, self.owner_clock.now())
-            tick = monotonic_ns()
-            now = self.owner_clock.remember(tick, now)
-            now = self.clock.remember(tick, now)
+    def check(self, view=None):
+        if self.owner_clock is None:
+            now = self.clock.now()
+        else:
+            client = self.owner_clock if view is None else _owner_clock(view)
+            now = _Clock.synchronize(self.clock, self.owner_clock, client)
         require(now < self.end, "expired frame request")
 
 
@@ -263,15 +272,16 @@ class _Binding:
     review: str | None = None
     full_grant: bool = False
 
-    def check_source(self, db, doc):
+    def check_source(self, db, doc, view):
+        self.check_time(view)
         if self.review is not None:
             from .studio_lessons import inventory
 
             require(self.review == inventory(db, doc), "lesson index changed")
 
-    def check_time(self):
+    def check_time(self, view=None):
         if self.expiry is not None:
-            self.expiry.check()
+            self.expiry.check(view)
 
 
 class _Session:
@@ -284,6 +294,7 @@ class _Session:
         self._issued = {}
         self._measuring = set()
         self._rechecking = set()
+        self._identifying = set()
         self._lock = Lock()
 
     def _check(self, db, b):
@@ -343,7 +354,7 @@ class _Session:
         return _Expiry(
             self._clock,
             expires,
-            owner_clock=vars(owner._view).setdefault("_event_clock", _Clock()),
+            owner_clock=_owner_clock(owner._view),
         )
 
     def submit_ranges(
@@ -439,13 +450,13 @@ class _Session:
         # Cancellation belongs to this lookup. Only explicit revoke ends the
         # grant. User callbacks may themselves query Studio or change the project.
         def checkpoint():
-            prior.check_time()
+            prior.check_time(view)
             stopped = cancel()
             require(
                 stopped is False if prior.full_grant else not stopped,
                 "measurement cancelled",
             )
-            prior.check_time()
+            prior.check_time(view)
 
         checkpoint()
         require(not self._status(prior)[1], "frame grant ended")
@@ -453,9 +464,9 @@ class _Session:
         # The status read or the second callback can outlast a grant, change
         # ownership or retire this report. Check both stores after it.
         with view.transaction() as (db, doc):
-            prior.check_source(db, doc)
+            prior.check_source(db, doc, view)
             require(not self._status(prior)[1], "frame grant ended")
-        prior.check_time()
+        prior.check_time(view)
         return prior.request
 
     def _submit(
@@ -473,7 +484,15 @@ class _Session:
                 and callable(cancel)
             )
             expiry.check()
-            review, key_data = summary.identity(view, expiry)
+            thread = get_ident()
+            with self._lock:
+                require(thread not in self._identifying, "already checking")
+                self._identifying.add(thread)
+            try:
+                review, key_data = summary.identity(view, expiry, cancel)
+            finally:
+                with self._lock:
+                    self._identifying.remove(thread)
             identity = [stamp, key_data]
         elif expiry is not None:
             expiry.check()
@@ -531,6 +550,7 @@ class _Session:
                 if review is not None:
                     from .studio_lessons import inventory
 
+                    expiry.check()
                     require(review == inventory(db, doc), "lesson index changed")
                 if expiry is not None:
                     expiry.check()
@@ -608,16 +628,16 @@ class _Session:
 
     def run(self, owner, request):
         b = self._bound(owner, request)
-        b.check_time()
+        b.check_time(owner._view)
         with owner._view.transaction() as (db, doc):
-            b.check_source(db, doc)
+            b.check_source(db, doc, owner._view)
         require(self.state(owner, request) == "queued", "no repeat execution")
-        b.check_time()
+        b.check_time(owner._view)
         self._app.run(request)
         try:
             with owner._view.transaction() as (db, doc):
-                b.check_source(db, doc)
-            b.check_time()
+                b.check_source(db, doc, owner._view)
+            b.check_time(owner._view)
         except (ValueError, OSError):
             if self.state(owner, request) == "review":
                 self.cancel(owner, request)
@@ -646,15 +666,15 @@ class _Session:
 
     def accept(self, owner, request):
         b = self._bound(owner, request)
-        b.check_time()
+        b.check_time(owner._view)
 
         def guard(db):
             task = self._check(db, b)
             self._verify(b, task["output"])
-            b.check_time()
+            b.check_time(owner._view)
 
         with owner._view.transaction() as (db, doc):
-            b.check_source(db, doc)
+            b.check_source(db, doc, owner._view)
             require(self.state(owner, request) == "review")
             suffix, body = self._app.result(request, preview=True)
             require(suffix == "json")
@@ -662,9 +682,9 @@ class _Session:
 
     def result(self, owner, request):
         b = self._bound(owner, request)
-        b.check_time()
+        b.check_time(owner._view)
         with owner._view.transaction() as (db, doc):
-            b.check_source(db, doc)
+            b.check_source(db, doc, owner._view)
             require(self.state(owner, request) == "accepted", "no accepted result")
             suffix, body = self._app.result(request)
             require(suffix == "json")
@@ -673,7 +693,7 @@ class _Session:
                 # Observe the final Studio status while the source and any
                 # lesson inventory are still protected by the owner.
                 require(self._status(b) == ("accepted", False), "frame grant ended")
-        b.check_time()
+        b.check_time(owner._view)
         return report
 
     def reopen(self):

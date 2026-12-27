@@ -173,6 +173,54 @@ class Studio(TestCase):
         self.assertEqual(checks, 2)
         self.assertFalse(self.jobs._issued)
 
+    def test_cancel_precedes_lesson_inventory(self):
+        with (
+            patch.object(
+                trial,
+                "inventory",
+                side_effect=AssertionError("read before cancellation"),
+            ),
+            self.assertRaisesRegex(ValueError, "cancel"),
+        ):
+            self.issue(cancel=lambda: True)
+        self.assertFalse(self.jobs._issued)
+
+    def test_wrong_scope_precedes_lesson_inventory(self):
+        self.args[0] = "other"
+        with (
+            patch.object(
+                trial, "inventory", side_effect=AssertionError("read before scope")
+            ),
+            self.assertRaisesRegex(ValueError, "scope"),
+        ):
+            self.issue()
+        self.assertFalse(self.jobs._issued)
+
+    def test_expiry_after_wait_precedes_report_inventory(self):
+        from contextlib import contextmanager
+
+        r = self.issue()
+        self.finish(r)
+        view = self.owner._view
+        original = view.transaction
+
+        @contextmanager
+        def wait():
+            with (
+                original() as pair,
+                patch.object(coverage, "time_ns", return_value=self.until * 10**9),
+            ):
+                yield pair
+
+        with (
+            patch.object(view, "transaction", wait),
+            patch.object(
+                trial, "inventory", side_effect=AssertionError("read after expiry")
+            ),
+            self.assertRaisesRegex(ValueError, "expired"),
+        ):
+            self.jobs.result(self.owner, r)
+
     def test_aggregate_roundtrip_and_no_metadata_in_studio(self):
         start = head(self.root)
         with patch.object(tools, "api", side_effect=AssertionError("external")):

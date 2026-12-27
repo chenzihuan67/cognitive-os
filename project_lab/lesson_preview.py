@@ -49,6 +49,17 @@ def index_tag(generation, state):
     return digest(encoded([generation, state["inventory"]]))
 
 
+def preflight(doc, scope, rows):
+    for key, *_ in rows:
+        item = doc["items"].get(key)
+        require(
+            item is not None
+            and item["scope"] == scope
+            and item["assets"][0]["kind"] in scenes.VIDEO,
+            "wrong scope or medium",
+        )
+
+
 def preview(
     view,
     scope,
@@ -86,6 +97,8 @@ def preview(
     tests = scenes._rows(cases, True, seen, minimum=1)
     require(len(base) + len(extra) <= 32, "combined source budget")
     with view.transaction() as (db, doc):
+        deadline.check()
+        preflight(doc, scope, base + extra + tests)
         generation = indexes.review_generation(db)
         state, rows = scenes._observations(
             db, doc, scope, profiles, base + extra + tests
@@ -130,9 +143,10 @@ def preview(
     b = a + len(extra)
     result = compare(checked[:a], checked[a:b], checked[b:], strict_frames)
     live()
-    require(
-        indexes.inspect(view, expected_review=generation) == state, "inventory changed"
-    )
+    with view.transaction() as (db, doc):
+        deadline.check()
+        require(indexes.review_generation(db) == generation, "index retired")
+        require(indexes.snapshot(db, doc) == state, "inventory changed")
     deadline.check()
     return dict(
         **result,

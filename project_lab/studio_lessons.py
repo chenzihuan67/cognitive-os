@@ -108,8 +108,21 @@ class Request:
         require(len(base) + len(extra) <= 32, "combined source budget")
         return cls(scope, profiles, (base, extra, tests), strict)
 
-    def identity(self, view, expiry):
+    def identity(self, view, expiry, cancel):
+        # Observe the retirement generation before calling owner code. An
+        # early cancellation must not open the feature cache, nor may a
+        # callback silently replace the original index we are about to read.
         with view.transaction() as (db, doc):
+            expiry.check()
+            lesson_preview.preflight(
+                doc, self.scope, [row for group in self.groups for row in group]
+            )
+            generation = indexes.review_generation(db)
+        expiry.check()
+        require(cancel() is False, "lesson preview cancelled")
+        with view.transaction() as (db, doc):
+            expiry.check()
+            require(indexes.review_generation(db) == generation, "lesson index changed")
             token = inventory(db, doc)
         return token, [
             "scene-summary/1",

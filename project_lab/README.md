@@ -1,6 +1,6 @@
 # Cognitive OS · 项目内的视听证据与纠错
 
-[当前各部分的接入状态](SYSTEM-STATUS.md) · [满容量撤回、按清单统计与更严格的场景复核](REVOCATION.md)
+[临时报告授权与到期](LIVE-GRANTS.md) · [当前各部分的接入状态](SYSTEM-STATUS.md) · [满容量撤回、按清单统计与更严格的场景复核](REVOCATION.md)
 
 **[本轮结果、使用入口和未完成项](PROGRESS.md)** · [增减视觉教学样例的逐题影响](GROWTH.md)
 
@@ -126,7 +126,7 @@ with TemporaryDirectory() as td:
 | `rank MODEL DIR QUERY` | 在本项目的活动记录里检索。索引不全时拒绝返回不完整的排名 |
 | `contrast MODEL DIR ITEM archery tennis` | 查两个英文词的相对检索偏好随帧时间的变化，返回可信候选段与证据 |
 | `examples MODEL DIR ITEM --first A 0 1 --second B 0 1` | 显式指定两份在当前项目、同用途下已标记的不同画面。每组依次为来源 ID、单元号和校对修订号。只查缓存向量并复核原片，不再调用编码器 |
-| `drop-index MODEL DIR` | 删除选中模型的派生向量，不动原始证据、其他模型、权重或修订 |
+| `plan-retirement PROFILE --inventory HASH` 和 `retire-index PROFILE --inventory HASH --binding BINDING` | [先核对计划再退役指定缓存](REPLACEMENT.md)。旧清理命令已撤下 |
 
 示例检索用图像相似度定位，中文标签只用于区分两个例子。仅接受与目标不同的两个来源。两者标签相同或向量余弦相似度达到 0.98 时拒绝。单帧与示例的最高相似度至少 0.55，两项之差默认至少 0.05。RGB 三通道各自的范围都不超过 4 时不参与判定。文字检索的默认差值阈值为 0.015。这些只是开发集参数。
 
