@@ -107,6 +107,17 @@ def run(argv=None):
     c.add_argument("--scope", default="public")
     from .action import CHOICES
 
+    c = cmd("bracket")
+    c.add_argument("key")
+    for flag in ("--first", "--last"):
+        c.add_argument(
+            flag,
+            type=int,
+            nargs=3,
+            required=True,
+            metavar=("FRAME", "X", "Y"),
+            help="display order and coordinates in millionths",
+        )
     c = cmd("point")
     c.add_argument("key")
     c.add_argument("start", type=int)
@@ -372,6 +383,8 @@ def run(argv=None):
 
         reference = parse(read(args.checksums, 6 << 20))["reference"]
         return project.add_recording(args.part, reference, scope=args.scope)
+    if args.cmd == "bracket":
+        return project.bracket(args.key, args.first, args.last)
     if args.cmd == "point":
         return project.point(args.key, args.start, args.x, args.y, steps=args.steps)
     if args.cmd == "regions":

@@ -194,6 +194,11 @@ class Project:
             window=window,
         )
 
+    def bracket(self, key, first, last):
+        from .brackets import inspect
+
+        return inspect(self._view, key, first, last)
+
     def point(self, key, start, x, y, *, steps=120):
         from .points import inspect
 
