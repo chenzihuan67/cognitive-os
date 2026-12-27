@@ -39,6 +39,16 @@ _COLUMNS = {
 }
 
 
+def _lesson_line(title, correct, wrong, held, answered, cases):
+    """An all-held evaluation cannot establish the quality of answers."""
+    require(all(number(x) for x in (correct, wrong, held, answered, cases)))
+    require(
+        0 < cases <= 32 and correct + wrong == answered and held + answered == cases
+    )
+    note = " · 已答正确率无法计算" if not answered else ""
+    return f"{title}   {correct} / {wrong} / {held}   作答 {answered}/{cases}{note}"
+
+
 def _lesson_rows(spec, totals):
     from .studio_lessons import _OUTCOMES, _EFFECTS
 
@@ -73,8 +83,16 @@ def _lesson_rows(spec, totals):
             stem = f"{mode}_{phase}_"
             wrong = totals[stem + "wrong"] + totals[stem + "novel_wrong"]
             held = totals[stem + "held"] + totals[stem + "novel_held"]
-            require(held + totals[stem + "answered"] == totals["cases"])
-            rows.append(f"{title}{tag}   {totals[stem + 'correct']} / {wrong} / {held}")
+            rows.append(
+                _lesson_line(
+                    title + tag,
+                    totals[stem + "correct"],
+                    wrong,
+                    held,
+                    totals[stem + "answered"],
+                    totals["cases"],
+                )
+            )
     rows.append("改用严格后额外暂缓   原本正确 / 原本错误")
     for phase, tag in phases:
         costs = withheld[phase]

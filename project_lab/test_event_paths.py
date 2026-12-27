@@ -188,3 +188,48 @@ class SoundSupport(unittest.TestCase):
             with self.assertRaises(ValueError):
                 study.run(None, None, None, "changed")
             opened.assert_not_called()
+
+
+class ActionSoundOverlap(unittest.TestCase):
+    def test_coincident_endpoints_and_empty_action(self):
+        from project_lab.action_sound import evidence
+
+        frames = [(1, 2), (4, 5)]
+        interval = (1, 5)
+        for sound, state in (
+            ((0, 1), "separate"),
+            ((5, 6), "separate"),
+            ((2, 4), "interior_gap"),
+            ((2, F(41, 10)), "witnessed"),
+            ((F(19, 10), 4), "witnessed"),
+        ):
+            self.assertEqual(evidence(frames, interval, sound), state)
+        self.assertEqual(evidence(frames, (2, 4), (2, 4)), "missing_overlap")
+        self.assertEqual(evidence(frames, (2, 4), (4, 5)), "missing_separate")
+
+    def test_short_masks_against_discrete_support(self):
+        from itertools import combinations
+        from project_lab.action_sound import evidence
+
+        # One interval at a time. Compare every 4-tick retention mask
+        # to a set intersection without using the interval implementation.
+        windows = list(combinations(range(5), 2))
+        for mask in range(16):
+            frames = [(i, i + 1) for i in range(4) if mask & (1 << i)]
+            for act, sound in product(windows, repeat=2):
+                truth = set(range(*act))
+                band = set(range(*sound))
+                seen = truth & {a for a, _ in frames}
+                if not seen:
+                    expected = "missing_overlap" if truth & band else "missing_separate"
+                elif not truth & band:
+                    expected = "separate"
+                elif seen & band:
+                    expected = "witnessed"
+                elif max(seen) < min(band):
+                    expected = "looks_before"
+                elif max(band) < min(seen):
+                    expected = "looks_after"
+                else:
+                    expected = "interior_gap"
+                self.assertEqual(evidence(frames, act, sound), expected)

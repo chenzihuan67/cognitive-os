@@ -2395,3 +2395,41 @@ class ReviewProgress(TestCase):
         self.assertFalse(panel.visible)
         self.assertEqual(show(screen=panel), "closed")
         self.assertEqual(len(app.snapshot()["tasks"]), 1)
+
+
+class AnswerCoverage(TestCase):
+    def test_all_held_is_not_perfect_accuracy(self):
+        from project_lab.owner_console import _lesson_line
+
+        self.assertIn(
+            "作答 0/12 · 已答正确率无法计算", _lesson_line("严格后", 0, 0, 12, 0, 12)
+        )
+        self.assertNotIn("无法计算", _lesson_line("普通后", 2, 0, 10, 2, 12))
+        for bad in (
+            (1, 2, 3, 2, 5),
+            (0, 0, 0, 0, 0),
+            (1, 0, 11, True, 12),
+            (0, 1, 1, 1, 1),
+        ):
+            with self.assertRaises(ValueError):
+                _lesson_line("严格前", *bad)
+
+    def test_owner_projection_counts_novel_errors_but_no_hidden_text(self):
+        from pathlib import Path
+        from project_lab.owner_console import _summary
+
+        data = json.loads(Path(__file__).with_name("OWNER-REVIEW.json").read_bytes())
+        totals = dict.fromkeys(data["paired"]["paired"], 0)
+        totals["cases"] = 12
+        for phase in ("before", "after"):
+            for mode in ("regular", "strict"):
+                stem = f"{mode}_{phase}_"
+                totals[stem + "held"] = 9
+                if mode == "regular":
+                    totals[stem + "novel_wrong"] = totals[stem + "answered"] = 3
+                else:
+                    totals[stem + "novel_held"] = 3
+        lines = _summary(dict(kind="paired"), dict(committed=False, totals=totals))
+        self.assertIn("严格后   0 / 0 / 12   作答 0/12 · 已答正确率无法计算", lines)
+        self.assertIn("普通后   0 / 3 / 9   作答 3/12", lines)
+        self.assertIn("增补后   0 / 3", lines)
