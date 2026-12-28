@@ -36,7 +36,14 @@ LOGIC = """Page({
 """
 
 
-TEMPLATES = {"booking": "预约", "catalog": "商品目录"}
+EVENING_MARKUP = MARKUP.replace(
+    "  <text>{{message}}",
+    '  <button bindtap="chooseEvening" disabled="{{booked}}">晚上 18:00</button>\n  <text>{{message}}',
+)
+EVENING_LOGIC = LOGIC.replace(
+    "  selectSlot(slot)", "  chooseEvening() { this.selectSlot('18:00') },\n  selectSlot(slot)"
+)
+TEMPLATES = {"booking": "预约", "catalog": "商品目录", "booking3": "三时段预约"}
 COLORS = {"jade": "#163332", "blue": "#214b96"}
 CATALOG_MARKUP = """<view class="screen">
   <text class="heading">商品目录</text>
@@ -73,6 +80,9 @@ def sources(target, template, color):
     }
     if template not in TEMPLATES or color not in COLORS:
         raise ValueError("不支持的模板或配色")
+    if template == "booking3":
+        files[PAGE + ".js"] = EVENING_LOGIC
+        files[PAGE + "." + markup] = EVENING_MARKUP
     if template == "catalog":
         files[PAGE + ".js"] = CATALOG_LOGIC
         files[PAGE + "." + markup] = CATALOG_MARKUP.replace("LOOP", "wx" if target == "wechat" else "tt")

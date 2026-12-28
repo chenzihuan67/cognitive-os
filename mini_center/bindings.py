@@ -1,4 +1,4 @@
-"""Independent contract for two reviewed, fixed pages. Never interpret project JS."""
+"""Independent contract for reviewed, fixed pages. Never interpret project JS."""
 from hashlib import sha256
 from xml.etree import ElementTree as ET
 
@@ -7,11 +7,12 @@ from cognitive_os.studio_tools import require
 # Deliberately not computed from templates.py. Review data and handlers before
 # accepting even a formatting change. See BINDING-PLAN.md for the audited behavior.
 LOGIC_SHA256 = {
+    "booking3": "310885974d43ed38e67e4fce1340169a132a4418729deb5f84bda829cfa2ead6",
     "booking": "ed73aa25db4b760009469369def05c15da4a00961143cd68afbb46fd6865879e",
     "catalog": "44c8cb801e4ce47b3ec310a97e76af825ee52abb65e34184a85ca3062c50cebd",
 }
 PLATFORMS = {"wechat": ("wx", "wxml", "wxss"), "douyin": ("tt", "ttml", "ttss")}
-TITLES = {"booking": "预约体验", "catalog": "商品目录"}
+TITLES = {"booking3": "预约体验", "booking": "预约体验", "catalog": "商品目录"}
 
 
 def _node(element, tag, attrs, text="", children=0):
@@ -20,13 +21,15 @@ def _node(element, tag, attrs, text="", children=0):
             "内置页面的结构、事件或数据绑定不符")
 
 
-def _booking(root):
+def _booking(root, evening):
     _node(root[1], "text", {}, "模拟时段 · 仅本页有效")
     for index, event, label in ((2, "chooseEarly", "上午 10:00"), (3, "chooseLate", "下午 14:00")):
         _node(root[index], "button", {"bindtap": event, "disabled": "{{booked}}"}, label)
-    _node(root[4], "text", {}, "{{message}}")
-    _node(root[5], "button", {"type": "primary", "bindtap": "reserve", "disabled": "{{booked}}"}, "模拟预约")
-    _node(root[6], "button", {"bindtap": "reset"}, "重置")
+    if evening:
+        _node(root[4], "button", {"bindtap": "chooseEvening", "disabled": "{{booked}}"}, "晚上 18:00")
+    _node(root[-3], "text", {}, "{{message}}")
+    _node(root[-2], "button", {"type": "primary", "bindtap": "reserve", "disabled": "{{booked}}"}, "模拟预约")
+    _node(root[-1], "button", {"bindtap": "reset"}, "重置")
 
 
 def _catalog(root, prefix):
@@ -53,9 +56,9 @@ def check_page(target, template, extensions, title, markup, script):
         raise ValueError("页面标记或平台指令不符") from exc
     _node(wrapper, "page", {}, children=1)
     root = wrapper[0]
-    _node(root, "view", {"class": "screen"}, children=7 if template == "booking" else 5)
+    _node(root, "view", {"class": "screen"}, children={"booking": 7, "booking3": 8, "catalog": 5}[template])
     _node(root[0], "text", {"class": "heading"}, title)
-    if template == "booking":
-        _booking(root)
+    if template in ("booking", "booking3"):
+        _booking(root, template == "booking3")
     else:
         _catalog(root, prefix)

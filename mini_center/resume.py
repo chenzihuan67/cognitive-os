@@ -8,6 +8,7 @@ from .templates import bundle
 from cognitive_os.studio_tools import require
 
 RECIPES = (("booking", "jade"), ("booking", "blue"), ("catalog", "jade"), ("catalog", "blue"))
+ALL = RECIPES + (("booking3", "jade"), ("booking3", "blue"))
 STATES = ("absent", "disabled", "enabled")
 PLATFORMS = ("wechat", "douyin")
 LIMIT = 128
@@ -16,7 +17,7 @@ LIMIT = 128
 def _stamp(payload):
     h = sha256(payload.encode("ascii"))
     for target in PLATFORMS:
-        for recipe in RECIPES:
+        for recipe in (RECIPES if payload.startswith("COS1.") else ALL):
             data = bundle(target, *recipe)
             h.update(snapshots.validate(data, target, *recipe).encode("ascii"))
     return h.hexdigest()[:24]
@@ -31,18 +32,21 @@ def checkpoint(desk, slots):
         for project in slots:
             count = snapshots.current(db, project)[0]
             require(0 <= count <= LIMIT, "版本超出便携码上限")
-            fields.append("".join(str(RECIPES.index(snapshots.read_version(db, project, i)[1:]))
+            fields.append("".join(str(ALL.index(snapshots.read_version(db, project, i)[1:]))
                                   for i in range(1, count + 1)))
+    if any(d in fields[2] + fields[3] for d in "45"):
+        fields[0] = "COS2"
     payload = ".".join(fields)
     return payload + "." + _stamp(payload)
 
 
 def restore(code):
     require(len(code) <= 300 and re.fullmatch(
-        r"COS1\.[012]{2}\.[0-3]{0,128}\.[0-3]{0,128}\.[a-f0-9]{24}", code), "回退码格式不符")
+        r"COS[12]\.[012]{2}\.[0-5]{0,128}\.[0-5]{0,128}\.[a-f0-9]{24}", code), "回退码格式不符")
     payload, stamp = code.rsplit(".", 1)
     require(stamp == _stamp(payload), "回退码或模板版本不符")
     _, states, *histories = payload.split(".")
+    require((code.startswith("COS2.")) == any(d in "".join(histories) for d in "45"), "回退码版本不符")
     handle = workspace.create(())
     with workspace.reopen(handle) as (desk, slots):
         for target, state in zip(PLATFORMS, states):
@@ -52,7 +56,7 @@ def restore(code):
                 desk.packs.change("disable", target)
         for project, history in zip(slots, histories):
             for index, digit in enumerate(history):
-                desk.save(project, index, *RECIPES[int(digit)])
+                desk.save(project, index, *ALL[int(digit)])
         require(checkpoint(desk, slots) == code, "副本校验失败")
     return handle
 

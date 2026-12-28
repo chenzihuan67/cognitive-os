@@ -129,7 +129,7 @@ def label(version):
     return f"v{revision} · {TEMPLATES[template]} · {TONES[color]}"
 
 
-def edit(desk, project, slot, ask, show, restore=False):
+def edit(desk, project, slot, ask, show, restore=False, queue=False):
     current = desk.version(project)
     expected = current[0]
     if restore:
@@ -139,7 +139,7 @@ def edit(desk, project, slot, ask, show, restore=False):
         source = int(ask("恢复哪个历史版本（数字） > "))
         preview = desk.preview(project, expected, revision=source)
     else:
-        template = {"1": "booking", "2": "catalog"}[ask("1 预约 / 2 商品目录 > ")]
+        template = {"1": "booking", "2": "catalog", "3": "booking3"}[ask("1 预约 / 2 商品目录 / 3 三时段预约 > ")]
         color = {"1": "jade", "2": "blue"}[ask("1 青绿 / 2 蓝色 > ")]
         preview = desk.preview(project, expected, template, color)
     proposed = preview["proposed"]
@@ -150,6 +150,16 @@ def edit(desk, project, slot, ask, show, restore=False):
     for target, delta in preview["targets"].items():
         show(NAMES[target] + " · " + "、".join(delta["changed"]))
         show(delta["before"] + " → " + delta["after"])
+    if queue:
+        from .jobs import register, process
+        show("仅允许后台追加这一版，10 分钟内有效。退出仍有效，不授权导出。")
+        choice = ask("输入 RUN 登记并执行 / QUEUE 仅登记 / 其他取消 > ")
+        if choice in ("RUN", "QUEUE"):
+            key = register(desk, project, preview)
+            show("任务号 " + key)
+            if choice == "RUN":
+                show("执行回执 " + json.dumps(process(desk, project, key, "run")))
+        return
     if ask("输入 SAVE 追加版本，其他输入取消 > ") != "SAVE":
         show("未保存")
         return
@@ -265,7 +275,7 @@ def run(desk, slots, ask=input, show=print):
         try:
             while True:
                 show("项目 " + choice + " · " + label(desk.version(project)))
-                action = ask("E 编辑 / R 恢复 / A 授权 / C 撤回 / D 导出 / S 记录 / M 模块 / 回车切换并撤权 > ")
+                action = ask("E 编辑 / J 任务 / T 近十项 / W 执行 / X 取消任务 / R 恢复 / A 授权 / C 撤回 / D 导出 / S 记录 / M 模块 / 回车切换并撤权 > ")
                 if not action:
                     break
                 try:
@@ -273,8 +283,15 @@ def run(desk, slots, ask=input, show=print):
                         report(desk, project, receipts, show)
                     elif action == "M":
                         manage(desk, ask, show)
-                    elif action in ("E", "R"):
-                        edit(desk, project, choice, ask, show, action == "R")
+                    elif action == "T":
+                        from .jobs import recent
+                        show(json.dumps(recent(desk, project)))
+                    elif action in ("X", "W"):
+                        from .jobs import process
+                        verb = "cancel" if action == "X" else "run"
+                        show(json.dumps(process(desk, project, ask("任务号 > "), verb)))
+                    elif action in ("E", "R", "J"):
+                        edit(desk, project, choice, ask, show, action == "R", action == "J")
                     elif action in ("A", "C", "D"):
                         target = {"1": "wechat", "2": "douyin"}[ask("1 微信 / 2 抖音 > ")]
                         if action == "A":

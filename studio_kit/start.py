@@ -91,6 +91,15 @@ def check(root):
 
 
 def main():
+    if sys.argv[1:] == ["--job"]:
+        from mini_center.jobs import request
+        try:
+            receipt = request(sys.stdin.buffer.read(513))
+        except Exception:
+            print('{"state":"unavailable"}')
+            sys.exit(2)
+        print(json.dumps(receipt))
+        return
     if sys.argv[1:] == ["--plan"]:
         from mini_center.proposal import request
         try:

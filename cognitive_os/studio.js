@@ -764,7 +764,7 @@ function drawMini(){
   if(rehearsal)row.append(button("刷新本机选择",()=>refresh()));
   for(const offer of offers){
     const name=offer.target==="wechat"?"微信":"抖音";
-    const template=offer.template==="catalog"?"商品目录":"预约";
+    const template=offer.template==="catalog"?"商品目录":offer.template==="booking3"?"三时段预约":"预约";
     const color=offer.color==="blue"?"蓝色":"青绿";
     row.append(button("下载"+name+"工程 · "+template+" · "+color+" · v"+offer.revision,async()=>{
       const epoch=miniEpoch;
