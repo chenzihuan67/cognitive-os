@@ -620,3 +620,68 @@ class BurstOrder(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "unsealed"):
                 burst.study(None, None, "wrong")
+
+
+class ClockDrift(unittest.TestCase):
+    def test_inverse_limits_hold_for_multiple_rate_changes(self):
+        from project_lab.clock_drift import _limits
+
+        # Different breakpoints from the six equal bins of the offline trial.
+        # Integrate every quarter second and check both anchor equalities.
+        for steps in product((-1, 0, 1), repeat=5):
+            if sum(steps):
+                continue
+            audio = F(0)
+            for i in range(21):
+                x = F(i, 4)
+                low, high = _limits(audio, F(5), F(1, 3))
+                self.assertLessEqual(low, x)
+                self.assertLessEqual(x, high)
+                if i in (0, 20):
+                    self.assertEqual((low, high), (x, x))
+                if i < 20:
+                    audio += F(3 + steps[i // 4], 12)
+
+    def test_drift_can_hide_the_order_even_with_matching_endpoints(self):
+        from project_lab.clock_drift import bounded_order
+
+        frames = [(k, k + 1, 10 <= k < 30) for k in range(40)]
+
+        def check(sound, r=F(1, 4)):
+            return bounded_order(frames, sound, duration=40, rate_error=r)
+
+        self.assertEqual(check((1, 2)), "sound_first")
+        self.assertEqual(check((38, 39)), "action_first")
+        self.assertEqual(check((14, 26)), "witnessed")
+        self.assertEqual(check((19, 21)), "inferred_overlap")
+        self.assertEqual(check((6, 7), 0), "sound_first")
+        self.assertEqual(check((6, 7)), "hold")
+
+    def test_common_window_must_have_its_own_witness(self):
+        from project_lab.clock_drift import bounded_order
+
+        frames = [(k, k + 1, None if 19 <= k < 21 else 6 <= k < 34) for k in range(40)]
+        # Both extreme windows intersect observed positives; their shared
+        # middle lies entirely in the missing part of the clock.
+        self.assertEqual(
+            bounded_order(frames, (16, 24), duration=40, rate_error=F(1, 6)),
+            "inferred_overlap",
+        )
+
+    def test_unknown_clock_is_not_agreement(self):
+        from project_lab.clock_drift import bounded_order
+
+        for duration, rate, sound in (
+            (1, 0, (0, 1)),
+            (2, True, (0, 1)),
+            (2, 1, (0, 1)),
+            (2, 0.1, (0, 1)),
+            (2, 0, (0, 3)),
+            (2, 0, (1, 1)),
+            (2, 0, (0,)),
+        ):
+            with (
+                self.subTest(duration=duration, rate=rate, sound=sound),
+                self.assertRaises(ValueError),
+            ):
+                bounded_order([(0, 2, None)], sound, duration=duration, rate_error=rate)
