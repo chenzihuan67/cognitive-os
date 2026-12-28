@@ -1,5 +1,6 @@
 """Offline synthetic control for sparse frames and uncertain endpoint clocks."""
 
+from argparse import ArgumentParser
 from collections import Counter
 from fractions import Fraction as F
 from itertools import combinations
@@ -66,7 +67,7 @@ def _oracle(grid, labels, readings, u, v):
     return orders.pop()
 
 
-def _study(grid, middle):
+def _study(grid, middle, actions):
     stats = Counter(
         cases=0,
         incomplete=0,
@@ -92,7 +93,7 @@ def _study(grid, middle):
         bounds = sync_bands.endpoint_windows(sound, **args)
         full = y[0][1] <= u and v <= y[12][0]
         require(full == (bounds.coverage == "full"))
-        for a, b in ((0, 12), (1, 11), (2, 10), (4, 8)):
+        for a, b in actions:
             labels = [a <= lft and rgt <= b for lft, rgt in grid]
             frames = [
                 (F(x, 2), F(z, 2), flag)
@@ -117,7 +118,12 @@ def _study(grid, middle):
     return dict(stats)
 
 
-def study():
+def study(*, edge_actions=False):
+    actions = (
+        ((0, 4), (8, 12), (0, 6), (6, 12))
+        if edge_actions
+        else ((0, 12), (1, 11), (2, 10), (4, 8))
+    )
     dense = [(i, i + 1) for i in range(12)]
     layouts = dict(
         dense=dense,
@@ -127,10 +133,16 @@ def study():
         long=dense[:3] + [(3, 9)] + dense[9:],
     )
     return {
-        name: {key: _study(grid, middle) for key, grid in layouts.items()}
+        name: {key: _study(grid, middle, actions) for key, grid in layouts.items()}
         for name, middle in (("endpoints", False), ("with_middle", True))
     }
 
 
 if __name__ == "__main__":
-    print(json.dumps(study(), sort_keys=True))
+    parser = ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument(
+        "--edge-actions",
+        action="store_true",
+        help="Use the separate control with actions at either end",
+    )
+    print(json.dumps(study(**vars(parser.parse_args())), sort_keys=True))
