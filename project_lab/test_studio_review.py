@@ -1731,6 +1731,77 @@ class HostLessons(TestCase):
         )
         return grant
 
+    def test_expiry_before_reconciliation_stops_without_showing_counts(self):
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        grant = self._two_additions()
+        app, (project, _) = self.app()
+        now = int(time() * 10**9)
+        original = lesson._lost_gains
+        calls = []
+        shown = []
+
+        def expire_after_strict(*args):
+            nonlocal now
+            counts = original(*args)
+            calls.append(1)
+            if len(calls) == 2:
+                now = grant["expires"] * 10**9
+            return counts
+
+        with (
+            patch.object(coverage, "time_ns", lambda: now),
+            patch.object(lesson, "_lost_gains", expire_after_strict),
+            patch.object(
+                lesson, "_verify_omissions", wraps=lesson._verify_omissions
+            ) as verify,
+        ):
+            with self.assertRaisesRegex(ValueError, "expired"):
+                studio_project.review(
+                    app,
+                    project,
+                    self.owner,
+                    grant,
+                    decide=lambda row: shown.append(row) or True,
+                )
+        self.assertEqual(len(calls), 2)
+        verify.assert_not_called()
+        self.assertFalse(shown)
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+
+    def test_retirement_at_reconciliation_cannot_deliver_or_reissue(self):
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        grant = self._two_additions()
+        app, (project, _) = self.app()
+        original = lesson._verify_omissions
+        shown = []
+
+        def retire(*args):
+            original(*args)
+            self.owner.retire_index(
+                **self.owner.plan_retirement(
+                    self.args[2], self.owner.indexes()["inventory"]
+                )
+            )
+
+        with patch.object(lesson, "_verify_omissions", side_effect=retire) as verify:
+            with self.assertRaisesRegex(ValueError, "retired|stale|changed"):
+                studio_project.review(
+                    app,
+                    project,
+                    self.owner,
+                    grant,
+                    decide=lambda row: shown.append(row) or True,
+                )
+        verify.assert_called_once()
+        self.assertFalse(shown)
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+
     def test_trial_exercises_classifiers_for_every_nonblank_omission(self):
         from project_lab import scenes, studio_project
 
