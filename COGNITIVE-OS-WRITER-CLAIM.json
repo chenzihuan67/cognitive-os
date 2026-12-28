@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-counts-c944676-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-endpoint-151a0ba-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 02:01:02 UTC",
-  "scope": "Isolated project_lab only: check aggregate feasibility of trial and omission counts, temporary Studio checkpoint load and expiry, and synthetic timing with two unreliable readings. No personal data, external models, production, hosted jobs or Windows.",
+  "claimedAt": "2026-12-28 02:30:59 UTC",
+  "scope": "Isolated project_lab and media_lab only. Check variable-rate endpoint bands, trial omission evidence and per-transaction owner verification on synthetic inputs in temporary Studio. No private data, hosted tasks, external models, production or Windows.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "151a0ba7cc4bc8fb615a25adc904027b3674e1bb",
-  "releasedAt": "2026-12-28 02:24:27 UTC",
-  "status": "Ten verified experiment commits with zero push workflows. See project_lab/DOUBLE-REVIEW.md, DOUBLE-REVIEW.json and PROGRESS.md. Isolated Linux CPU Studio caught nine extra votes after cancellation and stale acceptance after terminal resize. Fixed both. Batch 18 passed 67/67 at ac39d98 and batch 17 passed 74/74 at 15359f6. Synthetic four-case count feasibility agreed with enumeration. Two bad clock readings can misorder events, and a separate offline rate check costs extra holds. No private media, production, external models or Windows.",
-  "next": "Read current branch, handoff and claim before work. Review jointly feasible multi-removal counts and isolate checkpoint cost without caching authority across transactions. Prespecify uncertain endpoint timing controls before scoring. Do not repeat old matrices or trigger hosted jobs."
+  "experimentHead": "151a0ba7cc4bc8fb615a25adc904027b3674e1bb"
 }
