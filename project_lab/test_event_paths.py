@@ -1085,3 +1085,57 @@ class EndpointBands(unittest.TestCase):
         self.assertEqual(endpoint_order(frames, (12, 13), **args), "hold")
         with self.assertRaises(ValueError):
             endpoint_order(frames + [(13, 14, None)], (-1, 9), **args)
+
+
+class SparseWitness(unittest.TestCase):
+    def check_order(self, middle, expected):
+        from project_lab.sync_bands import endpoint_order
+
+        # Audio windows shift across a gap. The middle frame may still
+        # straddle both extreme windows even when they share no instant.
+        frames = [
+            (F(0), F(1, 4), True),
+            (F(1), F(5, 4), True),
+            *middle,
+            (F(9, 2), F(19, 4), True),
+            (F(5), F(21, 4), True),
+        ]
+        actual = endpoint_order(
+            frames,
+            (F(23, 8), F(25, 8)),
+            duration=6,
+            rate_error=F(1, 4),
+            start=(-F(1, 8), F(1, 8)),
+            finish=(F(47, 8), F(49, 8)),
+        )
+        self.assertEqual(actual, expected)
+
+    def test_long_frame_across_disjoint_extremes_is_direct(self):
+        self.check_order([(2, 4, True)], "witnessed")
+
+    def test_touching_an_extreme_or_filling_gap_with_unknown_is_not_direct(self):
+        # Removing both guards on one side leaves the touching edge
+        # unsupported. Splitting a long frame retains only continuity.
+        for row in ([(F(12, 5), 4, True)], [(2, F(18, 5), True)], [(2, 4, None)]):
+            with self.subTest(row=row):
+                self.check_order(row, "hold")
+        self.check_order([(2, 3, True), (3, 4, True)], "inferred_overlap")
+        self.check_order(
+            [(F(3, 2), 2, True), (2, 4, None), (4, F(9, 2), True)], "inferred_overlap"
+        )
+
+    def test_evidence_can_depend_on_the_label_explanation(self):
+        from project_lab.sync_bands import endpoint_order
+
+        # Observed 111 can be 100 or 001 with one adjacent error burst.
+        self.assertEqual(
+            endpoint_order(
+                [(x, x + F(1, 4), True) for x in (2, 3, 4)],
+                (1, 5),
+                duration=6,
+                rate_error=F(1, 4),
+                start=(-F(1, 8), F(1, 8)),
+                finish=(F(47, 8), F(49, 8)),
+            ),
+            "witnessed",
+        )

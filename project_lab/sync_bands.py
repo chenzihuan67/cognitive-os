@@ -119,10 +119,10 @@ def endpoint_order(frames, sound, *, duration, rate_error, start, finish, bands=
         finish=finish,
         bands=bands,
     )
-    return _order(frames, duration, result.first, result.last)
+    return _order(frames, duration, result.first, result.last, check_frame=True)
 
 
-def _order(frames, duration, first, last):
+def _order(frames, duration, first, last, *, check_frame=False):
     require(type(frames) in (list, tuple))
     if frames:
         require(type(frames[-1]) in (tuple, list) and len(frames[-1]) == 3)
@@ -131,14 +131,22 @@ def _order(frames, duration, first, last):
         # Validate even late frames on incomplete coverage. No clipped order.
         burst_order.decide(frames, (0, duration))
         return "hold"
-    early = burst_order.decide(frames, first)
+    left = burst_order._scan(frames, first)
+    early = burst_order._result(*left)
     if first == last or early in ("hold", "conflict"):
         return early
-    late = burst_order.decide(frames, last)
+    right = burst_order._scan(frames, last)
+    late = burst_order._result(*right)
     if early in _OVERLAP and late in _OVERLAP:
-        # Overlap follows by continuity, but a gap can hide direct evidence.
-        common = (last[0], first[1])
-        if common[0] < common[1] and burst_order.decide(frames, common) == "witnessed":
-            return "witnessed"
-        return "inferred_overlap"
+        # The aligned interface keeps its historic common-time rule.
+        if not check_frame and last[0] >= first[1]:
+            return "inferred_overlap"
+        # Each feasible label block needs an observed positive frame
+        # starting before the earliest end and ending after the latest
+        # start. A single long frame can satisfy both strict inequalities
+        # even when the windows do not intersect. These are frame counts,
+        # not a synthetic audio window made from incompatible endpoints.
+        edges, size, starts, _ = left
+        _, _, _, ends = right
+        return burst_order._result(edges, size, starts, ends)
     return early if early == late else "hold"
