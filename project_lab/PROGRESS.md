@@ -6,6 +6,8 @@
 
 ## 最新增量
 
+- 50229a3 让等待网页选择的邀请定期复核原材料绑定。Linux WaitingReview 4/4。完整离线 Chromium 页面已分步验证同名项目切换、退出、拒绝、接受及重载。c8d9c5e 又在完整页面依次拒绝仅收益、确认仅错答复现，未更改材料版本。见 [STUDIO-ENTRY.md](STUDIO-ENTRY.md)。未运行常驻服务、真实诊断、家庭机或全套回归。
+
 - cd9ffc0 在已启用的本机 Studio 实例接入所选项目，所有者终端负责启动与确认。Linux SelectedReview 6/6、离线 JS 4 项、两个独立进程模拟移除与恢复通过。未启动服务或跑完整浏览器。默认关闭，详见 [STUDIO-ENTRY.md](STUDIO-ENTRY.md)。
 
 - 21d09dc 正式 Studio 启动模块增加默认关闭的本机菜单，仅接受可信宿主预绑定的限时项目操作。Linux LocalLauncher 5/5，另验伪终端确认与跨进程撤回。详见 [STUDIO-ENTRY.md](STUDIO-ENTRY.md)。未接入常驻项目，未做新盲测、家庭验收或整套回归。
