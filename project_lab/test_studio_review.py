@@ -5198,16 +5198,9 @@ class AnswerCoverage(TestCase):
 
 # Keep class-qualified commands and case IDs stable. The two modules
 # partition unittest discovery so each local queue item keeps its limit.
-_PANEL_CASES = (
-    Console,
-    HostLessons,
-    LessonDisplay,
-    OrderedDisplay,
-    SwitchProject,
-    IndependentGrants,
-    FrameBreakdown,
-    ReviewProgress,
-)
+# HostLessons rebuilds real temporary indexes and exercises per-vote
+# permission checks. Isolate it so neither batch needs a longer deadline.
+_PANEL_CASES = (HostLessons,)
 
 
 def load_tests(loader, tests, pattern):

@@ -15,7 +15,7 @@ python -B -m project_lab.regression "$CHECK" --profile studio
 - 专用目录在第一批启动前绑定选择，首批中断也不能换成另一种选择。先逐份验证已有回执，确保批次连续且与当前选择一致，再依次补跑。源码、批次、解释器或已追踪依赖改变后，保留原目录，改用新目录开始验收。普通摘要只能发现误改。仍要求可信本地目录。
 - `profile_complete` 表示选中的批次已跑完，`complete` 只标记完整 18 批。工作室子集有跳过、预期失败或待办项也返回 2。默认全量入口保留原退出规则。这项本地检查不能替代系统回归、平台专有测试或日常部署验收。
 
-第 17 批曾超过 180 秒。保留原时限，将其中的面板用例单列第 18 批。单独调用 unittest 时，使用 `python -B -m unittest project_lab.test_studio_review project_lab.test_studio_panels` 才覆盖两组。按类或方法点名的旧命令仍适用。批次调整后请使用新的专用目录，原回执保留。
+第 17 批曾超过 180 秒。最初拆出面板用例后，第 18 批又接近上限。现将重建索引且逐阶段检查许可的 HostLessons 单列为第 18 批，其余工作室复核及面板用例在第 17 批。保留原时限和用例标识。单独调用 unittest 时，使用 `python -B -m unittest project_lab.test_studio_review project_lab.test_studio_panels` 才覆盖两组。按类或方法点名的旧命令仍适用。批次调整后请使用新的专用目录，原回执保留。
 
 以下是旧版的四批复验记录。工作室与恢复实验使用 [40a3ff2](https://github.com/chenzihuan67/cognitive-os/commit/40a3ff23c067a670c759f3770ad5f683b16beafd)，相关第 11、17 批共 79 项通过。随后本地入口 [262c12c](https://github.com/chenzihuan67/cognitive-os/commit/262c12cd20ec44e62f13522a763ecb7a44d29e27) 在 Linux CPU、Python 3.12.14 下运行四批共 161 项，全部通过，未跳过。两版计数有重叠，不相加。首次只运行一批，第二次复用一批并补齐其余三批，第三次检查四份回执且未重跑测试。详见数据文件。另测两种选择在首批中断后互换均被拒绝，以及超出子集长度的 `--limit 5` 在打开回归数据库前被拒绝。
 
