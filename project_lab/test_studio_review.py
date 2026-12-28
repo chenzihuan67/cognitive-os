@@ -1341,6 +1341,53 @@ class ProjectReview(TestCase):
         (task,) = app.snapshot()["tasks"]
         self.assertEqual(task["state"], "accepted")
 
+    def test_studio_local_entry_is_opt_in_and_never_dispatched(self):
+        from cognitive_os.studio import Studio
+        from cognitive_os.studio_server import dispatch
+
+        default, (first, second) = self.app()
+        with self.assertRaises(ValueError):
+            default.select_owner_review(first, self.owner, self.g)
+        with self.assertRaises(ValueError):
+            Studio(self.config, owner_reviews=1)
+        app = Studio(self.config, owner_reviews=True)
+        for name in ("select_owner_review", "cancel_owner_review"):
+            with self.assertRaises(KeyError):
+                dispatch(app, name, {})
+        slot, old = app.select_owner_review(first, self.owner, self.g)
+        other, show = app.select_owner_review(second, self.owner, self.g)
+        self.assertNotEqual(slot, other)
+        self.assertEqual(old(screen=_Panel(lambda: "a")), "closed")
+        self.assertFalse(app.snapshot()["tasks"])
+        with patch("project_lab.project._View.asset", side_effect=AssertionError("asset")):
+            self.assertEqual(show(screen=_Panel(lambda: "a")), "report_accepted")
+        self.assertEqual(show(screen=_Panel(lambda: "a")), "closed")
+        reopened = Studio(self.config)
+        with self.assertRaises(ValueError):
+            reopened.select_owner_review(second, self.owner, self.g)
+        (task,) = reopened.snapshot()["tasks"]
+        self.assertEqual((task["project"],task["state"]),(second,"accepted"))
+        for secret in (self.key,"indexed_cues","local-fixture",str(self.owner._view.root)):
+            self.assertNotIn(secret.encode(),reopened.path.read_bytes())
+
+    def test_studio_cancel_during_preview_blocks_late_accept(self):
+        from cognitive_os.studio import Studio
+
+        _, (first, second) = self.app()
+        app = Studio(self.config, owner_reviews=True)
+        _, show = app.select_owner_review(first, self.owner, self.g)
+        def cancel():
+            app.cancel_owner_review()
+            return "a"
+        screen = _Panel(cancel)
+        self.assertEqual(show(screen=screen), "closed")
+        self.assertFalse(screen.visible)
+        _, other = app.select_owner_review(second, self.owner, self.g)
+        self.assertEqual(other(screen=_Panel(lambda: "d")), "declined")
+        tasks = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual({t["project"]: t["state"] for t in tasks},
+                         {first:"cancelled",second:"cancelled"})
+
     def test_host_reopen_keeps_only_operation_not_result(self):
         from cognitive_os.studio import Studio
         from project_lab import studio_project

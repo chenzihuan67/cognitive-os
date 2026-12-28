@@ -57,7 +57,13 @@ def check(task):
 
 
 class Studio:
-    def __init__(self, instance):
+    def __init__(self, instance, *, owner_reviews=False):
+        require(type(owner_reviews) is bool, "复核开关必须为布尔值")
+        self._owner_desk = None
+        if owner_reviews:
+            # Only a trusted local host can opt in. No new RPC or persisted grants.
+            from project_lab.owner_console import ProjectDesk
+            self._owner_desk = ProjectDesk(self)
         self.root = plain(Path(instance).absolute()).parent
         self.path = state_database(instance, "studio.sqlite3")
         plain(self.path.parent)
@@ -100,6 +106,16 @@ class Studio:
         if kind in ("text","load","embedding") and policy is not None:
             require(name in policy["executors"], "owner.toml 未授权该执行模型")
         return policy["revision"] if policy else None
+
+    def select_owner_review(self, project, owner, grant):
+        """Bind one local, single-use review to an open Studio project."""
+        require(self._owner_desk is not None, "未启用本地所有者复核")
+        return self._owner_desk.select(project, owner, grant)
+
+    def cancel_owner_review(self):
+        """Invalidate the selection without closing the project or its other tasks."""
+        if self._owner_desk is not None:
+            self._owner_desk.close()
 
     def project(self, title):
         require(0 < len(title.strip()) <= 80, "请输入项目名称")
