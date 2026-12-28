@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-observation-85f285f-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-recheck-83c1f11-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 03:15:54 UTC",
-  "scope": "Isolated project_lab and media_lab only. Verify owner labels, selection and evidence before media access in temporary Studio, and separate synthetic nonadjacent timing errors. No production, private data, Windows, external models or hosted tasks.",
+  "claimedAt": "2026-12-28 03:46:34 UTC",
+  "scope": "Personal isolated project_lab and media_lab only. Verify live owner material and revision checks at use and return, and visual evidence without acoustic peaks. No production, private data, model calls, Windows or hosted work.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "83c1f1114601aef2e84e52695242d0a8565093ea",
-  "releasedAt": "2026-12-28 03:40:20 UTC",
-  "status": "Eight isolated experiment commits. See project_lab/SCATTER-REVIEW.md, SCATTER-REVIEW.json, MILESTONES.md and PROGRESS.md. Rejected nine mismatches before source access, stopped eight stale stages, validated removal and separate regrant. Offline separated errors and fixed-budget public peak controls. Both concurrent queues timed out, then serial Linux CPU batches 18 and 17 passed 33/33 and 119/119 in 140s and 145s retaining all 152 case IDs. No Windows, production, external models or new blind set.",
-  "next": "Check latest handoff and claim. Check actual scope of owner materials across revisions and visual support for actions not covered by measured acoustic peaks with a predeclared comparison. Previous feature caches contain no unused sample. Avoid repeated checks."
+  "experimentHead": "83c1f1114601aef2e84e52695242d0a8565093ea"
 }
