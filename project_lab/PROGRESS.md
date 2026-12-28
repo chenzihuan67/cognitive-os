@@ -6,6 +6,8 @@
 
 ## 最新增量
 
+- 2516c1d 本机复核等待按钮增加只读状态核对。离线 Chromium 两页争用只产生一个接受回执，旧响应未隐藏新邀请，撤回后按钮消失。旁观页不能延长在场时间。见 [STUDIO-ENTRY.md](STUDIO-ENTRY.md)。未测实际服务或家庭机。
+
 - 50229a3 让等待网页选择的邀请定期复核原材料绑定。Linux WaitingReview 4/4。完整离线 Chromium 页面已分步验证同名项目切换、退出、拒绝、接受及重载。c8d9c5e 又在完整页面依次拒绝仅收益、确认仅错答复现，未更改材料版本。见 [STUDIO-ENTRY.md](STUDIO-ENTRY.md)。未运行常驻服务、真实诊断、家庭机或全套回归。
 
 - cd9ffc0 在已启用的本机 Studio 实例接入所选项目，所有者终端负责启动与确认。Linux SelectedReview 6/6、离线 JS 4 项、两个独立进程模拟移除与恢复通过。未启动服务或跑完整浏览器。默认关闭，详见 [STUDIO-ENTRY.md](STUDIO-ENTRY.md)。
