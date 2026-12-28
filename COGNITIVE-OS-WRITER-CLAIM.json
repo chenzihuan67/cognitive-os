@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-status-9b14078-glDt",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 19:38:21 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "9b140780da26fba5f99b4625c04d147d25148fb0",
-  "status": "No channel changes or real requests"
+  "experimentHead": "949ebbd9b7d27d1a65f279e3c0b860d2a843568c",
+  "status": "Offline version-only Ship UI 15/15, no deployment or live connection.",
+  "releasedAt": "2026-12-28 19:40:34 UTC",
+  "next": "See project_lab/PROGRESS.md at 949ebbd."
 }
