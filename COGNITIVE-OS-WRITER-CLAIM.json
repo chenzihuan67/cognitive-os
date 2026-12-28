@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-tabs-cc7b56d-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-slot-beee8ff-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 06:16:16 UTC",
-  "scope": "Studio two-page selection, stale invitation state and offline isolation tests. No private data, hosting or deployment.",
+  "claimedAt": "2026-12-28 06:30:35 UTC",
+  "scope": "Match local Studio project numbers across terminal and narrow project views. Synthetic offline checks only.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "beee8ff7b6523237045fbe1c07eb1d00aba704a9",
-  "releasedAt": "2026-12-28 06:19:51 UTC",
-  "status": "Two-tab offline Chromium, stale invitation and replacement checks, one observer test and Node handlers. See project_lab/STUDIO-ENTRY.md and PROGRESS.md. No private data, Windows, live service or full regression.",
-  "next": "Check narrow same-name project selection and local terminal number. Keep owner details local and independent."
+  "experimentHead": "beee8ff7b6523237045fbe1c07eb1d00aba704a9"
 }
