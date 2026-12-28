@@ -623,6 +623,31 @@ class BurstOrder(unittest.TestCase):
 
 
 class ClockDrift(unittest.TestCase):
+    def test_public_clock_control_rejects_unsealed_replay(self):
+        from project_lab import clock_replay
+        from unittest.mock import patch
+
+        with patch.object(
+            clock_replay.replay.study,
+            "run",
+            side_effect=AssertionError("unexpected read"),
+        ):
+            with self.assertRaisesRegex(ValueError, "unsealed"):
+                clock_replay.study(None, None, "old")
+
+    def test_two_lobes_match_at_the_anchors_and_stay_within_budget(self):
+        from project_lab.clock_replay import _shift, RATES
+
+        length = F(31, 3)
+        for r in RATES:
+            for rate in (r, -r):
+                knots = [_shift(length * i / 4, length, rate) for i in range(5)]
+                self.assertEqual(knots[::2], [0, length / 2, length])
+                self.assertEqual(
+                    [(b - a) * 4 / length - 1 for a, b in zip(knots, knots[1:])],
+                    [rate, -rate, -rate, rate],
+                )
+
     def test_inverse_limits_hold_for_multiple_rate_changes(self):
         from project_lab.clock_drift import _limits
 
