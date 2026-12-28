@@ -238,14 +238,11 @@ def _summary(spec, preview):
             }
         )
     else:
-        from .sound_windows import KINDS
+        from .sound_windows import validate_counts
 
-        require(
-            kind == "sound"
-            and set(totals)
-            == {"peaks", "changed"} | {p + "_" + k for p in ("a", "b") for k in KINDS}
-        )
-        require(totals["changed"] <= totals["peaks"])
+        require(kind == "sound")
+        validate_counts(totals)
+        extra.append("只比较两种切分下的峰值分类，不能判断动作先后。")
     return [
         f"{title}   {totals[key]}" for key, title in _COLUMNS.items() if key in totals
     ] + extra

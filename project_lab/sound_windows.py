@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 import re
 
-from media_lab.portable import ID, label, require
+from media_lab.portable import ID, label, number, require
 from . import sample_projection as projection
 
 # media_lab.impacts.transients uses a 400-sample Hann window and an 80-sample
@@ -47,6 +47,51 @@ def counts(first, second):
             result[prefix + "_" + k] = row.count(k)
     result["changed"] = sum(a != b for a, b in zip(first, second, strict=True))
     return result
+
+
+def validate_counts(row):
+    """Check feasibility from approved marginals alone, without peak positions."""
+    require(
+        type(row) is dict
+        and set(row)
+        == {"peaks", "changed"} | {f"{side}_{k}" for side in ("a", "b") for k in KINDS}
+    )
+    require(all(number(x) for x in row.values()))
+    total, changed = row["peaks"], row["changed"]
+    require(changed <= total <= 4096)
+    for side in ("a", "b"):
+        require(sum(row[f"{side}_{k}"] for k in KINDS) == total)
+    # Neither plan changes the end of the clock. A peak at the track
+    # edge can only stay there or straddle a different cut.
+    require(row["a_outside"] == row["b_outside"])
+    available = total - row["a_outside"]
+    a, b = row["a_edge"], row["b_edge"]
+    for fixed in range(min(a, b) + 1):
+        first = row["a_straddle"] - (b - fixed)
+        second = row["b_straddle"] - (a - fixed)
+        moved = changed - (a + b - 2 * fixed)
+        remaining = available - (a + b - fixed)
+        if min(first, second, moved) < 0 or moved > remaining:
+            continue
+        # After matching the unchanged peaks, every remaining pair must
+        # have distinct kinds. Such a matching exists iff each kind's two
+        # residual counts sum to at most the number of moved peaks.
+        low = high = 0
+        for x, y in (
+            (first, second),
+            (row["a_crossing"], row["b_crossing"]),
+            (row["a_contained"], row["b_contained"]),
+        ):
+            lower = max(0, (x + y - moved + 1) // 2)
+            upper = min(x, y)
+            if lower > upper:
+                break
+            low += lower
+            high += upper
+        else:
+            if low <= remaining - moved <= high:
+                return
+    raise ValueError("inconsistent sound counts")
 
 
 @dataclass(frozen=True)

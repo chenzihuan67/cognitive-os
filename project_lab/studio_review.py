@@ -319,6 +319,10 @@ def _once(owner, grant, *, decide, host_guard):
             preview = jobs.preview(owner, task)
             require(all(number(x) for x in preview["totals"].values()))
             finding = spec["kind"]
+            if finding == "sound":
+                from .sound_windows import validate_counts
+
+                validate_counts(preview["totals"])
             if spec["kind"] == "paired":
                 from .joint_control import review
 

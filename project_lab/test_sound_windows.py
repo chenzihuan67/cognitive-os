@@ -171,6 +171,30 @@ class VariableClock(TestCase):
             calls, ["audio", "video", "peaks", "cut", "cut", "sum"][:where]
         )
 
+    def test_inconsistent_cut_totals_do_not_reach_decide(self):
+        from project_lab import studio_review, owner_console
+
+        wrong = audio.counts(["crossing", "contained"], ["crossing", "contained"])
+        # Same marginals with only one changed peak cannot be paired.
+        wrong["changed"] = 1
+        with self.assertRaises(ValueError):
+            owner_console._summary(self.grant, dict(totals=wrong, committed=False))
+        shown = []
+        original = coverage._Session.preview
+
+        def change(jobs, owner, key):
+            preview = original(jobs, owner, key)
+            return dict(preview, totals=wrong)
+
+        with (
+            patch.object(coverage._Session, "preview", change),
+            self.assertRaises(ValueError),
+        ):
+            studio_review.once(
+                self.owner, self.grant, decide=lambda row: shown.append(row) or True
+            )
+        self.assertFalse(shown)
+
     def test_studio_publishes_only_granted_cut_totals(self):
         self._review(None, None)
 
@@ -188,6 +212,31 @@ class VariableClock(TestCase):
 
 
 class AnalysisWindows(TestCase):
+    def test_peak_partitions_do_not_move_the_track_or_its_edges(self):
+        from project_lab.owner_console import _summary
+
+        def display(totals):
+            return _summary(dict(kind="sound"), dict(totals=totals, committed=False))
+
+        one = audio.counts(["contained"], ["contained"])
+        for wrong in (
+            dict(one, a_crossing=1),
+            dict(one, changed=1),
+            audio.counts(["outside"], ["contained"]),
+            audio.counts(["edge"], ["crossing"]),
+            audio.counts(["straddle"], ["outside"]),
+            dict(one, peaks=4097, a_contained=4097, b_contained=4097),
+        ):
+            with self.assertRaises(ValueError):
+                display(wrong)
+        for left, right in (
+            ([], []),
+            (["edge"], ["straddle"]),
+            (["straddle", "edge"], ["edge", "straddle"]),
+            (["crossing", "contained"], ["contained", "crossing"]),
+        ):
+            display(audio.counts(left, right))
+
     def test_local_windows_are_wider_than_one_sample(self):
         clock = [[k, k + 1, 1, 10] for k in range(4)]
         samples = [0, 279, 280, 1400, 1401, 1599, 1600, 1879, 1880, 6200, 6201, 6399]
