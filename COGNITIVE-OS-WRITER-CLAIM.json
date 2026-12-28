@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-tabs-cc7b56d-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 06:16:16 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "cc7b56dac0c23d17952a1bfa40deba23a5501a19"
+  "experimentHead": "beee8ff7b6523237045fbe1c07eb1d00aba704a9",
+  "releasedAt": "2026-12-28 06:19:51 UTC",
+  "status": "Two-tab offline Chromium, stale invitation and replacement checks, one observer test and Node handlers. See project_lab/STUDIO-ENTRY.md and PROGRESS.md. No private data, Windows, live service or full regression.",
+  "next": "Check narrow same-name project selection and local terminal number. Keep owner details local and independent."
 }
