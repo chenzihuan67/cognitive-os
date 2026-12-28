@@ -162,9 +162,24 @@ def export(desk, project, slot, target):
     require(hashlib.sha256(data).hexdigest() == result["sha256"] == offer["sha256"], "摘要不符")
     name = f"p{slot}-{target}-v{offer['revision']}-{secrets.token_hex(6)}.zip"
     path = plain(desk.app.path.parent.parent) / name
-    with path.open("xb") as out:
-        out.write(data)
+    _deliver(path, data)
     return path
+
+
+def _deliver(path, data):
+    """Only link a fully written and verified file. Never replace another export."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".mini-", suffix=".part") as out:
+        require(out.write(data) == len(data), "工程未写完")
+        out.flush()
+        os.fsync(out.fileno())
+        out.seek(0)
+        require(out.read(len(data) + 1) == data, "工程回读不符")
+        os.link(out.name, path)
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def manage(desk, ask, show):
@@ -214,6 +229,8 @@ def run(desk, slots, ask=input, show=print):
                             show("已导出 " + str(export(desk, project, choice, target)))
                 except (KeyError, ValueError):
                     show("输入、版本或授权不可用，请重新核对")
+                except OSError:
+                    show("操作未确认，请核对已有文件和模块状态。不会自动重试。")
         finally:
             for target in TARGETS:
                 desk.revoke(project, target)
@@ -229,7 +246,8 @@ def main():
     if args.only and arg != "new":
         parser.error("--only 仅可用于 new")
     try:
-        handle = create((args.only,) if args.only else tuple(TARGETS)) if arg == "new" else arg
+        targets = (args.only,) if args.only else tuple(TARGETS)
+        handle = create(targets) if arg == "new" else arg
         with reopen(handle) as (desk, slots):
             print("临时合成工作区，重开号", handle)
             run(desk, slots)

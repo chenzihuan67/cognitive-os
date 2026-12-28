@@ -163,3 +163,44 @@ class Reopen(unittest.TestCase):
             self.assertEqual(desk.packs.status()["wechat"], "enabled")
             archive, = self.root.glob("*.zip")
             self.assertEqual(archive.read_bytes(), bundle("wechat"))
+
+    def test_crash_between_write_and_link(self):
+        script = """
+import os, sys
+from mini_center import workspace as ws
+with ws.reopen(sys.argv[1]) as (desk, slots):
+    desk.app.selection = ("1", slots[0])
+    desk.allow(slots[0], "wechat", 120)
+    original = os.link
+    def cut(a, b, *args, **kwargs):
+        if sys.argv[2] == "after":
+            original(a,b,*args,**kwargs)
+        os._exit(75)
+    os.link = cut
+    ws.export(desk, slots[0], "1", "wechat")
+"""
+        for when in ("before", "after"):
+            child = subprocess.run([sys.executable, "-c", script, self.handle, when],
+                                   env=dict(os.environ, TMPDIR=str(self.base)), timeout=15)
+            self.assertEqual(child.returncode, 75)
+            delivered = list(self.root.glob("*.zip"))
+            if when == "before":
+                self.assertFalse(delivered)
+            else:
+                self.assertEqual(len(delivered), 1)
+                self.assertEqual(delivered[0].read_bytes(), bundle("wechat"))
+            with ws.reopen(self.handle) as (desk, slots):
+                self.assertFalse(desk.pending)
+                self.assertEqual(desk.version(slots[0])[0], 0)
+                self.assertEqual(list(self.root.glob("*.zip")), delivered)
+
+    def test_no_replace_or_false_success(self):
+        path = self.root/"already.zip"
+        path.write_bytes(b"preserve")
+        with self.assertRaises(FileExistsError):
+            ws._deliver(path, b"new")
+        self.assertEqual(path.read_bytes(), b"preserve")
+        with patch.object(os,"fsync",side_effect=OSError("simulated")):
+            with self.assertRaises(OSError):
+                ws._deliver(self.root/"incomplete.zip", b"new")
+        self.assertFalse((self.root/"incomplete.zip").exists())
