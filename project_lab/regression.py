@@ -191,6 +191,7 @@ _STUDIO = (
     "project_lab.test_reel_coverage",
     "project_lab.test_studio_lessons",
     "project_lab.test_studio_review",
+    "project_lab.test_studio_panels",
 )
 
 

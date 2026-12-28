@@ -4572,3 +4572,29 @@ class AnswerCoverage(TestCase):
         self.assertIn("普通后   0 / 3 / 9   作答 3/12", lines)
         self.assertIn("增补后   0 / 3", lines)
         self.assertNotIn("两个编码器同答", str(lines))
+
+
+# Keep class-qualified commands and case IDs stable. The two modules
+# partition unittest discovery so each local queue item keeps its limit.
+_PANEL_CASES = (
+    Console,
+    HostLessons,
+    LessonDisplay,
+    OrderedDisplay,
+    SwitchProject,
+    IndependentGrants,
+    FrameBreakdown,
+    ReviewProgress,
+)
+
+
+def load_tests(loader, tests, pattern):
+    def remaining(suite):
+        for item in suite:
+            if isinstance(item, TestCase):
+                if type(item) not in _PANEL_CASES:
+                    yield item
+            else:
+                yield from remaining(item)
+
+    return loader.suiteClass(remaining(tests))

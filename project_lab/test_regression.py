@@ -297,6 +297,34 @@ class LocalStudio(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.object(r, "binding", return_value="pinned"))
 
+    def test_review_batches_cover_each_original_method_once(self):
+        from project_lab import (
+            test_studio_review as review,
+            test_studio_panels as panels,
+        )
+
+        def ids(suite):
+            for test in suite:
+                if isinstance(test, unittest.TestCase):
+                    yield test.id()
+                else:
+                    yield from ids(test)
+
+        loader = unittest.TestLoader()
+        expected = [
+            name
+            for item in vars(review).values()
+            if isinstance(item, type) and issubclass(item, unittest.TestCase)
+            for name in ids(loader.loadTestsFromTestCase(item))
+        ]
+        a, b = [
+            list(ids(loader.loadTestsFromModule(module))) for module in (review, panels)
+        ]
+        self.assertTrue(a and b)
+        self.assertEqual(len(a + b), len(set(a + b)))
+        self.assertCountEqual(a + b, expected)
+        self.assertFalse(loader.errors)
+
     def test_local_resume_reuses_only_the_matching_profile(self):
         with patch.object(
             r.audit, "run", side_effect=[example(), KeyboardInterrupt()]
@@ -314,16 +342,17 @@ class LocalStudio(unittest.TestCase):
             self.assertFalse(part["profile_complete"])
             self.assertEqual((part["ran"], part["reused"]), (1, 1))
             done = r.run(self.root, profile="studio")
-            self.assertEqual(done["batches"], [3, 11, 15, 17])
+            self.assertEqual(done["batches"], [3, 11, 15, 17, 18])
             self.assertEqual(
-                [q.kwargs["project_batch"] for q in jobs.call_args_list], [10, 14, 16]
+                [q.kwargs["project_batch"] for q in jobs.call_args_list],
+                [10, 14, 16, 17],
             )
             self.assertTrue(done["profile_complete"])
             self.assertFalse(done["complete"])
-            self.assertEqual(done["totals"]["skipped"], 4)
+            self.assertEqual(done["totals"]["skipped"], 5)
             again = r.run(self.root, profile="studio")
-            self.assertEqual((again["ran"], again["reused"]), (0, 4))
-            self.assertEqual(jobs.call_count, 3)
+            self.assertEqual((again["ran"], again["reused"]), (0, 5))
+            self.assertEqual(jobs.call_count, 4)
 
     def test_full_receipt_and_unrecognized_profiles_never_select_work(self):
         with patch.object(r.audit, "run", return_value=example()) as jobs:

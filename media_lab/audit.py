@@ -35,6 +35,7 @@ PROJECT_BATCHES = tuple(
         "studio_lessons",
         "teaching_trial traces transitions video visual workbench",
         "studio_review",
+        "studio_panels",
     )
 )
 TIME_LIMIT = 180
