@@ -5,6 +5,11 @@ import json
 import sys
 from pathlib import Path
 
+if __name__ == "__main__" and sys.argv[1:] == ["host-check"]:
+    from cognitive_os.host_check import cli
+    raise SystemExit(cli())
+
+
 from .jobs import Lab
 from .local import ROOT, compute, require
 from .pair import read, unique

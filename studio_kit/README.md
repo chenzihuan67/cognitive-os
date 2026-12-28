@@ -35,3 +35,9 @@ Codex 可调用同一命令，Studio 内部使用 mini_center.proposal.preview�
 4. 旧模板不变。历史中有三时段配方时使用 COS2，其他仍用 COS1。回退到副本不复制排队任务或回执。旧程序不能识别 COS2，请保留原程序与原工作区。
 
 与普通工作室及商业接口分开。未接入家庭设备、官方编译或真机测试。
+
+## 本机宿主诊断
+
+已有完整可信源码的本机进程可用 `python -B -S -m compute_lab host-check`。整合启动器也可用 `python -I -S -B studio_kit/start.py --host-check`，打包版仍须先通过原清单核验。无需输入实例、文件路径、账号或任务号。仅测试同一代码目录下的开发中心和临时合成实例，不检查其他安装目录。
+
+只有退出码 0 且 state 为 verified 表示本次本机自检完成。not_installed 表示此副本没有开发中心，incomplete 表示必需文件不齐或路径异常。failed 只显示失败阶段，timeout、unavailable、unverified 均没有可靠成功证据。启动器清单不通过时直接退出，不启动诊断。connection 固定为 not_checked，不能从本机结果推断家庭设备在线或离线。远端没有此命令，未收到回执也不能认定设备未安装。

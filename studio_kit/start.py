@@ -37,6 +37,11 @@ if __name__ == "__main__":
     preflight(root)
     sys.path.insert(0, str(root))
 
+if __name__ == "__main__" and sys.argv[1:] == ["--host-check"]:
+    from cognitive_os.host_check import cli
+    raise SystemExit(cli())
+
+
 from init_instance import initialize
 from cognitive_os import instance_archive
 from cognitive_os.studio import Studio
