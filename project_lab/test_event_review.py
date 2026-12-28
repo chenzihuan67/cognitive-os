@@ -166,6 +166,27 @@ class Review(unittest.TestCase):
             self.ask(**args, cancel=lambda: self.first.calls >= 9)
         self.assertEqual((self.first.calls, self.second.calls), (9, 8))
 
+    def test_retiring_on_first_event_picture_stops_both_sampling_grids(self):
+        from project_lab import event_frames
+
+        changed = []
+
+        def retire():
+            if movie.called and not changed:
+                self.live().drop_index(self.second)
+                changed.append(True)
+            return False
+
+        with (
+            patch.object(decode, "video", wraps=decode.video) as movie,
+            patch.object(event_frames, "_rgb", wraps=event_frames._rgb) as pixels,
+            self.assertRaisesRegex(ValueError, "retired"),
+        ):
+            self.ask(cross_sample=True, cancel=retire)
+        self.assertTrue(changed)
+        pixels.assert_not_called()
+        self.assertEqual((self.first.calls, self.second.calls), (0, 0))
+
     def test_last_encoder_cancellation_stops_before_decoder_tail(self):
         replay = decode.frames
 

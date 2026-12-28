@@ -214,7 +214,7 @@ def suggest(
     require(len(profiles) == len(set(profiles)) == 2, "two different encoders required")
 
     def checkpoint():
-        require(not cancel(), "event review cancelled")
+        require(cancel() is False, "event review cancelled")
         require(profiles == [vision.profile(e) for e in encoders], "encoder changed")
 
     checkpoint()
@@ -231,8 +231,7 @@ def suggest(
         cross_sample,
     )
 
-    def guard():
-        checkpoint()
+    def check_source():
         with view.transaction() as (db, _):
             require(
                 indexes.review_generation(db) == generation,
@@ -241,9 +240,18 @@ def suggest(
 
         cancel.check()
 
-    cancel.check()
+    def guard():
+        checkpoint()
+        check_source()
+
+    check_source()
     decoded, sampled = event_frames._observe(
-        blob, indexed, windows, cancel, cross_sample=cross_sample
+        blob,
+        indexed,
+        windows,
+        cancel,
+        cross_sample=cross_sample,
+        check_source=check_source,
     )
     good = [r for r in sampled if r["status"] == "sampled"]
     results = [dict(r, confirmed=False) for r in sampled]
@@ -259,7 +267,7 @@ def suggest(
                 )
                 cancel.check()
                 data = view.asset(db, source)
-            cancel.check()
+            check_source()
             support.append((name, vectors, transitions.usable(source, data, units)))
             del data
         veto = None

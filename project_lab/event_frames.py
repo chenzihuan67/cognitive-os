@@ -68,7 +68,7 @@ def _summary(selected):
     return digest(encoded(["event-rgb24/1", selected]))
 
 
-def _observe(blob, indexed, windows, cancel, *, cross_sample=False):
+def _observe(blob, indexed, windows, cancel, *, cross_sample=False, check_source=None):
     # Keep both grids on the same display clock. A second grid has its own
     # slots and may never borrow frames from the primary grid of its event.
     require(type(cross_sample) is bool)
@@ -85,7 +85,9 @@ def _observe(blob, indexed, windows, cancel, *, cross_sample=False):
     position = matched = decoded = 0
     end = Fraction()
     for span, frame in decode.video(blob, continuous=True):
-        require(not cancel(), "event check cancelled")
+        require(cancel() is False, "event check cancelled")
+        if check_source is not None:
+            check_source()
         left, right = bounds({"span": span})
         require(left == end and left < right <= 120, "discontinuous display clock")
         end = right
@@ -146,15 +148,13 @@ def _observe(blob, indexed, windows, cancel, *, cross_sample=False):
     return decoded, answers
 
 
-def _event_pcm(item, blob, length, windows, reference, cancel):
+def _event_pcm(item, blob, length, windows, reference, active):
     """Check complete sample cells on the same half-open timeline as the video."""
-
-    def active():
-        require(not cancel(), "event check cancelled")
 
     active()
     captured = []
     _verify_audio(item, blob, captured.append)
+    active()
     (samples,) = captured
     rate = 16000
     require(
@@ -215,7 +215,7 @@ def check(
     audio = pcm_proof or pcm_reference is not None
     cancel = _Deadline(view, expires, cancel)
     windows = _windows(events)
-    require(not cancel(), "event check cancelled")
+    require(cancel() is False, "event check cancelled")
     with view.transaction() as (db, doc):
         require(
             key in doc["items"] and doc["items"][key]["scope"] == scope,
@@ -244,15 +244,27 @@ def check(
         indexed = [u["span"] for u in item["units"] if u["channel"] == "frame"]
         cancel.check()
         blob = view.asset(db, item["assets"][0])
+
+    def check_source():
+        # Re-enter the bound view after the caller has had a chance to
+        # revise or withdraw the source. Never hold the gate across a callback.
+        with view.transaction():
+            cancel.check()
+
+    def active():
+        require(cancel() is False, "event check cancelled")
+        check_source()
+
     extra = {}
     if audio:
         extra["pcm"] = _event_pcm(
-            item, blob, plans[0][2], windows, pcm_reference, cancel
+            item, blob, plans[0][2], windows, pcm_reference, active
         )
-        require(view.current() == stamp, "stale event source")
-    cancel.check()
-    decoded, answers = _observe(blob, indexed, windows, cancel)
-    require(not cancel(), "event check cancelled")
+    check_source()
+    decoded, answers = _observe(
+        blob, indexed, windows, cancel, check_source=check_source
+    )
+    require(cancel() is False, "event check cancelled")
     require(view.current() == stamp, "stale event source")
     cancel.check()
     return dict(

@@ -191,6 +191,25 @@ class Events(unittest.TestCase):
         ):
             self.check_events((0, 5, 16))
 
+    def test_withdrawal_on_first_event_picture_stops_before_pixels(self):
+        from project_lab import event_frames
+
+        def stop():
+            if movie.called and not changed:
+                self.p.withdraw(self.key)
+                changed.append(True)
+            return False
+
+        changed = []
+        with (
+            patch.object(decode, "video", wraps=decode.video) as movie,
+            patch.object(event_frames, "_rgb", wraps=event_frames._rgb) as pixels,
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            self.check_events((0, 5, 16), cancel=stop)
+        self.assertTrue(changed)
+        pixels.assert_not_called()
+
     def test_cancel_during_decode_and_withdraw_before_return(self):
         steps = iter([False] * 5 + [True])
         with self.assertRaisesRegex(ValueError, "cancelled"):

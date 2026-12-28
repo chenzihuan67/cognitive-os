@@ -119,6 +119,26 @@ class EventPCM(unittest.TestCase):
             self.ask(-1, pcm_proof=True)
         self.assertNotIn("pcm", self.ask(-1))
 
+    def test_source_withdrawn_before_audio_never_opens_the_track(self):
+        view = self.owner._view
+        changed = []
+
+        def change():
+            if read.called and not changed:
+                self.live().withdraw(self.clips[0])
+                changed.append(True)
+            return False
+
+        with (
+            patch.object(view, "asset", wraps=view.asset) as read,
+            patch.object(decode, "waveform", wraps=decode.waveform) as wave,
+            patch.object(decode, "video", side_effect=AssertionError("late frame")),
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            self.ask(pcm_proof=True, cancel=change)
+        self.assertTrue(changed)
+        wave.assert_not_called()
+
     def test_cancel_after_waveform_and_invalidate_withdrawn_item(self):
         with (
             patch.object(decode, "waveform", wraps=decode.waveform) as wave,
