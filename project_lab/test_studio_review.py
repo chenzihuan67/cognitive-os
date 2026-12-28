@@ -1090,6 +1090,78 @@ class ProjectReview(TestCase):
         projects = [dispatch(app, "project", dict(title="Same name")) for _ in range(2)]
         return app, projects
 
+    def test_unapproved_or_substituted_totals_stop_before_callback(self):
+        from project_lab import studio_project
+        from project_lab.project import _View
+
+        app, (project, _) = self.app()
+        reel = dict(
+            self.reel(),
+            windows=[[1, 2, 2]],
+            channel="speech",
+            allow_channel_presence=True,
+        )
+        missing = dict(self.g, channel="speech")
+        extra = dict(missing, allow_frame_breakdown=True, allow_interior_gaps=True)
+        order = dict(
+            kind="ordered_frames",
+            scope="public",
+            item=self.key,
+            allow_full_decode=False,
+            first=[0, 4, 16],
+            second=[1, 2, 2],
+            gap_ms=250,
+            expires=self.g["expires"],
+        )
+        shown = []
+        actual = coverage._Session.preview
+        cases = (
+            (
+                missing,
+                dict(items_without_rows=1, items_with_match=0, items_without_match=0),
+                1,
+            ),
+            (missing, dict(partial_frame_cues=0, unobserved_cues=0), 1),
+            (dict(missing, allow_frame_breakdown=True), dict(interior_gap_cues=0), 1),
+            (extra, dict(interior_gap_cues=1), 1),
+            (reel, dict(items_without_rows=2), 2),
+            (reel, dict(items_without_rows=0, items_without_match=1), 1),
+            (order, dict(both_windows=0, within_gap=1), 1),
+            (order, dict(within_gap=0), 1),
+        )
+        with patch.object(_View, "asset", side_effect=AssertionError("payload")):
+            for i, (grant, changes, active) in enumerate(cases):
+
+                def changed(jobs, owner, key):
+                    saved = actual(jobs, owner, key)
+                    self.assertEqual(saved["active_items"], 1)
+                    totals = dict(saved["totals"], **changes)
+                    self.assertNotEqual(totals, saved["totals"])
+                    return dict(saved, totals=totals, active_items=active)
+
+                with (
+                    self.subTest(case=i),
+                    patch.object(coverage._Session, "preview", changed),
+                ):
+                    with self.assertRaises(ValueError):
+                        studio_project.review(
+                            app,
+                            project,
+                            self.owner,
+                            grant,
+                            decide=lambda row: shown.append(i) or False,
+                        )
+            self.assertEqual(shown, [])
+            self.assertEqual(
+                [r["state"] for r in app.snapshot()["tasks"]],
+                ["cancelled"] * len(cases),
+            )
+            clean = studio_project.review(
+                app, project, self.owner, reel, decide=lambda row: True
+            )
+            self.assertEqual(clean["active_items"], 1)
+            self.assertEqual(clean["totals"]["items_without_rows"], 1)
+
     def test_host_reopen_keeps_only_operation_not_result(self):
         from cognitive_os.studio import Studio
         from project_lab import studio_project
@@ -2386,6 +2458,22 @@ class OrderedDisplay(TestCase):
             second=[1, 2, 2],
             gap_ms=250,
         )
+
+    def test_gap_report_must_fit_the_authorized_cuts(self):
+        from project_lab.owner_console import _summary
+
+        def show(ms, close):
+            return _summary(
+                dict(self.grant, gap_ms=ms),
+                dict(committed=False, totals=dict(both_windows=1, within_gap=close)),
+            )
+
+        # The gap is at least 250 ms and shorter than the total span.
+        for valid in ((249, 0), (250, 0), (250, 1), (1000, 1)):
+            self.assertTrue(show(*valid))
+        for invalid in ((249, 1), (1000, 0)):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                show(*invalid)
 
     def test_exact_gap_limit_adjacent_cuts_and_no_asset_fallback(self):
         from project_lab import studio_review, owner_console

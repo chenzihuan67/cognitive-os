@@ -295,6 +295,78 @@ def _error_changes(totals):
     return rows
 
 
+def _order_counts(spec, totals):
+    from fractions import Fraction
+    from .ordered_frames import request
+
+    require(set(totals) == {"both_windows", "within_gap"})
+    require(all(number(x) for x in totals.values()))
+    require(totals["within_gap"] <= totals["both_windows"] <= 1)
+    if not totals["both_windows"]:
+        return
+    # A complete frame in each cut bounds the closest possible distance.
+    # At the lower bound equality is possible, not mandatory.
+    order = request(spec)
+    (start, stop), (left, right) = order.spans
+    limit = Fraction(order.gap_ms, 1000)
+    if totals["within_gap"]:
+        require(Fraction(*left) - Fraction(*stop) <= limit)
+    else:
+        require(limit < Fraction(*right) - Fraction(*start))
+
+
+def _cue_counts(spec, totals, active):
+    """Only allow the projections selected for this particular review."""
+    require(all(number(v) for v in totals.values()))
+    require(type(spec["compare_frames"]) is bool)
+    for flag in (
+        "allow_channel_presence",
+        "allow_frame_breakdown",
+        "allow_interior_gaps",
+    ):
+        require(type(spec.get(flag, False)) is bool)
+    keys = {"indexed_cues"}
+    if spec["compare_frames"]:
+        keys.add("frame_covered_cues")
+    if spec.get("allow_frame_breakdown"):
+        require(
+            spec["allow_frame_breakdown"] is True and spec["compare_frames"] is True
+        )
+        keys.update(("partial_frame_cues", "unobserved_cues"))
+    if spec.get("allow_interior_gaps"):
+        require(
+            spec["allow_interior_gaps"] is True
+            and spec.get("allow_frame_breakdown") is True
+        )
+        keys.add("interior_gap_cues")
+    presence = spec.get("allow_channel_presence", False)
+    categories = ("items_with_match", "items_without_match", "items_without_rows")
+    if presence:
+        keys.update(categories)
+    require(set(totals) == keys)
+    if presence:
+        hits = totals["items_with_match"]
+        cues = totals["indexed_cues"]
+        require(number(active, 1) and sum(totals[k] for k in categories) == active)
+        require(hits <= cues and bool(hits) == bool(cues))
+        if spec["kind"] == "cues" and "windows" in spec:
+            require(active == len({row[0] for row in spec["windows"]}))
+        if spec["kind"] == "reel_cues" and "keys" in spec:
+            # Unused declared clips do not contribute to any category.
+            require(active <= len(spec["keys"]))
+    if spec["compare_frames"]:
+        require(totals["frame_covered_cues"] <= totals["indexed_cues"])
+        if spec.get("allow_frame_breakdown"):
+            require(
+                totals["frame_covered_cues"]
+                + totals["partial_frame_cues"]
+                + totals["unobserved_cues"]
+                == totals["indexed_cues"]
+            )
+        if spec.get("allow_interior_gaps"):
+            require(totals["interior_gap_cues"] <= totals["unobserved_cues"])
+
+
 def _duration_bounds(spec, totals):
     """Use only the granted cuts. No access to assets or the frame index."""
     from fractions import Fraction
@@ -448,7 +520,11 @@ def _once(owner, grant, *, decide, host_guard):
             )
             require(all(number(x) for x in preview["totals"].values()))
             finding = spec["kind"]
-            if finding == "duration":
+            if finding in ("cues", "reel_cues"):
+                _cue_counts(spec, preview["totals"], preview["active_items"])
+            elif finding == "ordered_frames":
+                _order_counts(spec, preview["totals"])
+            elif finding == "duration":
                 _duration_bounds(spec, preview["totals"])
             elif finding == "sound":
                 from .sound_windows import validate_counts
@@ -463,6 +539,16 @@ def _once(owner, grant, *, decide, host_guard):
                 )
                 withheld, errors = _trial_counts(spec, preview["totals"])
                 finding = review(preview["totals"])
+            # Reel projections may use fewer items than the declared list.
+            # Compare to this live, owner-bound job without reopening a clip.
+            binding = jobs._bound(owner, task)
+            require(
+                preview["active_items"] == binding.count
+                and encoded(preview["totals"]) == binding.totals,
+                "owner preview changed",
+            )
+            binding.check_time(view)
+            require(not binding.ended.is_set())
             proposal = dict(**preview, finding=finding, committed=False)
             if spec["kind"] == "paired":
                 # Derived locally from already permitted counts. Never send

@@ -137,8 +137,7 @@ def _summary(spec, preview):
     if kind == "paired":
         return _lesson_rows(spec, totals)
     if kind == "ordered_frames":
-        require(set(totals) == {"both_windows", "within_gap"})
-        require(totals["within_gap"] <= totals["both_windows"] <= 1)
+        studio_review._order_counts(spec, totals)
         if not totals["both_windows"]:
             return ["至少有一段缺少完整帧，暂缓判断。"]
         return [
@@ -150,45 +149,10 @@ def _summary(spec, preview):
         ]
     extra = []
     if kind in ("cues", "reel_cues"):
-        keys = {"indexed_cues"}
+        studio_review._cue_counts(spec, totals, preview.get("active_items"))
         if spec["compare_frames"]:
-            keys.add("frame_covered_cues")
-        if spec.get("allow_frame_breakdown"):
-            require(
-                spec["allow_frame_breakdown"] is True and spec["compare_frames"] is True
-            )
-            keys.update(("partial_frame_cues", "unobserved_cues"))
-        if spec.get("allow_interior_gaps"):
-            require(
-                spec["allow_interior_gaps"] is True
-                and spec.get("allow_frame_breakdown") is True
-            )
-            keys.add("interior_gap_cues")
-        presence = spec.get("allow_channel_presence", False)
-        require(type(presence) is bool)
-        categories = ("items_with_match", "items_without_match", "items_without_rows")
-        if presence:
-            keys.update(categories)
-        require(set(totals) == keys)
-        if presence:
-            active = preview.get("active_items")
-            hits = totals["items_with_match"]
-            cues = totals["indexed_cues"]
-            require(number(active, 1) and sum(totals[k] for k in categories) == active)
-            require(hits <= cues and bool(hits) == bool(cues))
-        if spec["compare_frames"]:
-            require(totals["frame_covered_cues"] <= totals["indexed_cues"])
-            if spec.get("allow_frame_breakdown"):
-                require(
-                    totals["frame_covered_cues"]
-                    + totals["partial_frame_cues"]
-                    + totals["unobserved_cues"]
-                    == totals["indexed_cues"]
-                )
-            if spec.get("allow_interior_gaps"):
-                require(totals["interior_gap_cues"] <= totals["unobserved_cues"])
-                if totals["interior_gap_cues"]:
-                    extra.append("空缺两侧有画面，不能据此推断画面中事件的先后。")
+            if spec.get("allow_interior_gaps") and totals["interior_gap_cues"]:
+                extra.append("空缺两侧有画面，不能据此推断画面中事件的先后。")
             if totals["indexed_cues"] > totals["frame_covered_cues"]:
                 extra.append("部分时标缺少连续画面支持，暂缓判断。")
         if not totals["indexed_cues"]:
