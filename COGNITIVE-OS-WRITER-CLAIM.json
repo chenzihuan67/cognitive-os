@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-backup-f359d12-oAQT",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 19:15:58 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "f359d124af31aa8c4b70013ac37c6098b566f95c",
-  "status": "Checking offline archive and queue binding"
+  "experimentHead": "aaddfe5a2a122ac34897ea3bd987472d654a401a",
+  "status": "Archive queue isolation and preflight verified, Linux targeted 49/49. No deployment.",
+  "releasedAt": "2026-12-28 19:19:12 UTC",
+  "next": "See project_lab/PROGRESS.md and mini_center/README.md at aaddfe5."
 }
