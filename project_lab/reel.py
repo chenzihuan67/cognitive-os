@@ -137,7 +137,11 @@ def _stream(
                 for a in item["assets"][1:]:
                     view.asset(db, a)
         if primary_deadline is not None:
-            primary_deadline.check()
+            # The source may have been withdrawn as the blob read closed.
+            # Check cancellation outside the lock, then the bound revision.
+            require(primary_deadline() is False, "projection cancelled")
+            with view.transaction():
+                primary_deadline.check()
 
         def observe(samples):
             if pcm.enabled:

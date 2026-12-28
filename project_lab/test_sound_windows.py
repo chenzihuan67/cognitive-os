@@ -331,6 +331,33 @@ class Studio(TestCase):
         self.jobs.accept(self.owner, q)
         return self.jobs.result(self.owner, q)
 
+    def test_withdrawal_as_read_closes_prevents_sound_decode(self):
+        from contextlib import contextmanager
+
+        view = self.owner._view
+        transaction = view.transaction
+        withdrawn = []
+
+        @contextmanager
+        def close_read():
+            with transaction() as pair:
+                yield pair
+            if read.called and not withdrawn:
+                Project(self.root, head(self.root)).withdraw(self.key)
+                withdrawn.append(True)
+
+        with (
+            patch.object(view, "transaction", close_read),
+            patch.object(view, "asset", wraps=view.asset) as read,
+            patch.object(decode, "waveform", wraps=decode.waveform) as wave,
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            self.issue()
+        self.assertEqual(withdrawn, [True])
+        read.assert_called_once()
+        wave.assert_not_called()
+        self.assertFalse(self.jobs._issued or self.jobs._measuring)
+
     def test_withdrawal_on_first_picture_closes_the_movie(self):
         from project_lab import reel
 
