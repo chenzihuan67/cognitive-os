@@ -423,14 +423,17 @@ class _Screen:
         # A busy input stream must not hold the preview past its deadline.
         for _ in range(16):
             key = self.read(timeout=0)
+            if key is None and before_print is not None:
+                # The guard can block on the host while the screen is blank.
+                # Discard keys typed during it and revalidate before rendering.
+                before_print()
+                key = self.read(timeout=0)
             if key is None:
                 break
             if key in ("c", "q"):
                 raise EOFError
         else:
             raise EOFError
-        if before_print is not None:
-            before_print()
         _foreground()
         print("\n".join(lines), flush=True)
 

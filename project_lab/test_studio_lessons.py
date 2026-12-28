@@ -28,6 +28,23 @@ def sample():
 
 
 class Counters(TestCase):
+    def test_wrong_and_held_can_only_swap_in_the_same_group(self):
+        report = sample()
+        report["changes"].update(lost=[], gained=[])
+        for wrong in ("wrong", "novel_wrong"):
+            for held in ("held", "novel_held"):
+                with self.subTest(wrong=wrong, held=held):
+                    for phase in ("before", "after"):
+                        report[phase].update(
+                            wrong=0, novel_wrong=0, held=0, novel_held=0
+                        )
+                        report[phase][wrong] = report[phase][held] = 1
+                    if wrong.startswith("novel") == held.startswith("novel"):
+                        self.assertEqual(trial.counters(report, 3)["new_errors"], 1)
+                    else:
+                        with self.assertRaises(ValueError):
+                            trial.counters(report, 3)
+
     def test_shared_harm_is_one_case(self):
         r = sample()
         common = {k: r[k] for k in ("model_calls", "committed")}
@@ -389,6 +406,104 @@ class Studio(TestCase):
             self.assertRaisesRegex(ValueError, "closed"),
         ):
             self.issue(cancel=stop)
+
+    def test_contradictory_omission_counts_never_reach_the_worker(self):
+        from project_lab import rehearsal, studio_review
+
+        def side(before, after, labels):
+            old, new = [
+                rehearsal._grade([(v, None) for v in values], labels, {"a", "b"})
+                for values in (before, after)
+            ]
+            changes = rehearsal.effects(old, new)
+            return dict(
+                before=old["counts"],
+                after=new["counts"],
+                changes=changes,
+                regression_detected=bool(changes["new_errors"] or changes["lost"]),
+            )
+
+        # Keep all four required examples even with two additions.
+        from media_lab.pilot_fixtures import movie
+        from PIL import Image
+
+        path = self.root.parent / "extra.mp4"
+        movie(
+            path,
+            [Image.new("RGB", (64, 48), (100 + j, 6, 3)) for j in range(5)],
+            rate=1,
+        )
+        key = self.live().add([path], "public")
+        for frame in (0, 4):
+            self.live().correct(key, frame, 0, "cold-label")
+        self.refs.append([key, 0, 1, 4, 1])
+        self.rebuild()
+
+        # The first two proposals lose a joint gain under regular but keep
+        # it under strict, or claim it survives removing the only addition.
+        same = side([None, "b"], ["a", "b"], ["a", "b"])
+        lost = dict(fragile_gain=1, gain_lost_to_wrong=0)
+        kept = dict(fragile_gain=0, gain_lost_to_wrong=0)
+        controls = []
+        for count in (1, 2):
+            controls.append(
+                (
+                    count,
+                    2,
+                    dict(
+                        regular=same,
+                        strict=same,
+                        removals=dict(
+                            regular=kept if count == 1 else lost, strict=kept
+                        ),
+                    ),
+                )
+            )
+        # Only the two known-class errors persist under regular. Both were
+        # wrong under strict before, and one is now held. It must return.
+        labels = ["a", "b", "novel"]
+        controls.append(
+            (
+                1,
+                3,
+                dict(
+                    regular=side(["b", "a", "a"], ["b", "a", None], labels),
+                    strict=side(["b", "a", None], [None, "a", None], labels),
+                    withheld_errors=dict(returned_errors=0, affected_omissions=0),
+                ),
+            )
+        )
+        for n, size, proposal in controls:
+            grant = dict(
+                kind="paired",
+                scope="public",
+                allow_full_decode=True,
+                expires=self.until,
+                profiles=self.args[1:3],
+                examples=self.refs[: -size - n],
+                additions=self.refs[-size - n : -size],
+                cases=self.refs[-size:],
+                check_removals=size == 2,
+                check_withheld_errors=size == 3,
+            )
+            report = dict(
+                proposal,
+                receipt=self.owner._view.expected,
+                committed=False,
+                model_calls=0,
+            )
+            with (
+                self.subTest(additions=n, size=size),
+                patch.object(
+                    trial.lesson_preview, "preview", return_value=report
+                ) as measured,
+                patch.object(coverage, "_csv", wraps=coverage._csv) as serialize,
+            ):
+                with self.assertRaises(ValueError):
+                    studio_review._submit(self.jobs, self.owner, grant)
+                measured.assert_called_once()
+                serialize.assert_not_called()
+        self.assertFalse(self.jobs._app.snapshot()["tasks"])
 
     def test_paired_preview_decodes_each_source_once(self):
         from project_lab import transitions

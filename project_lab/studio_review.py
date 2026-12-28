@@ -234,65 +234,15 @@ def _submit(jobs, owner, spec):
 
 
 def _withheld(totals):
-    """Only for paired reports. The paired grader verifies the per-case subset."""
-    costs = {}
-    for phase in ("before", "after"):
+    from .studio_lessons import withheld_counts
 
-        def counts(mode):
-            row = {
-                outcome: totals[f"{mode}_{phase}_{outcome}"]
-                for outcome in ("correct", "wrong", "held", "novel_wrong", "novel_held")
-            }
-            require(
-                all(number(n) for n in row.values())
-                and sum(row.values()) == totals["cases"]
-            )
-            return row
-
-        regular, strict = counts("regular"), counts("strict")
-        changes = {
-            name: regular[name] - strict[name]
-            for name in ("correct", "wrong", "novel_wrong")
-        }
-        require(all(n >= 0 for n in changes.values()))
-        require(
-            strict["held"] - regular["held"] == changes["correct"] + changes["wrong"]
-        )
-        require(strict["novel_held"] - regular["novel_held"] == changes["novel_wrong"])
-        costs[phase] = dict(
-            correct=changes["correct"], wrong=changes["wrong"] + changes["novel_wrong"]
-        )
-    return costs
+    return withheld_counts(totals)
 
 
 def _error_changes(totals):
-    """A dropped suggestion is not necessarily a corrected answer."""
+    from .studio_lessons import error_changes
 
-    def counts(mode):
-        def n(key):
-            value = totals[mode + "_" + key]
-            require(number(value) and value <= totals["cases"])
-            return value
-
-        before = n("before_wrong") + n("before_novel_wrong")
-        after = n("after_wrong") + n("after_novel_wrong")
-        cleared = n("errors_no_longer_returned")
-        delayed = n("wrong_to_held")
-        new = n("new_errors")
-        corrected = cleared - delayed
-        require(0 <= corrected <= min(n("gained"), n("before_wrong")))
-        require(before - cleared == after - new >= 0)
-        require(before + new <= totals["cases"])
-        return dict(
-            still_wrong=before - cleared,
-            corrected=corrected,
-            wrong_to_held=delayed,
-            new_errors=new,
-        )
-
-    rows = {mode: counts(mode) for mode in ("regular", "strict")}
-    require(rows["strict"]["still_wrong"] <= rows["regular"]["still_wrong"])
-    return rows
+    return error_changes(totals)
 
 
 def _order_counts(spec, totals):
@@ -401,102 +351,22 @@ def _duration_bounds(spec, totals):
     require(low == ns == high or low < ns < high)
 
 
-def _joint_removals(row, joint):
-    """Strict may abstain, never invent an answer under any omission."""
-    regular = row["regular_gained"] - joint
-    strict = row["strict_gained"] - joint
-    fragile = row["regular_fragile_gain"]
-    other = row["strict_fragile_gain"]
-    wrong = row["regular_gain_lost_to_wrong"]
-    strict_wrong = row["strict_gain_lost_to_wrong"]
-    # Discount all nonshared gains before comparing the shared subset.
-    # On a shared gain, regular held-only implies strict held-only.
-    require(fragile <= regular + other and strict_wrong <= strict + wrong)
-    require(fragile - wrong <= regular + other - strict_wrong)
-
-
 def _trial_counts(spec, totals):
-    """Check grant and shared count identities before deciding or rendering."""
-    from . import trial_overlap
-    from .studio_lessons import _OUTCOMES, _EFFECTS, validate_returns
+    """Project only the approved count dimensions into the common check."""
+    from .studio_lessons import paired_counts
 
-    require(type(totals) is dict and all(number(v) for v in totals.values()))
-    modes = ("regular", "strict")
-    phases = ("before", "after")
-    removals = spec.get("check_removals", False)
-    returns = spec.get("check_withheld_errors", False)
-    require(type(removals) is bool and type(returns) is bool)
-    allowed = {
-        "cases",
-        "joint_gained",
-        "one_mode_gained",
-        "regression_detected",
-        "harmed_cases",
-    }
-    for mode in modes:
-        allowed.update(
-            f"{mode}_{phase}_{key}"
-            for phase in phases
-            for key in (*_OUTCOMES, "answered")
-        )
-        allowed.update(
-            f"{mode}_{key}"
-            for key in (*_EFFECTS, "wrong_to_held", "regression_detected")
-        )
-        if removals:
-            allowed.update((mode + "_fragile_gain", mode + "_gain_lost_to_wrong"))
-    if returns:
-        allowed.update(("returned_errors", "affected_omissions"))
-    require(set(totals) == allowed and 0 < totals["cases"] <= 32)
-    # One question can be wrong under more than one omission.
-    require(all(totals[k] <= totals["cases"] for k in allowed - {"affected_omissions"}))
-    if removals or returns:
-        additions = spec.get("additions")
-        require(type(additions) is list and 1 <= len(additions) <= 32)
-    withheld = _withheld(totals)
-    errors = _error_changes(totals)
-    n = totals["cases"]
-    if "cases" in spec:
-        require(n == len(spec["cases"]))
-    gains = []
-    for mode in modes:
-
-        def count(name):
-            return totals[mode + "_" + name]
-
-        for phase in phases:
-            prefix = phase + "_"
-            require(
-                count(prefix + "answered")
-                == n - count(prefix + "held") - count(prefix + "novel_held")
-            )
-        gained, lost, new = count("gained"), count("lost"), count("new_errors")
-        require(count("before_correct") - lost == count("after_correct") - gained >= 0)
-        require(count("regression_detected") == int(bool(lost or new)))
-        gains.append(gained)
-        if removals:
-            fragile, wrong = count("fragile_gain"), count("gain_lost_to_wrong")
-            require(wrong <= fragile <= gained)
-            if len(additions) == 1:
-                require(fragile == gained and wrong == errors[mode]["corrected"])
-    if returns:
-        validate_returns(totals, totals, len(additions))
-    joint, one, harm = (
-        totals["joint_gained"],
-        totals["one_mode_gained"],
-        totals["harmed_cases"],
+    gains = spec.get("check_removals", False)
+    errors = spec.get("check_withheld_errors", False)
+    additions = spec.get("additions")
+    if gains or errors:
+        require(type(additions) is list)
+    return paired_counts(
+        totals,
+        cases=len(spec["cases"]) if "cases" in spec else None,
+        additions=len(additions) if gains or errors else None,
+        removals=gains,
+        returns=errors,
     )
-    require(joint <= min(gains) and 2 * joint + one == sum(gains))
-    returned = totals["returned_errors"] if returns and len(additions) == 1 else None
-    trial_overlap.validate(totals, errors, returned)
-    if removals:
-        _joint_removals(totals, joint)
-    # Strict can withhold but cannot replace an answer. A gain under
-    # either rule precludes a loss or a new error under the other.
-    require(
-        joint + one + harm <= n and totals["regression_detected"] == int(bool(harm))
-    )
-    return withheld, errors
 
 
 def once(owner, grant, *, decide=None):

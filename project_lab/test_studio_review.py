@@ -4344,6 +4344,34 @@ class ReviewProgress(TestCase):
 
 
 class TerminalGuard(TestCase):
+    def test_approval_while_guard_is_busy_is_not_a_decision(self):
+        from project_lab import owner_console as ui
+
+        screen = ui._Screen()
+        for key in ("a", "d", "c", "q"):
+            keys = iter([None, key, None, None])
+            with (
+                self.subTest(key=key),
+                patch.object(screen, "clear"),
+                patch.object(screen, "read", side_effect=lambda timeout: next(keys)),
+                patch.object(ui, "_foreground"),
+                patch("builtins.print") as display,
+            ):
+                checks = []
+
+                def guard():
+                    checks.append(1)
+
+                if key in ("c", "q"):
+                    with self.assertRaises(EOFError):
+                        screen.show(["report"], before_print=guard)
+                    display.assert_not_called()
+                else:
+                    screen.show(["report"], before_print=guard)
+                    display.assert_called_once()
+                    self.assertEqual(len(checks), 2)
+                    self.assertEqual(list(keys), [])
+
     def test_terminal_rechecks_after_drain_and_before_print(self):
         from project_lab import owner_console as ui
 
