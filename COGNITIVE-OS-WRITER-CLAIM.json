@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-dense-ddef777-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-36bb8ea-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 04:15:25 UTC",
-  "scope": "Personal isolated project_lab and media_lab only. Verify dense synthetic owner transactions with no retained items, timely withdrawal, independent Studio and lesson recovery. No production, private data, model calls, Windows or hosted tasks.",
+  "claimedAt": "2026-12-28 05:20:07 UTC",
+  "scope": "User-authorized optional Studio owner integration with isolated synthetic tests. Studio integration source and project_lab only. No private data, deployment, hosted tasks or cost.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "36bb8eabaf1cd2a41a6bc7ce1a720d2fce8ab5f1",
-  "releasedAt": "2026-12-28 04:29:52 UTC",
-  "status": "Five isolated experiment commits. See project_lab/DENSE-REVIEW.md, DENSE-REVIEW.json, PROGRESS.md and MILESTONES.md. Live empty-retention snapshots avoid a duplicate pass. Dense reads about 20 percent faster locally. Visual decisions recheck before delivery. Selected Studio scans, frame analyses and sound windows stop on withdrawal. Linux CPU batches 10 and 11 passed 40 and 69 at 744d414, batches 1 and 2 passed 48 and 23 at 3fdc774. Targeted subsets separate. No full regression, Windows, production or new recognition claims.",
-  "next": "Current authorized independent work archived. Do not replay spent samples or timing controls. Fresh generalization evidence needs independently authorized labeled material. Home Windows results and persistent integration remain outside this run."
+  "experimentHead": "36bb8eabaf1cd2a41a6bc7ce1a720d2fce8ab5f1"
 }
