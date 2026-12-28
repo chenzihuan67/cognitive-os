@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-wait-48812e4-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-tabs-cc7b56d-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 06:01:17 UTC",
-  "scope": "Studio pending invitations, offline page and isolated owner lifecycle tests. No private, hosted or remote work.",
+  "claimedAt": "2026-12-28 06:16:16 UTC",
+  "scope": "Studio two-page selection, stale invitation state and offline isolation tests. No private data, hosting or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "cc7b56dac0c23d17952a1bfa40deba23a5501a19",
-  "releasedAt": "2026-12-28 06:05:13 UTC",
-  "status": "WaitingReview 4/4. Offline Chromium full page with synthetic local handler, four subtitle actions and separate reload, separate two lesson permissions. See project_lab/STUDIO-ENTRY.md and PROGRESS.md. No real server, private data, Windows, or full regression.",
-  "next": "Check dual-tab selection and stale invitations with the offline harness. Keep all owner permissions independent."
+  "experimentHead": "cc7b56dac0c23d17952a1bfa40deba23a5501a19"
 }
