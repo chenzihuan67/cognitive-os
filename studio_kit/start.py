@@ -96,6 +96,10 @@ def check(root):
 
 
 def main():
+    if sys.argv[1:] == ["--advice-check"]:
+        from mini_center.advice import offline_check
+        print(json.dumps(offline_check()))
+        return
     if sys.argv[1:] == ["--job"]:
         from mini_center.jobs import request
         try:

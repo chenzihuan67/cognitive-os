@@ -50,11 +50,29 @@ class Messages(Chat):
         return "".join(b["text"] for b in blocks)
 
 
+class Responses:
+    """Plain text only. Never interpret tool items or partial generations."""
+    def encode(self, route, prompt):
+        return dict(model=route.model, input=prompt, max_output_tokens=route.limit, store=False)
+
+    def decode(self, route, reply):
+        valid(reply["model"] == route.model and reply["status"] == "completed"
+              and reply.get("incomplete_details") is None and reply.get("error") is None)
+        items = reply["output"]
+        valid(type(items) is list and len(items) == 1)
+        item = items[0]
+        valid(item["type"] == "message" and item["role"] == "assistant"
+              and item["status"] == "completed")
+        parts = item["content"]
+        valid(type(parts) is list and all(p["type"] == "output_text" for p in parts))
+        return "".join(p["text"] for p in parts)
+
+
 class Text:
     """One model per route. No routing decisions from untrusted task content."""
     def __init__(self, route, *, exchange=None, permit=None, codec=None, clock=monotonic):
         self._route = route
-        self._codec = codec if codec is not None else {"chat": Chat(), "messages": Messages()}[route.protocol]
+        self._codec = codec if codec is not None else {"chat": Chat(), "messages": Messages(), "responses": Responses()}[route.protocol]
         self._exchange, self._permit, self._clock = exchange, permit, clock
         self._lock = Lock()
 
@@ -92,3 +110,74 @@ class Text:
         except Exception:
             raise ValueError("response withheld") from None
         return dict(provider=route.provider, model=model, response=answer, done_reason="stop")
+
+
+class Approval:
+    """Owner-created, process-local allowance shared across client attempts.
+
+    The host verifies API-specific terms out of band. A subscription, CLI quota,
+    or an estimate cannot establish the required zero maximum extra charge.
+    """
+    def __init__(self, route, prompt, *, exchange, deadline, cost_source=None,
+                 max_extra=None, clock=monotonic):
+        valid(type(route) is Route and type(prompt) is str and prompt.strip()
+              and len(prompt.encode()) <= 32768 and callable(exchange))
+        if not (type(cost_source) is str and cost_source == "api"
+                and type(max_extra) is int and max_extra == 0
+                and type(deadline) in (float, int) and 0 < deadline - clock() <= 600):
+            raise PermissionError("no confirmed API allowance")
+        self._route, self._prompt = route, prompt
+        self._clock, self._deadline = clock, deadline
+        self._exchange = exchange
+        self._lock = Lock()
+        self._state = "ready"
+
+    @property
+    def state(self):
+        with self._lock:
+            if self._state == "ready" and not self._clock() < self._deadline:
+                self._state = "expired"
+            return self._state
+
+    def revoke(self):
+        with self._lock:
+            if self._state in ("ready", "in_progress"):
+                self._state = "revoked"
+
+    def _send(self, route, body, deadline):
+        with self._lock:
+            if self._state != "in_progress":
+                raise PermissionError()
+            if not self._clock() < deadline:
+                self._state = "expired"
+                raise PermissionError()
+        return self._exchange(route, body, deadline)
+
+    def complete(self, route, prompt):
+        # Claim once, before constructing a fresh protocol client. A rejected
+        # concurrent caller must never finalize the first caller's receipt.
+        with self._lock:
+            if (self._state != "ready" or type(route) is not Route or route != self._route
+                    or type(prompt) is not str or prompt != self._prompt):
+                raise PermissionError("no matching approval")
+            if not self._clock() < self._deadline:
+                self._state = "expired"
+                raise PermissionError("approval expired")
+            self._state = "in_progress"
+        outcome = "unknown"
+        try:
+            client = Text(route, exchange=self._send, permit=lambda *_: (self._deadline, 0),
+                          clock=self._clock)
+            answer = client.generate_text(route.model, prompt)
+            with self._lock:
+                if self._state != "in_progress" or not self._clock() < self._deadline:
+                    raise ValueError("response withheld")
+                self._state = "delivered"
+            return answer
+        except (ValueError, PermissionError, KeyError):
+            outcome = "withheld"
+            raise
+        finally:
+            with self._lock:
+                if self._state == "in_progress":
+                    self._state = outcome
