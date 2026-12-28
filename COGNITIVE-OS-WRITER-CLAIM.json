@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-36bb8ea-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 05:20:07 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "36bb8eabaf1cd2a41a6bc7ce1a720d2fce8ab5f1"
+  "experimentHead": "aa947e95c9fded4c281ca63aa362e741c10f71d4",
+  "releasedAt": "2026-12-28 05:22:09 UTC",
+  "status": "Opt-in local Studio owner desk fd8dddf on user-authorized experiment. See STUDIO-ENTRY.md and PROGRESS.md. ProjectReview 15 and original Studio subset 6 passed separately. No production or remote UI.",
+  "next": "Continue trusted local launcher and project selection integration in the isolated experiment. No access to private materials, no new costs."
 }
