@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-legacy-949ebbd-Qihl",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 19:45:02 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "949ebbd9b7d27d1a65f279e3c0b860d2a843568c",
-  "status": "No channel changes or real requests"
+  "experimentHead": "65fb35cb3b8a716f58368f7e438321fefeb7c916",
+  "status": "Legacy client and handler status verified with offline fixtures only; live handoff unavailable. No deployment.",
+  "releasedAt": "2026-12-28 19:47:21 UTC",
+  "next": "See studio_kit/CONTINUITY.zh-CN.md and project_lab/PROGRESS.md at 65fb35c."
 }
