@@ -98,7 +98,17 @@ def dispatch(app, action, args):
 
 
 def _local_dispatch(app, action, args):
-    """Only the local handler can signal an already armed terminal."""
+    """Only local handlers can consume offers made by a trusted host."""
+    if getattr(app, "_mini_demo", False):
+        if action == "diagnostics":
+            return {}
+        tools.require(action in ("snapshot", "miniExport"), "临时开发中心仅开放示例下载")
+    mini = getattr(app, "_mini_desk", None)
+    if mini is not None and action == "miniExport":
+        try:
+            return mini.export(args)
+        except Exception:
+            raise ValueError("模块或本次下载已失效，请刷新核对") from None
     desk = getattr(app, "_owner_desk", None)
     if desk is not None and action == "reviewAvailable":
         # Compare only. Never acquire a handle or extend the active page's lease.
@@ -106,6 +116,14 @@ def _local_dispatch(app, action, args):
     if desk is not None and action in ("reviewOpen", "reviewHere", "reviewLeave"):
         return desk.signal(action, args)
     result = dispatch(app, action, args)
+    if getattr(app, "_mini_demo", False):
+        result["mini_demo"] = True
+    if mini is not None and action == "snapshot":
+        try:
+            result["mini_offers"] = mini.offers(result["projects"])
+        except Exception:
+            # An unavailable optional package store must not break ordinary Studio.
+            result["mini_offers"] = []
     if desk is not None and action == "snapshot":
         desk.label_receipts(result["tasks"])
         offer = desk.signal(action, args)

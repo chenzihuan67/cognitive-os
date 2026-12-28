@@ -512,6 +512,7 @@ window.addEventListener("pagehide",()=>{leaveReview();watchOffer(null);});
 window.addEventListener("pageshow",event=>{if(event.persisted)drawReview();});
 
 function navigate(next,k,switching=false){
+  miniEpoch++;
   leaveReview();
   menu(false);if(!switching)remember();view=next;limit=30;tell();
   $("heading").textContent=$("breadcrumb").textContent=views[view];
@@ -742,7 +743,46 @@ function taskRow(t){
   more.title="任务回执和授权";more.setAttribute("aria-label",more.title);more.append(icon("more"));
   buttons.append(more);return box;
 }
+let miniEpoch=0;
+function drawMini(){
+  const offers=remote||view!=="studio"||!project()||project().closed
+    ? [] : (state.mini_offers||[]).filter(o=>o.project===pid);
+  let card=$("miniCenter");
+  if(state.mini_demo)document.body.classList.add("mini-demo");
+  if(!offers.length&&!state.mini_demo){card?.remove();return;}
+  if(!card){
+    card=el("section","","card");card.id="miniCenter";
+    $("compose").before(card);
+  }
+  const row=el("div","","row");
+  card.replaceChildren(el("h2","开发中心 · 小程序"),
+    el("p","预约示例 · 仅下载原生源码 ZIP，不含项目资料或 AppID。每份邀请限用一次。"),row);
+  if(!offers.length)row.append(el("p","已无待下载工程，请返回本机终端退出。"));
+  for(const offer of offers){
+    const name=offer.target==="wechat"?"微信":"抖音";
+    row.append(button("下载"+name+"工程",async()=>{
+      const epoch=miniEpoch;
+      if(pid!==offer.project||!state.mini_offers?.some(x=>x.ticket===offer.ticket))return;
+      let result;
+      try{result=await api("miniExport",offer);}
+      catch(error){
+        if(epoch!==miniEpoch)return;
+        await refresh();
+        throw error;
+      }
+      if(epoch!==miniEpoch||pid!==offer.project||project()?.closed)return;
+      const bytes=Uint8Array.from(atob(result.data),c=>c.charCodeAt(0));
+      const a=el("a");
+      a.href=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));
+      a.download=offer.target+"-demo.zip";
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      state.mini_offers=state.mini_offers?.filter(x=>x.ticket!==offer.ticket);
+      drawMini();tell("已请求下载"+name+"示例，请在官方工具中核验。");
+    }));
+  }
+}
 function draw(){
+  drawMini();
   if(receiptWatch&&!receiptMatches(receiptWatch.task,state.tasks)){
     stopReceipt();$("panel").close();tell("回执状态已变化，已关闭旧详情。");
   }
@@ -845,7 +885,7 @@ async function submit(now){
   }finally{sending=false;controls()}
 }
 bind($("queue"),()=>submit(false));bind($("submit"),()=>submit(true));
-refresh().then(()=>scan(false,false)).catch(problem);
+refresh().then(()=>state.mini_demo?undefined:scan(false,false)).catch(problem);
 
 if(remote){
   // Remote imports must select an already admitted asset, never the server desktop picker.

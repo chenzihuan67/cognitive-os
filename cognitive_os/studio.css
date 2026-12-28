@@ -224,3 +224,10 @@ aside nav button[aria-current="page"] svg{color:#b1e2d2}.projectLabel{border-top
 #assetPane{padding:clamp(14px,2vw,24px)}#assetPane .assetRow:first-child{margin-top:0}#assetRows article{padding:15px 0}#assetRows .assetRow{gap:8px}
 #assetRows button{font-size:13px}#assetQuery{min-width:min(180px,100%);flex:1}#assetPane p{line-height:1.6}
 @media(max-width:850px){:root{--side:0px}aside{width:min(300px,88vw)}}
+
+#miniCenter{padding:20px;display:grid;gap:12px;margin-bottom:18px}
+#miniCenter .row{flex-wrap:wrap;gap:10px}
+#miniCenter p{line-height:1.6;color:var(--muted)}
+.mini-demo .workspace{margin-left:0}
+.mini-demo main{max-width:720px}
+.mini-demo aside,.mini-demo header,.mini-demo main>:not(#miniCenter):not(#status){display:none}
