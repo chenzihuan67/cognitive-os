@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-api-ab07d48-rTRT",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-review-c5b6944-Hblw",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 18:45:40 UTC",
-  "scope": "Offline commercial provider control and project-free static mini proposals",
+  "claimedAt": "2026-12-28 19:00:14 UTC",
+  "scope": "Offline synthetic project-bound static suggestion review and independent save",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "c5b6944d7108c35be56bdd7d1bc1532cfbd66fdd",
-  "status": "Offline API approval and static mini advice verified. Synthetic fixtures only, no external model calls.",
-  "releasedAt": "2026-12-28 18:48:24 UTC",
-  "next": "See project_lab/PROGRESS.md for owner review binding."
+  "status": "Local review testing"
 }
