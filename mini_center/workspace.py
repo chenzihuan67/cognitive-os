@@ -17,7 +17,7 @@ from cognitive_os.studio_server import _local_dispatch
 from cognitive_os.studio_tools import require
 from cognitive_os.vault_candidate import plain
 from . import TARGETS, attach
-from .templates import TEMPLATES
+from .templates import TEMPLATES, bundle
 
 NAMES = {"wechat": "微信", "douyin": "抖音"}
 TONES = {"jade": "青绿", "blue": "蓝色"}
@@ -153,7 +153,7 @@ def grant(desk, project, slot, target, ask, show):
         show("未新增授权")
 
 
-def export(desk, project, slot, target):
+def export(desk, project, slot, target, *, receipts=None):
     offers = _local_dispatch(desk.app, "snapshot", {})["mini_offers"]
     offer = next((o for o in offers if o["project"] == project and o["target"] == target), None)
     require(offer, "无有效授权")
@@ -163,7 +163,26 @@ def export(desk, project, slot, target):
     name = f"p{slot}-{target}-v{offer['revision']}-{secrets.token_hex(6)}.zip"
     path = plain(desk.app.path.parent.parent) / name
     _deliver(path, data)
+    # Use the actual delivered revision, never the possibly newer project head.
+    if receipts is not None:
+        receipts[project, target] = (int(offer["revision"]), result["sha256"])
     return path
+
+
+def report(desk, project, receipts, show):
+    version = desk.version(project)
+    count = 0
+    for target in TARGETS:
+        receipt = receipts.get((project, target))
+        if not receipt:
+            show(NAMES[target] + " · 本次控制台无交付记录")
+            continue
+        rev, digest = receipt
+        matches = rev == version[0] and digest == hashlib.sha256(bundle(target, *version[1:])).hexdigest()
+        count += int(matches)
+        status = "与当前版本一致" if matches else "与当前版本不一致"
+        show(f"{NAMES[target]} · v{rev} · {status} · {digest}")
+    show(f"本次控制台交付 · v{version[0]} · {count}/2 端一致 · 未经官方编译")
 
 
 def _deliver(path, data):
@@ -199,6 +218,7 @@ def manage(desk, ask, show):
 
 
 def run(desk, slots, ask=input, show=print):
+    receipts = {}
     while True:
         choice = ask("选择合成项目 1 / 2，回车退出 > ")
         if not choice:
@@ -210,11 +230,13 @@ def run(desk, slots, ask=input, show=print):
         try:
             while True:
                 show("项目 " + choice + " · " + label(desk.version(project)))
-                action = ask("E 编辑 / R 恢复 / A 授权 / C 撤回 / D 导出 / M 模块 / 回车切换并撤权 > ")
+                action = ask("E 编辑 / R 恢复 / A 授权 / C 撤回 / D 导出 / S 记录 / M 模块 / 回车切换并撤权 > ")
                 if not action:
                     break
                 try:
-                    if action == "M":
+                    if action == "S":
+                        report(desk, project, receipts, show)
+                    elif action == "M":
                         manage(desk, ask, show)
                     elif action in ("E", "R"):
                         edit(desk, project, choice, ask, show, action == "R")
@@ -226,7 +248,7 @@ def run(desk, slots, ask=input, show=print):
                             desk.revoke(project, target)
                             show("已撤回 " + NAMES[target])
                         else:
-                            show("已导出 " + str(export(desk, project, choice, target)))
+                            show("已导出 " + str(export(desk, project, choice, target, receipts=receipts)))
                 except (KeyError, ValueError):
                     show("输入、版本或授权不可用，请重新核对")
                 except OSError:

@@ -204,3 +204,36 @@ with ws.reopen(sys.argv[1]) as (desk, slots):
             with self.assertRaises(OSError):
                 ws._deliver(self.root/"incomplete.zip", b"new")
         self.assertFalse((self.root/"incomplete.zip").exists())
+
+    def test_delivery_pair_requires_same_revision_and_project(self):
+        lines = self.cli([
+            "1","A","1","ALLOW","D","1","S",
+            "E","1","2","SAVE","A","2","ALLOW","D","2","S",
+            "A","1","ALLOW","D","1","S","","2","S","",""])
+        for check in ("v0 · 1/2", "v1 · 1/2", "v1 · 2/2", "v0 · 0/2"):
+            self.assertIn(check, lines)
+        self.assertEqual(lines.count("2/2 端一致"), 1)
+        self.assertIn("v1 · 0/2", self.cli(["1","S","",""]))
+
+    def test_revision_changes_during_delivery(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            project = slots[0]
+            other = attach(Studio(self.root/"instance.toml"), self.root/"instance.toml")
+            desk.app.selection = "1", project
+            desk.allow(project, "wechat", 120)
+            receipts = {}
+            original = ws._deliver
+            def advance(path, data):
+                other.save(project, 0, "catalog", "jade")
+                return original(path, data)
+            with patch.object(ws, "_deliver", advance):
+                ws.export(desk, project, "1", "wechat", receipts=receipts)
+            summary = []
+            ws.report(desk, project, receipts, summary.append)
+            self.assertIn("v0 · 与当前版本不一致", summary[0])
+            self.assertIn("v1 · 0/2", summary[-1])
+            desk.allow(project, "douyin", 120, expected=1)
+            with patch.object(ws, "_deliver", side_effect=OSError("interrupted")):
+                with self.assertRaises(OSError):
+                    ws.export(desk, project, "1", "douyin", receipts=receipts)
+            self.assertNotIn((project,"douyin"), receipts)
