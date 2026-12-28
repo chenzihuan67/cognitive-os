@@ -27,7 +27,19 @@ FILES = ("instance.toml", ".cognitive-os/studio.sqlite3", ".cognitive-os/mini-pa
 class Rehearsal(Studio):
     """The local page sees only the slot currently selected at the console."""
     _mini_demo = True
-    selection = None
+    _selection = None
+    selection_epoch = None
+
+    @property
+    def selection(self):
+        return self._selection
+
+    @selection.setter
+    def selection(self, value):
+        # Serialize even a switch away and back with the final save.
+        with self._mini_desk.lock:
+            self._selection = value
+            self.selection_epoch = object()
 
     def snapshot(self):
         chosen = self.selection
@@ -118,6 +130,7 @@ def reopen(handle):
         try:
             yield desk, slots
         finally:
+            app.selection = None
             for project in slots:
                 for target in TARGETS:
                     desk.revoke(project, target)
@@ -126,6 +139,14 @@ def reopen(handle):
 def label(version):
     revision, template, color = version
     return f"v{revision} · {TEMPLATES[template]} · {TONES[color]}"
+
+
+def show_change(preview, slot, show):
+    current, proposed = preview["current"], preview["proposed"]
+    show(f"项目 {slot} · {label(current)} → {label(proposed)}")
+    for target, delta in preview["targets"].items():
+        show(NAMES[target] + " · " + "、".join(delta["changed"]))
+        show(delta["before"] + " → " + delta["after"])
 
 
 def edit(desk, project, slot, ask, show, restore=False, queue=False, approved=None):
@@ -145,10 +166,7 @@ def edit(desk, project, slot, ask, show, restore=False, queue=False, approved=No
     if current[1:] == proposed[1:]:
         show("内容相同，未写入")
         return
-    show(f"项目 {slot} · {label(current)} → {label(proposed)}")
-    for target, delta in preview["targets"].items():
-        show(NAMES[target] + " · " + "、".join(delta["changed"]))
-        show(delta["before"] + " → " + delta["after"])
+    show_change(preview, slot, show)
     if queue:
         from .jobs import register, process
         show("仅允许后台追加这一版，10 分钟内有效。退出仍有效，不授权导出。")
@@ -279,11 +297,14 @@ def run(desk, slots, ask=input, show=print, *, approved=None):
         try:
             while True:
                 show("项目 " + choice + " · " + label(desk.version(project)))
-                action = ask("E 编辑 / J 任务 / T 近十项 / W 执行 / X 取消任务 / R 恢复 / A 授权 / C 撤回 / D 导出 / S 记录 / M 模块 / 回车切换并撤权 > ")
+                action = ask("E 编辑 / B 离线建议 / J 任务 / T 近十项 / W 执行 / X 取消任务 / R 恢复 / A 授权 / C 撤回 / D 导出 / S 记录 / M 模块 / 回车切换并撤权 > ")
                 if not action:
                     break
                 try:
-                    if action == "S":
+                    if action == "B":
+                        from .advice import review
+                        review(desk, project, choice, ask, show)
+                    elif action == "S":
                         report(desk, project, receipts, show)
                     elif action == "M":
                         manage(desk, ask, show)

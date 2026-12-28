@@ -28,7 +28,10 @@ def _generation(desk, db):
         row = desk.packs.row(db, target)
         state = desk.packs._status(target, row)
         require(state != "invalid", "模块异常")
-        rows.append([target, state, row[0] if row else None])
+        if row is None:
+            row = db.execute("SELECT generation FROM mini_absence WHERE target=?", (target,)).fetchone()
+            require(row and type(row[0]) is str and re.fullmatch("[0-9a-f]{32}", row[0]), "模块记录缺失")
+        rows.append([target, state, row[0]])
     return _encode(rows)
 
 

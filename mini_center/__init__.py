@@ -22,6 +22,14 @@ class Packs:
                 target TEXT PRIMARY KEY, version TEXT NOT NULL, enabled INTEGER NOT NULL,
                 payload BLOB NOT NULL)""")
 
+            # Absence has an identity too. Preserve it across reopen and
+            # rotate it atomically when a module is removed.
+            db.execute("""CREATE TABLE IF NOT EXISTS mini_absence(
+                target TEXT PRIMARY KEY, generation TEXT NOT NULL)""")
+            for target in TARGETS:
+                db.execute("INSERT OR IGNORE INTO mini_absence VALUES(?,?)",
+                           (target, secrets.token_hex(16)))
+
     @contextmanager
     def transaction(self):
         if self.path.exists() or self.path.is_symlink():
@@ -54,6 +62,8 @@ class Packs:
                            (target, secrets.token_hex(16), data))
             elif action == "uninstall":
                 require(db.execute("DELETE FROM packs WHERE target=?", (target,)).rowcount, "模块未安装")
+                require(db.execute("UPDATE mini_absence SET generation=? WHERE target=?",
+                                   (secrets.token_hex(16), target)).rowcount, "模块记录缺失")
             else:
                 require(action in ("enable", "disable"), "操作不可用")
                 if action == "enable":
