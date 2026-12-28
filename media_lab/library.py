@@ -12,7 +12,7 @@ from .portable import (
     MAX_MANIFEST,
     digest,
     inspect_bundle,
-    load_manifest,
+    _read_version,
     manifest_bytes,
     label,
     number,
@@ -320,9 +320,9 @@ class _Review:
             == (head, 1),
             "missing, retired or divergent authority",
         )
-        doc = load_manifest(raw)
+        doc, version = _read_version(raw)
         require(
-            self.identity == doc["library"] and head == receipt(doc),
+            self.identity == doc["library"] and head == version,
             "foreign or corrupted state",
         )
         return doc

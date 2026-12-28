@@ -184,12 +184,16 @@ def load_manifest(raw):
         doc["format"] = "cos-media-public/1"
         for item in doc["items"].values():
             unpack_item(item)
-    validate(doc)
-    require(manifest_bytes(doc) == raw, "noncanonical manifest")
+    require(_validated_bytes(doc) == raw, "noncanonical manifest")
     return doc
 
 
 def validate(doc):
+    _validated_bytes(doc)
+    return doc
+
+
+def _validated_bytes(doc):
     require(
         type(doc) is dict
         and set(doc) == {"format", "library", "epoch", "items", "denied"}
@@ -357,11 +361,21 @@ def validate(doc):
                     and not (visual and h["teach"])
                 )
             require(len(u["history"]) <= 64 or _stopped(u["history"]), "review limit")
-    require(
-        total <= MAX_TOTAL and len(manifest_bytes(doc)) <= MAX_MANIFEST,
-        "library budget",
-    )
-    return doc
+    require(total <= MAX_TOTAL, "library budget")
+    data = manifest_bytes(doc)
+    require(len(data) <= MAX_MANIFEST, "library budget")
+    return data
+
+
+def _read_version(raw):
+    """Bind only immutable canonical bytes from this read to their receipt."""
+    require(type(raw) is bytes)
+    doc = load_manifest(raw)
+    return doc, _version(doc, raw)
+
+
+def _version(doc, data):
+    return f"{doc['library']}.{doc['epoch']}.{digest(data)}"
 
 
 def receipt(doc):
@@ -372,7 +386,7 @@ def receipt(doc):
         if doc.get("format") == "cos-media-public/1"
         else encoded(doc)
     )
-    return f"{doc['library']}.{doc['epoch']}.{digest(data)}"
+    return _version(doc, data)
 
 
 def value(u):

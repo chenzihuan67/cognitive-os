@@ -32,6 +32,26 @@ class Cases(unittest.TestCase):
         self.path.write_text(text, encoding="utf-8")
         return self.current(root).add([self.path])
 
+    def test_receipt_uses_only_this_read_of_canonical_bytes(self):
+        from media_lab import portable
+
+        self.add("synthetic evidence")
+        with self.current()._view.transaction() as (_, doc):
+            canonical = portable.manifest_bytes(doc)
+            expected = portable.receipt(doc)
+        with patch.object(
+            portable, "manifest_bytes", wraps=portable.manifest_bytes
+        ) as encode:
+            self.assertEqual(portable._read_version(canonical), (doc, expected))
+            encode.assert_called_once()
+        for raw in (canonical + b" ", bytearray(canonical), canonical[:-1]):
+            with self.assertRaises(ValueError):
+                portable._read_version(raw)
+        self.add("new synthetic evidence")
+        self.assertNotEqual(head(self.a), expected)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            Project(self.a, expected)
+
     def test_project_and_revision_binding(self):
         before = head(self.a)
         with self.assertRaisesRegex(ValueError, "wrong project"):

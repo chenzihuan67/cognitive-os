@@ -486,6 +486,11 @@ class AudioBridge(unittest.TestCase):
                 self.assertLessEqual(len(raw), cap)
                 self.assertEqual(load_manifest(raw), after)
                 self.assertEqual(json.loads(raw)["cos"], 2)
+                self.assertEqual(
+                    portable._read_version(raw), (after, portable.receipt(after))
+                )
+                with self.assertRaises(ValueError):
+                    portable._read_version(raw + b" ")
             self.assertEqual(self.grants()[self.a], [False, False])
             current = head(self.root)
             with self.assertRaisesRegex(ValueError, "library budget"):
