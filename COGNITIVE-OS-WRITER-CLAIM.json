@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-binding-89c6f07-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-integrate-6ffa6c7-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 13:16:02 UTC",
-  "scope": "Static synthetic mini center interaction contracts, independent fault checks, local handoff.",
+  "claimedAt": "2026-12-28 16:58:50 UTC",
+  "scope": "Isolated Studio installation readiness, shared tools and provider-neutral offline API boundary",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "6ffa6c767781d3d586ce608c3f46fcb65ad216f0",
-  "status": "Local mini center static phase archived. 48 injected generator mismatches rejected, 8 normal variants passed. Four actual synthetic local ZIPs verified. See mini_center/README.md. No project scripts, real devices or official builds.",
-  "releasedAt": "2026-12-28 13:22:02 UTC",
-  "next": "Pause at authorized static boundary until explicit new scope. No repeat work or hosted runs."
+  "status": "Independent Linux packaging, no real data, deployment or API usage."
 }
