@@ -56,3 +56,12 @@
 保存与恢复不会授权下载。宿主需先由本人明确核准，再对选中的每一端分别用 desk.allow(project, "wechat", 120, expected=3) 等操作。默认省略 expected 只可用于版本 0。换版、恢复和重开都不能沿用原许可。网页只收已许可的受控选项与一次性入口，文件名区分目标、模板、颜色、修订号。旧按钮在实际使用或刷新时失效，已发出的内容无法追回。
 
 按 [验收约定](SNAPSHOT-PLAN.md) 使用 tests/test_mini_snapshots.py 共 9 项，通过默认产物摘要、八种组合、异常包、并发、结项、独立许可与恢复等检查。另有五个独立进程实测上述版本命令。mini_center.offline_check.main(versions=True) 以 320 像素宽离线 Chromium 校验另一实例连改两次后，v1 不下载，两端 v3 文件名、字节正确。仅静态 ZIP 校验和页面操作，不执行工程脚本，未开服务或进行官方验收。
+
+### 保存或恢复前检查
+
+在上述保存第 1 版之前、恢复到第 3 版之前，可分别执行以下两条本机命令。
+
+    python -m mini_center.revisions INSTANCE PROJECT preview 0 catalog blue
+    python -m mini_center.revisions INSTANCE PROJECT preview-restore 2 1
+
+当前与拟议版本、两端内置文件相对名变化和前后 ZIP 摘要只返回给本机调用者。未安装时仍可比较内置配方，不代表该端可下载。预览不改版本、不安装平台、不产生或更新授权。若另一个实例已经保存，旧的预期版本无法再写入。两个新增定向测试验证了仅配色变化、切换模板、过期提交、已安装双端实际交付摘要和恢复预览。单独的跨进程 CLI 检查确认恢复预览与原版本拟议摘要一致。没有启动服务或执行工程代码。

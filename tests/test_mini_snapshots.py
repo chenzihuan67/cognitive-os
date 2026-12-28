@@ -147,3 +147,34 @@ class Versions(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.desk.allow(self.p, "douyin", 60)
         self.assertFalse(_local_dispatch(self.app, "snapshot", {})["mini_offers"])
+
+    def test_preview_matches_delivery_without_authorizing(self):
+        preview = self.desk.preview(self.p, 1, "catalog", "jade")
+        self.assertEqual(preview["current"][0], 1)
+        self.assertEqual(self.other.version(self.p)[0], 1)
+        self.assertFalse(_local_dispatch(self.app, "snapshot", {})["mini_offers"])
+        self.other.save(self.p, 1, "catalog", "jade")
+        self.desk.allow(self.p, "wechat", 60, expected=2)
+        self.desk.allow(self.p, "douyin", 60, expected=2)
+        undo = self.other.preview(self.p, 2, revision=1)
+        offers = _local_dispatch(self.app, "snapshot", {})["mini_offers"]
+        self.assertEqual(len(offers), 2)
+        for offer in offers:
+            target = offer["target"]
+            result = preview["targets"][target]
+            css = "wxss" if target == "wechat" else "ttss"
+            self.assertEqual(result["changed"], ["pages/home/index."+css])
+            self.assertEqual(undo["targets"][target]["after"], result["before"])
+            self.assertEqual(self.desk.export(offer)["sha256"], result["after"])
+
+    def test_preview_cannot_apply_stale_selection(self):
+        view = self.desk.preview(self.p, 1, "booking", "blue")
+        self.assertEqual(view["targets"]["wechat"]["changed"],
+                         ["app.json", "pages/home/index.js", "pages/home/index.wxml"])
+        self.other.save(self.p, 1, "booking", "jade")
+        with self.assertRaises(ValueError):
+            self.desk.save(self.p, view["current"][0], "booking", "blue")
+        with self.assertRaises(ValueError):
+            self.desk.preview(self.p, 1, "booking", "blue")
+        with self.assertRaises(KeyError):
+            _local_dispatch(self.app, "preview-restore", {})

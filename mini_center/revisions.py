@@ -13,11 +13,11 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("current")
     actions.add_parser("history")
-    save = actions.add_parser("save")
+    save = actions.add_parser("save", aliases=["preview"])
     save.add_argument("expected", type=int)
     save.add_argument("template", choices=tuple(TEMPLATES))
     save.add_argument("color", choices=tuple(COLORS))
-    restore = actions.add_parser("restore")
+    restore = actions.add_parser("restore", aliases=["preview-restore"])
     restore.add_argument("expected", type=int)
     restore.add_argument("revision", type=int)
     args = parser.parse_args()
@@ -27,6 +27,10 @@ def main():
         result = desk.version(args.project)
     elif args.action == "history":
         result = desk.history(args.project)
+    elif args.action == "preview":
+        result = desk.preview(args.project, args.expected, args.template, args.color)
+    elif args.action == "preview-restore":
+        result = desk.preview(args.project, args.expected, revision=args.revision)
     elif args.action == "save":
         result = desk.save(args.project, args.expected, args.template, args.color)
     else:

@@ -79,6 +79,18 @@ class Desk:
             return [snapshots.read_version(db, project, number)
                     for number in range(head, max(head - 20, 0), -1)]
 
+    def preview(self, project, expected, template=None, color=None, *, revision=None):
+        """Host-only preview. No package installation, permission or revision changes."""
+        with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
+            self.open_project(studio, project)
+            current = snapshots.current(db, project)
+            require(type(expected) is int and expected == current[0], "项目版本已变化")
+            if revision is not None:
+                require(template is None and color is None and type(revision) is int
+                        and 0 < revision < expected, "请选择历史版本")
+                _, template, color = snapshots.read_version(db, project, revision)
+            return snapshots.compare(current, (expected + 1, template, color))
+
     def save(self, project, expected, template, color):
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)

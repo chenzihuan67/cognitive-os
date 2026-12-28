@@ -73,3 +73,18 @@ def save(db, project, expected, template, color):
     db.execute("INSERT INTO mini_versions VALUES(?,?,?,?,?)", (project, *version, checksum))
     db.execute("INSERT OR REPLACE INTO mini_heads VALUES(?,?,?)", (project, version[0], checksum))
     return version
+
+
+def compare(before, after):
+    """Compare built-in recipes only, without reading or disclosing project content."""
+    result = {}
+    for target in TARGETS:
+        old = bundle(target, *before[1:])
+        new = bundle(target, *after[1:])
+        old_hash = validate(old, target, *before[1:])
+        new_hash = validate(new, target, *after[1:])
+        with ZipFile(BytesIO(old)) as left, ZipFile(BytesIO(new)) as right:
+            # validate() requires the exact seven paths for this platform.
+            changed = sorted(name for name in left.namelist() if left.read(name) != right.read(name))
+        result[target] = dict(changed=changed, before=old_hash, after=new_hash)
+    return dict(current=before, proposed=after, targets=result)
