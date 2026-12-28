@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-burst-review-8c7d5f5-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-preview-consistency-8b835e0-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-27 22:31:07 UTC",
-  "scope": "Isolated project_lab only. Test timing with a burst of unreliable frame labels and scoped owner review messages in temporary Studio. Public or synthetic CPU checks only. No hosted jobs, core changes, models or Windows.",
+  "claimedAt": "2026-12-28 00:24:17 UTC",
+  "scope": "Isolated project_lab only. Check authorized duration bounds and paired trial totals before owner confirmation. Synthetic CPU and temporary Studio, no models, hosted jobs, Windows, or production.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "8b835e08b7d85ce413b1a26d36ba99594997d7a2",
-  "releasedAt": "2026-12-28 00:22:50 UTC",
-  "status": "Linux CPU only. See project_lab/BURST-CLOCK.md, BURST-CLOCK.json and PROGRESS.md. Fixed two single-example review errors, four late cancellation paths and two impossible count checks. Last affected batches 6 and 17 passed 77/77 and 110/110. 221578 controlled label inversions on public clocks, high abstention. No model or Windows acceptance. Five experiment commits verified, no push workflows.",
-  "next": "Check fresh handoff and writer first. Inspect split-window duration evidence and independent lesson validation before decision. Isolate clock offsets in a separate predeclared timing control. No production changes."
+  "experimentHead": "8b835e08b7d85ce413b1a26d36ba99594997d7a2"
 }
