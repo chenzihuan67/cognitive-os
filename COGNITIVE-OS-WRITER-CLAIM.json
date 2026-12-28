@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-api-ab07d48-rTRT",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 18:45:40 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "ab07d48b48c89a028b9bca19a227d7a4077d21b5",
-  "status": "Synthetic adapter checks only"
+  "experimentHead": "c5b6944d7108c35be56bdd7d1bc1532cfbd66fdd",
+  "status": "Offline API approval and static mini advice verified. Synthetic fixtures only, no external model calls.",
+  "releasedAt": "2026-12-28 18:48:24 UTC",
+  "next": "See project_lab/PROGRESS.md for owner review binding."
 }
