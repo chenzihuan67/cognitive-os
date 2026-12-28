@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-receipt-0d305bc-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 06:46:14 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0d305bc9b52df3747dd3402f29333e520e717e96"
+  "experimentHead": "4807106dbb3e7ab3f26d00b4ec1ee83832e34361",
+  "releasedAt": "2026-12-28 06:54:09 UTC",
+  "status": "Local Studio phase archived. Receipt transitions, delayed previews and timeout checked. Full offline Chromium to Linux PTY using synthetic subtitle and trial grants. CPU batch 17 passed 138/138 in 144.478 s. See project_lab/STUDIO-ENTRY.md and PROGRESS.md. No live service, full suite, Windows or private data.",
+  "next": "Pause independent continuation until new authorized scope or evidence. Fresh labeled public material and home hardware remain unverified. Do not repeat archived matrices."
 }
