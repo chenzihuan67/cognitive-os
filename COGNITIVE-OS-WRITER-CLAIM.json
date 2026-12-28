@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-wait-48812e4-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 06:01:17 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "48812e47e438e09d5eec0fed72d1085951f97b5d"
+  "experimentHead": "cc7b56dac0c23d17952a1bfa40deba23a5501a19",
+  "releasedAt": "2026-12-28 06:05:13 UTC",
+  "status": "WaitingReview 4/4. Offline Chromium full page with synthetic local handler, four subtitle actions and separate reload, separate two lesson permissions. See project_lab/STUDIO-ENTRY.md and PROGRESS.md. No real server, private data, Windows, or full regression.",
+  "next": "Check dual-tab selection and stale invitations with the offline harness. Keep all owner permissions independent."
 }
