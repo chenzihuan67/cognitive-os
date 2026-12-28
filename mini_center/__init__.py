@@ -1,7 +1,6 @@
 """Opt-in, instance-local native mini program starter packs."""
 import base64
 from contextlib import closing, contextmanager
-import hashlib
 import secrets
 import sqlite3
 import threading
@@ -11,12 +10,14 @@ from cognitive_os.private_state import state_database
 from cognitive_os.studio_tools import require
 from cognitive_os.vault_candidate import plain
 from .templates import TARGETS, bundle
+from . import snapshots
 
 
 class Packs:
     def __init__(self, instance):
         self.path = state_database(instance, "mini-packs-v1.sqlite3")
         with self.transaction() as db:
+            snapshots.create(db)
             db.execute("""CREATE TABLE IF NOT EXISTS packs(
                 target TEXT PRIMARY KEY, version TEXT NOT NULL, enabled INTEGER NOT NULL,
                 payload BLOB NOT NULL)""")
@@ -65,13 +66,46 @@ class Desk:
         self.pending = {}
         self.lock = threading.Lock()
 
-    def allow(self, project, target, seconds):
+    def version(self, project):
+        with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
+            self.open_project(studio, project)
+            return snapshots.current(db, project)
+
+    def history(self, project):
+        """Last twenty saved recipes only. A grant is never returned or restored."""
+        with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
+            self.open_project(studio, project)
+            head = snapshots.current(db, project)[0]
+            return [snapshots.read_version(db, project, number)
+                    for number in range(head, max(head - 20, 0), -1)]
+
+    def save(self, project, expected, template, color):
+        with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
+            self.open_project(studio, project)
+            return snapshots.save(db, project, expected, template, color)
+
+    def restore(self, project, expected, revision):
+        require(type(revision) is int and type(expected) is int and 0 < revision < expected, "请选择历史版本")
+        with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
+            self.open_project(studio, project)
+            _, template, color = snapshots.read_version(db, project, revision)
+            return snapshots.save(db, project, expected, template, color)
+
+    def allow(self, project, target, seconds, *, expected=0):
         require(type(seconds) is int and 1 <= seconds <= 600 and target in TARGETS, "请核对平台和有效秒数")
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
             row = self.packs.row(db, target)
             require(row and row[1] == 1 and row[2] == bundle(target), "模块不可用")
-            self.pending[project, target] = (row[0], time.monotonic()+seconds, secrets.token_hex(16))
+            version = snapshots.current(db, project)
+            require(type(expected) is int and expected == version[0], "请重新核对项目版本")
+            self.pending[project, target] = (row[0], time.monotonic()+seconds, secrets.token_hex(16), version)
+
+    @staticmethod
+    def offer(project, target, token, version):
+        revision, template, color = version
+        return dict(project=project, target=target, ticket=token, revision=str(revision),
+                    template=template, color=color)
 
     @staticmethod
     def open_project(db, project):
@@ -86,28 +120,38 @@ class Desk:
         active = {p["id"] for p in projects if not p["closed"]}
         with self.lock, self.packs.transaction() as db:
             result = []
-            for (project, target), (version, end, token) in list(self.pending.items()):
+            for (project, target), (generation, end, token, version) in list(self.pending.items()):
                 row = self.packs.row(db, target)
-                if (project in active and row and row[:2] == (version, 1)
+                try:
+                    valid = version == snapshots.current(db, project)
+                except ValueError:
+                    valid = False
+                if (valid and project in active and row and row[:2] == (generation, 1)
                         and row[2] == bundle(target) and time.monotonic() < end):
-                    result.append(dict(project=project, target=target, ticket=token))
+                    result.append(self.offer(project, target, token, version))
                 else:
                     self.pending.pop((project, target))
             return result
 
     def export(self, args):
-        require(type(args) is dict and set(args) == {"project", "target", "ticket"}
+        require(type(args) is dict and set(args) == {"project", "target", "ticket", "revision", "template", "color"}
                 and all(type(v) is str for v in args.values()), "仅可下载当前邀请")
         project, target = args["project"], args["target"]
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
             item = self.pending.get((project, target))
-            require(item and item[2] == args["ticket"], "请重新核对本机邀请")
+            require(item and args == self.offer(project, target, item[2], item[3]), "请重新核对本机邀请")
             self.pending.pop((project, target))
             row = self.packs.row(db, target)
             require(row and row[:2] == (item[0], 1) and row[2] == bundle(target)
                     and time.monotonic() < item[1], "模块已变更或邀请已到期")
-            return dict(data=base64.b64encode(row[2]).decode(), sha256=hashlib.sha256(row[2]).hexdigest())
+            version = snapshots.current(db, project)
+            require(version == item[3], "项目版本已变更")
+            data = bundle(target, *version[1:])
+            digest = snapshots.validate(data, target, *version[1:])
+            result = dict(data=base64.b64encode(data).decode(), sha256=digest)
+            require(time.monotonic() < item[1], "邀请已到期")
+            return result
 
 
 def attach(app, instance):

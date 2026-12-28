@@ -10,7 +10,7 @@ from . import attach, TARGETS, bundle
 from .launch import demo
 
 
-def main():
+def main(*, versions=False):
     from playwright.sync_api import sync_playwright, expect
     assets = Path(__file__).resolve().parents[1] / "cognitive_os"
     base = "http://studio.invalid"
@@ -21,9 +21,11 @@ def main():
         other = app.project("同名示例")
         project = app.project("同名示例")
         desk = attach(app, config)
+        if versions:
+            desk.save(project, 0, "catalog", "blue")
         for target in TARGETS:
             desk.packs.change("install", target)
-            desk.allow(project, target, 60)
+            desk.allow(project, target, 60, expected=int(versions))
 
         def intercept(route):
             req = route.request
@@ -51,6 +53,31 @@ def main():
             page.goto(base + "/#offline")
             card = page.locator("#miniCenter")
             expect(card.locator("button")).to_have_count(2)
+            if versions:
+                changed = attach(Studio(config), config)
+                downloads = []
+                page.on("download", lambda d: downloads.append(d))
+                page.set_viewport_size({"width": 320, "height": 650})
+                expect(card).to_contain_text("商品目录 · 蓝色 · v1")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                changed.save(project, 1, "booking", "jade")
+                changed.restore(project, 2, 1)
+                card.get_by_text("下载微信工程").click()
+                expect(page.locator("#status")).to_have_text("邀请已失效")
+                expect(card).to_have_count(0)
+                assert not downloads
+                for target in TARGETS:
+                    desk.allow(project, target, 60, expected=3)
+                page.reload()
+                for target, label in (("wechat", "微信"), ("douyin", "抖音")):
+                    with page.expect_download() as pending:
+                        card.get_by_text("下载" + label + "工程 · 商品目录 · 蓝色 · v3").click()
+                    download = pending.value
+                    assert download.suggested_filename == target + "-catalog-blue-v3.zip"
+                    assert download.path().read_bytes() == bundle(target, "catalog", "blue")
+                assert len(downloads) == 2 and not errors, errors
+                print("Offline: stale v1 blocked, restored v3 both downloads verified")
+                return
             page.locator("#projects button").nth(1).click()
             expect(card).to_have_count(0)
             page.locator("#projects button").first.click()

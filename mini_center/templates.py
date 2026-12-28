@@ -36,7 +36,31 @@ LOGIC = """Page({
 """
 
 
-def bundle(target):
+TEMPLATES = {"booking": "预约", "catalog": "商品目录"}
+COLORS = {"jade": "#163332", "blue": "#214b96"}
+CATALOG_MARKUP = """<view class="screen">
+  <text class="heading">商品目录</text>
+  <text>全部为模拟数据 · 不产生订单</text>
+  <button bindtap="showAll">全部商品</button>
+  <button bindtap="showAvailable">仅看有货</button>
+  <view class="item" LOOP:for="{{items}}" LOOP:key="id">
+    <text>{{item.name}} · {{item.price}} 元 · {{item.status}}</text>
+  </view>
+</view>
+"""
+CATALOG_LOGIC = """const goods = [
+  {id: 1, name: '便签本', price: 8, status: '有货', stock: 3},
+  {id: 2, name: '帆布袋', price: 32, status: '暂缺', stock: 0}
+]
+Page({
+  data: {items: goods},
+  showAll() { this.setData({items: goods}) },
+  showAvailable() { this.setData({items: goods.filter(item => item.stock > 0)}) }
+})
+"""
+
+
+def sources(target, template, color):
     markup, style = TARGETS[target]
     files = {
         "project.config.json": json.dumps(dict(projectname="demo-" + target, compileType="miniprogram")),
@@ -47,6 +71,18 @@ def bundle(target):
         PAGE + "." + markup: MARKUP,
         PAGE + "." + style: STYLE,
     }
+    if template not in TEMPLATES or color not in COLORS:
+        raise ValueError("不支持的模板或配色")
+    if template == "catalog":
+        files[PAGE + ".js"] = CATALOG_LOGIC
+        files[PAGE + "." + markup] = CATALOG_MARKUP.replace("LOOP", "wx" if target == "wechat" else "tt")
+        files["app.json"] = json.dumps(dict(pages=[PAGE], window=dict(navigationBarTitleText="商品目录")))
+    files[PAGE + "." + style] = STYLE.replace(COLORS["jade"], COLORS[color])
+    return files
+
+
+def bundle(target, template="booking", color="jade"):
+    files = sources(target, template, color)
     buf = io.BytesIO()
     with ZipFile(buf, "w") as archive:
         for path, source in sorted(files.items()):

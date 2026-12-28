@@ -36,3 +36,23 @@
 - Linux 上 python -m unittest discover -s tests -p test_mini_center.py 共 12 项。原 Studio 子集 6 项另测。另在独立进程屏蔽整个模块后验证原项目创建、快照和结项。两个平台各四次独立 CLI 进程检查状态。Node 核对内置源码语法、按钮及模拟选择、重复提交和重置，未运行用户代码。
 - python -m mini_center.offline_check 需要已有 Playwright 和 Chromium。拦截全部网络，仅使用合成快照与本地分派，检验同名切换、停用旧入口、重授、双 ZIP 字节、刷新、320 像素单平台演示。未启动真实服务、访问设备或运行官方 IDE。
 - 当前云环境 bwrap 无法建立用户映射。保留静态导出，不以普通子进程代替隔离。下一阶段优先离线校验工程结构、差异与恢复，增加可用的受控模板选择。不得将模板导出视为 Taro 构建或官方验收。
+
+## 受控模板与项目快照（从 6e9dadc 接续）
+
+上面的固定预约包仍为默认值。可信启动器也能选择商品目录和蓝色主题，两端使用同一配方。
+
+    python -m mini_center.launch wechat douyin --template catalog --color blue
+
+模板为 booking（预约）或 catalog（商品目录，含有货过滤），颜色为 jade（青绿）或 blue（蓝色）。演示实例退出即清理。下列版本管理命令只用于本机明确选定的独立合成实例，PROJECT 是本机宿主的项目编号。以从未保存过的项目为例。
+
+    python -m mini_center.revisions INSTANCE PROJECT current
+    python -m mini_center.revisions INSTANCE PROJECT save 0 catalog blue
+    python -m mini_center.revisions INSTANCE PROJECT save 1 booking blue
+    python -m mini_center.revisions INSTANCE PROJECT restore 2 1
+    python -m mini_center.revisions INSTANCE PROJECT history
+
+每次写入都要提供预期当前版本。0 表示尚未建档，默认预约配色，不是可恢复的历史记录。恢复第 1 版会追加第 3 版。history 查看最近 20 个已保存版本。历史保存受控配置与两端固定产物的联合摘要，不保存输入源码、下载许可、任意路径或原始项目内容。安装包仍是上一版的默认基准，平台卸载不删除历史。模板生成器或 ZIP 格式改变可能导致摘要不符，需先核验迁移。摘要用于发现记录矛盾，不防有权改库的人同时重写所有记录。损坏记录拒绝使用，不自动修库。
+
+保存与恢复不会授权下载。宿主需先由本人明确核准，再对选中的每一端分别用 desk.allow(project, "wechat", 120, expected=3) 等操作。默认省略 expected 只可用于版本 0。换版、恢复和重开都不能沿用原许可。网页只收已许可的受控选项与一次性入口，文件名区分目标、模板、颜色、修订号。旧按钮在实际使用或刷新时失效，已发出的内容无法追回。
+
+按 [验收约定](SNAPSHOT-PLAN.md) 使用 tests/test_mini_snapshots.py 共 9 项，通过默认产物摘要、八种组合、异常包、并发、结项、独立许可与恢复等检查。另有五个独立进程实测上述版本命令。mini_center.offline_check.main(versions=True) 以 320 像素宽离线 Chromium 校验另一实例连改两次后，v1 不下载，两端 v3 文件名、字节正确。仅静态 ZIP 校验和页面操作，不执行工程脚本，未开服务或进行官方验收。

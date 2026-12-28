@@ -756,11 +756,13 @@ function drawMini(){
   }
   const row=el("div","","row");
   card.replaceChildren(el("h2","开发中心 · 小程序"),
-    el("p","预约示例 · 仅下载原生源码 ZIP，不含项目资料或 AppID。每份邀请限用一次。"),row);
+    el("p","仅下载原生源码 ZIP，不含项目资料或 AppID。每份邀请限用一次。"),row);
   if(!offers.length)row.append(el("p","已无待下载工程，请返回本机终端退出。"));
   for(const offer of offers){
     const name=offer.target==="wechat"?"微信":"抖音";
-    row.append(button("下载"+name+"工程",async()=>{
+    const template=offer.template==="catalog"?"商品目录":"预约";
+    const color=offer.color==="blue"?"蓝色":"青绿";
+    row.append(button("下载"+name+"工程 · "+template+" · "+color+" · v"+offer.revision,async()=>{
       const epoch=miniEpoch;
       if(pid!==offer.project||!state.mini_offers?.some(x=>x.ticket===offer.ticket))return;
       let result;
@@ -774,7 +776,8 @@ function drawMini(){
       const bytes=Uint8Array.from(atob(result.data),c=>c.charCodeAt(0));
       const a=el("a");
       a.href=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));
-      a.download=offer.target+"-demo.zip";
+      a.download=offer.revision==="0"?offer.target+"-demo.zip":
+        [offer.target,offer.template,offer.color,"v"+offer.revision].join("-")+".zip";
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
       state.mini_offers=state.mini_offers?.filter(x=>x.ticket!==offer.ticket);
       drawMini();tell("已请求下载"+name+"示例，请在官方工具中核验。");
