@@ -79,6 +79,7 @@ class Desk:
     def __init__(self, app, packs):
         self.app, self.packs = app, packs
         self.pending = {}
+        self.staging = {}
         self.lock = threading.Lock()
 
     def version(self, project):
@@ -156,6 +157,7 @@ class Desk:
             version = snapshots.current(db, project)
             require(type(expected) is int and expected == version[0], "请重新核对项目版本")
             require(preview is None or preview == (project, target, row[0], version), "下载范围已变更")
+            self.staging.pop((project, target), None)
             self.pending[project, target] = (row[0], time.monotonic()+seconds, secrets.token_hex(16), version)
 
     @staticmethod
@@ -173,6 +175,7 @@ class Desk:
     def revoke(self, project, target):
         with self.lock:
             self.pending.pop((project, target), None)
+            self.staging.pop((project, target), None)
 
     def offers(self, projects):
         active = {p["id"] for p in projects if not p["closed"]}
@@ -192,6 +195,37 @@ class Desk:
             return result
 
     def export(self, args):
+        return self._consume(args)
+
+    @contextmanager
+    def stage_local(self, args):
+        """Reserve once. Only the trusted console may finish a local publication."""
+        key = args["project"], args["target"]
+        marker = object()
+        try:
+            result = self._consume(args, marker)
+
+            def publish(link):
+                project, target = key
+                with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
+                    active = self.staging.get(key)
+                    require(active and active[0] is marker, "交付已失效")
+                    _, item = self.staging.pop(key)
+                    self.open_project(studio, project)
+                    row = self.packs.row(db, target)
+                    require(row and row[:2] == (item[0], 1) and row[2] == bundle(target)
+                            and snapshots.current(db, project) == item[3]
+                            and time.monotonic() < item[1], "交付范围已变化或已到期")
+                    link()
+
+            yield result, publish
+        finally:
+            with self.lock:
+                active = self.staging.get(key)
+                if active and active[0] is marker:
+                    self.staging.pop(key)
+
+    def _consume(self, args, marker=None):
         require(type(args) is dict and set(args) == {"project", "target", "ticket", "revision", "template", "color", "sha256"}
                 and all(type(v) is str for v in args.values()), "仅可下载当前邀请")
         project, target = args["project"], args["target"]
@@ -209,6 +243,8 @@ class Desk:
             digest = snapshots.validate(data, target, *version[1:])
             result = dict(data=base64.b64encode(data).decode(), sha256=digest)
             require(time.monotonic() < item[1], "邀请已到期")
+            if marker is not None:
+                self.staging[project, target] = (marker, item)
             return result
 
 

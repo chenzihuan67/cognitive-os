@@ -157,12 +157,12 @@ def export(desk, project, slot, target, *, receipts=None):
     offers = _local_dispatch(desk.app, "snapshot", {})["mini_offers"]
     offer = next((o for o in offers if o["project"] == project and o["target"] == target), None)
     require(offer, "无有效授权")
-    result = _local_dispatch(desk.app, "miniExport", offer)
-    data = base64.b64decode(result["data"], validate=True)
-    require(hashlib.sha256(data).hexdigest() == result["sha256"] == offer["sha256"], "摘要不符")
-    name = f"p{slot}-{target}-v{offer['revision']}-{secrets.token_hex(6)}.zip"
-    path = plain(desk.app.path.parent.parent) / name
-    _deliver(path, data)
+    with desk.stage_local(offer) as (result, publish):
+        data = base64.b64decode(result["data"], validate=True)
+        require(hashlib.sha256(data).hexdigest() == result["sha256"] == offer["sha256"], "摘要不符")
+        name = f"p{slot}-{target}-v{offer['revision']}-{secrets.token_hex(6)}.zip"
+        path = plain(desk.app.path.parent.parent) / name
+        _deliver(path, data, publish)
     # Use the actual delivered revision, never the possibly newer project head.
     if receipts is not None:
         receipts[project, target] = (int(offer["revision"]), result["sha256"])
@@ -185,7 +185,7 @@ def report(desk, project, receipts, show):
     show(f"本次控制台交付 · v{version[0]} · {count}/2 端一致 · 未经官方编译")
 
 
-def _deliver(path, data):
+def _deliver(path, data, publish):
     """Only link a fully written and verified file. Never replace another export."""
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".mini-", suffix=".part") as out:
         require(out.write(data) == len(data), "工程未写完")
@@ -193,7 +193,7 @@ def _deliver(path, data):
         os.fsync(out.fileno())
         out.seek(0)
         require(out.read(len(data) + 1) == data, "工程回读不符")
-        os.link(out.name, path)
+        publish(lambda: os.link(out.name, path))
     directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(directory)

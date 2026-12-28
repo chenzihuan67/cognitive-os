@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import os
 from pathlib import Path
 import subprocess
@@ -198,11 +199,11 @@ with ws.reopen(sys.argv[1]) as (desk, slots):
         path = self.root/"already.zip"
         path.write_bytes(b"preserve")
         with self.assertRaises(FileExistsError):
-            ws._deliver(path, b"new")
+            ws._deliver(path, b"new", lambda link: link())
         self.assertEqual(path.read_bytes(), b"preserve")
         with patch.object(os,"fsync",side_effect=OSError("simulated")):
             with self.assertRaises(OSError):
-                ws._deliver(self.root/"incomplete.zip", b"new")
+                ws._deliver(self.root/"incomplete.zip", b"new", lambda link: link())
         self.assertFalse((self.root/"incomplete.zip").exists())
 
     def test_delivery_pair_requires_same_revision_and_project(self):
@@ -223,17 +224,41 @@ with ws.reopen(sys.argv[1]) as (desk, slots):
             desk.allow(project, "wechat", 120)
             receipts = {}
             original = ws._deliver
-            def advance(path, data):
+            def advance(path, data, publish):
                 other.save(project, 0, "catalog", "jade")
-                return original(path, data)
-            with patch.object(ws, "_deliver", advance):
+                return original(path, data, publish)
+            with patch.object(ws, "_deliver", advance), self.assertRaises(ValueError):
                 ws.export(desk, project, "1", "wechat", receipts=receipts)
             summary = []
             ws.report(desk, project, receipts, summary.append)
-            self.assertIn("v0 · 与当前版本不一致", summary[0])
+            self.assertFalse(receipts or list(self.root.glob("*.zip")))
             self.assertIn("v1 · 0/2", summary[-1])
             desk.allow(project, "douyin", 120, expected=1)
             with patch.object(ws, "_deliver", side_effect=OSError("interrupted")):
                 with self.assertRaises(OSError):
                     ws.export(desk, project, "1", "douyin", receipts=receipts)
             self.assertNotIn((project,"douyin"), receipts)
+
+    def test_late_stop_before_publication(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            project = slots[0]
+            desk.app.selection = "1", project
+            for action in ("disable","revoke","expire","replace"):
+                with self.subTest(action=action):
+                    desk.allow(project, "wechat", 120)
+                    offer, = _local_dispatch(desk.app, "snapshot", {})["mini_offers"]
+                    with desk.stage_local(offer) as (_, publish):
+                        self.assertFalse(desk.pending)
+                        if action == "disable":
+                            desk.packs.change("disable", "wechat")
+                            desk.packs.change("enable", "wechat")
+                        elif action == "revoke":
+                            desk.revoke(project, "wechat")
+                        elif action == "replace":
+                            desk.allow(project, "wechat", 120)
+                        clock = patch("mini_center.time.monotonic", return_value=float("inf"))
+                        with (clock if action == "expire" else nullcontext()), self.assertRaises(ValueError):
+                            publish(lambda: self.fail("stale link"))
+                    self.assertFalse(desk.staging)
+            self.assertEqual(len(desk.pending), 1)
+            ws.export(desk, project, "1", "wechat")
