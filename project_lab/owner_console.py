@@ -202,6 +202,11 @@ class ProjectDesk:
                 self._current.set()
             self._current = None
 
+    def reserve_slot(self, project):
+        _open_project(self._app, project)
+        with self._lock:
+            return self._slots.setdefault(project, len(self._slots) + 1)
+
     def select(self, project, owner, grant):
         """Return (local project number, single-use open action).
 
@@ -383,6 +388,56 @@ def _operate(app, project, owner, grant, screen, closed, slot):
         return stop
 
 
+def choose_project(app, choices):
+    """One private launcher session, ordered only by the local host."""
+    from datetime import datetime, timezone
+
+    require(type(choices) in (list, tuple) and 1 <= len(choices) <= 9)
+    rows = [
+        "本地所有者复核 · 按编号选项目，Q 退出",
+        "本次工作室项目 · 用途 · 授权截止 UTC",
+    ]
+    pending = {}
+    projects = set()
+    for slot, (project, owner, grant) in enumerate(tuple(choices), 1):
+        require(app._owner_desk.reserve_slot(project) == slot)
+        require(project not in projects, "duplicate project")
+        projects.add(project)
+        plan = studio_review.prepare(owner, grant)
+        spec = plan["grant"]
+        clock = coverage._owner_clock(owner._view)
+        expiry = coverage._Expiry(clock, spec["expires"])
+        end = datetime.fromtimestamp(spec["expires"], timezone.utc)
+        scope = "整片" if spec["allow_full_decode"] else "索引"
+        rows.append(
+            f"{slot} · {_TITLES[spec['kind']]} · {scope} · {end:%Y-%m-%d %H:%M:%S}"
+        )
+        pending[str(slot)] = (project, plan, expiry)
+
+    with _terminal() as screen:
+        try:
+            screen.show(rows)
+            while True:
+                key = screen.read()
+                if key in ("q", "c"):
+                    return "closed"
+                if key in pending:
+                    project, plan, expiry = pending[key]
+                    expiry.check()
+                    # Validate the original binding before registering the choice.
+                    owner = studio_review._Pending(plan)
+                    owner._view._event_clock = expiry.clock
+                    _, show = app.select_owner_review(project, owner, plan["grant"])
+                    return show(screen=screen)
+                if not any(
+                    deadline.clock.now() < deadline.end
+                    for _, _, deadline in pending.values()
+                ):
+                    return "unavailable"
+        finally:
+            screen.clear()
+
+
 def present(app, project, owner, grant, *, screen=None):
     """Return status only. Custom trusted local displays must poll briefly,
     clear on close, and discard buffered decisions on each new view.
@@ -552,7 +607,8 @@ def _terminal():
         _restore_terminal(fd, identity, active, old)
 
 
-def demo():
+def demo(*, menu=False):
+    from contextlib import nullcontext
     from PIL import Image
     from cognitive_os.studio import Studio
     from cognitive_os.studio_server import dispatch
@@ -560,9 +616,10 @@ def demo():
     from media_lab import pilot_fixtures as sample
     from .project import Project, create, head
 
-    with _terminal() as screen, TemporaryDirectory() as name:
+    with nullcontext() if menu else _terminal() as screen, TemporaryDirectory() as name:
         folder = Path(name).resolve()
-        app = Studio(initialize(folder / "studio"))
+        config = initialize(folder / "studio")
+        app = Studio(config)
         project = dispatch(app, "project", dict(title="Demo"))
         root = folder / "media"
         movie, caption = folder / "test.mp4", folder / "test.srt"
@@ -582,13 +639,25 @@ def demo():
             windows=[[key, 0, 1, 1]],
             expires=int(time()) + 120,
         )
-        return present(app, project, Project(root, head(root)), grant, screen=screen)
+        owner = Project(root, head(root))
+        if menu:
+            from cognitive_os.studio_launch import review_projects
+
+            second = dispatch(app, "project", dict(title="Demo"))
+            return review_projects(
+                config,
+                [
+                    (project, owner, grant),
+                    (second, owner, dict(grant, compare_frames=False)),
+                ],
+            )
+        return present(app, project, owner, grant, screen=screen)
 
 
 if __name__ == "__main__":
     try:
-        require(len(sys.argv) == 1)
-        status = demo()
+        require(sys.argv[1:] in ([], ["--menu"]))
+        status = demo(menu=bool(sys.argv[1:]))
     except (Exception, KeyboardInterrupt):
         status = "unavailable"
     if sys.stdin.isatty() and sys.stdout.isatty() and hasattr(os, "tcgetpgrp"):

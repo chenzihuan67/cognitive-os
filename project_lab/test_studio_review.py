@@ -2683,6 +2683,142 @@ class _Panel:
 
 
 @skipUnless(DEPS, "public video wheels")
+class LocalLauncher(TestCase):
+    setUp = IndexedCues.setUp
+    app = ProjectReview.app
+
+    def launch(self, choices, pick, reply="a"):
+        from contextlib import nullcontext
+        from project_lab import owner_console
+        from cognitive_os import studio_launch
+
+        class Menu(_Panel):
+            def read(inner):
+                if len(inner.history) == 1:
+                    return pick()
+                if len(inner.history) == 2:
+                    return "s"
+                if len(inner.history) == 3:
+                    from time import sleep
+
+                    sleep(0.01)
+                    inner.polls += 1
+                    if inner.polls > 500:
+                        raise EOFError
+                    return None
+                return reply
+
+        screen = Menu(lambda: reply)
+        with (
+            patch.object(owner_console, "_terminal", return_value=nullcontext(screen)),
+            patch.object(
+                studio_launch, "prepare", side_effect=AssertionError("startup")
+            ),
+            patch(
+                "project_lab.project._View.asset", side_effect=AssertionError("asset")
+            ),
+        ):
+            status = studio_launch.review_projects(self.config, choices)
+        self.assertFalse(screen.visible)
+        return status, screen.history
+
+    def test_selected_project_and_immutable_grant(self):
+        app, (one, two) = self.app()
+        choices = [(one, self.owner, self.g), (two, self.owner, self.g)]
+
+        def pick():
+            self.g["channel"] = "speech"
+            choices.reverse()
+            return "2"
+
+        status, history = self.launch(choices, pick)
+        self.assertEqual(status, "report_accepted")
+        self.assertIn("本次工作室项目 2", history[1])
+        self.assertIn("字幕", str(history[1]))
+        self.assertIn("UTC", str(history[0]))
+        for value in (one, two, self.key, "local-fixture", str(self.owner._view.root)):
+            self.assertNotIn(value, str(history))
+        (task,) = app.snapshot()["tasks"]
+        self.assertEqual((task["project"], task["state"]), (two, "accepted"))
+
+    def test_close_revoke_expire_and_invalid_menu(self):
+        app, (one, two) = self.app()
+        choices = [(one, self.owner, self.g)]
+        self.assertEqual(self.launch(choices, lambda: "q")[0], "closed")
+        self.assertEqual(self.launch(choices * 2, lambda: "1"), ("unavailable", []))
+
+        def close():
+            app.close_project(one)
+            return "1"
+
+        self.assertEqual(self.launch(choices, close)[0], "unavailable")
+        choices = [(two, self.owner, self.g)]
+        with patch.object(coverage, "time_ns", return_value=1) as now:
+
+            def expire():
+                now.return_value = self.g["expires"] * 10**9
+                return "1"
+
+            self.assertEqual(self.launch(choices, expire)[0], "unavailable")
+        fresh = Project(self.owner._view.root, head(self.owner._view.root))
+
+        def revoke():
+            fresh.withdraw(self.key)
+            return "1"
+
+        status, screens = self.launch([(two, fresh, self.g)], revoke)
+        self.assertEqual((status, len(screens)), ("unavailable", 1))
+        self.assertFalse(app.snapshot()["tasks"])
+
+    def test_expired_slot_does_not_redirect_or_block_live_choice(self):
+        from time import time
+
+        app, (one, two) = self.app()
+        start = int(time())
+        choices = [
+            (one, self.owner, dict(self.g, expires=start + 10)),
+            (two, self.owner, dict(self.g, expires=start + 60)),
+        ]
+        for key, expected in (("1", "unavailable"), ("2", "report_accepted")):
+            with patch.object(coverage, "time_ns", return_value=start * 10**9) as now:
+
+                def pick():
+                    now.return_value = (start + 10) * 10**9
+                    return key
+
+                status, screens = self.launch(choices, pick)
+                self.assertTrue(screens)
+                self.assertEqual(status, expected)
+            start += 15
+            choices[0] = (one, self.owner, dict(self.g, expires=start + 10))
+        (task,) = app.snapshot()["tasks"]
+        self.assertEqual(task["project"], two)
+
+    def test_missing_console_then_reopen(self):
+        import sys
+        from cognitive_os import studio_launch
+
+        app, (one, _) = self.app()
+        choices = [(one, self.owner, self.g)]
+        with patch.dict(sys.modules, {"project_lab.owner_console": None}):
+            self.assertEqual(
+                studio_launch.review_projects(self.config, choices), "unavailable"
+            )
+        self.assertFalse(app.snapshot()["tasks"])
+        self.assertEqual(self.launch(choices, lambda: "1")[0], "report_accepted")
+
+    def test_decline_cancel_and_reopen(self):
+        app, (one, _) = self.app()
+        for key, status in (("d", "declined"), ("c", "cancelled")):
+            self.assertEqual(
+                self.launch([(one, self.owner, self.g)], lambda: "1", key)[0], status
+            )
+        self.assertEqual(
+            [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 2
+        )
+
+
+@skipUnless(DEPS, "public video wheels")
 class Console(TestCase):
     setUp = IndexedCues.setUp
     app = ProjectReview.app

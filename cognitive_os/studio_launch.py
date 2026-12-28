@@ -47,3 +47,23 @@ def prepare(checkout):
             break
         time.sleep(.25)
     return "Ollama 尚未就绪，稍后可在工作台刷新设备。"
+
+
+def review_projects(instance, choices):
+    """Trusted local entry only. Never pass browser or media input as choices.
+
+    Supply one (Studio project id, owner handle, explicit grant) per menu slot.
+    The terminal opens once. No service discovery, server or model startup.
+    """
+    try:
+        from .studio import Studio
+        from project_lab.owner_console import choose_project
+
+        app = Studio(instance, owner_reviews=True)
+        try:
+            return choose_project(app, choices)
+        finally:
+            app.cancel_owner_review()
+    except (Exception, KeyboardInterrupt):
+        # No request details or local paths on a shared launcher screen.
+        return "unavailable"
