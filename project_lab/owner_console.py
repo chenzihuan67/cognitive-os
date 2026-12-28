@@ -106,8 +106,7 @@ def _lesson_rows(spec, totals):
             counts.append(f"{title} {gained}/{wrong}/{lost - wrong}")
         if any(totals[m + "_gained"] for m, _ in modes):
             rows.append(
-                "逐一试撤样例（只看新增答对）· 题数/曾转错/仅转暂缓   "
-                + "   ".join(counts)
+                "逐一试撤样例（只看新增答对） 总数/曾转错/仅暂缓 " + "   ".join(counts)
             )
         else:
             rows.append(

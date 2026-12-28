@@ -3417,6 +3417,34 @@ class DisplayLimits(TestCase):
             len(answers),
         )
 
+    def test_double_digit_removal_counts_fit_owner_screen_with_either_scope(self):
+        from unicodedata import east_asian_width
+        from project_lab.owner_console import _summary
+
+        before = ["b"] * 16 + [None] * 14 + ["b", "b"]
+        regular = ["a"] * 30 + ["b", "b"]
+        strict = ["a"] * 30 + [None, "b"]
+        totals = self._one_added((before, regular), (before, strict), ["a"] * 32)
+        for mode in ("strict", "regular"):
+            totals[mode + "_fragile_gain"] = 30
+            totals[mode + "_gain_lost_to_wrong"] = 16
+        for returns in (False, True):
+            spec = dict(
+                kind="paired",
+                additions=[0],
+                check_removals=True,
+                check_withheld_errors=returns,
+            )
+            if returns:
+                totals.update(returned_errors=1, affected_omissions=1)
+            lines = _summary(spec, dict(committed=False, totals=totals))
+            self.assertIn("普通 30/16/14   严格 30/16/14", str(lines))
+            self.assertEqual("未核对移除样例后是否再错" in str(lines), not returns)
+            self.assertEqual("试撤后曾答错 1 题" in str(lines), returns)
+            for line in lines:
+                width = sum(2 if east_asian_width(ch) in "WFA" else 1 for ch in line)
+                self.assertLess(width, 80, line)
+
     def test_only_omission_requires_the_baseline_error_intersection(self):
         from project_lab.owner_console import _summary
         from project_lab.studio_lessons import validate_returns
