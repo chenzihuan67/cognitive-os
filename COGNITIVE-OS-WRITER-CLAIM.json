@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-mixed-a68c8a4-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-counts-c944676-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 01:46:03 UTC",
-  "scope": "Isolated project_lab only. Validate owner-only paired counts for novel cases, scope changes during concurrent Studio operations, and controlled offline audio clock ambiguity. No personal data, production, models, hosted jobs or Windows.",
+  "claimedAt": "2026-12-28 02:01:02 UTC",
+  "scope": "Isolated project_lab only: check aggregate feasibility of trial and omission counts, temporary Studio checkpoint load and expiry, and synthetic timing with two unreliable readings. No personal data, external models, production, hosted jobs or Windows.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c9446768b36b132e96e889b84cb7970e3832695d",
-  "releasedAt": "2026-12-28 01:59:19 UTC",
-  "status": "Linux CPU and isolated Studio only. See project_lab/OUTLIER-REVIEW.md, OUTLIER-REVIEW.json and PROGRESS.md. Mixed novel position checks corrected 1860 missed contradictions among 70789 synthetic summaries. Stopped work between merges, targets and classifier preparation. Batch 18 at 444e817 passed 64/64, final 299fed2 targeted subset 19/19. Synthetic one-outlier clock comparison held 1852/4000 full and 3200/4000 sparse. Seven commits verified, no hosted push runs or Windows.",
-  "next": "Check newest handoff and lock. Consider aggregate-only constraints for novel errors and single removal, cost of repeated authorization with larger cases, and a prespecified two-outlier simulation. Do not expand permissions or reproduce old runs."
+  "experimentHead": "c9446768b36b132e96e889b84cb7970e3832695d"
 }
