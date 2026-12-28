@@ -52,6 +52,70 @@ class Cases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stale"):
             Project(self.a, expected)
 
+    def test_each_snapshot_validates_active_and_any_paused_budget(self):
+        from media_lab import portable
+        from project_lab import project
+
+        key = self.add("hold this")
+        self.add("stay active")
+
+        def check_reads(owner, passes):
+            with patch.object(
+                portable, "_validated_bytes", wraps=portable._validated_bytes
+            ) as check:
+                for n in (1, 2):
+                    owner._view.current()
+                    self.assertEqual(check.call_count, n * passes)
+
+        initial = self.current()
+        check_reads(initial, 1)
+        paused = Project(self.a, initial.trash(key))
+        check_reads(paused, 2)
+        restored = Project(self.a, paused.restore(key))
+        check_reads(restored, 1)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            initial._view.current()
+        with restored._view.transaction() as (db, doc):
+            doc["epoch"] = -1
+            with self.assertRaises(ValueError):
+                project._retained(db, doc)
+        check_reads(restored, 1)
+
+    def test_empty_retention_still_rechecks_inventory_and_seal(self):
+        for root in (self.a, self.b):
+            self.add("initial", root)
+            view = self.current(root)._view
+            view.current()
+            if root == self.a:
+                with closing(sqlite3.connect(root / "catalog.sqlite3")) as db, db:
+                    db.execute("UPDATE assets SET data=?", (b"short",))
+                failure = "asset inventory mismatch"
+            else:
+                with closing(sqlite3.connect(self.root / "b.head.sqlite3")) as db, db:
+                    db.execute("UPDATE retention SET seal=?", ("0" * 64,))
+                failure = "retention checkpoint mismatch"
+            with self.assertRaisesRegex(ValueError, failure):
+                view.current()
+
+    def test_malformed_active_manifest_fails_even_with_matching_receipts(self):
+        from media_lab.portable import manifest_bytes, receipt
+        from project_lab.project import _gate
+
+        key = self.add("synthetic")
+        owner = self.current()
+        with owner._view.transaction() as (db, doc):
+            doc["items"][key]["scope"] = ""
+            token = receipt(doc)
+            db.execute(
+                "UPDATE live SET head=?,manifest=?", (token, manifest_bytes(doc))
+            )
+            db.execute("UPDATE gate.authority SET head=?", (token,))
+            db.execute(
+                "UPDATE gate.retention SET seal=?", (_gate(db).expected(doc, {}),)
+            )
+        with self.assertRaises(ValueError):
+            Project(self.a, token)
+
     def test_project_and_revision_binding(self):
         before = head(self.a)
         with self.assertRaisesRegex(ValueError, "wrong project"):

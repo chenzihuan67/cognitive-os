@@ -32,8 +32,7 @@ class _Store(Library):
     _identity_file = "project.id"
 
 
-def _retained(db, doc):
-    """Check the whole project against the same budgets as a single catalog."""
+def _read_retained(db, doc):
     hidden = {}
     # Bound the entire set before SQLite returns any bodies to Python.
     sizes = db.execute(
@@ -52,7 +51,10 @@ def _retained(db, doc):
         item = json.loads(body, object_pairs_hook=unique)
         require(encoded(item) == body, "invalid retained evidence")
         hidden[key] = unpack_item(item)
-    combined = _combined(doc, hidden)
+    return hidden
+
+
+def _inventory(db, combined):
     sizes = {
         a["sha"]: a["size"] for i in combined["items"].values() for a in i["assets"]
     }
@@ -60,6 +62,12 @@ def _retained(db, doc):
         dict(db.execute("SELECT sha,length(data) FROM assets LIMIT 257")) == sizes,
         "asset inventory mismatch",
     )
+
+
+def _retained(db, doc):
+    """Check even a mutable or reconstructed catalog against the whole budget."""
+    hidden = _read_retained(db, doc)
+    _inventory(db, _combined(doc, hidden))
     return hidden
 
 
@@ -95,6 +103,11 @@ class _Gate:
 
     def expected(self, doc, hidden):
         return _seal(doc, hidden, self.origin if self.protected else None)
+
+    def verify(self, doc, hidden):
+        require(
+            self.seal == self.expected(doc, hidden), "retention checkpoint mismatch"
+        )
 
 
 def _gate(db, *, standalone=False):
@@ -142,7 +155,7 @@ def _check(db, doc, gate=None):
     if gate is None:
         gate = _gate(db)
     hidden = _retained(db, doc)
-    require(gate.seal == gate.expected(doc, hidden), "retention checkpoint mismatch")
+    gate.verify(doc, hidden)
     return hidden
 
 
@@ -175,7 +188,11 @@ class _View(_FileReview):
         with self._store.transaction() as (db, doc):
             require(self.expected == receipt(doc), "wrong project or stale revision")
             gate = _gate(db)
-            _check(db, doc, gate)
+            # This transaction just validated the canonical active catalog.
+            # Before exposing it, only paused items can change its joint budget.
+            hidden = _read_retained(db, doc)
+            _inventory(db, _combined(doc, hidden) if hidden else doc)
+            gate.verify(doc, hidden)
             yield db, doc, gate
 
     @contextmanager
