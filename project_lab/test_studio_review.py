@@ -2817,6 +2817,60 @@ class SwitchProject(TestCase):
 
 
 class DisplayLimits(TestCase):
+    def test_shared_regressions_cannot_split_or_move_between_groups(self):
+        from project_lab.owner_console import _summary
+
+        def preview(row):
+            return _summary(dict(kind="paired"), dict(committed=False, totals=row))
+
+        # A new strict error is shared if both initially gave the same answers.
+        # Known and novel questions, on the other hand, can never be the same.
+        for regular, strict, answers, changed in (
+            (
+                (["a", "b"], ["b", "b"]),
+                (["a", "b"], ["b", None]),
+                ["a", "a"],
+                dict(harmed_cases=2),
+            ),
+            (
+                (["a", "b"], ["b", "b"]),
+                ([None, None], [None, "b"]),
+                ["a", "novel"],
+                dict(harmed_cases=1),
+            ),
+            # An initially shared mistake cannot be corrected by both rules
+            # when strict never corrected a mistake.
+            (
+                (["a", "b"], ["a", "a"]),
+                ([None, "b"], ["a", None]),
+                ["a", "a"],
+                dict(joint_gained=1, one_mode_gained=0),
+            ),
+        ):
+            row = self._one_added(regular, strict, answers)
+            self.assertTrue(preview(row))
+            with self.subTest(change=changed), self.assertRaises(ValueError):
+                preview(dict(row, **changed))
+
+    def test_single_removal_shares_only_its_own_group_of_persistent_errors(self):
+        from project_lab.studio_review import _trial_counts
+
+        row = self._one_added(
+            (["b", "b", None, "b"], ["b", None, "b", "b"]),
+            (["b", None, None, None], [None, None, "b", None]),
+            ["a", "a", "a", "novel"],
+        )
+        # Without returns, strict could have held the other baseline error.
+        self.assertEqual(row["harmed_cases"], 1)
+        _trial_counts({}, dict(row, harmed_cases=2))
+        # A single returned error uses the one persistent known mistake.
+        # The other persistent mistake was novel and strict held it twice.
+        spec = dict(additions=[0], check_withheld_errors=True)
+        row.update(returned_errors=1, affected_omissions=1)
+        _trial_counts(spec, row)
+        with self.assertRaises(ValueError):
+            _trial_counts(spec, dict(row, harmed_cases=2))
+
     def test_errors_cannot_move_between_fixed_groups(self):
         from project_lab.owner_console import _summary
 
@@ -2995,6 +3049,7 @@ class DisplayLimits(TestCase):
         self.assertIn("本次未复现", observed)
         self.assertIn("0/1", observed)
         for text in (empty, observed):
+            self.assertIn("不含试撤", text)
             self.assertIn("仅限本组题", text)
             self.assertNotIn("新增答对", text)
 
@@ -3156,10 +3211,10 @@ class DisplayLimits(TestCase):
             "增补后有 1 题，两个编码器同答，普通和严格规则都答错。",
             "普通   2 / 0 / 0 / 1",
             "严格   1 / 0 / 1 / 0",
-            "出现退步的题数（去重）   2",
+            "增补前后出现退步的题数（去重）   2",
         ):
             self.assertIn(line, rows)
-        for word in ("not for display", "injected", "撤例"):
+        for word in ("not for display", "injected", "撤例", "试撤"):
             self.assertNotIn(word, str(rows))
         with self.assertRaises(ValueError):
             _summary(

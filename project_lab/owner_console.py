@@ -91,7 +91,8 @@ def _lesson_rows(spec, totals):
         rows.append(
             f"{title}   {row['still_wrong']} / {row['corrected']} / {row['wrong_to_held']} / {row['new_errors']}"
         )
-    rows.append(f"出现退步的题数（去重）   {totals['harmed_cases']}")
+    scope = " · 不含试撤" if removals or returns else ""
+    rows.append(f"增补前后出现退步的题数（去重）   {totals['harmed_cases']}{scope}")
     if removals:
         # _lost_gains counts unique cases across omissions. A case that
         # both errs and abstains in different trials belongs to 'wrong'.
