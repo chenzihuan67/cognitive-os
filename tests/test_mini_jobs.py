@@ -33,10 +33,16 @@ class Jobs(unittest.TestCase):
         with workspace.reopen(self.handle) as (desk, slots):
             self.job = jobs.register(desk, slots[0], self.plan)
         t = jobs.time.time()
-        with patch("mini_center.jobs.time.time", side_effect=[t, t+601]):
+        with patch("mini_center.jobs.time.time", side_effect=[t, t, t+601]):
             self.assertEqual(self.send()["state"], "expired")
         with workspace.reopen(self.handle) as (desk, slots):
             self.assertEqual(desk.version(slots[0])[0], 0)
+
+    def test_expiry_during_preflight_stops_before_append(self):
+        t = jobs.time.time()
+        with patch("mini_center.jobs.time.time", side_effect=[t, t+601]), patch.object(snapshots, "save") as save:
+            self.assertEqual(self.send()["state"], "expired")
+            save.assert_not_called()
 
     def test_stale(self):
         with workspace.reopen(self.handle) as (desk, slots):

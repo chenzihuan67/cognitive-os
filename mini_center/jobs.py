@@ -35,6 +35,17 @@ def _generation(desk, db):
     return _encode(rows)
 
 
+def _scope(desk):
+    """Bind to the leased workspace, without recording paths or handles."""
+    app = desk.app
+    if not app._job_scope:
+        return None
+    checksum, files = app._job_scope
+    if files != workspace._identity(app.root):
+        return None
+    return _digest("mini-queue-v2", checksum) + ":"
+
+
 def register(desk, project, reviewed):
     """Trusted terminal only. Queue exactly the reviewed base and target."""
     require(type(desk.app) is workspace.Rehearsal, "仅限合成工作区")
@@ -44,9 +55,11 @@ def register(desk, project, reviewed):
     with desk.lock, desk.app.transaction() as studio, desk.packs.transaction() as db:
         desk.open_project(studio, project)
         desk._check_review(db, project, expected, template, color, reviewed)
+        scope = _scope(desk)
+        require(scope, "需要重开原合成工作区")
         db.execute(TABLE)
         key = secrets.token_hex(16)
-        fields = (key, project, int(time.time()), _encode(reviewed), _generation(desk, db))
+        fields = (key, project, int(time.time()), _encode(reviewed), scope + _generation(desk, db))
         db.execute("INSERT INTO recipe_jobs VALUES(?,?,?,?,?,?, 'queued')", (*fields, _digest(*fields)))
         return key
 
@@ -66,28 +79,38 @@ def process(desk, project, key, action):
         plan = json.loads(raw)
         version, template, color = plan["proposed"]
         if state == "queued":
+            # Unbound legacy plans and copied queues are history only.
+            # Do not dirty a verified archive even on a direct run request.
+            scope = _scope(desk)
+            if not scope or not generation.startswith(scope):
+                return dict(job=key, state="stale")
             if action == "cancel":
                 state = "cancelled"
             elif not created <= time.time() < created + 600:
                 state = "expired"
-            elif action == "run":
+            else:
+                # Preflight for the host, then revalidate in the worker's own
+                # transaction. A successful status never authorizes a save.
                 db.execute("SAVEPOINT attempt")
                 try:
                     current = snapshots.current(db, project)
                     verified = snapshots.compare(current, (version, template, color))
                     require(version == current[0] + 1 and _encode(verified) == raw
-                            and generation == _generation(desk, db), "旧任务")
-                    snapshots.save(db, project, current[0], template, color)
-                    if created <= time.time() < created + 600:
-                        state = "saved"
-                    else:
-                        db.execute("ROLLBACK TO attempt")
+                            and generation == scope + _generation(desk, db), "旧任务")
+                    if not created <= time.time() < created + 600:
                         state = "expired"
+                    elif action == "run":
+                        snapshots.save(db, project, current[0], template, color)
+                        if created <= time.time() < created + 600:
+                            state = "saved"
+                        else:
+                            db.execute("ROLLBACK TO attempt")
+                            state = "expired"
                 except ValueError:
                     db.execute("ROLLBACK TO attempt")
                     state = "stale"
                 db.execute("RELEASE attempt")
-            if state != "queued":
+            if state != "queued" and not (action == "status" and state == "stale"):
                 db.execute("UPDATE recipe_jobs SET state=? WHERE id=?", (state, key))
         result = dict(job=key, state=state)
         if state == "saved":

@@ -21,6 +21,22 @@ class Handoff(unittest.TestCase):
         return jobs.request(json.dumps(dict(workspace=self.handle, job=self.keys[index],
                                               slot=str(index+1), action=action)))
 
+    def test_skip_superseded_before_worker(self):
+        with workspace.reopen(self.handle) as (desk, slots):
+            desk.save(slots[0], 0, "catalog", "blue")
+        with patch.object(host, "_worker") as worker:
+            self.assertEqual(host.handoff(self.handle, "1", self.keys[0])["state"], "stale")
+            worker.assert_not_called()
+            self.assertEqual(self.query(index=1)["state"], "queued")
+
+    def test_skip_replaced_module_before_worker(self):
+        with workspace.reopen(self.handle) as (desk, slots):
+            desk.packs.change("install", "wechat")
+            desk.packs.change("uninstall", "wechat")
+        with patch.object(host, "_worker") as worker:
+            self.assertEqual(host.handoff(self.handle, "2", self.keys[1])["state"], "stale")
+            worker.assert_not_called()
+
     def test_skip_cancelled_and_saved(self):
         self.query("cancel")
         self.query("run", 1)
@@ -61,8 +77,12 @@ class Handoff(unittest.TestCase):
         log = []
         resume.console(lambda _: next(inputs), log.append)
         self.assertEqual(self.query()["state"], "queued")
-        self.assertEqual(self.query(index=1)["state"], "queued")
+        self.assertEqual(self.query(index=1)["state"], "stale")
         with workspace.reopen(self.handle) as (desk, slots):
+            # No sweep or implicit cancellation of the superseded plan.
+            with desk.packs.transaction() as db:
+                self.assertEqual(db.execute("SELECT state FROM recipe_jobs WHERE id=?",
+                                            (self.keys[1],)).fetchone()[0], "queued")
             self.assertEqual(desk.version(slots[1]), (1, "catalog", "jade"))
             self.assertEqual(log[-1], "回退码 " + resume.checkpoint(desk, slots))
         self.assertNotIn(self.handle, next(s for s in log if "宿主回执" in s))

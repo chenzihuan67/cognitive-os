@@ -29,6 +29,7 @@ class Rehearsal(Studio):
     _mini_demo = True
     _selection = None
     selection_epoch = None
+    _job_scope = None
 
     @property
     def selection(self):
@@ -127,9 +128,15 @@ def reopen(handle):
         with app.transaction(False) as db:
             actual = [r[0] for r in db.execute("SELECT id FROM projects WHERE closed=0 ORDER BY rowid")]
             require(actual == slots and not db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone(), "演练项目异常")
+        # Queue authority lasts only for this verified marker lease. A cold
+        # copy includes the record, but cannot reproduce the file identities.
+        if all(ino for _, ino in files):
+            app._job_scope = (checksum, files)
         try:
             yield desk, slots
         finally:
+            with desk.lock:
+                app._job_scope = None
             app.selection = None
             for project in slots:
                 for target in TARGETS:
@@ -169,7 +176,7 @@ def edit(desk, project, slot, ask, show, restore=False, queue=False, approved=No
     show_change(preview, slot, show)
     if queue:
         from .jobs import register, process
-        show("仅允许后台追加这一版，10 分钟内有效。退出仍有效，不授权导出。")
+        show("仅允许后台追加这一版，10 分钟内有效。退出后仅原工作区有效，冷备副本不继承，不授权导出。")
         auto = approved is not None and len(approved) < 8
         hint = "AUTO 正常退出后交给宿主一次 / " if auto else ""
         choice = ask(hint + "RUN 登记并执行 / QUEUE 仅登记 / 其他取消 > ")
