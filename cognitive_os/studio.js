@@ -374,6 +374,10 @@ bind($("inspect"),async()=>{
 
 // The local terminal owns the grant, preview and final decision.
 let localChoice=null, offerWatch=null;
+function localInvitation(){
+  const invite=localChoice||state.local_review;
+  return !remote&&Number.isSafeInteger(invite?.slot)&&invite.slot>0?invite:null;
+}
 function watchOffer(invitation){
   if(offerWatch?.invitation===invitation)return;
   if(offerWatch)clearTimeout(offerWatch.timer);
@@ -391,16 +395,21 @@ function watchOffer(invitation){
     }
     delete state.local_review;
     drawReview();
-    if(!$("status").textContent)tell("本机复核邀请已失效或已在其他页面打开，请刷新核对。");
+    projectList();
+    if(invitation.project===pid&&!$("status").textContent)tell("本机复核邀请已失效或已在其他页面打开，请刷新核对。");
   }
   watch.timer=setTimeout(check,1000);
 }
 function drawReview(){
   const b=$("localReview");
-  b.hidden=Boolean(remote)||!project()||project().closed||
-    !(localChoice||state.local_review?.project===pid);
-  b.textContent=localChoice?"退出复核":"本机复核";
-  watchOffer(!b.hidden&&!localChoice?state.local_review:null);
+  const invite=localInvitation();
+  b.hidden=!project()||project().closed||invite?.project!==pid;
+  const hint=$("reviewNumber");
+  hint.hidden=b.hidden;
+  hint.textContent=b.hidden?"":"本次工作室项目 "+invite.slot+" · 请核对本机终端编号";
+  b.textContent=b.hidden?"本机复核":(localChoice?"退出 ":"复核 ")+invite.slot;
+  b.title=b.hidden?"":(localChoice?"退出复核":"本机复核")+" · 本次工作室项目 "+invite.slot;
+  watchOffer(!localChoice&&invite?invite:null);
 }
 function leaveReview(){
   const row=localChoice;
@@ -409,6 +418,7 @@ function leaveReview(){
   clearTimeout(row.timer);
   if(row.handle)api("reviewLeave",{handle:row.handle},true).catch(()=>{});
   drawReview();
+  projectList();
 }
 async function signalReview(row){
   if(row!==localChoice)return;
@@ -421,9 +431,9 @@ async function signalReview(row){
 }
 $("localReview").onclick=async()=>{
   if(localChoice){leaveReview();return;}
-  if(remote||!project()||project().closed||state.local_review?.project!==pid)return;
-  const row=localChoice={};
-  const invitation=state.local_review;
+  const invitation=localInvitation();
+  if(!invitation||!project()||project().closed||invitation.project!==pid)return;
+  const row=localChoice={project:pid,slot:invitation.slot};
   delete state.local_review;
   drawReview();
   try{
@@ -471,6 +481,7 @@ function projectList(){
     b.append(el("span",p.title));b.title=p.title+" · "+p.id.slice(0,6);
     b.setAttribute("aria-current",String(p.id===pid));
     if(p.closed)b.append(el("small","已结项"));
+    else if(localInvitation()?.project===p.id)b.append(el("small","复核 "+localInvitation().slot));
     else if(state.projects.some(q=>q.id!==p.id&&q.title===p.title))b.append(el("small",p.id.slice(0,6)));
     $("projects").append(b);
   }

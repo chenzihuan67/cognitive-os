@@ -102,8 +102,7 @@ def _local_dispatch(app, action, args):
     desk = getattr(app, "_owner_desk", None)
     if desk is not None and action == "reviewAvailable":
         # Compare only. Never acquire a handle or extend the active page's lease.
-        offer = desk.signal("snapshot", {})
-        return offer is not None and offer == args
+        return desk.signal(action, args) is True
     if desk is not None and action in ("reviewOpen", "reviewHere", "reviewLeave"):
         return desk.signal(action, args)
     result = dispatch(app, action, args)

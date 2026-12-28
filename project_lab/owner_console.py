@@ -196,7 +196,7 @@ class _Selection:
         self.offer = token_urlsafe()
         self.handle = token_urlsafe()
         self.ready = Event()
-        self.armed = False
+        self.slot = None
         self._lock = Lock()
         self._closed = False
         self._until = None
@@ -223,17 +223,21 @@ class _Selection:
         from time import monotonic
 
         with self._lock:
-            if self._expired():
+            if self._expired() or self.slot is None:
                 return None
+            invitation = {"project": self.project, "offer": self.offer, "slot": self.slot}
             if action == "snapshot":
-                if self._until is None:
-                    return {"project": self.project, "offer": self.offer}
-                return None
-            if action == "reviewOpen":
-                if self._until is None and args == {
-                    "project": self.project,
-                    "offer": self.offer,
-                }:
+                return invitation if self._until is None else None
+            if action in ("reviewAvailable", "reviewOpen"):
+                matches = (
+                    self._until is None
+                    and type(args) is dict
+                    and type(args.get("slot")) is int
+                    and args == invitation
+                )
+                if action == "reviewAvailable":
+                    return matches
+                if matches:
                     self._until = monotonic() + 5
                     return self.handle
             elif self._until is not None and args == {"handle": self.handle}:
@@ -272,7 +276,7 @@ class ProjectDesk:
 
     def signal(self, action, args):
         with self._lock:
-            if isinstance(self._current, _Selection) and self._current.armed:
+            if isinstance(self._current, _Selection) and self._current.slot is not None:
                 return self._current.signal(action, args)
         return None
 
@@ -321,7 +325,8 @@ class ProjectDesk:
             require(not ended.is_set())
             slot = self._slots.setdefault(project, len(self._slots) + 1)
             if request is not None:
-                request.armed = True
+                require(request.project == project)
+                request.slot = slot
 
         def show(*, screen=None):
             # A delayed callback must never clear another project's screen.

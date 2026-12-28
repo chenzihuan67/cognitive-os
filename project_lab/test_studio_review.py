@@ -2791,7 +2791,8 @@ class SelectedReview(TestCase):
                     if offer or job.done():
                         break
                     sleep(0.01)
-                self.assertEqual(set(offer), {"project", "offer"})
+                self.assertEqual(set(offer), {"project", "offer", "slot"})
+                self.assertEqual(offer["slot"], 1)
                 self.assertEqual(offer["project"], two)
                 self.assertNotIn("local_review", dispatch(app, "snapshot", {}))
                 self.assertNotIn(
@@ -2870,6 +2871,10 @@ class SelectedReview(TestCase):
             local(Studio(self.config), "reviewAvailable", offer)
         for bad in (None, {}, dict(offer, project=two), dict(offer, grant=self.g)):
             self.assertIs(local(app, "reviewAvailable", bad), False)
+        for value in (None, True, 1.0, "1", 2):
+            bad = dict(offer, slot=value)
+            self.assertIs(local(app, "reviewAvailable", bad), False)
+            self.assertIsNone(local(app, "reviewOpen", bad))
         self.assertIs(local(app, "reviewAvailable", offer), True)
         self.assertFalse(request.ready.is_set())
         with patch("time.monotonic", return_value=monotonic()) as tick:
@@ -2893,7 +2898,8 @@ class SelectedReview(TestCase):
         )
         row = _Selection("one", expiry)
         with patch("time.monotonic", return_value=monotonic()) as tick:
-            handle = row.signal("reviewOpen", dict(project="one", offer=row.offer))
+            row.slot = 1
+            handle = row.signal("reviewOpen", row.signal("snapshot", {}))
             self.assertTrue(row.signal("reviewHere", dict(handle=handle)))
             tick.return_value += 5
             self.assertIsNone(row.signal("reviewHere", dict(handle=handle)))

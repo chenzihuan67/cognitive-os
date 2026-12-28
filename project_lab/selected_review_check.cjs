@@ -15,8 +15,8 @@ async function check(exit, delayed) {
   let resolve;
   const opened = new Promise(done => { resolve = done; });
   const ctx = vm.createContext({
-    $: () => button, remote: false, pid: "other", project: () => ({closed:false}),
-    state:{local_review:{project:"selected", offer:"one"}},
+    $: id => id==="localReview"?button:{}, projectList:()=>{}, remote: false, pid: "other", project: () => ({closed:false}),
+    state:{local_review:{project:"selected", offer:"one",slot:7}},
     window:{addEventListener:(key, fn) => { listeners[key] = fn; }},
     tell: () => {}, setTimeout: () => 1, clearTimeout: () => {},
     api: async (name, args, keepalive) => {
@@ -36,7 +36,9 @@ async function check(exit, delayed) {
   ctx.remote = false;
   ctx.drawReview();
   assert(!button.hidden);
+  assert.equal(button.textContent,"复核 7");
   const done = button.onclick();
+  assert.equal(button.textContent,"退出 7");
   if (delayed) exit(ctx, listeners);
   resolve("ticket");
   await done;
