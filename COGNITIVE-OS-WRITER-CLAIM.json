@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-qual-0b25929-fZgU",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-compat-bcb4569-V5z2",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 18:16:23 UTC",
-  "scope": "Local qualification interruption and recovery, isolated synthetic tests only",
+  "claimedAt": "2026-12-28 18:31:08 UTC",
+  "scope": "Offline existing installation compatibility and guarded supervisor handoff, synthetic tests only",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "bcb45693e41567e30b3800625f17164d6ae90c5e",
-  "status": "Qualification interruption receipts and supervised stop checks, 10 synthetic Linux tests passed. No signing or deployment.",
-  "releasedAt": "2026-12-28 18:19:17 UTC",
-  "next": "Review supervisor delivery boundary per project_lab/PROGRESS.md."
+  "status": "Verifying launcher boundaries"
 }
