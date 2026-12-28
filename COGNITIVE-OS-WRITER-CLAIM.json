@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-restart-114876b-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-jobs-9bf5385-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 17:15:17 UTC",
-  "scope": "Synthetic portable Studio reopen and rollback, offline delivery",
+  "claimedAt": "2026-12-28 17:27:36 UTC",
+  "scope": "Trusted local synthetic job execution and restart receipts; existing channel audit, no live remote changes",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "9bf53858ddb83e04d7858d41bf893078c169614e",
-  "status": "Studio-03 portable synthetic workspace reopen and copy-only restore verified on Linux. See project_lab/PROGRESS.md. No Windows, private instances, external API or deployment.",
-  "releasedAt": "2026-12-28 17:19:47 UTC",
-  "next": "Shared project proposal and versioned booking changes. Preserve previous templates and rollback codes."
+  "status": "Isolated Linux only."
 }
