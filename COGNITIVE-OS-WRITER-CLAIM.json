@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-reopen-d6940aa-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-binding-89c6f07-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 13:00:06 UTC",
-  "scope": "Local mini center interactive synthetic project reopen, diff confirmation and independent grants.",
+  "claimedAt": "2026-12-28 13:16:02 UTC",
+  "scope": "Static synthetic mini center interaction contracts, independent fault checks, local handoff.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "89c6f072e927adbc72bf0da9709b6f22e3de8ab0",
-  "status": "89c6f07 local mini center. Reopen marked temporary synthetic fixtures, confirm changes and grants, manage independent modules, verify ZIP handoff before link and separate project receipts. Targeted Linux tests and offline Chromium with PTY. See mini_center/README.md. No real services, scripts, private materials or official builds.",
-  "releasedAt": "2026-12-28 13:09:28 UTC",
-  "next": "Check template binding consistency offline with synthetic fixtures only."
+  "status": "Isolated binding-89c6f07 only."
 }
