@@ -1713,11 +1713,12 @@ class HostLessons(TestCase):
         # Keep the original two evaluation cases. A second addition ensures
         # actual leave-one-out grades rather than the single-example shortcut.
         path = self.root.parent / "extra.mp4"
-        movie(
-            path,
-            [Image.new("RGB", (64, 48), (88 + i, 100, 20)) for i in range(5)],
-            rate=1,
-        )
+        frames = []
+        for i in range(5):
+            frame = Image.new("RGB", (64, 48), (88 + i, 100, 20))
+            frame.paste((170, 22, 211), (12 + i, 8, 27 + i, 20))
+            frames.append(frame)
+        movie(path, frames, rate=1)
         key = self.live().add([path], "public")
         for i in (0, 4):
             self.live().correct(key, i, 0, "cold-label")
@@ -1729,6 +1730,31 @@ class HostLessons(TestCase):
             additions=[*grant["additions"], [key, 0, 1, 4, 1]],
         )
         return grant
+
+    def test_trial_exercises_classifiers_for_every_nonblank_omission(self):
+        from project_lab import scenes, studio_project
+
+        app, (project, _) = self.app()
+        grant = self._two_additions()
+        build = scenes.classifier
+        trained = []
+
+        def observe(rows, omit=None, **kw):
+            result = build(rows, omit, **kw)
+            if omit is None:
+                trained.append(len(rows))
+            return result
+
+        with patch.object(scenes, "classifier", observe):
+            report = studio_project.review(
+                app, project, self.owner, grant, decide=lambda _: True
+            )
+        self.assertEqual(report["status"], "report_accepted")
+        # Two encoders, two modes, both example sets and both removals.
+        # A flat frame can otherwise produce an early hold counted as a grade.
+        self.assertCountEqual(trained, [4] * 4 + [6] * 4 + [5] * 8)
+        self.assertIn("returned_errors", report["totals"])
+        self.assertIn("strict_fragile_gain", report["totals"])
 
     def _after_accepted_peer(self, stop, at):
         """A separate same-project grant finishes while one trial is scoring."""
