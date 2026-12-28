@@ -11,19 +11,21 @@ _EFFECTS = ("lost", "gained", "new_errors", "errors_no_longer_returned")
 
 def inventory(db, doc, selection, check):
     """Hash only the granted observations. A retirement ends older grants."""
-    return lesson_preview.index_tag(
-        selection.generation, selection.snapshot(db, doc, check)
-    )
+    return selection.snapshot(db, doc, check)["inventory"]
 
 
 @dataclass(frozen=True)
 class Review:
     selection: lesson_preview.Selection
-    token: str
+    selected_digest: str
+
+    @property
+    def token(self):
+        return lesson_preview.index_tag(self.selection.generation, self.selected_digest)
 
     def verify(self, db, doc, check):
         require(
-            self.token == inventory(db, doc, self.selection, check),
+            self.selected_digest == inventory(db, doc, self.selection, check),
             "lesson index changed",
         )
 
@@ -338,18 +340,33 @@ class Request:
         ]
 
     def measure(self, view, expiry, cancel, review):
+        expires = expiry.end // 1_000_000_000
+        # Reconstruct from the frozen grant, never from the returned report.
+        expected = lesson_preview.report_binding(
+            lesson_preview._review_tag(
+                self.compare_modes, self.check_removals, self.check_withheld_errors
+            ),
+            review.selection.generation,
+            self.scope,
+            review.selected_digest,
+            view.expected,
+            self.profiles,
+            self.groups,
+            self.strict,
+            [["expires", expires]],
+        )
         report = lesson_preview.preview(
             view,
             self.scope,
             *self.profiles,
             *(list(g) for g in self.groups),
             allow_full_decode=True,
-            expires=expiry.end // 1_000_000_000,
+            expires=expires,
             strict_frames=self.strict,
             compare_modes=self.compare_modes,
             check_removals=self.check_removals,
             check_withheld_errors=self.check_withheld_errors,
-            expected_binding=None,
+            expected_binding=expected,
             expected_index=review.token,
             expected_selection=review.selection,
             cancel=cancel,
@@ -367,7 +384,12 @@ class Request:
             expiry.check()
 
         checkpoint()
-        require(report["receipt"] == view.expected)
+        require(
+            type(report) is dict
+            and report.get("receipt") == view.expected
+            and report.get("binding") == expected,
+            "lesson report changed",
+        )
         score = joint if self.compare_modes else counters
         row = score(report, len(self.groups[-1]))
         if self.compare_modes:

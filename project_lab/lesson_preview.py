@@ -276,8 +276,29 @@ def paired(
     return report
 
 
-def index_tag(generation, state):
-    return digest(encoded([generation, state["inventory"]]))
+def report_binding(
+    tag, generation, scope, inventory, revision, profiles, groups, strict, deadline
+):
+    """Keep the owner preview format, including test order and grant scope."""
+    return digest(
+        encoded(
+            [
+                "scene-preview/" + tag,
+                generation,
+                scope,
+                inventory,
+                revision,
+                profiles,
+                *groups,
+                strict,
+                deadline,
+            ]
+        )
+    )
+
+
+def index_tag(generation, inventory):
+    return digest(encoded([generation, inventory]))
 
 
 def preflight(doc, scope, rows):
@@ -461,32 +482,37 @@ def preview(
         state = selection.snapshot(db, doc, deadline.check, vectors=vectors)
         if expected_index is not None:
             require(
-                index_tag(generation, state) == expected_index, "lesson index changed"
+                index_tag(generation, state["inventory"]) == expected_index,
+                "lesson index changed",
             )
         rows = _observations(
             db, doc, selection, requests, evidence, state, vectors, deadline.check
         )
         del evidence, vectors
-        binding = digest(
-            encoded(
-                [
-                    "scene-preview/" + tag,
-                    generation,
-                    scope,
-                    state["inventory"],
-                    state["receipt"],
-                    profiles,
-                    base,
-                    extra,
-                    tests,
-                    strict_frames,
-                    deadline.binding,
-                ]
-            )
+        binding = report_binding(
+            tag,
+            generation,
+            scope,
+            state["inventory"],
+            state["receipt"],
+            profiles,
+            (base, extra, tests),
+            strict_frames,
+            deadline.binding,
         )
         require(
             expected_binding is None or binding == expected_binding, "request changed"
         )
+
+    def source_checkpoint():
+        # An in-memory blob or grade can outlive the revision that supplied it.
+        # Check host, deadline, owner generation and source revision without
+        # keeping a database lock during decode or scoring or re-reading any vector.
+        live()
+        with view.transaction() as (db, _):
+            require(indexes.review_generation(db) == generation, "index retired")
+        deadline.check()
+
     checked = []
     for name, vectors, _, (asset, selected) in rows:
         live()
@@ -494,20 +520,11 @@ def preview(
             require(indexes.review_generation(db) == generation, "index retired")
             deadline.check()
             blob = view.asset(db, asset)
-        live()
+        source_checkpoint()
         clear = transitions.usable(asset, blob, selected)
         del blob
         live()
         checked.append((name, vectors, clear))
-
-    def scoring_checkpoint():
-        # An in-memory grade can outlive the revision that supplied it.
-        # Check host, deadline, owner generation and source revision without
-        # keeping a database lock during scoring or re-reading any vector.
-        live()
-        with view.transaction() as (db, _):
-            require(indexes.review_generation(db) == generation, "index retired")
-        deadline.check()
 
     a = len(base)
     b = a + len(extra)
@@ -518,7 +535,7 @@ def preview(
             checked[b:],
             check_removals=check_removals,
             check_withheld_errors=check_withheld_errors,
-            checkpoint=scoring_checkpoint,
+            checkpoint=source_checkpoint,
         )
         if compare_modes
         else compare(
@@ -526,7 +543,7 @@ def preview(
             checked[a:b],
             checked[b:],
             strict_frames,
-            checkpoint=scoring_checkpoint,
+            checkpoint=source_checkpoint,
         )
     )
     live()

@@ -601,13 +601,19 @@ class Studio(TestCase):
             with (
                 self.subTest(additions=n, size=size),
                 patch.object(
-                    trial.lesson_preview, "preview", return_value=report
+                    trial.lesson_preview,
+                    "preview",
+                    side_effect=lambda *args, **kw: dict(
+                        report, binding=kw["expected_binding"]
+                    ),
                 ) as measured,
+                patch.object(trial, "joint", wraps=trial.joint) as score,
                 patch.object(coverage, "_csv", wraps=coverage._csv) as serialize,
             ):
                 with self.assertRaises(ValueError):
                     studio_review._submit(self.jobs, self.owner, grant)
                 measured.assert_called_once()
+                score.assert_called_once()
                 serialize.assert_not_called()
         self.assertFalse(self.jobs._app.snapshot()["tasks"])
 
@@ -840,6 +846,58 @@ class Studio(TestCase):
                 action(self.owner, q)
             self.jobs.cancel(self.owner, q)
         self.assertNotEqual(queued, self.issue())
+
+    def _invalidate_before_decode(self, change):
+        key = min(self.refs[:4])[0]
+        changed = []
+        view = self.owner._view
+        codec = trial.lesson_preview.transitions
+
+        def between_read_and_decode():
+            if read.called and not changed:
+                change(self.live(), key)
+                changed.append(True)
+            return False
+
+        with (
+            patch.object(view, "asset", wraps=view.asset) as read,
+            patch.object(codec, "usable", wraps=codec.usable) as decode,
+            self.assertRaises(ValueError),
+        ):
+            self.issue(cancel=between_read_and_decode)
+        self.assertEqual(changed, [True])
+        read.assert_called_once()
+        decode.assert_not_called()
+        self.assertFalse(self.jobs._issued or self.jobs._measuring)
+        self.assertFalse(self.jobs._app.snapshot()["tasks"])
+
+    def test_revision_after_read_prevents_decode(self):
+        self._invalidate_before_decode(lambda p, k: p.correct(k, 0, 1, "revised"))
+
+    def test_withdrawal_after_read_prevents_decode(self):
+        self._invalidate_before_decode(lambda p, k: p.withdraw(k))
+
+    def test_retirement_after_read_prevents_decode(self):
+        self._invalidate_before_decode(lambda p, k: p.drop_index(self.models[1]))
+
+    def test_other_grant_cannot_supply_the_same_project_report(self):
+        report = self.owner.preview_scene_lessons(
+            *self.args, allow_full_decode=True, expires=self.until
+        )
+        self.assertEqual(report["receipt"], self.owner._view.expected)
+        self.args[-1] = self.args[-1][::-1]
+        with (
+            patch.object(
+                trial.lesson_preview, "preview", return_value=report
+            ) as measured,
+            patch.object(trial, "counters", wraps=trial.counters) as score,
+            self.assertRaisesRegex(ValueError, "report changed"),
+        ):
+            self.issue()
+        measured.assert_called_once()
+        score.assert_not_called()
+        self.assertFalse(self.jobs._issued or self.jobs._measuring)
+        self.assertFalse(self.jobs._app.snapshot()["tasks"])
 
     def test_callback_cannot_switch_indexes_before_first_asset(self):
         touched = []
