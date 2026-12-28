@@ -21,6 +21,7 @@ def _grade(examples, cases, strict, *, trace=None, checkpoint=None):
                 [(name, pair[i], ok) for name, pair, ok in examples],
                 [(pair[i], ok) for _, pair, ok in cases],
                 strict_frames=strict,
+                checkpoint=checkpoint,
             )
         )
         # Keep a completed side local until the grant is rechecked, even

@@ -96,7 +96,14 @@ def predict(examples, targets, *, center=True, middle=False, guarded=True):
 
 
 def _checks(
-    examples, targets, *, center=True, middle=False, guarded=True, strict_frames=False
+    examples,
+    targets,
+    *,
+    center=True,
+    middle=False,
+    guarded=True,
+    strict_frames=False,
+    checkpoint=None,
 ):
     """Each example is (term, matrix, visible), each target (matrix, visible)."""
     import numpy as np
@@ -165,7 +172,14 @@ def _checks(
                 reason = "frame_source_sensitive"
         return _Check(name, reason, changed, dissent, withheld, fragile)
 
-    return [one(*row) for row in targets]
+    checks = []
+    for row in targets:
+        # Preparing classifiers and scoring a target can each outlive the
+        # host grant. Do not start even the first target on stale approval.
+        if checkpoint is not None:
+            checkpoint()
+        checks.append(one(*row))
+    return checks
 
 
 def slots(units, first, last):

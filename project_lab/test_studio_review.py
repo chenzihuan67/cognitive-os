@@ -1997,6 +1997,46 @@ class HostLessons(TestCase):
     def test_host_revokes_before_merging_encoder_outputs(self):
         self._during_trial("cancel", after_encoder=2)
 
+    def test_host_cancel_between_targets_in_first_encoder(self):
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        app, (project, _) = self.app()
+        grant = self.paired()
+        self.assertEqual(len(grant["cases"]), 2)
+        original = lesson.scenes._Check
+        completed, shown = [], []
+
+        def stop(*args):
+            value = original(*args)
+            completed.append(1)
+            if len(completed) == 1:
+                host = Studio(self.config)
+                (task,) = host.snapshot()["tasks"]
+                self.assertEqual(task["state"], "review")
+                host.decide(task["id"], "revoke")
+            return value
+
+        with (
+            patch.object(lesson.scenes, "_Check", side_effect=stop),
+            patch.object(
+                lesson.rehearsal, "_consensus", wraps=lesson.rehearsal._consensus
+            ) as merge,
+            self.assertRaisesRegex(ValueError, "ended"),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                grant,
+                decide=lambda row: shown.append(row) or True,
+            )
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+        self.assertFalse(shown)
+        merge.assert_not_called()
+        self.assertEqual(len(completed), 1)
+
     def test_host_withdrawal_stops_before_second_vector(self):
         from project_lab import retrieval, studio_project
 
