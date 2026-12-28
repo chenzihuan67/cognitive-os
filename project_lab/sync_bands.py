@@ -1,11 +1,12 @@
 """Offline ordering with bounded audio readings at known video instants.
 
-Each interior triple is (video, audio_low, audio_high), inclusive. Endpoints
-match. The forward audio rate is always in [1-r,1+r]. No clock fitting,
-source access, or new permissions.
+Each interior triple is (video, audio_low, audio_high), inclusive. The
+original interface requires aligned endpoints. Signed endpoint bands are
+a separate explicit experiment. No fitting, source access or new grants.
 """
 
 from fractions import Fraction as F
+from typing import NamedTuple
 
 from media_lab.portable import require
 from . import burst_order
@@ -13,49 +14,123 @@ from .clock_drift import _OVERLAP
 from .edge_order import _valid
 
 
-def windows(sound, *, duration, rate_error, bands):
-    """Return the earliest and latest feasible video windows, exactly.
+class WindowResult(NamedTuple):
+    coverage: str
+    first: tuple | None = None
+    last: tuple | None = None
 
-    Intersect each forward reachable interval with the next measurement
-    to check global feasibility. For the inverse at t, the upper audio
-    reading b supplies a lower bound through (b, x), and a supplies an
-    upper bound through (a, x). Take the applicable slope on either side.
-    Pointwise minima and maxima preserve both slope bounds. When feasible
-    the resulting envelopes are themselves valid inverse clocks, so both
-    endpoints of each extreme window are attainable on the same path.
+
+def _interval(pair):
+    require(type(pair) in (list, tuple) and len(pair) == 2)
+    a, b = pair
+    require(type(a) in (int, F) and type(b) in (int, F) and a <= b)
+
+
+def endpoint_windows(sound, *, duration, rate_error, start, finish, bands=()):
+    """Extreme inverse windows only when every feasible clock covers the sound.
+
+    Propagate two reachable intervals. The second constrains the *same*
+    path to start no later than the left edge and end no earlier than
+    the right. Neither single-edge feasibility nor clipping suffices.
+
+    Each upper reading supplies a lower inverse bound, and each lower
+    reading an upper bound. Maxima and minima preserve the slope bounds.
+    For a feasible record the two envelope clocks meet every observation,
+    so both ends of each extreme are simultaneously attainable. Combining
+    the left end of one with the right end of the other need not be.
     """
     require(_valid(0, duration))
-    require(type(sound) in (list, tuple) and len(sound) == 2 and _valid(*sound))
-    require(sound[1] <= duration)
+    for pair in (sound, start, finish):
+        _interval(pair)
+    u, v = sound
+    require(u < v)
     require(type(rate_error) in (int, F) and 0 <= rate_error < 1)
     require(type(bands) in (list, tuple))
     slow, fast = 1 - F(rate_error), 1 + F(rate_error)
-    first = [t / fast for t in sound]
-    last = [t / slow for t in sound]
-    prev = lo = hi = F(0)
+    lo, hi = start
+    # Before the final observation both propagations have identical lower bounds.
+    limited = min(hi, u)
+    feasible = True
+    covered = lo <= limited
+    first = [(t - hi) / (fast if t >= hi else slow) for t in sound]
+    last = [(t - lo) / (slow if t >= lo else fast) for t in sound]
+    prev = 0
     for i in range(len(bands) + 1):
-        point = bands[i] if i < len(bands) else (duration, duration, duration)
-        require(type(point) in (tuple, list) and len(point) == 3)
-        x, a, b = point
-        require(_valid(prev, x) and x <= duration)
-        require(type(a) in (int, F) and type(b) in (int, F) and 0 <= a <= b <= duration)
+        if i < len(bands):
+            point = bands[i]
+            require(type(point) in (list, tuple) and len(point) == 3)
+            x, a, b = point
+            require(_valid(prev, x) and x < duration)
+            _interval((a, b))
+        else:
+            x, a, b = duration, *finish
         lo = max(a, lo + slow * (x - prev))
         hi = min(b, hi + fast * (x - prev))
-        require(lo <= hi, "inconsistent sync bands")
+        limited = min(b, limited + fast * (x - prev))
+        feasible &= lo <= hi
+        covered &= lo <= limited
         for j, t in enumerate(sound):
             first[j] = max(first[j], x + (t - b) / (fast if t >= b else slow))
             last[j] = min(last[j], x + (t - a) / (slow if t >= a else fast))
         prev = x
-    return tuple(first), tuple(last)
+    if not feasible:
+        return WindowResult("inconsistent")
+    if not covered or limited < v:
+        return WindowResult("none")
+    if first[0] < 0 or last[1] > duration:
+        return WindowResult("partial")
+    return WindowResult("full", tuple(first), tuple(last))
+
+
+def windows(sound, *, duration, rate_error, bands):
+    """Keep the aligned clock contract, including its original input range."""
+    require(_valid(0, duration))
+    require(type(sound) in (list, tuple) and len(sound) == 2 and _valid(*sound))
+    require(sound[1] <= duration)
+    require(type(bands) in (list, tuple))
+    for point in bands:
+        require(type(point) in (list, tuple) and len(point) == 3)
+        _interval(point[1:])
+        require(0 <= point[1] and point[2] <= duration)
+    result = endpoint_windows(
+        sound,
+        duration=duration,
+        rate_error=rate_error,
+        start=(0, 0),
+        finish=(duration, duration),
+        bands=bands,
+    )
+    require(result.coverage == "full", "inconsistent sync bands")
+    return result.first, result.last
 
 
 def band_order(frames, sound, *, duration, rate_error, bands):
     """Keep only orders supported for the whole admissible clock family."""
     first, last = windows(sound, duration=duration, rate_error=rate_error, bands=bands)
+    return _order(frames, duration, first, last)
+
+
+def endpoint_order(frames, sound, *, duration, rate_error, start, finish, bands=()):
+    result = endpoint_windows(
+        sound,
+        duration=duration,
+        rate_error=rate_error,
+        start=start,
+        finish=finish,
+        bands=bands,
+    )
+    return _order(frames, duration, result.first, result.last)
+
+
+def _order(frames, duration, first, last):
     require(type(frames) in (list, tuple))
     if frames:
         require(type(frames[-1]) in (tuple, list) and len(frames[-1]) == 3)
         require(_valid(*frames[-1][:2]) and frames[-1][1] <= duration)
+    if first is None:
+        # Validate even late frames on incomplete coverage. No clipped order.
+        burst_order.decide(frames, (0, duration))
+        return "hold"
     early = burst_order.decide(frames, first)
     if first == last or early in ("hold", "conflict"):
         return early

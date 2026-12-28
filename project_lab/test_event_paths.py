@@ -1021,3 +1021,67 @@ class UnverifiedClock(unittest.TestCase):
             self.assertEqual(check_order(frames, (0, 1), **args), (expected, expected))
         with self.assertRaises(ValueError):
             check_order([], (0, 1), duration=10, rate_error=0, bands=[(2, 3, 1)])
+
+
+class EndpointBands(unittest.TestCase):
+    def test_one_clock_must_cover_both_edges(self):
+        from project_lab.sync_bands import endpoint_windows, WindowResult
+
+        args = dict(duration=4, rate_error=0, start=(-1, 0), finish=(3, 4))
+        # Both boundaries are individually reachable, but no offset gives
+        # a recorded interval wider than four seconds.
+        self.assertEqual(
+            endpoint_windows((-F(1, 2), F(15, 4)), **args), WindowResult("none")
+        )
+        self.assertEqual(
+            endpoint_windows((-F(1, 2), F(7, 2)), **args), WindowResult("partial")
+        )
+        self.assertEqual(
+            endpoint_windows((0, 3), **args), WindowResult("full", (0, 3), (1, 4))
+        )
+
+    def test_later_reading_can_force_full_coverage(self):
+        from project_lab.sync_bands import endpoint_windows, WindowResult
+
+        args = dict(duration=4, rate_error=F(1, 2), start=(-2, 0), finish=(3, 5))
+        self.assertEqual(endpoint_windows((-1, 1), **args), WindowResult("partial"))
+        self.assertEqual(
+            endpoint_windows((-1, 1), bands=[(2, 0, 0)], **args),
+            WindowResult("full", (0, F(8, 3)), (F(4, 3), F(8, 3))),
+        )
+
+    def test_global_inconsistency_and_malformed_inputs_are_distinct(self):
+        from project_lab.sync_bands import endpoint_windows, WindowResult
+
+        args = dict(
+            duration=4,
+            rate_error=F(1, 2),
+            start=(-1, 0),
+            finish=(F(11, 2), 6),
+            bands=[(1, -F(1, 2), F(1, 2)), (3, F(1, 2), F(9, 2))],
+        )
+        self.assertEqual(endpoint_windows((1, 2), **args), WindowResult("inconsistent"))
+        for update in (
+            dict(finish=(5, 4)),
+            dict(start=(False, 0)),
+            dict(start=(-0.25, 0)),
+            dict(bands=[(1, 3, 4), (2, True, 2)]),
+            dict(bands=[(4, 3, 4)]),
+        ):
+            with self.assertRaises(ValueError):
+                endpoint_windows((1, 2), **(args | update))
+        for pair in ((None, 1), (0, 0), (1, -1), (-1, False)):
+            with self.assertRaises(ValueError):
+                endpoint_windows(pair, **args)
+
+    def test_no_order_from_partial_or_mixed_windows(self):
+        from project_lab.sync_bands import endpoint_order
+
+        frames = [(i, i + 1, 3 <= i < 10) for i in range(13)]
+        args = dict(duration=13, rate_error=0, start=(-1, 0), finish=(12, 13))
+        self.assertEqual(endpoint_order(frames, (3, 9), **args), "witnessed")
+        self.assertEqual(endpoint_order(frames, (-1, 9), **args), "hold")
+        self.assertEqual(endpoint_order(frames, (-1, 13), **args), "hold")
+        self.assertEqual(endpoint_order(frames, (12, 13), **args), "hold")
+        with self.assertRaises(ValueError):
+            endpoint_order(frames + [(13, 14, None)], (-1, 9), **args)
