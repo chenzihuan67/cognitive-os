@@ -55,14 +55,16 @@ def _identity(root):
     return result
 
 
-def create():
+def create(targets=tuple(TARGETS)):
+    require(targets and len(set(targets)) == len(targets) and set(targets) <= TARGETS.keys(),
+            "请选择有效平台")
     key = secrets.token_hex(16)
     root = _root(key)
     root.mkdir(mode=0o700)
     config = initialize(root)
     app = Studio(config)
     desk = attach(app, config)
-    for target in TARGETS:
+    for target in targets:
         desk.packs.change("install", target)
     slots = [app.project("合成项目 " + str(n)) for n in (1, 2)]
     record = json.dumps(["mini-rehearsal-v1", key, _identity(root), slots]).encode()
@@ -165,6 +167,22 @@ def export(desk, project, slot, target):
     return path
 
 
+def manage(desk, ask, show):
+    states = {"enabled": "已启用", "disabled": "已停用", "invalid": "包异常", "absent": "未安装"}
+    show(" · ".join(NAMES[t] + states[status] for t, status in desk.packs.status().items()))
+    target = {"1": "wechat", "2": "douyin"}[ask("1 微信 / 2 抖音 > ")]
+    actions = {"I": ("install", "安装"), "U": ("uninstall", "卸载"),
+               "E": ("enable", "启用"), "D": ("disable", "停用")}
+    action, title = actions[ask("I 安装 / U 卸载 / E 启用 / D 停用 > ")]
+    preview = desk.packs.preview_change(action, target)
+    show(f"{title}{NAMES[target]} · 影响该工作区两个项目，本端旧邀请失效，保留版本与已导出文件")
+    if ask("输入 APPLY 确认，其他输入取消 > ") != "APPLY":
+        show("未修改模块")
+        return
+    desk.packs.change(action, target, reviewed=preview)
+    show("已" + title + NAMES[target])
+
+
 def run(desk, slots, ask=input, show=print):
     while True:
         choice = ask("选择合成项目 1 / 2，回车退出 > ")
@@ -177,11 +195,13 @@ def run(desk, slots, ask=input, show=print):
         try:
             while True:
                 show("项目 " + choice + " · " + label(desk.version(project)))
-                action = ask("E 编辑 / R 恢复 / A 授权 / C 撤回 / D 导出 / 回车切换并撤权 > ")
+                action = ask("E 编辑 / R 恢复 / A 授权 / C 撤回 / D 导出 / M 模块 / 回车切换并撤权 > ")
                 if not action:
                     break
                 try:
-                    if action in ("E", "R"):
+                    if action == "M":
+                        manage(desk, ask, show)
+                    elif action in ("E", "R"):
                         edit(desk, project, choice, ask, show, action == "R")
                     elif action in ("A", "C", "D"):
                         target = {"1": "wechat", "2": "douyin"}[ask("1 微信 / 2 抖音 > ")]
@@ -203,9 +223,13 @@ def run(desk, slots, ask=input, show=print):
 def main():
     parser = argparse.ArgumentParser(description="临时合成工作区，不启动服务")
     parser.add_argument("workspace", help="new 或本工具生成的完整演练编号")
-    arg = parser.parse_args().workspace
+    parser.add_argument("--only", choices=tuple(TARGETS), help="新建时只安装指定平台")
+    args = parser.parse_args()
+    arg = args.workspace
+    if args.only and arg != "new":
+        parser.error("--only 仅可用于 new")
     try:
-        handle = create() if arg == "new" else arg
+        handle = create((args.only,) if args.only else tuple(TARGETS)) if arg == "new" else arg
         with reopen(handle) as (desk, slots):
             print("临时合成工作区，重开号", handle)
             run(desk, slots)

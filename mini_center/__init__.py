@@ -31,9 +31,21 @@ class Packs:
             db.execute("BEGIN IMMEDIATE")
             yield db
 
-    def change(self, action, target):
+    def preview_change(self, action, target):
         require(target in TARGETS, "不支持该平台")
         with self.transaction() as db:
+            row = self.row(db, target)
+            status = self._status(target, row)
+            allowed = {"absent": ("install",), "invalid": ("uninstall",),
+                       "disabled": ("enable", "uninstall"), "enabled": ("disable", "uninstall")}
+            require(action in allowed[status], "请核对模块状态")
+            return action, target, row
+
+    def change(self, action, target, *, reviewed=None):
+        require(target in TARGETS, "不支持该平台")
+        with self.transaction() as db:
+            if reviewed is not None:
+                require(reviewed == (action, target, self.row(db, target)), "模块状态已变化")
             if action == "install":
                 require(not self.row(db, target), "模块已安装")
                 db.execute("INSERT INTO packs VALUES(?,?,1,?)",
@@ -49,14 +61,17 @@ class Packs:
     def row(db, target):
         return db.execute("SELECT version,enabled,payload FROM packs WHERE target=?", (target,)).fetchone()
 
+    @staticmethod
+    def _status(target, row):
+        if not row:
+            return "absent"
+        if row[2] != bundle(target) or row[1] not in (0, 1):
+            return "invalid"
+        return "enabled" if row[1] else "disabled"
+
     def status(self):
         with self.transaction() as db:
-            result = {}
-            for target in TARGETS:
-                row = self.row(db, target)
-                result[target] = ("absent" if not row else "invalid" if row[2] != bundle(target)
-                                  else "enabled" if row[1] == 1 else "disabled")
-            return result
+            return {t: self._status(t, self.row(db, t)) for t in TARGETS}
 
 
 class Desk:

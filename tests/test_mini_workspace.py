@@ -126,3 +126,40 @@ class Reopen(unittest.TestCase):
             with self.assertRaises(ValueError), ws.reopen(self.handle):
                 self.fail()
             studio.assert_not_called()
+
+    def test_only_one_then_manage_both(self):
+        handle = ws.create(("wechat",))
+        with ws.reopen(handle) as (desk, slots):
+            self.assertEqual(desk.packs.status(), {"wechat":"enabled", "douyin":"absent"})
+            desk.save(slots[1], 0, "catalog", "blue")
+            self.cli_in_process(desk, slots, [
+                "1","E","1","2","SAVE","A","1","ALLOW",
+                "M","2","I","APPLY","A","2","ALLOW","M","1","U","APPLY",
+                "D","1","D","2","",""])
+            output, = ws._root(handle.split(".")[0]).glob("*.zip")
+            self.assertEqual(output.read_bytes(), bundle("douyin","booking","blue"))
+        with ws.reopen(handle) as (desk, slots):
+            self.assertEqual(desk.packs.status(), {"wechat":"absent", "douyin":"enabled"})
+            self.assertEqual(desk.version(slots[0]), (1,"booking","blue"))
+            self.assertEqual(desk.version(slots[1]), (1,"catalog","blue"))
+            self.assertFalse(desk.pending)
+
+    def test_changed_installation_during_uninstall_prompt(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            def answer(prompt):
+                if "APPLY" in prompt:
+                    desk.packs.change("uninstall", "wechat")
+                    desk.packs.change("install", "wechat")
+                    return "APPLY"
+                return "U" if "卸载" in prompt else "1"
+            with self.assertRaises(ValueError):
+                ws.manage(desk, answer, lambda _:None)
+            self.assertEqual(desk.packs.status()["wechat"], "enabled")
+
+    def test_declined_disable_keeps_grant(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            self.cli_in_process(desk, slots, ["1","A","1","ALLOW","M","1","D","NO","D","1",
+                                               "M","1","D","APPLY","M","1","E","APPLY","",""])
+            self.assertEqual(desk.packs.status()["wechat"], "enabled")
+            archive, = self.root.glob("*.zip")
+            self.assertEqual(archive.read_bytes(), bundle("wechat"))
