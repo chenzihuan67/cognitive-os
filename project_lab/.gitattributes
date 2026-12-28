@@ -1,2 +1,5 @@
 # Preserve exact byte digests of the public manifests on Windows.
 *.json text eol=lf
+# Windows Ship archives use ACTIONS-REPORT.json for the frozen uppercase
+# report. The lowercase actions.json is a distinct required input.
+/ACTIONS.json export-ignore

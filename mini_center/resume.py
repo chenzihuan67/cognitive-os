@@ -63,11 +63,12 @@ def restore(code):
 
 @contextmanager
 def local_page(app):
-    from cognitive_os.studio_server import server
+    from cognitive_os import studio_server
+    require(hasattr(studio_server, "_local_dispatch"), "旧宿主仅支持离线控制台")
     from threading import Thread
 
     require(type(app) is workspace.Rehearsal and app._mini_demo is True, "仅允许合成工作区")
-    http, url = server(app)
+    http, url = studio_server.server(app)
     with http:
         worker = Thread(target=http.serve_forever, kwargs={"poll_interval": .1}, daemon=True)
         worker.start()
@@ -93,6 +94,7 @@ def console(ask=input, show=print):
         handle = restore(code)
     else:
         raise ValueError("未知操作")
+    approved = []
     with workspace.reopen(handle) as (desk, slots):
         show("重开号 " + handle)
         show("M 安装模块，E 编辑，A 授权，D 导出。退出显示回退码。")
@@ -106,7 +108,13 @@ def console(ask=input, show=print):
                     show("未打开网页，请改用 OPEN。")
                     return
                 show("授权后在网页刷新本机选择。网页和终端共用一次下载机会。")
-            workspace.run(desk, slots, ask, show)
+            workspace.run(desk, slots, ask, show, approved=approved)
+    # Only normal exit reaches this point. Release both page and workspace
+    # before the child opens its own lease. Never drain older queued work.
+    if approved:
+        from .host import finish
+        finish(handle, approved, show)
+    with workspace.reopen(handle) as (desk, slots):
         try:
             show("回退码 " + checkpoint(desk, slots))
         except ValueError:

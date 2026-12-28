@@ -14,7 +14,6 @@ import tempfile
 
 from init_instance import initialize
 from cognitive_os.studio import Studio
-from cognitive_os.studio_server import _local_dispatch
 from cognitive_os.studio_tools import require
 from cognitive_os.vault_candidate import plain
 from . import TARGETS, attach
@@ -129,7 +128,7 @@ def label(version):
     return f"v{revision} · {TEMPLATES[template]} · {TONES[color]}"
 
 
-def edit(desk, project, slot, ask, show, restore=False, queue=False):
+def edit(desk, project, slot, ask, show, restore=False, queue=False, approved=None):
     current = desk.version(project)
     expected = current[0]
     if restore:
@@ -153,10 +152,15 @@ def edit(desk, project, slot, ask, show, restore=False, queue=False):
     if queue:
         from .jobs import register, process
         show("仅允许后台追加这一版，10 分钟内有效。退出仍有效，不授权导出。")
-        choice = ask("输入 RUN 登记并执行 / QUEUE 仅登记 / 其他取消 > ")
-        if choice in ("RUN", "QUEUE"):
+        auto = approved is not None and len(approved) < 8
+        hint = "AUTO 正常退出后交给宿主一次 / " if auto else ""
+        choice = ask(hint + "RUN 登记并执行 / QUEUE 仅登记 / 其他取消 > ")
+        if choice in ("RUN", "QUEUE") or (auto and choice == "AUTO"):
             key = register(desk, project, preview)
             show("任务号 " + key)
+            if choice == "AUTO":
+                approved.append((slot, key))
+                show("已交接，正常退出控制台后执行。退出前可用 X 取消。")
             if choice == "RUN":
                 show("执行回执 " + json.dumps(process(desk, project, key, "run")))
         return
@@ -182,7 +186,7 @@ def grant(desk, project, slot, target, ask, show):
 
 
 def export(desk, project, slot, target, *, receipts=None):
-    offers = _local_dispatch(desk.app, "snapshot", {})["mini_offers"]
+    offers = desk.offers(desk.app.snapshot()["projects"])
     offer = next((o for o in offers if o["project"] == project and o["target"] == target), None)
     require(offer, "无有效授权")
     with desk.stage_local(offer) as (result, publish):
@@ -262,7 +266,7 @@ def manage(desk, ask, show):
     show("已" + title + NAMES[target])
 
 
-def run(desk, slots, ask=input, show=print):
+def run(desk, slots, ask=input, show=print, *, approved=None):
     receipts = {}
     while True:
         choice = ask("选择合成项目 1 / 2，回车退出 > ")
@@ -291,7 +295,7 @@ def run(desk, slots, ask=input, show=print):
                         verb = "cancel" if action == "X" else "run"
                         show(json.dumps(process(desk, project, ask("任务号 > "), verb)))
                     elif action in ("E", "R", "J"):
-                        edit(desk, project, choice, ask, show, action == "R", action == "J")
+                        edit(desk, project, choice, ask, show, action == "R", action == "J", approved)
                     elif action in ("A", "C", "D"):
                         target = {"1": "wechat", "2": "douyin"}[ask("1 微信 / 2 抖音 > ")]
                         if action == "A":
