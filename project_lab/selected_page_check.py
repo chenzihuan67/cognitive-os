@@ -12,30 +12,45 @@ from cognitive_os.studio import Studio
 from cognitive_os.studio_launch import review_selected
 from cognitive_os.studio_server import _local_dispatch
 from . import owner_console
-from .test_studio_review import SelectedReview, _Panel
+from .project import head
+from .test_studio_review import HostLessons, SelectedReview, _Panel
 
 
-def main(modes=("switch", "leave", "decline", "accept", "reload")):
+def main(modes=("switch", "leave", "decline", "accept", "reload"), *, lessons=False):
     from playwright.sync_api import sync_playwright
 
-    case = SelectedReview()
+    case = HostLessons() if lessons else SelectedReview()
     try:
         case.setUp()
-        _, (one, two) = case.app()
+        if lessons:
+            case.key = case.refs[0][0]
+            stamp = head(case.root)
+        _, (_, two) = case.app()
         app = Studio(case.config, owner_reviews=True)
         with sync_playwright() as driver:
             browser = driver.chromium.launch(executable_path="/usr/bin/chromium")
             try:
                 page = browser.new_page(service_workers="block")
                 page.set_default_timeout(4000)
-                exercise(page, case, app, two, modes)
+                exercise(page, case, app, two, modes, lessons)
+                if lessons:
+                    assert head(case.root) == stamp
+                    for secret in (
+                        case.key,
+                        *case.args[1:3],
+                        "warm-label",
+                        "cold-label",
+                        "returned_errors",
+                        "fragile_gain",
+                    ):
+                        assert secret.encode() not in app.path.read_bytes()
             finally:
                 browser.close()
     finally:
         case.doCleanups()
 
 
-def exercise(page, case, app, two, modes):
+def exercise(page, case, app, two, modes, lessons):
     base = "http://studio.invalid"
     folder = Path(__file__).resolve().parents[1] / "cognitive_os"
     errors = []
@@ -73,6 +88,13 @@ def exercise(page, case, app, two, modes):
                     str(case.owner._view.root),
                     "local-fixture",
                     "compare_frames",
+                    "warm-label",
+                    "cold-label",
+                    "check_removals",
+                    "check_withheld_errors",
+                    "returned_errors",
+                    "fragile_gain",
+                    *(case.args[1:3] if lessons else ()),
                 ):
                     if secret in body:
                         errors.append("unexpected owner data")
@@ -101,14 +123,25 @@ def exercise(page, case, app, two, modes):
             return None
 
         panel = _Panel(decide)
+        if lessons:
+            grant = case.paired()
+            grant[
+                "check_removals" if mode == "decline" else "check_withheld_errors"
+            ] = True
+        else:
+            grant = case.g
         with (
             ThreadPoolExecutor(1) as pool,
             patch.object(owner_console, "_terminal", return_value=nullcontext(panel)),
-            patch(
-                "project_lab.project._View.asset", side_effect=AssertionError
+            (
+                nullcontext()
+                if lessons
+                else patch(
+                    "project_lab.project._View.asset", side_effect=AssertionError
+                )
             ) as asset,
         ):
-            job = pool.submit(review_selected, app, two, case.owner, case.g)
+            job = pool.submit(review_selected, app, two, case.owner, grant)
             try:
                 for _ in range(120):
                     if _local_dispatch(app, "snapshot", {}).get("local_review"):
@@ -123,7 +156,7 @@ def exercise(page, case, app, two, modes):
                 assert review.is_hidden()
                 buttons.nth(target).click()
                 review.click()
-                for _ in range(80):
+                for _ in range(300 if lessons else 80):
                     if ready.is_set():
                         break
                     page.wait_for_timeout(40)
@@ -156,10 +189,25 @@ def exercise(page, case, app, two, modes):
                 }
                 assert result == expected[mode], (mode, result, errors)
                 assert not panel.visible
-                asset.assert_not_called()
+                if lessons:
+                    rows = panel.history[-1]
+                    assert any(
+                        row.startswith(("逐一试撤样例", "撤例复核")) for row in rows
+                    ) == ("check_removals" in grant)
+                    assert any(
+                        row.startswith("出现这类错答的撤法") for row in rows
+                    ) == ("check_withheld_errors" in grant)
+                else:
+                    asset.assert_not_called()
                 review.wait_for(state="hidden")
             finally:
                 app.cancel_owner_review()
+    if lessons:
+        with page.expect_response(
+            lambda r: r.url == base + "/api"
+            and r.request.post_data_json["action"] == "snapshot"
+        ):
+            page.locator("#refresh").click()
     tasks = Studio(case.config).snapshot()["tasks"]
     assert len(tasks) == len(modes) and all(t["project"] == two for t in tasks)
     assert sorted(t["state"] for t in tasks) == sorted(
@@ -176,3 +224,4 @@ def exercise(page, case, app, two, modes):
 
 if __name__ == "__main__":
     main()
+    main(("decline", "accept"), lessons=True)
