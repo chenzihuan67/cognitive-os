@@ -1,0 +1,10 @@
+{
+  "scope": "synthetic-static-only",
+  "revision": 1,
+  "sha256": {
+    "wechat-booking.zip": "e7673ab209a48c81e893d43a8372f30defd9c157ed3cfb4a8bb66d1ce3426526",
+    "douyin-booking.zip": "5c67a2cd060f89962a2e75d371499c9ae4e78120b982897daf0ec3562ad608aa",
+    "wechat-catalog.zip": "9e144063f13cb80641940e20ebe6856bf9b330bd1ef04723ee4d46efa8b522ea",
+    "douyin-catalog.zip": "16e4c10edffcb5f442f49198e9bfed951df84ee67facdf3a62ec13df4b1aa21f"
+  }
+}
