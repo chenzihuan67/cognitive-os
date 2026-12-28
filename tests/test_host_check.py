@@ -61,3 +61,10 @@ class HostCheck(unittest.TestCase):
         with self.assertRaises(ValueError):
             relay.request(dict(catalog=relay.VERSION, seq=1, job="host-check",
                                expires=2000000000, state="pending"))
+
+    def test_candidate_stops_before_services(self):
+        from cognitive_os import ship
+        with patch.object(check, "diagnose", return_value={"state": "timeout"}), \
+                patch.object(ship, "workspaces") as services:
+            self.assertEqual(ship.main(["--health-probe"]), 1)
+            services.assert_not_called()

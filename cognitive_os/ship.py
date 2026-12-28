@@ -119,6 +119,17 @@ def main(argv=None):
     try:
         if not 1 <= args.remote_port <= 65535:
             raise ValueError("远程端口无效")
+        if args.health_probe:
+            # Only an integrated candidate needs the optional plugin. Run its
+            # disposable check before opening the Ship instance or listeners.
+            try:
+                (checkout / "mini_center").lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                from .host_check import diagnose
+                if diagnose()["state"] != "verified":
+                    return 1
         with workspaces(args.instance, root, args.disk, args.remote_port) as (studio, url, control, config):
             if args.health_probe:
                 # Only the approved updater's disposable instance is supplied.
