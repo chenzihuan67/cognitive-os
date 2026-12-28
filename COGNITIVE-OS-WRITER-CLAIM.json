@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-mixed-a68c8a4-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 01:46:03 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "a68c8a44a24f45076042b9be93f6f833bc6d69be"
+  "experimentHead": "c9446768b36b132e96e889b84cb7970e3832695d",
+  "releasedAt": "2026-12-28 01:59:19 UTC",
+  "status": "Linux CPU and isolated Studio only. See project_lab/OUTLIER-REVIEW.md, OUTLIER-REVIEW.json and PROGRESS.md. Mixed novel position checks corrected 1860 missed contradictions among 70789 synthetic summaries. Stopped work between merges, targets and classifier preparation. Batch 18 at 444e817 passed 64/64, final 299fed2 targeted subset 19/19. Synthetic one-outlier clock comparison held 1852/4000 full and 3200/4000 sparse. Seven commits verified, no hosted push runs or Windows.",
+  "next": "Check newest handoff and lock. Consider aggregate-only constraints for novel errors and single removal, cost of repeated authorization with larger cases, and a prespecified two-outlier simulation. Do not expand permissions or reproduce old runs."
 }
