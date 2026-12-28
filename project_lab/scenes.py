@@ -147,7 +147,11 @@ def _checks(
             return _Check(None, "tie")
         if not guarded:
             return _Check(name, None)
-        # Collect both witnesses, even when the first one already blocks a vote.
+        # The pooled vote, source sensitivity and frame sensitivity are
+        # distinct stages. A checkpoint can cancel the rest of this target.
+        # Keep each numerical batch bounded (at most 32 sources, 5 frames).
+        if checkpoint is not None:
+            checkpoint()
         alternatives = [fn(q) for fn in omissions]
         changed = tuple(
             i
@@ -155,6 +159,8 @@ def _checks(
             if label is not None and label != name
         )
         withheld = tuple(i for i, label in enumerate(alternatives) if label is None)
+        if checkpoint is not None:
+            checkpoint()
         dissent = tuple(i for i, row in enumerate(m) if choose(row) != name)
         reason = None
         if changed or withheld:
@@ -163,6 +169,8 @@ def _checks(
             reason = "time_sensitive"
         fragile = None
         if strict_frames:
+            if checkpoint is not None:
+                checkpoint()
             # A stable pooled winner can hide a frame-level change. Use only
             # current references, even if a previous request had more material.
             fragile = tuple(

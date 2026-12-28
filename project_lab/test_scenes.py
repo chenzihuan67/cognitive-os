@@ -373,6 +373,46 @@ class Decisions(unittest.TestCase):
             with self.assertRaises(ValueError):
                 scenes._checks(refs, [(target, True)], strict_frames=invalid)
 
+    def test_stop_between_pooled_source_and_frame_checks(self):
+        import numpy as np
+
+        def clip(angle):
+            theta = np.deg2rad(angle)
+            return np.tile([np.cos(theta), np.sin(theta)], (5, 1))
+
+        refs = [
+            (name, clip(a), True)
+            for name, a in (("a", 0), ("a", 12), ("b", 80), ("b", 96))
+        ]
+        target = [(clip(6), True)]
+        build = scenes.classifier
+
+        def observe(*args, **kw):
+            choose = build(*args, **kw)
+
+            def vote(q):
+                seen.append(choose(q))
+                return seen[-1]
+
+            return vote
+
+        def checkpoint():
+            if len(seen) >= boundary:
+                raise ValueError("trial ended")
+
+        with patch.object(scenes, "classifier", observe):
+            # Pooled vote, four sources, five frames, then strict witnesses.
+            for boundary in (1, 5, 10):
+                seen = []
+                with (
+                    self.subTest(after=boundary),
+                    self.assertRaisesRegex(ValueError, "trial ended"),
+                ):
+                    scenes._checks(
+                        refs, target, strict_frames=True, checkpoint=checkpoint
+                    )
+                self.assertEqual(len(seen), boundary)
+
     def test_mean_degeneracy_and_plateau(self):
         import numpy as np
 

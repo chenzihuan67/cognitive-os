@@ -2058,6 +2058,45 @@ class HostLessons(TestCase):
         (task,) = Studio(self.config).snapshot()["tasks"]
         self.assertEqual(task["state"], "cancelled")
 
+    def test_host_cancel_after_primary_vote_skips_remaining_witnesses(self):
+        from cognitive_os.studio import Studio
+        from project_lab import scenes, studio_project
+
+        app, (project, _) = self.app()
+        original = scenes.classifier
+        calls = []
+
+        def observe(rows, omit=None, **kwargs):
+            choose = original(rows, omit, **kwargs)
+
+            def vote(x):
+                answer = choose(x)
+                calls.append(omit)
+                if len(calls) == 1:
+                    self.assertIsNotNone(answer)
+                    host = Studio(self.config)
+                    (task,) = host.snapshot()["tasks"]
+                    self.assertEqual(task["state"], "review")
+                    host.decide(task["id"], "revoke")
+                return answer
+
+            return vote
+
+        with (
+            patch.object(scenes, "classifier", observe),
+            self.assertRaisesRegex(ValueError, "ended"),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                self.paired(),
+                decide=lambda _: self.fail("late confirmation"),
+            )
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+        self.assertEqual(calls, [None])
+
     def test_host_cancel_between_targets_in_first_encoder(self):
         from cognitive_os.studio import Studio
         from project_lab import lesson_preview as lesson, studio_project
