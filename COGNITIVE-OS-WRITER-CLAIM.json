@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-positions-fcfb4c0-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 02:46:20 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fcfb4c003537ac8de874f604d3c61230b94e72f1"
+  "experimentHead": "85f285f8d084da5e6f2f44e5468b5ebb0103a1e3",
+  "releasedAt": "2026-12-28 02:59:22 UTC",
+  "status": "Eight isolated experiment commits. See project_lab/POSITION-REVIEW.md, POSITION-REVIEW.json and PROGRESS.md. Rejected 1005 injected displacements on archived public answers and stopped revoked timed returns and dispatch in temporary sessions. Separate Linux CPU batches 7, 15, 3, 18, 4 passed 47, 44, 50, 71, 89 at respective versions. Last dispatch subset 6 passed. Two synthetic clock controls checked separately. No Windows, model calls or production use.",
+  "next": "Check latest handoff and lock. Check frame selection and reviewed label alignment within an item, independent cancellation in temporary sessions and separate predeclared irregular frame timing controls. Avoid repeated grids and preserve scope."
 }
