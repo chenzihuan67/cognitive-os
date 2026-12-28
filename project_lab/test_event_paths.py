@@ -882,3 +882,96 @@ class SyncBands(unittest.TestCase):
         ):
             with self.subTest(bands=bands), self.assertRaises(ValueError):
                 windows((1, 2), duration=4, rate_error=F(1, 2), bands=bands)
+
+
+class UncertainReading(unittest.TestCase):
+    def test_optimized_extremes_match_every_single_omission(self):
+        from itertools import combinations
+        from project_lab import outlier_clock, sync_bands
+
+        # Include exact, overlapping and misleading intervals. Keep an
+        # independently computed count even when two options coincide.
+        ranges = [(0, 1), (1, 1), (1, 3), (2, 2), (3, 3), (3, 4)]
+        for points in product(ranges, repeat=3):
+            bands = [(i, *pair) for i, pair in enumerate(points, 1)]
+            for sound in combinations(range(5), 2):
+                paths = []
+                all_points = None
+                for omit in (None, 0, 1, 2):
+                    keep = [p for i, p in enumerate(bands) if omit != i]
+                    try:
+                        pair = sync_bands.windows(
+                            sound, duration=4, rate_error=F(1, 2), bands=keep
+                        )
+                    except ValueError as error:
+                        self.assertEqual(str(error), "inconsistent sync bands")
+                        continue
+                    paths.append(pair)
+                    if omit is None:
+                        all_points = pair
+                self.assertEqual(
+                    outlier_clock._alternatives(sound, 4, F(1, 2), bands),
+                    (all_points, set(paths), len(paths)),
+                    (sound, points),
+                )
+
+    def test_distinct_explanations_have_no_common_witness(self):
+        from project_lab.outlier_clock import compare
+
+        def check(a, b, bands):
+            frames = [
+                (F(k, 24), F(k + 1, 24), 24 * a <= k < 24 * b) for k in range(8 * 24)
+            ]
+            return compare(
+                frames,
+                (F(31, 8), F(33, 8)),
+                duration=8,
+                rate_error=F(1, 2),
+                bands=bands,
+            )
+
+        # Each of the two points alone saturates a speed bound. They
+        # put the sound on opposite sides of the shorter action.
+        bands = [(3, F(9, 2), F(9, 2)), (5, F(7, 2), F(7, 2))]
+        self.assertEqual(check(3, 5, bands), ("inconsistent", "hold", 2))
+        self.assertEqual(check(1, 7, bands), ("inconsistent", "inferred_overlap", 2))
+        # Even a compatible reading may be the unreliable one.
+        self.assertEqual(check(3, 5, [(4, 4, 4)]), ("witnessed", "hold", 2))
+        self.assertEqual(check(3, 5, []), ("hold", "hold", 1))
+        self.assertEqual(
+            check(3, 5, [(1, 2, 2), (7, 6, 6)]), ("inconsistent", "inconsistent", 0)
+        )
+
+    def test_omissions_cannot_hide_invalid_input_or_label_conflicts(self):
+        from project_lab.outlier_clock import compare
+
+        def check(points, frames=()):
+            return compare(frames, (2, 3), duration=8, rate_error=F(1, 2), bands=points)
+
+        for point in (
+            (7, 5, 4),
+            (7, False, 6),
+            (7, 2, 9),
+            (6, 4),
+            (8, 7, 8),
+            (1, 1, 2),
+        ):
+            with self.subTest(point=point), self.assertRaises(ValueError):
+                check([(1, 2, 2), point])
+        with self.assertRaises(ValueError):
+            check([(1, 2, 2), (7, 6, 6)], [(7, 9, True)])
+        self.assertEqual(check([(1, 2, 2)]), ("inconsistent", "hold", 1))
+        frames = [(k, k + 1, k % 2 == 0) for k in range(7)]
+        self.assertEqual(check([(3, 2, 3)], frames), ("conflict", "conflict", 2))
+
+    def test_long_consistent_clock_needs_only_constant_rescans(self):
+        from unittest.mock import patch
+        from project_lab import outlier_clock, sync_bands
+
+        points = [(i, i, i) for i in range(1, 1001)]
+        with patch.object(sync_bands, "windows", wraps=sync_bands.windows) as calls:
+            result = outlier_clock.compare(
+                [], (375, 650), duration=1001, rate_error=F(1, 8), bands=points
+            )
+        self.assertEqual(result, ("hold", "hold", 1001))
+        self.assertLessEqual(calls.call_count, 6)
