@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-reopen-d6940aa-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 13:00:06 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "d6940aad75dd28d606199564262bc7b193003d6e",
-  "status": "Isolated synthetic fixtures in reopen-d6940aa only."
+  "experimentHead": "89c6f072e927adbc72bf0da9709b6f22e3de8ab0",
+  "status": "89c6f07 local mini center. Reopen marked temporary synthetic fixtures, confirm changes and grants, manage independent modules, verify ZIP handoff before link and separate project receipts. Targeted Linux tests and offline Chromium with PTY. See mini_center/README.md. No real services, scripts, private materials or official builds.",
+  "releasedAt": "2026-12-28 13:09:28 UTC",
+  "next": "Check template binding consistency offline with synthetic fixtures only."
 }
