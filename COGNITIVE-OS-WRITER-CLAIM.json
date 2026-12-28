@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-anchor-review-9269db8-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 00:47:53 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "9269db8c897c8ce87b8b1a9c7566798aa96f0d18"
+  "experimentHead": "f4a91a977ad47efc67a84f7336c37cb7e1ff45e6",
+  "releasedAt": "2026-12-28 00:59:26 UTC",
+  "status": "Linux CPU, synthetic temporary Studio, sealed public counts. See project_lab/ANCHOR-REVIEW.md, ANCHOR-REVIEW.json and PROGRESS.md. Idle revalidation after retiring an unused encoder passed batch 17 at 120/120. Subsequent grouped trial feasibility and display checks passed overlapping subsets 26 and 18. Paired comparisons found 9 and 19 harmed questions with 2 in common. Two anchor controls each covered 6372 perturbed public timing comparisons, sparse clocks still miss evidence. Seven commits verified. No push workflows, private inputs, models or Windows.",
+  "next": "Check latest handoff and writer. Distinguish task-only cancellation from global retirement with two live screens. Consider uncertain clock anchors on synthetic variable rates after fixing the comparison first. Preserve separate learning permissions."
 }
