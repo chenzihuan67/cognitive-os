@@ -86,12 +86,12 @@ class Comparison:
         require(review is None and expiry.owner_clock is not None)
         dual = _Deadline(expiry, cancel)
 
-        def summarize(clock, size, points):
-            rows = [
-                classify(clock, size, points, marks)
-                for marks in (self.first, self.second)
-            ]
-            return counts(*rows)
+        def summarize(clock, size, points, checkpoint):
+            first = classify(clock, size, points, self.first)
+            checkpoint()
+            second = classify(clock, size, points, self.second)
+            checkpoint()
+            return counts(first, second)
 
         stamp, _, data = projection._scan(
             view,

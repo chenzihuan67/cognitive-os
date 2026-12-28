@@ -12,6 +12,181 @@ from project_lab.project import Project, create, head
 from project_lab.sound_window_trial import oracle
 
 
+def burst_movie(folder):
+    """Two frame durations and four isolated impulses on a five-second clock."""
+    import av
+    import numpy as np
+    from project_lab.test_changes import film
+
+    times = [*range(0, 48, 3), *range(48, 80)]
+    samples = np.zeros(80000, dtype="<i2")
+    samples[[19000, 40000, 54000, 72000]] = 22500
+    raw, track, muxed = (
+        folder / name for name in ("frames.mp4", "pulses.mp4", "sync.mp4")
+    )
+    film(raw, times, [235 if 30 <= t < 60 else 10 for t in times])
+    fixture.make(track, samples=samples)
+    with (
+        av.open(str(raw)) as source,
+        av.open(str(track)) as audio,
+        av.open(str(muxed), "w") as dest,
+    ):
+        streams = [(source, source.streams.video[0]), (audio, audio.streams.audio[0])]
+        outputs = [dest.add_stream_from_template(stream) for _, stream in streams]
+        for (container, stream), out in zip(streams, outputs, strict=True):
+            for packet in container.demux(stream):
+                if packet.dts is not None:
+                    packet.stream = out
+                    dest.mux(packet)
+    return muxed, times
+
+
+@skipUnless(DEPS and find_spec("scipy"), "audio signal dependencies")
+class VariableClock(TestCase):
+    def setUp(self):
+        folder = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.file, self.ticks = burst_movie(folder)
+        root = folder / "project"
+        self.key = Project(root, create(root)).add([self.file])
+        self.owner = Project(root, head(root))
+        self.grant = dict(
+            kind="sound",
+            scope="public",
+            item=self.key,
+            allow_full_decode=True,
+            expires=int(time()) + 240,
+            first=[10, 28],
+            second=[13, 22],
+        )
+
+    def test_decoded_brightness_and_pulses_need_the_real_clock(self):
+        from fractions import Fraction as F
+        from project_lab.burst_order import decide
+
+        clip = self.file.read_bytes()
+        frames = [
+            (F(a * x, y), F(b * x, y), pic.to_image().getpixel((0, 0))[0] > 128)
+            for (a, b, x, y), pic in decode.video(clip, continuous=True)
+        ]
+        self.assertEqual(
+            frames,
+            [
+                (F(a, 16), F(b, 16), 30 <= a < 60)
+                for a, b in zip(self.ticks, self.ticks[1:] + [80], strict=True)
+            ],
+        )
+        points = impacts.transients(decode.waveform(clip, "mp4"))
+        for p, q in zip(points, [19000, 40000, 54000, 72000], strict=True):
+            self.assertLessEqual(abs(p - q), 160)
+        windows = [
+            (
+                F(p - audio.WIDTH // 2 - audio.STEP, 16000),
+                F(p + audio.WIDTH // 2, 16000),
+            )
+            for p in points
+        ]
+
+        def results(rows):
+            return [decide(rows, window) for window in windows]
+
+        self.assertEqual(
+            results(frames), ["sound_first", "witnessed", "witnessed", "action_first"]
+        )
+        # An equal-time grid would put the third pulse after the bright run.
+        naive = [
+            (F(5 * i, len(frames)), F(5 * (i + 1), len(frames)), v)
+            for i, (_, _, v) in enumerate(frames)
+        ]
+        self.assertEqual(results(naive)[2], "action_first")
+        changed = [
+            (a, b, not v if i in (12, 13) else v) for i, (a, b, v) in enumerate(frames)
+        ]
+        self.assertEqual(
+            results(changed), ["sound_first", "hold", "witnessed", "action_first"]
+        )
+
+    def _review(self, interrupt, where):
+        from cognitive_os.studio import Studio
+        from cognitive_os.studio_server import dispatch
+        from init_instance import initialize
+        from project_lab import studio_project, reel
+
+        config = initialize(self.file.parent / "studio")
+        host = Studio(config)
+        project = dispatch(host, "project", dict(title="Synthetic"))
+        calls = []
+        shown = []
+
+        def wrapped(fn, stage):
+            def step(*args, **kw):
+                value = fn(*args, **kw)
+                calls.append(stage)
+                if len(calls) == where:
+                    if interrupt == "withdraw":
+                        self.owner.withdraw(self.key)
+                    elif interrupt == "revoke":
+                        other = Studio(config)
+                        (task,) = other.snapshot()["tasks"]
+                        other.decide(task["id"], "revoke")
+                    else:
+                        self.fail("unexpected cut")
+                return value
+
+            return step
+
+        with (
+            patch.object(
+                decode, "waveform", side_effect=wrapped(decode.waveform, "audio")
+            ),
+            patch.object(reel, "video", side_effect=wrapped(reel.video, "video")),
+            patch.object(
+                impacts, "transients", side_effect=wrapped(impacts.transients, "peaks")
+            ),
+            patch.object(audio, "classify", side_effect=wrapped(audio.classify, "cut")),
+            patch.object(audio, "counts", side_effect=wrapped(audio.counts, "sum")),
+        ):
+
+            def run():
+                return studio_project.review(
+                    host,
+                    project,
+                    self.owner,
+                    self.grant,
+                    decide=lambda row: shown.append(row["finding"]) or True,
+                )
+
+            if interrupt:
+                with self.assertRaises(ValueError):
+                    run()
+            else:
+                report = run()
+                self.assertEqual(report["totals"]["peaks"], 4)
+                self.assertNotIn("witnessed", str(report))
+        self.assertEqual(shown, [] if interrupt else ["sound"])
+        (task,) = Studio(config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled" if interrupt else "accepted")
+        for field in (self.key.encode(), b"action_first", b"witnessed", b"a_crossing"):
+            self.assertNotIn(field, host.path.read_bytes())
+        self.assertEqual(
+            calls, ["audio", "video", "peaks", "cut", "cut", "sum"][:where]
+        )
+
+    def test_studio_publishes_only_granted_cut_totals(self):
+        self._review(None, None)
+
+    def test_withdraw_after_audio_before_picture(self):
+        self._review("withdraw", 1)
+
+    def test_withdraw_after_peaks_before_classification(self):
+        self._review("withdraw", 3)
+
+    def test_revoke_before_second_cut(self):
+        self._review("revoke", 4)
+
+    def test_withdraw_before_sum(self):
+        self._review("withdraw", 5)
+
+
 class AnalysisWindows(TestCase):
     def test_local_windows_are_wider_than_one_sample(self):
         clock = [[k, k + 1, 1, 10] for k in range(4)]

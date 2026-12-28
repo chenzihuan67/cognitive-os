@@ -114,7 +114,7 @@ def measure(
     view = owner._view
     deadline = event_frames._Deadline(view, expires, cancel)
 
-    def detail(clock, size, points):
+    def detail(clock, size, points, _checkpoint):
         return dict(
             frames=len(clock),
             samples=size,
@@ -181,9 +181,17 @@ def _scan(
     live()
     tracks = []
 
+    def checkpoint():
+        # A stage may finish after the owner withdrew the source. Recheck the
+        # bound project as well as the caller and both expiry clocks. No user
+        # callback runs inside the transaction used by current().
+        live()
+        require(view.current() == stamp)
+        deadline.check()
+
     def collect(item, samples):
         require(item == key and not tracks)
-        deadline.check()
+        checkpoint()
         tracks.append(samples)
 
     proof = sha256(b"reel-yuv420p/1\n")
@@ -201,14 +209,10 @@ def _scan(
         all(group[-1] < len(clock) for group in plans_to_check) and len(tracks) == 1,
         "outside original",
     )
-    live()
-    require(view.current() == stamp)
-    deadline.check()
+    checkpoint()
     samples = tracks.pop()
     points = impacts.transients(samples)
-    live()
-    rows = summary(clock, len(samples), points)
-    live()
-    require(view.current() == stamp)
-    deadline.check()
+    checkpoint()
+    rows = summary(clock, len(samples), points, checkpoint)
+    checkpoint()
     return stamp, binding, rows
