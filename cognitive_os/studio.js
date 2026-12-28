@@ -55,11 +55,11 @@ function tell(text="",error=false){
   clearTimeout(toast);$("status").textContent=text;$("status").className=error?"error":"";
   if(text&&!error)toast=setTimeout(()=>tell(),6000);
 }
-async function api(action,args={},keepalive=false) {
+async function api(action,args={},keepalive=false,signal=undefined) {
   if(remote)return remoteTasks.api(action,args);
   let res;
   try{
-    res=await fetch("/api",{method:"POST",keepalive,headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
+    res=await fetch("/api",{method:"POST",keepalive,signal,headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
   }catch{
     $("connection").textContent="连接中断";
     throw Error("工作台连接中断，请重新打开启动窗口提供的页面。先核对任务状态，避免重复提交。");
@@ -86,7 +86,64 @@ function bind(button,fn){
 function button(label,fn,cls=""){
   const b=el("button",label,cls);bind(b,fn);return b;
 }
+let receiptWatch=null, receiptEpoch=0;
+function stopReceipt(){
+  receiptEpoch++;
+  if(receiptWatch)clearTimeout(receiptWatch.timer);
+  receiptWatch=null;
+}
+window.addEventListener("pagehide",()=>{
+  if(receiptWatch)$("panel").close();
+  stopReceipt();
+});
+function receiptNumber(t){
+  let size=8;
+  const peers=state.tasks.filter(x=>x.local_receipt&&x.project===t.project&&x.id!==t.id);
+  while(size<t.id.length&&peers.some(x=>x.id.startsWith(t.id.slice(0,size))))size+=4;
+  return t.id.slice(0,size);
+}
+function receiptMatches(t,tasks){
+  return tasks.some(x=>x.id===t.id&&x.project===t.project&&x.local_receipt&&
+    x.state===t.state&&x.revoked===t.revoked&&x.hash===t.hash);
+}
+async function currentReceipt(t){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),4000);
+  try{
+    return receiptMatches(t,(await api("snapshot",{},false,controller.signal)).tasks);
+  }finally{clearTimeout(timer)}
+}
+async function canShowReceipt(t,epoch){
+  if(epoch!==receiptEpoch||pid!==t.project||$("panel").open)return false;
+  let current=false;
+  try{current=await currentReceipt(t);}catch{}
+  if(epoch!==receiptEpoch||pid!==t.project||$("panel").open)return false;
+  if(current)return true;
+  tell("回执状态已变化或无法核对，请重新选择。");
+  refresh().catch(problem);
+  return false;
+}
+function dismissReceipt(t){
+  stopReceipt();
+  $("panel").close();
+  tell("回执 "+receiptNumber(t)+" 已变化或无法核对，已关闭旧详情。");
+  refresh().catch(problem);
+}
+function watchReceipt(t){
+  if(!t.local_receipt||!["queued","running","unknown","review"].includes(t.state))return;
+  const watch=receiptWatch={task:t};
+  async function poll(){
+    if(receiptWatch!==watch||!$("panel").open)return;
+    let current=false;
+    try{current=await currentReceipt(t);}catch{}
+    if(receiptWatch!==watch||!$("panel").open)return;
+    if(!current||pid!==t.project){dismissReceipt(t);return;}
+    watch.timer=setTimeout(poll,1000);
+  }
+  watch.timer=setTimeout(poll,1000);
+}
 function modal(title,...contents){
+  stopReceipt();
   $("panelTitle").textContent=title;
   $("preview").replaceChildren(...contents);$("decisions").replaceChildren();
   if(!$("panel").open)$("panel").showModal();
@@ -94,6 +151,8 @@ function modal(title,...contents){
 }
 $("hidePanel").onclick=()=>$("panel").close();
 $("panel").onclose=()=>{
+  if($("panel").open)return;
+  stopReceipt();
   if(currentURL)URL.revokeObjectURL(currentURL);
   currentURL=null;showing="";$("preview").replaceChildren();$("decisions").replaceChildren();
 };
@@ -471,6 +530,8 @@ function navigate(next,k,switching=false){
   draw();window.scrollTo(0,0);
 }
 function switchTo(id,next){
+  if(receiptWatch)$("panel").close();
+  stopReceipt();
   remember();pid=id;revision++;change++;sessionStorage.project=id;
   navigate(next||(project()?.closed?"library":"studio"),undefined,true);
 }
@@ -586,8 +647,19 @@ function reportTable(raw){
   out.append(details("原始 JSON",raw));return out;
 }
 async function show(t,download=false){
-  const data=await api("result",{ident:t.id,preview:t.state==="review"});
+  const epoch=t.local_receipt&&!download?++receiptEpoch:receiptEpoch;
+  let data;
+  try{data=await api("result",{ident:t.id,preview:t.state==="review"});}
+  catch(error){
+    if(!t.local_receipt||download)throw error;
+    if(epoch===receiptEpoch&&pid===t.project&&!$("panel").open){
+      tell("回执暂不可用，请核对任务状态。");
+      refresh().catch(problem);
+    }
+    return;
+  }
   if(pid!==t.project)return;
+  if(t.local_receipt&&!download&&!await canShowReceipt(t,epoch))return;
   const bytes=Uint8Array.from(atob(data.data),c=>c.charCodeAt(0)),ext=data.suffix;
   const blob=new Blob([bytes],{type:({png:"image/png",mp4:"video/mp4"})[ext]||"text/plain"});
   if(download){
@@ -604,7 +676,9 @@ async function show(t,download=false){
     body.controls=true;body.alt="图片成果";
   }
   showing=t.id;
-  modal(labels[t.spec.kind]+" · "+(t.spec.model?.base?.label||t.spec.name||t.id.slice(0,8)),body);
+  modal(t.local_receipt?"本机复核回执 · "+receiptNumber(t):
+    labels[t.spec.kind]+" · "+(t.spec.model?.base?.label||t.spec.name||t.id.slice(0,8)),body);
+  watchReceipt(t);
   if(ext==="txt"){
     $("preview").append(details("查看原文",text));
     if(t.state==="accepted")$("decisions").append(button("复制原文",async()=>{
@@ -636,7 +710,7 @@ function taskRow(t){
   box.dataset.task=t.id;
   const mark=el("div","","kind "+spec.kind);mark.append(icon(icons[spec.kind],20));
   const item=el("div","","item");
-  item.append(el("strong",labels[spec.kind]+(spec.name?" · "+(spec.model?.base?.label||spec.name):"")),el("small",localTime(t.created)+"　"+t.id.slice(0,8)));
+  item.append(el("strong",labels[spec.kind]+(spec.name?" · "+(spec.model?.base?.label||spec.name):"")),el("small",localTime(t.created)+"　"+(t.local_receipt?receiptNumber(t):t.id.slice(0,8))));
   const buttons=el("div","","row buttons");
   const badge=el("span",names[t.state]+(t.revoked&&["running","unknown"].includes(t.state)?" · 已撤权":""),"tag "+(colors[t.state]||""));
   row.append(mark,item,badge,buttons);box.append(row);
@@ -659,14 +733,19 @@ function taskRow(t){
     if(event)box.append(el("small",event.note));
   }
   if(!t.revoked&&["queued","running","review","unknown"].includes(t.state))buttons.append(button("撤权",()=>revoke(t),"danger"));
-  const more=button("",()=>{
+  const more=button("",async()=>{
+    if(t.local_receipt&&!await canShowReceipt(t,++receiptEpoch))return;
     const data=receipt(t);data.open=true;
-    modal(labels[spec.kind]+" · "+t.id.slice(0,8),data);
+    modal(t.local_receipt?"本机复核回执 · "+receiptNumber(t):labels[spec.kind]+" · "+t.id.slice(0,8),data);
+    watchReceipt(t);
   },"icon");
   more.title="任务回执和授权";more.setAttribute("aria-label",more.title);more.append(icon("more"));
   buttons.append(more);return box;
 }
 function draw(){
+  if(receiptWatch&&!receiptMatches(receiptWatch.task,state.tasks)){
+    stopReceipt();$("panel").close();tell("回执状态已变化，已关闭旧详情。");
+  }
   if(!project()||project().closed)leaveReview();
   drawReview();
   projectList();controls();
