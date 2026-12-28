@@ -493,3 +493,52 @@ class ScopeObserved(TestCase):
                     ),
                 ],
             )
+
+
+class HarmReplay(TestCase):
+    def test_distinguish_coincident_and_separate_regressions(self):
+        from project_lab.harm_replay import _combine
+
+        both = [["0"], ["0"]]
+        held = [[None], [None]]
+        # First question is correct in both modes. Withholding a regular
+        # answer forces strict to withhold too. On the second, strict alone
+        # errs in one trial by returning a formerly withheld regular error.
+        first = [held, both, held, both] + [both] * 6
+        wrong = [["1"], [None]]
+        second = [held, wrong, wrong, [["1"], ["1"]]] + [wrong] * 6
+        totals = _combine([(["0"], first), (["0"], second)])
+        self.assertEqual(totals["trials_by_affected_questions"], {0: 6, 1: 2})
+        self.assertEqual(totals["questions_by_affected_trials"], {1: 2})
+        self.assertEqual(totals["omission"]["same_trial"], 1)
+        self.assertEqual(totals["omission"]["strict_only"], 1)
+        self.assertEqual(totals["either_stage"], 2)
+        self.assertEqual(totals["both_stages"], 1)
+
+    def test_mixed_losses_count_distinct_questions(self):
+        from project_lab.harm_replay import _compare
+
+        full = [["0", "1", None], ["0", None, None]]
+        trials = [
+            [["1", None, "1"], [None, None, None]],
+            [[None, "1", "1"], [None, "1", "1"]],
+        ]
+        totals, affected = _compare(full, trials, ["0"] * 3)
+        self.assertEqual(affected, [{0, 2}, {0, 1, 2}])
+        self.assertEqual(totals["distinct"], 3)
+        self.assertEqual(totals["correct_to_wrong"], 1)
+        self.assertEqual(totals["correct_to_held"], 1)
+        self.assertEqual(totals["held_to_wrong"], 2)
+        self.assertEqual(totals["both"], 2)
+        with self.assertRaises(ValueError):
+            _compare(full, [[[None] * 3, ["0"] * 3]], ["0"] * 3)
+
+    def test_wrong_seal_prevents_any_scoring(self):
+        from project_lab import harm_replay as report
+
+        with patch.object(report.omissions.lab, "_inputs") as load:
+            with self.assertRaisesRegex(ValueError, "unsealed harm replay"):
+                report.study(
+                    None, None, None, None, seal="bad", answers=Path("not-read")
+                )
+            load.assert_not_called()
