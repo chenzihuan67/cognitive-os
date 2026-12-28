@@ -2303,6 +2303,77 @@ class LessonDisplay(TestCase):
         ):
             self.assertNotIn(word.encode(), final.path.read_bytes())
 
+    def test_unselected_retirement_clears_both_desks_before_another_poll(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from media_lab.vision import profile
+        from project_lab.owner_console import ProjectDesk
+
+        app, (project, _) = self.app()
+        selected = self.owner.indexes()["inventory"]
+        third = fixtures.Fixed(4, "not-selected")
+        self.owner.index(third)
+        ident = profile(third)
+        self.assertNotIn(ident, self.paired()["profiles"])
+        plan = self.owner.plan_retirement(ident, self.owner.indexes()["inventory"])
+        desk, second = ProjectDesk(app), ProjectDesk(app)
+        errors = dict(self.paired(), check_withheld_errors=True)
+        _, trial = desk.select(project, self.owner, errors)
+        _, clip = second.select(project, self.owner, Desk.grant(self))
+
+        # Both requests are visible before the owner changes the inventory.
+        # The trial gets a late acceptance and the clip gets no key.
+        retired, extra_reads = [], []
+
+        def retire():
+            self.owner.retire_index(**plan)
+            retired.append(True)
+
+        barrier = Barrier(2, action=retire, timeout=15)
+
+        def read(key):
+            if retired:
+                extra_reads.append(key)
+                return "a"
+            barrier.wait()
+            return key
+
+        first, idle = _Panel(lambda: read("a")), _Panel(lambda: read(None))
+        with ThreadPoolExecutor(2) as pool:
+            jobs = [
+                pool.submit(opening, screen=panel)
+                for opening, panel in ((trial, first), (clip, idle))
+            ]
+            results = [job.result() for job in jobs]
+        self.assertEqual(retired, [True])
+        self.assertEqual(self.owner.indexes()["inventory"], selected)
+        self.assertEqual(results, ["unavailable", "unavailable"])
+        self.assertEqual(
+            [t["state"] for t in app.snapshot()["tasks"]], ["cancelled"] * 2
+        )
+        self.assertIn("出现这类错答的撤法", str(first.history))
+        self.assertIn("完整覆盖下界", str(idle.history))
+        self.assertNotIn("错答", str(idle.history))
+        for panel, opening in ((first, trial), (idle, clip)):
+            self.assertFalse(panel.visible)
+            self.assertEqual(opening(screen=panel), "closed")
+            self.assertEqual(len(panel.history), 3)
+        self.assertEqual(extra_reads, [])
+
+        # A fresh gain-only review cannot inherit the other desk's clip or
+        # revive the previous error audit.
+        _, fresh = desk.select(
+            project, self.owner, dict(self.paired(), check_removals=True)
+        )
+        panel = _Panel(lambda: "a")
+        self.assertEqual(fresh(screen=panel), "report_accepted")
+        self.assertNotIn("错答", str(panel.history))
+        self.assertNotIn("完整覆盖下界", str(panel.history))
+        self.assertEqual(
+            sorted(t["state"] for t in app.snapshot()["tasks"]),
+            ["accepted", "cancelled", "cancelled"],
+        )
+
     def test_rebuilt_encoder_cannot_renew_error_audit_or_swap_it_for_gains(self):
         from project_lab.owner_console import ProjectDesk
         from project_lab import transitions

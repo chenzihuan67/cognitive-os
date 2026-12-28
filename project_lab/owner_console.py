@@ -350,6 +350,11 @@ def _operate(app, project, owner, grant, screen, closed, slot):
                     accepted = key == "a"
                     decided.set()
                     return job.result()["status"]
+                if visible:
+                    # An idle read or unrecognized key might span retirement
+                    # or withdrawal. Do not wait for worker cleanup with old
+                    # rows visible during yet another input poll.
+                    live()
         except (EOFError, KeyboardInterrupt):
             if job is None or decided.is_set():
                 return "unavailable"
