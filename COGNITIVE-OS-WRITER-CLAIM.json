@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-preview-consistency-8b835e0-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 00:24:17 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "8b835e08b7d85ce413b1a26d36ba99594997d7a2"
+  "experimentHead": "ad7e7224f31bd018642d69633c52e526424868f7",
+  "releasedAt": "2026-12-28 00:29:47 UTC",
+  "status": "Linux CPU and temporary Studio only. See project_lab/PREVIEW-CHECKS.md, PREVIEW-CHECKS.json and PROGRESS.md. Fixed inconsistent owner previews before callback in fa15566. Batch 17 passed 113/113. Five split-window checks, zero payload reads. Withdrawal stopped the sixth. 73814 valid synthetic lesson aggregates and 51840 duration tables checked. Two commits verified with zero push workflows. No model, Windows or production changes.",
+  "next": "Check handoff and claim. Review cue and ordered-frame projection before owner callbacks. Keep optional authorizations separate. Predeclare any new time drift controls. No real media or hosted CI."
 }
