@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-dense-ddef777-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 04:15:25 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "ddef777d0030e2bf9c2bdf008e44e33fff378e70"
+  "experimentHead": "36bb8eabaf1cd2a41a6bc7ce1a720d2fce8ab5f1",
+  "releasedAt": "2026-12-28 04:29:52 UTC",
+  "status": "Five isolated experiment commits. See project_lab/DENSE-REVIEW.md, DENSE-REVIEW.json, PROGRESS.md and MILESTONES.md. Live empty-retention snapshots avoid a duplicate pass. Dense reads about 20 percent faster locally. Visual decisions recheck before delivery. Selected Studio scans, frame analyses and sound windows stop on withdrawal. Linux CPU batches 10 and 11 passed 40 and 69 at 744d414, batches 1 and 2 passed 48 and 23 at 3fdc774. Targeted subsets separate. No full regression, Windows, production or new recognition claims.",
+  "next": "Current authorized independent work archived. Do not replay spent samples or timing controls. Fresh generalization evidence needs independently authorized labeled material. Home Windows results and persistent integration remain outside this run."
 }
