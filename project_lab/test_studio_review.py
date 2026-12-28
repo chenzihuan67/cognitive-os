@@ -1997,6 +1997,41 @@ class HostLessons(TestCase):
     def test_host_revokes_before_merging_encoder_outputs(self):
         self._during_trial("cancel", after_encoder=2)
 
+    def test_host_cancel_after_main_classifier_skips_omissions(self):
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        app, (project, _) = self.app()
+        original = lesson.scenes.classifier
+        prepared = []
+
+        def stop(rows, omit=None, **kwargs):
+            choose = original(rows, omit, **kwargs)
+            prepared.append(omit)
+            if omit is None:
+                host = Studio(self.config)
+                (task,) = host.snapshot()["tasks"]
+                self.assertEqual(task["state"], "review")
+                host.decide(task["id"], "revoke")
+            return choose
+
+        with (
+            patch.object(lesson.scenes, "classifier", side_effect=stop),
+            patch.object(lesson.scenes, "_Check", wraps=lesson.scenes._Check) as target,
+            self.assertRaisesRegex(ValueError, "ended"),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                self.paired(),
+                decide=lambda _: self.fail("late confirmation"),
+            )
+        self.assertEqual(prepared, [None])
+        target.assert_not_called()
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+
     def test_host_cancel_between_targets_in_first_encoder(self):
         from cognitive_os.studio import Studio
         from project_lab import lesson_preview as lesson, studio_project

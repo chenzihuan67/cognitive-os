@@ -124,12 +124,14 @@ def _checks(
         return [_Check(None, "degenerate")] * len(targets)
     if not visual._distinct(refs):
         return [_Check(None, "duplicate")] * len(targets)
-    choose = classifier(train, center=center)
-    omissions = (
-        [classifier(train, i, center=center) for i in range(len(train))]
-        if guarded
-        else []
-    )
+
+    def prepare(omit=None):
+        if checkpoint is not None:
+            checkpoint()
+        return classifier(train, omit, center=center)
+
+    choose = prepare()
+    omissions = [prepare(i) for i in range(len(train))] if guarded else []
 
     def one(x, visible):
         if not visible:
