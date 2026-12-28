@@ -679,9 +679,42 @@ class Studio(TestCase):
 
         with (
             patch.object(self.jobs._app, "result", side_effect=revoke),
+            patch.object(self.jobs, "_verify", wraps=self.jobs._verify) as verify,
             self.assertRaises(ValueError),
         ):
             self.jobs.preview(self.owner, q)
+        verify.assert_not_called()
+
+    def test_paired_read_cancelled_while_owner_snapshot_closes(self):
+        from contextlib import contextmanager
+
+        original = self.owner._view.transaction
+        for action in ("preview", "result"):
+            with self.subTest(action=action):
+                q = self.issue(compare_modes=True, check_removals=action == "result")
+                self.jobs.run(self.owner, q)
+                if action == "result":
+                    self.jobs.accept(self.owner, q)
+                closed = []
+
+                @contextmanager
+                def close():
+                    with original() as snapshot:
+                        yield snapshot
+                    self.jobs.cancel(self.owner, q)
+                    closed.append(q)
+
+                with (
+                    patch.object(self.owner._view, "transaction", close),
+                    self.assertRaisesRegex(ValueError, "grant ended"),
+                ):
+                    getattr(self.jobs, action)(self.owner, q)
+                self.assertEqual(closed, [q])
+                self.jobs.reopen()
+                self.assertEqual(
+                    self.jobs.state(self.owner, q),
+                    "access_ended" if action == "result" else "cancelled",
+                )
 
     def test_closed_session_forgets_bindings_before_reuse(self):
         with coverage.session() as empty:

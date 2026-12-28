@@ -325,16 +325,16 @@ class _Binding:
     ticket: object | None = field(default=None, repr=False)
     ended: Event = field(default_factory=Event, compare=False, repr=False)
 
-    def check_source(self, db, doc, view):
+    def check_access(self, view):
+        # An explicit cancellation can finish while a read or an owner
+        # transaction is returning. Keep the database status checks too.
         self.check_time(view)
-        if self.review is not None:
-            # A successful revoke may race a long snapshot. Stop before
-            # the next row without querying the Studio database per vector.
-            def checkpoint():
-                self.check_time(view)
-                require(not self.ended.is_set(), "frame grant ended")
+        require(not self.ended.is_set(), "frame grant ended")
 
-            self.review.verify(db, doc, checkpoint)
+    def check_source(self, db, doc, view):
+        self.check_access(view)
+        if self.review is not None:
+            self.review.verify(db, doc, lambda: self.check_access(view))
 
     def check_time(self, view=None):
         if self.expiry is not None:
@@ -566,13 +566,13 @@ class _Session:
         # Cancellation belongs to this lookup. Only explicit revoke ends the
         # grant. User callbacks may themselves query Studio or change the project.
         def checkpoint():
-            prior.check_time(view)
+            prior.check_access(view)
             stopped = cancel()
             require(
                 stopped is False if prior.strict_cancel else not stopped,
                 "measurement cancelled",
             )
-            prior.check_time(view)
+            prior.check_access(view)
 
         checkpoint()
         require(not self._status(prior)[1], "frame grant ended")
@@ -584,7 +584,8 @@ class _Session:
                 require(not self._status(prior)[1], "frame grant ended")
             prior.check_source(db, doc, view)
             require(not self._status(prior)[1], "frame grant ended")
-        prior.check_time(view)
+        prior.check_access(view)
+        self._ensure_open()
         return prior.request
 
     def _submit(
@@ -799,7 +800,7 @@ class _Session:
 
     def _live(self, owner, request, expected):
         b = self._bound(owner, request)
-        b.check_time(owner._view)
+        b.check_access(owner._view)
         if b.review is not None:
             # Refuse a stale phase before any permitted vector is fetched.
             require(
@@ -816,9 +817,13 @@ class _Session:
         require(self.state(owner, request) == "queued", "no repeat execution")
         b.check_time(owner._view)
         self._app.run(request)
+        # The worker may have completed a revoke. Return only the terminal
+        # status and avoid reopening any owner material for a dead grant.
+        if b.ended.is_set():
+            return self.state(owner, request)
         try:
             with owner._view.transaction() as (db, doc):
-                if b.review is not None:
+                if b.review is not None or b.ended.is_set():
                     state, ended = self._status(b)
                     if ended or state != "review":
                         return state
@@ -863,6 +868,8 @@ class _Session:
             b.check_source(db, doc, owner._view)
             suffix, body = self._app.result(request, preview=True)
             require(suffix == "json")
+            b.check_access(owner._view)
+            self._ensure_open()
             self._app.decide(request, "accept", digest(body), guard=guard)
 
     def _read(self, owner, request, *, preview):
@@ -877,11 +884,13 @@ class _Session:
                 else self._app.result(request)
             )
             require(suffix == "json")
+            self._ensure_open()
+            b.check_access(owner._view)
             report = dict(active_items=b.count, totals=self._verify(b, body))
             if preview or b.expiry is not None:
                 require(self._status(b) == (phase, False), "frame grant ended")
+        b.check_access(owner._view)
         self._ensure_open()
-        b.check_time(owner._view)
         return report
 
     def preview(self, owner, request):

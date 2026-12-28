@@ -1,6 +1,6 @@
 """Owner-issued time ranges use the catalog only, including at the boundaries."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -454,6 +454,78 @@ class Ranges(unittest.TestCase):
         self.job.cancel(self.owner, r)
         with self.assertRaises(ValueError):
             self.job.run(self.owner, r)
+
+    def test_worker_cancel_returns_state_without_late_owner_read(self):
+        q = self.submit()
+
+        def stop(request):
+            self.job.cancel(self.owner, request)
+            self.enterContext(
+                patch.object(
+                    self.owner._view,
+                    "transaction",
+                    side_effect=AssertionError("late owner read"),
+                )
+            )
+
+        with patch.object(self.job._app, "run", side_effect=stop):
+            self.assertEqual(self.job.run(self.owner, q), "cancelled")
+
+    def test_no_owner_read_after_explicit_range_cancellation(self):
+        q = self.submit()
+        self.job.cancel(self.owner, q)
+        self.job.reopen()
+        with patch.object(
+            self.owner._view,
+            "transaction",
+            side_effect=AssertionError("late owner read"),
+        ):
+            for action in ("run", "accept", "preview", "result"):
+                with self.subTest(action=action), self.assertRaises(ValueError):
+                    getattr(self.job, action)(self.owner, q)
+
+    def test_range_revoked_during_last_transaction_exit(self):
+        original = self.owner._view.transaction
+        for expiry, action in enumerate(("preview", "result", "reuse"), 2):
+            with self.subTest(action=action):
+                q = self.submit(expires=expiry)
+                self.job.run(self.owner, q)
+                if action == "result":
+                    self.job.accept(self.owner, q)
+                entered = []
+
+                @contextmanager
+                def revoke_after_release():
+                    with original() as snapshot:
+                        yield snapshot
+                    entered.append(1)
+                    self.job.cancel(self.owner, q)
+
+                def revoke_on_reuse(view, prior, cancel):
+                    with patch.object(view, "transaction", revoke_after_release):
+                        return reuse(view, prior, cancel)
+
+                if action == "reuse":
+                    reuse = self.job._reuse
+                    with (
+                        patch.object(self.job, "_reuse", revoke_on_reuse),
+                        self.assertRaisesRegex(ValueError, "grant ended"),
+                    ):
+                        self.submit(expires=expiry)
+                else:
+                    with (
+                        patch.object(
+                            self.owner._view, "transaction", revoke_after_release
+                        ),
+                        self.assertRaisesRegex(ValueError, "grant ended"),
+                    ):
+                        getattr(self.job, action)(self.owner, q)
+                self.assertEqual(entered, [1])
+                self.job.reopen()
+                self.assertEqual(
+                    self.job.state(self.owner, q),
+                    "access_ended" if action == "result" else "cancelled",
+                )
 
     def test_end_accepted_access_per_grant_after_reopen(self):
         cuts = [self.row(), (self.keys[0], 3, 4, 16)]
