@@ -815,7 +815,8 @@ class _Session:
                 require(self._status(b) == ("queued", False), "no repeat execution")
             b.check_source(db, doc, owner._view)
         require(self.state(owner, request) == "queued", "no repeat execution")
-        b.check_time(owner._view)
+        b.check_access(owner._view)
+        self._ensure_open()
         self._app.run(request)
         # The worker may have completed a revoke. Return only the terminal
         # status and avoid reopening any owner material for a dead grant.

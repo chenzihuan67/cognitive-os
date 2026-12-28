@@ -455,6 +455,26 @@ class Ranges(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.job.run(self.owner, r)
 
+    def test_cancelled_at_dispatch_does_not_start_worker(self):
+        q = self.submit()
+        state = self.job.state
+
+        def revoke_at_lookup(owner, request):
+            status = state(owner, request)
+            self.assertEqual(status, "queued")
+            self.job.cancel(owner, request)
+            return status
+
+        with (
+            patch.object(self.job, "state", side_effect=revoke_at_lookup),
+            patch.object(self.job._app, "run", wraps=self.job._app.run) as dispatch,
+        ):
+            with self.assertRaises(ValueError):
+                self.job.run(self.owner, q)
+            dispatch.assert_not_called()
+        self.job.reopen()
+        self.assertEqual(state(self.owner, q), "cancelled")
+
     def test_worker_cancel_returns_state_without_late_owner_read(self):
         q = self.submit()
 
