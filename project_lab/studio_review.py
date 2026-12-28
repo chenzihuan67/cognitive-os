@@ -401,6 +401,54 @@ def _duration_bounds(spec, totals):
     require(low == ns == high or low < ns < high)
 
 
+def _harm_range(row, changes):
+    """Min/max distinct harmed questions for one rule, without case IDs.
+
+    row(name) returns an approved counter. A known question can be
+    correct, wrong or held. A novel one can only be wrong or held.
+    """
+    before, after = row("before_novel_wrong"), row("after_novel_wrong")
+    novel = before + row("before_novel_held")
+    require(novel == after + row("after_novel_held"))
+
+    # Gains come from corrected errors or from known questions held before.
+    corrected = changes["corrected"]
+    spare = row("before_held") - (row("gained") - corrected)
+    require(spare >= 0)
+    # Partition persistent errors. Novel errors can overlap only within
+    # the same fixed group, and must overlap when their union would overflow.
+    persistent = changes["still_wrong"]
+    low = max(0, persistent - min(before, after))
+    high = min(
+        row("before_wrong") - corrected, persistent - max(0, before + after - novel)
+    )
+    require(low <= high)
+
+    # Every known error after the trial was persistent, a formerly correct
+    # answer, or one of the remaining held questions. Only formerly correct
+    # answers appear in BOTH losses and new errors.
+    wrong = row("after_wrong")
+    min_both = max(0, wrong - high - spare)
+    max_both = min(row("lost"), wrong - low)
+    require(min_both <= max_both)
+    listed = row("lost") + row("new_errors")
+    return listed - max_both, listed - min_both
+
+
+def _joint_removals(row, joint):
+    """Strict may abstain, never invent an answer under any omission."""
+    regular = row["regular_gained"] - joint
+    strict = row["strict_gained"] - joint
+    fragile = row["regular_fragile_gain"]
+    other = row["strict_fragile_gain"]
+    wrong = row["regular_gain_lost_to_wrong"]
+    strict_wrong = row["strict_gain_lost_to_wrong"]
+    # Discount all nonshared gains before comparing the shared subset.
+    # On a shared gain, regular held-only implies strict held-only.
+    require(fragile <= regular + other and strict_wrong <= strict + wrong)
+    require(fragile - wrong <= regular + other - strict_wrong)
+
+
 def _trial_counts(spec, totals):
     """Check grant and shared count identities before deciding or rendering."""
     from .studio_lessons import _OUTCOMES, _EFFECTS, validate_returns
@@ -445,6 +493,7 @@ def _trial_counts(spec, totals):
         require(n == len(spec["cases"]))
     gains = []
     harms = []
+    ranges = {}
     for mode in modes:
 
         def count(name):
@@ -461,6 +510,7 @@ def _trial_counts(spec, totals):
         require(count("regression_detected") == int(bool(lost or new)))
         gains.append(gained)
         harms.extend((lost, new))
+        ranges[mode] = _harm_range(count, errors[mode])
         if removals:
             fragile, wrong = count("fragile_gain"), count("gain_lost_to_wrong")
             require(wrong <= fragile <= gained)
@@ -480,7 +530,30 @@ def _trial_counts(spec, totals):
     lost, new, strict_lost, strict_new = harms
     extra_lost = max(0, strict_lost - lost)
     extra_wrong = max(0, strict_new - new)
-    require(max(lost, new) + extra_lost + extra_wrong <= harm <= sum(harms))
+    regular_min, regular_max = ranges["regular"]
+    strict_min, strict_max = ranges["strict"]
+    can_lose = (
+        totals["regular_before_correct"]
+        - lost
+        - (totals["strict_before_correct"] - strict_lost)
+        - (gains[1] - joint)
+    )
+    can_err = errors["regular"]["still_wrong"] - errors["strict"]["still_wrong"]
+    require(can_err <= withheld["before"]["wrong"] + withheld["after"]["wrong"])
+    if returns and len(additions) == 1:
+        # Returned errors were strict errors before and held after.
+        can_err -= totals["returned_errors"]
+    require(extra_lost <= can_lose and extra_wrong <= can_err)
+    require(
+        max(strict_min, regular_min + extra_lost + extra_wrong)
+        <= harm
+        <= min(
+            strict_max + regular_max,
+            regular_max + min(strict_lost, can_lose) + min(strict_new, can_err),
+        )
+    )
+    if removals:
+        _joint_removals(totals, joint)
     require(errors["strict"]["corrected"] <= min(joint, errors["regular"]["corrected"]))
     # Strict can withhold but cannot replace an answer. A gain under
     # either rule precludes a loss or a new error under the other.
@@ -547,8 +620,6 @@ def _once(owner, grant, *, decide, host_guard):
                 and encoded(preview["totals"]) == binding.totals,
                 "owner preview changed",
             )
-            binding.check_time(view)
-            require(not binding.ended.is_set())
             proposal = dict(**preview, finding=finding, committed=False)
             if spec["kind"] == "paired":
                 # Derived locally from already permitted counts. Never send
@@ -560,6 +631,20 @@ def _once(owner, grant, *, decide, host_guard):
                         preview["totals"][m + "_fragile_gain"]
                         for m in ("regular", "strict")
                     )
+            # The direct API can also be called without the Studio panel.
+            # Recheck the source revision and retirement fence immediately
+            # before delivery. Never hold an owner lock across a callback.
+            binding.check_time(view)
+            with view.transaction() as (db, _):
+                if binding.review is not None:
+                    require(
+                        indexes.review_generation(db)
+                        == binding.review.selection.generation,
+                        "lesson index changed",
+                    )
+                require(jobs._status(binding) == ("review", False))
+            binding.check_time(view)
+            require(not binding.ended.is_set())
             state = "preview_only"
             if decide is not None:
                 choice = decide(deepcopy(proposal))

@@ -83,6 +83,56 @@ class Desk(TestCase):
         self.assertFalse(row["committed"])
         self.assertEqual(row["finding"], "duration")
 
+    def test_direct_preview_cannot_survive_retirement_before_callback(self):
+        from project_lab import retrieval, studio_review
+
+        original = coverage._Session.preview
+        shown = []
+
+        def retire(jobs, owner, key):
+            saved = original(jobs, owner, key)
+            plan = self.owner.plan_retirement(
+                self.args[1], self.owner.indexes()["inventory"]
+            )
+            self.owner.retire_index(**plan)
+            self.enterContext(
+                patch.object(
+                    retrieval, "checked_row", side_effect=AssertionError("retired row")
+                )
+            )
+            return saved
+
+        with (
+            patch.object(coverage._Session, "preview", retire),
+            self.assertRaises(ValueError),
+        ):
+            studio_review.once(
+                self.owner, self.paired(), decide=lambda row: shown.append(row) or False
+            )
+        self.assertFalse(shown)
+
+    def test_direct_preview_stops_if_owner_withdraws_before_callback(self):
+        from project_lab import studio_review
+        from project_lab.project import _View
+
+        original = coverage._Session.preview
+        shown = []
+
+        def withdraw(jobs, owner, key):
+            saved = original(jobs, owner, key)
+            self.owner.withdraw(self.refs[0][0])
+            return saved
+
+        with (
+            patch.object(coverage._Session, "preview", withdraw),
+            patch.object(_View, "asset", side_effect=AssertionError("payload")),
+            self.assertRaises(ValueError),
+        ):
+            studio_review.once(
+                self.owner, self.grant(), decide=lambda row: shown.append(row) or False
+            )
+        self.assertFalse(shown)
+
     def test_only_authorized_consistent_totals_reach_decide(self):
         from project_lab import studio_review
 
@@ -2696,6 +2746,58 @@ class SwitchProject(TestCase):
 
 
 class DisplayLimits(TestCase):
+    def test_errors_cannot_move_between_fixed_groups(self):
+        from project_lab.owner_console import _summary
+
+        def consistent(before, after, answers):
+            pair = (before, after)
+            return self._one_added(pair, pair, answers)
+
+        fixed = consistent(["b"], ["a"], ["a"])
+        changed = consistent([None], [None], ["a"])
+        moved = consistent(["b", None], [None, "b"], ["a", "novel"])
+        split = consistent(["b", None], ["b", None], ["a", "a"])
+        for mode in ("regular", "strict"):
+            fixed[mode + "_wrong_to_held"] = 1
+            changed[mode + "_after_held"] = 0
+            changed[mode + "_after_novel_held"] = 1
+            for name in (
+                "wrong_to_held",
+                "new_errors",
+                "errors_no_longer_returned",
+                "regression_detected",
+            ):
+                moved[mode + "_" + name] = 0
+                split["strict_" + name] = 1
+        moved.update(harmed_cases=0, regression_detected=0)
+        split.update(harmed_cases=1, regression_detected=1)
+        for i, row in enumerate((fixed, changed, moved, split)):
+            with self.subTest(case=i), self.assertRaises(ValueError):
+                _summary(dict(kind="paired"), dict(committed=False, totals=row))
+
+    def test_removing_a_shared_gain_cannot_invent_a_strict_answer(self):
+        from project_lab.owner_console import _summary
+
+        pair = ([None], ["a"])
+        row = self._one_added(pair, pair, ["a"])
+        spec = dict(kind="paired", check_removals=True, additions=[0, 1])
+
+        def show(a, b, c, d):
+            totals = dict(
+                row,
+                regular_fragile_gain=a,
+                regular_gain_lost_to_wrong=b,
+                strict_fragile_gain=c,
+                strict_gain_lost_to_wrong=d,
+            )
+            return _summary(spec, dict(committed=False, totals=totals))
+
+        for allowed in ((0, 0, 1, 0), (1, 0, 1, 0), (1, 1, 1, 0), (1, 1, 1, 1)):
+            self.assertTrue(show(*allowed))
+        for invalid in ((1, 0, 0, 0), (0, 0, 1, 1), (1, 0, 1, 1)):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                show(*invalid)
+
     def test_inconsistent_shared_gain_and_harm_never_look_like_progress(self):
         from pathlib import Path
         from project_lab.owner_console import _summary
