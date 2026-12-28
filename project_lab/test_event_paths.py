@@ -710,3 +710,69 @@ class ClockDrift(unittest.TestCase):
                 self.assertRaises(ValueError),
             ):
                 bounded_order([(0, 2, None)], sound, duration=duration, rate_error=rate)
+
+
+class AnchorClock(unittest.TestCase):
+    def test_inverse_windows_against_discrete_clocks(self):
+        from itertools import combinations, accumulate
+        from project_lab.anchor_clock import _windows
+
+        # Each audio second consumes 3..6 video quarter ticks. At integer
+        # audio endpoints, exact extrema occur on this grid: each segment's
+        # available quarter ticks can be spent earliest (or latest) first.
+        clocks = {}
+        for ticks in product(range(3, 7), repeat=4):
+            if sum(ticks) == 16:
+                x = tuple(F(v, 4) for v in accumulate(ticks, initial=0))
+                clocks.setdefault(x[2], []).append(x)
+        self.assertEqual(len(clocks), 5)
+        for midpoint, paths in clocks.items():
+            for i, j in combinations(range(5), 2):
+                lo, hi = _windows((i, j), 4, F(1, 3), [(midpoint, 2)])
+                observed = {(path[i], path[j]) for path in paths}
+                self.assertIn(lo, observed)
+                self.assertIn(hi, observed)
+                self.assertEqual(lo, tuple(map(min, zip(*observed, strict=True))))
+                self.assertEqual(hi, tuple(map(max, zip(*observed, strict=True))))
+
+    def test_active_evidence_can_fall_between_sparse_frames(self):
+        from project_lab.anchor_clock import anchored_order, _windows
+        from project_lab.burst_order import decide
+
+        frames = [(F(k, 4), F(k + 1, 4), True) for k in (8, 9, 10, 13, 14, 15)]
+        sound = (3, F(13, 4))
+        args = dict(duration=4, rate_error=F(1, 3), anchors=[(F(7, 4), 2)])
+        for edge in _windows(sound, **args):
+            self.assertEqual(decide(frames, edge), "witnessed")
+        self.assertEqual(decide(frames, (F(23, 8), F(101, 32))), "inferred_overlap")
+        self.assertEqual(anchored_order(frames, sound, **args), "inferred_overlap")
+
+    def test_saturated_segments_and_exact_anchors(self):
+        from project_lab.anchor_clock import _windows
+
+        points = [(2, F(5, 2)), (4, 4), (6, F(11, 2))]
+        for sound, physical in (
+            ((F(5, 2), F(11, 2)), (2, 6)),
+            ((F(5, 4), F(23, 4)), (1, F(31, 5))),
+            ((0, 8), (0, 8)),
+        ):
+            self.assertEqual(_windows(sound, 8, F(1, 4), points), (physical, physical))
+
+    def test_inconsistent_late_anchor_precedes_even_empty_evidence(self):
+        from project_lab.anchor_clock import anchored_order
+
+        for anchors in (
+            [(0, 0)],
+            [(4, 4)],
+            [(2, 2), (2, 3)],
+            [(1, 1), (3, 2)],
+            [(1, 1), (3, F(7, 2))],
+            [(1, 1), (2, True)],
+            [(1, 1), (3, 3.0)],
+            [(1,)],
+            None,
+        ):
+            with self.subTest(anchors=anchors), self.assertRaises(ValueError):
+                anchored_order(
+                    [], (0, 1), duration=4, rate_error=F(1, 4), anchors=anchors
+                )
