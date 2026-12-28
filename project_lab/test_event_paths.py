@@ -1139,3 +1139,50 @@ class SparseWitness(unittest.TestCase):
             ),
             "witnessed",
         )
+
+
+class ScatteredLabels(unittest.TestCase):
+    def test_all_short_labels_against_exhaustive_runs(self):
+        from project_lab import scattered_control, scattered_order
+
+        for n in range(11):
+            for bits in product((False, True), repeat=n):
+                expected = scattered_control._possible(bits)
+                hits = [k for k, bit in enumerate(bits) if bit]
+                if (0, 0) in expected:
+                    frames = [(i, i + 1, bit) for i, bit in enumerate(bits)]
+                    self.assertEqual(
+                        scattered_order.decide(
+                            frames,
+                            (0, 11),
+                            duration=11,
+                            rate_error=0,
+                            start=(0, 0),
+                            finish=(11, 11),
+                        ),
+                        "hold",
+                    )
+                    continue
+                actual = list(
+                    scattered_order._blocks(n, len(hits), hits[:3], hits[::-1][:3])
+                )
+                self.assertLessEqual(len(actual), 15)
+                self.assertEqual(sorted(actual), list(expected))
+
+    def test_separated_positives_do_not_exclude_an_empty_block(self):
+        from project_lab import scattered_order, sync_bands
+
+        args = dict(duration=5, rate_error=0, start=(0, 0), finish=(5, 5))
+        rows = [(0, 1, True), (1, 2, False), (2, 3, True)]
+        self.assertEqual(sync_bands.endpoint_order(rows, (0, 3), **args), "witnessed")
+        self.assertEqual(scattered_order.decide(rows, (0, 3), **args), "hold")
+
+    def test_incomplete_coverage_still_checks_unknown_and_late_frames(self):
+        from project_lab.scattered_order import decide
+
+        args = dict(duration=10, rate_error=0, start=(-1, 1), finish=(9, 11))
+        rows = [(i, i + 1, True) for i in range(5)]
+        self.assertEqual(decide(rows, (0, 2), **args), "hold")
+        for bad in ((4, 6, None), (5, 6, 0), (8, 11, False)):
+            with self.assertRaises(ValueError):
+                decide(rows + [bad], (0, 2), **args)
