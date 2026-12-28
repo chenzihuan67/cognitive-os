@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-snap-6e9dadc-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 12:46:25 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "6e9dadc9f3851bda97ab9da5c3ca1802ee3ec4b4",
-  "status": "Isolated synthetic fixtures in snap-6e9dadc only."
+  "experimentHead": "d6940aad75dd28d606199564262bc7b193003d6e",
+  "status": "d6940aa local mini center. Four experiment commits for templates, snapshot history, diff preview, checked delivery and explicit recovery. Targeted Linux tests, offline Chromium, no official builds or live service. See mini_center/README.md.",
+  "releasedAt": "2026-12-28 12:54:01 UTC",
+  "next": "Local synthetic project selection and reopen workflow. No automatic discovery, scripts or private instances."
 }
