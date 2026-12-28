@@ -114,6 +114,8 @@ def compare(base, additions, cases, strict, *, trace=None, checkpoint=None):
     if checkpoint is not None:
         checkpoint()
     changes = rehearsal.effects(before, after)
+    if checkpoint is not None:
+        checkpoint()
     _verify_changes(before, after, changes, trace, cases, known)
     return dict(
         before=before["counts"],

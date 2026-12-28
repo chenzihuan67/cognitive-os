@@ -1731,6 +1731,83 @@ class HostLessons(TestCase):
         )
         return grant
 
+    def test_cancelled_at_changes_does_not_start_answer_comparison(self):
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        grant = dict(self.paired(), check_removals=True)
+        app, (project, _) = self.app()
+        effects = lesson.rehearsal.effects
+        shown = []
+
+        def cancel(*args):
+            result = effects(*args)
+            host = Studio(self.config)
+            (task,) = host.snapshot()["tasks"]
+            host.decide(task["id"], "revoke")
+            return result
+
+        with (
+            patch.object(lesson.rehearsal, "effects", side_effect=cancel) as changes,
+            patch.object(
+                lesson, "_verify_changes", wraps=lesson._verify_changes
+            ) as verify,
+            self.assertRaises(ValueError),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                grant,
+                decide=lambda row: shown.append(row) or True,
+            )
+        changes.assert_called_once()
+        verify.assert_not_called()
+        self.assertFalse(shown)
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+
+    def test_misplaced_change_never_reaches_confirmation(self):
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        grant = self._two_additions()
+        app, (project, _) = self.app()
+        shown = []
+
+        def grade(examples, cases, strict, *, trace, checkpoint):
+            answers = [case[0] for case in cases]
+            reply = (answers[0] if len(examples) == 6 else None, None)
+            trace.append(reply)
+            return lesson.rehearsal._grade(
+                [(v, None) for v in reply], answers, set(answers)
+            )
+
+        effects = lesson.rehearsal.effects
+
+        def swap(*args):
+            out = effects(*args)
+            self.assertEqual(out["gained"], [0])
+            out["gained"] = [1]
+            return out
+
+        with (
+            patch.object(lesson, "_grade", side_effect=grade) as score,
+            patch.object(lesson.rehearsal, "effects", swap),
+            self.assertRaisesRegex(ValueError, "trial evidence"),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                grant,
+                decide=lambda row: shown.append(row) or True,
+            )
+        self.assertEqual(score.call_count, 2)
+        self.assertFalse(shown)
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+
     def test_expiry_before_reconciliation_stops_without_showing_counts(self):
         from cognitive_os.studio import Studio
         from project_lab import lesson_preview as lesson, studio_project
