@@ -76,8 +76,13 @@ class Desk:
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
             head = snapshots.current(db, project)[0]
-            return [snapshots.read_version(db, project, number)
-                    for number in range(head, max(head - 20, 0), -1)]
+            history = []
+            for number in range(head, max(head - 20, 0), -1):
+                try:
+                    history.append(snapshots.read_version(db, project, number))
+                except snapshots.InvalidRecipe:
+                    history.append((number, None, None))
+            return history
 
     def preview(self, project, expected, template=None, color=None, *, revision=None):
         """Host-only preview. No package installation, permission or revision changes."""
@@ -95,6 +100,11 @@ class Desk:
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
             return snapshots.save(db, project, expected, template, color)
+
+    def recover(self, project, expected, revision):
+        with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
+            self.open_project(studio, project)
+            return snapshots.recover(db, project, expected, revision)
 
     def restore(self, project, expected, revision):
         require(type(revision) is int and type(expected) is int and 0 < revision < expected, "请选择历史版本")

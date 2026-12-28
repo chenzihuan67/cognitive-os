@@ -185,3 +185,39 @@ class Versions(unittest.TestCase):
             self.desk.export(dict(offer, sha256="0"*64))
         result = self.desk.export(offer)
         self.assertEqual(offer["sha256"], sha256(base64.b64decode(result["data"])).hexdigest())
+
+    def test_explicit_recovery_from_intact_version(self):
+        self.desk.save(self.p, 1, "booking", "jade")
+        old = self.offer(self.p, 2)
+        with self.assertRaises(ValueError):
+            self.other.recover(self.p, 2, 1)
+        with self.desk.packs.transaction() as db:
+            db.execute("UPDATE mini_versions SET template='damaged' WHERE revision=2")
+        with self.assertRaises(ValueError):
+            self.other.restore(self.p, 2, 1)
+        with self.assertRaises(ValueError):
+            self.other.recover(self.p, 3, 1)
+        self.assertEqual(self.other.recover(self.p, 2, 1), (3, "catalog", "blue"))
+        with self.assertRaises(ValueError):
+            self.desk.export(old)
+        with self.desk.packs.transaction() as db:
+            self.assertEqual(db.execute("SELECT template FROM mini_versions WHERE revision=2").fetchone(),
+                             ("damaged",))
+        self.assertFalse(self.desk.offers(self.app.snapshot()["projects"]))
+        self.assertEqual(self.desk.history(self.p)[1], (2, None, None))
+        self.desk.export(self.offer(self.p, 3))
+
+    def test_no_recovery_with_conflicting_head_or_bad_source(self):
+        self.desk.save(self.p, 1, "booking", "jade")
+        with self.desk.packs.transaction() as db:
+            db.execute("UPDATE mini_versions SET color='invalid' WHERE revision=2")
+            db.execute("UPDATE mini_heads SET revision=1")
+        with self.assertRaises(ValueError):
+            self.other.recover(self.p, 2, 1)
+        with self.desk.packs.transaction() as db:
+            db.execute("UPDATE mini_heads SET revision=2")
+            db.execute("UPDATE mini_versions SET template='broken' WHERE revision=1")
+        with self.assertRaises(ValueError):
+            self.other.recover(self.p, 2, 1)
+        with self.desk.packs.transaction() as db:
+            self.assertEqual(db.execute("SELECT MAX(revision) FROM mini_versions").fetchone(), (2,))

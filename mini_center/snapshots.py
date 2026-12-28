@@ -48,10 +48,17 @@ def seal(project, version):
     return sha256(json.dumps([project, version, hashes]).encode()).hexdigest()
 
 
+class InvalidRecipe(ValueError):
+    """The saved fields cannot reproduce their recorded digest."""
+
+
 def read_version(db, project, revision, head_seal=None):
     row = db.execute("SELECT template,color,seal FROM mini_versions WHERE project=? AND revision=?",
                      (project, revision)).fetchone()
-    require(row and row[2] == seal(project, (revision, *row[:2])), "版本损坏或不存在")
+    if not row or row[0] not in TEMPLATES or row[1] not in COLORS:
+        raise InvalidRecipe("版本损坏或不存在")
+    if row[2] != seal(project, (revision, *row[:2])):
+        raise InvalidRecipe("版本摘要不符")
     if head_seal is not None:
         require(row[2] == head_seal, "当前版本不符")
     return revision, *row[:2]
@@ -68,6 +75,28 @@ def current(db, project):
 
 def save(db, project, expected, template, color):
     require(type(expected) is int and expected == current(db, project)[0], "项目版本已变化")
+    return _append(db, project, expected, template, color)
+
+
+def recover(db, project, expected, revision):
+    """Only repair damaged recipe fields. Never guess a missing or conflicting head."""
+    require(type(expected) is int and type(revision) is int and 0 < revision < expected,
+            "请选择已保存的历史版本")
+    row = db.execute("""SELECT h.revision,h.seal,v.seal FROM mini_heads h
+        JOIN mini_versions v ON h.project=v.project AND h.revision=v.revision
+        WHERE h.project=? AND h.revision=(SELECT MAX(revision) FROM mini_versions WHERE project=?)""",
+        (project, project)).fetchone()
+    require(row and row[0] == expected and row[1] == row[2] and type(row[1]) is str
+            and re.fullmatch("[0-9a-f]{64}", row[1]), "当前版本指针不可信，停止恢复")
+    try:
+        current(db, project)
+    except InvalidRecipe:
+        _, template, color = read_version(db, project, revision)
+        return _append(db, project, expected, template, color)
+    raise ValueError("当前版本可用，请使用常规恢复")
+
+
+def _append(db, project, expected, template, color):
     version = (expected + 1, template, color)
     checksum = seal(project, version)
     db.execute("INSERT INTO mini_versions VALUES(?,?,?,?,?)", (project, *version, checksum))
