@@ -7,7 +7,7 @@ import tempfile
 def check():
     """CLI only. Use a disposable root, never an existing Studio instance."""
     from . import host, jobs, workspace
-    from cognitive_os import studio_server
+    from .resume import web_ready
 
     stage = "workspace"
     original = tempfile.tempdir
@@ -27,6 +27,7 @@ def check():
                     return dict(ok=False, stage=stage)
                 stage = "reopen"
                 with workspace.reopen(handle) as (desk, slots):
+                    web = web_ready(desk.app)
                     if (desk.version(slots[0]) != (1, "booking3", "blue")
                             or desk.version(slots[1])[0] != 0 or desk.pending
                             or result["sha256"] != {k: v["after"] for k, v in plan["targets"].items()}):
@@ -34,7 +35,7 @@ def check():
                 stage = "cleanup"
             finally:
                 tempfile.tempdir = original
-        return dict(ok=True, stage="complete", web_hook=hasattr(studio_server, "_local_dispatch"))
+        return dict(ok=True, stage="complete", web_hook=web)
     except Exception:
         return dict(ok=False, stage=stage)
 

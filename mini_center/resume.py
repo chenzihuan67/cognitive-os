@@ -61,10 +61,29 @@ def restore(code):
     return handle
 
 
+def web_available():
+    from cognitive_os import studio_server
+    return callable(getattr(studio_server, "_local_dispatch", None)) and callable(
+        getattr(studio_server, "server", None))
+
+
+def web_ready(app):
+    """Probe only the empty synthetic snapshot before any selection or service."""
+    from cognitive_os import studio_server
+    if type(app) is not workspace.Rehearsal or app.selection is not None or not web_available():
+        return False
+    try:
+        data = studio_server._local_dispatch(app, "snapshot", {})
+        return (type(data) is dict and data.get("mini_demo") is True
+                and data.get("projects") == [] and data.get("mini_offers") == [])
+    except Exception:
+        return False
+
+
 @contextmanager
 def local_page(app):
     from cognitive_os import studio_server
-    require(hasattr(studio_server, "_local_dispatch"), "旧宿主仅支持离线控制台")
+    require(web_ready(app), "网页接口不可用，请改用 OPEN")
     from threading import Thread
 
     require(type(app) is workspace.Rehearsal and app._mini_demo is True, "仅允许合成工作区")
@@ -80,7 +99,11 @@ def local_page(app):
 
 
 def console(ask=input, show=print):
-    choice = ask("NEW 新建 / OPEN 重开 / WEB 本机网页重开 / RESTORE 回退到新副本 / 回车退出 > ")
+    web = "WEB 本机网页重开 / " if web_available() else ""
+    choice = ask("NEW 新建 / OPEN 重开 / " + web + "RESTORE 回退到新副本 / 回车退出 > ")
+    if choice == "WEB" and not web:
+        show("当前核心仅支持离线控制台，请改用 OPEN。")
+        return
     if not choice:
         return
     if choice == "NEW":
@@ -99,6 +122,9 @@ def console(ask=input, show=print):
         show("重开号 " + handle)
         show("M 安装模块，E 编辑，A 授权，D 导出。退出显示回退码。")
         page = choice == "WEB"
+        if page and not web_ready(desk.app):
+            show("网页接口不兼容，请改用 OPEN。")
+            return
         if page and ask("仅本机临时网页，终端授权后才能下载。输入 LOCAL 确认 > ") != "LOCAL":
             return
         with local_page(desk.app) if page else nullcontext() as url:

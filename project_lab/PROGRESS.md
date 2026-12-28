@@ -700,3 +700,9 @@ Studio-03.zip SHA256 580a0da575ef3c3e500b6c977c5737714823e3da881cb4080da9892db8a
 - 复用 ship_handoff 原选择核验与 host_check。增加互斥 --check-tools，显式本机确认后用已选核心检查管理端插件，前后重验。旧核心缺商业适配器时 B 原会中断整个终端，现提示后可继续。
 - Linux 定向 52/52，test_ship_handoff、test_host_check、test_mini_host、test_commercial_advice、test_workspace_advice。签名选择编排用桩。另按 PR 记录两个提交取所需核心 Python 模块并逐文件对 Git blob，bf16a932 和 e9f0c1b 均先复现 B 中断，修后固定自检 verified、web_hook=false，B 提示后 AUTO 保存、重开、另一项目未变。仅隔离合成，不是完整 Windows 包、真实登录、签名、部署或官方编译。
 - 后续优先复用签名管理入口、固定本机工具与已有回执。查验工作台静态工具和本机控制台的能力提示是否对应实际可用组件，勿重建远程连接、触碰真实设备或重复上述测试。
+
+## 旧核心启动前的网页能力核对（接 d52eb17）
+
+- 复现缺接口仍询问重开号、只有同名函数却误报支持。旧版无可调用接口时不显示 WEB，手输也不索取编号。自检与启动前共用未选项目的合成空快照校验。结果不符时不启动服务，保留 OPEN。web_hook 只代表本机接口，不能证明网页端到端或家庭机在线。
+- Linux tests.test_mini_host、test_host_check、test_mini_workspace 定向 37/37。两份已核实历史核心模块 bf16a93、e9f0c1b 走新检查均 verified、web_hook=false、connection=not_checked。未部署、未连接 Windows。
+- 后续按 studio_kit/CONTINUITY.zh-CN.md 接续。优先核对可由已有客户端复用的固定开发计划和实际变更回执是否一致，避免反复演练或新增远程命令。

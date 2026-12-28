@@ -97,6 +97,27 @@ class Handoff(unittest.TestCase):
         with workspace.reopen(self.handle) as (desk, slots):
             self.assertEqual(desk.version(slots[0]), (1, "catalog", "jade"))
 
+    def test_old_core_does_not_prompt_for_web_handle(self):
+        from cognitive_os import studio_server
+        lines = []
+        with patch.object(studio_server, "_local_dispatch", None), patch.object(workspace, "reopen") as reopen:
+            prompts = []
+            def choose(prompt):
+                prompts.append(prompt)
+                return "WEB" if len(prompts) == 1 else ""
+            resume.console(choose, lines.append)
+            self.assertNotIn("WEB", prompts[0])
+            self.assertTrue(any("OPEN" in line for line in lines))
+            reopen.assert_not_called()
+
+    def test_incompatible_hook_stops_before_server(self):
+        from cognitive_os import studio_server
+        with workspace.reopen(self.handle) as (desk, slots), patch.object(
+                studio_server, "_local_dispatch", return_value={}), patch.object(studio_server, "server") as server:
+            with self.assertRaises(ValueError), resume.local_page(desk.app):
+                self.fail()
+            server.assert_not_called()
+
     def test_interrupted_session(self):
         inputs = iter(["OPEN", self.handle, "1", "J", "3", "1", "AUTO"])
         with patch.object(host, "_worker") as worker, self.assertRaises(StopIteration):
@@ -111,6 +132,12 @@ class Diagnostics(unittest.TestCase):
         with patch.object(host, "handoff", side_effect=OSError("do not echo")):
             self.assertEqual(owner.check(), dict(ok=False, stage="handoff"))
         self.assertEqual(tempfile.tempdir, original)
+
+    def test_callable_without_mini_snapshot_is_console_only(self):
+        from mini_center import owner
+        from cognitive_os import studio_server
+        with patch.object(studio_server, "_local_dispatch", return_value={"mini_demo": True}):
+            self.assertEqual(owner.check(), dict(ok=True, stage="complete", web_hook=False))
 
     def test_report_has_no_handles(self):
         from mini_center import owner
