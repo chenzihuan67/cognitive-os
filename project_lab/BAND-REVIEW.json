@@ -1,0 +1,226 @@
+{
+  "format": "band-review/1",
+  "base": "f4a91a977ad47efc67a84f7336c37cb7e1ff45e6",
+  "platform": "Linux CPU",
+  "production": false,
+  "private_data": false,
+  "windows": false,
+  "external_model_calls": 0,
+  "commits": [
+    {
+      "commit": "00b8b60cb236e43388ff5d46e27753288e150ec0",
+      "tree": "8b80a62d2b3983894698c0b60215fff0e23f0c09"
+    },
+    {
+      "commit": "9d6fe5f037af9a049b12c4f7677e1c2dca9e58fb",
+      "tree": "24792da933af9dd208b8fa9fb4874d365e905c76"
+    },
+    {
+      "commit": "aee9a09daef9a0017cf23789b04288788c3f5491",
+      "tree": "8a7b2604211aa82c52655977e8ed36aa3d76e112"
+    },
+    {
+      "commit": "3fba265b38c9d9d5e2343255aba7ca432dd523b1",
+      "tree": "66216b7f0e263988a7c918dc5dcc5e0e719a1417"
+    },
+    {
+      "commit": "0a6937d82947c3f2585cc886e9eb6b29cda6bee3",
+      "tree": "c63bd5c5003f4aac0378a942f3225094683a29d2"
+    },
+    {
+      "commit": "4d20afd4b75c15720981224ad8654a8b38d7bd34",
+      "tree": "872c2e1e70deee8f35cafdf935be6d045f330b12"
+    }
+  ],
+  "studio": {
+    "direct_cleanup_and_render": {
+      "failed_before": 4,
+      "passed_after": 4
+    },
+    "queued_retirement_and_preprint": {
+      "passed": 2
+    },
+    "trial_before_worker": {
+      "invalid_reports_sent_before": 3,
+      "invalid_reports_sent_after": 0,
+      "synthetic_only": true
+    },
+    "single_mode": {
+      "items": 5,
+      "valid": 6175,
+      "rejected": 4569,
+      "compared": 10744
+    },
+    "pty_24x80": {
+      "withdrawn_before_print_no_rows": true,
+      "premature_approval_discarded": true,
+      "restored": 2
+    },
+    "initial_unsplit_17": {
+      "status": "timeout",
+      "limit_seconds": 180,
+      "receipt": false
+    },
+    "cpu": [
+      {
+        "batch": 15,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 40,
+          "skipped": 0,
+          "total": 40
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true,
+        "commit": "3fba265b38c9d9d5e2343255aba7ca432dd523b1"
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 69,
+          "skipped": 0,
+          "total": 69
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true,
+        "commit": "0a6937d82947c3f2585cc886e9eb6b29cda6bee3"
+      },
+      {
+        "batch": 18,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 60,
+          "skipped": 0,
+          "total": 60
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true,
+        "commit": "0a6937d82947c3f2585cc886e9eb6b29cda6bee3"
+      }
+    ],
+    "split": {
+      "unchanged_ids": 129,
+      "missed": 0,
+      "duplicated": 0,
+      "regression_tests": 22
+    },
+    "after_acceptance": {
+      "commit": "4d20afd4b75c15720981224ad8654a8b38d7bd34",
+      "first_subset_passed": 22,
+      "final_subset_passed": 7,
+      "overlap": true,
+      "final_17_collected_only": 71,
+      "post_commit_controls": [
+        "same_path_recovery",
+        "second_index_retired_and_rebuilt"
+      ],
+      "old_grants_invalidated_each": 2,
+      "late_results_delivered": 0,
+      "new_gain_only_reviews": 2
+    }
+  },
+  "synchronization": {
+    "synthetic": true,
+    "observed_device_clock": false,
+    "unit_tests": 5,
+    "interval_pairs": 225,
+    "commit": "aee9a09daef9a0017cf23789b04288788c3f5491",
+    "incompatible_if_exact": 552,
+    "plan": "00b8b60",
+    "rate_paths": 50,
+    "readings_per_path": 16,
+    "rows": {
+      "full": {
+        "bounded": {
+          "conflict": 0,
+          "correct": 2032,
+          "hold": 1968,
+          "inconsistent": 0,
+          "inferred_overlap": 1776,
+          "witnessed": 0,
+          "wrong": 0
+        },
+        "bounded_to_true": {
+          "correct_to_correct": 2032,
+          "hold_to_correct": 880,
+          "hold_to_hold": 1088
+        },
+        "exact_to_bounded": {
+          "correct_to_correct": 496,
+          "correct_to_hold": 360,
+          "hold_to_hold": 384,
+          "inconsistent_to_correct": 1536,
+          "inconsistent_to_hold": 1224
+        },
+        "read_as_exact": {
+          "conflict": 0,
+          "correct": 856,
+          "hold": 384,
+          "inconsistent": 2760,
+          "inferred_overlap": 496,
+          "witnessed": 112,
+          "wrong": 0
+        },
+        "true_unique": {
+          "conflict": 0,
+          "correct": 182,
+          "hold": 68,
+          "inconsistent": 0,
+          "inferred_overlap": 150,
+          "witnessed": 0,
+          "wrong": 0
+        }
+      },
+      "sparse": {
+        "bounded": {
+          "conflict": 0,
+          "correct": 800,
+          "hold": 3200,
+          "inconsistent": 0,
+          "inferred_overlap": 800,
+          "witnessed": 0,
+          "wrong": 0
+        },
+        "bounded_to_true": {
+          "correct_to_correct": 800,
+          "hold_to_hold": 3200
+        },
+        "exact_to_bounded": {
+          "correct_to_correct": 248,
+          "hold_to_hold": 992,
+          "inconsistent_to_correct": 552,
+          "inconsistent_to_hold": 2208
+        },
+        "read_as_exact": {
+          "conflict": 0,
+          "correct": 248,
+          "hold": 992,
+          "inconsistent": 2760,
+          "inferred_overlap": 248,
+          "witnessed": 0,
+          "wrong": 0
+        },
+        "true_unique": {
+          "conflict": 0,
+          "correct": 50,
+          "hold": 200,
+          "inconsistent": 0,
+          "inferred_overlap": 50,
+          "witnessed": 0,
+          "wrong": 0
+        }
+      }
+    },
+    "sounds_per_path": 5
+  }
+}
