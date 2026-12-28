@@ -412,9 +412,41 @@ def _foreground():
         raise EOFError
 
 
+def _terminal_size():
+    return os.get_terminal_size(sys.stdout.fileno())
+
+
+def _fits(lines, size):
+    """Allow wrapping of our fixed labels and digits, leaving a final newline."""
+    from unicodedata import east_asian_width
+
+    columns, height = size
+    if columns < 2 or height <= len(lines):
+        return False
+    rows = len(lines) + 1
+    for line in lines:
+        used = 0
+        for char in line:
+            width = 2 if east_asian_width(char) in "WFA" else 1
+            if used + width > columns:
+                rows += 1
+                used = 0
+            used += width
+    return rows <= height
+
+
 class _Screen:
+    _shown_size = None
+
+    def _check_size(self):
+        if self._shown_size is not None and _terminal_size() != self._shown_size:
+            # A resize can scroll away the scope or an entire report row.
+            # Close instead of applying a key to a different projection.
+            raise EOFError
+
     def clear(self):
         _foreground()
+        self._shown_size = None
         sys.stdout.write("\033[2J\033[H")
         sys.stdout.flush()
 
@@ -436,19 +468,26 @@ class _Screen:
         else:
             raise EOFError
         _foreground()
+        size = _terminal_size()
+        if not _fits(lines, size):
+            raise EOFError
+        self._shown_size = size
         print("\n".join(lines), flush=True)
+        self._check_size()
 
-    @staticmethod
-    def read(timeout=0.25):
+    def read(self, timeout=0.25):
         import select
 
         _foreground()
+        self._check_size()
         ready = select.select([sys.stdin], [], [], timeout)[0]
         _foreground()
+        self._check_size()
         if not ready:
             return None
         key = os.read(sys.stdin.fileno(), 4096).lower()
         _foreground()
+        self._check_size()
         # An arrow or bracketed paste can arrive over several reads. Close
         # at the prefix so a trailing A can never confirm the current report.
         if not key or any(k in key for k in (b"\x04", b"\x1b", b"\x9b", b"\x8f")):

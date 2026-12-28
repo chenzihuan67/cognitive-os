@@ -2579,7 +2579,9 @@ class Console(TestCase):
             patch("os.read", side_effect=[b"aa", b"a\n", b"c\r", b"q"]),
             patch.object(ui, "_foreground"),
         ):
-            self.assertEqual([ui._Screen.read() for _ in range(4)], ["", "", "c", "q"])
+            self.assertEqual(
+                [ui._Screen().read() for _ in range(4)], ["", "", "c", "q"]
+            )
 
 
 @skipUnless(DEPS, "public video wheels")
@@ -4660,6 +4662,44 @@ class ReviewProgress(TestCase):
 
 
 class TerminalGuard(TestCase):
+    def test_prevent_scrolling_approval_past_grant(self):
+        from project_lab import owner_console as ui
+
+        # A wide character following three narrow ones must wrap as a unit.
+        self.assertTrue(ui._fits(["abc题", "A"], (4, 4)))
+        self.assertFalse(ui._fits(["abc题", "A"], (4, 3)))
+        self.assertFalse(ui._fits(["·题"], (3, 2)))
+        self.assertFalse(ui._fits(["A"], (0, 0)))
+        with (
+            patch.object(ui, "_foreground"),
+            patch.object(ui._Screen, "clear"),
+            patch.object(ui._Screen, "read", return_value=None),
+            patch.object(ui, "_terminal_size", return_value=(80, 8)),
+            patch("builtins.print") as display,
+            self.assertRaises(EOFError),
+        ):
+            ui._Screen().show(["summary"] * 8)
+        display.assert_not_called()
+
+    def test_resize_while_waiting_or_reading_discards_decision(self):
+        from project_lab import owner_console as ui
+
+        for step in range(3):
+            screen = ui._Screen()
+            screen._shown_size = (80, 24)
+            with (
+                self.subTest(step=step),
+                patch.object(ui, "_foreground"),
+                patch.object(
+                    ui, "_terminal_size", side_effect=[(80, 24)] * step + [(80, 8)]
+                ),
+                patch("select.select", return_value=([1], [], [])),
+                patch("os.read", return_value=b"a") as read,
+                self.assertRaises(EOFError),
+            ):
+                screen.read()
+            self.assertEqual(read.call_count, int(step == 2))
+
     def test_approval_while_guard_is_busy_is_not_a_decision(self):
         from project_lab import owner_console as ui
 
@@ -4671,6 +4711,7 @@ class TerminalGuard(TestCase):
                 patch.object(screen, "clear"),
                 patch.object(screen, "read", side_effect=lambda timeout: next(keys)),
                 patch.object(ui, "_foreground"),
+                patch.object(ui, "_terminal_size", return_value=(80, 24)),
                 patch("builtins.print") as display,
             ):
                 checks = []
@@ -4730,7 +4771,7 @@ class TerminalGuard(TestCase):
                     ) as read,
                     self.assertRaises(EOFError),
                 ):
-                    ui._Screen.read()
+                    ui._Screen().read()
                 self.assertEqual(read.call_count, 1)
 
     def test_foreground_lost_before_wait_after_wait_or_after_read(self):
@@ -4744,7 +4785,7 @@ class TerminalGuard(TestCase):
                 patch("os.read", return_value=b"a") as read,
                 self.assertRaises(EOFError),
             ):
-                ui._Screen.read()
+                ui._Screen().read()
             self.assertEqual(read.call_count, int(round_ == 2))
 
     def test_refuse_show_after_losing_foreground_or_continuous_input(self):
