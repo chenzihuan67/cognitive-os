@@ -11,6 +11,7 @@ import math
 
 from media_lab.decode import VIDEO, video
 from media_lab.evidence import bounds
+from media_lab.live import checked, source_check
 from media_lab.portable import digest, encoded, number, receipt, require
 
 
@@ -42,7 +43,7 @@ def _shift(before, after, previous):
     return out[:, 0], keep
 
 
-def follow(blob, seeds, *, steps=900, compare=False):
+def follow(blob, seeds, *, steps=900, compare=False, checkpoint=lambda: None):
     """Seeds are (display frame ordinal, x/width, y/height) in upright display pixels."""
     import cv2
     import numpy as np
@@ -62,7 +63,9 @@ def follow(blob, seeds, *, steps=900, compare=False):
     prior = None
     spans = []
     end = Fraction(0)
-    for i, (span, frame) in enumerate(video(blob, continuous=True)):
+    for i, (span, frame) in enumerate(
+        checked(video(blob, continuous=True), checkpoint)
+    ):
         a, b = bounds(dict(span=span))
         require(a == end and b > a, "discontinuous display clock")
         end = b
@@ -137,7 +140,11 @@ def inspect(view, key, start, x, y, *, steps=120):
         asset = doc["items"][key]["assets"][0]
         require(asset["kind"] in VIDEO)
         blob = view.asset(db, asset)
-    result = follow(blob, [(start, x / 1e6, y / 1e6)], steps=steps)
+    checkpoint = source_check(view, token)
+    checkpoint()
+    result = follow(
+        blob, [(start, x / 1e6, y / 1e6)], steps=steps, checkpoint=checkpoint
+    )
     path = result["paths"][0]
     trail = [
         dict(frame=n, span=result["spans"][n], xy=xy)

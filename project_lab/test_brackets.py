@@ -109,7 +109,7 @@ class Marks(unittest.TestCase):
             key = Project(root, create(root)).add([path])
             owner = Project(root, head(root))
 
-            def remove(*args):
+            def remove(*args, **kwargs):
                 owner.withdraw(key)
                 return dict(
                     paths=[[[[0, 0]], [[0.5, 0.5]]]],

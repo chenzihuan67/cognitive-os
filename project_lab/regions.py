@@ -8,6 +8,7 @@ from media_lab.align import _cover
 from media_lab.camera import edge_flow
 from media_lab.decode import VIDEO, video
 from media_lab.evidence import bounds
+from media_lab.live import checked, source_check
 from media_lab.portable import receipt, require, number
 
 
@@ -51,7 +52,7 @@ def compare(before, after):
     )
 
 
-def select(blob, window):
+def select(blob, window, *, checkpoint=lambda: None):
     start, end = window
     require(
         isinstance(start, Fraction)
@@ -66,7 +67,7 @@ def select(blob, window):
     changes = []
     counts = Counter()
     prior = None
-    for i, (span, f) in enumerate(video(blob, continuous=True)):
+    for i, (span, f) in enumerate(checked(video(blob, continuous=True), checkpoint)):
         all_spans.append(span)
         a, b = bounds({"span": span})
         if b <= start or a >= end:
@@ -106,7 +107,11 @@ def inspect(view, key, start, end):
         asset = doc["items"][key]["assets"][0]
         require(asset["kind"] in VIDEO)
         blob = view.asset(db, asset)
-    result = select(blob, (Fraction(start, 1000), Fraction(end, 1000)))
+    checkpoint = source_check(view, token)
+    checkpoint()
+    result = select(
+        blob, (Fraction(start, 1000), Fraction(end, 1000)), checkpoint=checkpoint
+    )
     require(view.current() == token, "stale change report")
     return dict(
         result, item=key, receipt=token, window_ms=[start, end], committed=False

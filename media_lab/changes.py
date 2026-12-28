@@ -4,13 +4,16 @@ from fractions import Fraction
 import math
 
 from .decode import video
+from .live import checked, source_check
 from .portable import number, receipt, require
 
 
-def changes(blob, *, threshold=10, include_clock=False):
+def changes(blob, *, threshold=10, include_clock=False, checkpoint=lambda: None):
     """Use the installed FFmpeg filter via PyAV. Never accept a graph string."""
     return scan_frames(
-        video(blob, continuous=True), threshold=threshold, include_clock=include_clock
+        checked(video(blob, continuous=True), checkpoint),
+        threshold=threshold,
+        include_clock=include_clock,
     )
 
 
@@ -122,7 +125,9 @@ def inspect(lib, key, *, threshold=10, offset=0, limit=32):
         asset = item["assets"][0]
         require(asset["kind"] in ("mp4", "mov"))
         blob = lib.asset(db, asset)
-    report = changes(blob, threshold=threshold)
+    checkpoint = source_check(lib, current)
+    checkpoint()
+    report = changes(blob, threshold=threshold, checkpoint=checkpoint)
     edges = report.pop("candidates")
     page = [
         dict(e, **_anchors(item["units"], e["frame"]))

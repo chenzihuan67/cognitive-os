@@ -136,13 +136,90 @@ class Window(unittest.TestCase):
         self.assertNotIn(mid[0], first)
         self.assertEqual(len(set(first)), 8)
 
+    def test_single_clip_checks_stop_on_first_revoked_picture(self):
+        from media_lab import camera, changes
+        from project_lab import points, regions, brackets
+
+        k = self.key
+        for module, review in (
+            (action, lambda p: p.action(k, 0, 2000, "direction", Probe)),
+            (points, lambda p: p.point(k, 0, 250000, 250000)),
+            (
+                brackets,
+                lambda p: p.bracket(k, [0, 250000, 250000], [6, 350000, 350000]),
+            ),
+            (regions, lambda p: p.regions(k, 0, 2000)),
+            (camera, lambda p: p.camera(k)),
+            (changes, lambda p: p.changes(k)),
+        ):
+            with self.subTest(module=module.__name__):
+                owner = self.project()
+                video = module.video
+                seen = []
+                closed = []
+
+                def paused(*args, **kwargs):
+                    try:
+                        for row in video(*args, **kwargs):
+                            seen.append(1)
+                            if len(seen) == 1:
+                                owner.trash(k)
+                            yield row
+                    finally:
+                        closed.append(1)
+
+                with (
+                    patch.object(module, "video", paused),
+                    self.assertRaisesRegex(ValueError, "stale"),
+                ):
+                    review(owner)
+                self.assertEqual((len(seen), len(closed)), (1, 1))
+                self.project().restore(k)
+
+    def test_first_score_withdrawal_cancels_static_and_reverse(self):
+        owner = self.project()
+        probe = Probe()
+        score = probe.score
+
+        def revoke(*args):
+            result = score(*args)
+            if len(probe.calls) == 1:
+                owner.withdraw(self.key)
+            return result
+
+        with (
+            patch.object(probe, "score", revoke),
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            owner.action(self.key, 0, 2000, "direction", lambda: probe)
+        self.assertEqual(len(probe.calls), 1)
+
+    def test_encoder_change_cannot_mix_control_scores(self):
+        probe = Probe()
+        score = probe.score
+
+        def replace(*args):
+            result = score(*args)
+            probe.identity = "other"
+            return result
+
+        with (
+            patch.object(probe, "score", replace),
+            self.assertRaisesRegex(ValueError, "changed review encoder"),
+        ):
+            self.project().action(self.key, 0, 2000, "contact", lambda: probe)
+        self.assertEqual(len(probe.calls), 1)
+
     def test_rejects_stale_trash_and_other_project(self):
+        probe = Probe()
+
         def changed():
             self.project().trash(self.key)
-            return Probe()
+            return probe
 
         with self.assertRaises(ValueError):
             self.project().action(self.key, 0, 2000, "contact", changed)
+        self.assertFalse(probe.calls)
         with self.assertRaises(KeyError):
             self.project().action(self.key, 0, 2000, "contact", Probe)
         other = self.base / "other"

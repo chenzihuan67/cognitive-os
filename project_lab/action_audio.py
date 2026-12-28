@@ -4,6 +4,7 @@ from fractions import Fraction
 from math import ceil
 
 from media_lab import decode, impacts
+from media_lab.live import bind_encoder, source_check
 from media_lab.portable import receipt, require
 from . import action
 
@@ -11,7 +12,7 @@ RATE = 16000
 SUPPORTED = ("impact", "contact")
 
 
-def crop(samples, start, end, make_sound=None):
+def crop(samples, start, end, make_sound=None, *, checkpoint=lambda: None):
     """Only samples in the requested half-open interval reach flux and score functions."""
     require(
         isinstance(start, Fraction)
@@ -22,9 +23,16 @@ def crop(samples, start, end, make_sound=None):
     if a >= b or b > len(samples):
         return {"state": "missing_coverage"}
     audio = samples[a:b].copy()
+    checkpoint()
     peaks = impacts.transients(audio)
+    checkpoint()
     model = make_sound() if peaks and make_sound is not None else None
-    values, calls = impacts.scores(audio, peaks, model)
+    identity = None
+    if model is not None:
+        checkpoint()
+        identity, checkpoint = bind_encoder(model, checkpoint)
+    values, calls = impacts.scores(audio, peaks, model, checkpoint=checkpoint)
+    checkpoint()
     records = [{"sample": p + a, "clapping_score": values.get(p)} for p in peaks]
     return dict(
         state="measured",
@@ -32,7 +40,7 @@ def crop(samples, start, end, make_sound=None):
         span=[a, b],
         events=records,
         windows=calls,
-        encoder=model.identity if model is not None else None,
+        encoder=identity,
     )
 
 
@@ -63,13 +71,17 @@ def review(view, comparison, make_sound):
         asset = doc["items"][key]["assets"][0]
         require(asset["kind"] in decode.VIDEO)
         blob = view.asset(db, asset)
+    checkpoint = source_check(view, token)
+    checkpoint()
     with decode.opened(blob, "mov") as container:
         has_sound = bool(container.streams.audio)
     if has_sound:
+        checkpoint()
         samples = decode.waveform(blob, asset["kind"])
-        clock = action.clock(blob)
+        checkpoint()
+        clock = action.clock(blob, checkpoint=checkpoint)
         start, end = (Fraction(t, 1000) for t in comparison["window_ms"])
-        data = crop(samples, start, end, make_sound)
+        data = crop(samples, start, end, make_sound, checkpoint=checkpoint)
         events = data.get("events", [])
         refs = impacts.link(clock, len(samples), [e["sample"] for e in events])
         for event, ref in zip(events, refs, strict=True):

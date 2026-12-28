@@ -103,7 +103,7 @@ class Local(unittest.TestCase):
             with self.assertRaises(ValueError):
                 owner.impacts(other)
 
-            def expire(*args):
+            def expire(*args, **kwargs):
                 owner.withdraw(key)
                 return {"positions": []}
 

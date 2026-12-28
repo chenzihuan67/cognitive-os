@@ -5,6 +5,7 @@ from fractions import Fraction
 import math
 
 from .decode import video, waveform
+from .live import bind_encoder, checked, source_check
 from .portable import digest, number, read, receipt, require
 from .evidence import bounds
 
@@ -79,7 +80,7 @@ def transients(samples):
     return [int((i + 1) * 80) for i in peaks]
 
 
-def scores(samples, positions, model):
+def scores(samples, positions, model, *, checkpoint=lambda: None):
     """Score only windows near detected transients. Share work across nearby peaks."""
     import numpy as np
 
@@ -94,6 +95,7 @@ def scores(samples, positions, model):
         )
         for center in centers:
             if center not in memo:
+                checkpoint()
                 value = model.clapping(padded[center : center + 15600].copy())
                 require(
                     type(value) is float and math.isfinite(value) and 0 <= value <= 1,
@@ -135,11 +137,16 @@ def link(clock, length, positions):
     return output
 
 
-def detect(movie, samples, model=None):
-    clock = [s for s, _ in video(movie, continuous=True)]
+def detect(movie, samples, model=None, *, checkpoint=lambda: None):
+    identity = None
+    if model is not None:
+        identity, checkpoint = bind_encoder(model, checkpoint)
+    clock = [s for s, _ in checked(video(movie, continuous=True), checkpoint)]
     points = transients(samples)
+    checkpoint()
     pairs = link(clock, len(samples), points)
-    strength, calls = scores(samples, points, model)
+    strength, calls = scores(samples, points, model, checkpoint=checkpoint)
+    checkpoint()
     for row in pairs:
         if model is not None:
             row["clapping_score"] = strength[row["sample"]]
@@ -150,7 +157,7 @@ def detect(movie, samples, model=None):
         sample_rate=16000,
         unmapped=sum(r["index"] is None for r in pairs),
         model_windows=calls,
-        model=model.identity if model is not None else None,
+        model=identity,
         confirmed=False,
     )
 
@@ -163,8 +170,11 @@ def inspect(lib, key, *, model=None, offset=0, limit=32):
         asset = item["assets"][0]
         require(asset["kind"] in ("mov", "mp4"))
         movie = lib.asset(db, asset)
+    checkpoint = source_check(lib, token)
+    checkpoint()
     signal = waveform(movie, asset["kind"])
-    data = detect(movie, signal, model)
+    checkpoint()
+    data = detect(movie, signal, model, checkpoint=checkpoint)
     events = data.pop("positions")
     with lib.transaction() as (_, doc):
         require(token == receipt(doc), "changed during sound analysis")

@@ -337,6 +337,51 @@ Studio(sys.argv[1]).run(sys.argv[2])"""
                 self.assertEqual(queue.run(self.second, b), "review")
 
     @unittest.skipUnless(DEPS, "public video wheels")
+    def test_selected_scan_stops_before_audio_and_reopens_without_tasks(self):
+        from media_lab import changes
+        from project_lab import coverage
+
+        clip = self.root / "sample.mp4"
+        film(clip, range(36), [20, 200] * 18)
+        key = self.first.add([clip])
+        owner = Project(self.a, head(self.a))
+        original = changes.video
+        with session() as queue:
+            for mode in ("cancel", "withdraw"):
+                with self.subTest(mode=mode):
+                    counts = []
+
+                    def video(*args, **kwargs):
+                        for row in original(*args, **kwargs):
+                            counts.append(1)
+                            yield row
+
+                    def stop():
+                        if len(counts) == 3:
+                            if mode == "cancel":
+                                return True
+                            owner.withdraw(key)
+                        return False
+
+                    with (
+                        patch.object(changes, "video", video),
+                        patch.object(coverage, "_verify_audio") as audio,
+                        self.assertRaisesRegex(
+                            ValueError, "cancelled" if mode == "cancel" else "stale"
+                        ),
+                    ):
+                        queue.submit_selected(owner, "public", [key], cancel=stop)
+                    self.assertEqual(len(counts), 3)
+                    audio.assert_not_called()
+                    queue.reopen()
+                    self.assertFalse(queue._app.snapshot()["tasks"])
+            fresh = Project(self.a, head(self.a))
+            new = queue.submit_selected(fresh, "public", [self.first_key])
+            self.assertEqual(queue.run(fresh, new), "review")
+            self.assertEqual(queue.preview(fresh, new)["totals"]["movies"], 0)
+            queue.cancel(fresh, new)
+
+    @unittest.skipUnless(DEPS, "public video wheels")
     def test_no_reuse_of_hidden_footage(self):
         clip = self.root / "clip.mp4"
         side = self.root / "cue.srt"

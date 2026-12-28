@@ -6,6 +6,7 @@ import math
 
 from media_lab.decode import VIDEO, video
 from media_lab.evidence import bounds
+from media_lab.live import checked, source_check
 from media_lab.portable import digest, encoded, number, receipt, require
 from .points import _location, _patch, _shift
 
@@ -25,11 +26,12 @@ def _interval(pair, *, fixed=False):
     return a, b
 
 
-def _trace(frames, starts):
+def _trace(frames, starts, checkpoint):
     """Contiguous support from one manual endpoint. Stop each path independently."""
     import cv2
     import numpy as np
 
+    checkpoint()
     paths = [[list(p[1:])] for p in starts]
     h, w = frames[0].shape
     templates = {}
@@ -43,6 +45,7 @@ def _trace(frames, starts):
     for before, after in zip(frames, frames[1:-1]):
         if not live:
             break
+        checkpoint()
         points, valid = _shift(before, after, list(live.values()))
         for i, pt, ok in zip(tuple(live), points, valid, strict=True):
             if (
@@ -56,7 +59,7 @@ def _trace(frames, starts):
     return paths
 
 
-def measure(blob, pairs):
+def measure(blob, pairs, *, checkpoint=lambda: None):
     """One continuous decode. Retain at most 121 small gray frames at once."""
     require(type(pairs) in (tuple, list) and 1 <= len(pairs) <= 64)
     groups = defaultdict(list)
@@ -72,7 +75,9 @@ def measure(blob, pairs):
     spans = []
     buf = {}
     end = Fraction(0)
-    for n, (span, frame) in enumerate(video(blob, continuous=True)):
+    for n, (span, frame) in enumerate(
+        checked(video(blob, continuous=True), checkpoint)
+    ):
         start, stop = bounds(dict(span=span))
         require(start == end and start < stop, "discontinuous display clock")
         end = stop
@@ -90,8 +95,8 @@ def measure(blob, pairs):
             ids = groups[a, n]
             frames = [buf[j] for j in range(a, n + 1)]
             require(all(f.shape == (h, w) for f in frames))
-            left = _trace(frames, [pairs[i][0] for i in ids])
-            right = _trace(frames[::-1], [pairs[i][1] for i in ids])
+            left = _trace(frames, [pairs[i][0] for i in ids], checkpoint)
+            right = _trace(frames[::-1], [pairs[i][1] for i in ids], checkpoint)
             for i, prefix, suffix in zip(ids, left, right, strict=True):
                 rows[i] = [prefix, suffix]
             del frames
@@ -136,7 +141,13 @@ def inspect(view, key, first, last):
         asset = doc["items"][key]["assets"][0]
         require(asset["kind"] in VIDEO)
         blob = view.asset(db, asset)
-    batch = measure(blob, [[(n, x / 1e6, y / 1e6) for n, x, y in (first, last)]])
+    checkpoint = source_check(view, token)
+    checkpoint()
+    batch = measure(
+        blob,
+        [[(n, x / 1e6, y / 1e6) for n, x, y in (first, last)]],
+        checkpoint=checkpoint,
+    )
     rows = [
         dict(frame=i, span=batch["spans"][i], support=s, xy=xy)
         for i, (s, xy) in enumerate(merge(batch["paths"][0], b - a), a)

@@ -249,6 +249,12 @@ def _measure(view, cancel, selection=None):
                 ),
                 "unavailable selection",
             )
+
+    def checkpoint():
+        require(not cancel(), "measurement cancelled")
+        with view.transaction():
+            pass
+
     require(keys, "no active inputs")
     rows = []
     for key in keys:
@@ -260,13 +266,19 @@ def _measure(view, cancel, selection=None):
             for other in item["assets"][1:]:
                 view.asset(db, other)
         video = asset["kind"] in ("mp4", "mov")
-        scan = changes(data, include_clock=True) if video else {}
+        if video:
+            checkpoint()
+            scan = changes(data, include_clock=True, checkpoint=checkpoint)
+            checkpoint()
+        else:
+            scan = {}
         records = item["units"]
         if video:
             samples = {tuple(u["span"]) for u in records if u["channel"] == "frame"}
             spans = {tuple(t) for t in scan["clock"]}
             require(samples and samples <= spans, "unresolved frame position")
             _verify_audio(item, data)
+            checkpoint()
         rows.append(
             dict(
                 movies=int(video),

@@ -4,6 +4,7 @@ from fractions import Fraction
 import math
 
 from .decode import video
+from .live import checked, source_check
 from .portable import receipt, require
 
 
@@ -98,13 +99,13 @@ def motion(samples):
     )
 
 
-def scan(blob, *, flow=edge_flow):
+def scan(blob, *, flow=edge_flow, checkpoint=lambda: None):
     import cv2
 
     previous = last = None
     samples = []
     due = decoded = 0
-    for span, frame in video(blob, continuous=True):
+    for span, frame in checked(video(blob, continuous=True), checkpoint):
         left, right, num, den = span
         require(
             left < right
@@ -143,7 +144,9 @@ def inspect(lib, key):
         asset = doc["items"][key]["assets"][0]
         require(asset["kind"] in ("mp4", "mov"))
         blob = lib.asset(db, asset)
-    result = scan(blob)
+    checkpoint = source_check(lib, current)
+    checkpoint()
+    result = scan(blob, checkpoint=checkpoint)
     with lib.transaction() as (_, doc):
         require(current == receipt(doc), "changed during scan")
     return dict(result, item=key, receipt=current, confirmed=False)

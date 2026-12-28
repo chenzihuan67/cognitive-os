@@ -7,6 +7,7 @@ from typing import Protocol
 from media_lab.align import _cover
 from media_lab.decode import VIDEO, video
 from media_lab.evidence import bounds
+from media_lab.live import bind_encoder, checked, source_check
 from media_lab.portable import number, receipt, require, label
 
 CHOICES = {
@@ -24,8 +25,8 @@ class Encoder(Protocol):
         """Take ordered RGB images and return two raw comparable scores."""
 
 
-def clock(blob):
-    return [span for span, _ in video(blob, continuous=True)]
+def clock(blob, *, checkpoint=lambda: None):
+    return [span for span, _ in checked(video(blob, continuous=True), checkpoint)]
 
 
 def indices(spans, window):
@@ -47,7 +48,7 @@ def indices(spans, window):
     return coverage, where, center
 
 
-def sample(blob, spans, window):
+def sample(blob, spans, window, *, checkpoint=lambda: None):
     import numpy as np
 
     coverage, where, center = indices(spans, window)
@@ -58,7 +59,7 @@ def sample(blob, spans, window):
         return dict(info, reason="few_distinct_frames"), None
     lookup = {spans[i][0]: i for i in set(where + [center])}
     selected = {}
-    for span, frame in video(blob, targets=set(lookup)):
+    for span, frame in checked(video(blob, targets=set(lookup)), checkpoint):
         n = lookup[span[0]]
         require(spans[n] == span and n not in selected)
         selected[n] = frame.to_image().convert("RGB")
@@ -75,7 +76,7 @@ def sample(blob, spans, window):
     return info, (frames, selected[center])
 
 
-def compare(model: Encoder, views, task):
+def compare(model: Encoder, views, task, *, checkpoint=lambda: None):
     """Run forward, repeated true midpoint and reversed sequences independently."""
     require(task in CHOICES and label(model.identity, 256))
     prompts = tuple("a video of a person " + x for x in CHOICES[task])
@@ -83,7 +84,9 @@ def compare(model: Encoder, views, task):
     require(type(frames) is tuple and len(frames) == COUNT)
 
     def run(items):
-        scores = model.score(tuple(im.copy() for im in items), prompts)
+        batch = tuple(im.copy() for im in items)
+        checkpoint()
+        scores = model.score(batch, prompts)
         require(
             type(scores) is tuple
             and len(scores) == 2
@@ -125,14 +128,18 @@ def review(view, key, start_ms, end_ms, task, make_model):
         require(asset["kind"] in VIDEO)
         blob = view.asset(db, asset)
     window = Fraction(start_ms, 1000), Fraction(end_ms, 1000)
-    info, frames = sample(blob, clock(blob), window)
+    checkpoint = source_check(view, token)
+    checkpoint()
+    spans = clock(blob, checkpoint=checkpoint)
+    info, frames = sample(blob, spans, window, checkpoint=checkpoint)
     if frames is not None:
         require(view.current() == token, "stale video")
         model = make_model()
-        result = compare(model, frames, task)
-        info.update(
-            encoder=model.identity, comparison=result, reason=contrast(result, task)
-        )
+        checkpoint()
+        identity, active = bind_encoder(model, checkpoint)
+        result = compare(model, frames, task, checkpoint=active)
+        active()
+        info.update(encoder=identity, comparison=result, reason=contrast(result, task))
     require(view.current() == token, "stale video")
     return dict(
         info,

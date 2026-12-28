@@ -55,7 +55,7 @@ class Motion(unittest.TestCase):
                 other.camera(key)
             project = Project(root, head(root))
 
-            def revoke(blob):
+            def revoke(blob, **kwargs):
                 project.withdraw(key)
                 return {"moving": True}
 
