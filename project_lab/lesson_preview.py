@@ -113,6 +113,52 @@ def _withheld_errors(regular, strict, omitted, cases):
     return dict(returned_errors=len(returned), affected_omissions=affected)
 
 
+def _verify_omissions(report, regular, strict, cases, gains, errors):
+    """Reconcile approved counts by question before discarding the local traces."""
+
+    def match(actual, **expected):
+        require(
+            type(actual) is dict
+            and all(type(n) is int for n in actual.values())
+            and actual == expected,
+            "inconsistent trial evidence",
+        )
+
+    if errors:
+        affected = set()
+        returned = 0
+        for (truth, _, _), answer, (_, decision, *omitted) in zip(
+            cases, regular[1], zip(*strict, strict=True), strict=True
+        ):
+            if decision is not None or answer in (None, truth):
+                continue
+            trials = [
+                i
+                for i, prediction in enumerate(omitted)
+                if prediction not in (None, truth)
+            ]
+            returned += bool(trials)
+            affected.update(trials)
+        match(
+            report["withheld_errors"],
+            returned_errors=returned,
+            affected_omissions=len(affected),
+        )
+
+    if gains:
+        for mode, trace in (("regular", regular), ("strict", strict)):
+            fragile = wrong = 0
+            for (truth, _, _), (old, new, *omitted) in zip(
+                cases, zip(*trace, strict=True), strict=True
+            ):
+                if new == truth and old != truth:
+                    fragile += any(x != truth for x in omitted)
+                    wrong += any(x not in (None, truth) for x in omitted)
+            match(
+                report["removals"][mode], fragile_gain=fragile, gain_lost_to_wrong=wrong
+            )
+
+
 def paired(
     base,
     additions,
@@ -160,6 +206,11 @@ def paired(
         for mode, trace in (("regular", regular), ("strict", strict)):
             checkpoint()
             report["removals"][mode] = _lost_gains(trace[:2], trace[2:], cases)
+    if check_removals or check_withheld_errors:
+        checkpoint()
+        _verify_omissions(
+            report, regular, strict, cases, check_removals, check_withheld_errors
+        )
     return report
 
 

@@ -189,3 +189,74 @@ class Outcome(TestCase):
         self.assertEqual(report["changes"]["lost"], [0])
         self.assertEqual(report["changes"]["new_errors"], [0])
         self.assertEqual(report["changes"]["gained"], [1])
+
+
+class TrialEvidence(TestCase):
+    def _exercise(self, base, added, cases):
+        def score(gain, error):
+            return preview.paired(
+                base,
+                added,
+                cases,
+                check_removals=gain,
+                check_withheld_errors=error,
+                checkpoint=lambda: None,
+            )
+
+        report = score(True, True)
+        self.assertEqual(
+            report["withheld_errors"], dict(returned_errors=1, affected_omissions=1)
+        )
+        for mode in ("regular", "strict"):
+            self.assertEqual(
+                report["removals"][mode], dict(fragile_gain=1, gain_lost_to_wrong=0)
+            )
+        for name, false_report, key in (
+            ("_lost_gains", dict(fragile_gain=0, gain_lost_to_wrong=0), "removals"),
+            (
+                "_withheld_errors",
+                dict(returned_errors=0, affected_omissions=0),
+                "withheld_errors",
+            ),
+        ):
+            with patch.object(preview, name, return_value=false_report) as summary:
+                gain = key == "removals"
+                self.assertNotIn(key, score(not gain, gain))
+                summary.assert_not_called()
+                for both in (False, True):
+                    with self.subTest(stat=key, both=both):
+                        with self.assertRaisesRegex(ValueError, "trial evidence"):
+                            score(both or gain, both or not gain)
+
+    def test_planned_two_omissions(self):
+        def grade(examples, tests, strict, *, trace, checkpoint=None):
+            reply = (None, None)
+            if len(examples) == 4:
+                reply = ("a", None if strict else "a")
+            elif len(examples) == 3 and examples[-1][1] == 3:
+                reply = ("a", "a")
+            trace.append(reply)
+            return preview.rehearsal._grade(
+                [(v, None) for v in reply], ["a", "b"], {"a", "b"}
+            )
+
+        rows = [(name, i, True) for i, name in enumerate("ababab")]
+        with patch.object(preview, "_grade", grade):
+            self._exercise(rows[:2], rows[2:4], rows[4:])
+
+    @skipUnless(DEPS, "numeric fixtures")
+    def test_synthetic_predictions_without_replacing_the_classifier(self):
+        import numpy as np
+
+        def row(k, angles):
+            matrices = []
+            for scale in (1, 1.001):
+                r = np.deg2rad(np.broadcast_to(angles, (5,)) * scale)
+                matrices.append(np.column_stack([np.cos(r), np.sin(r)]))
+            return k, tuple(matrices), True
+
+        self._exercise(
+            list(map(row, "aabb", [-25, 20, 203, 210])),
+            list(map(row, "ab", [70, 151])),
+            [row("a", 91.5), row("b", [73, 73, 73, 95, 95])],
+        )
