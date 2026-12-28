@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-review-c5b6944-Hblw",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 19:00:14 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c5b6944d7108c35be56bdd7d1bc1532cfbd66fdd",
-  "status": "Local review testing"
+  "experimentHead": "f359d124af31aa8c4b70013ac37c6098b566f95c",
+  "status": "Offline owner review and module lifecycle verified on synthetic Linux projects. No deployment.",
+  "releasedAt": "2026-12-28 19:03:19 UTC",
+  "next": "See project_lab/PROGRESS.md for full archive task isolation review."
 }
