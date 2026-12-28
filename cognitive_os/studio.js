@@ -773,7 +773,23 @@ function drawMini(){
         throw error;
       }
       if(epoch!==miniEpoch||pid!==offer.project||project()?.closed)return;
-      const bytes=Uint8Array.from(atob(result.data),c=>c.charCodeAt(0));
+      const live=()=>epoch===miniEpoch&&pid===offer.project&&!project()?.closed&&
+        state.mini_offers?.some(x=>x.ticket===offer.ticket&&x.sha256===offer.sha256);
+      if(!live())return;
+      let bytes;
+      try{
+        if(!result.data||result.data.length>65536||result.sha256!==offer.sha256)throw Error();
+        bytes=Uint8Array.from(atob(result.data),c=>c.charCodeAt(0));
+        const hash=await crypto.subtle.digest("SHA-256",bytes);
+        const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("");
+        if(hex!==offer.sha256)throw Error();
+      }catch{
+        if(!live())return;
+        state.mini_offers=state.mini_offers.filter(x=>x.ticket!==offer.ticket);
+        drawMini();
+        throw Error("工程校验失败，已停止下载。请重新核对本机版本。");
+      }
+      if(!live())return;
       const a=el("a");
       a.href=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));
       a.download=offer.revision==="0"?offer.target+"-demo.zip":

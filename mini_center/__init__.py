@@ -117,7 +117,8 @@ class Desk:
     def offer(project, target, token, version):
         revision, template, color = version
         return dict(project=project, target=target, ticket=token, revision=str(revision),
-                    template=template, color=color)
+                    template=template, color=color,
+                    sha256=snapshots.validate(bundle(target, template, color), target, template, color))
 
     @staticmethod
     def open_project(db, project):
@@ -146,7 +147,7 @@ class Desk:
             return result
 
     def export(self, args):
-        require(type(args) is dict and set(args) == {"project", "target", "ticket", "revision", "template", "color"}
+        require(type(args) is dict and set(args) == {"project", "target", "ticket", "revision", "template", "color", "sha256"}
                 and all(type(v) is str for v in args.values()), "仅可下载当前邀请")
         project, target = args["project"], args["target"]
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:

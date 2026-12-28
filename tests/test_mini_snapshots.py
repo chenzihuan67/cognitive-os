@@ -178,3 +178,10 @@ class Versions(unittest.TestCase):
             self.desk.preview(self.p, 1, "booking", "blue")
         with self.assertRaises(KeyError):
             _local_dispatch(self.app, "preview-restore", {})
+
+    def test_digest_bound_to_grant(self):
+        offer = self.offer(self.p, 1)
+        with self.assertRaises(ValueError):
+            self.desk.export(dict(offer, sha256="0"*64))
+        result = self.desk.export(offer)
+        self.assertEqual(offer["sha256"], sha256(base64.b64decode(result["data"])).hexdigest())

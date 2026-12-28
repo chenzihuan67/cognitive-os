@@ -10,10 +10,10 @@ from . import attach, TARGETS, bundle
 from .launch import demo
 
 
-def main(*, versions=False):
+def main(*, versions=False, delivery=False):
     from playwright.sync_api import sync_playwright, expect
     assets = Path(__file__).resolve().parents[1] / "cognitive_os"
-    base = "http://studio.invalid"
+    base = "https://studio.invalid"
     errors = []
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as driver:
         config = initialize(Path(tmp) / "demo")
@@ -21,6 +21,7 @@ def main(*, versions=False):
         other = app.project("同名示例")
         project = app.project("同名示例")
         desk = attach(app, config)
+        held = []
         if versions:
             desk.save(project, 0, "catalog", "blue")
         for target in TARGETS:
@@ -38,6 +39,12 @@ def main(*, versions=False):
                 if action in ("snapshot", "diagnostics", "miniExport"):
                     try:
                         result = {} if action == "diagnostics" else _local_dispatch(app, action, msg["args"])
+                        if delivery and action == "miniExport" and msg["args"]["revision"] == "0":
+                            if msg["args"]["target"] == "wechat":
+                                result["data"] = "YWJj"
+                            else:
+                                held.append((route, result))
+                                return
                         return route.fulfill(body=json.dumps(result), content_type="application/json")
                     except ValueError:
                         return route.fulfill(status=400, json={"error": "邀请已失效"})
@@ -53,6 +60,33 @@ def main(*, versions=False):
             page.goto(base + "/#offline")
             card = page.locator("#miniCenter")
             expect(card.locator("button")).to_have_count(2)
+            if delivery:
+                downloads = []
+                page.on("download", lambda d: downloads.append(d))
+                card.get_by_text("下载微信工程").click()
+                expect(page.locator("#status")).to_contain_text("工程校验失败")
+                page.evaluate("""() => {
+                    const b = document.querySelector('#miniCenter button');
+                    window.oldClick = b.onclick();
+                }""")
+                for _ in range(50):
+                    if held:
+                        break
+                    page.wait_for_timeout(20)
+                route, result = held.pop()
+                desk.save(project, 0, "catalog", "blue")
+                desk.allow(project, "douyin", 60, expected=1)
+                page.evaluate("refresh()")
+                expect(card).to_contain_text("商品目录 · 蓝色 · v1")
+                route.fulfill(json=result)
+                page.evaluate("window.oldClick")
+                assert not downloads
+                with page.expect_download() as pending:
+                    card.get_by_text("下载抖音工程").click()
+                assert pending.value.path().read_bytes() == bundle("douyin", "catalog", "blue")
+                assert len(downloads) == 1 and not errors, errors
+                print("Corrupt ZIP and superseded response blocked, new grant downloaded")
+                return
             if versions:
                 changed = attach(Studio(config), config)
                 downloads = []
