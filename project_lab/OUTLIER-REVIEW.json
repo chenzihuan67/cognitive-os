@@ -1,0 +1,339 @@
+{
+  "base": "a68c8a4",
+  "clock": {
+    "disagreements": 0,
+    "implementation": "5373926",
+    "irregular_comparisons": {
+      "feasibility": {
+        "all": 165,
+        "multiple": 6,
+        "none": 184,
+        "one": 145
+      },
+      "lengths": [
+        4,
+        6,
+        9,
+        12
+      ],
+      "per_length": 125,
+      "seed": 128056,
+      "source": "synthetic"
+    },
+    "no_interior_point_comparisons": 30,
+    "profile": {
+      "hypotheses_per_clock": {
+        "1": 328,
+        "2": 216,
+        "5": 256
+      },
+      "plan": "59cfa61",
+      "rate_paths": 50,
+      "rows": {
+        "full": {
+          "compatible": {
+            "all_readings": {
+              "conflict": 0,
+              "correct": 1032,
+              "hold": 220,
+              "inconsistent": 0,
+              "inferred_overlap": 718,
+              "witnessed": 0,
+              "wrong": 28
+            },
+            "robust": {
+              "conflict": 0,
+              "correct": 304,
+              "hold": 976,
+              "inconsistent": 0,
+              "inferred_overlap": 294,
+              "witnessed": 0,
+              "wrong": 0
+            },
+            "transitions": {
+              "correct_to_correct": 304,
+              "correct_to_hold": 728,
+              "hold_to_hold": 220,
+              "wrong_to_hold": 28
+            }
+          },
+          "incompatible": {
+            "all_readings": {
+              "conflict": 0,
+              "correct": 0,
+              "hold": 0,
+              "inconsistent": 2720,
+              "inferred_overlap": 0,
+              "witnessed": 0,
+              "wrong": 0
+            },
+            "robust": {
+              "conflict": 0,
+              "correct": 1844,
+              "hold": 876,
+              "inconsistent": 0,
+              "inferred_overlap": 1324,
+              "witnessed": 0,
+              "wrong": 0
+            },
+            "transitions": {
+              "inconsistent_to_correct": 1844,
+              "inconsistent_to_hold": 876
+            }
+          }
+        },
+        "sparse": {
+          "compatible": {
+            "all_readings": {
+              "conflict": 0,
+              "correct": 321,
+              "hold": 959,
+              "inconsistent": 0,
+              "inferred_overlap": 295,
+              "witnessed": 0,
+              "wrong": 0
+            },
+            "robust": {
+              "conflict": 0,
+              "correct": 256,
+              "hold": 1024,
+              "inconsistent": 0,
+              "inferred_overlap": 256,
+              "witnessed": 0,
+              "wrong": 0
+            },
+            "transitions": {
+              "correct_to_correct": 256,
+              "correct_to_hold": 65,
+              "hold_to_hold": 959
+            }
+          },
+          "incompatible": {
+            "all_readings": {
+              "conflict": 0,
+              "correct": 0,
+              "hold": 0,
+              "inconsistent": 2720,
+              "inferred_overlap": 0,
+              "witnessed": 0,
+              "wrong": 0
+            },
+            "robust": {
+              "conflict": 0,
+              "correct": 544,
+              "hold": 2176,
+              "inconsistent": 0,
+              "inferred_overlap": 544,
+              "witnessed": 0,
+              "wrong": 0
+            },
+            "transitions": {
+              "inconsistent_to_correct": 544,
+              "inconsistent_to_hold": 2176
+            }
+          }
+        }
+      }
+    },
+    "small_comparisons": 2160,
+    "unit_cases_passed": 4
+  },
+  "cpu_batches": [
+    {
+      "batch": 7,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 42,
+        "skipped": 0,
+        "total": 42
+      },
+      "lesson_revision": "659a612",
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "batch": 15,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 42,
+        "skipped": 0,
+        "total": 42
+      },
+      "lesson_revision": "659a612",
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "batch": 18,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 63,
+        "skipped": 0,
+        "total": 63
+      },
+      "lesson_revision": "659a612",
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "batch": 18,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 64,
+        "skipped": 0,
+        "total": 64
+      },
+      "lesson_revision": "444e817",
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    }
+  ],
+  "final_targeted_subset": {
+    "overlapping": true,
+    "passed": 19,
+    "skipped": 0
+  },
+  "full_regression": false,
+  "paired_lessons": {
+    "after": {
+      "by_novel_count": {
+        "1": {
+          "false_rejection": 0,
+          "invalid": 39780,
+          "missed": 0,
+          "valid": 15171
+        },
+        "2": {
+          "false_rejection": 0,
+          "invalid": 9252,
+          "missed": 0,
+          "valid": 5364
+        },
+        "3": {
+          "false_rejection": 0,
+          "invalid": 564,
+          "missed": 0,
+          "valid": 658
+        }
+      },
+      "questions": 3
+    },
+    "before": {
+      "by_novel_count": {
+        "1": {
+          "false_rejection": 0,
+          "invalid": 39780,
+          "missed": 1416,
+          "valid": 15171
+        },
+        "2": {
+          "false_rejection": 0,
+          "invalid": 9252,
+          "missed": 444,
+          "valid": 5364
+        },
+        "3": {
+          "false_rejection": 0,
+          "invalid": 564,
+          "missed": 0,
+          "valid": 658
+        }
+      },
+      "questions": 3
+    },
+    "fix": "659a612",
+    "sample_at_limit": {
+      "counts": {
+        "invalid": 972,
+        "valid": 833
+      },
+      "layouts": 32,
+      "novel": 4,
+      "questions": 32,
+      "seed": 20261228,
+      "subsets_per_layout": 70
+    },
+    "sample_disagreements": 0
+  },
+  "scope": "Linux CPU, isolated Studio, synthetic only",
+  "studio": {
+    "after_peer_acceptance": {
+      "after": {
+        "accepted_markers": 3,
+        "aggregates": [
+          0,
+          0,
+          0
+        ],
+        "cancelled_lessons": 3,
+        "grades": [
+          4,
+          4,
+          4
+        ],
+        "lesson_callbacks": [
+          0,
+          0,
+          0
+        ],
+        "merged": [
+          9,
+          10,
+          9
+        ]
+      },
+      "before": {
+        "grades": [
+          5,
+          5,
+          5
+        ],
+        "merged": [
+          10,
+          10,
+          10
+        ]
+      },
+      "fix": "93e345f",
+      "interventions": [
+        "source_withdrawal",
+        "second_encoder_retirement",
+        "lesson_cancellation"
+      ]
+    },
+    "classifier_setup": {
+      "extra_after": 0,
+      "extra_before": 4,
+      "fix": "299fed2",
+      "targets_started_after": 0
+    },
+    "target_checkpoint": {
+      "after": 1,
+      "before": 2,
+      "fix": "444e817",
+      "merged_after": 0,
+      "separate_check": {
+        "cancel_after_classifier_setup": true,
+        "completed_targets": 0,
+        "passed": 1
+      }
+    }
+  },
+  "targeted_before_setup_fix": {
+    "overlapping": true,
+    "passed": 15,
+    "skipped": 0
+  }
+}
