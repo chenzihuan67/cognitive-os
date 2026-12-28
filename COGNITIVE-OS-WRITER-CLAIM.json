@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-binding-89c6f07-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 13:16:02 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "89c6f072e927adbc72bf0da9709b6f22e3de8ab0",
-  "status": "Isolated binding-89c6f07 only."
+  "experimentHead": "6ffa6c767781d3d586ce608c3f46fcb65ad216f0",
+  "status": "Local mini center static phase archived. 48 injected generator mismatches rejected, 8 normal variants passed. Four actual synthetic local ZIPs verified. See mini_center/README.md. No project scripts, real devices or official builds.",
+  "releasedAt": "2026-12-28 13:22:02 UTC",
+  "next": "Pause at authorized static boundary until explicit new scope. No repeat work or hosted runs."
 }
