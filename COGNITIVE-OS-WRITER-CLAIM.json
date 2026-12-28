@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-jobs-9bf5385-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-host-ab6098e-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 17:27:36 UTC",
-  "scope": "Trusted local synthetic job execution and restart receipts; existing channel audit, no live remote changes",
+  "claimedAt": "2026-12-28 17:43:43 UTC",
+  "scope": "Existing installed host compatibility, approved handoff and receipt reconciliation on synthetic Linux instances",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "ab6098ed2943a86a273f78446d6d49272ae089ae",
-  "status": "Studio-04 offline task worker and durable version receipts. Linux restart and two synthetic exports verified. No change to remote channel or Windows.",
-  "releasedAt": "2026-12-28 17:31:57 UTC",
-  "next": "Trusted host handoff without manual IDs. See project_lab/PROGRESS.md."
+  "status": "Offline only. No live channel changes."
 }
