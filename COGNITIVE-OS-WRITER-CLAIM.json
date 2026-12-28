@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-recheck-83c1f11-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 03:46:34 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "83c1f1114601aef2e84e52695242d0a8565093ea"
+  "experimentHead": "ddef777d0030e2bf9c2bdf008e44e33fff378e70",
+  "releasedAt": "2026-12-28 04:05:35 UTC",
+  "status": "Eight isolated experiment commits. See project_lab/UNHEARD-REVIEW.md, UNHEARD-REVIEW.json and PROGRESS.md. Timed lessons verify revision before decode and match the grant before counting. Ordered scans, sound, event and scene processing stop at live checkpoints. Separate Linux CPU batches 15, 7, 13 passed 48, 49, 42 at respective versions. Four annotated actions without an in-window peak retained periodic images. No recognition claim, full regression, Windows or deployment.",
+  "next": "Verify current handoff and claim. Assess cost of repeated full validation for dense synthetic clips under short grants without caching authorization, changing deadlines or repeating the 480-frame runs. Only independently authorized new data can support fresh blind evaluation."
 }
