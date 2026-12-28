@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-slot-beee8ff-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-receipt-0d305bc-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 06:30:35 UTC",
-  "scope": "Match local Studio project numbers across terminal and narrow project views. Synthetic offline checks only.",
+  "claimedAt": "2026-12-28 06:46:14 UTC",
+  "scope": "Studio receipt details and reissued task clarity, isolated offline checks only. No private data or hosted work.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0d305bc9b52df3747dd3402f29333e520e717e96",
-  "releasedAt": "2026-12-28 06:35:24 UTC",
-  "status": "Narrow session numbers, interrupted child recovery and constant receipt labels. See project_lab/STUDIO-ENTRY.md and PROGRESS.md. Offline Chromium plus targeted Python and JS, no real server, private data, Windows or full suite.",
-  "next": "Check stale receipt details during local host decisions and distinguish reissued tasks. Preserve local owner boundaries."
+  "experimentHead": "0d305bc9b52df3747dd3402f29333e520e717e96"
 }
