@@ -373,12 +373,34 @@ bind($("inspect"),async()=>{
 });
 
 // The local terminal owns the grant, preview and final decision.
-let localChoice=null;
+let localChoice=null, offerWatch=null;
+function watchOffer(invitation){
+  if(offerWatch?.invitation===invitation)return;
+  if(offerWatch)clearTimeout(offerWatch.timer);
+  offerWatch=null;
+  if(!invitation)return;
+  const watch=offerWatch={invitation};
+  async function check(){
+    if(offerWatch!==watch)return;
+    let available=false;
+    try{available=await api("reviewAvailable",invitation);}catch{}
+    if(offerWatch!==watch||state.local_review!==invitation||localChoice)return;
+    if(available===true){
+      watch.timer=setTimeout(check,1000);
+      return;
+    }
+    delete state.local_review;
+    drawReview();
+    if(!$("status").textContent)tell("本机复核邀请已失效或已在其他页面打开，请刷新核对。");
+  }
+  watch.timer=setTimeout(check,1000);
+}
 function drawReview(){
   const b=$("localReview");
   b.hidden=Boolean(remote)||!project()||project().closed||
     !(localChoice||state.local_review?.project===pid);
   b.textContent=localChoice?"退出复核":"本机复核";
+  watchOffer(!b.hidden&&!localChoice?state.local_review:null);
 }
 function leaveReview(){
   const row=localChoice;
@@ -414,10 +436,11 @@ $("localReview").onclick=async()=>{
     tell("请在本机终端核对用途和范围，离开项目将取消复核。");
     await signalReview(row);
   }catch{
-    if(row===localChoice){leaveReview();tell("本机复核不可用，请刷新",true);}
+    if(row===localChoice){leaveReview();tell("邀请已失效、已在其他页面打开或连接中断，请刷新核对。",true);}
   }
 };
-window.addEventListener("pagehide",leaveReview);
+window.addEventListener("pagehide",()=>{leaveReview();watchOffer(null);});
+window.addEventListener("pageshow",event=>{if(event.persisted)drawReview();});
 
 function navigate(next,k,switching=false){
   leaveReview();

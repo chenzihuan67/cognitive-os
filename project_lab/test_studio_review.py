@@ -2850,6 +2850,40 @@ class SelectedReview(TestCase):
     def test_disconnect_while_visible(self):
         self.exercise("idle")
 
+    def test_observer_cannot_claim_cancel_or_extend_presence(self):
+        from time import monotonic
+        from cognitive_os.studio import Studio
+        from cognitive_os.studio_server import _local_dispatch as local, dispatch
+        from project_lab.owner_console import _Selection
+
+        _, (one, two) = self.app()
+        app = Studio(self.config, owner_reviews=True)
+        deadline = coverage._Expiry(
+            coverage._owner_clock(self.owner._view), self.g["expires"]
+        )
+        request = _Selection(one, deadline)
+        app._owner_desk.select(one, self.owner, self.g, request=request)
+        offer = local(app, "snapshot", {})["local_review"]
+        with self.assertRaises(KeyError):
+            dispatch(app, "reviewAvailable", offer)
+        with self.assertRaises(KeyError):
+            local(Studio(self.config), "reviewAvailable", offer)
+        for bad in (None, {}, dict(offer, project=two), dict(offer, grant=self.g)):
+            self.assertIs(local(app, "reviewAvailable", bad), False)
+        self.assertIs(local(app, "reviewAvailable", offer), True)
+        self.assertFalse(request.ready.is_set())
+        with patch("time.monotonic", return_value=monotonic()) as tick:
+            handle = local(app, "reviewOpen", offer)
+            self.assertTrue(local(app, "reviewHere", {"handle": handle}))
+            for _ in range(4):
+                tick.return_value += 1
+                self.assertIs(local(app, "reviewAvailable", offer), False)
+                self.assertFalse(request.is_set())
+            tick.return_value += 1
+            self.assertTrue(request.is_set())
+            self.assertIs(local(app, "reviewAvailable", offer), False)
+        self.assertFalse(app.snapshot()["tasks"])
+
     def test_timeout_cannot_revive(self):
         from project_lab.owner_console import _Selection
         from time import monotonic

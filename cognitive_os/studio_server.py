@@ -100,6 +100,10 @@ def dispatch(app, action, args):
 def _local_dispatch(app, action, args):
     """Only the local handler can signal an already armed terminal."""
     desk = getattr(app, "_owner_desk", None)
+    if desk is not None and action == "reviewAvailable":
+        # Compare only. Never acquire a handle or extend the active page's lease.
+        offer = desk.signal("snapshot", {})
+        return offer is not None and offer == args
     if desk is not None and action in ("reviewOpen", "reviewHere", "reviewLeave"):
         return desk.signal(action, args)
     result = dispatch(app, action, args)

@@ -50,7 +50,7 @@ def main(modes=("switch", "leave", "decline", "accept", "reload"), *, lessons=Fa
         case.doCleanups()
 
 
-def exercise(page, case, app, two, modes, lessons):
+def offline_page(page, case, app, lessons=False, *, pause=None):
     base = "http://studio.invalid"
     folder = Path(__file__).resolve().parents[1] / "cognitive_os"
     errors = []
@@ -71,6 +71,7 @@ def exercise(page, case, app, two, modes, lessons):
             action = msg["action"]
             if action in (
                 "snapshot",
+                "reviewAvailable",
                 "reviewOpen",
                 "reviewHere",
                 "reviewLeave",
@@ -98,12 +99,19 @@ def exercise(page, case, app, two, modes, lessons):
                 ):
                     if secret in body:
                         errors.append("unexpected owner data")
+                if pause and pause(action, route, body):
+                    return
                 return route.fulfill(body=body, content_type="application/json")
         errors.append("unexpected request")
         route.abort()
 
     page.route("**/*", intercept)
     page.on("pageerror", lambda exc: errors.append(str(exc)))
+    return base, calls, errors
+
+
+def exercise(page, case, app, two, modes, lessons):
+    base, calls, errors = offline_page(page, case, app, lessons)
     page.goto(base + "/#offline")
     buttons = page.locator("#projects button")
     buttons.nth(1).wait_for()
