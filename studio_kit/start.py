@@ -1,12 +1,41 @@
 """Standalone synthetic Studio trial. No discovery, downloads or network."""
+import hashlib
+import os
 import json
 from pathlib import Path
 import sys
 import tempfile
 import uuid
 
+# The packer pins the complete payload list before any project import.
+MANIFEST = "@KIT_HASH@"
+
+
+def preflight(root):
+    if MANIFEST.startswith("@"):
+        return  # source tree
+    try:
+        raw = (root / "manifest.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != MANIFEST:
+            raise ValueError()
+        entries = json.loads(raw)
+    except (OSError, ValueError):
+        sys.exit("软件包清单缺失或损坏，请重新解压到新目录，保留原版。")
+    for name, expected in entries.items():
+        try:
+            path = root / name
+            if path.resolve() != path or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError()
+        except (OSError, ValueError):
+            sys.exit("组件缺失或已变化，请重新解压到新目录，保留原版。组件 " + name)
+
+
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    if sys.version_info < (3, 11) or (os.name == "nt" and sys.version_info < (3, 13)):
+        sys.exit("请使用已有的 Windows Python 3.13+ 或 Linux Python 3.11+。")
+    root = Path(__file__).resolve().parent.parent
+    preflight(root)
+    sys.path.insert(0, str(root))
 
 from init_instance import initialize
 from cognitive_os import instance_archive
@@ -77,16 +106,15 @@ def main():
             print(result)
     if sys.argv[1:] == ["--check"]:
         return
-    require(not sys.argv[1:], "未知选项")
-    if input("输入 NEW 打开独立项目控制台（保留临时副本和导出），回车结束 > ") != "NEW":
-        return
-    from mini_center import workspace, attach
-    root = Path(tempfile.mkdtemp(prefix="cos-trial-")).resolve()
-    config = initialize(root)
-    app = workspace.Rehearsal(config)
-    slots = [app.project("合成项目 " + str(i)) for i in (1, 2)]
-    print("新工作区", root, "· M 安装模板，E 编辑，A 授权，D 导出。系统可清理临时目录。")
-    workspace.run(attach(app, config), slots)
+    from mini_center.resume import console
+    try:
+        console()
+    except FileNotFoundError:
+        sys.exit("工作区标记或文件缺失。没有创建替代库，可用回退码恢复到新副本。")
+    except BlockingIOError:
+        sys.exit("工作区正由另一个窗口使用，请先退出该窗口。")
+    except (OSError, ValueError):
+        sys.exit("工作区忙、编号不符或组件不完整。请核对编号或使用回退码，未自动重试。")
 
 
 if __name__ == "__main__":

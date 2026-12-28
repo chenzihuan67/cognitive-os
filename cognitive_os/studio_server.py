@@ -135,7 +135,8 @@ def _local_dispatch(app, action, args):
 def server(app, companion_port=None):
     if companion_port is not None and (type(companion_port) is not int or not 1 <= companion_port <= 65535):
         raise ValueError("invalid companion port")
-    app.assets = Assets(app.path.parent, app)
+    if not getattr(app, "_mini_demo", False):
+        app.assets = Assets(app.path.parent, app)
     key = secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
         def setup(self):

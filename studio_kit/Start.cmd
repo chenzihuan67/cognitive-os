@@ -8,6 +8,6 @@ if errorlevel 1 (
   py -3 -I -S -B -X utf8 studio_kit\start.py
 )
 set "rc=%ERRORLEVEL%"
-if not "%rc%"=="0" echo Requires local Python 3.11+ and a complete extracted folder.
+if not "%rc%"=="0" echo Requires local Python 3.13+ and a complete extracted folder.
 pause
 exit /b %rc%

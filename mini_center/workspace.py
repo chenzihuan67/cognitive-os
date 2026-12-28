@@ -1,7 +1,7 @@
-"""Offline Linux rehearsal. Only explicitly created synthetic workspaces, no discovery."""
+"""Offline synthetic rehearsal. Only explicitly created synthetic workspaces, no discovery."""
 import argparse
 import base64
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import os
@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+import sys
 import tempfile
 
 from init_instance import initialize
@@ -55,8 +56,13 @@ def _identity(root):
     return result
 
 
+def _private_root():
+    require(os.name != "nt" or sys.version_info >= (3, 13), "Windows 独立目录需要 Python 3.13+")
+
+
 def create(targets=tuple(TARGETS)):
-    require(targets and len(set(targets)) == len(targets) and set(targets) <= TARGETS.keys(),
+    _private_root()
+    require(len(set(targets)) == len(targets) and set(targets) <= TARGETS.keys(),
             "请选择有效平台")
     key = secrets.token_hex(16)
     root = _root(key)
@@ -75,17 +81,23 @@ def create(targets=tuple(TARGETS)):
 
 @contextmanager
 def reopen(handle):
-    import fcntl
-
+    _private_root()
     key, checksum = handle.split(".")
     require(re.fullmatch("[0-9a-f]{64}", checksum), "无效的演练编号")
     root = plain(_root(key))
     info = root.stat()
-    require(root.is_dir() and info.st_uid == os.getuid() and not info.st_mode & 0o077, "需要独立目录")
+    require(root.is_dir(), "需要独立目录")
+    if os.name != "nt":
+        require(info.st_uid == os.getuid() and not info.st_mode & 0o077, "需要独立目录")
     marker = plain(root / "synthetic.marker")
     require(marker.is_file() and marker.stat().st_nlink == 1 and marker.stat().st_size <= 1024, "标记异常")
-    with marker.open("rb") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with marker.open("r+b" if os.name == "nt" else "rb", buffering=0) as stream:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         record = stream.read(1025)
         require(hashlib.sha256(record).hexdigest() == checksum, "请核对演练编号")
         kind, identity, files, slots = json.loads(record)
@@ -93,6 +105,12 @@ def reopen(handle):
         config = root / FILES[0]
         minimal = b"schema_version = 1\n"
         require(config.stat().st_size == len(minimal) and config.read_bytes() == minimal, "配置已变化")
+        # Refuse missing tables before constructors can recreate them.
+        for name, tables in zip(FILES[1:], ({"projects", "events", "tasks"},
+                                            {"packs", "mini_heads", "mini_versions"})):
+            with closing(sqlite3.connect((root / name).as_uri() + "?mode=ro", uri=True)) as db:
+                require(tables <= {r[0] for r in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'")}, "合成工作区不完整")
         app = Rehearsal(config)
         desk = attach(app, config)
         with app.transaction(False) as db:
