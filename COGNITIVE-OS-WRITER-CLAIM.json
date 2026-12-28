@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-endpoint-151a0ba-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 02:30:59 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "151a0ba7cc4bc8fb615a25adc904027b3674e1bb"
+  "experimentHead": "fcfb4c003537ac8de874f604d3c61230b94e72f1",
+  "releasedAt": "2026-12-28 02:44:11 UTC",
+  "status": "Seven isolated experiment commits. See project_lab/ENDPOINT-REVIEW.md, ENDPOINT-REVIEW.json and PROGRESS.md. 630 single-counter changes rejected against local traces. Linux batches 7, 4 and 18 passed 44, 86 and 69 tests at their respective versions, no skips. Canonical bytes reused only within one read. Signed clock study found 756 unreachable mixed windows. Synthetic and public material only, no model, Windows or production use.",
+  "next": "Check the current lock and latest handoff. Look for feasible but misplaced baseline/full changes in owner summaries, pending expiry and sparse action ordering with uncertain endpoints. No expanded grants or repeated matrices."
 }
