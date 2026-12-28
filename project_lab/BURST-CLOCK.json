@@ -1,0 +1,379 @@
+{
+  "format": "burst-clock/1",
+  "base": "8c7d5f56188d3a9d04eafed6451924f564745ab6",
+  "platform": "Linux CPU",
+  "personal_files": false,
+  "windows": false,
+  "model_calls": 0,
+  "production": false,
+  "scope": {
+    "head": "5ca71ac57372106fe1e4a964946a6519b613ee1e",
+    "tree": "8c97cc6f096dd22cb29b50b359e39905f17ab6eb",
+    "before": {
+      "failed": 2,
+      "failures": [
+        "test_only_omission_requires_the_baseline_error_intersection",
+        "test_empty_scope_is_distinct_from_no_return_observed"
+      ]
+    },
+    "focused": {
+      "total": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "failed_cases": []
+    },
+    "cpu": [
+      {
+        "batch": 15,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 38,
+          "skipped": 0,
+          "total": 38
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 110,
+          "skipped": 0,
+          "total": 110
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      }
+    ]
+  },
+  "burst": {
+    "head": "d1c02fdd01195df77593a7b767fe15713d8a67d9",
+    "tree": "3fa2d4b6f8a5a6d32ada3fd3aa482b7eb7cb64e9",
+    "focused": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "failed_cases": []
+    },
+    "cpu": [
+      {
+        "batch": 4,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 61,
+          "skipped": 0,
+          "total": 61
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      }
+    ],
+    "independent_block_checks": 9477,
+    "flip_replays": 1760,
+    "input": "public Perception Test frame clocks and annotation-derived bits",
+    "seal": {
+      "plan": "burst/1: all pinned pairs, periodic/marked/all clocks. Clean whole-frame membership, then invert every pair of consecutive known bits separately. Partition by whether the two frame intervals touch. Count decisions, holds, conflicts, errors and per-pair stability. No detector.",
+      "seal": "1ea38b21879d4c9d0ecc53ad58d9320130e68792e2409950434e22125523bccb"
+    },
+    "public": {
+      "baseline": "257ea8920ddc7c7eef917c91baf65fafb542bd607f5867f890f483d0aba83a43",
+      "counts": {
+        "all": {
+          "always_decided": 337,
+          "clean": {
+            "action_first": 113,
+            "cases": 354,
+            "conflict": 0,
+            "hold": 10,
+            "inferred_overlap": 0,
+            "sound_first": 162,
+            "witnessed": 69,
+            "wrong": 0
+          },
+          "gap": {
+            "action_first": 0,
+            "cases": 0,
+            "conflict": 0,
+            "hold": 0,
+            "inferred_overlap": 0,
+            "sound_first": 0,
+            "witnessed": 0,
+            "wrong": 0
+          },
+          "irregular_duration": 0,
+          "newly_held": 7,
+          "paired": 354,
+          "sparse": 0,
+          "touching": {
+            "action_first": 63811,
+            "cases": 205758,
+            "conflict": 0,
+            "hold": 768,
+            "inferred_overlap": 0,
+            "sound_first": 98818,
+            "witnessed": 42361,
+            "wrong": 0
+          }
+        },
+        "marked": {
+          "always_decided": 12,
+          "clean": {
+            "action_first": 32,
+            "cases": 354,
+            "conflict": 0,
+            "hold": 286,
+            "inferred_overlap": 0,
+            "sound_first": 29,
+            "witnessed": 7,
+            "wrong": 0
+          },
+          "gap": {
+            "action_first": 1597,
+            "cases": 8590,
+            "conflict": 0,
+            "hold": 4505,
+            "inferred_overlap": 48,
+            "sound_first": 1922,
+            "witnessed": 518,
+            "wrong": 0
+          },
+          "irregular_duration": 0,
+          "newly_held": 56,
+          "paired": 354,
+          "sparse": 354,
+          "touching": {
+            "action_first": 25,
+            "cases": 174,
+            "conflict": 0,
+            "hold": 93,
+            "inferred_overlap": 1,
+            "sound_first": 44,
+            "witnessed": 11,
+            "wrong": 0
+          }
+        },
+        "periodic": {
+          "always_decided": 1,
+          "clean": {
+            "action_first": 5,
+            "cases": 354,
+            "conflict": 0,
+            "hold": 328,
+            "inferred_overlap": 0,
+            "sound_first": 18,
+            "witnessed": 3,
+            "wrong": 0
+          },
+          "gap": {
+            "action_first": 925,
+            "cases": 7010,
+            "conflict": 0,
+            "hold": 4544,
+            "inferred_overlap": 19,
+            "sound_first": 1270,
+            "witnessed": 252,
+            "wrong": 0
+          },
+          "irregular_duration": 0,
+          "newly_held": 25,
+          "paired": 354,
+          "sparse": 354,
+          "touching": {
+            "action_first": 13,
+            "cases": 46,
+            "conflict": 0,
+            "hold": 12,
+            "inferred_overlap": 0,
+            "sound_first": 19,
+            "witnessed": 2,
+            "wrong": 0
+          }
+        }
+      },
+      "seal": "1ea38b21879d4c9d0ecc53ad58d9320130e68792e2409950434e22125523bccb"
+    },
+    "synthetic_perturbations": 221578,
+    "streaming_synthetic_steps": [
+      {
+        "n": 10000,
+        "ms": 6,
+        "order": "sound_first",
+        "process_peak_kib": 23920
+      },
+      {
+        "n": 100000,
+        "ms": 58,
+        "order": "sound_first",
+        "process_peak_kib": 23920
+      },
+      {
+        "n": 1000000,
+        "ms": 591,
+        "order": "sound_first",
+        "process_peak_kib": 23920
+      }
+    ]
+  },
+  "vfr": {
+    "head": "9a3d250f3754662c6256a2d6b2ff466001be0952",
+    "tree": "18ede559d8b1f0968cc5a222d870083a26158e9b",
+    "input": "synthetic MPEG4 and ALAC at 16000 Hz",
+    "frames": 48,
+    "seconds": 5,
+    "samples": [
+      19000,
+      40000,
+      54000,
+      72000
+    ],
+    "detected": [
+      18960,
+      39920,
+      53920,
+      71920
+    ],
+    "measured": [
+      "sound_first",
+      "witnessed",
+      "witnessed",
+      "action_first"
+    ],
+    "equal_grid": [
+      "hold",
+      "witnessed",
+      "action_first",
+      "action_first"
+    ],
+    "inverted_12_13": [
+      "sound_first",
+      "hold",
+      "witnessed",
+      "action_first"
+    ],
+    "original": {
+      "total": 6,
+      "passed": 2,
+      "failed": 4,
+      "skipped": 0,
+      "failed_cases": [
+        "test_revoke_before_second_cut",
+        "test_withdraw_after_audio_before_picture",
+        "test_withdraw_after_peaks_before_classification",
+        "test_withdraw_before_sum"
+      ]
+    },
+    "fixed": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "failed_cases": []
+    },
+    "cpu": [
+      {
+        "batch": 6,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 75,
+          "skipped": 0,
+          "total": 75
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      },
+      {
+        "batch": 12,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 48,
+          "skipped": 0,
+          "total": 48
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      }
+    ]
+  },
+  "sound": {
+    "head": "2a36487b7389091e546010e766817450ef36c0ae",
+    "tree": "df98c99aa0e50ea8e6d1bfec7e464bef67e4b39e",
+    "original": {
+      "total": 2,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0,
+      "failed_cases": [
+        "test_inconsistent_cut_totals_do_not_reach_decide",
+        "test_peak_partitions_do_not_move_the_track_or_its_edges"
+      ]
+    },
+    "fixed": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failed_cases": []
+    },
+    "cpu": [
+      {
+        "batch": 6,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 77,
+          "skipped": 0,
+          "total": 77
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 110,
+          "skipped": 0,
+          "total": 110
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      }
+    ],
+    "paired_labels_0_to_5": {
+      "realizable": 7984,
+      "impossible": 117398
+    },
+    "temporary_project_switch": {
+      "first": "cancelled",
+      "second": "accepted",
+      "cut_calls": 1,
+      "summaries": 0,
+      "old_screen_cleared": true,
+      "stale_reopen": "closed",
+      "second_media_reads": 0
+    }
+  }
+}
