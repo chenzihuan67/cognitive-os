@@ -111,6 +111,64 @@ class Desk(TestCase):
             )
         self.assertFalse(shown)
 
+    def test_original_grant_is_checked_after_scratch_cleanup(self):
+        from project_lab import studio_review
+
+        close = coverage._Session._close
+        closed = []
+
+        def retire(jobs):
+            close(jobs)
+            self.owner.drop_index(self.models[0])
+            closed.append(True)
+
+        proposals = []
+        with (
+            patch.object(coverage._Session, "_close", retire),
+            self.assertRaises(ValueError),
+        ):
+            studio_review.once(
+                self.owner,
+                self.paired(),
+                decide=lambda proposal: proposals.append(proposal) or True,
+            )
+        self.assertEqual(closed, [True])
+        self.assertEqual(len(proposals), 1)
+
+    def test_command_rejects_source_removed_during_cleanup(self):
+        close = coverage._Session._close
+        closed = []
+
+        def withdraw(jobs):
+            close(jobs)
+            self.owner.withdraw(self.refs[0][0])
+            closed.append(True)
+
+        with patch.object(coverage._Session, "_close", withdraw):
+            code, body = self.send(self.grant())
+        self.assertEqual(closed, [True])
+        self.assertEqual((code, body), (2, {"status": "rejected"}))
+
+    def test_expiry_during_cleanup_suppresses_direct_preview(self):
+        from project_lab import studio_review
+
+        close = coverage._Session._close
+        grant = self.grant()
+        now = int(time() * 10**9)
+
+        def expire(jobs):
+            nonlocal now
+            close(jobs)
+            now = grant["expires"] * 10**9
+
+        with (
+            patch.object(coverage, "time_ns", side_effect=lambda: now),
+            patch.object(coverage._Session, "_close", expire),
+            self.assertRaises(ValueError),
+        ):
+            studio_review.once(self.owner, grant)
+        self.assertEqual(now, grant["expires"] * 10**9)
+
     def test_direct_preview_stops_if_owner_withdraws_before_callback(self):
         from project_lab import studio_review
         from project_lab.project import _View
@@ -2116,6 +2174,31 @@ class Console(TestCase):
         self.assertLess(len(screen.history), 3)
         self.assertFalse(app.snapshot()["tasks"])
 
+    def test_revoked_while_rendering_never_waits_for_a_key(self):
+        from project_lab.owner_console import ProjectDesk
+        from cognitive_os.studio import Studio
+
+        app, (project, _) = self.app()
+        desk = ProjectDesk(app)
+        _, show = desk.select(project, self.owner, self.g)
+        rendered, reads = [], []
+
+        class RevokeOnRender(_Panel):
+            def show(panel, lines):
+                super().show(lines)
+                if "A 确认" in lines[-1]:
+                    host = Studio(self.config)
+                    (task,) = host.snapshot()["tasks"]
+                    host.decide(task["id"], "revoke")
+                    rendered.append(True)
+
+        panel = RevokeOnRender(lambda: reads.append(True) or "a")
+        self.assertEqual(show(screen=panel), "unavailable")
+        self.assertEqual(rendered, [True])
+        self.assertEqual([t["state"] for t in app.snapshot()["tasks"]], ["cancelled"])
+        self.assertFalse(panel.visible)
+        self.assertEqual(reads, [])
+
     def test_idle_preview_closes_on_host_revocation_then_source_withdrawal(self):
         from project_lab import owner_console as ui
         from time import sleep
@@ -2302,6 +2385,54 @@ class LessonDisplay(TestCase):
             self.refs[-1][0],
         ):
             self.assertNotIn(word.encode(), final.path.read_bytes())
+
+    def test_queued_retirement_also_invalidates_unsubmitted_selection(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from cognitive_os.studio import Studio
+        from project_lab import studio_project
+        from project_lab.owner_console import ProjectDesk
+
+        app, (project, _) = self.app()
+        desk = ProjectDesk(app)
+        grant = dict(self.paired(), check_removals=True)
+        _, waiting = desk.select(project, self.owner, grant)
+        before, shown = [], []
+        target = self.owner.plan_retirement(
+            self.args[1], self.owner.indexes()["inventory"]
+        )
+
+        class RetireAfterRegistration(ThreadPoolExecutor):
+            def submit(pool, worker, *args, **kwargs):
+                (marker,) = Studio(self.config).snapshot()["tasks"]
+                before.append(marker["state"])
+                self.owner.retire_index(**target)
+                self.rebuild()
+                return super().submit(worker, *args, **kwargs)
+
+        with (
+            patch.object(studio_project, "ThreadPoolExecutor", RetireAfterRegistration),
+            patch.object(
+                app, "run", side_effect=AssertionError("stale dispatch")
+            ) as dispatch,
+            self.assertRaises(ValueError),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                grant,
+                decide=lambda row: shown.append(row) or True,
+            )
+        self.assertEqual(before, ["queued"])
+        dispatch.assert_not_called()
+        self.assertFalse(shown)
+        screen = _Panel(lambda: "a")
+        self.assertEqual(waiting(screen=screen), "unavailable")
+        self.assertFalse(screen.history)
+        self.assertEqual(
+            [task["state"] for task in Studio(self.config).snapshot()["tasks"]],
+            ["cancelled"],
+        )
 
     def test_unselected_retirement_clears_both_desks_before_another_poll(self):
         from concurrent.futures import ThreadPoolExecutor
@@ -4213,6 +4344,29 @@ class ReviewProgress(TestCase):
 
 
 class TerminalGuard(TestCase):
+    def test_terminal_rechecks_after_drain_and_before_print(self):
+        from project_lab import owner_console as ui
+
+        screen = ui._Screen()
+        drained = []
+
+        def guard():
+            if drained:
+                raise ValueError("report retired")
+
+        with (
+            patch.object(screen, "clear"),
+            patch.object(
+                screen, "read", side_effect=lambda timeout: drained.append(timeout)
+            ),
+            patch.object(ui, "_foreground"),
+            patch("builtins.print") as display,
+            self.assertRaisesRegex(ValueError, "report retired"),
+        ):
+            screen.show(["temporary report"], before_print=guard)
+        self.assertEqual(drained, [0])
+        display.assert_not_called()
+
     def test_split_escape_and_paste_cannot_turn_into_approval(self):
         from project_lab import owner_console as ui
 

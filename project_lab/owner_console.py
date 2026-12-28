@@ -332,7 +332,7 @@ def _operate(app, project, owner, grant, screen, closed, slot):
                 if ready.is_set() and not visible:
                     lines, live = display
                     live()
-                    screen.show(
+                    prompt = (
                         header
                         + lines
                         + [
@@ -340,6 +340,13 @@ def _operate(app, project, owner, grant, screen, closed, slot):
                             "A 确认   D 拒绝   C 取消   Q 关闭",
                         ]
                     )
+                    if isinstance(screen, _Screen):
+                        screen.show(prompt, before_print=live)
+                    else:
+                        screen.show(prompt)
+                    # The display may have yielded during rendering. Never
+                    # start a new input wait on a now-obsolete projection.
+                    live()
                     visible = True
                 key = screen.read()
                 if closed.is_set() or key in ("c", "q"):
@@ -410,7 +417,7 @@ class _Screen:
         sys.stdout.write("\033[2J\033[H")
         sys.stdout.flush()
 
-    def show(self, lines):
+    def show(self, lines, *, before_print=None):
         self.clear()
         # Discard premature approval, but never swallow a pending close.
         # A busy input stream must not hold the preview past its deadline.
@@ -422,6 +429,8 @@ class _Screen:
                 raise EOFError
         else:
             raise EOFError
+        if before_print is not None:
+            before_print()
         _foreground()
         print("\n".join(lines), flush=True)
 

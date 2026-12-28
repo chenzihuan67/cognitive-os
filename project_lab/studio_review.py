@@ -516,6 +516,9 @@ def _once(owner, grant, *, decide, host_guard):
     require(view.authority[1] is True, "protected owner gate required")
     if isinstance(view, _Bound):
         require(encoded(spec) == encoded(view._grant), "changed review grant")
+    # Keep the owner's clock independent of the short-lived worker.
+    # The session's own expiry guard becomes unusable after cleanup.
+    deadline = coverage._Expiry(coverage._owner_clock(view), spec["expires"])
     with coverage.session(_host_guard=host_guard) as jobs:
         task = _submit(jobs, owner, spec)
         try:
@@ -591,9 +594,24 @@ def _once(owner, grant, *, decide, host_guard):
                     state = "report_accepted"
                 else:
                     return dict(status="declined", committed=False)
-            return dict(status=state, **proposal)
         finally:
             jobs.cancel(owner, task)
+
+    # A previously valid proposal can go stale while cancelling the
+    # temporary job or removing its working directory. Only return counts
+    # against the same owner, revision and (for lessons) index generation.
+    deadline.check()
+    require(owner._view is view and view.expected == binding.source)
+    with view.transaction() as (db, _):
+        if binding.review is not None:
+            require(
+                indexes.review_generation(db) == binding.review.selection.generation,
+                "lesson index changed",
+            )
+    if host_guard is not None:
+        host_guard()
+    deadline.check()
+    return dict(status=state, **proposal)
 
 
 def command(src, out):
