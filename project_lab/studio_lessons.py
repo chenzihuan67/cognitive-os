@@ -355,9 +355,23 @@ class Request:
             cancel=cancel,
             studio_expiry=expiry,
         )
+
+        def checkpoint():
+            # The completed report does not extend the host or lesson grant.
+            expiry.check()
+            with view.transaction() as (db, _):
+                require(
+                    indexes.review_generation(db) == review.selection.generation,
+                    "lesson index changed",
+                )
+            expiry.check()
+
+        checkpoint()
         require(report["receipt"] == view.expected)
         score = joint if self.compare_modes else counters
         row = score(report, len(self.groups[-1]))
+        if self.compare_modes:
+            checkpoint()
         if self.check_removals:
             for mode in ("regular", "strict"):
                 changes = report["removals"][mode]

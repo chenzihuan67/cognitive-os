@@ -1731,6 +1731,84 @@ class HostLessons(TestCase):
         )
         return grant
 
+    def _stop_between_reviews(
+        self, module, method, next_module, next_method, *, retire=False
+    ):
+        from cognitive_os.studio import Studio
+        from project_lab import studio_project
+
+        app, (project, _) = self.app()
+        original = getattr(module, method)
+        shown = []
+
+        def revoke(*args, **kwargs):
+            row = original(*args, **kwargs)
+            if retire:
+                self.owner.drop_index(self.models[1])
+            else:
+                host = Studio(self.config)
+                (task,) = host.snapshot()["tasks"]
+                host.decide(task["id"], "revoke")
+            return row
+
+        with (
+            patch.object(module, method, autospec=True, side_effect=revoke) as previous,
+            patch.object(
+                next_module, next_method, wraps=getattr(next_module, next_method)
+            ) as following,
+            self.assertRaises(ValueError),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                self.paired(),
+                decide=lambda row: shown.append(row) or True,
+            )
+        previous.assert_called_once()
+        following.assert_not_called()
+        self.assertFalse(shown)
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+
+    def test_retirement_after_owner_grades_stops_joint(self):
+        from project_lab import lesson_preview, studio_lessons
+
+        self._stop_between_reviews(
+            lesson_preview, "preview", studio_lessons, "joint", retire=True
+        )
+
+    def test_retirement_after_worker_preview_stops_panel_counts(self):
+        from project_lab import studio_review
+
+        self._stop_between_reviews(
+            coverage._Session, "preview", studio_review, "_trial_counts", retire=True
+        )
+
+    def test_host_cancel_after_owner_grades_stops_joint(self):
+        from project_lab import lesson_preview, studio_lessons
+
+        self._stop_between_reviews(lesson_preview, "preview", studio_lessons, "joint")
+
+    def test_host_cancel_after_joint_stops_count_recheck(self):
+        from project_lab import studio_lessons
+
+        self._stop_between_reviews(
+            studio_lessons, "joint", studio_lessons, "paired_counts"
+        )
+
+    def test_host_cancel_after_trial_counts_stops_worker_input(self):
+        from project_lab import studio_lessons
+
+        self._stop_between_reviews(studio_lessons, "paired_counts", coverage, "_csv")
+
+    def test_host_cancel_after_worker_preview_stops_panel_counts(self):
+        from project_lab import studio_review
+
+        self._stop_between_reviews(
+            coverage._Session, "preview", studio_review, "_trial_counts"
+        )
+
     def test_swapped_case_labels_never_open_media_or_offer_confirmation(self):
         from cognitive_os.studio import Studio
         from project_lab import lesson_preview as lesson, studio_project

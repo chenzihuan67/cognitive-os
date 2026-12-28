@@ -446,6 +446,42 @@ class Ranges(unittest.TestCase):
         self.assertEqual(self.job.state(self.owner, r), "review")
         self.job.cancel(self.owner, r)
 
+    def test_withdraw_during_callback_stops_duration_before_first_interval(self):
+        def stop():
+            self.owner.withdraw(self.keys[0])
+            return False
+
+        with (
+            patch.object(
+                coverage, "_complete_intervals", wraps=coverage._complete_intervals
+            ) as sweep,
+            self.assertRaises(ValueError),
+        ):
+            self.job.submit_duration(
+                self.owner, "demo", [self.row()], expires=2, cancel=stop
+            )
+        sweep.assert_not_called()
+        self.assertFalse(self.job._app.snapshot()["tasks"])
+
+    def test_withdraw_during_last_callback_stops_worker_payload(self):
+        calls = 0
+
+        def stop():
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                self.owner.withdraw(self.keys[0])
+            return False
+
+        with (
+            patch.object(coverage, "_csv", wraps=coverage._csv) as csv,
+            self.assertRaises(ValueError),
+        ):
+            self.submit(cancel=stop)
+        self.assertEqual(calls, 2)
+        csv.assert_not_called()
+        self.assertFalse(self.job._app.snapshot()["tasks"])
+
     def test_cancel_before_issue_and_after_submission(self):
         with self.assertRaisesRegex(ValueError, "cancelled"):
             self.submit(cancel=lambda: True)

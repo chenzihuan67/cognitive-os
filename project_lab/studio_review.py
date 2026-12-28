@@ -394,6 +394,22 @@ def _once(owner, grant, *, decide, host_guard):
         try:
             require(jobs.run(owner, task) == "review")
             preview = jobs.preview(owner, task)
+            binding = jobs._bound(owner, task)
+
+            def check_pending():
+                binding.check_access(view)
+                with view.transaction() as (db, _):
+                    if binding.review is not None:
+                        require(
+                            indexes.review_generation(db)
+                            == binding.review.selection.generation,
+                            "lesson index changed",
+                        )
+                    require(jobs._status(binding) == ("review", False))
+                binding.check_access(view)
+
+            # A worker reply can outlive its grant before panel validation.
+            check_pending()
             require(
                 type(preview) is dict and set(preview) == {"active_items", "totals"}
             )
@@ -420,10 +436,10 @@ def _once(owner, grant, *, decide, host_guard):
                     == sum(len(spec[k]) for k in ("examples", "additions", "cases"))
                 )
                 withheld, errors = _trial_counts(spec, preview["totals"])
+                check_pending()
                 finding = review(preview["totals"])
             # Reel projections may use fewer items than the declared list.
             # Compare to this live, owner-bound job without reopening a clip.
-            binding = jobs._bound(owner, task)
             require(
                 preview["active_items"] == binding.count
                 and encoded(preview["totals"]) == binding.totals,
@@ -443,17 +459,7 @@ def _once(owner, grant, *, decide, host_guard):
             # The direct API can also be called without the Studio panel.
             # Recheck the source revision and retirement fence immediately
             # before delivery. Never hold an owner lock across a callback.
-            binding.check_time(view)
-            with view.transaction() as (db, _):
-                if binding.review is not None:
-                    require(
-                        indexes.review_generation(db)
-                        == binding.review.selection.generation,
-                        "lesson index changed",
-                    )
-                require(jobs._status(binding) == ("review", False))
-            binding.check_time(view)
-            require(not binding.ended.is_set())
+            check_pending()
             state = "preview_only"
             if decide is not None:
                 choice = decide(deepcopy(proposal))

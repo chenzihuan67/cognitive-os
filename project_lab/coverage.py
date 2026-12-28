@@ -195,8 +195,8 @@ def _indexed(view, selection, cancel, expiry, *, duration=False, cues=None):
             all(k in items and items[k]["scope"] == scope for k, _ in windows),
             "unavailable selection",
         )
-    # Run cancellation callbacks outside the project transaction. A new
-    # transaction at submission rechecks this snapshot against the live gate.
+    # Keep callbacks outside project transactions. A callback may itself
+    # withdraw a source, even when it returns False.
     total = 0
     lengths = _Duration() if duration else None
     cue_totals = {}
@@ -209,6 +209,9 @@ def _indexed(view, selection, cancel, expiry, *, duration=False, cues=None):
             "measurement cancelled",
         )
         expiry.check()
+        with view.transaction():
+            # The view is bound to the original revision and scope.
+            expiry.check()
 
     for key, spans in windows:
         checkpoint()
@@ -715,13 +718,18 @@ class _Session:
                     view, selection, cancel, expiry, duration=duration, cues=cues
                 )
                 count = len(selection[1])
-            payload = _csv(rows)
-            totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
+            if expiry is not None:
+                expiry.check()
             with view.transaction() as (db, doc), self._lock:
                 self._ensure_open()
                 if review is not None:
                     expiry.check()
                     review.verify(db, doc, expiry.check)
+                if expiry is not None:
+                    expiry.check()
+                # Build worker input only after the final source and host checks.
+                payload = _csv(rows)
+                totals = encoded({key: sum(r[key] for r in rows) for key in rows[0]})
                 if expiry is not None:
                     expiry.check()
                 # Same title deliberately. Studio's opaque ID is the binding.
