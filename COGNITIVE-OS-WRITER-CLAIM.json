@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-cue-review-ad7e722-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-anchor-review-9269db8-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 00:31:51 UTC",
-  "scope": "Isolated project_lab only. Align authorized local cue, reel, and frame review checks. Verify trial count limits and synthetic timing drift. Linux CPU and temporary Studio only. No remote jobs, models, Windows or production changes.",
+  "claimedAt": "2026-12-28 00:47:53 UTC",
+  "scope": "Isolated project_lab only. Review live temporary Studio requests across encoder retirement, check trial cost constraints and compare known clock anchors. Synthetic and existing authorized public timing and summaries only. No real projects, hosted jobs, Windows or external models.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "9269db8c897c8ce87b8b1a9c7566798aa96f0d18",
-  "releasedAt": "2026-12-28 00:43:56 UTC",
-  "status": "Linux CPU and isolated Studio. See project_lab/TIMING-REVIEW.md, TIMING-REVIEW.json and PROGRESS.md. Blocked eight injected mismatches, stale direct delivery after retirement or withdrawal, and seven trial contradictions. Batch 17 passed 119/119 with zero skips. Prespecified clock controls covered 6300 synthetic cases and 6372 perturbations of public annotations. Extreme timing bounds cost many holds. Six verified commits, zero push workflows. No Windows, model or production changes.",
-  "next": "Check the latest claim and handoff. Inspect unrelated encoder retirement in parallel grants, distinguish global invalidation from per-purpose behavior. Independently freeze any additional sync anchors before timing analysis. No permission expansion or hosted jobs."
+  "experimentHead": "9269db8c897c8ce87b8b1a9c7566798aa96f0d18"
 }
