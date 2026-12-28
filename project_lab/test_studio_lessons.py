@@ -64,6 +64,24 @@ class Counters(TestCase):
         with self.assertRaises(ValueError):
             trial.joint(report, 2)
 
+    def test_new_wrong_position_must_fit_the_same_category(self):
+        from project_lab.mixed_controls import _side, _signature
+
+        # Only the first case can be a known-class error, because it
+        # was correct before. Both become wrong under ordinary scoring.
+        regular = _side(_signature([("c", "w"), ("H", "W")]))
+        strict = _side(_signature([("h", "w"), ("H", "H")]))
+        report = dict(regular=regular, strict=strict, committed=False, model_calls=0)
+        self.assertEqual(trial.joint(report, 2)["strict_new_errors"], 1)
+        strict["changes"]["new_errors"] = [1]
+        with self.assertRaises(ValueError):
+            trial.joint(report, 2)
+        report["strict"] = _side(_signature([("h", "h"), ("H", "W")]))
+        self.assertEqual(trial.joint(report, 2)["strict_after_novel_wrong"], 1)
+        report["strict"]["changes"]["new_errors"] = [0]
+        with self.assertRaises(ValueError):
+            trial.joint(report, 2)
+
     def test_shared_harm_is_one_case(self):
         r = sample()
         common = {k: r[k] for k in ("model_calls", "committed")}
@@ -517,6 +535,22 @@ class Studio(TestCase):
                     regular=side(["b", "a", None], ["a", "a", None], labels),
                     strict=side(["b", None, None], [None, None, None], labels),
                     withheld_errors=dict(returned_errors=1, affected_omissions=1),
+                ),
+            )
+        )
+        # A regular loss fixes the known question. The strict report
+        # counts a known error but assigns it to the other question.
+        mixed = ["a", "novel"]
+        shifted = side([None, None], ["b", None], mixed)
+        shifted["changes"]["new_errors"] = [1]
+        controls.append(
+            (
+                1,
+                2,
+                dict(
+                    regular=side(["a", None], ["b", "b"], mixed),
+                    strict=shifted,
+                    removals=dict(regular=kept, strict=kept),
                 ),
             )
         )

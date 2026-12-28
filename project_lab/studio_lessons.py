@@ -147,6 +147,65 @@ def _check_positions(sides, row):
         )
 
 
+def _check_novel_positions(sides, row):
+    """Can the same questions supply the novel counts at both stages?
+
+    After the coarse position check, only three paired states can be
+    novel: both wrong, only regular wrong, or both held. Any transition
+    involving a correct answer must be left for known questions.
+    """
+
+    def demand(phase):
+        regular = row[f"regular_{phase}_novel_wrong"]
+        strict = row[f"strict_{phase}_novel_wrong"]
+        held = row[f"regular_{phase}_novel_held"]
+        require(regular + held == strict + row[f"strict_{phase}_novel_held"])
+        return strict, regular - strict, held
+
+    before, after = demand("before"), demand("after")
+    require(sum(before) == sum(after))
+    if not sum(before):
+        return
+
+    regular, strict = sides["regular"], sides["strict"]
+    gained, lost = regular["gained"], regular["lost"]
+    cleared, new = regular["errors_no_longer_returned"], regular["new_errors"]
+    stopped, started = strict["errors_no_longer_returned"], strict["new_errors"]
+    # Each strict-only change consumes a persistent regular mistake.
+    hidden, revealed = len(stopped - cleared), len(started - new)
+    both = row["strict_before_wrong"] + row["strict_before_novel_wrong"] - len(stopped)
+    persistent = (
+        row["regular_before_wrong"] + row["regular_before_novel_wrong"] - len(cleared)
+    )
+    held = row["regular_before_held"] + row["regular_before_novel_held"]
+    capacity = (
+        (both, hidden, len((cleared & stopped) - gained)),
+        (
+            revealed,
+            persistent - both - hidden - revealed,
+            len(cleared - stopped - gained),
+        ),
+        (
+            len((new & started) - lost),
+            len(new - started - lost),
+            held - len((gained - cleared) | (new - lost)),
+        ),
+    )
+    require(all(n >= 0 for group in capacity for n in group))
+    # Integral flow from before to after through these nine capacities.
+    # For each nonempty set of source rows, cap each destination by its
+    # demand. These seven cuts suffice, with no assignment of identities.
+    for mask in range(1, 8):
+        subset = [i for i in range(3) if mask & (1 << i)]
+        available = sum(
+            min(limit, sum(capacity[i][j] for i in subset))
+            for j, limit in enumerate(after)
+        )
+        require(
+            sum(before[i] for i in subset) <= available, "inconsistent novel positions"
+        )
+
+
 def joint(report, count):
     """Never hide new errors behind a net improvement or count one case twice."""
     result = {"cases": count}
@@ -168,6 +227,7 @@ def joint(report, count):
             field = f"_{phase}_{key}"
             require(result["strict" + field] <= result["regular" + field])
     _check_positions(sides, result)
+    _check_novel_positions(sides, result)
     a, b = sides.values()
     harmed = set()
     for mode, side in sides.items():
