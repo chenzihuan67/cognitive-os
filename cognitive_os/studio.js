@@ -611,8 +611,9 @@ async function show(t,download=false){
       await navigator.clipboard.writeText(text);$("decisions").firstChild.textContent="已复制";
     }));
   }
+  if(t.local_receipt)$("preview").prepend(el("p","这里只显示固定回执。保留回执不会确认本机报告，也不会写入记忆。"));
   $("preview").append(receipt(t));
-  if(t.state==="review")$("decisions").append(button("稍后验收",()=>$("panel").close()),button("确认验收并保留",()=>decide(t,"accept",t.hash),"primary"));
+  if(t.state==="review")$("decisions").append(button("稍后验收",()=>$("panel").close()),button(t.local_receipt?"仅保留回执":"确认验收并保留",()=>decide(t,"accept",t.hash),"primary"));
   else $("decisions").append(button("下载成果",()=>show(t,true),"primary"));
 }
 async function restore(t){
@@ -640,7 +641,12 @@ function taskRow(t){
   const badge=el("span",names[t.state]+(t.revoked&&["running","unknown"].includes(t.state)?" · 已撤权":""),"tag "+(colors[t.state]||""));
   row.append(mark,item,badge,buttons);box.append(row);
   if(t.state==="queued"&&!running.has(t.id))buttons.append(button("执行",()=>run(t.id,t.project)));
-  if(t.state==="review")buttons.append(button("预览并验收",()=>show(t),"link"));
+  if(t.local_receipt){
+    box.append(el("small",t.state==="review"?
+      "本机复核回执 · 请在终端确认报告。若终端已中断，可撤权后重新申请。":
+      "本机复核回执 · 任务状态不能证明报告已确认。"));
+  }
+  if(t.state==="review")buttons.append(button(t.local_receipt?"查看回执":"预览并验收",()=>show(t),"link"));
   if(t.state==="accepted")buttons.append(button("查看",()=>show(t),"link"),button("下载成果",()=>show(t,true)));
   if(spec.kind==="text"&&["abandoned","failed"].includes(t.state)&&!project().closed)
     buttons.append(button("恢复为文本草稿",()=>restore(t),"link"));

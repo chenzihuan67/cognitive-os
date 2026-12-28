@@ -50,7 +50,7 @@ def main(modes=("switch", "leave", "decline", "accept", "reload"), *, lessons=Fa
         case.doCleanups()
 
 
-def offline_page(page, case, app, lessons=False, *, pause=None):
+def offline_page(page, case, app, lessons=False, *, pause=None, receipt_id=None):
     base = "http://studio.invalid"
     folder = Path(__file__).resolve().parents[1] / "cognitive_os"
     errors = []
@@ -69,7 +69,12 @@ def offline_page(page, case, app, lessons=False, *, pause=None):
         if req.url == base + "/api" and req.method == "POST":
             msg = req.post_data_json
             action = msg["action"]
-            if action in (
+            preview_receipt = (
+                receipt_id is not None
+                and action == "result"
+                and msg["args"] == {"ident": receipt_id, "preview": True}
+            )
+            if preview_receipt or action in (
                 "snapshot",
                 "reviewAvailable",
                 "reviewOpen",

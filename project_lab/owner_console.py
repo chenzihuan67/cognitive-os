@@ -269,6 +269,23 @@ class ProjectDesk:
                 self._current.set()
             self._current = None
 
+    @staticmethod
+    def label_receipts(tasks):
+        """Presentation only. Matching the constant never proves a decision."""
+        import json
+        from media_lab.portable import digest
+
+        marker = digest(studio_project._MARKER)
+        for task in tasks:
+            spec = json.loads(task["spec"])
+            if (
+                spec.get("kind") == "report"
+                and spec.get("name") == "owner review"
+                and spec.get("lane") == "cpu"
+                and spec.get("input_hash") == marker
+            ):
+                task["local_receipt"] = True
+
     def reserve_slot(self, project):
         _open_project(self._app, project)
         with self._lock:

@@ -107,6 +107,7 @@ def _local_dispatch(app, action, args):
         return desk.signal(action, args)
     result = dispatch(app, action, args)
     if desk is not None and action == "snapshot":
+        desk.label_receipts(result["tasks"])
         offer = desk.signal(action, args)
         if offer:
             result["local_review"] = offer
