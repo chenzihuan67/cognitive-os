@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-bands-f4a91a9-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 01:16:05 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "f4a91a977ad47efc67a84f7336c37cb7e1ff45e6"
+  "experimentHead": "a68c8a44a24f45076042b9be93f6f833bc6d69be",
+  "releasedAt": "2026-12-28 01:37:08 UTC",
+  "status": "Linux CPU, isolated Studio, nine commits. See project_lab/BAND-REVIEW.md, BAND-REVIEW.json and PROGRESS.md. Blocked stale counts after cleanup and host closure, early approvals, impossible pre-worker comparisons and paired position mismatches. CPU 15 passed 40/40. Original 17 timed out, split on the same 180s limit, then 17 passed 69/69 and 18 passed 60/60 at 0a6937d. Later focused subsets 7 and 26 passed. Two post-acceptance recovery probes passed. Synthetic sync bands held 1968 full and 3200 sparse per 4000. No real-device inference, private data, production changes or hosted jobs.",
+  "next": "Check PR, current lock and PROGRESS first. Check mixed known and novel invalid positions without adding permissions. Keep per-project host withdrawals scoped. Freeze any new clock outlier control before scoring. Studio profile now includes batch 18."
 }
