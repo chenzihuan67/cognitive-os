@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-mini-4807106-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 12:34:11 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "4807106dbb3e7ab3f26d00b4ec1ee83832e34361",
-  "status": "Working in isolated mini-4807106. No hosted jobs or deployment."
+  "experimentHead": "6e9dadc9f3851bda97ab9da5c3ca1802ee3ec4b4",
+  "status": "6e9dadc optional local Studio mini program center, separate native starter packs and one-use downloads. 12+6 targeted tests, offline Chromium and CLI checks. No official build, live service, private data or model calls. See mini_center/README.md.",
+  "releasedAt": "2026-12-28 12:41:33 UTC",
+  "next": "Continue isolated static templates, project versions and validation. No untrusted builds without OS isolation."
 }
