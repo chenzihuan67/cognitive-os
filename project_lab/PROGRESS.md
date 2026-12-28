@@ -712,3 +712,9 @@ Studio-03.zip SHA256 580a0da575ef3c3e500b6c977c5737714823e3da881cb4080da9892db8a
 - 原控制台全量刷新先取诊断和项目，较晚的旧版本结果也可能盖过新请求失败。实验客户端增加只取 updateStatus 的独立首次加载模式与单独按钮，迟到响应不覆盖，失败清除旧就绪提示。旧客户端不支持专页，见 studio_kit/CONTINUITY.zh-CN.md。未改变后端、角色、认证、通道或签名。
 - 离线 Linux Node test_ship_status.mjs 与 test_remote_recovery.mjs 定向 15/15。完整两脚本在隔离 VM 使用模拟 fetch，首次加载与刷新均仅请求版本，不读取待办缓存。另用临时合成 ReleaseStore、真实 RemoteAccess.dispatch 和页面函数串验基础版本、停止、无信任。未连接 Windows。当前 Codex 无专用家庭机工具，旧 relay 不提供开发或安装权限。
 - 接续优先确认可复用的原客户端路径。不要以实验页面代替已部署版本或扩大权限。禁止为获取版本打开会读取私人数据的页面。
+
+## 历史工作室只读协议接续归档（接 949ebbd）
+
+- 见 studio_kit/CONTINUITY.zh-CN.md 末节。新增 studio_kit/ship_status.py 供已有受信调用方使用。固定 updateStatus，省略发布清单及异常原文，单独列出暂缓条件。没有网络实现、登录、任意命令或实际部署。
+- 个人仓库两份历史模块按文件核对 Git blob。remote_access.py 分别为 e9f0c1b 的 199f8dd1 和 bf16a932 的 0c2d5a32，ship_update.py 同为 0867e134。临时合成 ReleaseStore 和原 RemoteAccess.dispatch 不接 Studio、项目或设备处理器也可查询。tests.test_ship_status 在实验版和两套历史模块分别 3/3，不累加。旧版 remote_recovery.js 分别用隔离 VM 模拟 200、403、503 后 200，均只请求版本，拒绝未重试。未测试真实登录、网络、签名、安装或实机调试。
+- 当前会话缺少通往旧工作室的受信调用入口。普通旧页面会取诊断和项目，不能代替限定接口。真实设备操作、通道调整、发布和签名均不在当前许可内。已完成现阶段可独立核对部分，暂停自动接续，等待受信客户端和明确的实际操作范围。保持 Squipo、小程序、商用 API 暂缓。
