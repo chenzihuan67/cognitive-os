@@ -158,6 +158,22 @@ class Preview(TestCase):
                 self.run_preview()
         self.assertEqual(count, len(self.refs))
 
+    def test_wrong_observation_order_rejected_before_media_check(self):
+        observe = preview.scenes._observations
+
+        def swap(*args, **kwargs):
+            state, rows = observe(*args, **kwargs)
+            rows[-2:] = rows[-2:][::-1]
+            return state, rows
+
+        with (
+            patch.object(preview.scenes, "_observations", swap),
+            patch.object(preview.transitions, "usable", return_value=True) as use,
+            self.assertRaisesRegex(ValueError, "observation order"),
+        ):
+            self.run_preview()
+        use.assert_not_called()
+
     def test_restore_does_not_revive_preview(self):
         from project_lab.recovery import recover
 
@@ -175,20 +191,88 @@ class Preview(TestCase):
 
 class Outcome(TestCase):
     def test_regression_even_if_net_correct_is_unchanged(self):
-        def result(seq):
-            return dict(counts={}, cases=[dict(outcome=x) for x in seq])
+        def grade(examples, cases, strict, *, trace, checkpoint=None):
+            reply = ("A", None) if len(examples) == 2 else ("B", "B")
+            trace.append(reply)
+            return preview.rehearsal._grade(
+                [(x, None) for x in reply], ["A", "B"], {"A", "B"}
+            )
 
         rows = [("A", None, None), ("B", None, None)]
-        with patch.object(
-            preview,
-            "_grade",
-            side_effect=[result(["correct", "held"]), result(["wrong", "correct"])],
-        ):
+        with patch.object(preview, "_grade", grade):
             report = preview.compare(rows, rows, rows, False)
         self.assertTrue(report["regression_detected"])
         self.assertEqual(report["changes"]["lost"], [0])
         self.assertEqual(report["changes"]["new_errors"], [0])
         self.assertEqual(report["changes"]["gained"], [1])
+
+
+class Positions(TestCase):
+    base = [("a", 0, True), ("b", 1, True)]
+    extra = [("a", 2, True), ("b", 3, True)]
+    cases = [("a", 4, True), ("a", 5, True), ("b", 6, True)]
+
+    @staticmethod
+    def grade(examples, cases, strict, *, trace, checkpoint=None):
+        reply = ("a" if len(examples) == 4 else None, None, "b")
+        if trace is not None:
+            trace.append(reply)
+        return preview.rehearsal._grade(
+            [(v, None) for v in reply], ["a", "a", "b"], {"a", "b"}
+        )
+
+    def test_same_total_both_modes_wrong_question(self):
+        effects = preview.rehearsal.effects
+
+        def misplaced(a, b):
+            changes = effects(a, b)
+            self.assertEqual(changes["gained"], [0])
+            changes["gained"] = [1]
+            return changes
+
+        with (
+            patch.object(preview, "_grade", side_effect=self.grade) as grade,
+            patch.object(preview.rehearsal, "effects", misplaced),
+        ):
+            with self.assertRaisesRegex(ValueError, "trial evidence"):
+                preview.paired(
+                    self.base,
+                    self.extra,
+                    self.cases,
+                    check_removals=True,
+                    check_withheld_errors=True,
+                    checkpoint=lambda: None,
+                )
+            self.assertEqual(grade.call_count, 2)
+
+    def test_single_mode_rejects_misplaced_grade_or_boolean_position(self):
+        effects = preview.rehearsal.effects
+
+        def boolean(a, b):
+            return dict(effects(a, b), gained=[False])
+
+        def relabel(*args, **kw):
+            result = self.grade(*args, **kw)
+            result["cases"][:2] = result["cases"][:2][::-1]
+            return result
+
+        def wrong_count(*args, **kw):
+            result = self.grade(*args, **kw)
+            result["counts"]["correct"] = True
+            return result
+
+        for fn, change in (
+            (self.grade, boolean),
+            (relabel, effects),
+            (wrong_count, effects),
+        ):
+            with (
+                self.subTest(fn=fn.__name__),
+                patch.object(preview, "_grade", fn),
+                patch.object(preview.rehearsal, "effects", change),
+            ):
+                with self.assertRaisesRegex(ValueError, "trial evidence"):
+                    preview.compare(self.base, self.extra, self.cases, False)
 
 
 class TrialEvidence(TestCase):

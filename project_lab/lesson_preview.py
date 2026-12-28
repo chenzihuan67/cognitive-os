@@ -41,8 +41,65 @@ def _grade(examples, cases, strict, *, trace=None, checkpoint=None):
     return rehearsal._grade(combined, answers, known)
 
 
+def _verify_changes(before, after, changes, trace, cases, known):
+    """Check both grades and the exact case order before any omission trial.
+
+    Use local answers, not the two sets of derived outcomes. No question
+    positions or answer strings are added to the Studio report.
+    """
+
+    def check(condition):
+        require(condition, "inconsistent trial evidence")
+
+    check(len(trace) == 2)
+    correct, wrong = [], []
+    for grade, predictions in zip((before, after), trace, strict=True):
+        check(len(predictions) == len(cases) == len(grade["cases"]))
+        counts = dict(correct=0, wrong=0, held=0, novel_wrong=0, novel_held=0)
+        hits, mistakes = set(), set()
+        for i, ((truth, _, _), reply, row) in enumerate(
+            zip(cases, predictions, grade["cases"], strict=True)
+        ):
+            check(reply is None or reply in known)
+            if reply is None:
+                kind = "held"
+            elif reply == truth:
+                kind = "correct"
+                hits.add(i)
+            else:
+                kind = "wrong"
+                mistakes.add(i)
+            if truth not in known:
+                kind = "novel_" + kind
+            check(row["outcome"] == kind)
+            counts[kind] += 1
+        check(
+            type(grade["counts"]) is dict
+            and grade["counts"] == counts
+            and all(type(n) is int for n in grade["counts"].values())
+        )
+        correct.append(hits)
+        wrong.append(mistakes)
+    expected = dict(
+        gained=sorted(correct[1] - correct[0]),
+        lost=sorted(correct[0] - correct[1]),
+        new_errors=sorted(wrong[1] - wrong[0]),
+        errors_no_longer_returned=sorted(wrong[0] - wrong[1]),
+    )
+    check(
+        type(changes) is dict
+        and changes == expected
+        and all(
+            type(row) is list and all(type(i) is int for i in row)
+            for row in changes.values()
+        )
+    )
+
+
 def compare(base, additions, cases, strict, *, trace=None, checkpoint=None):
     require(type(strict) is bool)
+    if trace is None:
+        trace = []
     known = {k for k, _, _ in base}
     require(
         {k for k, _, _ in additions} <= known, "new classes require a separate trial"
@@ -57,6 +114,7 @@ def compare(base, additions, cases, strict, *, trace=None, checkpoint=None):
     if checkpoint is not None:
         checkpoint()
     changes = rehearsal.effects(before, after)
+    _verify_changes(before, after, changes, trace, cases, known)
     return dict(
         before=before["counts"],
         after=after["counts"],
@@ -348,6 +406,12 @@ def preview(
             base + extra + tests,
             selected=state,
             check=deadline.check,
+        )
+        deadline.check()
+        require(
+            [proof["item"] for _, _, proof, _ in rows]
+            == [row[0] for row in base + extra + tests],
+            "lesson observation order changed",
         )
         binding = digest(
             encoded(
