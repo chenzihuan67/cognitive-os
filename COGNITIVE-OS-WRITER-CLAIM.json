@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-recheck-83c1f11-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-dense-ddef777-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 03:46:34 UTC",
-  "scope": "Personal isolated project_lab and media_lab only. Verify live owner material and revision checks at use and return, and visual evidence without acoustic peaks. No production, private data, model calls, Windows or hosted work.",
+  "claimedAt": "2026-12-28 04:15:25 UTC",
+  "scope": "Personal isolated project_lab and media_lab only. Verify dense synthetic owner transactions with no retained items, timely withdrawal, independent Studio and lesson recovery. No production, private data, model calls, Windows or hosted tasks.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "ddef777d0030e2bf9c2bdf008e44e33fff378e70",
-  "releasedAt": "2026-12-28 04:05:35 UTC",
-  "status": "Eight isolated experiment commits. See project_lab/UNHEARD-REVIEW.md, UNHEARD-REVIEW.json and PROGRESS.md. Timed lessons verify revision before decode and match the grant before counting. Ordered scans, sound, event and scene processing stop at live checkpoints. Separate Linux CPU batches 15, 7, 13 passed 48, 49, 42 at respective versions. Four annotated actions without an in-window peak retained periodic images. No recognition claim, full regression, Windows or deployment.",
-  "next": "Verify current handoff and claim. Assess cost of repeated full validation for dense synthetic clips under short grants without caching authorization, changing deadlines or repeating the 480-frame runs. Only independently authorized new data can support fresh blind evaluation."
+  "experimentHead": "ddef777d0030e2bf9c2bdf008e44e33fff378e70"
 }
