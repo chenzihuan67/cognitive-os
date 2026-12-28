@@ -386,12 +386,13 @@ def managed_launch(store,directory,base,*,stop_event=None,no_browser=False,
         return _supervise(store,directory,base,options,software_root,stop_event,no_browser,follow_signed_releases)
 
 
-def _supervise(store,directory,base,options,software_root,stop_event,no_browser,follow_signed_releases=False):
+def _supervise(store,directory,base,options,software_root,stop_event,no_browser,follow_signed_releases=False,*,pinned=None):
     """Opt-in signed update stream, real boot probe, graceful drain and rollback.
 
     Selection is independent of the running process and can only be changed by
     this locally launched stable supervisor or a local owner command.
     """
+    if pinned is not None:require(SHA.fullmatch(pinned) and not follow_signed_releases)
     feed=None
     if follow_signed_releases:
         from .signed_feed import SignedFeed
@@ -400,7 +401,9 @@ def _supervise(store,directory,base,options,software_root,stop_event,no_browser,
     while True:
         state=store.status()
         pending=state['pending']
-        if pending and not state['trial'] and state['automatic'] and not update_hold(store.instance):
+        if pinned is not None:
+            require(state['active']==pinned and state['trial'] is None and pending is None)
+        if pinned is None and pending and not state['trial'] and state['automatic'] and not update_hold(store.instance):
             passed=store.qualify(pending)
             if stop_event is not None and stop_event.is_set():return 0
             if passed and not update_hold(store.instance):
@@ -438,7 +441,7 @@ def _supervise(store,directory,base,options,software_root,stop_event,no_browser,
                         feed.poll(store)
                     current=store.status()
                     pending=current['pending']
-                    if pending and current['automatic'] and not update_hold(store.instance):
+                    if pinned is None and pending and current['automatic'] and not update_hold(store.instance):
                         passed=store.qualify(pending)
                         if stop_event is not None and stop_event.is_set():
                             child.stdin.write('STOP\n');child.stdin.flush();break
