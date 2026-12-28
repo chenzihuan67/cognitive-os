@@ -30,6 +30,14 @@
     {
       "commit": "4d20afd4b75c15720981224ad8654a8b38d7bd34",
       "tree": "872c2e1e70deee8f35cafdf935be6d045f330b12"
+    },
+    {
+      "commit": "b43c56f130e29bb23ff1b0fc2e5dfcec5f583401",
+      "tree": "8f3e1a9b8c208e22b6d61ff6e547529ef5dcb2e5"
+    },
+    {
+      "commit": "d767ed2400692f2a18d1bac74545779c0dc562fd",
+      "tree": "c44d09deb2adb5df37ab6fbacabd18daec4a1dc0"
     }
   ],
   "studio": {
@@ -127,6 +135,30 @@
       "old_grants_invalidated_each": 2,
       "late_results_delivered": 0,
       "new_gain_only_reviews": 2
+    },
+    "paired_positions": {
+      "commit": "d767ed2400692f2a18d1bac74545779c0dc562fd",
+      "two_further_invalid_reports_blocked": 2,
+      "known": {
+        "questions": 3,
+        "all_known": true,
+        "trajectories": 15625,
+        "distinct_valid": 14935,
+        "checked": 58861,
+        "refused": 43926
+      },
+      "includes_novel_valid_trajectories": 23679,
+      "initial_revision_tests": {
+        "batch": 15,
+        "passed": 40
+      },
+      "final_subset": {
+        "passed": 26,
+        "skipped": 0,
+        "failed": 0
+      },
+      "final_15_collected_only": 41,
+      "owner_only": true
     }
   },
   "synchronization": {
