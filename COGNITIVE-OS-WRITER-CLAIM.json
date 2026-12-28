@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-mini-4807106-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-snap-6e9dadc-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 12:34:11 UTC",
-  "scope": "Optional local Studio development center and independently removable WeChat and Douyin native starter modules. Synthetic offline only.",
+  "claimedAt": "2026-12-28 12:46:25 UTC",
+  "scope": "Local mini center controlled templates, project snapshots, validation and restore.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "6e9dadc9f3851bda97ab9da5c3ca1802ee3ec4b4",
-  "status": "6e9dadc optional local Studio mini program center, separate native starter packs and one-use downloads. 12+6 targeted tests, offline Chromium and CLI checks. No official build, live service, private data or model calls. See mini_center/README.md.",
-  "releasedAt": "2026-12-28 12:41:33 UTC",
-  "next": "Continue isolated static templates, project versions and validation. No untrusted builds without OS isolation."
+  "status": "Isolated synthetic fixtures in snap-6e9dadc only."
 }
