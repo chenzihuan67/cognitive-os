@@ -119,7 +119,8 @@ class Desk:
                 require(template is None and color is None and type(revision) is int
                         and 0 < revision < expected, "请选择历史版本")
                 _, template, color = snapshots.read_version(db, project, revision)
-            return snapshots.compare(current, (expected + 1, template, color))
+            from .proposal import preview
+            return preview(current, template, color)
 
     @staticmethod
     def _check_review(db, project, expected, template, color, reviewed):

@@ -187,6 +187,11 @@ def report(desk, project, receipts, show):
 
 def _deliver(path, data, publish):
     """Only link a fully written and verified file. Never replace another export."""
+    if os.name == "nt":
+        # Windows rename refuses to replace an existing file. Close before
+        # publication and never retry a grant after an uncertain outcome.
+        _publish_closed(path, data, publish)
+        return
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".mini-", suffix=".part") as out:
         require(out.write(data) == len(data), "工程未写完")
         out.flush()
@@ -199,6 +204,18 @@ def _deliver(path, data, publish):
         os.fsync(directory)
     finally:
         os.close(directory)
+
+
+def _publish_closed(path, data, publish):
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".mini-", suffix=".part",
+                                     delete=False) as out:
+        require(out.write(data) == len(data), "工程未写完")
+        out.flush()
+        os.fsync(out.fileno())
+        out.seek(0)
+        require(out.read(len(data) + 1) == data, "工程回读不符")
+    # Keep a failed .part for inspection, never claim it as a delivery.
+    publish(lambda: os.rename(out.name, path))
 
 
 def manage(desk, ask, show):
