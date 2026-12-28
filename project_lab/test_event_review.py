@@ -425,6 +425,26 @@ class Review(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "request changed"):
                 self.ask(events=self.events[:1], expected_binding=bound["binding"])
 
+    def test_withdraw_after_first_event_classifier_stops_scoring(self):
+        from project_lab import scenes
+
+        original = scenes.classifier
+        built = []
+
+        def withdraw(*args, **kw):
+            result = original(*args, **kw)
+            if not built:
+                self.live().withdraw(self.refs[0][0])
+            built.append(True)
+            return result
+
+        with (
+            patch.object(scenes, "classifier", side_effect=withdraw),
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            self.ask(cross_sample=True)
+        self.assertEqual(len(built), 1)
+
     def test_changed_or_retired_while_encoding(self):
         def drop(im):
             self.owner.drop_index(self.second)

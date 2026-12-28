@@ -279,14 +279,17 @@ def suggest(
         targets, calls = _encode(asset, blob, batches, encoders, guard)
 
         def vote(i):
+            guard()
             return scenes._checks(
                 [(name, v[i], ok) for name, v, ok in support],
                 [(v[i], ok) for v, ok in targets],
                 strict_frames=True,
+                checkpoint=guard,
             )
 
         decisions = []
         for left, right, (vectors, _) in zip(vote(0), vote(1), targets, strict=True):
+            guard()
             decision = rehearsal._consensus(left.decision(), right.decision())
             if veto:
                 decision = veto(decision, vectors)

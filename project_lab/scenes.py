@@ -448,30 +448,49 @@ def suggest(
         expected_binding,
         cross_sample,
     )
-    # Never hold a transaction during decode. Fail closed if the inventory moves.
-    checked = [(term, v, transitions.usable(*media)) for term, v, media in rows]
+
+    def checkpoint():
+        # The views already bind revision and authority. Retirement need not
+        # change either. Never hold the transaction while decoding or voting.
+        with view.transaction() as (db, _):
+            require(
+                indexes.review_generation(db) == generation,
+                "inventory changed (index retired during review)",
+            )
+
+    checked = []
+    for term, vectors, media in rows:
+        checkpoint()
+        checked.append((term, vectors, transitions.usable(*media)))
 
     def votes(i):
         support = [(name, v[i], ok) for name, v, ok in checked[: len(refs)]]
         queries = [(v[i], ok) for _, v, ok in checked[len(refs) :]]
+        checkpoint()
         primary = _checks(
-            support, [(m[:5], ok) for m, ok in queries], strict_frames=strict_frames
+            support,
+            [(m[:5], ok) for m, ok in queries],
+            strict_frames=strict_frames,
+            checkpoint=checkpoint,
         )
         additional = [
             (j, m[5:], ok) for j, (m, ok) in enumerate(queries) if len(m) == 10
         ]
         extra = {}
         if additional:
+            checkpoint()
             values = _checks(
                 support,
                 [(m, ok) for _, m, ok in additional],
                 strict_frames=strict_frames,
+                checkpoint=checkpoint,
             )
             extra = {v[0]: c for v, c in zip(additional, values, strict=True)}
         return primary, extra
 
     left, extra_left = votes(0)
     right, extra_right = votes(1)
+    checkpoint()
     results = []
     for j, (proof, x, y) in enumerate(
         zip(proofs[len(refs) :], left, right, strict=True)

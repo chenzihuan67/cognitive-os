@@ -660,6 +660,44 @@ class ProjectScenes(unittest.TestCase):
                 )
             rebuild()
 
+    def test_withdrawal_stops_later_picture_checks(self):
+        original = scenes.transitions.usable
+        checked = []
+
+        def remove(*args):
+            result = original(*args)
+            if not checked:
+                self.live().withdraw(self.target[0])
+            checked.append(result)
+            return result
+
+        with (
+            patch.object(scenes.transitions, "usable", side_effect=remove),
+            patch.object(scenes, "_checks", wraps=scenes._checks) as scores,
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            self.ask()
+        self.assertEqual(len(checked), 1)
+        scores.assert_not_called()
+
+    def test_unchanged_material_cannot_outlive_retirement_during_scoring(self):
+        original = scenes.classifier
+        built = []
+
+        def retire(*args, **kwargs):
+            result = original(*args, **kwargs)
+            if not built:
+                self.live().drop_index(Fixed())
+            built.append(True)
+            return result
+
+        with (
+            patch.object(scenes, "classifier", side_effect=retire),
+            self.assertRaisesRegex(ValueError, "retired during review"),
+        ):
+            self.ask(strict_frames=True)
+        self.assertEqual(len(built), 1)
+
     def test_stale_after_identical_replacement_during_review(self):
         inventory = self.owner.indexes()
         request = self.ask()["binding"]
