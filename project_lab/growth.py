@@ -4,7 +4,7 @@ from collections import Counter
 from copy import deepcopy
 
 from media_lab.portable import digest, encoded, require
-from . import indexes, rehearsal, visual
+from . import indexes, rehearsal
 
 
 def inspect(view, profile, examples, cases):
@@ -17,9 +17,8 @@ def inspect(view, profile, examples, cases):
     except KeyError:
         raise ValueError("lesson source not active") from None
     # Read pixels once. The row order for scoring matches visual.suggest.
-    verified = [
-        (name, vectors, visual._check_image(*media)) for name, vectors, media in rows
-    ]
+    checkpoint = indexes.review_checkpoint(view, before["receipt"], generation)
+    verified = rehearsal._replay(rows, checkpoint)
     count = len(order)
     train = dict(zip(canonical, verified[:count], strict=True))
     known = {name for name, _, _ in train.values()}
@@ -36,7 +35,8 @@ def inspect(view, profile, examples, cases):
         if any(support[name] < 2 for name in known):
             # An absent rival cannot turn a previously known test into a novel one.
             return None
-        blind = rehearsal._predict(selected, questions, 0)
+        blind = rehearsal._predict(selected, questions, 0, checkpoint=checkpoint)
+        checkpoint()
         result = rehearsal._grade(blind, answers, known)
         scored[key] = result
         return result

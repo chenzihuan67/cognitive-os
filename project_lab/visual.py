@@ -8,7 +8,7 @@ from media_lab.lessons import observation
 from media_lab.library import independent
 from media_lab.portable import label, number, receipt, require
 from media_lab.vision import normalized, profile
-from .indexes import local_generation
+from .indexes import local_generation, review_checkpoint
 
 
 def _scores(q, groups):
@@ -105,6 +105,12 @@ def suggest(lib, model, key, index, examples):
     generation, stamp, ident, rows, blobs = _read(
         lib, model, key, index, refs, pictures=True
     )
+    checkpoint = review_checkpoint(lib, stamp, generation)
+
+    def usable(media):
+        checkpoint()
+        return _check_image(*media)
+
     q = rows[0][1]
     groups = defaultdict(list)
     for term, x in rows[1:]:
@@ -113,7 +119,8 @@ def suggest(lib, model, key, index, examples):
     reason = "duplicate"
     if _distinct([x for term, x in rows]):
         reason = "blank"
-        if all(_check_image(*p) for p in blobs):
+        if all(usable(p) for p in blobs):
+            checkpoint()
             winner, reason, score, gap = _scores(q, groups)
     # A cache can be dropped without changing the project version.
     latest, new, again, check, _ = _read(lib, model, key, index, refs, pictures=False)

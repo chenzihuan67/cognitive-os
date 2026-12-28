@@ -92,8 +92,8 @@ class Replay(unittest.TestCase):
     def test_discard_if_index_retires_after_scoring(self):
         f = rehearsal._predict
 
-        def remove(*args):
-            val = f(*args)
+        def remove(*args, **kwargs):
+            val = f(*args, **kwargs)
             if self.p.indexes()["profiles"]:
                 self.p.retire_index(
                     **self.p.plan_retirement(
@@ -103,10 +103,13 @@ class Replay(unittest.TestCase):
             return val
 
         with (
-            patch.object(rehearsal, "_predict", side_effect=remove),
+            patch.object(rehearsal, "_predict", side_effect=remove) as scores,
+            patch.object(rehearsal, "_grade", wraps=rehearsal._grade) as grade,
             self.assertRaisesRegex(ValueError, "inventory changed"),
         ):
             self.check()
+        scores.assert_called_once()
+        grade.assert_not_called()
 
     def test_discard_if_owner_withdraws_during_replay(self):
         f = visual._check_image

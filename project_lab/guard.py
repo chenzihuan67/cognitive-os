@@ -35,8 +35,9 @@ def rank(query, prototypes):
     return first if values[first] > values[second] else None
 
 
-def predict(examples, negatives, tests, slot):
+def predict(examples, negatives, tests, slot, *, checkpoint=lambda: None):
     """Strictly beat every reviewed negative even after omitting any one positive."""
+    checkpoint()
     pos = [(term, v[slot]) for term, v, _ in examples]
     variants = centers(pos)
     reverse = [v[slot] for _, v, _ in negatives]
@@ -52,6 +53,7 @@ def predict(examples, negatives, tests, slot):
     valid = all(ok for _, _, ok in examples + negatives)
 
     def inspect(q, ok):
+        checkpoint()
         if not valid or not ok:
             return None, "blank"
         if not visual._distinct([q, *refs]):
@@ -97,13 +99,16 @@ def suggest(view, first, second, examples, negatives, targets):
     before, generation, rows = rehearsal._read(
         view, profiles, refs, checks, pending=True, positives=cut
     )
-    checked = [
-        (name, vectors, visual._check_image(*media)) for name, vectors, media in rows
-    ]
+    checkpoint = indexes.review_checkpoint(view, before["receipt"], generation)
+    checked = rehearsal._replay(rows, checkpoint)
     positive = checked[:cut]
     outside = checked[cut : len(refs)]
     tests = [(v, ok) for _, v, ok in checked[len(refs) :]]
-    a, b = [predict(positive, outside, tests, slot) for slot in (0, 1)]
+    a, b = [
+        predict(positive, outside, tests, slot, checkpoint=checkpoint)
+        for slot in (0, 1)
+    ]
+    checkpoint()
     results = []
     for (k, n, _), x, y in zip(checks, a, b, strict=True):
         vote = rehearsal._consensus(x, y)

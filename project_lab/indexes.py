@@ -102,6 +102,19 @@ def local_generation(view, db):
     return ("session", view.identity, retirement(db))
 
 
+def review_checkpoint(view, stamp, generation):
+    """Reopen between owner review steps, including transient sessions."""
+
+    def check():
+        with view.transaction() as (db, doc):
+            require(
+                receipt(doc) == stamp and local_generation(view, db) == generation,
+                "inventory changed (missing or replaced index or revised material)",
+            )
+
+    return check
+
+
 def inspect(view, *, expected_retirement=None, expected_review=None):
     with view.transaction() as (db, doc):
         if expected_retirement is not None:

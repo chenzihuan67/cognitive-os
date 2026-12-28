@@ -9,7 +9,7 @@ from media_lab.lessons import observation
 from media_lab.library import independent
 from media_lab.portable import label, number, receipt, require
 from media_lab.vision import normalized, profile
-from .indexes import local_generation
+from .indexes import local_generation, review_checkpoint
 
 
 def _delta(pair):
@@ -163,22 +163,31 @@ def suggest(view, model, key, first, last, examples, *, preview=False):
     ident = profile(model)
     args = (view, ident, model.dimension, key, first, last, refs)
     generation, before, labels, pairs, proof = _bound(*args, True)
-    usable_rows = [usable(*row) for row in proof]
-    latest, after, current, again, _ = _bound(*args, False)
-    require(
-        profile(model) == ident
-        and generation == latest
-        and before == after
-        and current == labels
-        and all(
-            (x == y).all()
-            for p, q in zip(pairs, again, strict=True)
-            for x, y in zip(p, q, strict=True)
-        ),
-        "observation changed",
-    )
+    checkpoint = review_checkpoint(view, before, generation)
+    usable_rows = []
+    for row in proof:
+        checkpoint()
+        usable_rows.append(usable(*row))
+
+    def verify():
+        checkpoint()
+        latest, after, current, again, _ = _bound(*args, False)
+        require(
+            profile(model) == ident
+            and generation == latest
+            and before == after
+            and current == labels
+            and all(
+                (x == y).all()
+                for p, q in zip(pairs, again, strict=True)
+                for x, y in zip(p, q, strict=True)
+            ),
+            "observation changed",
+        )
+
+    verify()
     result = dict(
-        receipt=after,
+        receipt=before,
         profile=ident,
         item=key,
         units=[first, last],
@@ -186,12 +195,14 @@ def suggest(view, model, key, first, last, examples, *, preview=False):
         confirmed=False,
         committed=False,
     )
-    result.update(_decision(again, usable_rows, labels))
+    result.update(_decision(pairs, usable_rows, labels))
     if preview:
         result["without"] = []
         for n, ref in enumerate(refs, 1):
-            alt = _decision(again, usable_rows, labels, n)
+            checkpoint()
+            alt = _decision(pairs, usable_rows, labels, n)
             result["without"].append(
                 dict(omitted=ref[0], effect=_effect(result, alt), **alt)
             )
+    verify()
     return result

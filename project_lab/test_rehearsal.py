@@ -156,6 +156,23 @@ class Trial(unittest.TestCase):
                 item[side]["cases"][-1], dict(reason="blank", outcome="held")
             )
 
+    def test_withdrawal_after_first_case_stops_both_profiles(self):
+        original = visual._scores
+
+        def stop(*args):
+            result = original(*args)
+            self.owner.withdraw(self.cases[-1][0])
+            return result
+
+        with (
+            patch.object(visual, "_scores", side_effect=stop) as vote,
+            patch.object(rehearsal, "_grade", wraps=rehearsal._grade) as grade,
+            self.assertRaisesRegex(ValueError, "stale"),
+        ):
+            self.compare()
+        vote.assert_called_once()
+        grade.assert_not_called()
+
     def test_midflight_retirement_and_revision(self):
         original = visual._check_image
         for action in ("retire", "correct"):
@@ -174,10 +191,13 @@ class Trial(unittest.TestCase):
                 return original(*args)
 
             with (
-                patch.object(visual, "_check_image", side_effect=interrupt),
+                patch.object(visual, "_check_image", side_effect=interrupt) as images,
+                patch.object(rehearsal, "_predict", wraps=rehearsal._predict) as scores,
                 self.assertRaises(ValueError),
             ):
                 self.compare()
+            self.assertEqual(images.call_count, 1)
+            scores.assert_not_called()
             self.assertTrue(fired)
             if action == "retire":
                 self.owner.index(self.models[0])
@@ -213,11 +233,12 @@ class Trial(unittest.TestCase):
                     return old(*args)
 
                 with (
-                    patch.object(visual, "_check_image", side_effect=replace),
+                    patch.object(visual, "_check_image", side_effect=replace) as reads,
                     self.assertRaisesRegex(ValueError, "changed"),
                 ):
                     call()
                 self.assertTrue(changed)
+                self.assertEqual(reads.call_count, 1)
                 fresh = call()
                 if "binding" in start:
                     self.assertNotEqual(start.pop("binding"), fresh.pop("binding"))

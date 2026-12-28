@@ -200,6 +200,34 @@ class Owner(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.result()
 
+    def test_stop_after_direction_or_final_omission_before_return(self):
+        decide = transitions._decision
+        owner = self.live()
+        for preview, stop in ((False, 1), (True, 1), (True, 4)):
+            with self.subTest(preview=preview, stop=stop):
+
+                def interrupt(*args):
+                    row = decide(*args)
+                    if calls.call_count == stop:
+                        if stop == 4:
+                            owner.withdraw(self.query)
+                        else:
+                            owner.drop_index(self.model)
+                    return row
+
+                with (
+                    patch.object(
+                        transitions, "_decision", side_effect=interrupt
+                    ) as calls,
+                    self.assertRaisesRegex(ValueError, "stale|changed"),
+                ):
+                    owner.transition(
+                        self.query, 0, 1, self.model, self.refs, preview=preview
+                    )
+                self.assertEqual(calls.call_count, stop)
+                if stop != 4:
+                    owner.index(self.model)
+
     def test_rebuilt_identical_transition_index_during_replay(self):
         previous = self.result()
         before = self.live().indexes()
@@ -216,10 +244,11 @@ class Owner(unittest.TestCase):
             return original(*args)
 
         with (
-            patch.object(transitions, "usable", side_effect=replace),
+            patch.object(transitions, "usable", side_effect=replace) as replays,
             self.assertRaisesRegex(ValueError, "changed"),
         ):
             self.result()
+        replays.assert_called_once()
         self.assertTrue(rebuilt)
         self.assertEqual(previous, self.result())
 

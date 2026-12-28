@@ -79,7 +79,16 @@ def _read(view, profiles, examples, cases, *, pending=False, positives=None):
     return status, generation, records
 
 
-def _predict(support, tests, slot):
+def _replay(rows, checkpoint):
+    checked = []
+    for name, vectors, media in rows:
+        checkpoint()
+        checked.append((name, vectors, visual._check_image(*media)))
+    checkpoint()
+    return checked
+
+
+def _predict(support, tests, slot, *, checkpoint=lambda: None):
     """The query side receives no label, history, source key or position."""
     groups = defaultdict(list)
     for name, vec, ok in support:
@@ -88,6 +97,7 @@ def _predict(support, tests, slot):
     clear = all(ok for _, _, ok in support)
 
     def predict(vec, ok):
+        checkpoint()
         q = vec[slot]
         if not visual._distinct([q, *refs]):
             return None, "duplicate"
@@ -97,6 +107,14 @@ def _predict(support, tests, slot):
         return (None if reason else term), reason
 
     return [predict(*test) for test in tests]
+
+
+def _paired(train, tests, checkpoint):
+    predictions = []
+    for slot in range(2):
+        predictions.append(_predict(train, tests, slot, checkpoint=checkpoint))
+        checkpoint()
+    return predictions
 
 
 def _grade(rows, answers, known):
@@ -152,12 +170,11 @@ def compare(view, old, new, examples, cases):
     refs, checks = _refs(examples, cases)
     before, generation, rows = _read(view, profiles, refs, checks)
     # Replay pixels once across both encoders, with no database locks during decoding.
-    checked = [
-        (name, vectors, visual._check_image(*media)) for name, vectors, media in rows
-    ]
+    checkpoint = indexes.review_checkpoint(view, before["receipt"], generation)
+    checked = _replay(rows, checkpoint)
     train = checked[: len(refs)]
     tests = [(v, ok) for _, v, ok in checked[len(refs) :]]
-    predictions = [_predict(train, tests, i) for i in range(2)]
+    predictions = _paired(train, tests, checkpoint)
     answers = [name for name, _, _ in checked[len(refs) :]]
     known = {r[0] for r in train}
     a, b = [_grade(preds, answers, known) for preds in predictions]
@@ -207,12 +224,11 @@ def agree(view, baseline, candidate, examples, targets):
     require(all(type(row) in (list, tuple) and len(row) == 2 for row in targets))
     refs, checks = _refs(examples, [(k, n, 0) for k, n in targets], pending=True)
     before, generation, rows = _read(view, profiles, refs, checks, pending=True)
-    checked = [
-        (name, vectors, visual._check_image(*media)) for name, vectors, media in rows
-    ]
+    checkpoint = indexes.review_checkpoint(view, before["receipt"], generation)
+    checked = _replay(rows, checkpoint)
     train = checked[: len(refs)]
     tests = [(v, ok) for _, v, ok in checked[len(refs) :]]
-    left, right = [_predict(train, tests, i) for i in range(2)]
+    left, right = _paired(train, tests, checkpoint)
     results = [
         dict(item=k, unit=n, confirmed=False, **_consensus(a, b))
         for (k, n, _), a, b in zip(checks, left, right, strict=True)
