@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-preview-consistency-8b835e0-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-cue-review-ad7e722-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 00:24:17 UTC",
-  "scope": "Isolated project_lab only. Check authorized duration bounds and paired trial totals before owner confirmation. Synthetic CPU and temporary Studio, no models, hosted jobs, Windows, or production.",
+  "claimedAt": "2026-12-28 00:31:51 UTC",
+  "scope": "Isolated project_lab only. Align authorized local cue, reel, and frame review checks. Verify trial count limits and synthetic timing drift. Linux CPU and temporary Studio only. No remote jobs, models, Windows or production changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "ad7e7224f31bd018642d69633c52e526424868f7",
-  "releasedAt": "2026-12-28 00:29:47 UTC",
-  "status": "Linux CPU and temporary Studio only. See project_lab/PREVIEW-CHECKS.md, PREVIEW-CHECKS.json and PROGRESS.md. Fixed inconsistent owner previews before callback in fa15566. Batch 17 passed 113/113. Five split-window checks, zero payload reads. Withdrawal stopped the sixth. 73814 valid synthetic lesson aggregates and 51840 duration tables checked. Two commits verified with zero push workflows. No model, Windows or production changes.",
-  "next": "Check handoff and claim. Review cue and ordered-frame projection before owner callbacks. Keep optional authorizations separate. Predeclare any new time drift controls. No real media or hosted CI."
+  "experimentHead": "ad7e7224f31bd018642d69633c52e526424868f7"
 }
