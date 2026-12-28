@@ -97,6 +97,19 @@ def dispatch(app, action, args):
     return methods[action](**args)
 
 
+def _local_dispatch(app, action, args):
+    """Only the local handler can signal an already armed terminal."""
+    desk = getattr(app, "_owner_desk", None)
+    if desk is not None and action in ("reviewOpen", "reviewHere", "reviewLeave"):
+        return desk.signal(action, args)
+    result = dispatch(app, action, args)
+    if desk is not None and action == "snapshot":
+        offer = desk.signal(action, args)
+        if offer:
+            result["local_review"] = offer
+    return result
+
+
 def server(app, companion_port=None):
     if companion_port is not None and (type(companion_port) is not int or not 1 <= companion_port <= 65535):
         raise ValueError("invalid companion port")
@@ -144,7 +157,7 @@ def server(app, companion_port=None):
                 length, = self.headers.get_all("Content-Length",[])
                 tools.require(0 < int(length) <= 12<<20,"请求过大")
                 request = json.loads(self.rfile.read(int(length)))
-                result = dispatch(app,request["action"],request["args"])
+                result = _local_dispatch(app,request["action"],request["args"])
                 if request["action"] == "snapshot" and companion_port is not None:
                     result["companion_port"] = companion_port
                 body = json.dumps(result,ensure_ascii=False).encode()

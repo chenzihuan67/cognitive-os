@@ -55,11 +55,11 @@ function tell(text="",error=false){
   clearTimeout(toast);$("status").textContent=text;$("status").className=error?"error":"";
   if(text&&!error)toast=setTimeout(()=>tell(),6000);
 }
-async function api(action,args={}) {
+async function api(action,args={},keepalive=false) {
   if(remote)return remoteTasks.api(action,args);
   let res;
   try{
-    res=await fetch("/api",{method:"POST",headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
+    res=await fetch("/api",{method:"POST",keepalive,headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
   }catch{
     $("connection").textContent="连接中断";
     throw Error("工作台连接中断，请重新打开启动窗口提供的页面。先核对任务状态，避免重复提交。");
@@ -372,7 +372,55 @@ bind($("inspect"),async()=>{
   modal(m.label||m.name,el("p","SHA-256　"+meta.digest),el("h3","许可信息"),el("pre",meta.license||"暂无许可信息，请核对发布方。"),details("模型与工作流",meta));
 });
 
+// The local terminal owns the grant, preview and final decision.
+let localChoice=null;
+function drawReview(){
+  const b=$("localReview");
+  b.hidden=Boolean(remote)||!project()||project().closed||
+    !(localChoice||state.local_review?.project===pid);
+  b.textContent=localChoice?"退出复核":"本机复核";
+}
+function leaveReview(){
+  const row=localChoice;
+  if(!row)return;
+  localChoice=null;
+  clearTimeout(row.timer);
+  if(row.handle)api("reviewLeave",{handle:row.handle},true).catch(()=>{});
+  drawReview();
+}
+async function signalReview(row){
+  if(row!==localChoice)return;
+  try{
+    if(!await api("reviewHere",{handle:row.handle}))throw Error();
+    if(row===localChoice)row.timer=setTimeout(()=>signalReview(row),1000);
+  }catch{
+    if(row===localChoice){leaveReview();tell("本机复核已结束或连接已中断");}
+  }
+}
+$("localReview").onclick=async()=>{
+  if(localChoice){leaveReview();return;}
+  if(remote||!project()||project().closed||state.local_review?.project!==pid)return;
+  const row=localChoice={};
+  const invitation=state.local_review;
+  delete state.local_review;
+  drawReview();
+  try{
+    row.handle=await api("reviewOpen",invitation);
+    if(!row.handle)throw Error();
+    if(row!==localChoice){
+      await api("reviewLeave",{handle:row.handle},true);
+      return;
+    }
+    tell("请在本机终端核对用途和范围，离开项目将取消复核。");
+    await signalReview(row);
+  }catch{
+    if(row===localChoice){leaveReview();tell("本机复核不可用，请刷新",true);}
+  }
+};
+window.addEventListener("pagehide",leaveReview);
+
 function navigate(next,k,switching=false){
+  leaveReview();
   menu(false);if(!switching)remember();view=next;limit=30;tell();
   $("heading").textContent=$("breadcrumb").textContent=views[view];
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
@@ -410,7 +458,7 @@ document.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{
 });
 $("all").onclick=()=>navigate("tasks");
 $("newProject").onclick=()=>{
-  menu(false);$("welcome").hidden=false;$("cancelCreate").hidden=!project();$("title").focus();
+  leaveReview();menu(false);$("welcome").hidden=false;$("cancelCreate").hidden=!project();$("title").focus();
 };
 $("cancelCreate").onclick=()=>$("welcome").hidden=true;
 $("projectForm").onsubmit=async e=>{
@@ -424,6 +472,7 @@ $("projectForm").onsubmit=async e=>{
 bind($("close"),async()=>{
   const id=pid;
   if(!confirm("结项「"+project().title+"」将删除本项目的暂存输入与草稿。保留已验收成果和回执，不清理独立备份或引擎缓存。确认结项？"))return;
+  leaveReview();
   await api("close",{project:id});
   for(const k of drafts.keys())if(k.startsWith(id))drafts.delete(k);
   for(const k of edits.keys())if(JSON.parse(k)[0]===id)edits.delete(k);
@@ -578,6 +627,8 @@ function taskRow(t){
   buttons.append(more);return box;
 }
 function draw(){
+  if(!project()||project().closed)leaveReview();
+  drawReview();
   projectList();controls();
   $("projectName").textContent=project()?.title||"未选择项目";
   $("close").hidden=!project()||project().closed;

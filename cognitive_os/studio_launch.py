@@ -67,3 +67,15 @@ def review_projects(instance, choices):
     except (Exception, KeyboardInterrupt):
         # No request details or local paths on a shared launcher screen.
         return "unavailable"
+
+
+def review_selected(app, project, owner, grant):
+    """Block on the trusted foreground terminal for one local Studio selection.
+
+    Use the same opt-in Studio object as the local handler. A browser refresh
+    can see the invitation but cannot supply grants or confirm the report.
+    """
+    try:
+        return app._owner_desk.follow(project, owner, grant)
+    except (Exception, KeyboardInterrupt):
+        return "unavailable"

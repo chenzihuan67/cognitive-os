@@ -2683,6 +2683,120 @@ class _Panel:
 
 
 @skipUnless(DEPS, "public video wheels")
+class SelectedReview(TestCase):
+    setUp = IndexedCues.setUp
+    app = ProjectReview.app
+
+    def exercise(self, action):
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import nullcontext
+        from time import sleep
+        from cognitive_os.studio import Studio
+        from cognitive_os.studio_launch import review_selected
+        from cognitive_os.studio_server import _local_dispatch as local, dispatch
+        from project_lab import owner_console
+
+        _, (one, two) = self.app()
+        app = Studio(self.config, owner_reviews=True)
+
+        def preview():
+            if action == "idle":
+                sleep(0.1)
+                return None
+            if action == "leave":
+                self.assertTrue(local(app, "reviewLeave", handle))
+            if action == "switch":
+                app.select_owner_review(one, self.owner, self.g)
+            return "a"
+
+        panel = _Panel(preview)
+        with (
+            patch.object(owner_console, "_terminal", return_value=nullcontext(panel)),
+            ThreadPoolExecutor(1) as pool,
+        ):
+            job = pool.submit(review_selected, app, two, self.owner, self.g)
+            try:
+                for _ in range(100):
+                    offer = local(app, "snapshot", {}).get("local_review")
+                    if offer or job.done():
+                        break
+                    sleep(0.01)
+                self.assertEqual(set(offer), {"project", "offer"})
+                self.assertEqual(offer["project"], two)
+                self.assertNotIn("local_review", dispatch(app, "snapshot", {}))
+                self.assertNotIn(
+                    "local_review", local(Studio(self.config), "snapshot", {})
+                )
+                with self.assertRaises(KeyError):
+                    dispatch(app, "reviewOpen", offer)
+                for bad in (
+                    dict(offer, project=one),
+                    dict(offer, grant=self.g),
+                    dict(offer, path="movie"),
+                ):
+                    self.assertIsNone(local(app, "reviewOpen", bad))
+                handle = dict(handle=local(app, "reviewOpen", offer))
+                self.assertTrue(handle["handle"])
+                self.assertIsNone(local(app, "reviewOpen", offer))
+                self.assertFalse(panel.history)
+                self.assertIsNone(local(app, "reviewLeave", dict(handle="old")))
+                if action == "before":
+                    self.assertTrue(local(app, "reviewLeave", handle))
+                else:
+                    self.assertTrue(local(app, "reviewHere", handle))
+                status = job.result(timeout=8)
+            finally:
+                app.cancel_owner_review()
+        self.assertIsNone(local(app, "reviewHere", handle))
+        self.assertNotIn("local_review", local(app, "snapshot", {}))
+        self.assertFalse(panel.visible)
+        tasks = Studio(self.config).snapshot()["tasks"]
+        if action == "before":
+            self.assertEqual((status, tasks, panel.history), ("closed", [], []))
+        else:
+            (task,) = tasks
+            self.assertEqual(task["project"], two)
+            self.assertEqual(len(panel.history), 3)
+            if action == "accept":
+                self.assertEqual(
+                    (status, task["state"]), ("report_accepted", "accepted")
+                )
+            else:
+                self.assertIn(status, ("closed", "unavailable"))
+                self.assertEqual(task["state"], "cancelled")
+
+    def test_accept(self):
+        self.exercise("accept")
+
+    def test_leave_before_acknowledgement(self):
+        self.exercise("before")
+
+    def test_leave_during_confirmation(self):
+        self.exercise("leave")
+
+    def test_switch_during_confirmation(self):
+        self.exercise("switch")
+
+    def test_disconnect_while_visible(self):
+        self.exercise("idle")
+
+    def test_timeout_cannot_revive(self):
+        from project_lab.owner_console import _Selection
+        from time import monotonic
+
+        expiry = coverage._Expiry(
+            coverage._owner_clock(self.owner._view), self.g["expires"]
+        )
+        row = _Selection("one", expiry)
+        with patch("time.monotonic", return_value=monotonic()) as tick:
+            handle = row.signal("reviewOpen", dict(project="one", offer=row.offer))
+            self.assertTrue(row.signal("reviewHere", dict(handle=handle)))
+            tick.return_value += 5
+            self.assertIsNone(row.signal("reviewHere", dict(handle=handle)))
+            self.assertTrue(row.is_set())
+
+
+@skipUnless(DEPS, "public video wheels")
 class LocalLauncher(TestCase):
     setUp = IndexedCues.setUp
     app = ProjectReview.app

@@ -185,6 +185,69 @@ def _open_project(app, project):
         )
 
 
+class _Selection:
+    """A browser can signal presence, never start computation or accept."""
+
+    def __init__(self, project, deadline):
+        from secrets import token_urlsafe
+
+        self.project = project
+        self.deadline = deadline
+        self.offer = token_urlsafe()
+        self.handle = token_urlsafe()
+        self.ready = Event()
+        self.armed = False
+        self._lock = Lock()
+        self._closed = False
+        self._until = None
+
+    def _expired(self):
+        from time import monotonic
+
+        if self._until is not None and monotonic() >= self._until:
+            self._closed = True
+        if self.deadline.clock.now() >= self.deadline.end:
+            self._closed = True
+        return self._closed
+
+    def is_set(self):
+        with self._lock:
+            return self._expired()
+
+    def set(self):
+        with self._lock:
+            self._closed = True
+            self.ready.set()
+
+    def signal(self, action, args):
+        from time import monotonic
+
+        with self._lock:
+            if self._expired():
+                return None
+            if action == "snapshot":
+                if self._until is None:
+                    return {"project": self.project, "offer": self.offer}
+                return None
+            if action == "reviewOpen":
+                if self._until is None and args == {
+                    "project": self.project,
+                    "offer": self.offer,
+                }:
+                    self._until = monotonic() + 5
+                    return self.handle
+            elif self._until is not None and args == {"handle": self.handle}:
+                if action == "reviewLeave":
+                    self._closed = True
+                elif action == "reviewHere":
+                    self._until = monotonic() + 5
+                else:
+                    return None
+                self.ready.set()
+                return True
+            return None
+
+
 class ProjectDesk:
     """One selection per local Studio. Slots only exist in this owner process."""
 
@@ -207,13 +270,37 @@ class ProjectDesk:
         with self._lock:
             return self._slots.setdefault(project, len(self._slots) + 1)
 
-    def select(self, project, owner, grant):
+    def signal(self, action, args):
+        with self._lock:
+            if isinstance(self._current, _Selection) and self._current.armed:
+                return self._current.signal(action, args)
+        return None
+
+    def follow(self, project, owner, grant, *, screen=None):
+        deadline = coverage._Expiry(
+            coverage._owner_clock(owner._view), grant["expires"]
+        )
+        request = _Selection(project, deadline)
+        try:
+            _, show = self.select(project, owner, grant, request=request)
+            while not request.ready.wait(0.25):
+                if request.is_set():
+                    return "unavailable"
+                _open_project(self._app, project)
+            return show(screen=screen)
+        finally:
+            request.set()
+            with self._lock:
+                if self._current is request:
+                    self._current = None
+
+    def select(self, project, owner, grant, *, request=None):
         """Return (local project number, single-use open action).
 
         Switching projects invalidates the original selection even if the new
         request fails, or the owner immediately switches back to the first.
         """
-        ended = Event()
+        ended = Event() if request is None else request
         with self._lock:
             if self._current is not None:
                 self._current.set()
@@ -226,6 +313,8 @@ class ProjectDesk:
         with self._lock:
             require(not ended.is_set())
             slot = self._slots.setdefault(project, len(self._slots) + 1)
+            if request is not None:
+                request.armed = True
 
         def show(*, screen=None):
             # A delayed callback must never clear another project's screen.
