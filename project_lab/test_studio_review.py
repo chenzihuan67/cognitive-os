@@ -1270,6 +1270,77 @@ class ProjectReview(TestCase):
             self.assertEqual(clean["active_items"], 1)
             self.assertEqual(clean["totals"]["items_without_rows"], 1)
 
+    def test_close_after_acceptance_withholds_late_counts_for_that_project_only(self):
+        from cognitive_os.studio import Studio
+        from project_lab import studio_project
+
+        app, (target, other) = self.app()
+        original = app.decide
+        calls = []
+
+        def close_selected(ident, action, *args, **kwargs):
+            original(ident, action, *args, **kwargs)
+            if action == "accept":
+                reopened = Studio(self.config)
+                reopened.close_project(target)
+                calls.append(ident)
+
+        with patch.object(app, "decide", side_effect=close_selected):
+            with self.assertRaises(ValueError):
+                studio_project.review(
+                    app, target, self.owner, self.g, decide=lambda _: True
+                )
+        (task,) = app.snapshot()["tasks"]
+        self.assertEqual(calls, [task["id"]])
+        self.assertEqual(task["state"], "accepted")
+        self.assertEqual(
+            json.loads(app.result(task["id"])[1]),
+            {"owner_review": dict(known_sum=1, missing=0, rows=1)},
+        )
+        result = studio_project.review(
+            app, other, self.owner, self.g, decide=lambda _: True
+        )
+        self.assertEqual(result["status"], "report_accepted")
+        self.assertTrue(result["totals"])
+
+    def test_close_view_while_final_host_snapshot_is_released(self):
+        from contextlib import contextmanager
+        from threading import Event
+        from project_lab import studio_project
+
+        app, (target, _) = self.app()
+        transaction, decide = app.transaction, app.decide
+        accepted, closed = Event(), Event()
+
+        def accept(ident, action, *args, **kwargs):
+            decide(ident, action, *args, **kwargs)
+            if action == "accept":
+                accepted.set()
+
+        @contextmanager
+        def snapshot(write=True):
+            with transaction(write) as db:
+                yield db
+            if not write and accepted.is_set():
+                closed.set()
+
+        with (
+            patch.object(app, "transaction", snapshot),
+            patch.object(app, "decide", accept),
+        ):
+            with self.assertRaises(ValueError):
+                studio_project._review(
+                    app,
+                    target,
+                    self.owner,
+                    self.g,
+                    choose=lambda *_: True,
+                    cancelled=closed.is_set,
+                )
+        self.assertTrue(closed.is_set())
+        (task,) = app.snapshot()["tasks"]
+        self.assertEqual(task["state"], "accepted")
+
     def test_host_reopen_keeps_only_operation_not_result(self):
         from cognitive_os.studio import Studio
         from project_lab import studio_project

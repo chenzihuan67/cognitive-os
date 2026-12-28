@@ -197,7 +197,21 @@ def _review(app, project, owner, grant, *, choose, cancelled=lambda: False):
         # An accepted host marker cannot be undone. If the selected view
         # closed while the host was committing it, withhold the late reply.
         require(not cancelled(), "review closed before delivery")
-        deadline.check()
+        # Another Studio instance may already have closed this project.
+        # The constant marker survives closure, the temporary counts do not.
+        with owner._view.transaction() as (db, _):
+            source(db)
+            with app.transaction(False) as host:
+                task, record = bound(host)
+                require(
+                    task["state"] == "accepted"
+                    and not task["revoked"]
+                    and task["hash"] == checksum
+                    and record["owner"] == app.policy("report", "owner review"),
+                    "accepted review changed",
+                )
+        # Releasing the snapshots can yield to a close or expiry.
+        check_open()
         return result
     finally:
         if not accepted:
