@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-diag-40f1938-ZmYM",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 18:00:35 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "40f1938b52e2f027722f1645bc936937bc173aa4",
-  "status": "Offline host diagnostic integration"
+  "experimentHead": "0b2592926da0de41850debec061953a501489bec",
+  "status": "Local fixed diagnostic and bundled plugin qualification verified on Linux. No remote access or deployment.",
+  "releasedAt": "2026-12-28 18:03:52 UTC",
+  "next": "See project_lab/PROGRESS.md for qualification interruption checks."
 }
