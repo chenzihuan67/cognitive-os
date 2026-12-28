@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-qual-0b25929-fZgU",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 18:16:23 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0b2592926da0de41850debec061953a501489bec",
-  "status": "Checking qualification receipts"
+  "experimentHead": "bcb45693e41567e30b3800625f17164d6ae90c5e",
+  "status": "Qualification interruption receipts and supervised stop checks, 10 synthetic Linux tests passed. No signing or deployment.",
+  "releasedAt": "2026-12-28 18:19:17 UTC",
+  "next": "Review supervisor delivery boundary per project_lab/PROGRESS.md."
 }
