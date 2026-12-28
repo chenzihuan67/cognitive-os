@@ -1,0 +1,178 @@
+"""Offline full Studio page. Requires local Chromium, Playwright and lab wheels."""
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+import json
+from pathlib import Path
+from threading import Event
+from time import sleep
+from unittest.mock import patch
+
+from cognitive_os.studio import Studio
+from cognitive_os.studio_launch import review_selected
+from cognitive_os.studio_server import _local_dispatch
+from . import owner_console
+from .test_studio_review import SelectedReview, _Panel
+
+
+def main(modes=("switch", "leave", "decline", "accept", "reload")):
+    from playwright.sync_api import sync_playwright
+
+    case = SelectedReview()
+    try:
+        case.setUp()
+        _, (one, two) = case.app()
+        app = Studio(case.config, owner_reviews=True)
+        with sync_playwright() as driver:
+            browser = driver.chromium.launch(executable_path="/usr/bin/chromium")
+            try:
+                page = browser.new_page(service_workers="block")
+                page.set_default_timeout(4000)
+                exercise(page, case, app, two, modes)
+            finally:
+                browser.close()
+    finally:
+        case.doCleanups()
+
+
+def exercise(page, case, app, two, modes):
+    base = "http://studio.invalid"
+    folder = Path(__file__).resolve().parents[1] / "cognitive_os"
+    errors = []
+    calls = []
+
+    def intercept(route):
+        req = route.request
+        assets = {
+            "/": "studio.html",
+            "/studio.js": "studio.js",
+            "/studio.css": "studio.css",
+        }
+        for url, name in assets.items():
+            if req.url == base + url and req.method == "GET":
+                return route.fulfill(path=folder / name)
+        if req.url == base + "/api" and req.method == "POST":
+            msg = req.post_data_json
+            action = msg["action"]
+            if action in (
+                "snapshot",
+                "reviewOpen",
+                "reviewHere",
+                "reviewLeave",
+                "diagnostics",
+            ):
+                calls.append(action)
+                result = (
+                    {}
+                    if action == "diagnostics"
+                    else _local_dispatch(app, action, msg["args"])
+                )
+                body = json.dumps(result)
+                for secret in (
+                    case.key,
+                    str(case.owner._view.root),
+                    "local-fixture",
+                    "compare_frames",
+                ):
+                    if secret in body:
+                        errors.append("unexpected owner data")
+                return route.fulfill(body=body, content_type="application/json")
+        errors.append("unexpected request")
+        route.abort()
+
+    page.route("**/*", intercept)
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(base + "/#offline")
+    buttons = page.locator("#projects button")
+    buttons.nth(1).wait_for()
+    target = next(
+        i for i in range(2) if two[:6] in buttons.nth(i).get_attribute("title")
+    )
+    review = page.locator("#localReview")
+    assert review.is_hidden()
+    for mode in modes:
+        ready = Event()
+        reply = Event()
+
+        def decide():
+            ready.set()
+            if reply.wait(0.05):
+                return "d" if mode == "decline" else "a"
+            return None
+
+        panel = _Panel(decide)
+        with (
+            ThreadPoolExecutor(1) as pool,
+            patch.object(owner_console, "_terminal", return_value=nullcontext(panel)),
+            patch(
+                "project_lab.project._View.asset", side_effect=AssertionError
+            ) as asset,
+        ):
+            job = pool.submit(review_selected, app, two, case.owner, case.g)
+            try:
+                for _ in range(120):
+                    if _local_dispatch(app, "snapshot", {}).get("local_review"):
+                        break
+                    sleep(0.01)
+                buttons.nth(1 - target).click()
+                with page.expect_response(
+                    lambda r: r.url == base + "/api"
+                    and r.request.post_data_json["action"] == "snapshot"
+                ):
+                    page.locator("#refresh").click()
+                assert review.is_hidden()
+                buttons.nth(target).click()
+                review.click()
+                for _ in range(80):
+                    if ready.is_set():
+                        break
+                    page.wait_for_timeout(40)
+                assert ready.is_set() and panel.visible
+                if mode == "reload":
+                    page.reload()
+                    buttons.nth(1).wait_for()
+                elif mode in ("switch", "leave"):
+                    with page.expect_request(
+                        lambda r: r.url == base + "/api"
+                        and r.post_data_json["action"] == "reviewLeave"
+                    ):
+                        if mode == "switch":
+                            buttons.nth(1 - target).click()
+                        else:
+                            review.click()
+                else:
+                    reply.set()
+                for _ in range(160):
+                    if job.done():
+                        break
+                    page.wait_for_timeout(40)
+                result = job.result(timeout=1)
+                expected = {
+                    "reload": "closed",
+                    "switch": "closed",
+                    "leave": "closed",
+                    "accept": "report_accepted",
+                    "decline": "declined",
+                }
+                assert result == expected[mode], (mode, result, errors)
+                assert not panel.visible
+                asset.assert_not_called()
+                review.wait_for(state="hidden")
+            finally:
+                app.cancel_owner_review()
+    tasks = Studio(case.config).snapshot()["tasks"]
+    assert len(tasks) == len(modes) and all(t["project"] == two for t in tasks)
+    assert sorted(t["state"] for t in tasks) == sorted(
+        "accepted" if mode == "accept" else "cancelled" for mode in modes
+    )
+    assert calls.count("reviewOpen") == len(modes) and not errors, errors
+    print(
+        "offline selected page passed",
+        modes,
+        "leave requests",
+        calls.count("reviewLeave"),
+    )
+
+
+if __name__ == "__main__":
+    main()

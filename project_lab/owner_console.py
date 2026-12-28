@@ -287,6 +287,11 @@ class ProjectDesk:
                 if request.is_set():
                     return "unavailable"
                 _open_project(self._app, project)
+                if request.is_set():
+                    return "unavailable"
+                # Recheck the original owner revision and retirement generation
+                # while waiting, even when the page never replies.
+                request.pending._view.current()
             return show(screen=screen)
         finally:
             request.set()
@@ -308,6 +313,8 @@ class ProjectDesk:
 
         _open_project(self._app, project)
         plan = studio_review.prepare(owner, grant)
+        if request is not None:
+            request.pending = studio_review._Pending(plan)
         clock = coverage._owner_clock(owner._view)
         coverage._Expiry(clock, plan["grant"]["expires"]).check()
         with self._lock:

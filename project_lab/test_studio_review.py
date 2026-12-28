@@ -2683,6 +2683,76 @@ class _Panel:
 
 
 @skipUnless(DEPS, "public video wheels")
+class WaitingReview(TestCase):
+    setUp = IndexedCues.setUp
+    app = ProjectReview.app
+
+    def waiting(self, reason):
+        from concurrent.futures import ThreadPoolExecutor
+        from time import sleep
+        from cognitive_os.studio import Studio
+        from cognitive_os.studio_launch import review_selected
+        from cognitive_os.studio_server import _local_dispatch as local
+        from project_lab import owner_console
+
+        _, (one, _) = self.app()
+        app = Studio(self.config, owner_reviews=True)
+        root = self.owner._view.root
+        fresh = Project(root, head(root))
+        with (
+            patch.object(owner_console, "_terminal") as terminal,
+            patch("project_lab.project._View.asset", side_effect=AssertionError) as raw,
+            ThreadPoolExecutor(1) as pool,
+        ):
+            job = pool.submit(review_selected, app, one, self.owner, self.g)
+            try:
+                for _ in range(120):
+                    offer = local(app, "snapshot", {}).get("local_review")
+                    if offer or job.done():
+                        break
+                    sleep(0.01)
+                self.assertTrue(offer)
+                sleep(0.35)
+                self.assertFalse(job.done())
+                self.assertEqual(local(app, "snapshot", {})["local_review"], offer)
+                if reason == "opened":
+                    handle = local(app, "reviewOpen", offer)
+                    self.assertTrue(handle)
+                    fresh.withdraw(self.key)
+                elif reason == "edit":
+                    fresh.correct(self.key, 0, 0, "local-fixture-1")
+                elif reason == "withdraw":
+                    fresh.withdraw(self.key)
+                else:
+                    app.cancel_owner_review()
+                self.assertEqual(
+                    job.result(timeout=2),
+                    "closed" if reason == "exit" else "unavailable",
+                )
+                self.assertNotIn("local_review", local(app, "snapshot", {}))
+                self.assertIsNone(local(app, "reviewOpen", offer))
+                if reason == "opened":
+                    self.assertIsNone(local(app, "reviewHere", {"handle": handle}))
+                terminal.assert_not_called()
+                raw.assert_not_called()
+                self.assertFalse(Studio(self.config).snapshot()["tasks"])
+            finally:
+                app.cancel_owner_review()
+
+    def test_same_text_revision(self):
+        self.waiting("edit")
+
+    def test_withdraw_while_waiting(self):
+        self.waiting("withdraw")
+
+    def test_owner_shutdown(self):
+        self.waiting("exit")
+
+    def test_withdraw_before_first_presence_signal(self):
+        self.waiting("opened")
+
+
+@skipUnless(DEPS, "public video wheels")
 class SelectedReview(TestCase):
     setUp = IndexedCues.setUp
     app = ProjectReview.app
