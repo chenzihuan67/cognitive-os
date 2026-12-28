@@ -83,6 +83,78 @@ class Desk(TestCase):
         self.assertFalse(row["committed"])
         self.assertEqual(row["finding"], "duration")
 
+    def test_only_authorized_consistent_totals_reach_decide(self):
+        from project_lab import studio_review
+
+        original = coverage._Session.preview
+        shown = []
+
+        def check(grant, changes):
+            def change(jobs, owner, key):
+                preview = original(jobs, owner, key)
+                row = dict(preview["totals"])
+                changes(row)
+                return dict(preview, totals=row)
+
+            with patch.object(coverage._Session, "preview", change):
+                with self.assertRaises(ValueError):
+                    studio_review.once(
+                        self.owner, grant, decide=lambda row: shown.append(row) or False
+                    )
+                self.assertFalse(shown)
+
+        check(
+            self.grant(),
+            lambda row: row.update(covered_ns_ceil=row["covered_ns_floor"] + 2),
+        )
+        check(
+            dict(self.paired(), check_withheld_errors=True),
+            lambda row: row.update(regular_fragile_gain=0, strict_fragile_gain=0),
+        )
+        check(
+            dict(self.paired(), check_removals=True),
+            lambda row: row.update(returned_errors=0, affected_omissions=0),
+        )
+        check(
+            self.paired(),
+            lambda row: row.update(regression_detected=1 - row["regression_detected"]),
+        )
+
+    def test_fractional_grant_complements_are_checked_together(self):
+        from project_lab.owner_console import _summary
+        from project_lab import studio_review
+        from project_lab.project import _View
+
+        key = self.refs[0][0]
+        spec = dict(
+            self.grant(),
+            separate_windows=True,
+            windows=[[key, 0, 4, 3], [key, 4, 8, 3]],
+        )
+        with patch.object(
+            _View, "asset", side_effect=AssertionError("unexpected decode")
+        ):
+            preview = studio_review.once(self.owner, spec)
+        totals = preview["totals"]
+        self.assertEqual(
+            totals,
+            dict(
+                covered_ns_floor=1000000000,
+                covered_ns_ceil=1000000000,
+                unrepresented_ns_floor=1666666666,
+                unrepresented_ns_ceil=1666666667,
+            ),
+        )
+        _summary(spec, preview)
+        # These components cannot sum to 8/3 s.
+        for change in (
+            dict(unrepresented_ns_ceil=1666666666),
+            dict(covered_ns_floor=1000000001, covered_ns_ceil=1000000002),
+            dict(unrepresented_ns_floor=1666666667, unrepresented_ns_ceil=1666666668),
+        ):
+            with self.assertRaises(ValueError):
+                _summary(spec, dict(preview, totals=dict(totals, **change)))
+
     def test_paired_preview_does_not_become_teaching(self):
         from project_lab import studio_review
 
@@ -2536,6 +2608,32 @@ class SwitchProject(TestCase):
 
 
 class DisplayLimits(TestCase):
+    def test_inconsistent_shared_gain_and_harm_never_look_like_progress(self):
+        from pathlib import Path
+        from project_lab.owner_console import _summary
+
+        row = json.loads(Path(__file__).with_name("OWNER-REVIEW.json").read_bytes())[
+            "paired"
+        ]["paired"]
+
+        def show(**changes):
+            return _summary(
+                dict(kind="paired"), dict(committed=False, totals=dict(row, **changes))
+            )
+
+        self.assertTrue(show())
+        for mutation in (
+            dict(regression_detected=0),
+            dict(harmed_cases=0),
+            dict(harmed_cases=1),
+            dict(joint_gained=2),
+            dict(one_mode_gained=25),
+            dict(strict_gained=0),
+            dict(regular_after_answered=1),
+        ):
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                show(**mutation)
+
     def test_channel_partition_needs_exact_active_count_and_consistent_hits(self):
         from project_lab.owner_console import _summary
 

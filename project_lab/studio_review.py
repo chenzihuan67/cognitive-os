@@ -295,6 +295,129 @@ def _error_changes(totals):
     return rows
 
 
+def _duration_bounds(spec, totals):
+    """Use only the granted cuts. No access to assets or the frame index."""
+    from fractions import Fraction
+
+    require(
+        type(totals) is dict
+        and set(totals)
+        == {
+            f"{name}_ns_{side}"
+            for name in ("covered", "unrepresented")
+            for side in ("floor", "ceil")
+        }
+    )
+    require(all(number(n) for n in totals.values()))
+    _, groups = coverage._windows(
+        spec["scope"], spec["windows"], separate_windows=spec["separate_windows"]
+    )
+    span = Fraction()
+    for _, cuts in groups:
+        for a, b in cuts:
+            span = coverage._Duration._add(span, Fraction(*b) - Fraction(*a))
+    require(0 < span <= 128 * 120)
+    low = high = 0
+    for name in ("covered", "unrepresented"):
+        a, b = totals[name + "_ns_floor"], totals[name + "_ns_ceil"]
+        require(b - a in (0, 1))
+        low += a
+        high += b
+    # Exact ticks are singletons. Any nonintegral component makes both
+    # endpoints of the sum unattainable, even if the total is integral.
+    ns = span * 1_000_000_000
+    require(low == ns == high or low < ns < high)
+
+
+def _trial_counts(spec, totals):
+    """Check grant and shared count identities before deciding or rendering."""
+    from .studio_lessons import _OUTCOMES, _EFFECTS, validate_returns
+
+    require(type(totals) is dict and all(number(v) for v in totals.values()))
+    modes = ("regular", "strict")
+    phases = ("before", "after")
+    removals = spec.get("check_removals", False)
+    returns = spec.get("check_withheld_errors", False)
+    require(type(removals) is bool and type(returns) is bool)
+    allowed = {
+        "cases",
+        "joint_gained",
+        "one_mode_gained",
+        "regression_detected",
+        "harmed_cases",
+    }
+    for mode in modes:
+        allowed.update(
+            f"{mode}_{phase}_{key}"
+            for phase in phases
+            for key in (*_OUTCOMES, "answered")
+        )
+        allowed.update(
+            f"{mode}_{key}"
+            for key in (*_EFFECTS, "wrong_to_held", "regression_detected")
+        )
+        if removals:
+            allowed.update((mode + "_fragile_gain", mode + "_gain_lost_to_wrong"))
+    if returns:
+        allowed.update(("returned_errors", "affected_omissions"))
+    require(set(totals) == allowed and 0 < totals["cases"] <= 32)
+    # One question can be wrong under more than one omission.
+    require(all(totals[k] <= totals["cases"] for k in allowed - {"affected_omissions"}))
+    if removals or returns:
+        additions = spec.get("additions")
+        require(type(additions) is list and 1 <= len(additions) <= 32)
+    withheld = _withheld(totals)
+    errors = _error_changes(totals)
+    n = totals["cases"]
+    if "cases" in spec:
+        require(n == len(spec["cases"]))
+    gains = []
+    harms = []
+    for mode in modes:
+
+        def count(name):
+            return totals[mode + "_" + name]
+
+        for phase in phases:
+            prefix = phase + "_"
+            require(
+                count(prefix + "answered")
+                == n - count(prefix + "held") - count(prefix + "novel_held")
+            )
+        gained, lost, new = count("gained"), count("lost"), count("new_errors")
+        require(count("before_correct") - lost == count("after_correct") - gained >= 0)
+        require(count("regression_detected") == int(bool(lost or new)))
+        gains.append(gained)
+        harms.extend((lost, new))
+        if removals:
+            fragile, wrong = count("fragile_gain"), count("gain_lost_to_wrong")
+            require(wrong <= fragile <= gained)
+            if len(additions) == 1:
+                require(fragile == gained and wrong == errors[mode]["corrected"])
+    if returns:
+        validate_returns(totals, totals, len(additions))
+    joint, one, harm = (
+        totals["joint_gained"],
+        totals["one_mode_gained"],
+        totals["harmed_cases"],
+    )
+    require(joint <= min(gains) and 2 * joint + one == sum(gains))
+    # A strict-only loss was correct under regular both times. A
+    # strict-only new error was already wrong under regular. These two
+    # groups and the cases harmed under regular are pairwise disjoint.
+    lost, new, strict_lost, strict_new = harms
+    extra_lost = max(0, strict_lost - lost)
+    extra_wrong = max(0, strict_new - new)
+    require(max(lost, new) + extra_lost + extra_wrong <= harm <= sum(harms))
+    require(errors["strict"]["corrected"] <= min(joint, errors["regular"]["corrected"]))
+    # Strict can withhold but cannot replace an answer. A gain under
+    # either rule precludes a loss or a new error under the other.
+    require(
+        joint + one + harm <= n and totals["regression_detected"] == int(bool(harm))
+    )
+    return withheld, errors
+
+
 def once(owner, grant, *, decide=None):
     """The optional trusted local UI callback can accept a report only.
 
@@ -317,22 +440,35 @@ def _once(owner, grant, *, decide, host_guard):
         try:
             require(jobs.run(owner, task) == "review")
             preview = jobs.preview(owner, task)
+            require(
+                type(preview) is dict and set(preview) == {"active_items", "totals"}
+            )
+            require(
+                number(preview["active_items"], 1) and type(preview["totals"]) is dict
+            )
             require(all(number(x) for x in preview["totals"].values()))
             finding = spec["kind"]
-            if finding == "sound":
+            if finding == "duration":
+                _duration_bounds(spec, preview["totals"])
+            elif finding == "sound":
                 from .sound_windows import validate_counts
 
                 validate_counts(preview["totals"])
             if spec["kind"] == "paired":
                 from .joint_control import review
 
+                require(
+                    preview["active_items"]
+                    == sum(len(spec[k]) for k in ("examples", "additions", "cases"))
+                )
+                withheld, errors = _trial_counts(spec, preview["totals"])
                 finding = review(preview["totals"])
             proposal = dict(**preview, finding=finding, committed=False)
             if spec["kind"] == "paired":
                 # Derived locally from already permitted counts. Never send
                 # more data to the worker or convert withheld answers to wins.
-                proposal["withheld_by_strict"] = _withheld(preview["totals"])
-                proposal["error_changes"] = _error_changes(preview["totals"])
+                proposal["withheld_by_strict"] = withheld
+                proposal["error_changes"] = errors
                 if spec.get("check_removals", False):
                     proposal["fragile_gain_detected"] = any(
                         preview["totals"][m + "_fragile_gain"]

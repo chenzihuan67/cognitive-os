@@ -51,42 +51,12 @@ def _lesson_line(title, correct, wrong, held, answered, cases):
 
 
 def _lesson_rows(spec, totals):
-    from .studio_lessons import _OUTCOMES, _EFFECTS, validate_returns
-
     modes = (("regular", "普通"), ("strict", "严格"))
     phases = (("before", "前"), ("after", "后"))
+    withheld, errors = studio_review._trial_counts(spec, totals)
     removals = spec.get("check_removals", False)
     returns = spec.get("check_withheld_errors", False)
-    require(type(removals) is bool and type(returns) is bool)
-    allowed = {
-        "cases",
-        "joint_gained",
-        "one_mode_gained",
-        "regression_detected",
-        "harmed_cases",
-    }
-    for mode, _ in modes:
-        allowed.update(
-            f"{mode}_{phase}_{key}"
-            for phase, _ in phases
-            for key in (*_OUTCOMES, "answered")
-        )
-        allowed.update(
-            f"{mode}_{key}"
-            for key in (*_EFFECTS, "wrong_to_held", "regression_detected")
-        )
-        if removals:
-            allowed.update((mode + "_fragile_gain", mode + "_gain_lost_to_wrong"))
-    if returns:
-        allowed.update(("returned_errors", "affected_omissions"))
-    require(set(totals) == allowed and 0 < totals["cases"] <= 32)
-    # One question can be wrong under more than one omission.
-    require(all(totals[k] <= totals["cases"] for k in allowed - {"affected_omissions"}))
-    if removals or returns:
-        additions = spec.get("additions")
-        require(type(additions) is list and 1 <= len(additions) <= 32)
-    withheld = studio_review._withheld(totals)
-    errors = studio_review._error_changes(totals)
+    additions = spec.get("additions")
     rows = ["试学前后   正确 / 错误 / 暂缓   ·   仅限本组题，不能推及其他来源"]
     for mode, title in modes:
         for phase, tag in phases:
@@ -130,10 +100,6 @@ def _lesson_rows(spec, totals):
             gained = totals[mode + "_gained"]
             lost = totals[mode + "_fragile_gain"]
             wrong = totals[mode + "_gain_lost_to_wrong"]
-            require(wrong <= lost <= gained <= totals[mode + "_after_correct"])
-            if len(additions) == 1:
-                # Removing the sole example reproduces the baseline.
-                require(lost == gained and wrong == errors[mode]["corrected"])
             counts.append(f"{title} {gained}/{wrong}/{lost - wrong}")
         if any(totals[m + "_gained"] for m, _ in modes):
             rows.append(
@@ -145,7 +111,6 @@ def _lesson_rows(spec, totals):
                 "撤例复核 · 没有新增答对的题" + ("" if returns else "，其他题未统计")
             )
     if returns:
-        validate_returns(totals, totals, len(additions))
         eligible = withheld["after"]["wrong"]
         if not eligible:
             rows.append("严格规则没有额外暂缓错题，无法检验复现。")
@@ -229,14 +194,7 @@ def _summary(spec, preview):
         if not totals["indexed_cues"]:
             extra.append("零命中不能证明没有语音或字幕。")
     elif kind == "duration":
-        require(
-            set(totals)
-            == {
-                f"{key}_ns_{side}"
-                for key in ("covered", "unrepresented")
-                for side in ("floor", "ceil")
-            }
-        )
+        studio_review._duration_bounds(spec, totals)
     else:
         from .sound_windows import validate_counts
 
