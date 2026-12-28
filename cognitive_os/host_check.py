@@ -29,6 +29,12 @@ def _decode(code, raw):
 
 def diagnose():
     """Check the co-installed plugin only. Never import a user/site fallback."""
+    return _check_core(ROOT)
+
+
+def _check_core(core):
+    """Called only for this kit or a verified owner-selected release."""
+
     try:
         plugin = ROOT / "mini_center"
         if plugin.is_symlink() or plugin.resolve() != plugin:
@@ -42,13 +48,19 @@ def diagnose():
             file = plugin / (name + ".py")
             if file.resolve() != file or not file.is_file():
                 return _result("incomplete")
+        for name in ("cognitive_os/__init__.py", "init_instance.py", "check_instance.py"):
+            file = core / name
+            if file.resolve() != file or not file.is_file():
+                return _result("incomplete")
         env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR", "SYSTEMDRIVE") if k in os.environ}
         with tempfile.TemporaryDirectory() as tmp:
             env.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), tmp))
             proc = subprocess.run(
                 [sys.executable, "-I", "-S", "-B", "-X", "utf8", "-c",
                  "import sys;sys.path.insert(0,sys.argv.pop(1));"
-                 "from mini_center.owner import main;sys.exit(main())", str(ROOT), "--check"],
+                 "import cognitive_os,init_instance,check_instance;"
+                 "sys.path.insert(0,sys.argv.pop(1));"
+                 "from mini_center.owner import main;sys.exit(main())", str(core), str(ROOT), "--check"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 cwd=tmp, env=env, timeout=45, check=False)
         return _decode(proc.returncode, proc.stdout)

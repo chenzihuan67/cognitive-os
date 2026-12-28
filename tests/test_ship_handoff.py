@@ -39,6 +39,33 @@ class Handoff(unittest.TestCase):
         return self.enterContext(patch.object(handoff.ExistingStore, "validate",
                                 side_effect=lambda c: self.store.slot(c) / "code"))
 
+    def test_tools_need_verified_selection_and_local_confirmation(self):
+        with patch("cognitive_os.host_check._check_core") as probe:
+            self.assertEqual(handoff.check_tools(self.root, Mock(side_effect=AssertionError)), 1)
+            self.stub()
+            self.assertEqual(handoff.check_tools(self.root, lambda _: ""), 2)
+            probe.assert_not_called()
+            self.launch.assert_not_called()
+
+    def test_tools_use_only_selected_core(self):
+        self.stub()
+        result = dict(scope="local_synthetic", connection="not_checked", state="verified", web_hook=False)
+        with patch("cognitive_os.host_check._check_core", return_value=result) as probe:
+            self.assertEqual(handoff.check_tools(self.root, lambda _: "CHECK"), 0)
+            probe.assert_called_once_with(self.store.slot(ACTIVE) / "code")
+        self.assertEqual(json.loads(self.output.getvalue()), result)
+        self.launch.assert_not_called()
+
+    def test_tools_drop_late_success(self):
+        self.stub()
+        def change(core):
+            with closing(self.store.db()) as db, db:
+                db.execute("UPDATE release_intent SET pending=?", (NEXT,))
+            return {"state": "verified"}
+        with patch("cognitive_os.host_check._check_core", side_effect=change):
+            self.assertEqual(handoff.check_tools(self.root, lambda _: "CHECK"), 1)
+        self.assertEqual(json.loads(self.output.getvalue()), {"state": "selection_changed"})
+
     def test_no_initialization(self):
         self.assertEqual(handoff.run(self.root), 1)
         self.assertEqual(list(self.root.parent.iterdir()), [self.root])

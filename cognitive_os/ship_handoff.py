@@ -86,15 +86,39 @@ def run(directory, *, launch=False, ask=input, software_root=None, disks=(), rem
                           pinned=plan["active"])
 
 
+def check_tools(directory, ask=input):
+    """Never pass the instance, configuration or owner data to the test."""
+    from .host_check import _check_core
+    directory = Path(directory).absolute()
+    plan = inspect(directory)
+    if plan["state"] != "verified":
+        print(json.dumps(plan))
+        return 1
+    if ask("仅对本人受信安装的已选签名核心运行临时合成自检。输入 CHECK 确认 > ") != "CHECK":
+        return 2
+    require(inspect(directory) == plan)
+    core = ExistingStore(directory).slot(plan["active"]) / "code"
+    result = _check_core(core)
+    if inspect(directory) != plan:
+        print(json.dumps({"state": "selection_changed"}))
+        return 1
+    print(json.dumps(result))
+    return 0 if result["state"] == "verified" else 1
+
+
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--instance", required=True, type=Path)
-    parser.add_argument("--reuse", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--reuse", action="store_true")
+    mode.add_argument("--check-tools", action="store_true")
     parser.add_argument("--software-root", type=Path)
     parser.add_argument("--disk", action="append", type=Path, default=[])
     parser.add_argument("--remote-port", type=int, default=51191)
     args = parser.parse_args()
     try:
+        if args.check_tools:
+            return check_tools(args.instance)
         return run(args.instance, launch=args.reuse, software_root=args.software_root,
                    disks=args.disk, remote_port=args.remote_port)
     except (*INVALID_SLOT, sqlite3.Error, ImportError, OverflowError):

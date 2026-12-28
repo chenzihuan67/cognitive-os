@@ -87,6 +87,16 @@ class Handoff(unittest.TestCase):
             self.assertEqual(log[-1], "回退码 " + resume.checkpoint(desk, slots))
         self.assertNotIn(self.handle, next(s for s in log if "宿主回执" in s))
 
+    def test_optional_advice_missing_does_not_break_handoff(self):
+        import sys
+        inputs = iter(["OPEN", self.handle, "1", "B", "J", "2", "1", "AUTO", "", ""])
+        lines = []
+        with patch.dict(sys.modules, {"mini_center.advice": None}):
+            resume.console(lambda _: next(inputs), lines.append)
+        self.assertTrue(any("缺少兼容" in line for line in lines))
+        with workspace.reopen(self.handle) as (desk, slots):
+            self.assertEqual(desk.version(slots[0]), (1, "catalog", "jade"))
+
     def test_interrupted_session(self):
         inputs = iter(["OPEN", self.handle, "1", "J", "3", "1", "AUTO"])
         with patch.object(host, "_worker") as worker, self.assertRaises(StopIteration):

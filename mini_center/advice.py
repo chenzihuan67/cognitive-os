@@ -1,7 +1,7 @@
 """Optional, project-free model advice. Only static plan data may leave here."""
 import json
 
-from cognitive_os.adapters.commercial import Approval
+from cognitive_os.adapters.commercial import Approval, Route
 from .proposal import preview
 from .templates import COLORS, TEMPLATES
 
@@ -40,7 +40,6 @@ def suggest(current, route, approval=None):
 
 def _fixture(current):
     from time import monotonic
-    from cognitive_os.adapters.commercial import Route
 
     template = "catalog" if current[1] == "booking3" else "booking3"
     text = json.dumps(dict(template=template, color="blue"))

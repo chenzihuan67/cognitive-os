@@ -309,7 +309,11 @@ def run(desk, slots, ask=input, show=print, *, approved=None):
                     break
                 try:
                     if action == "B":
-                        from .advice import review
+                        try:
+                            from .advice import review
+                        except ImportError:
+                            show("当前核心缺少兼容的离线建议组件。可继续 E 编辑或 J 任务。")
+                            continue
                         review(desk, project, choice, ask, show)
                     elif action == "S":
                         report(desk, project, receipts, show)

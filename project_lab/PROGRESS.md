@@ -693,3 +693,10 @@ Studio-03.zip SHA256 580a0da575ef3c3e500b6c977c5737714823e3da881cb4080da9892db8a
 - 项目升版或模块安装再卸载，原宿主预检仍报 queued。现在派发前阻止启动，子进程仍独立验证。原交接测试中同项目旧计划改查 stale，同时直接核对数据库仍是 queued，未批量处理。另验预检中到期未追加。
 - Linux 最终定向 49/49，tests.test_archive_jobs、test_mini_jobs、test_mini_host、test_mini_workspace、test_workspace_advice。无真实实例、联网模型、官方编译、Windows 或部署。旧插件、同权限篡改和原地覆盖不在本次保证内。
 - 下一步核对本机开发任务在已有工作区重开时的明确授权与可用性，特别是终端正常退出前已同意 AUTO 却在执行前取消或断开时的回执。先查已有覆盖，不重跑已验队列矩阵。继续固定开发工具的静态校验，保持官方编译状态独立。
+
+## 复用历史 Ship 的开发检查（接 aaddfe5）
+
+- 先读 studio_kit/CONTINUITY.zh-CN.md。PR #6 已有实际重启恢复、签名版本手动暂存和自动拉取的独立证据。后续运行版本报告 bf16a932，当前在线和版本未知。无需用户转发历史对话、凭据或反复试装。
+- 复用 ship_handoff 原选择核验与 host_check。增加互斥 --check-tools，显式本机确认后用已选核心检查管理端插件，前后重验。旧核心缺商业适配器时 B 原会中断整个终端，现提示后可继续。
+- Linux 定向 52/52，test_ship_handoff、test_host_check、test_mini_host、test_commercial_advice、test_workspace_advice。签名选择编排用桩。另按 PR 记录两个提交取所需核心 Python 模块并逐文件对 Git blob，bf16a932 和 e9f0c1b 均先复现 B 中断，修后固定自检 verified、web_hook=false，B 提示后 AUTO 保存、重开、另一项目未变。仅隔离合成，不是完整 Windows 包、真实登录、签名、部署或官方编译。
+- 后续优先复用签名管理入口、固定本机工具与已有回执。查验工作台静态工具和本机控制台的能力提示是否对应实际可用组件，勿重建远程连接、触碰真实设备或重复上述测试。
