@@ -117,6 +117,36 @@ def counters(report, count):
     return row
 
 
+def _check_positions(sides, row):
+    """Strict can hide an answer but never substitute a different one.
+
+    A strict-only change must refer to an answer that persisted under
+    regular. Changes on other questions cannot supply these slots.
+    Keep all positions on the owner side.
+    """
+    regular, strict = sides["regular"], sides["strict"]
+    reserved = set().union(*regular.values())
+    for kind, left, entered in (
+        ("correct", "lost", "gained"),
+        ("wrong", "errors_no_longer_returned", "new_errors"),
+    ):
+        extra = (strict[left] - regular[left]) | (strict[entered] - regular[entered])
+        require(reserved.isdisjoint(extra), "inconsistent paired positions")
+        # A stable regular answer cannot be both correct and wrong.
+        reserved.update(extra)
+
+        def retained(mode):
+            before = row[mode + "_before_" + kind]
+            if kind == "wrong":
+                before += row[mode + "_before_novel_wrong"]
+            return before - row[mode + "_" + left]
+
+        require(
+            len(extra) + retained("strict") <= retained("regular"),
+            "insufficient persistent answers",
+        )
+
+
 def joint(report, count):
     """Never hide new errors behind a net improvement or count one case twice."""
     result = {"cases": count}
@@ -137,6 +167,7 @@ def joint(report, count):
         for key in ("correct", "wrong", "novel_wrong"):
             field = f"_{phase}_{key}"
             require(result["strict" + field] <= result["regular" + field])
+    _check_positions(sides, result)
     a, b = sides.values()
     harmed = set()
     for mode, side in sides.items():
@@ -282,6 +313,14 @@ class Request:
         if self.check_withheld_errors:
             counts = report["withheld_errors"]
             require(set(counts) == {"returned_errors", "affected_omissions"})
+            if len(self.groups[1]) == 1:
+                # The only omission restores the baseline. A strict error
+                # returns precisely when it disappeared under strict but
+                # remained an error under regular on the same question.
+                key = "errors_no_longer_returned"
+                cleared = set(report["strict"]["changes"][key])
+                persistent = cleared.difference(report["regular"]["changes"][key])
+                require(counts["returned_errors"] == len(persistent))
             row.update(counts)
         if self.compare_modes:
             paired_counts(

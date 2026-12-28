@@ -45,6 +45,25 @@ class Counters(TestCase):
                         with self.assertRaises(ValueError):
                             trial.counters(report, 3)
 
+    def test_one_unchanged_answer_cannot_be_both_correct_and_wrong(self):
+        regular = sample()
+        regular["changes"] = {key: [] for key in regular["changes"]}
+        regular["regression_detected"] = False
+        strict = sample()
+        strict["before"].update(held=1, wrong=0)
+        strict["after"].update(held=1, correct=0)
+        strict["changes"].update(
+            lost=[0], new_errors=[1], gained=[], errors_no_longer_returned=[]
+        )
+        for side in (regular, strict):
+            del side["committed"], side["model_calls"]
+        report = dict(regular=regular, strict=strict, committed=False, model_calls=0)
+        # Both changed positions can be backed by separate stable answers.
+        self.assertEqual(trial.joint(report, 2)["harmed_cases"], 2)
+        strict["changes"]["new_errors"] = [0]
+        with self.assertRaises(ValueError):
+            trial.joint(report, 2)
+
     def test_shared_harm_is_one_case(self):
         r = sample()
         common = {k: r[k] for k in ("model_calls", "committed")}
@@ -470,6 +489,34 @@ class Studio(TestCase):
                     regular=side(["b", "a", "a"], ["b", "a", None], labels),
                     strict=side(["b", "a", None], [None, "a", None], labels),
                     withheld_errors=dict(returned_errors=0, affected_omissions=0),
+                ),
+            )
+        )
+        # Margins admit a pairing, but the cleared strict mistake was
+        # assigned to the case that regular got right throughout.
+        controls.append(
+            (
+                1,
+                2,
+                dict(
+                    regular=side(["b", "b"], ["a", "b"], ["a", "b"]),
+                    strict=side(["a", "a"], ["a", None], ["a", "b"]),
+                    removals=dict(
+                        regular=dict(fragile_gain=1, gain_lost_to_wrong=1), strict=kept
+                    ),
+                ),
+            )
+        )
+        # The strict error that disappears is the regular correction.
+        # Only the other regular error persists, so it cannot return.
+        controls.append(
+            (
+                1,
+                3,
+                dict(
+                    regular=side(["b", "a", None], ["a", "a", None], labels),
+                    strict=side(["b", None, None], [None, None, None], labels),
+                    withheld_errors=dict(returned_errors=1, affected_omissions=1),
                 ),
             )
         )
