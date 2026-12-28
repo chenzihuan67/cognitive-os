@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-integrate-6ffa6c7-20261228",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 16:58:50 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "6ffa6c767781d3d586ce608c3f46fcb65ad216f0",
-  "status": "Independent Linux packaging, no real data, deployment or API usage."
+  "experimentHead": "114876b944e6f25eec88d8ba1ef57ec741006a91",
+  "status": "Integrated synthetic Studio trial verified from extracted package. Common offline mini plan and two commercial text protocol adapters. No deployment, credentials or remote API usage.",
+  "releasedAt": "2026-12-28 17:04:42 UTC",
+  "next": "See project_lab/PROGRESS.md and studio_kit/README.md. Isolated reopen/rollback and desktop integration."
 }
