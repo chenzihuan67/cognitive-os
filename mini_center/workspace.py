@@ -1,0 +1,219 @@
+"""Offline Linux rehearsal. Only explicitly created synthetic workspaces, no discovery."""
+import argparse
+import base64
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import tempfile
+
+from init_instance import initialize
+from cognitive_os.studio import Studio
+from cognitive_os.studio_server import _local_dispatch
+from cognitive_os.studio_tools import require
+from cognitive_os.vault_candidate import plain
+from . import TARGETS, attach
+from .templates import TEMPLATES
+
+NAMES = {"wechat": "微信", "douyin": "抖音"}
+TONES = {"jade": "青绿", "blue": "蓝色"}
+FILES = ("instance.toml", ".cognitive-os/studio.sqlite3", ".cognitive-os/mini-packs-v1.sqlite3")
+
+
+class Rehearsal(Studio):
+    """The local page sees only the slot currently selected at the console."""
+    _mini_demo = True
+    selection = None
+
+    def snapshot(self):
+        chosen = self.selection
+        projects = []
+        if chosen:
+            slot, ident = chosen
+            with self.transaction(False) as db:
+                if db.execute("SELECT 1 FROM projects WHERE id=? AND closed=0", (ident,)).fetchone():
+                    projects.append(dict(id=ident, title="合成项目 " + slot, closed=0))
+        return dict(projects=projects, tasks=[], events=[], mini_slot=chosen[0] if projects else "")
+
+
+def _root(key):
+    require(re.fullmatch("[0-9a-f]{32}", key), "无效的演练编号")
+    return plain(Path(tempfile.gettempdir())) / ("studio-synthetic-" + key)
+
+
+def _identity(root):
+    result = []
+    for name in FILES:
+        path = plain(root / name)
+        stat = path.stat()
+        require(path.is_file() and stat.st_nlink == 1, "演练文件不可用")
+        result.append([stat.st_dev, stat.st_ino])
+    return result
+
+
+def create():
+    key = secrets.token_hex(16)
+    root = _root(key)
+    root.mkdir(mode=0o700)
+    config = initialize(root)
+    app = Studio(config)
+    desk = attach(app, config)
+    for target in TARGETS:
+        desk.packs.change("install", target)
+    slots = [app.project("合成项目 " + str(n)) for n in (1, 2)]
+    record = json.dumps(["mini-rehearsal-v1", key, _identity(root), slots]).encode()
+    with (root / "synthetic.marker").open("xb") as out:
+        out.write(record)
+    return key + "." + hashlib.sha256(record).hexdigest()
+
+
+@contextmanager
+def reopen(handle):
+    import fcntl
+
+    key, checksum = handle.split(".")
+    require(re.fullmatch("[0-9a-f]{64}", checksum), "无效的演练编号")
+    root = plain(_root(key))
+    info = root.stat()
+    require(root.is_dir() and info.st_uid == os.getuid() and not info.st_mode & 0o077, "需要独立目录")
+    marker = plain(root / "synthetic.marker")
+    require(marker.is_file() and marker.stat().st_nlink == 1 and marker.stat().st_size <= 1024, "标记异常")
+    with marker.open("rb") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        record = stream.read(1025)
+        require(hashlib.sha256(record).hexdigest() == checksum, "请核对演练编号")
+        kind, identity, files, slots = json.loads(record)
+        require(kind == "mini-rehearsal-v1" and identity == key and files == _identity(root), "仅限原合成实例")
+        config = root / FILES[0]
+        minimal = b"schema_version = 1\n"
+        require(config.stat().st_size == len(minimal) and config.read_bytes() == minimal, "配置已变化")
+        app = Rehearsal(config)
+        desk = attach(app, config)
+        with app.transaction(False) as db:
+            actual = [r[0] for r in db.execute("SELECT id FROM projects WHERE closed=0 ORDER BY rowid")]
+            require(actual == slots and not db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone(), "演练项目异常")
+        try:
+            yield desk, slots
+        finally:
+            for project in slots:
+                for target in TARGETS:
+                    desk.revoke(project, target)
+
+
+def label(version):
+    revision, template, color = version
+    return f"v{revision} · {TEMPLATES[template]} · {TONES[color]}"
+
+
+def edit(desk, project, slot, ask, show, restore=False):
+    current = desk.version(project)
+    expected = current[0]
+    if restore:
+        for version in desk.history(project):
+            if version[1] and version[0] < expected:
+                show(label(version))
+        source = int(ask("恢复哪个历史版本（数字） > "))
+        preview = desk.preview(project, expected, revision=source)
+    else:
+        template = {"1": "booking", "2": "catalog"}[ask("1 预约 / 2 商品目录 > ")]
+        color = {"1": "jade", "2": "blue"}[ask("1 青绿 / 2 蓝色 > ")]
+        preview = desk.preview(project, expected, template, color)
+    proposed = preview["proposed"]
+    if current[1:] == proposed[1:]:
+        show("内容相同，未写入")
+        return
+    show(f"项目 {slot} · {label(current)} → {label(proposed)}")
+    for target, delta in preview["targets"].items():
+        show(NAMES[target] + " · " + "、".join(delta["changed"]))
+        show(delta["before"] + " → " + delta["after"])
+    if ask("输入 SAVE 追加版本，其他输入取消 > ") != "SAVE":
+        show("未保存")
+        return
+    if restore:
+        result = desk.restore(project, expected, source, reviewed=preview)
+    else:
+        result = desk.save(project, expected, *proposed[1:], reviewed=preview)
+    show("已保存 " + label(result) + "，需逐端重新授权")
+
+
+def grant(desk, project, slot, target, ask, show):
+    preview = desk.grant_preview(project, target)
+    version = preview[-1]
+    show(f"项目 {slot} · {NAMES[target]} · {label(version)} · 仅原生源码 ZIP 一次，120 秒有效")
+    if ask("输入 ALLOW 授权，其他输入取消 > ") == "ALLOW":
+        desk.allow(project, target, 120, expected=version[0], preview=preview)
+        show("已授权")
+    else:
+        show("未新增授权")
+
+
+def export(desk, project, slot, target):
+    offers = _local_dispatch(desk.app, "snapshot", {})["mini_offers"]
+    offer = next((o for o in offers if o["project"] == project and o["target"] == target), None)
+    require(offer, "无有效授权")
+    result = _local_dispatch(desk.app, "miniExport", offer)
+    data = base64.b64decode(result["data"], validate=True)
+    require(hashlib.sha256(data).hexdigest() == result["sha256"] == offer["sha256"], "摘要不符")
+    name = f"p{slot}-{target}-v{offer['revision']}-{secrets.token_hex(6)}.zip"
+    path = plain(desk.app.path.parent.parent) / name
+    with path.open("xb") as out:
+        out.write(data)
+    return path
+
+
+def run(desk, slots, ask=input, show=print):
+    while True:
+        choice = ask("选择合成项目 1 / 2，回车退出 > ")
+        if not choice:
+            return
+        if choice not in ("1", "2"):
+            continue
+        project = slots[int(choice)-1]
+        desk.app.selection = choice, project
+        try:
+            while True:
+                show("项目 " + choice + " · " + label(desk.version(project)))
+                action = ask("E 编辑 / R 恢复 / A 授权 / C 撤回 / D 导出 / 回车切换并撤权 > ")
+                if not action:
+                    break
+                try:
+                    if action in ("E", "R"):
+                        edit(desk, project, choice, ask, show, action == "R")
+                    elif action in ("A", "C", "D"):
+                        target = {"1": "wechat", "2": "douyin"}[ask("1 微信 / 2 抖音 > ")]
+                        if action == "A":
+                            grant(desk, project, choice, target, ask, show)
+                        elif action == "C":
+                            desk.revoke(project, target)
+                            show("已撤回 " + NAMES[target])
+                        else:
+                            show("已导出 " + str(export(desk, project, choice, target)))
+                except (KeyError, ValueError):
+                    show("输入、版本或授权不可用，请重新核对")
+        finally:
+            for target in TARGETS:
+                desk.revoke(project, target)
+            desk.app.selection = None
+
+
+def main():
+    parser = argparse.ArgumentParser(description="临时合成工作区，不启动服务")
+    parser.add_argument("workspace", help="new 或本工具生成的完整演练编号")
+    arg = parser.parse_args().workspace
+    try:
+        handle = create() if arg == "new" else arg
+        with reopen(handle) as (desk, slots):
+            print("临时合成工作区，重开号", handle)
+            run(desk, slots)
+    except (EOFError, KeyboardInterrupt):
+        print("已停止")
+    except (ValueError, OSError, sqlite3.Error):
+        parser.exit(1, "工作区不可用或已打开，没有自动重试。\n")
+
+
+if __name__ == "__main__":
+    main()

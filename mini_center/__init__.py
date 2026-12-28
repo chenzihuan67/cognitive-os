@@ -96,9 +96,17 @@ class Desk:
                 _, template, color = snapshots.read_version(db, project, revision)
             return snapshots.compare(current, (expected + 1, template, color))
 
-    def save(self, project, expected, template, color):
+    @staticmethod
+    def _check_review(db, project, expected, template, color, reviewed):
+        if reviewed is not None:
+            current = snapshots.current(db, project)
+            require(current[0] == expected and reviewed == snapshots.compare(
+                current, (expected + 1, template, color)), "预览已变化")
+
+    def save(self, project, expected, template, color, *, reviewed=None):
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
+            self._check_review(db, project, expected, template, color, reviewed)
             return snapshots.save(db, project, expected, template, color)
 
     def recover(self, project, expected, revision):
@@ -106,14 +114,25 @@ class Desk:
             self.open_project(studio, project)
             return snapshots.recover(db, project, expected, revision)
 
-    def restore(self, project, expected, revision):
+    def restore(self, project, expected, revision, *, reviewed=None):
         require(type(revision) is int and type(expected) is int and 0 < revision < expected, "请选择历史版本")
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
             _, template, color = snapshots.read_version(db, project, revision)
+            self._check_review(db, project, expected, template, color, reviewed)
             return snapshots.save(db, project, expected, template, color)
 
-    def allow(self, project, target, seconds, *, expected=0):
+    def grant_preview(self, project, target):
+        """Capture what a trusted local prompt will display. Not a grant."""
+        require(target in TARGETS, "不支持该平台")
+        with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
+            self.open_project(studio, project)
+            row = self.packs.row(db, target)
+            require(row and row[1] == 1 and row[2] == bundle(target), "模块不可用")
+            version = snapshots.current(db, project)
+            return project, target, row[0], version
+
+    def allow(self, project, target, seconds, *, expected=0, preview=None):
         require(type(seconds) is int and 1 <= seconds <= 600 and target in TARGETS, "请核对平台和有效秒数")
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
@@ -121,6 +140,7 @@ class Desk:
             require(row and row[1] == 1 and row[2] == bundle(target), "模块不可用")
             version = snapshots.current(db, project)
             require(type(expected) is int and expected == version[0], "请重新核对项目版本")
+            require(preview is None or preview == (project, target, row[0], version), "下载范围已变更")
             self.pending[project, target] = (row[0], time.monotonic()+seconds, secrets.token_hex(16), version)
 
     @staticmethod

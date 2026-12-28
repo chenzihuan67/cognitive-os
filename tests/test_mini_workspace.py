@@ -1,0 +1,128 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cognitive_os.studio import Studio
+from cognitive_os.studio_server import _local_dispatch
+from mini_center import attach
+from mini_center.templates import bundle
+from mini_center import workspace as ws
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "Linux synthetic console")
+class Reopen(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        patcher = patch("tempfile.tempdir", tmp.name)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.handle = ws.create()
+        self.root = ws._root(self.handle.split(".")[0])
+
+    def cli(self, commands):
+        process = subprocess.run([sys.executable, "-m", "mini_center.workspace", self.handle],
+                                 input="\n".join(commands)+"\n", text=True, capture_output=True,
+                                 env=dict(os.environ, TMPDIR=str(self.base)), check=True, timeout=15)
+        return process.stdout
+
+    def test_independent_process_reopen_and_restore(self):
+        first = self.cli(["2","E","2","2","SAVE","A","1","ALLOW","",""])
+        self.assertIn("pages/home/index.wxml", first)
+        self.assertIn("pages/home/index.ttml", first)
+        second = self.cli(["1","","2","D","1","E","1","2","SAVE","R","1","SAVE",
+                           "A","2","ALLOW","D","2","D","2","",""])
+        self.assertIn("项目 1 · v0", second)
+        self.assertIn("项目 2 · v1", second)
+        self.assertEqual(second.count("授权不可用"), 2)
+        self.assertEqual(second.count("已导出"), 1)
+        archive, = self.root.glob("*.zip")
+        self.assertTrue(archive.name.startswith("p2-douyin-v3-"))
+        self.assertEqual(archive.read_bytes(), bundle("douyin","catalog","blue"))
+        with ws.reopen(self.handle) as (desk, slots):
+            self.assertEqual(desk.version(slots[1]), (3, "catalog", "blue"))
+            self.assertFalse(desk.pending)
+
+    def test_early_exit_and_declined_edit(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            self.cli_in_process(desk, slots, ["1","E","2","2","NO","A","1","ALLOW","A","2","NO","C","1",
+                                               "D","1","D","2","",""])
+            self.assertFalse(desk.pending)
+            self.assertEqual(desk.version(slots[0])[0], 0)
+            self.assertFalse(list(self.root.glob("*.zip")))
+            with self.assertRaises(StopIteration):
+                self.cli_in_process(desk, slots, ["1","A","1","ALLOW"])
+            self.assertFalse(desk.pending)
+
+    @staticmethod
+    def cli_in_process(desk, slots, entries):
+        answers = iter(entries)
+        ws.run(desk, slots, lambda _:next(answers), lambda _:None)
+
+    def test_switch_revokes_and_independent_targets(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            self.cli_in_process(desk, slots, ["1","A","1","ALLOW","A","2","ALLOW","C","1","D","2",
+                                               "A","2","ALLOW","","2","D","2","","1","D","2","",""])
+            self.assertFalse(desk.pending)
+            archive, = self.root.glob("*.zip")
+            self.assertEqual(archive.read_bytes(), bundle("douyin"))
+
+    def test_change_while_reading_diff(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            other = attach(Studio(self.root/"instance.toml"), self.root/"instance.toml")
+            def answer(prompt):
+                if "SAVE" in prompt:
+                    other.save(slots[0], 0, "booking", "blue")
+                    return "SAVE"
+                return "2"
+            with self.assertRaises(ValueError):
+                ws.edit(desk, slots[0], "1", answer, lambda _:None)
+            self.assertEqual(desk.version(slots[0]), (1,"booking","blue"))
+            view = desk.preview(slots[0], 1, "catalog", "jade")
+            view["targets"]["wechat"]["changed"] = []
+            with self.assertRaises(ValueError):
+                desk.save(slots[0], 1, "catalog", "jade", reviewed=view)
+
+    def test_reinstall_before_confirmation(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            def confirm(_):
+                desk.packs.change("uninstall", "wechat")
+                desk.packs.change("install", "wechat")
+                return "ALLOW"
+            with self.assertRaises(ValueError):
+                ws.grant(desk, slots[0], "1", "wechat", confirm, lambda _:None)
+            self.assertFalse(desk.pending)
+
+    def test_marker_and_scope(self):
+        with ws.reopen(self.handle):
+            with self.assertRaises(BlockingIOError), ws.reopen(self.handle):
+                self.fail()
+        with patch.object(ws, "Studio") as studio:
+            with self.assertRaises(ValueError), ws.reopen("../bad."+("0"*64)):
+                self.fail()
+            with (self.root/"synthetic.marker").open("ab") as marker:
+                marker.write(b"x")
+            with self.assertRaises(ValueError), ws.reopen(self.handle):
+                self.fail()
+            studio.assert_not_called()
+
+    def test_web_cannot_edit(self):
+        with ws.reopen(self.handle) as (desk, slots):
+            for command in ["allow","revoke","save","recover","project","close","restore"]:
+                with self.assertRaises(ValueError):
+                    _local_dispatch(desk.app, command, {})
+            self.assertEqual(_local_dispatch(desk.app, "diagnostics", {}), {})
+
+    def test_replaced_store_blocked_before_open(self):
+        db = self.root/ws.FILES[-1]
+        db.rename(self.root/"original.sqlite3")
+        db.touch()
+        with patch.object(ws, "Studio") as studio:
+            with self.assertRaises(ValueError), ws.reopen(self.handle):
+                self.fail()
+            studio.assert_not_called()

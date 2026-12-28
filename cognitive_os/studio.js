@@ -755,9 +755,13 @@ function drawMini(){
     $("compose").before(card);
   }
   const row=el("div","","row");
-  card.replaceChildren(el("h2","开发中心 · 小程序"),
+  const rehearsal=state.mini_demo&&typeof state.mini_slot==="string";
+  const title=rehearsal&&state.mini_slot?"合成项目 "+state.mini_slot:"小程序";
+  card.replaceChildren(el("h2","开发中心 · "+title),
     el("p","仅下载原生源码 ZIP，不含项目资料或 AppID。每份邀请限用一次。"),row);
-  if(!offers.length)row.append(el("p","已无待下载工程，请返回本机终端退出。"));
+  if(!offers.length)row.append(el("p",rehearsal?
+    "暂无下载。请在本机终端选择项目并授权，再刷新。":"已无待下载工程，请返回本机终端退出。"));
+  if(rehearsal)row.append(button("刷新本机选择",()=>refresh()));
   for(const offer of offers){
     const name=offer.target==="wechat"?"微信":"抖音";
     const template=offer.template==="catalog"?"商品目录":"预约";
