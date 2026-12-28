@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-diag-40f1938-ZmYM",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-qual-0b25929-fZgU",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 18:00:35 UTC",
-  "scope": "Local owner diagnostic adapter and synthetic startup verification, no remote changes",
+  "claimedAt": "2026-12-28 18:16:23 UTC",
+  "scope": "Local qualification interruption and recovery, isolated synthetic tests only",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "0b2592926da0de41850debec061953a501489bec",
-  "status": "Local fixed diagnostic and bundled plugin qualification verified on Linux. No remote access or deployment.",
-  "releasedAt": "2026-12-28 18:03:52 UTC",
-  "next": "See project_lab/PROGRESS.md for qualification interruption checks."
+  "status": "Checking qualification receipts"
 }
