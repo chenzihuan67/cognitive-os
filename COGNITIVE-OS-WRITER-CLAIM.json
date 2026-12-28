@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-host-ab6098e-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-diag-40f1938-ZmYM",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 17:43:43 UTC",
-  "scope": "Existing installed host compatibility, approved handoff and receipt reconciliation on synthetic Linux instances",
+  "claimedAt": "2026-12-28 18:00:35 UTC",
+  "scope": "Local owner diagnostic adapter and synthetic startup verification, no remote changes",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "40f1938b52e2f027722f1645bc936937bc173aa4",
-  "status": "Local foreground handoff, Ship archive collision fix and legacy core compatibility checked in Linux. No live connection, deployment or Windows access.",
-  "releasedAt": "2026-12-28 17:50:56 UTC",
-  "next": "See project_lab/PROGRESS.md for fixed host diagnostics integration."
+  "status": "Offline host diagnostic integration"
 }
