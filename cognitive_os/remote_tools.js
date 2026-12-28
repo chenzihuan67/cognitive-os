@@ -54,8 +54,15 @@ async function setupRefresh(){
   const s=await api("engineSetupStatus");setupPanel(s);
   return s;
 }
-async function updateStatus(){
-  const s=await api("updateStatus");
+let releaseRead=0;
+function releaseReport(s){
+  const last=s.last_supervised_start;
+  if(!last||![s.active,s.previous,s.pending,s.trial,last.commit].every(v=>
+    v===null||(typeof v==="string"&&/^[a-f0-9]{40}$/.test(v)))||
+    !["starting","ready","stopped"].includes(last.state)||
+    typeof s.trusted!=="boolean"||typeof s.automatic!=="boolean"||
+    !(s.restart_hold===null||typeof s.restart_hold==="string"&&s.restart_hold.length))
+    throw Error("版本状态不完整");
   const hold={origin_resume_disabled:"远程入口未启用重启恢复",connector_resume_disabled:"连接器无法自动恢复",
     vault_verifying:"资料库仍在验收",unresolved_tasks:"仍有运行中或待核实的任务",state_unavailable:"状态暂不可读"};
   const lines=["当前版本  "+(s.active||"本机基础版本"),"上个版本  "+(s.previous||"无"),
@@ -63,9 +70,27 @@ async function updateStatus(){
     "受控启动器最近状态  "+s.last_supervised_start.state];
   if(s.restart_hold)lines.push("自动重启暂缓 · "+(hold[s.restart_hold]||"请在本机核对"));
   if(s.trial)lines.push("新版本正在等待启动确认");
-  $("releaseStatus").textContent=lines.join("\n");
+  if(last.commit!==s.active)lines.push("最近启动记录与选中版本不一致，请先核对。");
+  lines.push("最近启动记录不证明持续在线，也不代表已授权开发或调试。");
+  return lines.join("\n");
 }
+async function updateStatus(){
+  const read=++releaseRead, output=$("releaseStatus");
+  output.textContent="正在核对版本…";
+  try{
+    const s=await api("updateStatus");
+    if(read!==releaseRead)return;
+    output.textContent=releaseReport(s);
+  }catch{
+    if(read!==releaseRead)return;
+    output.textContent="本次未能核实版本，请仅刷新状态。";
+    throw Error("版本未核实，请勿重复暂存。");
+  }
+}
+bind($("checkRelease"),updateStatus);
 async function refresh(){
+  const read=++releaseRead;
+  if(mode==="control")$("releaseStatus").textContent="等待本次刷新核对版本。";
   if(mode==="control" && testAccount){
     const s=await api("handoffStatus");
     $("check").hidden=Boolean(s.checked_at);
@@ -84,7 +109,7 @@ async function refresh(){
       before[2]!==models.find(m=>m.name===$("model").value)?.digest))clearTurns();
   if(!$("source").value&&!$("license").value)fillOfficial();
   $("resources").textContent=JSON.stringify({build:state.build,gpu:diagnostics.gpu,loaded:diagnostics.loaded,models:diagnostics.models===null?null:models.map(m=>m.name)},null,2);
-  if(mode==="control")await updateStatus();
+  if(mode==="control"&&read===releaseRead)await updateStatus();
   const box=$("tasks");box.replaceChildren();
   for(const t of state.tasks.filter(t=>mode==="control"||["text","embedding"].includes(JSON.parse(t.spec).kind)).slice(0,50)){
     const spec=JSON.parse(t.spec),card=node("article","");
@@ -187,6 +212,8 @@ bind($("stage"),async()=>{
   const files=["manifest","signature","archive"].map(id=>$(id).files[0]);
   if(files.some(f=>!f)||files[0].size>16384||files[1].size!==64||files[2].size>8*1024*1024)throw Error("请选择完整的小型签名发布包");
   async function encoded(f){const raw=new Uint8Array(await f.arrayBuffer());let s="";for(let i=0;i<raw.length;i+=32768)s+=String.fromCharCode(...raw.subarray(i,i+32768));return btoa(s)}
+  ++releaseRead;
+  $("releaseStatus").textContent="暂存结果待核对，勿重复提交。";
   await api("updateStage",{manifest:JSON.parse(await files[0].text()),signature:await encoded(files[1]),archive:await encoded(files[2])});
   await updateStatus();$("status").textContent="已核对签名，请查看待切换版本及启动条件。";
 });
@@ -258,4 +285,16 @@ bind($("check"), async () => {
     receipt.textContent += "未完成 · "+e.message+"\n已登记的测试记录可由本机统一清理。";
   }
 });
-refresh().catch(e=>{$("status").textContent=e.message});
+if(mode==="control"&&location.hash==="#ship-status"){
+  // Read-only landing view. Do not load the normal project or device panels.
+  const heading=$("heading"), report=$("releaseStatus"), check=$("checkRelease"), status=$("status");
+  heading.textContent="工作室版本核对";
+  document.querySelector("main").replaceChildren(heading,check,report,status);
+  check.onclick=async()=>{
+    check.disabled=true;
+    status.textContent="";
+    try{await updateStatus()}catch(e){status.textContent=e.message}
+    finally{check.disabled=false}
+  };
+  check.onclick();
+}else refresh().catch(e=>{$("status").textContent=e.message});

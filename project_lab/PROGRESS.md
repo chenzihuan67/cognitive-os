@@ -706,3 +706,9 @@ Studio-03.zip SHA256 580a0da575ef3c3e500b6c977c5737714823e3da881cb4080da9892db8a
 - 复现缺接口仍询问重开号、只有同名函数却误报支持。旧版无可调用接口时不显示 WEB，手输也不索取编号。自检与启动前共用未选项目的合成空快照校验。结果不符时不启动服务，保留 OPEN。web_hook 只代表本机接口，不能证明网页端到端或家庭机在线。
 - Linux tests.test_mini_host、test_host_check、test_mini_workspace 定向 37/37。两份已核实历史核心模块 bf16a93、e9f0c1b 走新检查均 verified、web_hook=false、connection=not_checked。未部署、未连接 Windows。
 - 后续按 studio_kit/CONTINUITY.zh-CN.md 接续。优先核对可由已有客户端复用的固定开发计划和实际变更回执是否一致，避免反复演练或新增远程命令。
+
+## 接续已装工作室的版本核对（接 9b14078）
+
+- 原控制台全量刷新先取诊断和项目，较晚的旧版本结果也可能盖过新请求失败。实验客户端增加只取 updateStatus 的独立首次加载模式与单独按钮，迟到响应不覆盖，失败清除旧就绪提示。旧客户端不支持专页，见 studio_kit/CONTINUITY.zh-CN.md。未改变后端、角色、认证、通道或签名。
+- 离线 Linux Node test_ship_status.mjs 与 test_remote_recovery.mjs 定向 15/15。完整两脚本在隔离 VM 使用模拟 fetch，首次加载与刷新均仅请求版本，不读取待办缓存。另用临时合成 ReleaseStore、真实 RemoteAccess.dispatch 和页面函数串验基础版本、停止、无信任。未连接 Windows。当前 Codex 无专用家庭机工具，旧 relay 不提供开发或安装权限。
+- 接续优先确认可复用的原客户端路径。不要以实验页面代替已部署版本或扩大权限。禁止为获取版本打开会读取私人数据的页面。

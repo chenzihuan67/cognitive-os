@@ -6,8 +6,9 @@ const remoteTasks = (() => {
   const key = document.querySelector('meta[name="remote-csrf"]').content;
   const prefix = "studio.pending."+role+".";
   const pending = new Map(), active = new Set();
+  const statusOnly=globalThis.location?.pathname==="/remote-control" && globalThis.location.hash==="#ship-status";
   try {
-    for(const name of Object.keys(sessionStorage)){
+    for(const name of statusOnly?[]:Object.keys(sessionStorage)){
       if(!name.startsWith(prefix))continue;
       const id=name.slice(prefix.length), action=sessionStorage.getItem(name);
       if(/^[a-f0-9]{32}$/.test(id) && ["submit","run"].includes(action))pending.set(id,action);
