@@ -201,7 +201,9 @@ def _scan(
     clock = []
     try:
         for span, _ in stream:
-            live()
+            # A callback can withdraw this source while returning False.
+            # Do not resume the decoder until its revision is still current.
+            checkpoint()
             clock.append(span)
     finally:
         stream.close()

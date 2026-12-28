@@ -331,6 +331,37 @@ class Studio(TestCase):
         self.jobs.accept(self.owner, q)
         return self.jobs.result(self.owner, q)
 
+    def test_withdrawal_on_first_picture_closes_the_movie(self):
+        from project_lab import reel
+
+        decoder = reel.video
+        seen = []
+        closed = []
+
+        def pictures(*args, **kwargs):
+            try:
+                for row in decoder(*args, **kwargs):
+                    seen.append(True)
+                    yield row
+            finally:
+                closed.append(True)
+
+        def check():
+            if len(seen) == 1:
+                self.owner.withdraw(self.key)
+            return False
+
+        with (
+            patch.object(reel, "video", pictures),
+            patch.object(impacts, "transients", wraps=impacts.transients) as detect,
+            self.assertRaises(ValueError),
+        ):
+            self.issue(cancel=check)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(closed, [True])
+        detect.assert_not_called()
+        self.assertFalse(self.jobs._issued or self.jobs._measuring)
+
     def test_single_decode_both_plans_and_counter_only_transfer(self):
         stamp = head(self.root)
         with (

@@ -65,6 +65,10 @@ class Order:
             expiry.check()
             require(cancel() is False, "measurement cancelled")
             expiry.check()
+            # The scan retains the old item, even for a pair of empty cuts.
+            # Check the bound source at the same 64-row boundary as cues.
+            with view.transaction():
+                expiry.check()
 
         with view.transaction() as (_, doc):
             item = doc["items"][self.item]

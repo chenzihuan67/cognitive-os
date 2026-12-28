@@ -3266,6 +3266,46 @@ class OrderedDisplay(TestCase):
             gap_ms=250,
         )
 
+    def test_withdrawn_empty_order_stops_at_the_scan_checkpoint(self):
+        from project_lab import studio_project
+        from project_lab.test_changes import film
+
+        root = self.owner._view.root
+        clip = root.parent / "long.mp4"
+        film(clip, range(160), [10, 240] * 80)
+        key = self.owner.add([clip], "public")
+        self.owner = Project(root, head(root))
+        app, (project, _) = self.app()
+        grant = dict(self.grant, item=key, first=[0, 1, 64], second=[1, 2, 64])
+        original = coverage.bounds
+        seen = []
+        shown = []
+
+        def withdraw(row):
+            seen.append(True)
+            if len(seen) == 64:
+                Project(root, head(root)).withdraw(key)
+            return original(row)
+
+        with (
+            patch.object(coverage, "bounds", side_effect=withdraw),
+            patch(
+                "project_lab.project._View.asset", side_effect=AssertionError("media")
+            ),
+            self.assertRaises(ValueError),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                grant,
+                decide=lambda row: shown.append(row) or True,
+            )
+        self.assertEqual(len(seen), 64)
+        self.assertFalse(shown)
+        (task,) = app.snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+
     def test_gap_report_must_fit_the_authorized_cuts(self):
         from project_lab.owner_console import _summary
 
