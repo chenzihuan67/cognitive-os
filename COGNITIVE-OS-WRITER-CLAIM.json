@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-ship-aaddfe5-dS2D",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-hooks-d52eb17-btbL",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 19:27:10 UTC",
-  "scope": "Offline selected signed core compatibility with fixed local developer self-check and optional advice",
+  "claimedAt": "2026-12-28 19:31:56 UTC",
+  "scope": "Offline legacy capability checks and local console fallback",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "d52eb171e7445689fa8283d47e135a0822c29e85",
-  "status": "PR 6 live records reconciled. Offline selected-core check, legacy console fix, Linux 52/52 targeted. No deployment.",
-  "releasedAt": "2026-12-28 19:30:13 UTC",
-  "next": "See studio_kit/CONTINUITY.zh-CN.md and project_lab/PROGRESS.md at d52eb17."
+  "status": "No live device or deployment."
 }
