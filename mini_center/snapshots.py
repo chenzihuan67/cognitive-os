@@ -6,6 +6,7 @@ import re
 from zipfile import ZipFile
 
 from cognitive_os.studio_tools import require
+from .bindings import check_page
 from .templates import COLORS, TEMPLATES, TARGETS, bundle
 
 DEFAULT = (0, "booking", "jade")
@@ -19,15 +20,17 @@ def validate(data, target, template, color):
         read = archive.read
         config = json.loads(read("project.config.json"))
         require(config == {"projectname": "demo-" + target, "compileType": "miniprogram"}, "配置不匹配")
-        page, = json.loads(read("app.json"))["pages"]
-        require(page == "pages/home/index", "页面路由不符")
+        app = json.loads(read("app.json"))
+        require(isinstance(app, dict) and isinstance(app.get("window"), dict)
+                and app.get("pages") == ["pages/home/index"], "页面路由不符")
+        page, = app["pages"]
         paths = ["app.js", "app.json", "project.config.json"]
         paths.extend(page + "." + ext for ext in ("js", "json", markup, style))
         require(sorted(paths) == sorted(archive.namelist()) and archive.testzip() is None, "工程文件不完整")
         require(json.loads(read(page + ".json")) == {}, "页面配置不符")
-        handlers = re.findall(r'bindtap="(\w+)"', read(page + "." + markup).decode())
-        script = read(page + ".js").decode()
-        require(handlers and all(name + "()" in script for name in handlers), "事件未绑定")
+        require(read("app.js") == b"App({})\n", "应用入口不符")
+        check_page(target, template, (markup, style), app["window"].get("navigationBarTitleText"),
+                   read(page + "." + markup), read(page + ".js"))
         require(COLORS[color] in read(page + "." + style).decode(), "配色不符")
     return sha256(data).hexdigest()
 

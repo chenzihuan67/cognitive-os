@@ -48,12 +48,17 @@ class Packs:
                 require(reviewed == (action, target, self.row(db, target)), "模块状态已变化")
             if action == "install":
                 require(not self.row(db, target), "模块已安装")
+                data = bundle(target)
+                snapshots.validate(data, target, "booking", "jade")
                 db.execute("INSERT INTO packs VALUES(?,?,1,?)",
-                           (target, secrets.token_hex(16), bundle(target)))
+                           (target, secrets.token_hex(16), data))
             elif action == "uninstall":
                 require(db.execute("DELETE FROM packs WHERE target=?", (target,)).rowcount, "模块未安装")
             else:
                 require(action in ("enable", "disable"), "操作不可用")
+                if action == "enable":
+                    require(self._status(target, self.row(db, target)) in ("enabled", "disabled"),
+                            "模块不可用")
                 require(db.execute("UPDATE packs SET enabled=?,version=? WHERE target=?",
                                    (action == "enable", secrets.token_hex(16), target)).rowcount, "模块未安装")
 
@@ -65,7 +70,11 @@ class Packs:
     def _status(target, row):
         if not row:
             return "absent"
-        if row[2] != bundle(target) or row[1] not in (0, 1):
+        if row[1] not in (0, 1):
+            return "invalid"
+        try:
+            snapshots.validate(row[2], target, "booking", "jade")
+        except ValueError:
             return "invalid"
         return "enabled" if row[1] else "disabled"
 
@@ -144,7 +153,7 @@ class Desk:
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
             row = self.packs.row(db, target)
-            require(row and row[1] == 1 and row[2] == bundle(target), "模块不可用")
+            require(self.packs._status(target, row) == "enabled", "模块不可用")
             version = snapshots.current(db, project)
             return project, target, row[0], version
 
@@ -153,12 +162,13 @@ class Desk:
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
             row = self.packs.row(db, target)
-            require(row and row[1] == 1 and row[2] == bundle(target), "模块不可用")
+            require(self.packs._status(target, row) == "enabled", "模块不可用")
             version = snapshots.current(db, project)
             require(type(expected) is int and expected == version[0], "请重新核对项目版本")
             require(preview is None or preview == (project, target, row[0], version), "下载范围已变更")
+            invitation = self.offer(project, target, secrets.token_hex(16), version)
             self.staging.pop((project, target), None)
-            self.pending[project, target] = (row[0], time.monotonic()+seconds, secrets.token_hex(16), version)
+            self.pending[project, target] = (row[0], time.monotonic()+seconds, invitation, version)
 
     @staticmethod
     def offer(project, target, token, version):
@@ -181,7 +191,7 @@ class Desk:
         active = {p["id"] for p in projects if not p["closed"]}
         with self.lock, self.packs.transaction() as db:
             result = []
-            for (project, target), (generation, end, token, version) in list(self.pending.items()):
+            for (project, target), (generation, end, invitation, version) in list(self.pending.items()):
                 row = self.packs.row(db, target)
                 try:
                     valid = version == snapshots.current(db, project)
@@ -189,7 +199,7 @@ class Desk:
                     valid = False
                 if (valid and project in active and row and row[:2] == (generation, 1)
                         and row[2] == bundle(target) and time.monotonic() < end):
-                    result.append(self.offer(project, target, token, version))
+                    result.append(invitation.copy())
                 else:
                     self.pending.pop((project, target))
             return result
@@ -232,7 +242,9 @@ class Desk:
         with self.lock, self.app.transaction() as studio, self.packs.transaction() as db:
             self.open_project(studio, project)
             item = self.pending.get((project, target))
-            require(item and args == self.offer(project, target, item[2], item[3]), "请重新核对本机邀请")
+            # Match the issued fields before regenerating any code. Once a matching
+            # attempt starts, a generator failure must not revive the invitation.
+            require(item and args == item[2], "请重新核对本机邀请")
             self.pending.pop((project, target))
             row = self.packs.row(db, target)
             require(row and row[:2] == (item[0], 1) and row[2] == bundle(target)
@@ -241,6 +253,7 @@ class Desk:
             require(version == item[3], "项目版本已变更")
             data = bundle(target, *version[1:])
             digest = snapshots.validate(data, target, *version[1:])
+            require(digest == item[2]["sha256"], "交付内容与授权不符")
             result = dict(data=base64.b64encode(data).decode(), sha256=digest)
             require(time.monotonic() < item[1], "邀请已到期")
             if marker is not None:
