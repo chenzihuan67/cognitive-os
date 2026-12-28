@@ -227,15 +227,45 @@ class ReleaseStore:
         return self.status()
 
     def qualify(self,commit):
-        if self.status()['pending']!=commit:return False
-        try:passed=self.probe(commit)
-        except (*INVALID_SLOT,subprocess.TimeoutExpired):passed=False
+        if not commit or self.status()['pending']!=commit:return False
+        # A separate SQLite lease dies with the owner process. Keep the
+        # selection database writable for revocation and supersession.
+        lease=plain(self.root)/'qualification.sqlite3'
+        if lease.exists() or lease.is_symlink():require(plain(lease).stat().st_nlink==1)
+        with closing(sqlite3.connect(lease,timeout=0)) as guard:
+            try:guard.execute('BEGIN IMMEDIATE')
+            except sqlite3.OperationalError as exc:
+                if exc.sqlite_errorcode==sqlite3.SQLITE_BUSY:return False
+                raise
+            return self._probe_once(commit)
+
+    def _probe_once(self,commit):
         with closing(self.db()) as db,db:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT pending FROM release_intent').fetchone()!=(commit,):return False
-            db.execute('UPDATE releases SET state=? WHERE commit_id=?',('qualified' if passed else 'rejected',commit))
-            if not passed:db.execute('UPDATE release_intent SET pending=NULL')
-        return passed
+            row=db.execute('SELECT state FROM releases WHERE commit_id=?',(commit,)).fetchone()
+            if row==('probing',):
+                # No live lease holder can still be checking this intent.
+                db.execute("UPDATE releases SET state='interrupted' WHERE commit_id=?",(commit,))
+                db.execute('UPDATE release_intent SET pending=NULL')
+                return False
+            if row not in (('staged',),('deferred',),('qualified',)):return False
+            db.execute("UPDATE releases SET state='probing' WHERE commit_id=?",(commit,))
+        result='interrupted'
+        recorded=False
+        try:
+            result='qualified' if self.probe(commit) else 'rejected'
+        except subprocess.TimeoutExpired:result='timed_out'
+        except INVALID_SLOT:result='rejected'
+        finally:
+            with closing(self.db()) as db,db:
+                db.execute('BEGIN IMMEDIATE')
+                if db.execute('SELECT pending FROM release_intent').fetchone()==(commit,):
+                    recorded=db.execute("UPDATE releases SET state=? WHERE commit_id=? AND state='probing'",
+                                        (result,commit)).rowcount==1
+                    if recorded and result!='qualified':
+                        db.execute('UPDATE release_intent SET pending=NULL')
+        return recorded and result=='qualified'
 
     def select_qualified(self,commit,expected,*,automatic=True):
         try:self.validate(commit)
@@ -371,7 +401,9 @@ def _supervise(store,directory,base,options,software_root,stop_event,no_browser,
         state=store.status()
         pending=state['pending']
         if pending and not state['trial'] and state['automatic'] and not update_hold(store.instance):
-            if store.qualify(pending) and not update_hold(store.instance):
+            passed=store.qualify(pending)
+            if stop_event is not None and stop_event.is_set():return 0
+            if passed and not update_hold(store.instance):
                 store.select_qualified(pending,state['active'])
             state=store.status()
         new_selection=state['trial'] is not None and state['trial']==state['active']
@@ -407,7 +439,10 @@ def _supervise(store,directory,base,options,software_root,stop_event,no_browser,
                     current=store.status()
                     pending=current['pending']
                     if pending and current['automatic'] and not update_hold(store.instance):
-                        if store.qualify(pending):
+                        passed=store.qualify(pending)
+                        if stop_event is not None and stop_event.is_set():
+                            child.stdin.write('STOP\n');child.stdin.flush();break
+                        if passed:
                             now=store.status()
                             if (now['pending']==pending and now['automatic'] and
                                     now['active']==state['active'] and not update_hold(store.instance)):
@@ -428,6 +463,7 @@ def _supervise(store,directory,base,options,software_root,stop_event,no_browser,
             store.runtime(state['active'],'stopped')
         if candidate and code_status==75:
             # No activation after an unresolved effect or failed shutdown.
+            if stop_event is not None and stop_event.is_set():return 0
             if not update_hold(store.instance):
                 store.select_qualified(candidate,state['active'])
             continue

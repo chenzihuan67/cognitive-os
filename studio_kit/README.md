@@ -41,3 +41,9 @@ Codex 可调用同一命令，Studio 内部使用 mini_center.proposal.preview�
 已有完整可信源码的本机进程可用 `python -B -S -m compute_lab host-check`。整合启动器也可用 `python -I -S -B studio_kit/start.py --host-check`，打包版仍须先通过原清单核验。无需输入实例、文件路径、账号或任务号。仅测试同一代码目录下的开发中心和临时合成实例，不检查其他安装目录。
 
 只有退出码 0 且 state 为 verified 表示本次本机自检完成。not_installed 表示此副本没有开发中心，incomplete 表示必需文件不齐或路径异常。failed 只显示失败阶段，timeout、unavailable、unverified 均没有可靠成功证据。启动器清单不通过时直接退出，不启动诊断。connection 固定为 not_checked，不能从本机结果推断家庭设备在线或离线。远端没有此命令，未收到回执也不能认定设备未安装。
+
+## 升级检查的中断回执
+
+新版管理进程把进行中的检查记为 probing。另一个新版进程不能同时发起检查。超时记为 timed_out，键盘中断记为 interrupted。如果检查进程强制退出，状态可能暂留 probing，下一次申请同一检查并取得独占锁时才转为 interrupted。这两种失败都清空本次待选请求，保留当前版本。相同提交不会自动重新入队。后台状态只读查询本身不触发恢复。
+
+停止宿主与撤销升级是两个操作。检查通过后收到停止请求，本轮不切换，待选请求仍可能在下次正常启动时重新核验。新逻辑需由新版管理进程执行，仅更换其启动的工作台子进程不会更新管理进程。
