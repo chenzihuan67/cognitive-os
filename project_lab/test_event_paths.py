@@ -776,3 +776,109 @@ class AnchorClock(unittest.TestCase):
                 anchored_order(
                     [], (0, 1), duration=4, rate_error=F(1, 4), anchors=anchors
                 )
+
+
+class SyncBands(unittest.TestCase):
+    def test_inverse_extremes_against_reachable_paths(self):
+        from itertools import combinations, combinations_with_replacement
+        from project_lab.sync_bands import windows
+
+        # Video third-ticks and audio sixth-ticks. With integral readings,
+        # rates 1/2 and 3/2 put the inverse extrema on this video grid.
+        # Keep every reachable tick, pruning those with no path to the end.
+        intervals = list(combinations_with_replacement(range(5), 2))
+        valid = 0
+        for p, q in product(intervals, repeat=2):
+            args = dict(duration=4, rate_error=F(1, 2), bands=[(1, *p), (3, *q)])
+            limits = {3: p, 9: q, 12: (4, 4)}
+            ticks = [{0}]
+            for i in range(1, 13):
+                a, b = limits.get(i, (0, 4))
+                ticks.append(
+                    {
+                        v + s
+                        for v in ticks[-1]
+                        for s in (1, 2, 3)
+                        if 6 * a <= v + s <= 6 * b
+                    }
+                )
+            if not ticks[-1]:
+                with self.assertRaisesRegex(ValueError, "inconsistent"):
+                    windows((0, 1), **args)
+                continue
+            valid += 1
+            for i in reversed(range(12)):
+                ticks[i] &= {v - s for v in ticks[i + 1] for s in (1, 2, 3)}
+            positions = [
+                [F(i, 3) for i, row in enumerate(ticks) if 6 * t in row]
+                for t in range(5)
+            ]
+            for sound in combinations(range(5), 2):
+                expected = tuple(
+                    tuple(extreme(positions[t]) for t in sound)
+                    for extreme in (min, max)
+                )
+                self.assertEqual(windows(sound, **args), expected, (p, q, sound))
+        self.assertTrue(0 < valid < 225)
+
+    def test_late_inconsistency_rejects_even_an_early_window(self):
+        from project_lab.sync_bands import band_order
+
+        # Each adjacent pair separately permits a path. Propagating the
+        # early upper bound to the last point still makes it unreachable.
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            band_order(
+                [],
+                (0, 1),
+                duration=16,
+                rate_error=F(1, 2),
+                bands=[(6, 3, 4), (8, 4, 12), (10, 11, 12)],
+            )
+
+    def test_overlapping_readings_and_exact_points(self):
+        from project_lab.anchor_clock import _windows
+        from project_lab.sync_bands import windows
+
+        self.assertEqual(
+            windows(
+                (4, 5), duration=12, rate_error=F(1, 2), bands=[(4, 4, 6), (6, 4, 5)]
+            ),
+            ((4, 6), (4, 6)),
+        )
+        points = [(2, F(9, 4)), (6, F(23, 4))]
+        for sound in ((0, 1), (2, 5), (5, 8), (F(9, 4), F(23, 4))):
+            self.assertEqual(
+                windows(
+                    sound,
+                    duration=8,
+                    rate_error=F(1, 4),
+                    bands=[(x, a, a) for x, a in points],
+                ),
+                _windows(sound, 8, F(1, 4), points),
+            )
+
+    def test_overlap_in_a_sampling_gap_is_not_a_witness(self):
+        from project_lab.sync_bands import band_order
+
+        frames = [(i, i + 1, True) for i in (0, 1, 2, 3, 7, 8, 9, 10)]
+        args = dict(duration=11, rate_error=F(1, 4), bands=[(5, 4, 6)])
+        self.assertEqual(band_order(frames, (5, 6), **args), "inferred_overlap")
+        self.assertEqual(band_order(frames, (1, 10), **args), "witnessed")
+
+    def test_invalid_readings_do_not_become_evidence(self):
+        from project_lab.sync_bands import windows
+
+        for bands in (
+            None,
+            [(1, 1)],
+            [(0, 0, 1)],
+            [(2, 1, 2), (2, 2, 3)],
+            [(4, 3, 4)],
+            [(2, 2, 1)],
+            [(1, -1, 2)],
+            [(3, 2, 5)],
+            [(1, True, 1)],
+            [(1, 0, 1.0)],
+        ):
+            with self.subTest(bands=bands), self.assertRaises(ValueError):
+                windows((1, 2), duration=4, rate_error=F(1, 2), bands=bands)
