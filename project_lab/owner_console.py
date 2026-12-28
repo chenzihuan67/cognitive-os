@@ -92,6 +92,8 @@ def _lesson_rows(spec, totals):
             f"{title}   {row['still_wrong']} / {row['corrected']} / {row['wrong_to_held']} / {row['new_errors']}"
         )
     scope = " · 不含试撤" if removals or returns else ""
+    if additions and not returns and withheld["after"]["wrong"]:
+        scope += " · 未核对移除样例后是否再错"
     rows.append(f"增补前后出现退步的题数（去重）   {totals['harmed_cases']}{scope}")
     if removals:
         # _lost_gains counts unique cases across omissions. A case that

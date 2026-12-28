@@ -28,6 +28,31 @@ def sample():
 
 
 class Counters(TestCase):
+    def test_identical_aggregates_do_not_determine_error_recurrence(self):
+        from project_lab.aggregate_control import _record
+        from project_lab.owner_console import _summary
+
+        spec = dict(kind="paired", additions=[0])
+        limited = []
+        for novel, expected, phrase in (
+            ((("WW", "WH"), ("WH", "HH")), 1, "试撤后曾答错 1 题"),
+            ((("WW", "HH"), ("WH", "WH")), 0, "本次未复现"),
+        ):
+            key, (harm, returned) = _record((("cc", "cc"), ("cc", "ww"), *novel))
+            self.assertEqual((harm, returned), (1, expected))
+            row = dict(key, harmed_cases=harm)
+            preview = dict(committed=False, totals=row)
+            limited.append(_summary(spec, preview))
+            self.assertIn("未核对移除样例后是否再错", str(limited[-1]))
+            self.assertNotIn(phrase, str(limited[-1]))
+            row.update(returned_errors=returned, affected_omissions=returned)
+            with self.assertRaises(ValueError):
+                _summary(spec, preview)
+            approved = _summary(dict(spec, check_withheld_errors=True), preview)
+            self.assertIn(phrase, str(approved))
+            self.assertNotIn("未核对", str(approved))
+        self.assertEqual(limited[0], limited[1])
+
     def test_wrong_and_held_can_only_swap_in_the_same_group(self):
         report = sample()
         report["changes"].update(lost=[], gained=[])
