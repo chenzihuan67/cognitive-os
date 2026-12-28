@@ -30,6 +30,10 @@ def _grade(examples, cases, strict, *, trace=None, checkpoint=None):
     combined = []
     for left, right in zip(*decisions, strict=True):
         response = rehearsal._consensus(left.decision(), right.decision())
+        # Host cancellation or source retirement can finish during one
+        # merge. Stop before the next question or the final grade.
+        if checkpoint is not None:
+            checkpoint()
         combined.append((response.get("text"), response.get("reason")))
     if trace is not None:
         trace.append(tuple(x for x, _ in combined))

@@ -1730,6 +1730,83 @@ class HostLessons(TestCase):
         )
         return grant
 
+    def _after_accepted_peer(self, stop, at):
+        """A separate same-project grant finishes while one trial is scoring."""
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        grant = dict(self._two_additions(), check_removals=False)
+        duration = Desk.grant(self)
+        key = duration["windows"][0][0]
+        self.assertIn(key, [r[0] for r in grant["examples"]])
+        app, (project, _) = self.app()
+        merge = lesson.rehearsal._consensus
+        calls, accepted, shown = [], [], []
+
+        def interrupt(*args):
+            result = merge(*args)
+            calls.append(1)
+            if len(calls) == at:
+                reopened = Studio(self.config)
+                peer = studio_project.review(
+                    reopened, project, self.owner, duration, decide=lambda _: True
+                )
+                self.assertEqual(peer["status"], "report_accepted")
+                tasks = {row["state"]: row for row in reopened.snapshot()["tasks"]}
+                self.assertEqual(set(tasks), {"accepted", "review"})
+                accepted.append(tasks["accepted"]["id"])
+                if stop == "withdraw":
+                    self.owner.withdraw(key)
+                elif stop == "retire":
+                    self.owner.drop_index(self.models[1])
+                else:
+                    self.assertEqual(stop, "cancel")
+                    reopened.decide(tasks["review"]["id"], "revoke")
+            return result
+
+        with (
+            patch.object(lesson.rehearsal, "_consensus", side_effect=interrupt),
+            patch.object(
+                lesson.rehearsal, "_grade", wraps=lesson.rehearsal._grade
+            ) as grade,
+            patch.object(
+                lesson, "_withheld_errors", wraps=lesson._withheld_errors
+            ) as errors,
+            patch.object(lesson, "_lost_gains", wraps=lesson._lost_gains) as gains,
+            self.assertRaises(ValueError),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                grant,
+                decide=lambda row: shown.append(row) or True,
+            )
+        reopened = Studio(self.config)
+        tasks = reopened.snapshot()["tasks"]
+        self.assertEqual(len(tasks), 2)
+        self.assertEqual({t["project"] for t in tasks}, {project})
+        self.assertEqual(sorted(t["state"] for t in tasks), ["accepted", "cancelled"])
+        (ident,) = accepted
+        self.assertEqual(
+            json.loads(reopened.result(ident)[1]),
+            {"owner_review": dict(rows=1, known_sum=1, missing=0)},
+        )
+        self.assertFalse(shown)
+        self.assertEqual((errors.call_count, gains.call_count), (0, 0))
+        self.assertEqual((len(calls), grade.call_count), (at, 4))
+        for term in (key, "returned_errors", "covered_ns_floor", "cold-label"):
+            self.assertNotIn(term.encode(), reopened.path.read_bytes())
+
+    def test_withdraw_during_first_merge_after_peer_accepted(self):
+        self._after_accepted_peer("withdraw", 9)
+
+    def test_retire_during_last_merge_after_peer_accepted(self):
+        self._after_accepted_peer("retire", 10)
+
+    def test_cancel_during_first_merge_after_peer_accepted(self):
+        self._after_accepted_peer("cancel", 9)
+
     def test_switch_during_omission_before_second_encoder(self):
         from threading import Event, get_ident
         from cognitive_os.studio import Studio
