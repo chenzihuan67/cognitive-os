@@ -1731,6 +1731,45 @@ class HostLessons(TestCase):
         )
         return grant
 
+    def test_swapped_case_labels_never_open_media_or_offer_confirmation(self):
+        from cognitive_os.studio import Studio
+        from project_lab import lesson_preview as lesson, studio_project
+
+        from project_lab.studio_review import _Bound
+
+        app, (project, _) = self.app()
+        observe = lesson.scenes._observations
+        shown = []
+
+        def swap(*args, **kw):
+            state, rows = observe(*args, **kw)
+            a, b = rows[-2:]
+            self.assertNotEqual(a[0], b[0])
+            rows[-2:] = [(b[0], *a[1:]), (a[0], *b[1:])]
+            return state, rows
+
+        with (
+            patch.object(lesson.scenes, "_observations", side_effect=swap) as source,
+            patch.object(
+                _Bound, "asset", side_effect=AssertionError("unexpected media")
+            ) as read,
+            patch.object(lesson, "_grade", wraps=lesson._grade) as score,
+            self.assertRaisesRegex(ValueError, "observation"),
+        ):
+            studio_project.review(
+                app,
+                project,
+                self.owner,
+                self.paired(),
+                decide=lambda row: shown.append(row) or False,
+            )
+        source.assert_called_once()
+        read.assert_not_called()
+        score.assert_not_called()
+        self.assertFalse(shown)
+        (task,) = Studio(self.config).snapshot()["tasks"]
+        self.assertEqual(task["state"], "cancelled")
+
     def test_cancelled_at_changes_does_not_start_answer_comparison(self):
         from cognitive_os.studio import Studio
         from project_lab import lesson_preview as lesson, studio_project

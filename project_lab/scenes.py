@@ -308,11 +308,21 @@ def _term(units, a, ra, b, rb, canon):
 
 
 def _observations(
-    db, doc, scope, profiles, requests, *, cross_sample=False, selected=None, check=None
+    db,
+    doc,
+    scope,
+    profiles,
+    requests,
+    *,
+    cross_sample=False,
+    selected=None,
+    check=None,
+    selected_vectors=None,
 ):
     import numpy as np
 
     if selected is None:
+        require(selected_vectors is None)
         state = indexes.snapshot(db, doc)
         dims = []
         for ident in profiles:
@@ -320,13 +330,22 @@ def _observations(
             require(info and info["status"] == "ready", "incomplete index")
             dims.append(info["dimension"])
     else:
-        require(not cross_sample and callable(check))
+        require(not cross_sample and callable(check) and selected_vectors is not None)
         state = selected
         dims = [state["dimensions"][ident] for ident in profiles]
 
     def read(key, n, profile, dim):
         if check is not None:
             check()
+        if selected is not None:
+            # Trial snapshots already verified the selected index rows. A
+            # different slot must not fall through to a fresh cache query.
+            raw = selected_vectors.get((key, n, profile))
+            require(
+                type(n) is int and raw is not None and len(raw) == dim * 4,
+                "unselected lesson observation",
+            )
+            return np.frombuffer(raw, dtype="<f4")
         return observation(db, doc, scope, key, n, profile, dim)[1]
 
     keys = [row[0] for row in requests]
@@ -355,8 +374,8 @@ def _observations(
             np.stack([read(k, n, p, d) for n in picks])
             for p, d in zip(profiles, dims, strict=True)
         ]
-        selected = [units[n] for n in picks]
-        rows.append((name, vectors, proof, (asset, selected)))
+        units_used = [units[n] for n in picks]
+        rows.append((name, vectors, proof, (asset, units_used)))
     return state, rows
 
 

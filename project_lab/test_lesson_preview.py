@@ -158,6 +158,91 @@ class Preview(TestCase):
                 self.run_preview()
         self.assertEqual(count, len(self.refs))
 
+    def test_same_item_mismatches_stop_before_source_access(self):
+        observe = preview.scenes._observations
+        clean = self.run_preview()
+
+        def corrupt(*args, **kwargs):
+            state, rows = observe(*args, **kwargs)
+            other = rows[-2]
+            name, pair, proof, (asset, units) = rows[-1]
+            if change == "labels":
+                rows[-2] = (name, *other[1:])
+                name = other[0]
+            elif change == "positions":
+                proof["positions"].reverse()
+            elif change == "boolean":
+                proof["window"][0] = False
+            elif change == "mark":
+                proof["displayed_at_mark"][0] = not proof["displayed_at_mark"][0]
+            elif change == "span":
+                proof["spans"] = proof["spans"][::-1]
+            elif change == "asset":
+                asset = other[-1][0]
+            elif change == "units":
+                units = units[::-1]
+            elif change == "second_vector":
+                pair[1] = other[1][1]
+            elif change == "first_vector":
+                pair[0] = pair[0].copy()
+                pair[0][0] = -pair[0][0]
+            rows[-1] = name, pair, proof, (asset, units)
+            return state, rows
+
+        for change in (
+            "labels",
+            "positions",
+            "boolean",
+            "mark",
+            "span",
+            "asset",
+            "units",
+            "second_vector",
+            "first_vector",
+        ):
+            with (
+                self.subTest(change=change),
+                patch.object(preview.scenes, "_observations", corrupt),
+                patch.object(
+                    self.owner._view,
+                    "asset",
+                    side_effect=AssertionError("late media access"),
+                ),
+                self.assertRaisesRegex(ValueError, "observation"),
+            ):
+                self.run_preview(expected_binding=clean["binding"])
+
+    def test_one_inventory_read_and_no_unselected_vector_fallback(self):
+        sampling = preview.scenes._sampling
+        calls = 0
+
+        def changed(*args):
+            nonlocal calls
+            proof = sampling(*args)
+            calls += 1
+            if calls == len(self.refs) + 1:
+                proof["positions"][0] = 5
+            return proof
+
+        with (
+            patch.object(
+                preview.scenes,
+                "observation",
+                side_effect=AssertionError("second vector read"),
+            ),
+            patch.object(
+                preview.retrieval, "checked_row", wraps=preview.retrieval.checked_row
+            ) as checked,
+        ):
+            self.run_preview()
+            self.assertEqual(checked.call_count, 2 * len(self.refs) * 5 * 2)
+            with (
+                patch.object(preview.scenes, "_sampling", changed),
+                self.assertRaisesRegex(ValueError, "observation"),
+            ):
+                self.run_preview()
+            self.assertEqual(calls, len(self.refs) + 1)
+
     def test_wrong_observation_order_rejected_before_media_check(self):
         observe = preview.scenes._observations
 

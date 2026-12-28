@@ -5,6 +5,8 @@ labels, vectors or media are returned. Case positions follow the caller's order.
 """
 
 from dataclasses import dataclass
+from types import MappingProxyType
+from media_lab.lessons import vector
 from media_lab.portable import digest, encoded, label, receipt, require
 from . import retrieval
 from . import event_frames, event_review, indexes, rehearsal, scenes, transitions
@@ -299,7 +301,7 @@ class Selection:
     generation: tuple
 
     @classmethod
-    def choose(cls, db, doc, scope, profiles, rows):
+    def choose(cls, db, doc, scope, profiles, rows, *, evidence=None):
         preflight(doc, scope, rows)
         keys = [r[0] for r in rows]
         require(
@@ -310,14 +312,19 @@ class Selection:
         canon = {}
         for key, a, ra, b, rb in rows:
             units = doc["items"][key]["units"]
-            picks = scenes.slots(units, a, b)
-            scenes._term(units, a, ra, b, rb, canon)
+            proof = dict(item=key, **scenes._sampling(units, a, b))
+            picks = proof["positions"]
+            name = scenes._term(units, a, ra, b, rb, canon)
+            if evidence is not None:
+                # Freeze before calling the observer. Its proof shares span
+                # objects with the local manifest. Never retain this on a job.
+                evidence.append((key, tuple(picks), encoded([name, proof])))
             selected.extend((key, n) for n in picks)
         return cls(
             scope, tuple(profiles), tuple(selected), indexes.review_generation(db)
         )
 
-    def snapshot(self, db, doc, check):
+    def snapshot(self, db, doc, check, *, vectors=None):
         require(
             indexes.review_generation(db) == self.generation, "lesson index changed"
         )
@@ -337,12 +344,64 @@ class Selection:
                     "mixed vector dimensions",
                 )
                 stamps.append([key, n, ident, size, checksum])
+                if vectors is not None:
+                    vectors[key, n, ident] = vector(raw, checksum, size).tobytes()
         check()
         return dict(
             receipt=receipt(doc),
             dimensions=dimensions,
             inventory=digest(encoded(["lesson-selection/1", self.scope, stamps])),
         )
+
+
+def _observations(db, doc, selection, requests, evidence, state, vectors, check):
+    """Reconcile the rows in the owner transaction before opening any media."""
+    import numpy as np
+
+    _, rows = scenes._observations(
+        db,
+        doc,
+        selection.scope,
+        selection.profiles,
+        requests,
+        selected=state,
+        selected_vectors=MappingProxyType(vectors),
+        check=check,
+    )
+    check()
+    require(
+        len(rows) == len(evidence) and receipt(doc) == state["receipt"],
+        "lesson observation source changed",
+    )
+    for (key, picks, expected), (name, pair, proof, (asset, units)) in zip(
+        evidence, rows, strict=True
+    ):
+        item = doc["items"][key]
+        require(
+            encoded([name, proof]) == expected
+            and asset is item["assets"][0]
+            and len(units) == len(picks)
+            and all(
+                unit is item["units"][n] for unit, n in zip(units, picks, strict=True)
+            ),
+            "lesson observation order or material changed",
+        )
+        require(
+            len(pair) == len(selection.profiles), "lesson observation profiles changed"
+        )
+        for matrix, ident in zip(pair, selection.profiles, strict=True):
+            require(
+                type(matrix) is np.ndarray
+                and matrix.dtype == np.dtype("float32")
+                and matrix.shape == (len(picks), state["dimensions"][ident])
+                and all(
+                    row.tobytes() == vectors[key, n, ident]
+                    for row, n in zip(matrix, picks, strict=True)
+                ),
+                "lesson observation vector changed",
+            )
+    check()
+    return rows
 
 
 def preview(
@@ -389,32 +448,25 @@ def preview(
     live()
     with view.transaction() as (db, doc):
         deadline.check()
-        selection = Selection.choose(db, doc, scope, profiles, base + extra + tests)
+        evidence, vectors = [], {}
+        requests = base + extra + tests
+        selection = Selection.choose(
+            db, doc, scope, profiles, requests, evidence=evidence
+        )
         require(
             expected_selection is None or selection == expected_selection,
             "lesson index changed",
         )
         generation = selection.generation
-        state = selection.snapshot(db, doc, deadline.check)
+        state = selection.snapshot(db, doc, deadline.check, vectors=vectors)
         if expected_index is not None:
             require(
                 index_tag(generation, state) == expected_index, "lesson index changed"
             )
-        _, rows = scenes._observations(
-            db,
-            doc,
-            scope,
-            profiles,
-            base + extra + tests,
-            selected=state,
-            check=deadline.check,
+        rows = _observations(
+            db, doc, selection, requests, evidence, state, vectors, deadline.check
         )
-        deadline.check()
-        require(
-            [proof["item"] for _, _, proof, _ in rows]
-            == [row[0] for row in base + extra + tests],
-            "lesson observation order changed",
-        )
+        del evidence, vectors
         binding = digest(
             encoded(
                 [
