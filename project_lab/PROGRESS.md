@@ -6,6 +6,8 @@
 
 ## 最新增量
 
+- cd9ffc0 在已启用的本机 Studio 实例接入所选项目，所有者终端负责启动与确认。Linux SelectedReview 6/6、离线 JS 4 项、两个独立进程模拟移除与恢复通过。未启动服务或跑完整浏览器。默认关闭，详见 [STUDIO-ENTRY.md](STUDIO-ENTRY.md)。
+
 - 21d09dc 正式 Studio 启动模块增加默认关闭的本机菜单，仅接受可信宿主预绑定的限时项目操作。Linux LocalLauncher 5/5，另验伪终端确认与跨进程撤回。详见 [STUDIO-ENTRY.md](STUDIO-ENTRY.md)。未接入常驻项目，未做新盲测、家庭验收或整套回归。
 
 [正式 Studio 本地复核入口](STUDIO-ENTRY.md)已获下一阶段授权并在临时 Linux 实例完成首项接入。默认关闭，尚无日常界面或部署。项目复核定向 15 项和原有 Studio 定向 6 项分别通过。下一步接入可信本机启动与项目选择，保持资料隔离。
