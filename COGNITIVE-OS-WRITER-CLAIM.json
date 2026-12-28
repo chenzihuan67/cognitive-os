@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-hooks-d52eb17-btbL",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-28 19:31:56 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "d52eb171e7445689fa8283d47e135a0822c29e85",
-  "status": "No live device or deployment."
+  "experimentHead": "9b140780da26fba5f99b4625c04d147d25148fb0",
+  "status": "Verified synthetic web capability and legacy console fallback, 37 targeted Linux tests. No deployment.",
+  "releasedAt": "2026-12-28 19:33:10 UTC",
+  "next": "See project_lab/PROGRESS.md at 9b14078."
 }
