@@ -975,3 +975,49 @@ class UncertainReading(unittest.TestCase):
             )
         self.assertEqual(result, ("hold", "hold", 1001))
         self.assertLessEqual(calls.call_count, 6)
+
+
+class UnverifiedClock(unittest.TestCase):
+    def test_independent_bounds_veto_unique_and_multiple_explanations(self):
+        from project_lab import outlier_clock
+        from project_lab.rate_check import check_order
+        from project_lab.band_control import _index
+
+        frames = _index(1)
+        boundary = (F(79, 40), F(81, 40))
+        cases = [
+            (boundary, [F(5, 2), 3, F(23, 4), F(31, 4)], 1, "sound_first", "hold"),
+            (
+                (F(621, 320), F(639, 320)),
+                [F(3, 2), F(13, 4), F(23, 4), F(31, 4)],
+                5,
+                "inferred_overlap",
+                "hold",
+            ),
+            (boundary, [1, F(15, 4), F(23, 4), 7], 0, "inconsistent", "inconsistent"),
+        ]
+        for sound, readings, count, single, checked in cases:
+            with self.subTest(hypotheses=count):
+                bands = [
+                    (x, y - F(1, 32), y + F(1, 32))
+                    for x, y in zip((2, 4, 6, 8), readings, strict=True)
+                ]
+                args = dict(duration=10, rate_error=F(1, 4), bands=bands)
+                self.assertEqual(
+                    outlier_clock.compare(frames, sound, **args).hypotheses, count
+                )
+                self.assertEqual(check_order(frames, sound, **args), (single, checked))
+
+    def test_corroboration_preserves_clear_order_and_frame_conflict(self):
+        from project_lab.rate_check import check_order
+        from project_lab.band_control import _index
+
+        args = dict(duration=10, rate_error=0, bands=[])
+        for frames, expected in [
+            (_index(1), "sound_first"),
+            ([], "hold"),
+            ([(k, k + 1, k % 2 == 0) for k in range(7)], "conflict"),
+        ]:
+            self.assertEqual(check_order(frames, (0, 1), **args), (expected, expected))
+        with self.assertRaises(ValueError):
+            check_order([], (0, 1), duration=10, rate_error=0, bands=[(2, 3, 1)])
