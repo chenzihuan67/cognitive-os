@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-anchor-review-9269db8-20261228",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-bands-f4a91a9-20261228",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-28 00:47:53 UTC",
-  "scope": "Isolated project_lab only. Review live temporary Studio requests across encoder retirement, check trial cost constraints and compare known clock anchors. Synthetic and existing authorized public timing and summaries only. No real projects, hosted jobs, Windows or external models.",
+  "claimedAt": "2026-12-28 01:16:05 UTC",
+  "scope": "Isolated project_lab. Check active and pending local approvals over retirement and teardown, independent lesson omissions, and audio clock uncertainty with prior synthetic controls. Temporary Linux CPU only. No production, hosted jobs, personal media, models, or Windows.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "f4a91a977ad47efc67a84f7336c37cb7e1ff45e6",
-  "releasedAt": "2026-12-28 00:59:26 UTC",
-  "status": "Linux CPU, synthetic temporary Studio, sealed public counts. See project_lab/ANCHOR-REVIEW.md, ANCHOR-REVIEW.json and PROGRESS.md. Idle revalidation after retiring an unused encoder passed batch 17 at 120/120. Subsequent grouped trial feasibility and display checks passed overlapping subsets 26 and 18. Paired comparisons found 9 and 19 harmed questions with 2 in common. Two anchor controls each covered 6372 perturbed public timing comparisons, sparse clocks still miss evidence. Seven commits verified. No push workflows, private inputs, models or Windows.",
-  "next": "Check latest handoff and writer. Distinguish task-only cancellation from global retirement with two live screens. Consider uncertain clock anchors on synthetic variable rates after fixing the comparison first. Preserve separate learning permissions."
+  "experimentHead": "f4a91a977ad47efc67a84f7336c37cb7e1ff45e6"
 }
