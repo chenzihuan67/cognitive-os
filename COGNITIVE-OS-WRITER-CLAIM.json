@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229153651-visual",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229155219-suggest",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 15:36:51 UTC",
-  "scope": "Isolated product development and packaged regression for the owner Studio and scoped visual learning. Preserve fixed experiment head.",
+  "claimedAt": "2026-12-29 15:52:19 UTC",
+  "scope": "Owner Studio visual lesson, scoped evidence and review under existing permissions, isolated Linux synthetic only. No change to queued branch.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Linux isolated Studio from fd3b19d. Fixed missing Windows offline qualification import. Owner picture and frame labels, revision restore and one-use catalog checks. 308 targeted tests passed, stricter assertion checked in 16 of those. Four restricted replay groups passed on Linux. Packaged synthetic PNG and MP4 check, relabel and restore passed; no persistent teaching grants. Rebuild byte-identical. 38-file cumulative patch SHA256 5cf287bd8d56bae4c5299b918f237e3ab577ccbdf33a68a983b49643e3ce920c tree 7a16da67797adc096a5616fbfcd15bc4eb19f84d. No Windows, real model, deployment or experiment branch writes. Base and PR unchanged.",
-  "next": "Reuse existing Studio delivery. Continue scoped visual learning and evidence under local owner permissions. Do not repeat connection setup. Preserve the existing mailbox and pinned experiment revision until protocol permits delivery. Check any actual receipt independently.",
-  "releasedAt": "2026-12-29 15:50:28 UTC"
+  "status": "Continuing verified 38-file patch on fd3b19d. Cloud development only.",
+  "next": "Reuse existing Studio delivery. Continue scoped visual learning and evidence under local owner permissions. Do not repeat connection setup. Preserve the existing mailbox and pinned experiment revision until protocol permits delivery. Check any actual receipt independently."
 }
