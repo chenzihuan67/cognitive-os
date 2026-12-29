@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229184035-compiler-pair",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229184956-offline-protocol",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 18:40:35 UTC",
-  "scope": "Check paired mini-program compiler inputs against saved revision and task receipt, no external execution. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 18:49:56 UTC",
+  "scope": "Review per-request offline protocol selection and authorization, receipts and save boundary. No external calls. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 83 files, tree 160c796c981b7e9caa1567719fc417314974491f patch SHA256 f83e784be0ce093c3644c59a1147d3d2edfdaccf959a24d69fbccf5bc36ed8a8. Reopen and jointly verify native inputs against one saved job. Candidate delivery check exercised. Offline temporary trust: incomplete route refused, intact candidate automatically selected and booted, previous version rebooted via rollback, cold copy separately restored. No official platform compile, production signing, Windows receipt, experiment push or deployment.",
-  "next": "Preserve fd3b19d while exchange requires it. Continue offline commercial protocol, scope and authorization review.",
-  "releasedAt": "2026-12-29 18:48:31 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 160c796 at fd3b19d. No Windows report or deployment.",
+  "next": "Preserve fd3b19d while exchange requires it. Continue offline commercial protocol, scope and authorization review."
 }
