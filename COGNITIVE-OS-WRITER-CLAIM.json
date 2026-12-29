@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229194123-tint-study",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229194904-receipt-gate",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 19:41:23 UTC",
-  "scope": "Enable a self-contained owner-authorized synthetic colour example exercise through the existing picture review and local index APIs. No models or external data. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 19:49:04 UTC",
+  "scope": "Prevent duplicate owner requests when a matching change has an inconsistent prior receipt. Check the original J queue and normal-exit behavior. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 86 files, tree fe29301b3b3a0dd4429443234d55281fb8d07772 patch SHA256 dfb16b6b208cf9df759c7f88de7dc670532c30353371c458e3b60e57cdcb9a02. Synthetic colour study with six PNGs, scoped visual review and held-out targets. Clean archive and isolated staged update, old AV retained; old build refuses COLOR without changes. No experimental push, Windows receipt or deployment.",
-  "next": "Keep fd3b19d while exchange requires it. Next prevent repeated J registration after inconsistent terminal state with unknown receipt in disposable workspace.",
-  "releasedAt": "2026-12-29 19:48:30 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay fe29301 at fd3b19d. No Windows report or deployment.",
+  "next": "Keep fd3b19d while exchange requires it. Next prevent repeated J registration after inconsistent terminal state with unknown receipt in disposable workspace."
 }
