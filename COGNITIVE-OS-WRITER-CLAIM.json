@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229200922-cold-changes",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229201608-study-backup",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 20:09:22 UTC",
-  "scope": "Cold synthetic workspace only. Distinguish mini change ledger from core Studio preflight; verify recorded jobs without granting authority or opening workspaces. Isolated Linux, no experiment push or change to delivery channel.",
+  "claimedAt": "2026-12-29 20:16:08 UTC",
+  "scope": "Explicit local backup and verification of synthetic study exercises only. Reuse current version and recovery gate. No grants or media opened without selection, no execution or exchange changes. Offline Linux testing.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 20:14:51 UTC",
-  "status": "Cloud Linux only. Cumulative 91 files, tree 8d2eb73b501d059cd327e679d6631154f4c4e03c patch SHA256 587aaf37896fbcac3ee0972edc5e8813a6a3181a8927c88a14178613f858f9e4. Studio cold copy reports mini job state separately. Verified older and current isolated packages, stale copy, preserved conflict, rollback and resume. No experimental push, Windows receipt or deployment.",
-  "next": "Preserve pending exchange HEAD fd3b19d. Check independent synthetic lesson backup and recovery without carrying old permission or inspecting external projects."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
