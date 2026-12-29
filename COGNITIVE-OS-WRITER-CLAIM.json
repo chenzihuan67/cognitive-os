@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229201608-study-backup",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229202434-lesson-compat",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 20:16:08 UTC",
-  "scope": "Explicit local backup and verification of synthetic study exercises only. Reuse current version and recovery gate. No grants or media opened without selection, no execution or exchange changes. Offline Linux testing.",
+  "claimedAt": "2026-12-29 20:24:34 UTC",
+  "scope": "Offline isolated synthetic development only. Validate retained lessons and non-revival of grants in candidate checks, allow explicit new copy after interrupted backup. No change to deployment, trust, or exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 20:23:02 UTC",
-  "status": "Cloud Linux only. Cumulative 91 files, tree 2ba00f3659aa670f9ae49282e9fe264eeeeb8a77 patch SHA256 0547264f01dcc1a2607bc4b347cbb6a6775e9ff6522f43dab4f84fee961af007. LEARN/OPEN adds explicit copy and verification in an isolated synthetic workspace. Cross-kit CLI, stale grants refused, current reconstruction via existing low-level recovery, 238 focused checks, deterministic ZIP replay. No experimental push, Windows receipt or deployment.",
-  "next": "Preserve exchange fd3b19d. Review candidate compatibility checks for retained learning state with synthetic inputs only. Keep existing trust chain."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
