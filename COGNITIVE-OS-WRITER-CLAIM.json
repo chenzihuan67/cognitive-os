@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-preflight-20261229125149-lqY7",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 12:51:49 UTC",
@@ -11,5 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud scheduling and local pickup reviewed separately. Existing dispatch remains unchanged."
+  "status": "Roundtrip 1 (7517171592ff) at fd3b19d remains queued. No pickup or receipt. The only visible active project schedule runs in Cloud. Desktop schedule, connection and run status unknown. Read-only peek has no remote signal. No experiment change or deployment.",
+  "releasedAt": "2026-12-29 12:51:53 UTC",
+  "next": "Personal Windows Codex, original roundtrip only. A local run should distinguish scheduled from manual and check Windows native, project access, personal GitHub read, pinned inbox, writer and publish stages. Include actual trigger and last verified stage in the existing release status. If blocked before pickup with legitimate coordination access, record the confirmed blocker once under the writer protocol. Omit paths, credentials, raw logs and private content. No heartbeat writes, no duplicate pickup, no installation. Do not advance the queued branch. Cloud reviews the separate receipt."
 }
