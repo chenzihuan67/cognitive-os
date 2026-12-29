@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229204347-lesson-resume",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229205500-feed-recheck",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 20:43:47 UTC",
-  "scope": "Offline synthetic Studio exercise reconstruction and resumption under original protected gate after explicit local selection. Preserve originals, no implicit authority transfers, no deployment, no exchange changes.",
+  "claimedAt": "2026-12-29 20:55:00 UTC",
+  "scope": "Offline Linux controlled Ship auto-update. Validate current request and local selection again after an in-memory synthetic download. Exercise isolated switch and rollback with test trust only. No change to channel, actual deployment or exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 20:54:34 UTC",
-  "status": "Cloud Linux only. Cumulative 95 files, tree 37690509d91328f7cf0a492009f9f9cb193639e4 patch SHA256 a0c087e512cc0779a6ad688f3afe41278b6926bf6fb4f4a29abe11582a8cf610. Explicit two-step local exercise reconstruction, pre-transfer handle and cross-version continuation. Process deaths before and after commit, color reindex, delivery gate and isolated A to B to A confirmed. No experiment push, production signing, Windows receipt or deployment.",
-  "next": "Preserve exchange fd3b19d. Check the existing automatic update path in offline fixtures when an intended target changes during download."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
