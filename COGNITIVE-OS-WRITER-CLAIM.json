@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229163732-protocols",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229164556-archive",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 16:37:32 UTC",
-  "scope": "Offline Studio protocol selection, one-use permissions, response validation and zero-cost synthetic fixtures. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 16:45:56 UTC",
+  "scope": "Studio interrupted cold archive and restore verification, owner recovery and synthetic replay. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux isolated only. Rechecked 3 offline text protocols and bounded permissions. Corrected expiry before dispatch and inconsistent replies. Clean replay 155 grouped plus 73 separate tests passed. Reproducible 387-entry kit. Saved tree 1eac906f2e1b656bf0200afdef6ea126ccef9bd4 and 54-file cumulative patch SHA256 9e6518e107cf933212b9cd2a978a6cdeb47447ba366425c9e510772cfcfd91e5. No external model calls, Windows report, experiment write, signing, deployment or official compilation.",
-  "next": "Preserve pinned order, recheck integration conditions and any new evidence. Continue Studio interrupted recovery and safety checks using isolated fixtures. Revalidate branch and cumulative diff before any permitted delivery.",
-  "releasedAt": "2026-12-29 16:44:58 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 1eac906 at fd3b19d. No Windows report or deployment.",
+  "next": "Preserve pinned order, recheck integration conditions and any new evidence. Continue Studio interrupted recovery and safety checks using isolated fixtures. Revalidate branch and cumulative diff before any permitted delivery."
 }
