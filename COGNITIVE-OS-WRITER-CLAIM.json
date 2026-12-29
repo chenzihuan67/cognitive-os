@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229155219-suggest",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 15:52:19 UTC",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Continuing verified 38-file patch on fd3b19d. Cloud development only.",
-  "next": "Reuse existing Studio delivery. Continue scoped visual learning and evidence under local owner permissions. Do not repeat connection setup. Preserve the existing mailbox and pinned experiment revision until protocol permits delivery. Check any actual receipt independently."
+  "status": "Cloud Linux isolated development only. Studio owner visual comparison, scoped evidence and independent correction/adoption. 338 targeted passed, then excluded the target video's own frames and 130 targeted passed (overlap). Synthetic independent kit replay on two timestamps passed. Tree 17b6093d8467217b615aa4520f752afc9b004ba6, cumulative 40-file patch SHA256 0b69fade6d2ae89b8bcd87deae7d99f94612a74e00ddff8ae7e94553742c79eb retained offline. No Windows receipt, experiment write, signing or installation.",
+  "next": "Preserve existing delivery and mailbox. Continue owner correction and safe Studio development in verified isolated copies. Independently verify any actual Windows result. Integrate only when permitted, recheck HEAD and all cumulative changes first.",
+  "releasedAt": "2026-12-29 16:03:40 UTC"
 }
