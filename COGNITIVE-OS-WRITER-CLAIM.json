@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-dispatch-15ffa87-Ewkv",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-preflight-20261229125149-lqY7",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 11:09:16 UTC",
-  "scope": "GitHub data-only Windows task dispatch, result and acceptance on personal experiment branch",
+  "claimedAt": "2026-12-29 12:51:49 UTC",
+  "scope": "First exchange. Record the pre-claim diagnostic gap and a local handoff in coordination metadata only.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "d926ee2 exchange, 13/13 synthetic checks, first queue commit fd3b19d verified from GitHub. Waiting for Windows; no local execution or deployment claimed.",
-  "releasedAt": "2026-12-29 11:16:30 UTC",
-  "next": "Windows Codex: see studio_kit/WINDOWS-EXCHANGE.zh-CN.md and studio_kit/WINDOWS-TASK.json for the owner-authorized roundtrip only. Read back and release. Cloud reviews; no repeated operations."
+  "status": "Cloud scheduling and local pickup reviewed separately. Existing dispatch remains unchanged."
 }
