@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229171851-inputs",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229173713-recovery",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 17:18:51 UTC",
-  "scope": "Studio platform-specific compiler inputs for synthetic WeChat and Douyin projects. Validate manifest, styles, registration and interruption. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 17:37:13 UTC",
+  "scope": "Original Ship supervised update, selection and rollback consistency, receipt after interrupted trial, local and original status displays. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 69 files, tree 8dfba92cc36cb4f969d34ade31a4b88a15f5ee5a patch SHA256 068c4d138b135ae8961228e3d413c4d7d831ff813a5a4d6bc01ad1ed0aae31b4. Owner compiler input preparation and reopen checks, interrupted write retained. Fixed optional image initialization blocking shallow Ship startup. Final archive validated offline. Ship health and managed restart in isolated synthetic layouts. 214 studio, 73 integration and 33 related checks passed, two Windows-only skips. Simulated built-in pages only. No official compile, signing, release, Windows receipt or deployment.",
-  "next": "Keep fd3b19d pinned while the exchange requires it. Recheck original supervised update compatibility and integration prerequisites with isolated synthetic data.",
-  "releasedAt": "2026-12-29 17:35:58 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 8dfba92 at fd3b19d. No Windows report or deployment.",
+  "next": "Keep fd3b19d pinned while the exchange requires it. Recheck original supervised update compatibility and integration prerequisites with isolated synthetic data."
 }
