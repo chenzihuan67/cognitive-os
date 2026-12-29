@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-localcheck-65fb35c-GHc3",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 10:43:27 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "65fb35cb3b8a716f58368f7e438321fefeb7c916",
-  "status": "Isolated synthetic Linux checks only. No real instance, deployment or channel changes."
+  "experimentHead": "c6b33e3e8b6e48bc68b30766b28798d765597089",
+  "status": "Local Ship --metadata-only and shared intake at c6b33e3. Synthetic Linux 10 metadata checks and 3 targeted handoff regressions passed. Eight-file archive readback and wrong-owner rejection passed. No real Windows execution or deployment.",
+  "releasedAt": "2026-12-29 10:47:21 UTC",
+  "next": "Start with studio_kit/CONTINUITY.zh-CN.md and project_lab/PROGRESS.md on the experiment branch. Confirm actual Windows project context before reading owner-selected version metadata. No service, login or channel changes."
 }
