@@ -1,17 +1,17 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-localcheck-65fb35c-GHc3",
+  "state": "CLAIMED",
+  "claimId": "personal-windows-c6b33e3-76f2",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 10:43:27 UTC",
-  "scope": "Local Ship selection metadata only and shared project continuity",
+  "claimedAt": "2026-12-29T10:56:13.0158422Z",
+  "scope": "Windows Ship handoff owner path, regression tests, continuity and progress",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "c6b33e3e8b6e48bc68b30766b28798d765597089",
-  "status": "Local Ship --metadata-only and shared intake at c6b33e3. Synthetic Linux 10 metadata checks and 3 targeted handoff regressions passed. Eight-file archive readback and wrong-owner rejection passed. No real Windows execution or deployment.",
-  "releasedAt": "2026-12-29 10:47:21 UTC",
+  "status": "Windows checks in progress",
+  "releasedAt": null,
   "next": "Start with studio_kit/CONTINUITY.zh-CN.md and project_lab/PROGRESS.md on the experiment branch. Confirm actual Windows project context before reading owner-selected version metadata. No service, login or channel changes."
 }
