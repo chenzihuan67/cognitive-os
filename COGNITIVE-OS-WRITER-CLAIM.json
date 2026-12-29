@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229150236-p4Ru",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229151231-N0Ie",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 15:02:36 UTC",
-  "scope": "Isolated Studio explanation for exact suggestion availability. Keep queued experiment ref unchanged.",
+  "claimedAt": "2026-12-29 15:12:31 UTC",
+  "scope": "Isolated Studio continuous review session for corrections, grants, suggestions and undo. Keep queued experiment ref unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud product work in isolated fd3b19d Studio copy. Read-only reason for selected exact suggestion, with original consent, veto and source rules. Clean replay: 227 Linux tests passed. Matched baseline rules, proposals and references on 10240 synthetic combinations. Packaged processes checked text, same-origin grouping, teaching withdrawal, restored corrections, stale pages and SRT. Cumulative 32-file patch SHA256 6c9e76d7017ba557efdf2baedde586e9c4d695c64218e16b43bc5f2119cb3d19 tree 7fa229f76efb9aeb73b5ffca886ad8080714b0ff. No experiment ref, exchange or Windows changes. Not Windows evidence.",
-  "releasedAt": "2026-12-29 15:10:08 UTC",
-  "next": "Personal Windows Codex, original roundtrip only. A local run should distinguish scheduled from manual and check Windows native, project access, personal GitHub read, pinned inbox, writer and publish stages. Include actual trigger and last verified stage in the existing release status. If blocked before pickup with legitimate coordination access, record the confirmed blocker once under the writer protocol. Omit paths, credentials, raw logs and private content. No heartbeat writes, no duplicate pickup, no installation. Do not advance the queued branch. Cloud reviews the separate receipt."
+  "status": "Verified fd3b19d and prior 32-file isolated patch. Implementing continuous local review with explicit owner decisions. No Windows receipt."
 }
