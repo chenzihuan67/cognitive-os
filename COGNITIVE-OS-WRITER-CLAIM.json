@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229212209-local-models",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229214026-chat-recovery",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 21:22:09 UTC",
-  "scope": "Cloud Linux only. User prioritizes more local model choices on RTX 3090. Review existing Ollama support, selective setup and model list in isolation. Synthetic tests only, no external inference, production software setup or credential access. Preserve experiment and in-flight exchange.",
+  "claimedAt": "2026-12-29 21:40:26 UTC",
+  "scope": "Cloud Linux only. Repair original Studio local model selection, interrupted text submission and same-task review. Isolated synthetic data and mocked inference only. Preserve experiment and in-flight exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 21:39:44 UTC",
-  "status": "Cloud Linux only. Cumulative 101 files, tree 253bc4dbeb5d0cf69e73b2bea5fb9762d245f682 patch SHA256 f021a3b2620f22cb49ba33804fd89efb3bd679a0b8e1bc5bdd653981515b2e11. Separate opt-in local text trial archive replayed, 32 passed, 1 Windows-specific skip. Offline synthetic switch and receipt checks, no weights, inference, experimental push, release signature, Windows receipt or deployment.",
-  "next": "Preserve exchange fd3b19d. Resume original Studio task receipts and safe model switching."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
