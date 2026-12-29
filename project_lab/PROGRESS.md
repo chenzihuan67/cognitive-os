@@ -718,3 +718,9 @@ Studio-03.zip SHA256 580a0da575ef3c3e500b6c977c5737714823e3da881cb4080da9892db8a
 - 见 studio_kit/CONTINUITY.zh-CN.md 末节。新增 studio_kit/ship_status.py 供已有受信调用方使用。固定 updateStatus，省略发布清单及异常原文，单独列出暂缓条件。没有网络实现、登录、任意命令或实际部署。
 - 个人仓库两份历史模块按文件核对 Git blob。remote_access.py 分别为 e9f0c1b 的 199f8dd1 和 bf16a932 的 0c2d5a32，ship_update.py 同为 0867e134。临时合成 ReleaseStore 和原 RemoteAccess.dispatch 不接 Studio、项目或设备处理器也可查询。tests.test_ship_status 在实验版和两套历史模块分别 3/3，不累加。旧版 remote_recovery.js 分别用隔离 VM 模拟 200、403、503 后 200，均只请求版本，拒绝未重试。未测试真实登录、网络、签名、安装或实机调试。
 - 当前会话缺少通往旧工作室的受信调用入口。普通旧页面会取诊断和项目，不能代替限定接口。真实设备操作、通道调整、发布和签名均不在当前许可内。已完成现阶段可独立核对部分，暂停自动接续，等待受信客户端和明确的实际操作范围。保持 Squipo、小程序、商用 API 暂缓。
+
+## 本机执行与云端对话分开核实（接 65fb35c）
+
+- Windows 桌面已能显示 Codex。云端确认了原 HTTPS 安全网关登录页，未登录。命令实际仍在 Linux，家庭 Windows 上的任务、当前版本与可回退条件尚未核实。历史安装、远端候选、当前实验分支必须分别看待。未改认证、服务、通道或部署。
+- 复用现有 `cognitive_os.ship_handoff` 增加 `--metadata-only`。原默认检查要读取配置、清单并验签，不能代替最初的只读接手。新选项不启动工作室，不读取配置内容，不导入历史暂存请求。操作路径和回执含义见 `studio_kit/CONTINUITY.zh-CN.md` 首节，本机会话可直接按实验分支取得，不依赖转发对话。
+- 隔离 Linux 合成实例，`tests.test_ship_metadata` 10 项通过，含只提取八个源码文件的独立进程、错归属、忙库、WAL、残留日志、旧待办和不同提交同前缀。受影响的原有检查 `test_no_legacy_intent_import`、`test_no_initialization`、`test_check_and_decline` 3 项通过。没有访问用户实例。后续从本人指定的 Windows 本机开发项目先做上述只读检查，避免反复网关登录和离线空转。
