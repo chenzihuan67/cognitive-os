@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229221303-studio-update",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229222128-compat",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 22:13:03 UTC",
-  "scope": "Cloud Linux only. Verify original Studio web assets and model paths during a managed update, before selection and interruption recovery. Synthetic copies only. Preserve all current roles, experiment and in-flight exchange.",
+  "claimedAt": "2026-12-29 22:21:28 UTC",
+  "scope": "Cloud Linux only. Check retained Studio eligibility, older Windows runtime handling, task receipt compatibility and exact source archive readiness. Isolated synthetic fixtures only. Preserve experimental branch, in-flight exchange, original accounts and authorization requirements.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 22:20:18 UTC",
-  "status": "Cloud Linux only. Cumulative 112 files tree b8e7226672940abbe50671fcdb36471628816c01 patch SHA256 5ba184c2a7687b571bcf6b6b857474fe613cfde845523075dc16a0d618930b24. Preserved signed Studio web and model files across upgrades, health probe and interrupted trial. Optional local owner browser on explicitly confirmed pinned reuse. Fixed metadata-only regression. Clean replay 135 passed, 3 Windows-only skipped. Verified loopback cancel on Chromium 360 and 1100 with synthetic instance, no download or inference. No Windows receipt, trial reuse, formal deployment or experiment push.",
-  "next": "Preserve fd3b19d and in-flight order. Verify compatibility with earlier Windows runtimes and existing task records, maintain original trust and rollback gates."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
