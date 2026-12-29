@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229191009-release-outcome",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 19:10:09 UTC",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Continuing verified offline replay 7abcf44 at fd3b19d. No Windows report or deployment.",
-  "next": "Keep fd3b19d while exchange requires it. Check existing version outcome display for a specific rejected/deferred candidate after staging, without changing access."
+  "status": "Cloud Linux only. Cumulative 86 files, tree 6e3e3acc3c7be1237e1e92633d0f1ac032cc9eee patch SHA256 d15f1daf8a51824a281a621269df4b4ece90f57faef4a35d7747f6597b140d95. Read-only exact release outcome and same-tab staged version tracking. Isolated Chromium replay and offline SignedFeed managed process switching, rollback, recovery and full-source ZIP verified. No branch push, Windows receipt or deployment.",
+  "next": "Keep fd3b19d while exchange requires it. Check local timing review against exact same-source frame label revisions and reversals under existing permissions.",
+  "releasedAt": "2026-12-29 19:19:09 UTC"
 }
