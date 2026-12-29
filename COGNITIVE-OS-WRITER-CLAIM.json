@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229194904-receipt-gate",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229195945-mini-offline",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 19:49:04 UTC",
-  "scope": "Prevent duplicate owner requests when a matching change has an inconsistent prior receipt. Check the original J queue and normal-exit behavior. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 19:59:45 UTC",
+  "scope": "Owner-only, offline behavioral checks of reviewed built-in mini templates for both targets. Linux system isolation, synthetic inputs, no external projects or official CLI. Preserve pending exchange and all experiment refs.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 87 files, tree d8f9219ba34fcb80bfe10146188279189ef4f8a9 patch SHA256 faa08288374cc4f86f9f0e8459403a9350826c6bc8d4705bbb15ef5953cd2848. Matching inconsistent queue receipts now prevent duplicate owner registration, host dispatch and save. Clean replay, two archives, synthetic reopens and independent project exit verified. No experimental push, Windows receipt or deployment.",
-  "next": "Preserve fd3b19d while exchange requires it. Continue isolated local debugging of reviewed built-in templates, not official compilation.",
-  "releasedAt": "2026-12-29 19:58:11 UTC"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
