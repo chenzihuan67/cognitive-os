@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229203433-lesson-audit",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 20:34:33 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 20:41:00 UTC",
+  "status": "Cloud Linux only. Cumulative 92 files, tree ab2fac25f4c9cd1b700111f6e51ce946bf193bff patch SHA256 aa5b438611b817a1506bf273c6a3a43bc469bd1ea113723c62c2398a96eaf096. Verify a selected lesson backup using a separate prior receipt even when the synthetic catalog is damaged or missing. Preserved gate and source, stale receipts refused. 299 focused checks plus isolated cross-kit CLI and managed switch/rollback. No experiment push, production signature, Windows receipt or deployment.",
+  "next": "Preserve exchange fd3b19d. Assess resuming a reconstructed synthetic exercise at the local console under the existing owner gate. No implicit activation."
 }
