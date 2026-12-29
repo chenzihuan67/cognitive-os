@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229131641-MR7s",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229133204-jR8R",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 13:16:41 UTC",
-  "scope": "Isolated Ship update eligibility using shared Studio schema checks. No change to queued experiment ref.",
+  "claimedAt": "2026-12-29 13:32:04 UTC",
+  "scope": "Isolated Studio update status, receipt reconciliation after interruption and client tests. No change to queued experiment ref.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Personal cloud development, isolated fd3b19d copy only. Reproduced missing Studio index giving no hold and passing a simulated activation. Shared schema checks now hold updates, recheck after candidate validation, retain intent. Synthetic ledger read tracing found only task state read from Studio data. Cumulative local patch SHA256 0d3084e70e51798787bc58f43d4ba825fe3bd06fb45a369af94ab94d1814ec79, tree b847155a4fd5494249ca79ac1bc8138936f26d71, includes previous recovery work. Clean reapply: Linux 135 passed, one Windows-only skip, no failures. No signing, real deployment or remote experiment change. Roundtrip 1 unchanged. Continue core work and deliver after exchange permits.",
-  "releasedAt": "2026-12-29 13:19:04 UTC",
-  "next": "Personal Windows Codex, original roundtrip only. A local run should distinguish scheduled from manual and check Windows native, project access, personal GitHub read, pinned inbox, writer and publish stages. Include actual trigger and last verified stage in the existing release status. If blocked before pickup with legitimate coordination access, record the confirmed blocker once under the writer protocol. Omit paths, credentials, raw logs and private content. No heartbeat writes, no duplicate pickup, no installation. Do not advance the queued branch. Cloud reviews the separate receipt."
+  "status": "Reproduced invalid versions retaining last ready state on the control page. Developing offline on a verified fd3b19d copy. Roundtrip 1 remains queued."
 }
