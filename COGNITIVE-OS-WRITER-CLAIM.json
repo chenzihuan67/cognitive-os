@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229232345-legacy-retention",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229233426-resident-identity",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 23:23:45 UTC",
-  "scope": "Isolated synthetic Linux verification of release retention for existing local chat, model selection and review hub. No remote deployment, account, model, experiment or task changes.",
+  "claimedAt": "2026-12-29 23:34:26 UTC",
+  "scope": "Isolated Linux synthetic verification of original Studio model occupancy reporting and release evidence. No live model, changes to channels, Windows, order or experiment push.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 23:33:53 UTC",
-  "status": "Cloud Linux isolated development on fd3b19d. Verified tree f8acbfaec584b9056b42347ce08949852efdcb37 patch SHA256 e3124b69a75358ab000ec9206998d9cdfdf4f0dc5cbf7eadffc03139d62139aa. Candidate must preserve existing control, model, knowledge and research entry files before requesting exit. Probed actual old forms, isolated worker imports and rollback. Linux 337 Python passed, four Windows only skipped, 68 Node passed. Old Windows runtime hold rechecked after fixing ordering. No actual Windows, model, cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and the order unchanged while in flight. Check original selection and resource release evidence in isolated workbench."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
