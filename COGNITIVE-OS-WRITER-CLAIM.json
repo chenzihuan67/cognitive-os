@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229170927-receipt",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229171851-inputs",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 17:09:27 UTC",
-  "scope": "Studio restricted job receipts, reconcile approved changes against saved history on reopen. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 17:18:51 UTC",
+  "scope": "Studio platform-specific compiler inputs for synthetic WeChat and Douyin projects. Validate manifest, styles, registration and interruption. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Studio removes exit handoff for a matching manual cancel or run before the transaction. Reads back job changes, compares the approved adjacent versions and both targets, refuses unbound legacy state, rolls back expiry during readback. 191 Studio and 73 additional cases passed. Rebuilt kit byte-identical, 388 entries verified. Real SQLite contention in synthetic CLI, no dispatch on X/W failure. Normal AUTO saved v2 once, damaged v1 blocked false confirmation. Cumulative 62-file tree ff7da018e0779aae8ba622e60ba1c88b90eb0f1a, patch SHA256 05d2c0bc5e14dc039bc0804d067db39654398e068e2216e7026830f9f845d127 in original task. No Windows report, branch push, signing, deployment or official compilation.",
-  "next": "Preserve fd3b19d while required by exchange. Verify integration eligibility before delivery. Continue separate platform and official compilation evidence checks offline.",
-  "releasedAt": "2026-12-29 17:16:36 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay ff7da01 at fd3b19d. No Windows report or deployment.",
+  "next": "Preserve fd3b19d while required by exchange. Verify integration eligibility before delivery. Continue separate platform and official compilation evidence checks offline."
 }
