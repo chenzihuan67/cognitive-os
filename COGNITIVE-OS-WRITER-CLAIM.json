@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-windows-c6b33e3-76f2",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29T10:56:13.0158422Z",
@@ -10,8 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "c6b33e3e8b6e48bc68b30766b28798d765597089",
-  "status": "Windows checks in progress",
-  "releasedAt": null,
-  "next": "Start with studio_kit/CONTINUITY.zh-CN.md and project_lab/PROGRESS.md on the experiment branch. Confirm actual Windows project context before reading owner-selected version metadata. No service, login or channel changes."
+  "experimentHead": "15ffa8738286e3642ec2ea9803bde1c3fbb67767",
+  "status": "Windows owner path fix 15ffa87. Native 33/33, sandbox 31/33 (hard links denied). Selected and previous releases verified. Selected synthetic check verified, web_hook=false. No deployment.",
+  "releasedAt": "2026-12-29T10:58:23.7048952Z",
+  "next": "Read studio_kit/CONTINUITY.zh-CN.md and project_lab/PROGRESS.md. Check existing backup and recovery evidence before considering a signed update."
 }
