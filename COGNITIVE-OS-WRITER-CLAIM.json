@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229160450-review",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 16:04:50 UTC",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Continuing offline 40-file patch at fd3b19d; no Windows receipt or deployment.",
-  "next": "Preserve existing delivery and mailbox. Continue owner correction and safe Studio development in verified isolated copies. Independently verify any actual Windows result. Integrate only when permitted, recheck HEAD and all cumulative changes first."
+  "status": "Cloud Linux isolated development only. Studio per-job receipt checks, visual history and corrections, independent static job recovery. Clean replay 434 Python and 29 Node checks passed. Saved tree d26dbc5080ad98990e3a04c501280328878d7b18, 43-file patch SHA256 c181a3df5f422d65fb8709b21f4119583dc7416569f8568f8a3b652da065f8e7. No Windows receipt, experiment write, official compilation, signing or installation.",
+  "next": "Preserve existing delivery and mailbox. Continue bounded development validation and failure recovery. Independently verify any Windows result. Integrate only when permitted, recheck HEAD and cumulative changes first.",
+  "releasedAt": "2026-12-29 16:17:40 UTC"
 }
