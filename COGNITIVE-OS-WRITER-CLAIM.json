@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229214026-chat-recovery",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 21:40:26 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 22:11:49 UTC",
+  "status": "Cloud Linux isolated branch copy. Cumulative 111 files tree 50fcd865aea6e5d03ce953914c4f0989eebfd975 patch SHA256 3a4d96622425ec727c8261b61f587faa7af762ee7e0ff23c38869b252fc5f67c. Original Studio private-role optional fresh model setup, chat continuity and offline archive guard. 66 JS and 163 Python passed, 3 Windows-only skipped. Archive reproducible, synthetic interrupted replies recovered in Chromium at 360/1100. No Windows order receipt, signing, deployment, use of trial weights or experimental push.",
+  "next": "Preserve fd3b19d and in-flight order. Verify original managed owner entry and update package readiness before integration."
 }
