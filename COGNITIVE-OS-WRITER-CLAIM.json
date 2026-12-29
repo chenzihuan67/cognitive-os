@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229234902-boot-binding",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 23:49:02 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 23:54:04 UTC",
+  "status": "Cloud Linux isolated Studio boot checks tree a0e7044b26be3e17ef8ab1b428ee3662beda955c patch SHA256 7b70af83ed3cc6402f2ab4096a1f623be0b94e3604d0c4d274e38d15874b5b08. Ordinary and pinned restarts require exact qualification and matching signed artifact at launch, synthetic cold boot and explicit rollback verified. No actual Windows, model, cleanup, deployment, order receipt or experiment push.",
+  "next": "Keep fd3b19d and original order. Reconcile legacy chat and model report identities before actual delivery."
 }
