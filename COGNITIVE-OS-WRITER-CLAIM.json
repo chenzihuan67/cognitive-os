@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229184956-offline-protocol",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 18:49:56 UTC",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Continuing verified offline replay 160c796 at fd3b19d. No Windows report or deployment.",
-  "next": "Preserve fd3b19d while exchange requires it. Continue offline commercial protocol, scope and authorization review."
+  "status": "Cloud Linux only. Cumulative 86 files, tree 096bbd4bee3cf9df5952cfb9b383147311f8877e patch SHA256 28448d8ae73cfb8c50c49eddc9ec859a3ea457abed071c795d0fb4373bb617a1. Per-request offline protocol choice and guard checks. Reopen, interrupted save, prior package interchange and stale job refusal verified. Test trust only: rejected missing advice menu, selected full candidate, rolled back, restored backup. No external calls, experiment push, Windows receipt or deployment.",
+  "next": "Preserve fd3b19d while exchange requires it. Check upgrade continuity for bundled workspace capabilities while preserving standalone cores and explicit fallback.",
+  "releasedAt": "2026-12-29 18:59:51 UTC"
 }
