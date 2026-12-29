@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229231602-legacy-selection",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 23:16:02 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 23:22:37 UTC",
+  "status": "Cloud Linux legacy selection isolation checked with synthetic data. Preserved Studio catalog and legacy fallback roles. Clean 119 files tree 7532ad22ffd8e9bffa5e446284022d9d118b1d8c patch SHA256 32d9b260b8d2f8b09045247514b3ae5a8dfb9ade4e10e55a204bb82158aad67f. 323 Python passed 3 Windows skips, 68 Node; two widths, loopback forms and three processes. No Windows, real model use or cleanup, deployment, order receipt or experiment push.",
+  "next": "Keep fd3b19d and order. Check original signed update and archive delivery retention of legacy pages, selection and hub modules."
 }
