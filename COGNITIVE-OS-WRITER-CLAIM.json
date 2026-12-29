@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229225350-model-recheck",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 22:53:50 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 23:06:37 UTC",
+  "status": "Cloud Linux isolated Studio only. Owner-directed reapproval with file continuity; test grants preserved independently; no stale private execution. Clean 112 files tree 1c18b70298b09850520e77d93efef58cd2cd5ce5 patch SHA256 573244c4cb3f52a29b3afba4518e6c674c0844b8016d5f1de945babc492c138e. 296 Python passed 3 Windows only skipped, 63 Node, two widths, 3 processes synthetic. No real model, Windows, receipt, deployment or experiment push.",
+  "next": "Keep fd3b19d and order. Show stale queued permissions in original Studio and private chat, no repeated dispatch."
 }
