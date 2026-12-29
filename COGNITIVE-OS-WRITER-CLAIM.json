@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229231602-legacy-selection",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229232345-legacy-retention",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 23:16:02 UTC",
-  "scope": "Isolated synthetic legacy model selection, hold specifically excluded trial and digest aliases before routing or generation. Preserve Studio, earlier assets, experimental HEAD and order. No real model or device.",
+  "claimedAt": "2026-12-29 23:23:45 UTC",
+  "scope": "Isolated synthetic Linux verification of release retention for existing local chat, model selection and review hub. No remote deployment, account, model, experiment or task changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 23:22:37 UTC",
-  "status": "Cloud Linux legacy selection isolation checked with synthetic data. Preserved Studio catalog and legacy fallback roles. Clean 119 files tree 7532ad22ffd8e9bffa5e446284022d9d118b1d8c patch SHA256 32d9b260b8d2f8b09045247514b3ae5a8dfb9ade4e10e55a204bb82158aad67f. 323 Python passed 3 Windows skips, 68 Node; two widths, loopback forms and three processes. No Windows, real model use or cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and order. Check original signed update and archive delivery retention of legacy pages, selection and hub modules."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
