@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-windows-c6b33e3-76f2",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-dispatch-15ffa87-Ewkv",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29T10:56:13.0158422Z",
-  "scope": "Windows Ship handoff owner path, regression tests, continuity and progress",
+  "claimedAt": "2026-12-29 11:09:16 UTC",
+  "scope": "GitHub data-only Windows task dispatch, result and acceptance on personal experiment branch",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "15ffa8738286e3642ec2ea9803bde1c3fbb67767",
-  "status": "Windows owner path fix 15ffa87. Native 33/33, sandbox 31/33 (hard links denied). Selected and previous releases verified. Selected synthetic check verified, web_hook=false. No deployment.",
-  "releasedAt": "2026-12-29T10:58:23.7048952Z",
-  "next": "Read studio_kit/CONTINUITY.zh-CN.md and project_lab/PROGRESS.md. Check existing backup and recovery evidence before considering a signed update."
+  "status": "Existing relay unchanged; no remote command execution or deployment."
 }
