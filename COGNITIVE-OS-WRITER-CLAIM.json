@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229165843-event",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229170927-receipt",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 16:58:43 UTC",
-  "scope": "Owner-only Studio timeline evidence with an explicit, scoped, local synthetic clip and audio check. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 17:09:27 UTC",
+  "scope": "Studio restricted job receipts, reconcile approved changes against saved history on reopen. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux development only. Owner Studio can verify five sampled frames and optional 16 kHz peak over one chosen caption or speech interval with separate expiring permission. Clean replay from fd3b19d, 182 tests passed. Extracted kit checked 388 entries and seven independent synthetic starts, adjacent MP4/SRT intervals, stale version and teaching withdrawal. Identical rebuild. Cumulative 61-file tree 928fd7273fe39682bf2e823c2cb917b9e0d7f469, patch SHA256 be41b0005bd8d795495d6d458a9a58a20ad2fcb0fe61571a5b7222c73cc792a0 saved in the existing task. No experimental push, Windows report, real recognition, signing or deployment.",
-  "next": "Keep branch pinned while exchange requires fd3b19d. Verify eligibility before integration. Continue isolated restricted-development interruption, revocation, receipts and duplicate prevention.",
-  "releasedAt": "2026-12-29 17:08:15 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 928fd72 at fd3b19d. No Windows report or deployment.",
+  "next": "Keep branch pinned while exchange requires fd3b19d. Verify eligibility before integration. Continue isolated restricted-development interruption, revocation, receipts and duplicate prevention."
 }
