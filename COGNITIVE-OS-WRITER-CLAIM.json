@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229181005-study",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229182041-study-av",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 18:10:05 UTC",
-  "scope": "Make local Studio teaching sessions accessible from creation through exit and explicit reopening. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 18:20:41 UTC",
+  "scope": "Integrate optional synthetic audiovisual exercises with Studio, per-use review and explicit reopen. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 80 files, tree 6ddfdd8615d8a5fcce08fdb54be49e5a02de93f8 patch SHA256 0902442a191d711665e1e5141f13da1d4617885ef91eb7bb31ca4dc5c1ba97f0. Shipped to isolated archive only. LEARN and OPEN text/subtitle exercises verified after forced exit following save, no inferred grants, subsequent evidence, stop and undo persisted. No Windows receipt or deployment.",
-  "next": "Preserve fd3b19d while exchange requires it. Check delivery eligibility, then complete local opt-in synthetic AV exercises and verify permission, interruption and reopen.",
-  "releasedAt": "2026-12-29 18:19:39 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 6ddfdd8 at fd3b19d. No Windows report or deployment.",
+  "next": "Preserve fd3b19d while exchange requires it. Check delivery eligibility, then complete local opt-in synthetic AV exercises and verify permission, interruption and reopen."
 }
