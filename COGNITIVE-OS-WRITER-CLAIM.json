@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229205500-feed-recheck",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 20:55:00 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 20:59:56 UTC",
+  "status": "Cloud Linux only. Cumulative 97 files, tree 4e08b3acd16e3238b106476f8996836cee97bded patch SHA256 23ff75e08b6cbf94760bbed7c64303cd4c1c757d26b64602347660e4271c9d97. Automatic feed rechecks the target at the next ordinary poll before staging. With in-memory transport, withdrawal and supersession held A, complete B automatically started, both delivery checks and A rollback verified. No experiment push, production signing, Windows receipt or deployment.",
+  "next": "Preserve exchange fd3b19d. Review local permission versus actual launch subscription on existing personal-only status surface."
 }
