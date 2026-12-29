@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229202434-lesson-compat",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229203433-lesson-audit",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 20:24:34 UTC",
-  "scope": "Offline isolated synthetic development only. Validate retained lessons and non-revival of grants in candidate checks, allow explicit new copy after interrupted backup. No change to deployment, trust, or exchange.",
+  "claimedAt": "2026-12-29 20:34:33 UTC",
+  "scope": "Offline synthetic Studio exercises only. Verify a chosen backup by previously saved receipt when the exercise catalog cannot open. Preserve current gate and files, no activation, original media, transfer or exchange change.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 20:33:37 UTC",
-  "status": "Cloud Linux only. Cumulative 91 files, tree 526a88a9f69dba0aa7c23c85db05408a59ac7cf9 patch SHA256 0d9ca68df7493a5b721332c23abc808c53ba67bfca85b45b663c6e7318a78bb7. Verify prior lesson route and current evidence, retain lesson entries, explicit alternate slots after interrupted write. Isolated full kits A to B to A under temporary test trust, incomplete candidate refused. No experimental push, production signing, Windows receipt or deployment.",
-  "next": "Keep exchange fd3b19d. Consider checking a chosen exercise copy without opening the damaged synthetic catalog. Preserve owner gate and original files."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
