@@ -2,6 +2,7 @@
 from contextlib import closing, redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -119,6 +120,16 @@ class LocalMetadata(unittest.TestCase):
                 self.write("UPDATE selection SET active=?,automatic=1", (ACTIVE,))
                 self.write("UPDATE runtime SET state='ready'")
                 self.write("UPDATE release_intent SET trial=NULL")
+
+    @unittest.skipUnless(os.name == "nt", "Windows path spelling")
+    def test_owner_uses_resolved_spelling_without_folding_marker(self):
+        parent = self.directory.parent
+        alias = parent.with_name(parent.name.upper()) / self.directory.name
+        if not alias.exists():
+            self.skipTest("case-sensitive directory")
+        self.assertEqual(self.read(directory=alias), self.read())
+        self.marker.write_bytes(json.dumps({"instance": str(self.config).swapcase()}).encode())
+        self.read(failure=True, directory=alias)
 
     def test_missing_path_wrong_owner_and_link_are_rejected(self):
         other = self.directory.parent / "absent"

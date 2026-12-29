@@ -15,6 +15,11 @@ class ExistingStore(ReleaseStore):
     """Open an existing layout without constructor migration or intent import."""
     def __init__(self, directory):
         self.instance = plain(directory / "instance.toml")
+        # ReleaseStore records the resolved spelling. Windows callers can
+        # supply different casing even via TEMP. Reject redirects first.
+        if os.name == "nt":
+            self.instance = plain(self.instance.resolve(strict=True))
+            directory = self.instance.parent
         self.root = plain(directory.with_name(directory.name + ".ship-versions"))
         marker = plain(self.root / "owner-instance.json")
         require(marker.is_file() and marker.stat().st_nlink == 1 and

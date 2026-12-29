@@ -724,3 +724,9 @@ Studio-03.zip SHA256 580a0da575ef3c3e500b6c977c5737714823e3da881cb4080da9892db8a
 - Windows 桌面已能显示 Codex。云端确认了原 HTTPS 安全网关登录页，未登录。命令实际仍在 Linux，家庭 Windows 上的任务、当前版本与可回退条件尚未核实。历史安装、远端候选、当前实验分支必须分别看待。未改认证、服务、通道或部署。
 - 复用现有 `cognitive_os.ship_handoff` 增加 `--metadata-only`。原默认检查要读取配置、清单并验签，不能代替最初的只读接手。新选项不启动工作室，不读取配置内容，不导入历史暂存请求。操作路径和回执含义见 `studio_kit/CONTINUITY.zh-CN.md` 首节，本机会话可直接按实验分支取得，不依赖转发对话。
 - 隔离 Linux 合成实例，`tests.test_ship_metadata` 10 项通过，含只提取八个源码文件的独立进程、错归属、忙库、WAL、残留日志、旧待办和不同提交同前缀。受影响的原有检查 `test_no_legacy_intent_import`、`test_no_initialization`、`test_check_and_decline` 3 项通过。没有访问用户实例。后续从本人指定的 Windows 本机开发项目先做上述只读检查，避免反复网关登录和离线空转。
+
+## Windows 本机接续和路径归属修复（个人 Codex，接 c6b33e3）
+
+- PR #6 为草稿 c1c03fb9。按八文件原始 blob 校验后执行 --metadata-only，当前 bf16a932、上一版 3aa3bad2，自动开关开启，无 pending、trial、legacy_request，上次 ready 匹配。计划任务当时运行中。独立调用 ExistingStore.validate 复核两版签名和展开文件，清单与 qualified 记录一致。未读取实例配置内容或业务资料。
+- Windows 临时目录大小写与 ReleaseStore 保存的规范路径不符会误拒。ship_handoff 先拒绝重定向再按同样方式解析路径，归属标记仍精确比较。新增大小写回归。普通 Windows Python 3.14 下 python -E -B -X utf8 -m unittest tests.test_ship_metadata tests.test_ship_handoff tests.test_host_check 共 33/33。沙箱内 31/33，两个失败均为无法创建硬链接（WinError 5），保留原初始化保护。
+- 已选签名核心与实验插件调用 _check_core，沙箱失败于 workspace，普通 Windows 合成工作区 verified、web_hook=false，前后版本复核一致。未核实在线、备份或实际回退。未发布、未改通道或部署。后续先核对已有备份、恢复条件和候选签名，继续使用原管理入口。
