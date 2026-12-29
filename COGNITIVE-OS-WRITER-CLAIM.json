@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229133204-jR8R",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 13:32:04 UTC",
@@ -11,5 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Reproduced invalid versions retaining last ready state on the control page. Developing offline on a verified fd3b19d copy. Roundtrip 1 remains queued."
+  "status": "Personal cloud development on isolated fd3b19d only. Studio web update hold reasons, interrupted staging and same-tab recovery. Clean replay matched. Linux Node 25 and Python 9 passed, synthetic Chromium checks at 360 and 1100 px. Cumulative patch SHA256 aec5bfbf057a07ae6559af53caf528b6cfb8e26f19b3750d3baf88c0a62f4589 tree 8cec170b802dc5a074d4c7714096662af5082bbf. No experiment push or real deployment. Roundtrip 1 unchanged. This is a cloud development checkpoint, not Windows evidence.",
+  "releasedAt": "2026-12-29 13:40:29 UTC",
+  "next": "Personal Windows Codex, original roundtrip only. A local run should distinguish scheduled from manual and check Windows native, project access, personal GitHub read, pinned inbox, writer and publish stages. Include actual trigger and last verified stage in the existing release status. If blocked before pickup with legitimate coordination access, record the confirmed blocker once under the writer protocol. Omit paths, credentials, raw logs and private content. No heartbeat writes, no duplicate pickup, no installation. Do not advance the queued branch. Cloud reviews the separate receipt."
 }
