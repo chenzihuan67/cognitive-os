@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229193006-indexed-peak",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229194123-tint-study",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 19:30:06 UTC",
-  "scope": "Reconcile unique audio peak sample interval with verified full frames from the existing owner-authorized decode. No extra reads or new permission. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 19:41:23 UTC",
+  "scope": "Enable a self-contained owner-authorized synthetic colour example exercise through the existing picture review and local index APIs. No models or external data. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 86 files, tree 7807205629fde6604334e5491f18cd78f98cffed patch SHA256 ee26508a4fdc28f54d6f1169e54cd53a019b396835e32726995bcdcafba926e2. Local owner peak sample vs exact decoded and indexed display, including unsampled, straddling and unindexed frames. Clean archive, synthetic 3 fps fixtures, offline feed automatic activation, correction and rollback verified. No experimental push, Windows receipt or deployment.",
-  "next": "Keep fd3b19d while exchange requires it. Check multi-source synthetic visual example learning under existing local permissions.",
-  "releasedAt": "2026-12-29 19:40:11 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 7807205 at fd3b19d. No Windows report or deployment.",
+  "next": "Keep fd3b19d while exchange requires it. Check multi-source synthetic visual example learning under existing local permissions."
 }
