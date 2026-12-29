@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229151231-N0Ie",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229153651-visual",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 15:12:31 UTC",
-  "scope": "Isolated Studio continuous review session for corrections, grants, suggestions and undo. Keep queued experiment ref unchanged.",
+  "claimedAt": "2026-12-29 15:36:51 UTC",
+  "scope": "Isolated product development and packaged regression for the owner Studio and scoped visual learning. Preserve fixed experiment head.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Studio product work on isolated fd3b19d. Continuous owner review using only locally returned versions and independent one-use confirmations. Clean replay: 244 targeted Linux tests passed. Packaged review with four synthetic SRT inputs exercised 11 selections, seven commits and one cancelled grant. Reopen verified two edits, one current grant and stale-version refusal. Cumulative 33-file patch SHA256 40dcb6e48792583eda522a295a6afa51361db2d347a1055c12244cdda63ea80f tree b2b5a6f5b7a80e3f2b4736fef3d7263e8b4335e6. No experiment ref, exchange or Windows changes. Not Windows evidence.",
-  "releasedAt": "2026-12-29 15:20:06 UTC",
+  "status": "Cloud Linux. Working from the verified cumulative Studio session patch. No Windows operation or deployment.",
   "next": "Personal Windows Codex, original roundtrip only. A local run should distinguish scheduled from manual and check Windows native, project access, personal GitHub read, pinned inbox, writer and publish stages. Include actual trigger and last verified stage in the existing release status. If blocked before pickup with legitimate coordination access, record the confirmed blocker once under the writer protocol. Omit paths, credentials, raw logs and private content. No heartbeat writes, no duplicate pickup, no installation. Do not advance the queued branch. Cloud reviews the separate receipt."
 }
