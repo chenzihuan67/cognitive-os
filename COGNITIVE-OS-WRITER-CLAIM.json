@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229212209-local-models",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 21:22:09 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 21:39:44 UTC",
+  "status": "Cloud Linux only. Cumulative 101 files, tree 253bc4dbeb5d0cf69e73b2bea5fb9762d245f682 patch SHA256 f021a3b2620f22cb49ba33804fd89efb3bd679a0b8e1bc5bdd653981515b2e11. Separate opt-in local text trial archive replayed, 32 passed, 1 Windows-specific skip. Offline synthetic switch and receipt checks, no weights, inference, experimental push, release signature, Windows receipt or deployment.",
+  "next": "Preserve exchange fd3b19d. Resume original Studio task receipts and safe model switching."
 }
