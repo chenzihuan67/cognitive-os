@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229192101-clip-labels",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 19:21:01 UTC",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Continuing verified offline replay 6e3e3ac at fd3b19d. No Windows report or deployment.",
-  "next": "Keep fd3b19d while exchange requires it. Check local timing review against exact same-source frame label revisions and reversals under existing permissions."
+  "status": "Cloud Linux only. Cumulative 86 files, tree 0744c141e65ecdc4c0790c8b4f4c8ab620b73d93 patch SHA256 d6e4eae5ab53f73557dc1495712d819898da9e43c85e118a64dee70d7e5988d1. Local timed index and label history review with explicit frame selection and exact gaps. Clean replay, standalone archive, isolated test-feed automatic switch, correction and rollback verified on synthetic exercises. No branch push, Windows receipt or deployment.",
+  "next": "Keep fd3b19d while exchange requires it. Check unique audio peak alignment beyond the five sampled frames against exact, fully contained verified index positions under existing one-use consent.",
+  "releasedAt": "2026-12-29 19:29:10 UTC"
 }
