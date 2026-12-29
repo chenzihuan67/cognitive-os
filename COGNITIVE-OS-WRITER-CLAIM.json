@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229155219-suggest",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229160450-review",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 15:52:19 UTC",
-  "scope": "Owner Studio visual lesson, scoped evidence and review under existing permissions, isolated Linux synthetic only. No change to queued branch.",
+  "claimedAt": "2026-12-29 16:04:50 UTC",
+  "scope": "Owner Studio visual correction, label history and safe reuse. Check bounded Studio recovery and duplicate prevention. Only isolated Linux synthetic development. Preserve in-flight branch.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux isolated development only. Studio owner visual comparison, scoped evidence and independent correction/adoption. 338 targeted passed, then excluded the target video's own frames and 130 targeted passed (overlap). Synthetic independent kit replay on two timestamps passed. Tree 17b6093d8467217b615aa4520f752afc9b004ba6, cumulative 40-file patch SHA256 0b69fade6d2ae89b8bcd87deae7d99f94612a74e00ddff8ae7e94553742c79eb retained offline. No Windows receipt, experiment write, signing or installation.",
-  "next": "Preserve existing delivery and mailbox. Continue owner correction and safe Studio development in verified isolated copies. Independently verify any actual Windows result. Integrate only when permitted, recheck HEAD and all cumulative changes first.",
-  "releasedAt": "2026-12-29 16:03:40 UTC"
+  "status": "Cloud Linux only. Continuing offline 40-file patch at fd3b19d; no Windows receipt or deployment.",
+  "next": "Preserve existing delivery and mailbox. Continue owner correction and safe Studio development in verified isolated copies. Independently verify any actual Windows result. Integrate only when permitted, recheck HEAD and all cumulative changes first."
 }
