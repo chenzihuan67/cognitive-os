@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229174931-coldcopy",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229175952-payload",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 17:49:31 UTC",
-  "scope": "Check applicability of cold backups, recovery copies and data rollback evidence in the existing local Studio. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 17:59:52 UTC",
+  "scope": "Verify feature delivery and launcher vs child coverage in existing Studio update and local entry points. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 74 files, tree 4cc60f81806860448ebc37b6b837bcc6782cd195 patch SHA256 f5065633744293eac15ff5942ef51dc92aacc6a8a492edf0d9db0403d454ae7b. Added offline Studio cold-copy comparison, interrupted rollback pairing and final revalidation. Clean replay, reproducible kit, isolated interruption, wrong archive refusal, accepted result and pending review preserved without redispatch. Optional SDK check skipped. No Windows report, signing or deployment.",
-  "next": "Preserve fd3b19d while exchange requires it. Verify delivery coverage of the existing manager vs child and actual feature entry points. Continue independent work without waiting for Windows.",
-  "releasedAt": "2026-12-29 17:59:09 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 4cc60f8 at fd3b19d. No Windows report or deployment.",
+  "next": "Preserve fd3b19d while exchange requires it. Verify delivery coverage of the existing manager vs child and actual feature entry points. Continue independent work without waiting for Windows."
 }
