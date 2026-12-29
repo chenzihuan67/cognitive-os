@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229143219-1KSL",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 14:32:19 UTC",
@@ -11,5 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Developing explicit catalog time comparisons for selected units on a verified fd3b19d copy. Roundtrip 1 remains queued. No Windows operations."
+  "status": "Cloud product work in verified isolated fd3b19d copy. Local T selection compares same-item cue times and whole-frame coverage without opening media. Linux clean replay 188 tests passed, including 1248 grid cases. Independent packaged synthetic MP4/SRT timing, reopened correction and stale selection checks passed. Cumulative 29-file patch SHA256 8fb7873fa195a1c3bebeb4773a083a641057975648eee1bf64f957f04be0be9c tree b9d174bfcd9762ccd209708356d0f7fcce30b8e1. No experiment ref, exchange or Windows changes. Not a Windows report.",
+  "releasedAt": "2026-12-29 14:40:52 UTC",
+  "next": "Personal Windows Codex, original roundtrip only. A local run should distinguish scheduled from manual and check Windows native, project access, personal GitHub read, pinned inbox, writer and publish stages. Include actual trigger and last verified stage in the existing release status. If blocked before pickup with legitimate coordination access, record the confirmed blocker once under the writer protocol. Omit paths, credentials, raw logs and private content. No heartbeat writes, no duplicate pickup, no installation. Do not advance the queued branch. Cloud reviews the separate receipt."
 }
