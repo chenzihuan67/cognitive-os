@@ -730,3 +730,9 @@ Studio-03.zip SHA256 580a0da575ef3c3e500b6c977c5737714823e3da881cb4080da9892db8a
 - PR #6 为草稿 c1c03fb9。按八文件原始 blob 校验后执行 --metadata-only，当前 bf16a932、上一版 3aa3bad2，自动开关开启，无 pending、trial、legacy_request，上次 ready 匹配。计划任务当时运行中。独立调用 ExistingStore.validate 复核两版签名和展开文件，清单与 qualified 记录一致。未读取实例配置内容或业务资料。
 - Windows 临时目录大小写与 ReleaseStore 保存的规范路径不符会误拒。ship_handoff 先拒绝重定向再按同样方式解析路径，归属标记仍精确比较。新增大小写回归。普通 Windows Python 3.14 下 python -E -B -X utf8 -m unittest tests.test_ship_metadata tests.test_ship_handoff tests.test_host_check 共 33/33。沙箱内 31/33，两个失败均为无法创建硬链接（WinError 5），保留原初始化保护。
 - 已选签名核心与实验插件调用 _check_core，沙箱失败于 workspace，普通 Windows 合成工作区 verified、web_hook=false，前后版本复核一致。未核实在线、备份或实际回退。未发布、未改通道或部署。后续先核对已有备份、恢复条件和候选签名，继续使用原管理入口。
+
+## 个人 Windows 接单和结果回传（接 15ffa87）
+
+- 原 relay 只处理固定测试，未改变原通道。复用其个人 gh 身份、传输、编码及重键拒绝。新增 compute_lab.work_order、compute_lab.windows_inbox 和 studio_kit/WINDOWS-EXCHANGE.zh-CN.md。按分支预期 HEAD、单写者锁、任务摘要和领取号约束状态。结果和云端验收分开，禁止执行交换文件里的命令，禁止在未知状态下重新安装。
+- Linux 合成 REST 与 GraphQL 传输，compute_lab.test_work_order 13/13。覆盖中断、超时只回读、争用、锁变化、超期、重复、字段替换、旧结果、非全通过与独立验收。未代 Windows 发送真实回执，未运行付费模型、修改服务或部署。
+- 首个 roundtrip 只查收发。真实进度以 WINDOWS-TASK.json 和协调锁为准。只有 Windows 本机接续实际运行并回传后才可验收，云端不可替其确认。后续安装仍需核实备份、恢复和可信签名。
