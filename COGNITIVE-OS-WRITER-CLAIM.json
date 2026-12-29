@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229160450-review",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229161917-local-check",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 16:04:50 UTC",
-  "scope": "Owner Studio visual correction, label history and safe reuse. Check bounded Studio recovery and duplicate prevention. Only isolated Linux synthetic development. Preserve in-flight branch.",
+  "claimedAt": "2026-12-29 16:19:17 UTC",
+  "scope": "Verify approved static-job receipts across Studio reopen and add owner-only bounded offline Studio regression evidence. Isolated Linux synthetic inputs only. No changes to CI, exchange or experiment HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux isolated development only. Studio per-job receipt checks, visual history and corrections, independent static job recovery. Clean replay 434 Python and 29 Node checks passed. Saved tree d26dbc5080ad98990e3a04c501280328878d7b18, 43-file patch SHA256 c181a3df5f422d65fb8709b21f4119583dc7416569f8568f8a3b652da065f8e7. No Windows receipt, experiment write, official compilation, signing or installation.",
-  "next": "Preserve existing delivery and mailbox. Continue bounded development validation and failure recovery. Independently verify any Windows result. Integrate only when permitted, recheck HEAD and cumulative changes first.",
-  "releasedAt": "2026-12-29 16:17:40 UTC"
+  "status": "Cloud Linux only. Continuing offline replay d26dbc5 at fd3b19d. No Windows report or deployment.",
+  "next": "Preserve existing delivery and mailbox. Continue bounded development validation and failure recovery. Independently verify any Windows result. Integrate only when permitted, recheck HEAD and cumulative changes first."
 }
