@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229202434-lesson-compat",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 20:24:34 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 20:33:37 UTC",
+  "status": "Cloud Linux only. Cumulative 91 files, tree 526a88a9f69dba0aa7c23c85db05408a59ac7cf9 patch SHA256 0d9ca68df7493a5b721332c23abc808c53ba67bfca85b45b663c6e7318a78bb7. Verify prior lesson route and current evidence, retain lesson entries, explicit alternate slots after interrupted write. Isolated full kits A to B to A under temporary test trust, incomplete candidate refused. No experimental push, production signing, Windows receipt or deployment.",
+  "next": "Keep exchange fd3b19d. Consider checking a chosen exercise copy without opening the damaged synthetic catalog. Preserve owner gate and original files."
 }
