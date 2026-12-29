@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229233426-resident-identity",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 23:34:26 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 23:40:47 UTC",
+  "status": "Isolated Linux on fd3b19d. Verified tree b1a2fe994804e4ea20b94d1b29fd02aa5785ed9b patch SHA256 34ed9fca0092c2003b2bda172841bd933f688e3c3aa11dd96c5c2ec821e381fc. Confirm unload by name and digest, scoped receipts, clear stale occupancy. Two synthetic HTTP cases one command each, no replay on reopen. Browser 360/1100, Python 340 passed plus four Windows skips, 75 Node passed. No actual Windows, GPU, trial cleanup, signing, deployment, order receipt or experiment push.",
+  "next": "Preserve fd3b19d and the original order while in flight. Compare historical reply versus current resources in existing chat and workbench."
 }
