@@ -1,17 +1,15 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229140125-3eXG",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229141828-WCb6",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 14:01:25 UTC",
-  "scope": "Isolated owner-side Studio sample selection, correction and explicit teaching consent. Keep queued experiment ref unchanged.",
+  "claimedAt": "2026-12-29 14:18:28 UTC",
+  "scope": "Isolated Studio suggestion evidence and time review. Keep queued experiment ref unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Personal cloud product work on isolated fd3b19d. Studio local sample correction, separate teaching approval and suggestion adoption. Reproduced stale review acceptance after a same-head handover; bound review pages to current authority. Clean replay, 125 Linux tests and independent archive passed. Four synthetic texts, two grants yielded two suggestions. One adopted; after withdrawing one grant zero suggestions and all three reviewed answers persisted. No real decoding, deployment or experiment push. Cumulative patch SHA256 32ca7269f03a1b19a129a8ad66d3d0fca1ce1a1df9c9099a720360e37916e4bd tree 2a5e5eed293724242b00c2962312998516fa6f20. Next check time-bound AV evidence. No Windows receipt claimed.",
-  "releasedAt": "2026-12-29 14:11:15 UTC",
-  "next": "Personal Windows Codex, original roundtrip only. A local run should distinguish scheduled from manual and check Windows native, project access, personal GitHub read, pinned inbox, writer and publish stages. Include actual trigger and last verified stage in the existing release status. If blocked before pickup with legitimate coordination access, record the confirmed blocker once under the writer protocol. Omit paths, credentials, raw logs and private content. No heartbeat writes, no duplicate pickup, no installation. Do not advance the queued branch. Cloud reviews the separate receipt."
+  "status": "Developing read-only source and time review for selected suggestions on a verified fd3b19d copy. Roundtrip 1 remains queued. No Windows operations."
 }
