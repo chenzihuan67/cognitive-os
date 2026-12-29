@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229210039-feed-status",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229210850-timed-restore",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 21:00:39 UTC",
-  "scope": "Offline synthetic Studio status. Report selected child launch mode separately from automatic permission on the existing personal updateStatus path. No remote operation, endpoint or authorization change, no deployment and no exchange changes.",
+  "claimedAt": "2026-12-29 21:08:50 UTC",
+  "scope": "Cloud Linux only. Verify and improve retained audio/video sample reviews after catalog recovery using synthetic media. Local isolated copy, unchanged experiment head and order.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 21:07:48 UTC",
-  "status": "Cloud Linux only. Cumulative 97 files, tree c357c115e941280aac87b3bc4a681292efd31df1 patch SHA256 8fedb9fa47d0c38e4b95891e1706b958944e688c4d76c9e7cf151faa7114e264. Personal update status separates auto permission, subscription choice, pinned reuse and unknown. Offline full-kit A to B and rollback plus three B startup modes verified using synthetic transport, clock and test trust. Replayed ZIP identical. No experimental push, production signing, Windows receipt or deployment.",
-  "next": "Preserve exchange fd3b19d. Recheck delivery constraints before integration. Continue synthetic recovery of timed sample corrections and withdrawn permissions."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
