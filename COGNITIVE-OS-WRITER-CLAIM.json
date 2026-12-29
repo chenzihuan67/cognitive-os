@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229183021-job-recovery",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229184035-compiler-pair",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 18:30:21 UTC",
-  "scope": "Complete local bounded development job recovery and review after interruption. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 18:40:35 UTC",
+  "scope": "Check paired mini-program compiler inputs against saved revision and task receipt, no external execution. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 83 files, tree 959882e943697982d5856a96213a300cafba2d4f patch SHA256 8ef25678a4311c3691ff8893dab74885a9a487a54a65a275fd42ae91d20be527. Original project job lookup, read-only receipt review and duplicate pending guard. Clean replay and identical archive. Isolated launch killed after AUTO; recovered original job, blocked repeat RUN, saved once and checked historical after later edit. No Windows receipt, experiment push or deployment.",
-  "next": "Preserve fd3b19d while exchange requires it. Check existing two-platform compiler input and receipt gates offline.",
-  "releasedAt": "2026-12-29 18:39:20 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 959882e at fd3b19d. No Windows report or deployment.",
+  "next": "Preserve fd3b19d while exchange requires it. Check existing two-platform compiler input and receipt gates offline."
 }
