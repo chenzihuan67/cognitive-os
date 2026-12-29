@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229223941-role-pins",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 22:39:41 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 22:44:46 UTC",
+  "status": "Cloud Linux isolated Studio. Preserve existing model approvals across stale settings; verified general picker and manual map cannot grant managed tags. Clean replay, full Git tree archive health, 144 Python passed + 3 Windows-only skips, 63 Node passed. Chromium two tabs in both widths with synthetic roles and model, no real listener. Cumulative 112 files tree b6c39ccc8662bbbd39a99c316242ba20cb123982 patch SHA256 a05743e3fe272074ef46e737f8bb9635021611360c3c4ea668599192d85b00ca. No signature, Windows operation, receipt, or experiment push.",
+  "next": "Preserve fd3b19d and in-flight order. Check local catalog distinction between trial, existing authorized and verified models including default selection. No adoption of trial or automatic reinstall."
 }
