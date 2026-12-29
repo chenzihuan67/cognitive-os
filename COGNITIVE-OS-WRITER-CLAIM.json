@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229195945-mini-offline",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229200922-cold-changes",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 19:59:45 UTC",
-  "scope": "Owner-only, offline behavioral checks of reviewed built-in mini templates for both targets. Linux system isolation, synthetic inputs, no external projects or official CLI. Preserve pending exchange and all experiment refs.",
+  "claimedAt": "2026-12-29 20:09:22 UTC",
+  "scope": "Cold synthetic workspace only. Distinguish mini change ledger from core Studio preflight; verify recorded jobs without granting authority or opening workspaces. Isolated Linux, no experiment push or change to delivery channel.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 20:08:30 UTC",
-  "status": "Cloud Linux only. Cumulative 89 files, tree 4c21320fb02e5caed6c647942407e5fe0565de23 patch SHA256 07dd756806f166f065081585c8cd67d3a62be01525079803b7516250a0aa2cc6. Verified built-in mini interactions in isolated Node; prior ZIPs matched on reopen, cancel and rollback. Runtime missing and unreviewed sources blocked. Initial owner menu and digest formatting issues corrected. No official compile, experimental push, Windows receipt or deployment.",
-  "next": "Preserve fd3b19d during the pending exchange. Check cold copy and restore reporting of outstanding changes."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
