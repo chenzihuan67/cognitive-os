@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229223941-role-pins",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229224603-local-catalog",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 22:39:41 UTC",
-  "scope": "Isolated Studio synthetic only. Preserve existing owner-approved role models across original settings, reject stale pages and prevent granting trial tags via the generic picker. No actual model or Windows operations. Keep frozen experiment unchanged.",
+  "claimedAt": "2026-12-29 22:46:03 UTC",
+  "scope": "Isolated synthetic check of original local model selection and receipt provenance. Prevent mistaking independent or interrupted installs for ready Studio presets while preserving pre-existing pins and explicit resource recovery. No real weights, remote activity or Windows access. Frozen experiment unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 22:44:46 UTC",
-  "status": "Cloud Linux isolated Studio. Preserve existing model approvals across stale settings; verified general picker and manual map cannot grant managed tags. Clean replay, full Git tree archive health, 144 Python passed + 3 Windows-only skips, 63 Node passed. Chromium two tabs in both widths with synthetic roles and model, no real listener. Cumulative 112 files tree b6c39ccc8662bbbd39a99c316242ba20cb123982 patch SHA256 a05743e3fe272074ef46e737f8bb9635021611360c3c4ea668599192d85b00ca. No signature, Windows operation, receipt, or experiment push.",
-  "next": "Preserve fd3b19d and in-flight order. Check local catalog distinction between trial, existing authorized and verified models including default selection. No adoption of trial or automatic reinstall."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
