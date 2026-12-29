@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229210850-timed-restore",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229211635-revision-restore",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 21:08:50 UTC",
-  "scope": "Cloud Linux only. Verify and improve retained audio/video sample reviews after catalog recovery using synthetic media. Local isolated copy, unchanged experiment head and order.",
+  "claimedAt": "2026-12-29 21:16:35 UTC",
+  "scope": "Cloud Linux only. One-unit text restoration from an explicitly chosen historical revision without reviving permission in an isolated synthetic copy. Preserve experiment head and queued exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 21:16:05 UTC",
-  "status": "Cloud Linux only. Cumulative 97 files, tree b813c3de1c2ff6219ccd0f5c02c4db6a4de8e02d patch SHA256 ab50cb41c872b199208571f2f92d4d143d2d0ac44d486bf81a9168caf0410f90. Single-unit review at edit limit, old and current teaching status, prior kit AV recovery after simulated catalog loss, 150/850ms frames and revocation verified. Identical replay. No experimental push, signature release, Windows report or deployment.",
-  "next": "Preserve exchange fd3b19d. Check one-unit older revision recovery without regranting."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
