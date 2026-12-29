@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229173713-recovery",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 17:37:13 UTC",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Continuing verified offline replay 8dfba92 at fd3b19d. No Windows report or deployment.",
-  "next": "Keep fd3b19d pinned while the exchange requires it. Recheck original supervised update compatibility and integration prerequisites with isolated synthetic data."
+  "status": "Cloud Linux only. Cumulative 73 files, tree c14d34dc8a807600fc5405e705c7d99a3044f604 patch SHA256 171d1ff903fac5c79ed7109c5fe5f2d8fb7e440397bc836194267f5dd1298089. Guarded rollback slot on trial, signed records and files before drain, original status receipt consistency. Isolated toy updates started A, B, A, C and deferred damage. 88 targeted Python passes, 3 Windows-only skips, 17 Node passes, 2 Chromium widths, clean replay and Ship health. No Windows report, owner release, deployment or official compile.",
+  "next": "Preserve fd3b19d while exchange requires it. Check delivery conditions and backup evidence for Studio recovery, using synthetic fixtures only.",
+  "releasedAt": "2026-12-29 17:48:48 UTC"
 }
