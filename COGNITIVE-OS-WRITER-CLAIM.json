@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229224603-local-catalog",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 22:46:03 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 22:52:59 UTC",
+  "status": "Cloud Linux isolated Studio only. Local model catalog now distinguishes reported files, original exact permissions and matching verified installation receipts. Clean replay 112 files (46 additions 66 changes, no deletions) tree 64b0a61193f030cc3b9c2d1fd831a6613acd23fc patch SHA256 4f38fc148b1f7f176ecf1721b586085e81307558a583324d157b6a940b3fd75a. Retained entry comparison, full archive health, 226 Python passed 3 Windows-only skipped, 63 Node passed; two Chromium widths with synthetic fixtures. No real model, trial cleanup, signature, installation, Windows receipt or experiment push.",
+  "next": "Preserve in-flight order and fd3b19d. Check independently verified reinstatement of a withdrawn personal permission for a formally installed model, never an unverified or trial copy. Continue lawful delivery checks."
 }
