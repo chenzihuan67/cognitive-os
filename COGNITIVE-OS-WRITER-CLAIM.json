@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229234127-historical-reply",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 23:41:27 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 23:46:38 UTC",
+  "status": "Linux isolated development at fd3b19d, cumulative 122 files, tree 2e668e6bcfbf9f463a3d4fd1915631888a7c78ae patch SHA256 cbe20edd2fea3fabc7927419c8558cb4ea5326737d10e4ba9de2434229197462. Old answers checked against the original task and receipt even with device unavailable. Altered preview and download refused. Synthetic browser 360 and 1100, 340 Python passed and four Windows skips, 84 Node passed. No original Windows, live GPU, trial cleanup, signing, deployment, experiment push or order receipt.",
+  "next": "Keep the same pending order and frozen fd3b19d. Check full candidate delivery compatibility with older supervisor and selected core in isolation."
 }
