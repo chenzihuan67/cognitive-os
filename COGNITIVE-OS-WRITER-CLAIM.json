@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229222128-compat",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 22:21:28 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-29 22:28:52 UTC",
+  "status": "Cloud Linux synthetic only. 112 files cumulative tree 5ea796fb11db9303a1dd10261e80734ede59e3ec patch SHA256 8285c3d7a55b202751f42672f4caf0cd3c7bffb3670bb0482915a06a3d5e9635. Keep candidate pending on confirmed old Windows runtime, no loop, classify incomplete Studio result receipts. 245 Python plus 63 Node passed, 3 Windows-only skipped. Unsigned Git tree archive 6019906 bytes, isolated Linux health OK, old Windows condition simulated. No Windows result, deployment or experiment push.",
+  "next": "Keep fd3b19d in-flight. Check installer interruption, restart and owner grants in synthetic original Studio without reusing the independent trial."
 }
