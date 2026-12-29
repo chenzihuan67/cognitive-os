@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229144604-qzJY",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 14:46:04 UTC",
@@ -11,5 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Developing previewed single-unit text reversal without restoring teaching grants on a verified fd3b19d copy. Roundtrip 1 remains queued. No Windows operations."
+  "status": "Cloud product work on isolated fd3b19d. Studio owner can preview and reverse a single text edit or adoption, keeping history and timestamps without regranting teaching. Rechecks retained capacity and stale selections. Clean replay: 206 targeted Linux tests passed. Packaged processes checked synthetic text and SRT, cancellation, conflicting suggestions and stale version refusal. Cumulative 30-file patch SHA256 c3b107830bef5c63808ac66403d2bfd1fe91998eca35e651f34c4db8565ec0e2 tree 8d780db05079561b318cc511b8610bab4774d854. No experiment ref, exchange or Windows changes. Not Windows evidence.",
+  "releasedAt": "2026-12-29 14:55:13 UTC",
+  "next": "Personal Windows Codex, original roundtrip only. A local run should distinguish scheduled from manual and check Windows native, project access, personal GitHub read, pinned inbox, writer and publish stages. Include actual trigger and last verified stage in the existing release status. If blocked before pickup with legitimate coordination access, record the confirmed blocker once under the writer protocol. Omit paths, credentials, raw logs and private content. No heartbeat writes, no duplicate pickup, no installation. Do not advance the queued branch. Cloud reviews the separate receipt."
 }
