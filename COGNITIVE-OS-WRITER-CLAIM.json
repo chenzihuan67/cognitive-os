@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229211635-revision-restore",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229212209-local-models",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 21:16:35 UTC",
-  "scope": "Cloud Linux only. One-unit text restoration from an explicitly chosen historical revision without reviving permission in an isolated synthetic copy. Preserve experiment head and queued exchange.",
+  "claimedAt": "2026-12-29 21:22:09 UTC",
+  "scope": "Cloud Linux only. User prioritizes more local model choices on RTX 3090. Review existing Ollama support, selective setup and model list in isolation. Synthetic tests only, no external inference, production software setup or credential access. Preserve experiment and in-flight exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 21:21:28 UTC",
-  "status": "Cloud Linux only. Cumulative 97 files, tree 2b53083e4038c6d8faeb6e94f0088c92479deee6 patch SHA256 dd06f37e69b281fe93df80951ea87544200d7b35c9c8040c84dd6810dfccb0b4. Revision selection restores only explicitly chosen text. Verified crash recovery before and after commit, no duplicate write, cross-version restore of synthetic captions with original clocks. No experimental push, real signature, Windows report or deployment.",
-  "next": "Preserve exchange fd3b19d. Continue bounded development and inspect unresolved change receipts without replay."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
