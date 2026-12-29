@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229161917-local-check",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229162714-delivery",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 16:19:17 UTC",
-  "scope": "Verify approved static-job receipts across Studio reopen and add owner-only bounded offline Studio regression evidence. Isolated Linux synthetic inputs only. No changes to CI, exchange or experiment HEAD.",
+  "claimedAt": "2026-12-29 16:27:14 UTC",
+  "scope": "Owner-only synthetic dual-target Studio export verification across reopen, static preflight and receipt integrity. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Studio durable receipt validation and owner-only Studio regression group. Clean replay 105 Studio checks and 12 runner tests passed. Verified fault and dependency handling, reproducible kit. Saved tree 352233d001196a1df2eea9ce7cda08f93d0a9b50, 48-file patch SHA256 e9ec5085652c051eaa54b172410aa62c21701ef8a9a46afb90eec43ca4e4d19b. No Windows report, experiment push, official compilation, signing or installation.",
-  "next": "Preserve the existing order and integration constraints. Continue bounded static development and delivery checks for both targets. Independently verify any Windows result. Recheck HEAD, cumulative patch and delivery eligibility before integration.",
-  "releasedAt": "2026-12-29 16:25:19 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 352233d at fd3b19d. No Windows report or deployment.",
+  "next": "Preserve the existing order and integration constraints. Continue bounded static development and delivery checks for both targets. Independently verify any Windows result. Recheck HEAD, cumulative patch and delivery eligibility before integration."
 }
