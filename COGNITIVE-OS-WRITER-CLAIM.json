@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229162714-delivery",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 16:27:14 UTC",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Continuing verified offline replay 352233d at fd3b19d. No Windows report or deployment.",
-  "next": "Preserve the existing order and integration constraints. Continue bounded static development and delivery checks for both targets. Independently verify any Windows result. Recheck HEAD, cumulative patch and delivery eligibility before integration."
+  "status": "Cloud Linux only. Studio reopens and verifies explicitly selected synthetic export pairs and original job. 123 grouped plus 85 separate checks passed. Four-process archive test passed, disturbed artifact isolated. Saved tree e04d2a01c0ba2981e129a15b0d2f28366a6ccd78 and 51-file patch SHA256 a5319377e037cef43ddfe6bfc2035c0fdd6f6ec1fd70be8136278181d5102d8e. No Windows report, experiment update, signing, installation or official compilation.",
+  "next": "Preserve existing in-flight order. Recheck branch eligibility before integration. Continue offline provider compatibility and permission testing using synthetic fixtures, external calls disabled. Independently verify any actual Windows report.",
+  "releasedAt": "2026-12-29 16:36:39 UTC"
 }
