@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229222956-model-hold",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229223941-role-pins",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 22:29:56 UTC",
-  "scope": "Isolated Studio synthetic only. Guard update switches during a personal model transfer, and verify local grant or interruption receipts against the same installation. No actual weights, no external requests or Windows access. Keep in-flight experiment unchanged.",
+  "claimedAt": "2026-12-29 22:39:41 UTC",
+  "scope": "Isolated Studio synthetic only. Preserve existing owner-approved role models across original settings, reject stale pages and prevent granting trial tags via the generic picker. No actual model or Windows operations. Keep frozen experiment unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-29 22:38:58 UTC",
-  "status": "Cloud Linux synthetic only. Original Studio protects pending and interrupted model downloads during update; explicit unapproved close after stopped-engine verification. Cumulative 112 files tree b55a37ceba29e423cd5bef9ae1c1cff6d253dbdb patch SHA256 d5bd266ad50c983df57716efabffebbaa43fbdd7349b8d480eb57632cb47b678. Clean replay and full source health, 282 Python passed, 4 Windows checks skipped, 63 Node passed. Two Chromium widths simulated response loss. No real download, signature, deployment, Windows receipt or experiment push.",
-  "next": "Keep fd3b19d and the in-flight order. Check stale model selections in original local settings, retain old pins and avoid trial adoption."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
