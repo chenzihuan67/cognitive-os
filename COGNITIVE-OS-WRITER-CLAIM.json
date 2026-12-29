@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229175952-payload",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 17:59:52 UTC",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Continuing verified offline replay 4cc60f8 at fd3b19d. No Windows report or deployment.",
-  "next": "Preserve fd3b19d while exchange requires it. Verify delivery coverage of the existing manager vs child and actual feature entry points. Continue independent work without waiting for Windows."
+  "status": "Cloud Linux only. Cumulative 77 files, tree 09fd036e839d95449dcfbd1a6b881a34819edcac patch SHA256 f07a767279b4fe8b3f1bffabfeb24883c505203f5ed74249558e57eaa15872a9. Integrated Ship checks actual local teaching and recovery before selection. Matched responder slot status. Clean replay, reproducible kit. Isolated fixture feed and managed processes kept A when B lacked entry, then selected complete C. Windows and optional remote dependency checks outstanding. No real deployment or Windows receipt.",
+  "next": "Preserve fd3b19d while exchange requires it. Confirm delivery eligibility, then address local Studio sample selection and reopen flow with synthetic data.",
+  "releasedAt": "2026-12-29 18:09:17 UTC"
 }
