@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-dispatch-15ffa87-Ewkv",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 11:09:16 UTC",
@@ -10,6 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "15ffa8738286e3642ec2ea9803bde1c3fbb67767",
-  "status": "Existing relay unchanged; no remote command execution or deployment."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "status": "d926ee2 exchange, 13/13 synthetic checks, first queue commit fd3b19d verified from GitHub. Waiting for Windows; no local execution or deployment claimed.",
+  "releasedAt": "2026-12-29 11:16:30 UTC",
+  "next": "Windows Codex: see studio_kit/WINDOWS-EXCHANGE.zh-CN.md and studio_kit/WINDOWS-TASK.json for the owner-authorized roundtrip only. Read back and release. Cloud reviews; no repeated operations."
 }
