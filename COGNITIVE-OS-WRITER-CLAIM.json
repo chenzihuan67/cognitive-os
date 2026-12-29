@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261229182041-study-av",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261229183021-job-recovery",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-29 18:20:41 UTC",
-  "scope": "Integrate optional synthetic audiovisual exercises with Studio, per-use review and explicit reopen. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
+  "claimedAt": "2026-12-29 18:30:21 UTC",
+  "scope": "Complete local bounded development job recovery and review after interruption. Linux isolated tests. Preserve exchange, CI, and branch HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "status": "Cloud Linux only. Cumulative 81 files, tree 55f70e5f1b729c1525e4349b38b165283b4c228c patch SHA256 9f1c50f48fb0618def290fe1768a0d7a7bb8d584e98319a71a7be981ef39484c. Offline AV menu, per-clip exact frame links, forced exit, label recovery, previous exercise compatibility and menu delivery gate verified in isolated archive. No Windows report, push or deployment.",
-  "next": "Keep fd3b19d while required by the exchange. Check delivery eligibility then improve recovery and receipt review for bounded development jobs.",
-  "releasedAt": "2026-12-29 18:29:32 UTC"
+  "status": "Cloud Linux only. Continuing verified offline replay 55f70e5 at fd3b19d. No Windows report or deployment.",
+  "next": "Keep fd3b19d while required by the exchange. Check delivery eligibility then improve recovery and receipt review for bounded development jobs."
 }
