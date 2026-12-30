@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230155801-follow-release",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230162120-chat-scope",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 15:58:01 UTC",
-  "scope": "Original local Studio follow-up retains unsent text while the owner separately confirms one exact, verified model release. Recheck answer, consent, residency and receipts, prevent duplicates. Synthetic Linux only. Preserve pending exchange and experiment HEAD.",
+  "claimedAt": "2026-12-30 16:21:20 UTC",
+  "scope": "Original chat page selection, drafts and receipt scoping, isolated synthetic Linux. Preserve exchange and experiment HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 16:18:54 UTC",
-  "status": "Cloud Linux isolated synthetic only. Studio owner confirms an exact resident unload inside an accepted text follow-up, preserving the question and composer draft. Registration and execution interruption recovery only reread the original ID; bad result refused, cancellation and changed runner preserved, explicit acknowledgement and manual follow-up verified at 360/1100. 697 Python passed, 4 Windows skipped, 359 Node passed, 64 archive groups and disposable two-slot rollback passed. 111 declared entries checked. Tree 8b2a0c07848a04ac038b70eb0a21759c3a3898e9 patch SHA256 c941ab61ca46ae288690e6d8a2d3bd067695f198792f01ac99720c96eb04783b. No experiment push, Windows receipt, production signing, activation, trial use or removal.",
-  "next": "Keep fd3b19d and exchange unchanged while pending, integrate only when permitted. Check original chat receipt handoff when switching pages, project or grant without reusing stale content. Require trusted manager, signed target and verified recovery before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
