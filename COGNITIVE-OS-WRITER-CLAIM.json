@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230025700-resource-resume",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230031025-locate-receipt",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 02:57:00 UTC",
-  "scope": "Original Studio model conflict, retained queue and safe explicit resume. Linux synthetic tests only. Preserve fd3b19d and pending exchange.",
+  "claimedAt": "2026-12-30 03:10:25 UTC",
+  "scope": "Original Studio explicit interrupted task lookup and scoped recovery. Linux synthetic only. Preserve fd3b19d and in-flight exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 03:09:57 UTC",
-  "status": "Cloud Linux isolated Studio retained original model jobs after resource refusal. Role-scoped diagnostics, fresh check, stale reply and dismissal protections with explicit same-ID recovery. Clean cumulative replay 132 files, verified 75 anchors and 72 hashes. Tree 6433ea016b77ec4b7e934f7ebf5be01ca94a3bf3 patch SHA256 be60f6398453acd3ac9193eb976da1a752eec9f56d9eb128a48d8d1a8e8ed983. No Windows receipt, trial cleanup, signing, deployment or experiment push.",
-  "next": "Keep the in-flight order and fd3b19d unchanged. Verify any new Windows receipt independently. Original Studio interrupted task beyond first 30 remained out of view after refresh. Continue exact scoped lookup and explicit recovery."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
