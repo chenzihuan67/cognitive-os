@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230005155-asset-qualification",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 00:51:55 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 00:58:39 UTC",
+  "status": "Cloud Linux isolated Studio: signed synthetic fixture missing original remote asset or cold archive module held before exit or selection. Candidate checks original forms, import and rollback APIs, in-memory role, licence, content and queued reference. Five reopen reads preserved original metadata. Python 417 pass, 4 Windows skips. Node 89 pass. Tree 25110ec1a73b959c62d36cdd8048e7cf69fe6bc6 patch SHA256 12a098613c13aad31a2535513b78da1c766f863dfe5420590527a9c8e28c0604. No actual Windows, model install, cleanup, deployment, order receipt or experiment push.",
+  "next": "Keep fd3b19d and existing order. Original model permission card is stale after synthetic install on both viewport sizes. Fix and verify refresh and interrupted readback."
 }
