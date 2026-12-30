@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230012422-lab-receipt",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 01:24:22 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 01:31:09 UTC",
+  "status": "Cloud Linux isolated original chat refresh and lab lost-receipt recovery. Tree b5a8f118257fcca611bc6269c6ad73bb2185f73b patch SHA256 60efb24d9f3e0655fccf4d916e543cc7e2b3bcb17b467d3043456bea651ed39d. Two widths recovered after acknowledgement loss at submit and manual run, one synthetic text and one embedding execution each. No Windows, install, cleanup, deployment, receipt from Windows, or experiment push.",
+  "next": "Keep fd3b19d and original order. Verify embedding history and interrupted previews."
 }
