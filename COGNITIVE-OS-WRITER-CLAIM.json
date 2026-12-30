@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230084139-ability-refresh",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230085322-manager-retention",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 08:41:39 UTC",
-  "scope": "Cloud Linux isolated synthetic Studio, chat and lab. Preserve exact-version capability holds across device refresh and in-flight reads, verify UI and queue boundaries. No experiment or exchange change, no model or trial access.",
+  "claimedAt": "2026-12-30 08:53:22 UTC",
+  "scope": "Cloud Linux isolated synthetic Studio. Verify continuity of original Windows manager, updater, health and workspace entry points when an older candidate probe passes. No experiment or exchange changes, real release or Windows access.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 08:51:10 UTC",
-  "status": "Cloud Linux synthetic only. Studio, chat and lab retain exact catalog restrictions. Changed model checks during registration hold the original without execution. Replayed 136 files, 75 entries. Tree 21aed9641af3079344b468bcd1f01c770a171625 patch SHA256 0a3a8e578d6b5dd0b3b98fa261882e8c521a0ae287fd71c22e1b56f8458cc047. No experiment push, Windows receipt, signing, activation, trial use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Review management runtime compatibility and original release checks. Signed target and verified recovery required for Windows."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
