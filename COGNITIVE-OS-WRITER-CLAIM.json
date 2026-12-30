@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230050148-dialogue-permissions",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 05:01:48 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 05:16:10 UTC",
+  "status": "Cloud Linux synthetic. Original dialogue rechecks page, queue, hub, executor and result permissions. Released controls probe checks candidate contracts. Older reader reopened accepted output. Tree dbef5e3eac52bfd7fece3d9d54f947fd1a5bcdc3 patch SHA256 47b6210f4fc31b883d074d0d0b88a08726803942b26b2640aa73a2039731ca0f. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Studio synthetic completed text with revoked executor incorrectly holds GPU lane as unknown. Keep true timeouts unresolved. Reconcile when permitted."
 }
