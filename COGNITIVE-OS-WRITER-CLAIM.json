@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230033651-grant-receipt",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 03:36:51 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 03:54:20 UTC",
+  "status": "Cloud Linux synthetic. Model management now opens the original owner-only installation dialog even before project creation. Bound stale-approval refusals retain drafts without phantom work. Original grant tied to failed text and queued tasks. Owner, chat, lab and workbench verified at two widths. 434 Python passed, four Windows skips, 217 Node passed, 35 isolated archive scenarios. Clean replay 132 files, 75 entry checks, 80 checksums. Tree 3fb4472e07fbd08f1ea40fc345632847043f4e7c patch SHA256 05d967b9983106713078a15bcb73eaa3d2143fab706657a5c74bf78043ff012a. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Reconcile cumulative delivery when permitted. Check original local Studio model choice through verified answer and follow-up without routing trial models or transferring authority to old dashboard."
 }
