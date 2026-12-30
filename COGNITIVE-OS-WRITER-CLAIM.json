@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230021102-probe-timeouts",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 02:11:02 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 02:16:50 UTC",
+  "status": "Cloud Linux cumulative isolated Ship and original Studio candidate. Reproduced nested timeout misclassified as rejection. Clean replay retained active selection and original permissions. Exact timeout recorded across restart, no automatic retry, Windows interpreter hold preserved. Prior concurrent exit cause unconfirmed. 132 paths no deletions vs fd3b19d. Tree e8b5aaf89fb9e65d38d69df5eeb2df312efc7d76 patch SHA256 a4b60312b916bb37245e4406f8a302bf71e1fed7e3948746419adc141dc56048. No Windows receipt, trial cleanup, activation, deployment, signing or experiment push.",
+  "next": "Keep the existing in-flight order and fd3b19d unchanged. Check original model switching and answer attribution across interruptions. Preserve all anchors, separate trial and await verified signature and recovery before any installation."
 }
