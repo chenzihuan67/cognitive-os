@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230035611-answer-reference",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230040811-reply-history",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 03:56:11 UTC",
-  "scope": "Original local Studio explicit single-answer follow-up, model version and permission checks, recovery and rollback. Linux synthetic development and clean replay only. Preserve queued exchange and experiment HEAD.",
+  "claimedAt": "2026-12-30 04:08:11 UTC",
+  "scope": "Cloud Linux only. Link local follow-up queue and accepted answer in original library, check scope on model or project changes, no implicit navigation or run. Keep fd3b19d unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 04:07:30 UTC",
-  "status": "Cloud Linux synthetic. Original owner Studio adds explicit follow-up from one accepted answer, isolated draft recovery and old-reader refusal. 439 Python passed, four Windows skips, 217 Node passed, 36 archive scenarios. Clean replay 132 files, 75 entry checks, 82 checksums plus 3 previous-reader checks. Tree e0764fd03bfdc235326d3e9526acdb9024dc0412 patch SHA256 63f6752f71218e3c46c997def8eb320a84f95f113b0d95e7f3f762c6bcef2145. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
-  "next": "Protect fd3b19d and exchange. Reconcile cumulative delivery when permitted. Verify queued follow-up location from library and model scope, preserve trial isolation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
