@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230061538-install-records",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230062832-model-files",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 06:15:38 UTC",
-  "scope": "Personal Linux isolated synthetic. Reconcile original Studio install status, receipts and grants on reopen. Preserve exact legacy mappings and owner revocation. Prevent duplicate download or model use on partial history. No access to real models, instance, or changes to experiment or exchange.",
+  "claimedAt": "2026-12-30 06:28:32 UTC",
+  "scope": "Personal Linux synthetic only. Reconcile original Studio catalog, owner permissions and chat after model files change. Retain prior replies and explicit unload/revocation, no adoption or automatic retries. Keep experiment and exchange unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 06:27:22 UTC",
-  "status": "Cloud Linux synthetic. Original Studio holds partial model records without falling back to legacy approvals, still allows owner revocation. Prior and candidate archives reopened one fixture across rollback. Cumulative 136 paths clean replay. Tree c980f95f35ed13e28c7617de179a0a6bc14d65ef patch SHA256 91df623a1a89151315645038d2c3726c815deafcfb6b02516212ab80e2e75951. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
-  "next": "Protect fd3b19d and exchange. Recheck exact history for delivery, then verify original model workflow on file replacement. Require signed target and verified rollback before actual install."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
