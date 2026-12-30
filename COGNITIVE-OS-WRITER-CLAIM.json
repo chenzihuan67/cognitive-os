@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230114755-model-choice",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 11:47:55 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 12:00:27 UTC",
+  "status": "Cloud Linux isolated synthetic only. Original local model manager selects a verified text model after fresh catalog, capability and grant readback. Same-version reapproval rejects old choice. Chromium 360 and 1100 checks preserved draft and per-model fields, low memory held, one explicit run and answer re-read after reload. Python 640 passed, 4 Windows skips, Node 307 passed, 64 archive checks. 138 files, 111 retained entries. Tree 631161e546a8e3beee70c06d358237253dd34c77 patch SHA256 3d01076924a794c66135735ff4d543dd433faab104b2326cf740fdd6b512e848. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Check private page grant refresh across tabs and draft handling when switching under memory pressure with synthetic fixtures. Require trusted manager, signed target and verified recovery before Windows activation."
 }
