@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230051642-text-end",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 05:16:42 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 05:22:03 UTC",
+  "status": "Cloud Linux synthetic. Completed text on revoked permission discarded without holding GPU lane, timeout remains unknown. Cold restore read by prior reader. Regression: repeat form lookup under contention returned 409. Not ready. Tree 1f58507e7f594768189c9bd46dd46ba1bdeda0d2 patch SHA256 7a22714a8c3920e108d81d2fa8587fd8d382ca1c316fec8c3757a84eea59a5d9. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Fix repeat form lookup under contention then regress. Protect fd3b19d and exchange. Reconcile accumulated changes when permitted."
 }
