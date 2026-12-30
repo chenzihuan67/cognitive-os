@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230130505-rescue-check",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 13:05:05 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 13:15:21 UTC",
+  "status": "Cloud Linux isolated synthetic only. Cold Studio restore preflight distinguishes valid DB from unresolved attempts. Reproduced and stopped false confirmations for a matching rescue in the destination and late drift in both rescue modes. Cross-version forced exit, read-only resume, single copy, original accepted report readback, revoked remote settings stay offline. 651 Python passed, 4 Windows skipped, 330 Node passed, 64 archive exercises. 111 entries retained. 139-file cumulative replay. Tree 637b481fa109f06b20fc567f014e47d16825dc38 patch SHA256 1e3cd65463e5c56cd0f816a779906c6f074760e6bfe6bf893c83767289528b16. No experiment push, Windows receipt, signing, activation, trial use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Review install-boundary synthetic case for visible distinction between offline copy eligibility and pending downloads. No real backup contents. Require trusted manager, signed target and verified recovery before activation."
 }
