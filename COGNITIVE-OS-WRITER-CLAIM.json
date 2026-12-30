@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230074531-model-lane",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 07:45:31 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 08:00:36 UTC",
+  "status": "Cloud Linux synthetic only. Studio busy GPU protects pending questions on stale tabs, including revoked but unconfirmed unload. Same request recovered after isolated upgrade, rollback and separate stop confirmation. Clean replay 136 files, 75 declared entries checked. Tree d66511b6c2ac323b985f08936a23e6db1a698e8e patch SHA256 a10c6366bb3af59cbbec73bc0290f6366f048863505d2c99c75ad99c70911188. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Integrate only when permitted. Check interrupted managed installs and original queued tasks across reopen. Require signed target and verified recovery before Windows activation."
 }
