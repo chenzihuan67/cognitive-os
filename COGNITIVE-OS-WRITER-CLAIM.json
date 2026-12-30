@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230070949-model-send",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 07:09:49 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 07:23:17 UTC",
+  "status": "Cloud Linux synthetic only. Original Studio question pre-send gate, readback across releases and last-click review verified. Original controller checks pinned residency for selection, generation and laboratory. Earlier role fixture assumed one check; two preflights and one send confirmed. Clean cumulative replay 136 files, 75 anchors. Tree ad0acb8d6e4ec78c4715e2db7a0069cad77a9217 patch SHA256 0c4dc051c0a112feeaba074d76c419d27e251aed2d7688e4e0bfff178873bc01. No experiment push, Windows receipt, trial access or cleanup, signature or deployment.",
+  "next": "Preserve fd3b19d and exchange. Deliver when permitted. Verify low-memory continuation after warm-up in original workbench without reducing the authorized threshold or automatic retries."
 }
