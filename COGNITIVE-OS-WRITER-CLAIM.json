@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230014806-chat-resources",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 01:48:06 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 01:55:41 UTC",
+  "status": "Cloud Linux isolated chat and lab resource hints, explicit queue-only on known conflicts and late read prevention after a lost execution. Tree c19e0569f0e47bcfaa9ef8a4ea3e4a4df284f93c patch SHA256 b6e2895e2be5853f17ecd4adb1d88ed15bbf4216ddbb28e39837977bb208aadb. Clean replay, synthetic 360/1100, Python 420 passed 4 Windows skips, Node 154. No Windows receipt, install, cleanup, signing, deployment or experiment push.",
+  "next": "Keep fd3b19d and order unchanged. Check the original Studio composer for the double interruption and old queue row conditions."
 }
