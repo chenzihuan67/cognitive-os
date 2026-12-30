@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230182726-deliver",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230183440-stage-pr6",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 18:27:26 UTC",
-  "scope": "Owner-authorized cancellation of unclaimed Windows roundtrip #1, followed by the complete reviewed Studio delivery on the personal experiment branch. No activation, signing request or release until backup and rollback evidence is verified.",
+  "claimedAt": "2026-12-30 18:34:40 UTC",
+  "scope": "Prepare this version's original PR #6 signing candidate from b746db67a26c97af7681ea35efa43f0a2f8cf749. Preserve all PR #6 CI, leave signer request unchanged, no release or activation before verified original-machine backup and rollback.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
-  "releasedAt": "2026-12-30 18:33:56 UTC",
-  "status": "Owner-authorized unclaimed #1 cancelled in 15ef49f42e2f3be373e5a9711403180bc02a6c1c. No Windows claim, report, acceptance or second order. Delivered the complete reviewed Studio version in b746db67a26c97af7681ea35efa43f0a2f8cf749 on the personal experiment branch. Verified 143 changed paths and tree 930d262af0cd9420fae2f1d32b62632c354719fc. No signing request, Windows switch or model download.",
-  "next": "Prepare the authorized original PR #6 signing candidate from the delivered product while preserving candidate CI. Before sending any signing request verify original Windows backup readiness, rollback, exact versions and idle state. Signed publication can trigger activation."
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
 }
