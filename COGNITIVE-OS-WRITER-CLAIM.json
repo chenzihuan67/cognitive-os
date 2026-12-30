@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230175404-model-availability",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230181129-project-closure",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 17:54:04 UTC",
-  "scope": "Align Studio model inventory, original grant and post-install actions with the actual text selection, release-only and project states. Isolated Linux and synthetic data only. No experiment or exchange changes.",
+  "claimedAt": "2026-12-30 18:11:29 UTC",
+  "scope": "Keep project closure, draft cleanup, active project and model choices consistent when other tabs close projects or original replies are delayed. Isolated Linux synthetic verification only. No experiment or exchange changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 18:10:05 UTC",
-  "status": "Cloud Linux isolated synthetic only. Fixed original authorization and test inventory rechecks during catalog reads, installation/reapproval selection guidance and resident-only release labels. Compared previous/current Studio archives on withdrawal, closed project and no project, lost install reply, reapproval, explicit project switch, cold restore and rollback. 706 Python, 389 Node, 64 package checks passed. 4 Windows-only skipped. 111 declared entries, 143 cumulative files. Tree 56b03037bb73d3e403a47b03ed308c15126afb47 patch SHA256 b7dfa2aa398867285db4123949e83af3f975b6f923ca40a1c350c198000784ba. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and in-flight exchange. Integrate only when permitted after history and fresh replay checks. Keep model choice, drafts and prior work scoped across project changes and approval refresh. Require trusted manager, signed target and verified recovery before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
