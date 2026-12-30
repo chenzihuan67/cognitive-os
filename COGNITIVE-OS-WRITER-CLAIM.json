@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230081815-model-grant-sync",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230082847-private-question",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 08:18:15 UTC",
-  "scope": "Cloud Linux synthetic only. Reconcile the original Studio queue with model permission changes, including lost readbacks, restarts and interrupted downloads. Preserve role separation, historical results, and original capabilities. No experiment push or exchange changes while queued, Windows activity or release.",
+  "claimedAt": "2026-12-30 08:28:47 UTC",
+  "scope": "Cloud Linux synthetic only. Restore the current question locally in the original personal chat after confirmed queued grant expiry. No persisted text, no expanded reads, no prior dialogue, no automatic send or reapproval. Preserve original entry points, in-flight HEAD and separate roles. No Windows activity, signing or release.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 08:27:04 UTC",
-  "status": "Cloud Linux synthetic only. Original Studio now reconciles queued tasks on private grant changes. Lost revoke and reapproval replies, stale clicks and restart checked. Independent local task preserved. New private question executed once. 136 files replayed, 75 declared entries checked. Tree 743e6774837fb00c384e5584681369850d96169a patch SHA256 e2f477026819bac02983be1c79ca6489d50e4d5bb3d1d739e68162929bb25a36. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
-  "next": "Preserve fd3b19d and the in-flight exchange. Integrate when permitted. Review expired task draft recovery without extending read access. Require signed target and verified recovery before Windows activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
