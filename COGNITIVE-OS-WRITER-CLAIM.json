@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230000903-engine-recovery",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230002051-engine-entries",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 00:09:03 UTC",
-  "scope": "Offline Linux synthetic recovery checks for interrupted Studio downloads, local engine ownership and controlled shutdown. No real host, model, order, channel or experiment change.",
+  "claimedAt": "2026-12-30 00:20:51 UTC",
+  "scope": "Offline synthetic candidate qualification and retention checks for original Studio launch, engine ownership, image setup and model assets. No real host, order or experiment changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 00:19:30 UTC",
-  "status": "Cloud Linux isolated Studio owner recovery, interrupted downloads hold automatic idle stop and control GPU claims. Uncertain stop probe cannot close; stale page checked. Tree 5129126e7fce3a4a5f43c6cfbbfa9d6a24f40d8d patch SHA256 2fc71a25ed3f4f8e029fa88c490b3af0bf8fcf39cf224e4fd4b625496e73a956. 129 paths, replay and dual-width Chromium with synthetic engine, Python 364 pass 4 Windows skips, Node 84 pass. No actual Windows, model, cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and existing order. Continue signed candidate compatibility checks for legacy entry points, no activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
