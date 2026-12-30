@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230194827-ship-5c9a9d1c",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230203014-fresh-local",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 19:48:27 UTC",
-  "scope": "Prepare the single owner-authorized immutable signed Ship prerelease request for PR #6 head 5c9a9d1c only. Keep the signer implementation, its workflow, product and stable branches unchanged.",
+  "claimedAt": "2026-12-30 20:30:14 UTC",
+  "scope": "Package frozen 5c9a9d1c for an independent first Windows installation only. No change to existing trust, signed request, workflows or candidate.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5c9a9d1c5dac3a473bd767161dfe69a26465a554",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
-  "releasedAt": "2026-12-30 19:48:57 UTC",
-  "status": "Owner confirmed the local pre-update recovery gate for this candidate. Prepared isolated request a5d6bf54a7e6a8f0def852980c1f7d4abbea745a against 7ad1b26c39d9bd3a345d372dbeb71b71a8b397bc. Sole change request.json. Verified PR head and tree, unchanged original signer and workflow. Candidate regular CI skipped. This handoff does not assert publication or Windows activation.",
-  "next": "Advance the isolated request once by CAS while this exact handoff is current. Verify the single publication and actual client state before any follow-up. Do not resubmit."
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
 }
