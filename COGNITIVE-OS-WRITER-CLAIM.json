@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230052225-receipt-busy",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 05:22:25 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 05:26:48 UTC",
+  "status": "Cloud Linux synthetic. Exact matching prior form receipts located under contention before worker start and after lost redirect. No duplicate execution. All scoped regressions passed apart from four Windows-only skips. Tree 20af38afc146c59efa99857b4e6718832c48542d patch SHA256 0c35742d35a44debe168775a7571336ba841967c1bafa2d79000010b4c8aa73e. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Reconcile accumulated changes when permitted. Check older receipts beyond the visible history in the original local dialogue and model lab."
 }
