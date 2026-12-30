@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230080230-model-hold",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 08:02:30 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 08:16:35 UTC",
+  "status": "Cloud Linux synthetic only. Interrupted installation visible in Studio. Two-tab and cross-version process interruption preserve original question, grant and answer. No retry or inherited grant. Clean replay 136 files, 75 declared entries checked. Tree 02f86efa9a9315c07fd0810f8d609c23da195ca1 patch SHA256 6fcaba1ef3bd17ed7f37739c0d52875406ffd97eb6d5fbee5d481a2f3ccf0d4e. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Integrate only when permitted. Review original queued grants after restart in model management. Require signed target and verified recovery before Windows activation."
 }
