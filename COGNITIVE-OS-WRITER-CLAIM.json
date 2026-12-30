@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230024633-studio-back",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 02:46:33 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 02:53:44 UTC",
+  "status": "Cloud Linux original Studio cached return: owner and personal at 360/1100, denied snapshot shielded old answer and decisions, deliberate reopen only. Loading a late submit did not run it. No automatic grant or download on permission dialog return. Clean replay 132 files, 75 entry checks. Python 430 pass, 4 Windows skips; Node 189 pass; 31 isolated archive checks. Tree 9d938c0f269bec3d19d01a795a73aeb26e614b02 patch SHA256 03cd7f8e8daf4a38c730097231dcb81fb360b14868f7fabbfca4f6124133ea2a. No experiment push, signing, Windows acceptance, production model execution or trial cleanup.",
+  "next": "Keep fd3b19d and the in-flight order unchanged. Use the same checkpoint for original Studio model lifecycle and resource conflict recovery. Confirm any new Windows receipt independently before delivery."
 }
