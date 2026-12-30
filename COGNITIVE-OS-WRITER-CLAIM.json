@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230090548-manager-catalog",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230092644-import-guard",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 09:05:48 UTC",
-  "scope": "Cloud Linux isolated synthetic Studio. Report launch-time entry protection separately from manager verification. Preserve original status reader. Prevent duplicate model catalog names from authorizing execution or unload. No experiment or exchange changes, real release or Windows access.",
+  "claimedAt": "2026-12-30 09:26:44 UTC",
+  "scope": "Cloud Linux synthetic only. Protect original Studio GGUF import against name collisions and stale intake before upload and before create, keep receipts isolated. No experiment or exchange changes, real Windows or model access.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 09:22:54 UTC",
-  "status": "Cloud Linux isolated synthetic only. Personal update status distinguishes matching launch-time entry protection from runtime verification. Original status reader retained. Duplicate and conflicting model names excluded before role filtering, execution and unload. Replayed 137 files, 94 protected entries. Tree cd64c153b26fd722ca0d95cf0e10e767552d7775 patch SHA256 0bcacba8506530e63b72da682488d2dfed38457c8fc25f53b6e6b5f674f49539. No experiment push, receipt, signing, Windows activation, trial model use or cleanup.",
-  "next": "Keep fd3b19d and the exchange unchanged until permitted. Check import destination collisions and continue original model workflows. Verify the actual manager, exact signed target and recovery before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
