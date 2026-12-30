@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230152929-grant-guard",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230154334-draft-switch",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 15:29:29 UTC",
-  "scope": "Offline original Studio owner grant after download and reapproval. Check manager continuity and owner policy at the transaction boundary, isolated synthetic validation and replay. Preserve experiment and queued exchange.",
+  "claimedAt": "2026-12-30 15:43:34 UTC",
+  "scope": "Original local Studio switching between verified text presets. Preserve the unsent question during explicit release, check resource and draft continuity. Synthetic offline replay only. Preserve queued exchange and experiment HEAD.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 15:42:27 UTC",
-  "status": "Cloud Linux synthetic only. Original Studio owner checks the same manager process and execution policy through grant commit. Six reproduced stale approvals now denied; older answers readable and obsolete jobs refused on reopening both builds. Local browser two-preset selection A-B-A, three synthetic replies read back. 697 Python passed, four Windows skipped, 349 Node and 64 archive exercises passed including standalone rerun of a navigation timeout. Temporary supervisor rollback passed. Tree 66bbda75e92c2a8c4aa05b364df6b3661f71858e patch SHA256 7ab16ae56eca2f2ddbed001401e56cf34f31c90cd8bb62088f8e64befde90a2e. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and its exchange. Integrate only when permitted. Check the original owner page with resident models, resource release, switching and an unsent follow-up. Trusted manager, exact signed target and verified recovery required before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
