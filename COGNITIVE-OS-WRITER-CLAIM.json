@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230054903-control-gate",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 05:49:03 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 05:58:28 UTC",
+  "status": "Cloud Linux synthetic. Candidate health now checks old dialogue and matching lab report, history isolation and version disagreement. Original aggregate discrepancy can follow upstream refusal, exact prior cause unconfirmed. Tree df73b47cbde50715206e276e0682dcd6c225fa23 patch SHA256 234aa48e52c39f7dac0f5e57b7962e543a72835e43e31c35113d0bce76423829. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Reconcile cumulative changes when permitted. Review original model controls and grants across upgrade."
 }
