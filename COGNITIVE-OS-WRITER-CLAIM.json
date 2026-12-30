@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230144803-entry-retention",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230150058-install-reservation",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 14:48:03 UTC",
-  "scope": "Check version-bound follow-up availability in Studio and gate candidate legacy report readback against prior answers, isolated Linux synthetic only. Hold experiment HEAD and exchange unchanged, no host operations.",
+  "claimedAt": "2026-12-30 15:00:58 UTC",
+  "scope": "Close Studio installation gaps at the last local file check and on interrupted owner refresh. Linux synthetic instances only, no real engine use or download. Preserve experiment HEAD and exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 14:59:12 UTC",
-  "status": "Cloud Linux isolated synthetic only. Studio preserves accepted answers and holds follow-ups across model drift; explicit refresh keeps recovered drafts. Upgrade probe now checks a frozen prior report and rejects altered answers. Two full kits read across versions, booted under the prior test supervisor and rolled back in disposable storage. Linux 672 Python passed, 4 Windows skips, 341 Node passed and 64 archive groups. Tree b4a57e581bf69616cf087582a803cbf10d68795a patch SHA256 7cee5ea3575b9ff5aa4a9afba2ecaaab4f87a05c1345f92096f0df7dffb0da7d. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Check original model installation resumption and delivery dependencies. Require trusted manager, signed target and verified recovery before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
