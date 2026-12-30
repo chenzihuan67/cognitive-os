@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230045353-hub-review",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230050148-dialogue-permissions",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 04:53:53 UTC",
-  "scope": "Linux isolated synthetic. Protect original knowledge draft between approved hub selection, use and return. Check catalogue and current owner policy, preserve explicit promotion and old history. No exchange or experiment change.",
+  "claimedAt": "2026-12-30 05:01:48 UTC",
+  "scope": "Linux isolated synthetic. Preserve owner permission from local dialogue queue through routing and generation to answer receipt. Verify withdrawal, existing selection, previous reader and no reissue. No experiment or exchange change.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 05:01:08 UTC",
-  "status": "Cloud Linux synthetic. Owner-authorized knowledge drafts recheck hub identity, source and policy before dispatch and return. Explicit promotion retains provenance through previous reader restore. Tree 78b86e508d5dec657594a9766fd73efe8a0a2df3 patch SHA256 37609e4b71d77f220454deaffb315c7fe2f0972e24ba78a368b85b080be01c4f. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
-  "next": "Protect fd3b19d and exchange. Reconcile accumulated changes when permitted. Check original dialogue policy withdrawal between selecting executor and sending prompt."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
