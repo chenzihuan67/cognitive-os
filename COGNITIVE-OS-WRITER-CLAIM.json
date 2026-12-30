@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230082847-private-question",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 08:28:47 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 08:40:08 UTC",
+  "status": "Cloud Linux synthetic only. Original private chat can recover just this question locally on a confirmed expired grant. No new read authority or automatic send. Replayed 136 files, 75 entries. Tree 0798999a2a7b69e3d9e24c21f6fa13c9f15cb58d patch SHA256 c7ed30ee0b30cf9c5743864b924ef1a833ba1789f0ec567774282c1ea53ad4ba. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Integrate only when permitted. Review model capability boundaries in original chat and lab. Require signed target and verified recovery before Windows activation."
 }
