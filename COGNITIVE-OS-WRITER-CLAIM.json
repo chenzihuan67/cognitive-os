@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230041506-dialogue-pin",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230042721-lab-catalog",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 04:15:06 UTC",
-  "scope": "Linux synthetic. Reproduce and protect version continuity for manual text selection in original single-turn owner workbench. Keep old answers, old model policy, trial exclusion and fd3b19d unchanged.",
+  "claimedAt": "2026-12-30 04:27:21 UTC",
+  "scope": "Linux synthetic. Preserve original model laboratory manual version through text and embedding tests, bind the result to the original job for readback and no replay. No changes to fd3b19d or Windows requests.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 04:26:35 UTC",
-  "status": "Cloud Linux synthetic. Original manual dialogue binds model name and catalogue digest through form, queue, worker and reply. Prior name-only replay reproduced. Stale form rejected, changed queue held before sending, older reader refused new pending order and reopened completed output offline. No automatic replay. 443 Python passed, four Windows skips, 220 Node passed, 38 archive scenarios. Clean replay 133 files, 75 entry checks, 86 checksums plus separate previous-reader manifest. Tree 9ff170b06ab7ba937c99277beecf28a73fbdc911 patch SHA256 114ee7f58f0a676fd2452060f6a653aa17f0256e2726a251d0534cede8731a05. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
-  "next": "Protect fd3b19d and exchange. Reconcile cumulative delivery when permitted. Check manual selection in the original model laboratory for same-name version changes, while retaining legacy results, authorization and trial isolation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
