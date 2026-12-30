@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230134013-console-holds",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230135422-entry-check",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 13:40:13 UTC",
-  "scope": "Bring original local diagnostic controls and local model forms in line with existing shared operation checks. Preserve owned recovery, history, queue and original permissions. Isolated synthetic Linux only. Preserve experiment HEAD and exchange.",
+  "claimedAt": "2026-12-30 13:54:22 UTC",
+  "scope": "Correct original existing-workspace preflight selection and signature wording, read-only selection validation, confirmation freshness, related handoff metadata and synthetic regression tests. Isolated Linux only. Preserve experiment HEAD and exchange, no host operations.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 13:52:49 UTC",
-  "status": "Cloud Linux isolated synthetic only. Held local console and diagnostics now show shared restrictions, preserve explicit owned stop when eligible and retain history. Pre-hold form refused, no new job. Earlier answer and vector report read offline by original IDs in both unconfirmed and unreadable install states. Python 654 passed, 4 Windows skipped, Node 335 passed, 64 archive groups verified. 111 retained entries. Tree 283f88820ea00e16c8ceaa17cd4f15cb8ca9644d patch SHA256 ddef448b4f42aba20931059a05396cc2fb42c89cfd338f8533014c782fb346cd. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Check existing_ship preflight wording and malformed selection handling, reproduced with synthetic empty release table. Require trusted manager, signed target and verified recovery before Windows activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
