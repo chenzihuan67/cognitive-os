@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230013128-vector-history",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 01:31:28 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 01:36:07 UTC",
+  "status": "Cloud Linux isolated original Studio vector history review. Tree 86bc7b1800b051b415daee06f298874bac2feb92 patch SHA256 91c0a4ae4958fe224eb621b2bcdc3f181510579ec62fde0fe45dc9ec530cfdbb. Synthetic lab and studio preview and download at 360/1100. Old missing engine identity retained with warning, swapped result rejected. No Windows, install, cleanup, deployment, Windows receipt, or experiment push.",
+  "next": "Keep fd3b19d and original order. Check capability status and original controls."
 }
