@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230012422-lab-receipt",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230013128-vector-history",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 01:24:22 UTC",
-  "scope": "Isolated original chat and lab receipt concurrency, revocation and acknowledgement loss tests. No experiment writes while pinned, no Windows actions.",
+  "claimedAt": "2026-12-30 01:31:28 UTC",
+  "scope": "Isolated original Studio and model lab embedding result identity, verification and re-open tests. No Windows actions, no experiment push while pinned.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 01:31:09 UTC",
-  "status": "Cloud Linux isolated original chat refresh and lab lost-receipt recovery. Tree b5a8f118257fcca611bc6269c6ad73bb2185f73b patch SHA256 60efb24d9f3e0655fccf4d916e543cc7e2b3bcb17b467d3043456bea651ed39d. Two widths recovered after acknowledgement loss at submit and manual run, one synthetic text and one embedding execution each. No Windows, install, cleanup, deployment, receipt from Windows, or experiment push.",
-  "next": "Keep fd3b19d and original order. Verify embedding history and interrupted previews."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
