@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230194012-local-check-r3",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230194827-ship-5c9a9d1c",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 19:40:12 UTC",
-  "scope": "Resolve ambiguous local version gate in standalone pre-update check, including status transitions and offline failure codes. No change to releases, signing, workflows or product.",
+  "claimedAt": "2026-12-30 19:48:27 UTC",
+  "scope": "Prepare the single owner-authorized immutable signed Ship prerelease request for PR #6 head 5c9a9d1c only. Keep the signer implementation, its workflow, product and stable branches unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5c9a9d1c5dac3a473bd767161dfe69a26465a554",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
-  "releasedAt": "2026-12-30 19:43:11 UTC",
-  "status": "Standalone local preflight R3: separated version registration, signature, files and service state checks. Reproduced ambiguous R2 rejection on signed stopped synthetic fixture. Added guarded stopped-service path and read-only rechecks. Linux synthetic evidence only. Actual cause on Windows not yet confirmed. Experiment and candidate unchanged.",
-  "next": "Require genuine local backup, independent restore, rollback and service readiness before original signed update. No remote transfer of private backups or logs."
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
 }
