@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230141701-model-names",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 14:17:01 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 14:34:46 UTC",
+  "status": "Cloud Linux, synthetic. Both local owner entry points share the installer's raw catalog checks. Reserved tag variants require provenance, no alias grants. Old and new archive comparison at two widths. 667 Python passed, 4 Windows skipped, 339 Node passed, 64 packaged exercises. Clean replay and repack agree. Tree d661d4622f29b43c0ecf5c48609ed84766e0b6cc patch SHA256 d0759445d14430161df98ab569f37dfc351772c0af2fc4b1480ff9b00a7474c7. No experiment push, Windows receipt, signing, activation, trial use or cleanup. Separate runner alias contradiction reproduced in synthetic output review.",
+  "next": "Preserve fd3b19d and exchange. Check post-generation residency reports for same tag aliases and contradictory model fields before accepting output. Verify no replay after reopen. Integrate only when permitted. Original manager, signed target and recovery checks required before activation."
 }
