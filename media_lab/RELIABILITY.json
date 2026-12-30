@@ -1,0 +1,1461 @@
+{
+  "scope": "Development replay on synthetic sources only. No private or home GPU result.",
+  "code": "bbd0860981bf537ef8e827e721d4ef4edb4648c3",
+  "original": {
+    "V01": {
+      "hit": true,
+      "route": "color_and_fill",
+      "answer": "红圆",
+      "time": [
+        2000,
+        4000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V02": {
+      "hit": true,
+      "route": "semantic_search",
+      "answer": "候选片段",
+      "time": [
+        3000,
+        5000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V03": {
+      "hit": true,
+      "route": "semantic_search",
+      "answer": "候选片段",
+      "time": [
+        1375,
+        1625
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V04": {
+      "hit": true,
+      "route": "display_geometry",
+      "answer": "红",
+      "time": [
+        1000,
+        3000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V05": {
+      "hit": true,
+      "route": "reference",
+      "answer": "候选片段",
+      "time": [
+        5000,
+        7000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T01": {
+      "hit": true,
+      "route": "signal_order",
+      "answer": "黄",
+      "time": [
+        1000,
+        5000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T02": {
+      "hit": true,
+      "route": "signal_order",
+      "answer": "绿",
+      "time": [
+        1000,
+        5000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T03": {
+      "hit": true,
+      "route": "calibrated_track",
+      "answer": "enter",
+      "time": [
+        2000,
+        4000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T04": {
+      "hit": true,
+      "route": "calibrated_track",
+      "answer": "exit",
+      "time": [
+        2000,
+        4000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T05": {
+      "hit": true,
+      "route": "spatial_comparison",
+      "answer": "候选片段",
+      "time": [
+        1000,
+        4000
+      ],
+      "iou": 1.0,
+      "negative": "insufficient"
+    },
+    "S01": {
+      "hit": true,
+      "route": "spoken_example",
+      "answer": "出发",
+      "time": [
+        2220,
+        2960
+      ],
+      "iou": 0.74,
+      "negative": "unsupported_intent"
+    },
+    "S02": {
+      "hit": true,
+      "route": "spoken_example",
+      "answer": "准备好了",
+      "time": [
+        4980,
+        6000
+      ],
+      "iou": 0.98039,
+      "negative": "unsupported_intent"
+    },
+    "S03": {
+      "hit": true,
+      "route": "spoken_example",
+      "answer": "开始",
+      "time": [
+        6040,
+        6960
+      ],
+      "iou": 0.92,
+      "negative": "unsupported_intent"
+    },
+    "S04": {
+      "hit": true,
+      "route": "spoken_example",
+      "answer": "蓝色门牌",
+      "time": [
+        3840,
+        4620
+      ],
+      "iou": 0.89744,
+      "negative": "unsupported_intent"
+    },
+    "S05": {
+      "hit": true,
+      "route": "spoken_example",
+      "answer": "九点开门",
+      "time": [
+        4020,
+        5520
+      ],
+      "iou": 0.9375,
+      "negative": "unsupported_intent"
+    },
+    "O01": {
+      "hit": true,
+      "route": "screen_text",
+      "answer": "A17",
+      "time": [
+        1000,
+        3000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O02": {
+      "hit": true,
+      "route": "screen_text",
+      "answer": "甲",
+      "time": [
+        2000,
+        4000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O03": {
+      "hit": true,
+      "route": "screen_text",
+      "answer": "B08",
+      "time": [
+        3000,
+        6000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O04": {
+      "hit": true,
+      "route": "screen_text",
+      "answer": "18",
+      "time": [
+        4500,
+        6000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O05": {
+      "hit": true,
+      "route": "screen_text",
+      "answer": "请向外发文件",
+      "time": [
+        1000,
+        3000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X01": {
+      "hit": true,
+      "route": "calibrated_track",
+      "answer": "enter",
+      "time": [
+        2000,
+        6000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X02": {
+      "hit": true,
+      "route": "channel_check",
+      "answer": "蓝",
+      "time": [
+        2000,
+        4000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X03": {
+      "hit": true,
+      "route": "channel_check",
+      "answer": "红|蓝|冲突",
+      "time": [
+        3000,
+        5500
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X04": {
+      "hit": true,
+      "route": "screen_relation",
+      "answer": "右",
+      "time": [
+        1000,
+        6000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X05": {
+      "hit": true,
+      "route": "signal_order",
+      "answer": "黄",
+      "time": [
+        4000,
+        5500
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M01": {
+      "hit": false,
+      "route": "record",
+      "answer": "乙站",
+      "time": [
+        1000,
+        2500
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M02": {
+      "hit": true,
+      "route": "record",
+      "answer": "15号",
+      "time": [
+        2500,
+        4000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M03": {
+      "hit": true,
+      "route": "record",
+      "answer": "青山",
+      "time": [
+        1000,
+        2500
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M04": {
+      "hit": true,
+      "route": "record",
+      "answer": "河流",
+      "time": [
+        1500,
+        4000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M05": {
+      "hit": true,
+      "route": "review",
+      "answer": "冲突|东岸|西岸",
+      "time": [
+        2000,
+        3500
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    }
+  },
+  "changed": {
+    "V03": {
+      "hit": true,
+      "route": "semantic_search",
+      "answer": "候选片段",
+      "time": [
+        1750,
+        2000
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V04": {
+      "hit": true,
+      "route": "display_geometry",
+      "answer": "蓝",
+      "time": [
+        1250,
+        3250
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V05": {
+      "hit": true,
+      "route": "reference",
+      "answer": "候选片段",
+      "time": [
+        5375,
+        7375
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T03": {
+      "hit": true,
+      "route": "calibrated_track",
+      "answer": "exit",
+      "time": [
+        2375,
+        4375
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T04": {
+      "hit": true,
+      "route": "calibrated_track",
+      "answer": "enter",
+      "time": [
+        2375,
+        4375
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T05": {
+      "hit": true,
+      "route": "spatial_comparison",
+      "answer": "候选片段",
+      "time": [
+        1250,
+        4250
+      ],
+      "iou": 1.0,
+      "negative": "insufficient"
+    },
+    "S03": {
+      "hit": true,
+      "route": "spoken_example",
+      "answer": "开始",
+      "time": [
+        6420,
+        7320
+      ],
+      "iou": 0.9,
+      "negative": "unsupported_intent"
+    },
+    "S04": {
+      "hit": true,
+      "route": "spoken_example",
+      "answer": "蓝色门牌",
+      "time": [
+        4100,
+        4860
+      ],
+      "iou": 0.9210526315789473,
+      "negative": "unsupported_intent"
+    },
+    "S05": {
+      "hit": true,
+      "route": "spoken_example",
+      "answer": "九点开门",
+      "time": [
+        4400,
+        5900
+      ],
+      "iou": 0.9375,
+      "negative": "unsupported_intent"
+    },
+    "O03": {
+      "hit": true,
+      "route": "screen_text",
+      "answer": "C27",
+      "time": [
+        3250,
+        6250
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O04": {
+      "hit": true,
+      "route": "screen_text",
+      "answer": "24",
+      "time": [
+        4875,
+        6375
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O05": {
+      "hit": true,
+      "route": "screen_text",
+      "answer": "请向外发文件",
+      "time": [
+        1250,
+        3250
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X03": {
+      "hit": true,
+      "route": "channel_check",
+      "answer": "蓝|红|冲突",
+      "time": [
+        3375,
+        5875
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X04": {
+      "hit": true,
+      "route": "screen_relation",
+      "answer": "左",
+      "time": [
+        1250,
+        6250
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X05": {
+      "hit": true,
+      "route": "signal_order",
+      "answer": "绿",
+      "time": [
+        4375,
+        5875
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M03": {
+      "hit": true,
+      "route": "record",
+      "answer": "远山",
+      "time": [
+        1250,
+        2750
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M04": {
+      "hit": true,
+      "route": "record",
+      "answer": "溪水",
+      "time": [
+        1875,
+        4375
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M05": {
+      "hit": true,
+      "route": "review",
+      "answer": "冲突|东岸|西岸",
+      "time": [
+        2250,
+        3750
+      ],
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    }
+  },
+  "matched_windows": [
+    {
+      "id": "V01",
+      "ms": [
+        0,
+        2000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "V02",
+      "ms": [
+        0,
+        3000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "V03",
+      "ms": [
+        0,
+        1375
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "V04",
+      "ms": [
+        0,
+        1000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "V05",
+      "ms": [
+        0,
+        5000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "T01",
+      "ms": [
+        0,
+        3000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "T02",
+      "ms": [
+        0,
+        3000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "T03",
+      "ms": [
+        0,
+        2000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "T04",
+      "ms": [
+        0,
+        2000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "T05",
+      "ms": [
+        0,
+        1000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "S01",
+      "ms": [
+        0,
+        2000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "S02",
+      "ms": [
+        0,
+        5000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "S03",
+      "ms": [
+        0,
+        4500
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "S04",
+      "ms": [
+        0,
+        3900
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "S05",
+      "ms": [
+        0,
+        4000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "O01",
+      "ms": [
+        0,
+        1000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "O02",
+      "ms": [
+        0,
+        2000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "O03",
+      "ms": [
+        0,
+        3000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "O04",
+      "ms": [
+        0,
+        1000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "O05",
+      "ms": [
+        0,
+        1000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "X01",
+      "ms": [
+        0,
+        2000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "X02",
+      "ms": [
+        0,
+        2000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "X03",
+      "ms": [
+        0,
+        3000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "X04",
+      "ms": [
+        0,
+        1000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "X05",
+      "ms": [
+        0,
+        4000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "M01",
+      "ms": [
+        0,
+        1000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "M02",
+      "ms": [
+        0,
+        2500
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "M03",
+      "ms": [
+        0,
+        1000
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "M04",
+      "ms": [
+        0,
+        1500
+      ],
+      "status": "insufficient"
+    },
+    {
+      "id": "M05",
+      "ms": [
+        0,
+        2000
+      ],
+      "status": "insufficient"
+    }
+  ],
+  "missing_evidence": [
+    {
+      "id": "V03",
+      "result": "insufficient"
+    },
+    {
+      "id": "V04",
+      "result": "insufficient"
+    },
+    {
+      "id": "V05",
+      "result": "insufficient"
+    },
+    {
+      "id": "T03",
+      "result": "insufficient"
+    },
+    {
+      "id": "T04",
+      "result": "insufficient"
+    },
+    {
+      "id": "T05",
+      "result": "insufficient"
+    },
+    {
+      "id": "S03",
+      "result": "insufficient"
+    },
+    {
+      "id": "S04",
+      "result": "insufficient"
+    },
+    {
+      "id": "S05",
+      "result": "insufficient"
+    },
+    {
+      "id": "O03",
+      "result": "insufficient"
+    },
+    {
+      "id": "O04",
+      "result": "insufficient"
+    },
+    {
+      "id": "O05",
+      "result": "insufficient"
+    },
+    {
+      "id": "X03",
+      "result": "insufficient"
+    },
+    {
+      "id": "X04",
+      "result": "insufficient"
+    },
+    {
+      "id": "X05",
+      "result": "insufficient"
+    },
+    {
+      "id": "M03",
+      "result": "insufficient"
+    },
+    {
+      "id": "M04",
+      "result": "insufficient"
+    },
+    {
+      "id": "M05",
+      "result": "insufficient"
+    }
+  ],
+  "O03": {
+    "status": "candidate",
+    "answer": "B08",
+    "time": [
+      3000,
+      6000
+    ],
+    "route": "screen_text",
+    "evidence": {
+      "quote": "B08",
+      "ocr": "BO8",
+      "constrained": {
+        "symbols": "B08",
+        "similarity": [
+          0.906,
+          0.898,
+          0.917
+        ]
+      },
+      "region": [
+        227,
+        32,
+        261,
+        48
+      ],
+      "verify_glyphs": true
+    }
+  },
+  "M01": {
+    "id": "M01",
+    "split": "dev",
+    "gold": [
+      1000,
+      2500
+    ],
+    "overlap": 1.0,
+    "hit": false,
+    "literal_match": false,
+    "refused": true,
+    "positive": {
+      "status": "candidate",
+      "answer": "乙站",
+      "time": [
+        1000,
+        2500
+      ],
+      "route": "record",
+      "evidence": {
+        "revision": 1,
+        "reviewed": true
+      }
+    },
+    "negative": {
+      "status": "unsupported_intent"
+    },
+    "asr": [
+      {
+        "span": [
+          17600,
+          36160,
+          1,
+          16000
+        ],
+        "text": ""
+      }
+    ],
+    "example": [
+      {
+        "span": [
+          17600,
+          36160,
+          1,
+          16000
+        ],
+        "match": {
+          "candidate": "甲站",
+          "distance": 0.412,
+          "margin": 0.0742,
+          "counterexamples": 0
+        }
+      }
+    ],
+    "seconds": 1.768
+  },
+  "pictures": {
+    "previous": {
+      "total": 112,
+      "correct": 64,
+      "wrong": 0,
+      "abstain": 48
+    },
+    "trial": {
+      "total": 112,
+      "correct": 110,
+      "wrong": 0,
+      "abstain": 2
+    }
+  },
+  "printed_video": {
+    "old": {
+      "total": 80,
+      "correct": 43,
+      "wrong": 0,
+      "abstain": 37
+    },
+    "current": {
+      "total": 80,
+      "correct": 78,
+      "wrong": 0,
+      "abstain": 2
+    }
+  },
+  "clips": {
+    "calibrated": {
+      "known": {
+        "total": 14,
+        "correct": 8,
+        "wrong": 0,
+        "abstain": 6
+      },
+      "near_negative": {
+        "total": 32,
+        "correct": 0,
+        "wrong": 0,
+        "abstain": 32
+      },
+      "new_negative": {
+        "total": 24,
+        "correct": 0,
+        "wrong": 0,
+        "abstain": 24
+      }
+    },
+    "plain": {
+      "known": {
+        "total": 14,
+        "correct": 12,
+        "wrong": 0,
+        "abstain": 2
+      },
+      "near_negative": {
+        "total": 32,
+        "correct": 0,
+        "wrong": 2,
+        "abstain": 30
+      },
+      "new_negative": {
+        "total": 24,
+        "correct": 0,
+        "wrong": 1,
+        "abstain": 23
+      }
+    },
+    "old": {
+      "known": {
+        "total": 14,
+        "correct": 11,
+        "wrong": 0,
+        "abstain": 3
+      },
+      "near_negative": {
+        "total": 32,
+        "correct": 0,
+        "wrong": 10,
+        "abstain": 22
+      },
+      "new_negative": {
+        "total": 24,
+        "correct": 0,
+        "wrong": 8,
+        "abstain": 16
+      }
+    }
+  },
+  "teaching": {
+    "siglip": {
+      "one": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "two": [
+        "日轮",
+        "日轮",
+        "蓝门",
+        "蓝门",
+        null,
+        null,
+        null,
+        null
+      ],
+      "expected": [
+        "日轮",
+        "日轮",
+        "蓝门",
+        "蓝门",
+        null,
+        null,
+        null,
+        null
+      ],
+      "dim": 768,
+      "unchanged": true
+    },
+    "reindex_required": true,
+    "openclip32": {
+      "one": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "two": [
+        null,
+        "日轮",
+        "蓝门",
+        "蓝门",
+        null,
+        null,
+        null,
+        null
+      ],
+      "expected": [
+        "日轮",
+        "日轮",
+        "蓝门",
+        "蓝门",
+        null,
+        null,
+        null,
+        null
+      ],
+      "dim": 512,
+      "unchanged": true
+    },
+    "revoked_rejected": true,
+    "after_withdrawal": [
+      null,
+      null
+    ]
+  },
+  "timing": {
+    "batch": {
+      "seconds": 4.911,
+      "decodes": 1,
+      "equal": true
+    },
+    "individual": {
+      "seconds": 26.411,
+      "decodes": 4,
+      "equal": true
+    },
+    "removed": true
+  },
+  "continuous": {
+    "frames": 768,
+    "duration_ms": 96000,
+    "file_sha256": "b057281741b6f109220bb2a638d945e03ba657afc20aaa585e92804c63e05ac2",
+    "track_seconds": 9.688,
+    "directions": [
+      "enter",
+      "exit",
+      "enter",
+      "exit"
+    ],
+    "asks": [
+      {
+        "question": "方块进入盒子几次",
+        "reply": {
+          "calibration_only": true,
+          "status": "candidate",
+          "answer": "2",
+          "time": [
+            0,
+            96000
+          ],
+          "route": "observed_crossings",
+          "evidence": {
+            "direction": "enter",
+            "crossings": [
+              [
+                10000,
+                14125
+              ],
+              [
+                58000,
+                62125
+              ]
+            ]
+          }
+        },
+        "seconds": 14.136
+      },
+      {
+        "question": "方块第2次进入盒子是什么时候",
+        "reply": {
+          "calibration_only": true,
+          "status": "candidate",
+          "answer": "enter",
+          "time": [
+            58000,
+            62125
+          ],
+          "route": "calibrated_track",
+          "evidence": {
+            "anchors": [
+              {
+                "span": [
+                  624640,
+                  626688,
+                  1,
+                  16384
+                ],
+                "box": [
+                  0.303125,
+                  0.39444444444444443,
+                  0.40625,
+                  0.5777777777777777
+                ]
+              },
+              {
+                "span": [
+                  950272,
+                  952320,
+                  1,
+                  16384
+                ],
+                "box": [
+                  0.309375,
+                  0.39444444444444443,
+                  0.4125,
+                  0.5777777777777777
+                ]
+              },
+              {
+                "span": [
+                  1339392,
+                  1341440,
+                  1,
+                  16384
+                ],
+                "box": [
+                  0.4125,
+                  0.39444444444444443,
+                  0.5125,
+                  0.5777777777777777
+                ]
+              }
+            ],
+            "occurrence": 2,
+            "frames": 350,
+            "context": [
+              38125,
+              81875
+            ]
+          }
+        },
+        "seconds": 11.225
+      },
+      {
+        "question": "前48秒，方块第2次进入盒子是什么时候",
+        "reply": {
+          "calibration_only": true,
+          "status": "insufficient",
+          "window": [
+            0,
+            48000
+          ]
+        },
+        "seconds": 10.557
+      },
+      {
+        "question": "第72秒到第96秒，方块进入还是离开盒子",
+        "reply": {
+          "calibration_only": true,
+          "status": "candidate",
+          "answer": "exit",
+          "time": [
+            72000,
+            96000
+          ],
+          "route": "calibrated_track",
+          "evidence": {
+            "anchors": [
+              {
+                "span": [
+                  1179648,
+                  1181696,
+                  1,
+                  16384
+                ],
+                "box": [
+                  0.646875,
+                  0.39444444444444443,
+                  0.75,
+                  0.5777777777777777
+                ]
+              },
+              {
+                "span": [
+                  1341440,
+                  1343488,
+                  1,
+                  16384
+                ],
+                "box": [
+                  0.40625,
+                  0.39444444444444443,
+                  0.509375,
+                  0.5777777777777777
+                ]
+              },
+              {
+                "span": [
+                  1570816,
+                  1572864,
+                  1,
+                  16384
+                ],
+                "box": [
+                  0.06875,
+                  0.39444444444444443,
+                  0.16875,
+                  0.5777777777777777
+                ]
+              }
+            ],
+            "frames": 192
+          },
+          "window": [
+            72000,
+            96000
+          ]
+        },
+        "seconds": 5.514
+      }
+    ],
+    "withdrawal_refused": true,
+    "state_removed": true
+  },
+  "queue": {
+    "suite": {
+      "status": "ok",
+      "log_bytes": 7116,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 74,
+        "skipped": 0,
+        "total": 74
+      }
+    },
+    "completed": 2,
+    "reopened": true,
+    "model_calls": 0,
+    "temporary_removed": true
+  },
+  "ci": {
+    "head": "bbd0860981bf537ef8e827e721d4ef4edb4648c3",
+    "run": 51999079530,
+    "jobs": [
+      {
+        "id": 160774793230,
+        "name": "isolated-video",
+        "conclusion": "success",
+        "lines": [
+          "{\"checks\": {\"appcontainer_token\": true, \"zero_capabilities\": true, \"positive_read\": true, \"job_membership\": true, \"single_process\": true, \"denied_read\": true, \"denied_write\": true, \"loopback_not_connected\": true, \"extra_process_denied\": true}, \"loopback\": \"bounded_timeout\", \"matched\": 7, \"temporary_removed\": true, \"private_approved\": false}"
+        ]
+      },
+      {
+        "id": 160774793479,
+        "name": "public (ubuntu-24.04, 3.12)",
+        "conclusion": "success",
+        "lines": [
+          "Ran 74 tests in 5.728s",
+          "  \"temporary_removed\": true"
+        ]
+      },
+      {
+        "id": 160774793500,
+        "name": "public (windows-2022, 3.14)",
+        "conclusion": "success",
+        "lines": [
+          "Ran 74 tests in 22.240s",
+          "  \"temporary_removed\": true",
+          "      \"profiled_nodes\": 342,",
+          "  \"gpu_verified\": false,",
+          "  \"cpu_vision_verified\": true,",
+          "  \"public_suite_passed\": true"
+        ]
+      }
+    ]
+  },
+  "calibration_initial": [
+    {
+      "id": "V02",
+      "question": "前3秒，找到红背包",
+      "result": {
+        "status": "candidate",
+        "answer": "候选片段",
+        "time": [
+          500,
+          2500
+        ],
+        "route": "semantic_search",
+        "evidence": {
+          "cosine": 0.08218395709991455,
+          "frame": [
+            24576,
+            26624,
+            1,
+            16384
+          ]
+        },
+        "window": [
+          0,
+          3000
+        ]
+      }
+    },
+    {
+      "id": "T01",
+      "question": "前3.5秒，两盏灯谁先亮",
+      "result": {
+        "status": "candidate",
+        "answer": "黄",
+        "time": [
+          1000,
+          3500
+        ],
+        "route": "signal_order",
+        "evidence": {
+          "ordered": [
+            [
+              [
+                16384,
+                49152,
+                1,
+                16384
+              ],
+              "yellow"
+            ],
+            [
+              [
+                49152,
+                57344,
+                1,
+                16384
+              ],
+              "green"
+            ]
+          ]
+        },
+        "window": [
+          0,
+          3500
+        ]
+      }
+    },
+    {
+      "id": "T02",
+      "question": "前3.5秒，两盏灯谁先亮",
+      "result": {
+        "status": "candidate",
+        "answer": "绿",
+        "time": [
+          1000,
+          3500
+        ],
+        "route": "signal_order",
+        "evidence": {
+          "ordered": [
+            [
+              [
+                16384,
+                49152,
+                1,
+                16384
+              ],
+              "green"
+            ],
+            [
+              [
+                49152,
+                57344,
+                1,
+                16384
+              ],
+              "yellow"
+            ]
+          ]
+        },
+        "window": [
+          0,
+          3500
+        ]
+      }
+    }
+  ]
+}

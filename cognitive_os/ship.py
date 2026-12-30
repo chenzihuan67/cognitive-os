@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 from threading import Event, Thread
 import sys
 import time
@@ -21,8 +22,15 @@ from urllib.parse import urlsplit
 from init_instance import initialize
 from . import dashboard, studio_server
 from .remote_access import RemoteAccess
-from .private_state import state_database
+from .private_state import require_live_access, state_database
 from .vault_candidate import plain
+
+
+def _probe_timeout(stage):
+    # Keep the historical nonzero exit for older supervisors. Never relay
+    # exception text, process arguments or partial output from a child.
+    print("SHIP_HEALTH_TIMEOUT_" + stage, flush=True)
+    return 1
 
 
 def default_instance():
@@ -40,6 +48,7 @@ def instance_config(directory):
         plain(config)
     else:
         plain(directory.parent)
+    require_live_access(directory.resolve())
     return initialize(directory)
 
 
@@ -52,6 +61,42 @@ def stop_dashboard(server):
         worker.join()
     with server.action_lock:
         server.services.stop()
+
+
+def _managed_slot(store, checkout):
+    """Freeze the responding child's slot identity, not the mutable selection."""
+    from .ship_update import SHA
+    release = os.environ.get("COGNITIVE_SHIP_RELEASE", "")
+    if SHA.fullmatch(release) and checkout == store.slot(release) / "code":
+        return release
+    return None
+
+
+def _feed_start(release):
+    """Report only this managed launch. No inference from automatic permission."""
+    record = os.environ.pop("COGNITIVE_SHIP_FEED_START", "")
+    if release and record:
+        try:
+            parent = os.getppid()
+        except OSError:
+            return "unconfirmed"
+        for mode in ("requested", "not_requested", "pinned"):
+            if parent > 0 and record == f"{parent}:{release}:{mode}":
+                return mode
+    return "unconfirmed"
+
+
+def _entry_start(record, release, feed):
+    """Compare declarations at launch. Never use this to allow a switch."""
+    from .ship_update import entry_contract
+    if record and release and feed in ("requested", "not_requested", "pinned"):
+        try:
+            parent = os.getppid()
+        except OSError:
+            return "unconfirmed"
+        if parent > 0 and record == f"{parent}:{release}:{feed}:{entry_contract()}":
+            return "matching_v1"
+    return "unconfirmed"
 
 
 @contextmanager
@@ -69,6 +114,7 @@ def workspaces(directory, software_root=None, disks=(), remote_port=51191):
         app.recover()
         with dashboard.make_server(config, software_root, disks, port=0,
                                    vault_research_copy=True) as control:
+            control.runtime.studio_busy = app.gpu_busy
             studio, url = studio_server.server(app, companion_port=control.server_port)
             try:app.remote_access = RemoteAccess(config, app, remote_port,control=control)
             except BaseException:studio.server_close();raise
@@ -105,20 +151,60 @@ def main(argv=None):
     parser.add_argument("--remote-port", type=int, default=51191,
                         help="独立远程认证入口的本机 Tunnel 目标端口（默认关闭）")
     args=parser.parse_args(argv)
+    entry_record = os.environ.pop("COGNITIVE_SHIP_ENTRY_START", "")
     root=args.software_root
     checkout=Path(__file__).resolve().parents[1]
     if root is None and checkout.parent.name.casefold()=="projects":
         root=checkout.parent.parent
-    image_root=root
-    if args.managed_child and not image_root and os.environ.get('COGNITIVE_SHIP_IMAGE_ROOT'):
-        image_root=Path(os.environ['COGNITIVE_SHIP_IMAGE_ROOT'])
-    if image_root:
-        from . import studio_comfy
-        studio_comfy.ROOT=image_root.absolute()
-        studio_comfy.BASE=studio_comfy.ROOT/'Resources/ComfyUI-Studio'
+    from . import studio_comfy
+    if root is not None:
+        studio_comfy.configure_root(root.absolute())
+    elif args.managed_child and os.environ.get('COGNITIVE_SHIP_IMAGE_ROOT'):
+        # Older supervisors compute parent.parent even for a shallow checkout.
+        # Do not infer an installation at a drive or share root from that hint.
+        hint=Path(os.environ['COGNITIVE_SHIP_IMAGE_ROOT']).absolute()
+        studio_comfy.configure_root(hint if hint != hint.parent else None)
+    else:
+        studio_comfy.configure_root(studio_comfy.default_root(checkout))
     try:
         if not 1 <= args.remote_port <= 65535:
             raise ValueError("远程端口无效")
+        if args.health_probe:
+            # Do not borrow a working entry from the stable supervisor. An
+            # incomplete integrated tree must fail before opening listeners.
+            from .host_check import _check_delivery, diagnose, legacy_controls_ready, studio_web_ready
+            if not studio_web_ready(checkout):
+                return 1
+            # Normally imported only on a confirmed install. Verify the local
+            # binding, but don't contact a registry, GPU or Ollama in a probe.
+            from .studio_install import fresh_install
+            if not callable(fresh_install):
+                return 1
+            delivery = _check_delivery(checkout)["state"]
+            if delivery == "windows_python_313_required":
+                print("SHIP_WINDOWS_PYTHON_313_REQUIRED", flush=True)
+                return 3
+            # Keep the integrated Windows runtime hold ahead of any worker
+            # import probe. Standalone and older kits may not check workers.
+            if delivery == "timeout":
+                return _probe_timeout("DELIVERY")
+            if delivery not in ("verified", "not_installed"):
+                return 1
+            try:
+                if not legacy_controls_ready(checkout, propagate_timeout=True):
+                    return 1
+            except subprocess.TimeoutExpired:
+                return _probe_timeout("CONTROLS")
+            try:
+                (checkout / "mini_center").lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                state = diagnose()["state"]
+                if state == "timeout":
+                    return _probe_timeout("HOST")
+                if state != "verified":
+                    return 1
         with workspaces(args.instance, root, args.disk, args.remote_port) as (studio, url, control, config):
             if args.health_probe:
                 # Only the approved updater's disposable instance is supplied.
@@ -138,6 +224,8 @@ def main(argv=None):
                         conn.request("GET","/vault");response=conn.getresponse();response.read()
                         if response.status!=200:raise ValueError("Vault health probe failed")
                     finally:conn.close()
+                except TimeoutError:
+                    return _probe_timeout("LOOPBACK")
                 finally:studio.shutdown();thread.join()
                 print("SHIP_HEALTH_OK",flush=True)
                 return 0
@@ -150,6 +238,10 @@ def main(argv=None):
             restart=Event()
             if args.managed_child:
                 remote=studio.remote_access
+                remote.responding_release = _managed_slot(remote.releases, checkout)
+                remote.feed_at_launch = _feed_start(remote.responding_release)
+                remote.entry_checks_at_launch = _entry_start(entry_record, remote.responding_release,
+                                                             remote.feed_at_launch)
                 if remote.releases.status()['trial']:
                     from .remote_tunnel import verify_trial_transport
                     verify_trial_transport(remote)

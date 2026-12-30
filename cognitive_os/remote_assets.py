@@ -50,6 +50,14 @@ class RemoteAssets:
         with self.access.db() as db:db.execute('INSERT INTO asset_jobs VALUES(?,?)',(job['token'],role))
         return job
 
+    def prepare_intake(self,role,row,token):
+        with self.access.db() as db:
+            db.execute('INSERT INTO asset_jobs VALUES(?,?)',(token,role))
+            changed=db.execute("""UPDATE uploads SET state='importing',token=?
+                WHERE id=? AND role=? AND state=? AND token IS ?""",
+                (token,row['id'],role,row['state'],row['token']))
+            need(changed.rowcount==1,'Upload changed')
+
     def job(self,role):
         current=self.manager.status(); token=current.get('token')
         with self.access.db() as db:
@@ -63,36 +71,73 @@ class RemoteAssets:
             row=db.execute('SELECT * FROM uploads WHERE id=? AND role=?',(ident,role)).fetchone()
         need(row,'Upload unavailable');return dict(row)
 
+    @staticmethod
+    def provenance(row):
+        prefix=f"remote-{row['role']}:{row['id']} · "
+        if row['source'].startswith(prefix):
+            source=row['source'][len(prefix):]
+            if source.strip() and row['license'].strip():
+                return dict(source=source,license=row['license'])
+        return {}
+
+    def registered_copy(self,row,job):
+        # A missing or changed copy must not strand all other uploads, or
+        # grant access solely because an earlier worker returned success.
+        try:
+            blob=plain(self.manager.blob(row['sha']))
+            before=stamp(blob.stat())
+            if self.file_size(blob)!=row['size']:
+                return False
+            just_checked=(job.get('token')==row['token'] and job.get('state')=='done'
+                          and self.manager.verified.get(row['sha'])==before)
+            return (just_checked or hashfile(blob)==row['sha']) and stamp(plain(blob).stat())==before
+        except (OSError,ValueError):
+            return False
+
     def sync(self,role,ident):
         row=self.upload_row(role,ident);p=self.path(ident)
         if row['state']=='importing':
             job=self.job(role)
             if job.get('token')!=row['token'] or job.get('state') not in ('busy','ready'):
                 with self.manager.db() as db:
-                    item=db.execute('SELECT id,size FROM assets WHERE name=? AND sha=? AND source=? AND license=?',
+                    item=db.execute('SELECT id,size FROM assets WHERE name=? AND sha=? AND source=? AND license=? AND trash=0',
                         (row['name'],row['sha'],row['source'],row['license'])).fetchone()
+                    operation=db.execute("""SELECT o.state,p.planned,p.uploaded_asset
+                        FROM operations o LEFT JOIN intake_progress p ON p.token=o.token
+                        WHERE o.token=? AND o.action='import'""",(row['token'],)).fetchone()
                 # A crash after durable asset registration but before this
                 # receipt must not cause a duplicate import or delete a copy
                 # without evidence. Normal successful jobs already checked SHA.
                 state='interrupted';asset=None
-                if item and item['size']==row['size']:
-                    blob=plain(self.manager.blob(row['sha']))
-                    if (job.get('token')==row['token'] and job.get('state')=='done' or hashfile(blob)==row['sha']):
+                # A new operation needs its own durable reference. For older
+                # ledgers retain the exact-key + full hash recovery path.
+                if item and item['size']==row['size'] and operation and self.provenance(row) and (
+                        operation['uploaded_asset']==item['id'] or
+                        operation['planned'] is None and operation['state'] in ('done','interrupted')):
+                    if self.registered_copy(row,job):
                         asset=item['id'];state='done'
-                        if role=='test':self.access.register('asset',asset)
                 elif job.get('token')==row['token'] and job.get('state') in ('failed','partial','cancelled'):
                     state='failed'
-                with self.access.db() as db:db.execute('UPDATE uploads SET state=?,asset=? WHERE id=?',(state,asset,ident))
+                with self.access.db() as db:
+                    changed=db.execute("""UPDATE uploads SET state=?,asset=? WHERE id=? AND role=?
+                        AND state='importing' AND token=?""",(state,asset,ident,role,row['token']))
+                    need(changed.rowcount==1,'Upload changed')
+                    if asset and role=='test':
+                        db.execute("INSERT OR IGNORE INTO scope VALUES('asset',?)",(identifier(asset),))
                 if state=='done' and p.exists():plain(p).unlink()
                 row=self.upload_row(role,ident)
         received=row['size'] if row['state']=='done' else self.file_size(p)
         need(received<=row['size'],'Staged file exceeds declared size')
-        return {k:row[k] for k in ('id','name','sha','size','state','asset')}|{'received':received}
+        result={k:row[k] for k in ('id','name','sha','size','state','asset')}|{'received':received}
+        if row['state'] not in ('done','cancelled'):
+            result.update(self.provenance(row))
+        return result
 
     def upload(self,role,action,args):
         if action=='assetUploads':
             fields(args)
-            with self.access.db() as db:ids=[r[0] for r in db.execute('SELECT id FROM uploads WHERE role=? ORDER BY rowid DESC LIMIT 100',(role,))]
+            with self.access.db() as db:ids=[r[0] for r in db.execute("""SELECT id FROM uploads WHERE role=?
+                ORDER BY state IN ('done','cancelled'),rowid DESC LIMIT 100""",(role,))]
             return [self.sync(role,i) for i in ids]
         if action=='assetUploadStart':
             fields(args,('id','name','sha','size','source','license'))
@@ -116,6 +161,7 @@ class RemoteAssets:
             return self.sync(role,ident)
         if action=='assetUploadChunk':
             fields(args,('id','offset','data'));ident=identifier(args['id']);row=self.upload_row(role,ident)
+            need(self.provenance(row),'Upload provenance unavailable')
             need(row['state']=='receiving');p=plain(self.path(ident));offset=args['offset']
             data=base64.b64decode(args['data'],validate=True);need(type(offset) is int and 0<len(data)<=CHUNK)
             size=self.file_size(p);need(0<=offset<=size and offset+len(data)<=row['size'],'Invalid upload offset')
@@ -137,11 +183,11 @@ class RemoteAssets:
             return self.sync(role,ident)
         if action=='assetUploadFinish':
             if row['state'] in ('importing','done'):return current
+            need(self.provenance(row),'Upload provenance unavailable')
             need(row['state'] in ('receiving','failed','interrupted') and current['received']==row['size'],'Upload incomplete')
             p=plain(self.path(ident));need(p.stat().st_nlink==1)
-            job=self.manager.start_verified_upload(p,row['name'],stamp(p.stat()),row['source'],row['license'],row['sha'])
-            self.remember_job(role,job)
-            with self.access.db() as db:db.execute("UPDATE uploads SET state='importing',token=? WHERE id=?",(job['token'],ident))
+            self.manager.start_verified_upload(p,row['name'],stamp(p.stat()),row['source'],row['license'],row['sha'],
+                prepare=lambda token:self.prepare_intake(role,row,token))
             return self.sync(role,ident)
         raise ValueError('Unknown upload action')
 
@@ -168,6 +214,8 @@ class RemoteAssets:
                     r['binding']=bound[0] if bound else None
                     kind=db.execute('SELECT role FROM image_roles WHERE sha=?',(r['sha'],)).fetchone();r['role']=kind[0] if kind else None
                     check=db.execute('SELECT * FROM verification WHERE sha=?',(r['sha'],)).fetchone();r['verification']=dict(check) if check else None
+                    if not trash and r['format']=='GGUF':
+                        r['import_hold']=self.manager.gguf_hold(r,check)
                     r['missing']=db.execute(f'''SELECT count(*) FROM dependencies d WHERE d.parent=? AND NOT EXISTS
                         (SELECT 1 FROM assets WHERE name=d.required AND source=? AND trash=0 AND id IN ({marks}))''',(r['id'],r['source'],*visible)).fetchone()[0]
                     r['remote_writable']=r['id'] in self.access.scoped_ids('asset');items.append(r)

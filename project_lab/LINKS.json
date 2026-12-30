@@ -1,0 +1,670 @@
+{
+  "commit": "5f74c1c3fe197847d4fffab9194dc4d0fe3069c5",
+  "local": {
+    "controls": {
+      "local_kit": {
+        "size": 143654315,
+        "files": 129,
+        "entry": [
+          "Check-Windows.cmd"
+        ],
+        "sha256": "727b6fd61777d2805a4e366c8b0e7f0732ee37c07246776cede0325337e79e27",
+        "manifest": "d9222f37422ee3ab6a73060185ac63a74e161bb101179319e88cc043c8062373",
+        "verified_after_extract": true
+      },
+      "extracted": {
+        "manifest": "d9222f37422ee3ab6a73060185ac63a74e161bb101179319e88cc043c8062373",
+        "linux_offline": true,
+        "vision": {
+          "model": "MobileNetV2 ImageNet",
+          "sha256": "c1c513582d56afceff8516c73804e484c81c6a830712ab6d682253f4a3cd042f",
+          "cpu": {
+            "provider": "CPUExecutionProvider",
+            "profiled_nodes": 1824,
+            "frames": 32,
+            "classes": 1000,
+            "load_ms": 482,
+            "infer_ms": 1473.0
+          },
+          "rtx3090": "not_tested",
+          "projects": {
+            "cpu": {
+              "input_frames": 32,
+              "unique_inputs": 26,
+              "provider": "CPUExecutionProvider",
+              "sampled_frames": 7,
+              "reference_images": 2,
+              "resumed": 2,
+              "retrievals": 6,
+              "query_inferences": 0,
+              "swapped_and_restored": true,
+              "secondary_changes": 2,
+              "withdrawal_blocked": 2,
+              "removed": true
+            }
+          }
+        },
+        "project_tests": {
+          "motion": {
+            "status": "pass",
+            "evidence": {
+              "occluded": {
+                "mark": 2,
+                "earlier": 20,
+                "missing": 7,
+                "later": 19
+              },
+              "visible": {
+                "mark": 2,
+                "both": 46
+              }
+            }
+          },
+          "recovery": {
+            "status": "pass",
+            "evidence": {
+              "recovery_drill": true,
+              "active": 6,
+              "paused": 1,
+              "withdrawn": 1,
+              "label_revisions": 6,
+              "display_frames": 8,
+              "ordered_matches": 6,
+              "cold_profiles": 0,
+              "reencoded": 8,
+              "resumed": 3,
+              "identical_prediction": true,
+              "origins_preserved": true,
+              "original_inactive": true,
+              "model_calls": 0,
+              "removed": true
+            }
+          },
+          "learning": {
+            "status": "pass",
+            "evidence": {
+              "scratch_trial": "parallel/1",
+              "sessions": 2,
+              "shared_videos": 3,
+              "cross_refs_blocked": 2,
+              "remaining_proposals": [
+                0,
+                1
+              ],
+              "automatic_edits": 0,
+              "temporary_removed": true
+            }
+          },
+          "review": {
+            "status": "pass",
+            "evidence": {
+              "draft_links": 3,
+              "sheet_trial": "public/1",
+              "parts": 3,
+              "decoded": 72,
+              "unique_marks": 3,
+              "shots": 9,
+              "current_only": true,
+              "unchanged": true
+            }
+          }
+        },
+        "unmodified": true
+      },
+      "artifact": {
+        "run": 52045442996,
+        "name": "Cognitive-OS-Windows-Vision",
+        "size_in_bytes": 143661268,
+        "digest": "sha256:dd893bb4366ae3192480196e48832ff4a03887363aa0028a59a65a372448886b",
+        "artifact": 17950162007,
+        "url": "https://github.com/chenzihuan67/cognitive-os/actions/runs/52045442996/artifacts/17950162007"
+      },
+      "rdflib": {
+        "rdflib": "7.6.0",
+        "annotations": 2,
+        "sources": 4,
+        "fragments": 2,
+        "triples": 48,
+        "roundtrips": {
+          "json-ld": 48,
+          "nt": 48,
+          "turtle": 48
+        }
+      },
+      "browser": {
+        "tested": "156.0.8078.79",
+        "cases": [
+          {
+            "width": 1240,
+            "decoded": 9,
+            "all": 9,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": false,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 768,
+            "decoded": 9,
+            "all": 9,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": false,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 390,
+            "decoded": 9,
+            "all": 9,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": false,
+            "external_requests": 0,
+            "errors": 0
+          },
+          {
+            "width": 320,
+            "decoded": 9,
+            "all": 9,
+            "scroll": 0,
+            "stylesheet": true,
+            "bad": 0,
+            "bidi": false,
+            "external_requests": 0,
+            "errors": 0
+          }
+        ]
+      },
+      "revocation": {
+        "raw_positions": 72,
+        "current_accepted": 1,
+        "refresh_accepted": 4,
+        "combinations": 36,
+        "current_rejected": 35,
+        "refresh_rejected": 32,
+        "removed": true
+      }
+    },
+    "cpu_receipts": [
+      {
+        "fingerprint": "207bb1890c6161816866f977f07b6a2e35266f471a858b946ad31476535d83ab",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 0,
+            "total": 61
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 61,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 61
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "207bb1890c6161816866f977f07b6a2e35266f471a858b946ad31476535d83ab",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 0,
+            "total": 61
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 60,
+            "skipped": 0,
+            "total": 60
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 92,
+            "skipped": 1,
+            "total": 93
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 59,
+            "skipped": 0,
+            "total": 59
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 272,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 273
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "207bb1890c6161816866f977f07b6a2e35266f471a858b946ad31476535d83ab",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 0,
+            "total": 61
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 60,
+            "skipped": 0,
+            "total": 60
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 92,
+            "skipped": 1,
+            "total": 93
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 59,
+            "skipped": 0,
+            "total": 59
+          }
+        ],
+        "complete": true,
+        "ran": 0,
+        "reused": 4,
+        "totals": {
+          "passed": 272,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 273
+        },
+        "model_calls": 0
+      }
+    ],
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "node_separate": "test_portable_group_and_incomplete_transition ... ok"
+  },
+  "ci": {
+    "run": 52045442996,
+    "jobs": [
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160923809496,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160923809696,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160925519525,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "provisional_evidence": 3,
+          "blocked_after_withdrawal": 2,
+          "temporary_closed": true,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "provisional_evidence": 3,
+          "blocked_after_withdrawal": 2,
+          "temporary_closed": true,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "ci_tests": [
+    {
+      "job": 160923809496,
+      "suites": [
+        "Ran 113 tests in 3.210s",
+        "Ran 273 tests in 14.977s"
+      ],
+      "test": [
+        "test_revoke_draft_after_render_never_publishes (test_links.Timed.test_revoke_draft_after_render_never_publishes) ... ok"
+      ]
+    },
+    {
+      "job": 160923809696,
+      "suites": [
+        "Ran 113 tests in 28.146s",
+        "Ran 273 tests in 149.351s"
+      ],
+      "test": [
+        "test_revoke_draft_after_render_never_publishes (test_links.Timed.test_revoke_draft_after_render_never_publishes) ... ok"
+      ]
+    }
+  ],
+  "hosted": [
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "current_only": true,
+        "decoded": 72,
+        "draft_links": 3,
+        "parts": 3,
+        "sheet_trial": "public/1",
+        "shots": 9,
+        "unchanged": true,
+        "unique_marks": 3
+      }
+    },
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "current_only": true,
+        "decoded": 72,
+        "draft_links": 3,
+        "parts": 3,
+        "sheet_trial": "public/1",
+        "shots": 9,
+        "unchanged": true,
+        "unique_marks": 3
+      }
+    },
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "groups": {
+          "learning": {
+            "evidence": {
+              "automatic_edits": 0,
+              "cross_refs_blocked": 2,
+              "remaining_proposals": [
+                0,
+                1
+              ],
+              "scratch_trial": "parallel/1",
+              "sessions": 2,
+              "shared_videos": 3,
+              "temporary_removed": true
+            },
+            "status": "pass"
+          },
+          "motion": {
+            "evidence": {
+              "occluded": {
+                "earlier": 20,
+                "later": 19,
+                "mark": 2,
+                "missing": 7
+              },
+              "visible": {
+                "both": 46,
+                "mark": 2
+              }
+            },
+            "status": "pass"
+          },
+          "recovery": {
+            "evidence": {
+              "active": 6,
+              "cold_profiles": 0,
+              "display_frames": 8,
+              "identical_prediction": true,
+              "label_revisions": 6,
+              "model_calls": 0,
+              "ordered_matches": 6,
+              "original_inactive": true,
+              "origins_preserved": true,
+              "paused": 1,
+              "recovery_drill": true,
+              "reencoded": 8,
+              "removed": true,
+              "resumed": 3,
+              "withdrawn": 1
+            },
+            "status": "pass"
+          },
+          "review": {
+            "evidence": {
+              "current_only": true,
+              "decoded": 72,
+              "draft_links": 3,
+              "parts": 3,
+              "sheet_trial": "public/1",
+              "shots": 9,
+              "unchanged": true,
+              "unique_marks": 3
+            },
+            "status": "pass"
+          }
+        },
+        "manifest": "c1336a6a905e0d704896539302d4afa6e1e19dc9c7667e79f5c398190d915070",
+        "tested_cpu": true,
+        "workbench_proof": {
+          "input_frames": 32,
+          "provider": "CPUExecutionProvider",
+          "query_inferences": 0,
+          "reference_images": 2,
+          "removed": true,
+          "resumed": 2,
+          "retrievals": 6,
+          "sampled_frames": 7,
+          "secondary_changes": 2,
+          "swapped_and_restored": true,
+          "unique_inputs": 26,
+          "withdrawal_blocked": 2
+        }
+      }
+    }
+  ],
+  "ubuntu": [
+    {
+      "reel_frames": 407,
+      "rate": 245760,
+      "seconds": [
+        713,
+        5
+      ],
+      "reopened_parts": 3,
+      "seams": 2,
+      "version": "0.18.1",
+      "temporary_removed": true,
+      "model_calls": 0
+    },
+    {
+      "abi": 8,
+      "overlapped": true,
+      "workers": 2,
+      "checks": [
+        "allowed",
+        "other_denied",
+        "input_read_only",
+        "creation_denied",
+        "thread_denied",
+        "socket_denied",
+        "filter_loaded",
+        "no_new_privileges"
+      ],
+      "opposite_conventions": true,
+      "images": 10,
+      "change_frames": 20,
+      "change_orders": 4,
+      "change_withdrawals": 2,
+      "withdrawals": 2,
+      "provisional_groups": 2,
+      "blocked_after_withdrawal": 4,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  ],
+  "private_approved": false,
+  "new_home_gpu": false,
+  "summary": "Public synthetic text, images and clips. Cross-checked W3C links offline with pinned context. Extracted local kit on Linux. Separate hosted Windows CPU kit. No new home inference, project authorization or automatic edits."
+}

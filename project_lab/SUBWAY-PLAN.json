@@ -1,0 +1,34 @@
+{
+  "credit": "G.W. Bitzer, American Mutoscope & Biograph Co., 1905. Interior N.Y. subway, 14th St. to 42nd St.",
+  "notes": {
+    "origin-note": {
+      "sha256": "9764e2f9c89b007b5778b4bbcb3c0e7cd82cc2945d10104e692de2b66eb433e5",
+      "text": "Pre-scoring clock clarification. Compare only this film's raw video track after zeroing origin. FFmpeg 7.1.5 with the movie edit list reports 396/11988 offset and a 4-tick last packet while PyAV reports 400 ticks. The track without the edit list has a single stts record of 6687 x 400/11988 ticks, also verified by ffprobe -ignore_editlist 1. Require that track timeline for every sample, independently of the edited playback start and tail. FFmpeg framehash -copyts used 100/2997, rounded origin to 1 and all durations to 1. Verify 6687 rows then normalize from 1. No claim of edited playback duration, no alteration of the original, no cutoff change. Only first 216 raw seconds are scored.\n"
+    },
+    "train-protocol": {
+      "sha256": "2226224d93a044d4f63842fed9a9a369d2baa057ebe2ecf64c75018e625c4c02",
+      "text": "Public fixed silent Archive subway_201712/subway.mp4 only, SHA256 ba5768646dd4484da382cc21f6ecd847fccbd59acce851c3810e9a02fdfa467a. Verify 6687 display intervals and identical native YUV bytes by independent FFmpeg framehash and PyAV remux. Remove 396/11988 origin for local analysis, keep exact 400/11988 durations. Split at the first keyframe at or after each 56s (1702,3478,5070). Never raise any per-file, reel, or job budget.\nBefore opening scores use all 27 complete eight-second windows from that zero origin, report remainder separately. Nine sparse marks at integer seconds inclusive, choosing the containing frame by exact display clock. Paired controlled freeze on [3.25,3.75) within each window, replace only wholly contained frames in memory by the previous displayed image. Keep frame count, all timestamps and every sparse observation. Reject a window with a sparse mark in the intervention or no new changed pixels, count exclusions separately. Record original exact duplicate runs across the entire source, not assumed stops or damage. No new training data, no model calls.\nCompare tight native YUV equality runs lasting >= 2/5s against FFmpeg freezedetect noise=0 duration=0.4. Measure overlap with injected spans separately for exact, FFmpeg and project scene candidates, coverage of complete held spans and untouched flags. Compare fixed 320x240 sparse geometry and dense scdet, then add exact repeated-image intervals as evidence breaks for motion_spans.partition. Count answered windows, interruptions, retained partial spans, unsupported links and spans crossing controlled repeats. No direction, speed or meaning from a freeze alone. Require one-pass repeated spans equal at physical joins, at every artificial mid-freeze split and after serializing bounded state, reject missing or repeated input. Keep raw images local. Do not tune after inspection.\n"
+    }
+  },
+  "reference": [
+    {
+      "frames": 3478,
+      "reference": "1329ee11b50d71a2544d85217dc9c68408876905f08ecf62469c6b1585e6ffa7",
+      "seconds": [
+        9400,
+        81
+      ]
+    },
+    {
+      "frames": 3209,
+      "reference": "747bf3661f20fa274bcc2e2ca54b048fe6d89f62f18336a7fbd6b0dc1dccf8f9",
+      "seconds": [
+        320900,
+        2997
+      ]
+    }
+  ],
+  "rights": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "https://archive.org/details/subway_201712",
+  "state": "prepared_not_scored"
+}

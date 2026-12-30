@@ -1,0 +1,9 @@
+# Optional MediaPipe YAMNet on CPython 3.12 Linux x86-64 only.
+# Install alongside media_lab/requirements-public.txt and requirements-signal.txt.
+flatbuffers==26.12.11 --hash=sha256:d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3
+protobuf==7.37.1 --hash=sha256:bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417
+ml_dtypes==0.7.0 --hash=sha256:3c4e47f553a04d33886160a9600e2313e5bee8c1c3da997baa23c8fecbfab189
+typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+tqdm==4.70.2 --hash=sha256:5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e
+backports.strenum==1.2.8 --hash=sha256:fc297cb26971f7d5e15a478a06a78575197f81daea47975771b1aae996dcccf4
+ai-edge-litert==2.5.0 --hash=sha256:6d3ece7af6b2bb80442740f0c7f65da4947501528ff34bce819abe1ac0f8300c

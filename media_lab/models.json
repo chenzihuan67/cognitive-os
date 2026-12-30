@@ -1,0 +1,128 @@
+{
+  "openclip32": {
+    "repo": "Xenova/clip-vit-base-patch32",
+    "rev": "6b7c523703ae26e39be4b03774966f8571c7f523",
+    "files": {
+      "config.json": [
+        4524,
+        "493ef57ff783e42d1530c91b53469b7fdf8db8a9c1408e86998fcb7899a4f495"
+      ],
+      "preprocessor_config.json": [
+        520,
+        "6f638fb9401a6d6296feff533ee7efe657b787c49f954f82f5906b36ef2a1b1f"
+      ],
+      "tokenizer_config.json": [
+        775,
+        "60ba2912bc6344c94bc16bbdec27fa1209409167b6f2fdf3cfe9e65462ea3967"
+      ],
+      "tokenizer.json": [
+        2224119,
+        "f7f3b7af117d467b58374797691a6438d3e6b9e9cef800dfd5dced7f697a90cd"
+      ],
+      "onnx/vision_model_quantized.onnx": [
+        89117001,
+        "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299"
+      ],
+      "onnx/text_model_quantized.onnx": [
+        64504507,
+        "73baab855d406190da9faa498cfedf65f15cf309f4cc7385b7b032e6d08e5c3a"
+      ]
+    }
+  },
+  "siglip": {
+    "repo": "onnx-community/siglip2-base-patch16-224-ONNX",
+    "rev": "dedd1e35000301332db9d8d769b3c0f9d5af72ad",
+    "files": {
+      "config.json": [
+        435,
+        "e43a9f7692d3819886a82cb2097048258d444f123c67d37ec825f9345b019cf2"
+      ],
+      "preprocessor_config.json": [
+        394,
+        "9b36b57ebaf20f09bf4c22100ccc21877ea6bfe5aead0c00c59f8af8ccefacfc"
+      ],
+      "tokenizer_config.json": [
+        47240,
+        "7c3a247599e741bceba1a3fe0285aea88d1044dc1fad2caa1e48cdd9fd25f630"
+      ],
+      "tokenizer.json": [
+        34363039,
+        "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322"
+      ],
+      "onnx/vision_model_quantized.onnx": [
+        94553333,
+        "5f2b401c1a4fc095702a5d45348e17ad46c4f87064085365b43c6e8eaa5c0070"
+      ],
+      "onnx/text_model_quantized.onnx": [
+        283438275,
+        "3a0603d3a00c05a80a6ded4743c16aaac7b1e62cdcc7e362e7ce418659b96400"
+      ]
+    }
+  },
+  "asr": {
+    "repo": "SYSTRAN/faster-whisper-tiny",
+    "rev": "d90ca5fe260221311c53c58e660288d3deb8d356",
+    "files": {
+      "config.json": [
+        2249,
+        "a73a28cdfe1c43ccc7202fa333d1f89c202477271407ae9a7f19afa52039cac8"
+      ],
+      "tokenizer.json": [
+        2203239,
+        "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      ],
+      "vocabulary.txt": [
+        459861,
+        "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      ],
+      "model.bin": [
+        75538270,
+        "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1"
+      ]
+    }
+  },
+  "asr-base": {
+    "repo": "Systran/faster-whisper-base",
+    "rev": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+    "files": {
+      "config.json": [
+        2309,
+        "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a"
+      ],
+      "tokenizer.json": [
+        2203239,
+        "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      ],
+      "vocabulary.txt": [
+        459861,
+        "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      ],
+      "model.bin": [
+        145217532,
+        "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9"
+      ]
+    }
+  },
+  "asr-small": {
+    "repo": "Systran/faster-whisper-small",
+    "rev": "536b0662742c02347bc0e980a01041f333bce120",
+    "files": {
+      "config.json": [
+        2370,
+        "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+      ],
+      "tokenizer.json": [
+        2203239,
+        "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      ],
+      "vocabulary.txt": [
+        459861,
+        "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      ],
+      "model.bin": [
+        483546902,
+        "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+      ]
+    }
+  }
+}

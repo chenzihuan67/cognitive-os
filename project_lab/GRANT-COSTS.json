@@ -1,0 +1,284 @@
+{
+  "format": "cos-grant-costs/1",
+  "environment": "Linux CPU",
+  "baseline": "2ee46f25daa42eecb383cc778f0faf89eb9e789e",
+  "core_deployment": false,
+  "windows_result": false,
+  "private_data": false,
+  "grant_boundary": {
+    "commit": "00feb10506ff86fd816c857953d443ba4fe5b973",
+    "tree": "07f312bdf932bd0a7ff7c38781f554129eba9b0e",
+    "studio": {
+      "fingerprint": "0659fb281e19257091410cff531a0b991db178ee2683a8b061d19634bc4b5715",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 45,
+          "skipped": 0,
+          "total": 45
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 65,
+          "skipped": 0,
+          "total": 65
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 36,
+          "skipped": 0,
+          "total": 36
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 58,
+          "skipped": 0,
+          "total": 58
+        }
+      ],
+      "profile": "studio",
+      "batches": [
+        3,
+        11,
+        15,
+        17
+      ],
+      "profile_complete": true,
+      "complete": false,
+      "ran": 4,
+      "reused": 0,
+      "totals": {
+        "passed": 204,
+        "failed": 0,
+        "skipped": 0,
+        "expected_or_todo": 0,
+        "total": 204
+      },
+      "model_calls": 0
+    },
+    "additional": {
+      "batches": [
+        {
+          "batch": 2,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 22,
+            "skipped": 0,
+            "total": 22
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 15.49,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "ed6d76f3ded6a65f5f31f44f5305bdb9ea747d509e5a210407960362c8a11dbb",
+      "fingerprint": "b3d04c5a014ce0bc205a3e6448ec426954a1369339b8898134dd7338daabec50",
+      "registered": 739
+    },
+    "before": [
+      "other-preview allowed",
+      "other-cancel allowed",
+      "broader-request allowed",
+      "other-field allowed"
+    ],
+    "after": [
+      "other-preview rejected",
+      "other-cancel rejected",
+      "broader-request rejected",
+      "other-field rejected"
+    ],
+    "synthetic_cues_and_frames": {
+      "cases": 5,
+      "independent_approvals": 10
+    }
+  },
+  "sound_and_waits": {
+    "commit": "33d0460b5e125e1dbc2a09f29c34eae42f0ffdab",
+    "tree": "c4d5b138b57d452a6e7ccc51ed1fbdeb196f0e07",
+    "affected": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 60,
+            "skipped": 0,
+            "total": 60
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 81.54,
+          "temporary_removed": true
+        },
+        {
+          "batch": 11,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 66,
+            "skipped": 0,
+            "total": 66
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 16.85,
+          "temporary_removed": true
+        },
+        {
+          "batch": 4,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 44,
+            "skipped": 0,
+            "total": 44
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 7.43,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "e13455a57773063a823a07f4218e5df02e6a90ae19229506333428398f4e61ae",
+      "fingerprint": "18178594234a25a2fb237d0c73934db14319d789bbaabf62552c8110f45fe082",
+      "registered": 745
+    },
+    "timing": {
+      "model_calls": 0,
+      "plan": "2dea5e2b52d05bf950eacf9f5c8ec3b804cadd0232836380552619750fd9708a",
+      "seal": "f48e9f4c1c8b5356835235fa55cf741cefe06abc44edeab9cf8bae81d7508117",
+      "sound_windows": {
+        "all": {
+          "both": 30,
+          "events": 177,
+          "near": 19,
+          "near_missing": 0,
+          "near_supported": 19,
+          "near_widened": 0,
+          "no_pair": 3,
+          "pairs": 30,
+          "sources": 33,
+          "with_frame": 177
+        },
+        "marked": {
+          "both": 18,
+          "events": 177,
+          "near": 19,
+          "near_missing": 8,
+          "near_supported": 6,
+          "near_widened": 5,
+          "no_pair": 3,
+          "pairs": 30,
+          "sources": 33,
+          "with_frame": 126
+        },
+        "periodic": {
+          "both": 14,
+          "events": 177,
+          "near": 19,
+          "near_missing": 11,
+          "near_supported": 6,
+          "near_widened": 2,
+          "no_pair": 3,
+          "pairs": 30,
+          "sources": 33,
+          "with_frame": 116
+        }
+      },
+      "synthetic_picture": {
+        "tiny-local": {
+          "rejected": 3
+        },
+        "vosk-local": {
+          "accepted": 3,
+          "across_cut": 0,
+          "dense_sides": 114,
+          "dense_silence": 0,
+          "dense_split": 114,
+          "dense_whole": 114,
+          "sides_words": 114,
+          "silence_words": 0,
+          "sparse_sides": 0,
+          "sparse_silence": 0,
+          "sparse_split": 0,
+          "sparse_whole": 0,
+          "split_words": 114,
+          "whole_words": 114,
+          "words": 114
+        }
+      }
+    },
+    "synthetic_console": {
+      "dense": [
+        {
+          "accepted": 4,
+          "at_1000": 0,
+          "at_1040": 1,
+          "covered": 37,
+          "cues": 37
+        },
+        {
+          "accepted": 4,
+          "at_1000": 0,
+          "at_1040": 1,
+          "covered": 38,
+          "cues": 38
+        },
+        {
+          "accepted": 4,
+          "at_1000": 0,
+          "at_1040": 1,
+          "covered": 39,
+          "cues": 39
+        }
+      ],
+      "sparse": [
+        {
+          "accepted": 4,
+          "at_1000": 0,
+          "at_1040": 0,
+          "covered": 0,
+          "cues": 37
+        },
+        {
+          "accepted": 4,
+          "at_1000": 0,
+          "at_1040": 0,
+          "covered": 0,
+          "cues": 38
+        },
+        {
+          "accepted": 4,
+          "at_1000": 0,
+          "at_1040": 0,
+          "covered": 0,
+          "cues": 39
+        }
+      ]
+    },
+    "lesson_display": {
+      "terminal": "POSIX PTY",
+      "input": "synthetic",
+      "review_costs": true,
+      "outcome": "declined",
+      "replay_blocked": true,
+      "unchanged_source": true,
+      "temporary_removed": true
+    }
+  }
+}

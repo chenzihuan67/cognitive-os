@@ -1,0 +1,397 @@
+{
+  "plans": {
+    "order-plan": "Fixed diagnostic of reversibility under partial teaching on 56 pinned public native controls only. Retain 22 sources and forecast the already measured 26 cases for all 256 subsets of the eight optional sources. Ordinary and strict frames, two local encoders as already defined. Seal predicted outcomes before scoring against case labels. Never select a teaching set by scores. Tabulate all 1024 one-source additions incl. changed, gained, lost, new error, removed error, possible strict versus ordinary holds. Report how often no net increase in total errors hides new errors, or no net decrease in correct responses hides losses. Make aggregates by support count only. Check endpoints against prior results. No case identities, model runs, new generalization or independent sample claim. No edits to grants or defaults.\n",
+    "plan": "Keep the 56 authorized public clips, roles, prior reference and five display starts. Test both yuv420p and yuvj420p sources natively with PyAV libx264 CRF 0, veryfast, B=0. Explicit range signal for JPEG-range samples. Require unchanged frame size, format and range, plane and displayed RGB byte digests, and five consecutive one-second spans. No original rotation, audio, timeline, or video claim. Separately report both populations and the 56-snapshot total. Compare with existing per-item and 160 MiB limits before importing any experimental project. If all controls match and fit, check a disposable Studio with the same two local encoders, both rules and existing 22+8/26 split. Compare aggregate counts to original, disclose any mismatch. Never replace or export a source.\n"
+  },
+  "platform": "Linux CPU",
+  "range_studio": {
+    "by_format": {
+      "yuv420p": {
+        "all_within": true,
+        "clips": 35,
+        "eligible": 35,
+        "minimum_bytes": 80875114,
+        "minimum_within": true,
+        "oversize": 0,
+        "plane_matches": 175,
+        "rgb_matches": 175,
+        "smaller_controls": 35,
+        "trial_bytes": 80875114,
+        "verified": 35
+      },
+      "yuvj420p": {
+        "all_within": true,
+        "clips": 21,
+        "eligible": 21,
+        "minimum_bytes": 34563034,
+        "minimum_within": true,
+        "oversize": 0,
+        "plane_matches": 105,
+        "rgb_matches": 105,
+        "smaller_controls": 21,
+        "trial_bytes": 34563034,
+        "verified": 21
+      }
+    },
+    "exact_vectors": [
+      280,
+      280
+    ],
+    "overall": {
+      "all_within": true,
+      "clips": 56,
+      "eligible": 56,
+      "minimum_bytes": 115438148,
+      "minimum_within": true,
+      "oversize": 0,
+      "plane_matches": 280,
+      "rgb_matches": 280,
+      "smaller_controls": 56,
+      "trial_bytes": 115438148,
+      "verified": 56
+    },
+    "plan": "9cf927b70003ce01c2473f17e75f1e3a0c5f64373538e2f7e15c16c283ff6664",
+    "same_counters": {
+      "regular": true,
+      "strict": true
+    },
+    "seal": "be4b9f706d77c5fc9b197fce74e003156438db2b68d424dba6010558c0263a2e",
+    "studio": {
+      "encodings": [
+        280,
+        280
+      ],
+      "profiles": [
+        "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+        "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+      ],
+      "reports": {
+        "regular": {
+          "after_answered": 11,
+          "after_correct": 8,
+          "after_held": 15,
+          "after_novel_held": 0,
+          "after_novel_wrong": 0,
+          "after_wrong": 3,
+          "before_answered": 7,
+          "before_correct": 5,
+          "before_held": 19,
+          "before_novel_held": 0,
+          "before_novel_wrong": 0,
+          "before_wrong": 2,
+          "cases": 26,
+          "errors_no_longer_returned": 0,
+          "gained": 3,
+          "lost": 0,
+          "new_errors": 1,
+          "regression_detected": 1
+        },
+        "strict": {
+          "after_answered": 4,
+          "after_correct": 3,
+          "after_held": 22,
+          "after_novel_held": 0,
+          "after_novel_wrong": 0,
+          "after_wrong": 1,
+          "before_answered": 5,
+          "before_correct": 3,
+          "before_held": 21,
+          "before_novel_held": 0,
+          "before_novel_wrong": 0,
+          "before_wrong": 2,
+          "cases": 26,
+          "errors_no_longer_returned": 1,
+          "gained": 1,
+          "lost": 1,
+          "new_errors": 0,
+          "regression_detected": 1
+        }
+      },
+      "roles": [
+        22,
+        8,
+        26
+      ],
+      "temporary_removed": true,
+      "version_unchanged": true
+    }
+  },
+  "teaching": {
+    "model_calls": 0,
+    "plan": "9c45d8624bc311bfc7e72188a261ef698514869dc9f8ff0bf578ce167dbf0dd0",
+    "questions": 26,
+    "rules": {
+      "regular": {
+        "by_prior_count": [
+          {
+            "errors_no_longer_returned": 0,
+            "gained": 3,
+            "hidden_losses": 2,
+            "hidden_new_errors": 0,
+            "lost": 4,
+            "new_errors": 5,
+            "steps": 8,
+            "steps_losing_correct": 4,
+            "steps_with_new_error": 4
+          },
+          {
+            "errors_no_longer_returned": 7,
+            "gained": 36,
+            "hidden_losses": 8,
+            "hidden_new_errors": 0,
+            "lost": 15,
+            "new_errors": 18,
+            "steps": 56,
+            "steps_losing_correct": 15,
+            "steps_with_new_error": 16
+          },
+          {
+            "errors_no_longer_returned": 31,
+            "gained": 119,
+            "hidden_losses": 20,
+            "hidden_new_errors": 0,
+            "lost": 32,
+            "new_errors": 28,
+            "steps": 168,
+            "steps_losing_correct": 32,
+            "steps_with_new_error": 26
+          },
+          {
+            "errors_no_longer_returned": 62,
+            "gained": 178,
+            "hidden_losses": 25,
+            "hidden_new_errors": 3,
+            "lost": 49,
+            "new_errors": 45,
+            "steps": 280,
+            "steps_losing_correct": 47,
+            "steps_with_new_error": 43
+          },
+          {
+            "errors_no_longer_returned": 63,
+            "gained": 176,
+            "hidden_losses": 14,
+            "hidden_new_errors": 11,
+            "lost": 30,
+            "new_errors": 60,
+            "steps": 280,
+            "steps_losing_correct": 29,
+            "steps_with_new_error": 55
+          },
+          {
+            "errors_no_longer_returned": 41,
+            "gained": 87,
+            "hidden_losses": 5,
+            "hidden_new_errors": 8,
+            "lost": 15,
+            "new_errors": 32,
+            "steps": 168,
+            "steps_losing_correct": 15,
+            "steps_with_new_error": 31
+          },
+          {
+            "errors_no_longer_returned": 7,
+            "gained": 26,
+            "hidden_losses": 1,
+            "hidden_new_errors": 1,
+            "lost": 1,
+            "new_errors": 11,
+            "steps": 56,
+            "steps_losing_correct": 1,
+            "steps_with_new_error": 11
+          },
+          {
+            "errors_no_longer_returned": 0,
+            "gained": 3,
+            "hidden_losses": 0,
+            "hidden_new_errors": 0,
+            "lost": 0,
+            "new_errors": 2,
+            "steps": 8,
+            "steps_losing_correct": 0,
+            "steps_with_new_error": 2
+          }
+        ],
+        "final": {
+          "correct": 8,
+          "held": 15,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 3
+        },
+        "initial": {
+          "correct": 5,
+          "held": 19,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 2
+        },
+        "totals": {
+          "errors_no_longer_returned": 211,
+          "gained": 628,
+          "hidden_losses": 75,
+          "hidden_new_errors": 23,
+          "lost": 146,
+          "new_errors": 201,
+          "steps": 1024,
+          "steps_losing_correct": 143,
+          "steps_with_new_error": 188
+        }
+      },
+      "strict": {
+        "by_prior_count": [
+          {
+            "errors_no_longer_returned": 1,
+            "gained": 3,
+            "hidden_losses": 2,
+            "hidden_new_errors": 0,
+            "lost": 2,
+            "new_errors": 2,
+            "steps": 8,
+            "steps_losing_correct": 2,
+            "steps_with_new_error": 2
+          },
+          {
+            "errors_no_longer_returned": 7,
+            "gained": 28,
+            "hidden_losses": 10,
+            "hidden_new_errors": 0,
+            "lost": 15,
+            "new_errors": 14,
+            "steps": 56,
+            "steps_losing_correct": 15,
+            "steps_with_new_error": 14
+          },
+          {
+            "errors_no_longer_returned": 47,
+            "gained": 89,
+            "hidden_losses": 19,
+            "hidden_new_errors": 0,
+            "lost": 53,
+            "new_errors": 17,
+            "steps": 168,
+            "steps_losing_correct": 49,
+            "steps_with_new_error": 17
+          },
+          {
+            "errors_no_longer_returned": 54,
+            "gained": 137,
+            "hidden_losses": 38,
+            "hidden_new_errors": 2,
+            "lost": 125,
+            "new_errors": 46,
+            "steps": 280,
+            "steps_losing_correct": 108,
+            "steps_with_new_error": 45
+          },
+          {
+            "errors_no_longer_returned": 77,
+            "gained": 141,
+            "hidden_losses": 42,
+            "hidden_new_errors": 6,
+            "lost": 168,
+            "new_errors": 40,
+            "steps": 280,
+            "steps_losing_correct": 136,
+            "steps_with_new_error": 40
+          },
+          {
+            "errors_no_longer_returned": 47,
+            "gained": 117,
+            "hidden_losses": 35,
+            "hidden_new_errors": 1,
+            "lost": 126,
+            "new_errors": 26,
+            "steps": 168,
+            "steps_losing_correct": 98,
+            "steps_with_new_error": 26
+          },
+          {
+            "errors_no_longer_returned": 18,
+            "gained": 40,
+            "hidden_losses": 12,
+            "hidden_new_errors": 1,
+            "lost": 52,
+            "new_errors": 9,
+            "steps": 56,
+            "steps_losing_correct": 38,
+            "steps_with_new_error": 9
+          },
+          {
+            "errors_no_longer_returned": 5,
+            "gained": 5,
+            "hidden_losses": 2,
+            "hidden_new_errors": 0,
+            "lost": 7,
+            "new_errors": 0,
+            "steps": 8,
+            "steps_losing_correct": 5,
+            "steps_with_new_error": 0
+          }
+        ],
+        "final": {
+          "correct": 3,
+          "held": 22,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 1
+        },
+        "initial": {
+          "correct": 3,
+          "held": 21,
+          "novel_held": 0,
+          "novel_wrong": 0,
+          "wrong": 2
+        },
+        "totals": {
+          "errors_no_longer_returned": 256,
+          "gained": 560,
+          "hidden_losses": 160,
+          "hidden_new_errors": 10,
+          "lost": 548,
+          "new_errors": 154,
+          "steps": 1024,
+          "steps_losing_correct": 451,
+          "steps_with_new_error": 153
+        }
+      }
+    },
+    "seal": "93350a8d9540a89420cd9640fa34f946f337c19640811a8606204697745ba72f",
+    "sets": 256,
+    "strict_cost": {
+      "lost_correct": 700,
+      "removed_wrong": 192
+    }
+  },
+  "tests": [
+    {
+      "batch_recovered": true,
+      "case_list": "123744060239fdf265279f4053ccc76a5217f3f57c679358062a01a39159ab02",
+      "groups": [
+        39,
+        2
+      ],
+      "model_calls": 0,
+      "modules": [
+        "test_derivative_trial",
+        "test_display_planes",
+        "test_range_trial",
+        "test_representation_check",
+        "test_studio_lessons"
+      ],
+      "passed": 41
+    },
+    {
+      "batch_recovered": true,
+      "case_list": "f059a5e237dd97d77c6063f08a241f464ae059da25423b32e9877d61cf2237a1",
+      "groups": [
+        6
+      ],
+      "model_calls": 0,
+      "modules": [
+        "test_teaching_steps"
+      ],
+      "passed": 6
+    }
+  ]
+}

@@ -29,14 +29,17 @@ class BrowserWorker:
     def claim_next(self, manual=False):
         if self.closing:
             return None
-        if manual:
-            job = self.queue.claim()
-        else:
-            jobs = self.queue.jobs()
-            pending = next((j for j in jobs if j["state"] == "pending"), None)
-            if pending is None or pending["id"] not in self.approved:
-                return None
-            job = self.queue.claim(pending["id"])
+        jobs = self.queue.jobs()
+        pending = next((j for j in jobs if j["state"] == "pending"), None)
+        if pending is None or (not manual and pending["id"] not in self.approved):
+            return None
+        # Check each continuation too. A previously approved GPU job must
+        # remain pending if a transfer was interrupted behind a CPU job.
+        if (self.runtime is not None and pending["project"] in ("llm_chat","llm_sample","sd_sample")
+                and self.runtime.shared_busy()):
+            return None
+        # A concurrent queue change must never substitute a different job.
+        job = self.queue.claim(pending["id"])
         if job is not None:
             self.approved.discard(job["id"])
         return job

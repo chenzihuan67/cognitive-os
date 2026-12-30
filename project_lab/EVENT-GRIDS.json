@@ -1,0 +1,373 @@
+{
+  "attribution": "Perception Test validation, Copyright 2022 DeepMind Technologies Limited, CC BY 4.0. Derived selection, public labels, hashes and aggregate counts. https://github.com/google-deepmind/perception_test",
+  "base": "1eff778f675163bef54ae37a5b33167f8ef9700e",
+  "date_utc": "2026-12-27",
+  "fixture_plan": "ce359dfb8cac85b7a4a8f66bf0dcf29effbb9c721cdf4513de8ea5c8a47ab3f3",
+  "generated_video": {
+    "decisions": "1c598e239aae01406c97304acbf57292fa252a57bfcd8e0fe46369500fa554e6",
+    "results": {
+      "corner": {
+        "corner_bias": {
+          "correct": 0,
+          "held": 3,
+          "wrong": 1
+        },
+        "early_flip": {
+          "correct": 4,
+          "held": 0,
+          "wrong": 0
+        },
+        "primary_flip": {
+          "correct": 0,
+          "held": 0,
+          "wrong": 4
+        },
+        "steady": {
+          "correct": 4,
+          "held": 0,
+          "wrong": 0
+        }
+      },
+      "corner_cross": {
+        "corner_bias": {
+          "correct": 0,
+          "held": 3,
+          "wrong": 1
+        },
+        "early_flip": {
+          "correct": 0,
+          "held": 4,
+          "wrong": 0
+        },
+        "primary_flip": {
+          "correct": 0,
+          "held": 4,
+          "wrong": 0
+        },
+        "steady": {
+          "correct": 4,
+          "held": 0,
+          "wrong": 0
+        }
+      },
+      "mean": {
+        "corner_bias": {
+          "correct": 0,
+          "held": 4,
+          "wrong": 0
+        },
+        "early_flip": {
+          "correct": 4,
+          "held": 0,
+          "wrong": 0
+        },
+        "primary_flip": {
+          "correct": 0,
+          "held": 0,
+          "wrong": 4
+        },
+        "steady": {
+          "correct": 4,
+          "held": 0,
+          "wrong": 0
+        }
+      },
+      "mean_cross": {
+        "corner_bias": {
+          "correct": 0,
+          "held": 4,
+          "wrong": 0
+        },
+        "early_flip": {
+          "correct": 0,
+          "held": 4,
+          "wrong": 0
+        },
+        "primary_flip": {
+          "correct": 0,
+          "held": 4,
+          "wrong": 0
+        },
+        "steady": {
+          "correct": 4,
+          "held": 0,
+          "wrong": 0
+        }
+      }
+    },
+    "studio_recount": true,
+    "temporary_removed": true
+  },
+  "grant_and_replay_fix": "7165e9fefc8bafb88e675b403f960496bf1dc77c",
+  "grant_trials": {
+    "metadata_payload_reads": 0,
+    "plan": "faa1d0bc61618695414637273b22b206578758102a5a36c1c7385b3887ce2017",
+    "removed": true,
+    "source": "116c096883215330c670b94a269ac8b8cec563934408789eef95f28f0ab63da3",
+    "stats": {
+      "accepted": 64,
+      "clips": 32,
+      "closed": 64,
+      "contained": 672,
+      "frames": 15661,
+      "frames_over_if_joined": 62,
+      "index": 769,
+      "index_over_if_joined": 3,
+      "read_refused": 64,
+      "replay_refused": 64,
+      "unaffected": 32,
+      "windows": 96
+    },
+    "studio": true
+  },
+  "protocol": "8d5651233e0208717ba8beefdba97ae9734981c459daab3c17c7e62c4408bb65",
+  "public": {
+    "groups": {
+      "pairs": {
+        "clock_matches": 1600,
+        "decoded": 17121,
+        "encodings": 320,
+        "prior_seal": "cb30b7db2c8c022731a49506a9954825c5a518dae833adb8c810541f1ec6450a",
+        "results": {
+          "strict": {
+            "cross": {
+              "correct": 5,
+              "held": 25,
+              "lost_correct": 1,
+              "prevented_wrong": 1,
+              "wrong": 2
+            },
+            "original": {
+              "correct": 6,
+              "held": 23,
+              "unavailable": 0,
+              "wrong": 3
+            },
+            "second_vs_first": {
+              "correct_to_correct": 5,
+              "correct_to_held": 1,
+              "held_to_correct": 1,
+              "held_to_held": 22,
+              "wrong_to_held": 1,
+              "wrong_to_wrong": 2
+            }
+          },
+          "strict_control": {
+            "cross": {
+              "correct": 5,
+              "held": 25,
+              "lost_correct": 1,
+              "prevented_wrong": 1,
+              "wrong": 2
+            },
+            "original": {
+              "correct": 6,
+              "held": 23,
+              "unavailable": 0,
+              "wrong": 3
+            },
+            "second_vs_first": {
+              "correct_to_correct": 5,
+              "correct_to_held": 1,
+              "held_to_correct": 1,
+              "held_to_held": 22,
+              "wrong_to_held": 1,
+              "wrong_to_wrong": 2
+            }
+          }
+        },
+        "stamp": "6030aa1453b75d23d9abfb135a52e21d818f2951f870394e01bdaa05ebc2cc11",
+        "targets": 32
+      },
+      "single": {
+        "clock_matches": 1600,
+        "decoded": 15698,
+        "encodings": 320,
+        "prior_seal": "67e1f4546f0925e4377b597f64780d5ea5bf632130406c8948f8efe82e5a4aae",
+        "results": {
+          "strict": {
+            "cross": {
+              "correct": 0,
+              "held": 29,
+              "lost_correct": 1,
+              "prevented_wrong": 0,
+              "wrong": 3
+            },
+            "original": {
+              "correct": 1,
+              "held": 28,
+              "unavailable": 0,
+              "wrong": 3
+            },
+            "second_vs_first": {
+              "correct_to_held": 1,
+              "held_to_held": 28,
+              "wrong_to_wrong": 3
+            }
+          },
+          "strict_control": {
+            "cross": {
+              "correct": 0,
+              "held": 30,
+              "lost_correct": 1,
+              "prevented_wrong": 0,
+              "wrong": 2
+            },
+            "original": {
+              "correct": 1,
+              "held": 29,
+              "unavailable": 0,
+              "wrong": 2
+            },
+            "second_vs_first": {
+              "correct_to_held": 1,
+              "held_to_held": 29,
+              "wrong_to_wrong": 2
+            }
+          }
+        },
+        "stamp": "97138c8df339beea3fe498dc323b6d9aa0ff38fa59ac0aae3b4769db3456eb5f",
+        "targets": 32
+      }
+    },
+    "studio_recount": true
+  },
+  "public_diagnostic": {
+    "checked": 384,
+    "counts": {
+      "pairs": {
+        "strict": {
+          "correct": 5,
+          "correct_all_frames": 5,
+          "correct_all_frames_and_omissions": 3,
+          "error_0_as_1": 2,
+          "held": 25,
+          "wrong": 2,
+          "wrong_all_frames": 2
+        },
+        "strict_control": {
+          "correct": 5,
+          "correct_all_frames": 5,
+          "correct_all_frames_and_omissions": 3,
+          "error_0_as_1": 2,
+          "held": 25,
+          "wrong": 2,
+          "wrong_all_frames": 2
+        }
+      },
+      "single": {
+        "strict": {
+          "error_0_as_1": 3,
+          "held": 29,
+          "wrong": 3,
+          "wrong_all_frames": 3,
+          "wrong_all_frames_and_omissions": 2
+        },
+        "strict_control": {
+          "error_0_as_1": 2,
+          "held": 30,
+          "wrong": 2,
+          "wrong_all_frames": 2,
+          "wrong_all_frames_and_omissions": 1
+        }
+      }
+    },
+    "diagnostic": "c85b9230fb6228b521549471604d12dc7e65b12ba82625e4b5efbe52633951f1",
+    "matrix": "eb867f5b1985f7cfb6bf29bde2f1a70cee86ec50bc0ea48328eff7a17e6ed67d"
+  },
+  "public_paired_audio": {
+    "source": "fa192debdf6fc16ec1b3e02ce91b7779e78fa113f4f0e604c974a647d6fa0241",
+    "studio": true,
+    "totals": {
+      "clips": 32,
+      "first_second": 512000,
+      "period_samples": 8409056,
+      "seams": 64,
+      "three_segments": 96,
+      "windows": 128
+    }
+  },
+  "public_review_code": "25ff2d7004cf8656ca0af64c2a0089b20cc94490",
+  "regression": {
+    "a_to_c": {
+      "completed": 2,
+      "model_calls": 0,
+      "reopened": true,
+      "suite": {
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 100,
+          "skipped": 0,
+          "total": 100
+        },
+        "log_bytes": 12262,
+        "status": "ok"
+      },
+      "temporary_removed": true
+    },
+    "event-base": {
+      "completed": 2,
+      "model_calls": 0,
+      "reopened": true,
+      "suite": {
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 18,
+          "skipped": 0,
+          "total": 18
+        },
+        "log_bytes": 2516,
+        "status": "ok"
+      },
+      "temporary_removed": true
+    },
+    "event-review": {
+      "completed": 2,
+      "model_calls": 0,
+      "reopened": true,
+      "suite": {
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 20,
+          "skipped": 0,
+          "total": 20
+        },
+        "log_bytes": 3004,
+        "status": "ok"
+      },
+      "temporary_removed": true
+    }
+  },
+  "scope": {
+    "external_inference": false,
+    "household_gpu": false,
+    "model_training": false,
+    "private_inputs": false,
+    "public_sets_previously_scored": true,
+    "resident_studio": false,
+    "system": "Linux CPU",
+    "windows": false
+  },
+  "synthetic_clocks": {
+    "counts": {
+      "clocks": 256,
+      "events": 4096,
+      "large_clocks": 64,
+      "missing_alternate_frames": 1487,
+      "overlap": 1026,
+      "partial_frame": 965,
+      "repeated_frame": 292,
+      "sampled": 1352,
+      "second_partial_frame": 442,
+      "second_repeated_frame": 19
+    },
+    "seed": 251227,
+    "source": "cc41fdb7ca326da82137f2ce8ce4e206849ab3bed4b841d97e28f270409b2af2"
+  }
+}

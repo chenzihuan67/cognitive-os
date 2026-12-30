@@ -1,0 +1,1374 @@
+{
+  "commits": {
+    "selection": "cadae98fe88325abbe5adbf787e8054f3f3c502b",
+    "grade": "3bbb3a2e838d282bbddcf25797c0fbc97d1f67f5",
+    "isolation": "e29cc9ae49b6abf8f43d4aae2ab4cfe6dff852b1",
+    "short": "b6b743a25b17efe3feba00d67b71480f15a5fc23",
+    "preview": "73553d44f717a99313287aa035a638b280948210"
+  },
+  "source": "DeepMind Perception Test validation, CC BY 4.0, Copyright 2022 DeepMind Technologies Limited",
+  "inputs": [
+    {
+      "created": 3,
+      "reused": 0
+    },
+    {
+      "created": 51,
+      "reused": 3
+    }
+  ],
+  "grades": {
+    "method": [
+      "938e666adf0d9411fb5f2ddcb901da5b487d30fc05f8c3ed9de4859a45194515",
+      {
+        "siglip": "5b098f8e804ff41ed8aed2e5479d9192adb5c7a206d32f38ff444c90dc6d2567",
+        "openclip32": "3ca47955c7da02a5909d2433b3a2ec21b9c0e52f07862cae0067abfd219826e7"
+      },
+      {
+        "av": "19.1.0",
+        "numpy": "2.5.5",
+        "Pillow": "13.0.0",
+        "onnxruntime": "1.32.0",
+        "tokenizers": "0.23.3"
+      },
+      [
+        "81348ea2dfed6615aabc2844b6788da1294c15a7f65b9f2791cb95d3b9c25f91",
+        "429193e69253a1133e2b42122b746286bf5a26fdb504320ab7bcb57b875c6eb0",
+        "f2c068e78a5682e4e08a2b706915a2e9da822f2d4cb2e3dcc4306e002ef23e71"
+      ]
+    ],
+    "split": "99e550e10ad6da18b824bd91b3b03893f4bc749ebe82fcbb967eb9a8cde557d7",
+    "excluded": {
+      "video_981": [
+        478,
+        479
+      ]
+    },
+    "support": {
+      "access": 12,
+      "power": 8
+    },
+    "results": {
+      "brightness_0": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 16,
+          "withheld": 0,
+          "wrong": 12,
+          "both": 3
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 13,
+          "withheld": 0,
+          "wrong": 9,
+          "both": 3
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 3,
+          "withheld": 0,
+          "wrong": 3,
+          "both": 0
+        },
+        "predictions": "3a68b8d0aaaa5870ccd0f97636844cc5bdc6a84b0dff91f6cc3f1036f46095a1",
+        "task": "power"
+      },
+      "brightness_5": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 2,
+          "withheld": 23,
+          "wrong": 3,
+          "both": 0
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 1,
+          "withheld": 19,
+          "wrong": 2,
+          "both": 0
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 1,
+          "withheld": 4,
+          "wrong": 1,
+          "both": 0
+        },
+        "predictions": "1d16090856face2cf62cc7311fc3672cbf75596ba13593a207d48ec980493fe9",
+        "task": "power"
+      },
+      "siglip_access_last_state": {
+        "all": {
+          "pairs": 19,
+          "questions": 38,
+          "correct": 19,
+          "withheld": 0,
+          "wrong": 19,
+          "both": 0
+        },
+        "ordinary": {
+          "pairs": 15,
+          "questions": 30,
+          "correct": 15,
+          "withheld": 0,
+          "wrong": 15,
+          "both": 0
+        },
+        "opposite": {
+          "pairs": 4,
+          "questions": 8,
+          "correct": 4,
+          "withheld": 0,
+          "wrong": 4,
+          "both": 0
+        },
+        "predictions": "c719d22add310756557879784bc51dd60da7018e231c2d8bbe231ac4feb6f445",
+        "task": "access"
+      },
+      "siglip_access_text_change": {
+        "all": {
+          "pairs": 19,
+          "questions": 38,
+          "correct": 20,
+          "withheld": 0,
+          "wrong": 18,
+          "both": 4
+        },
+        "ordinary": {
+          "pairs": 15,
+          "questions": 30,
+          "correct": 17,
+          "withheld": 0,
+          "wrong": 13,
+          "both": 3
+        },
+        "opposite": {
+          "pairs": 4,
+          "questions": 8,
+          "correct": 3,
+          "withheld": 0,
+          "wrong": 5,
+          "both": 1
+        },
+        "predictions": "0fa7be6d650b26210c0d78d84c0553817a7cc550db64aadf6aa6246890c4981b",
+        "task": "access"
+      },
+      "siglip_access_example_change": {
+        "all": {
+          "pairs": 19,
+          "questions": 38,
+          "correct": 26,
+          "withheld": 0,
+          "wrong": 12,
+          "both": 10
+        },
+        "ordinary": {
+          "pairs": 15,
+          "questions": 30,
+          "correct": 22,
+          "withheld": 0,
+          "wrong": 8,
+          "both": 8
+        },
+        "opposite": {
+          "pairs": 4,
+          "questions": 8,
+          "correct": 4,
+          "withheld": 0,
+          "wrong": 4,
+          "both": 2
+        },
+        "predictions": "64148dca04e89985ea3d05a766ee2a871f3074fc3b5674cbff36c540560c93f6",
+        "task": "access"
+      },
+      "siglip_access_guarded": {
+        "all": {
+          "pairs": 19,
+          "questions": 38,
+          "correct": 1,
+          "withheld": 37,
+          "wrong": 0,
+          "both": 0
+        },
+        "ordinary": {
+          "pairs": 15,
+          "questions": 30,
+          "correct": 0,
+          "withheld": 30,
+          "wrong": 0,
+          "both": 0
+        },
+        "opposite": {
+          "pairs": 4,
+          "questions": 8,
+          "correct": 1,
+          "withheld": 7,
+          "wrong": 0,
+          "both": 0
+        },
+        "predictions": "b94fcc639bd244fb6933dfd11c05b18b5dd422f5baae927384f1b0d93b5c67ad",
+        "task": "access"
+      },
+      "siglip_power_last_state": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 14,
+          "withheld": 0,
+          "wrong": 14,
+          "both": 0
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 11,
+          "withheld": 0,
+          "wrong": 11,
+          "both": 0
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 3,
+          "withheld": 0,
+          "wrong": 3,
+          "both": 0
+        },
+        "predictions": "1867c921b317188e361314fe0cb221d6b8ecc73ae1ea699130e11c0b111c72d8",
+        "task": "power"
+      },
+      "siglip_power_text_change": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 17,
+          "withheld": 0,
+          "wrong": 11,
+          "both": 8
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 11,
+          "withheld": 0,
+          "wrong": 11,
+          "both": 5
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 6,
+          "withheld": 0,
+          "wrong": 0,
+          "both": 3
+        },
+        "predictions": "e9f77a929233e3bbbeeb1a0b424cd0dbc763dc42556eaa8eff7092bad13148b0",
+        "task": "power"
+      },
+      "siglip_power_example_change": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 11,
+          "withheld": 0,
+          "wrong": 17,
+          "both": 2
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 8,
+          "withheld": 0,
+          "wrong": 14,
+          "both": 1
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 3,
+          "withheld": 0,
+          "wrong": 3,
+          "both": 1
+        },
+        "predictions": "79a01d7f151aa8b0130be4382e7ea2e7ac0c87c4a2e97de056ecee74f91db581",
+        "task": "power"
+      },
+      "siglip_power_guarded": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 1,
+          "withheld": 27,
+          "wrong": 0,
+          "both": 0
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 0,
+          "withheld": 22,
+          "wrong": 0,
+          "both": 0
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 1,
+          "withheld": 5,
+          "wrong": 0,
+          "both": 0
+        },
+        "predictions": "c504234c13a543e8a911afa58e31230ede8f2c8741a93122fdfb8ba1ba004ac6",
+        "task": "power"
+      },
+      "openclip32_access_last_state": {
+        "all": {
+          "pairs": 19,
+          "questions": 38,
+          "correct": 15,
+          "withheld": 0,
+          "wrong": 23,
+          "both": 1
+        },
+        "ordinary": {
+          "pairs": 15,
+          "questions": 30,
+          "correct": 11,
+          "withheld": 0,
+          "wrong": 19,
+          "both": 1
+        },
+        "opposite": {
+          "pairs": 4,
+          "questions": 8,
+          "correct": 4,
+          "withheld": 0,
+          "wrong": 4,
+          "both": 0
+        },
+        "predictions": "a8fc40de57a7a149d7410ff6a52cc22a1dc16d045f7b505b1d20d058984ab6dc",
+        "task": "access"
+      },
+      "openclip32_access_text_change": {
+        "all": {
+          "pairs": 19,
+          "questions": 38,
+          "correct": 13,
+          "withheld": 0,
+          "wrong": 25,
+          "both": 5
+        },
+        "ordinary": {
+          "pairs": 15,
+          "questions": 30,
+          "correct": 11,
+          "withheld": 0,
+          "wrong": 19,
+          "both": 4
+        },
+        "opposite": {
+          "pairs": 4,
+          "questions": 8,
+          "correct": 2,
+          "withheld": 0,
+          "wrong": 6,
+          "both": 1
+        },
+        "predictions": "53ac9a13bcda49b765d47278124e131237463bfc805f2b7fd7b4b9d72dd3ebf3",
+        "task": "access"
+      },
+      "openclip32_access_example_change": {
+        "all": {
+          "pairs": 19,
+          "questions": 38,
+          "correct": 16,
+          "withheld": 0,
+          "wrong": 22,
+          "both": 3
+        },
+        "ordinary": {
+          "pairs": 15,
+          "questions": 30,
+          "correct": 12,
+          "withheld": 0,
+          "wrong": 18,
+          "both": 2
+        },
+        "opposite": {
+          "pairs": 4,
+          "questions": 8,
+          "correct": 4,
+          "withheld": 0,
+          "wrong": 4,
+          "both": 1
+        },
+        "predictions": "beeee4b25a79b34922e36e0d38d17b1034c7cb4bb1193aaab3938ddf6407fe26",
+        "task": "access"
+      },
+      "openclip32_access_guarded": {
+        "all": {
+          "pairs": 19,
+          "questions": 38,
+          "correct": 0,
+          "withheld": 38,
+          "wrong": 0,
+          "both": 0
+        },
+        "ordinary": {
+          "pairs": 15,
+          "questions": 30,
+          "correct": 0,
+          "withheld": 30,
+          "wrong": 0,
+          "both": 0
+        },
+        "opposite": {
+          "pairs": 4,
+          "questions": 8,
+          "correct": 0,
+          "withheld": 8,
+          "wrong": 0,
+          "both": 0
+        },
+        "predictions": "6fe0b1d576f511e9b90a820b9b84eca738f1f08f7399b396f4802c1f1043cf3b",
+        "task": "access"
+      },
+      "openclip32_power_last_state": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 14,
+          "withheld": 0,
+          "wrong": 14,
+          "both": 0
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 11,
+          "withheld": 0,
+          "wrong": 11,
+          "both": 0
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 3,
+          "withheld": 0,
+          "wrong": 3,
+          "both": 0
+        },
+        "predictions": "9b4bd7e17deb5ff9a3114305da89d7cb376e7e03ebe0dc6a3a0fc93672e8e284",
+        "task": "power"
+      },
+      "openclip32_power_text_change": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 15,
+          "withheld": 0,
+          "wrong": 13,
+          "both": 3
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 14,
+          "withheld": 0,
+          "wrong": 8,
+          "both": 3
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 1,
+          "withheld": 0,
+          "wrong": 5,
+          "both": 0
+        },
+        "predictions": "68e3d6a496cf934c5580d124cc04aece210a872bd3d752f444026776f4685e21",
+        "task": "power"
+      },
+      "openclip32_power_example_change": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 10,
+          "withheld": 0,
+          "wrong": 18,
+          "both": 2
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 7,
+          "withheld": 0,
+          "wrong": 15,
+          "both": 1
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 3,
+          "withheld": 0,
+          "wrong": 3,
+          "both": 1
+        },
+        "predictions": "c85a16f1f5d392d665339913a3d4a1fd551365a6ca88c364cc7b9e114b1f328c",
+        "task": "power"
+      },
+      "openclip32_power_guarded": {
+        "all": {
+          "pairs": 14,
+          "questions": 28,
+          "correct": 0,
+          "withheld": 28,
+          "wrong": 0,
+          "both": 0
+        },
+        "ordinary": {
+          "pairs": 11,
+          "questions": 22,
+          "correct": 0,
+          "withheld": 22,
+          "wrong": 0,
+          "both": 0
+        },
+        "opposite": {
+          "pairs": 3,
+          "questions": 6,
+          "correct": 0,
+          "withheld": 6,
+          "wrong": 0,
+          "both": 0
+        },
+        "predictions": "a707328c90bf9fe2ca9bb78510a88e5803b89d9cc4089b29fc2af6b584dc8d82",
+        "task": "power"
+      }
+    },
+    "decoded": 30622,
+    "elapsed_ms": 478369
+  },
+  "sensitivity": {
+    "siglip_access": {
+      "references": 12,
+      "queries": 38,
+      "correct": 26,
+      "paired": 10,
+      "source_orientations": 4096,
+      "as_good_or_better": 171,
+      "paired_as_good_or_better": 154,
+      "held_out_support_correct": 8,
+      "held_out_support_returned": 0,
+      "one_removed": {
+        "max_changed": 5,
+        "calls_changed": 23,
+        "guarded_lost": 8,
+        "guarded_gained": 0
+      },
+      "model_calls": 0
+    },
+    "siglip_power": {
+      "references": 8,
+      "queries": 28,
+      "correct": 11,
+      "paired": 2,
+      "source_orientations": 256,
+      "as_good_or_better": 243,
+      "paired_as_good_or_better": 231,
+      "held_out_support_correct": 3,
+      "held_out_support_returned": 0,
+      "one_removed": {
+        "max_changed": 6,
+        "calls_changed": 31,
+        "guarded_lost": 6,
+        "guarded_gained": 3
+      },
+      "model_calls": 0
+    },
+    "openclip32_access": {
+      "references": 12,
+      "queries": 38,
+      "correct": 16,
+      "paired": 3,
+      "source_orientations": 4096,
+      "as_good_or_better": 3855,
+      "paired_as_good_or_better": 3878,
+      "held_out_support_correct": 10,
+      "held_out_support_returned": 0,
+      "one_removed": {
+        "max_changed": 5,
+        "calls_changed": 33,
+        "guarded_lost": 0,
+        "guarded_gained": 0
+      },
+      "model_calls": 0
+    },
+    "openclip32_power": {
+      "references": 8,
+      "queries": 28,
+      "correct": 10,
+      "paired": 2,
+      "source_orientations": 256,
+      "as_good_or_better": 241,
+      "paired_as_good_or_better": 241,
+      "held_out_support_correct": 2,
+      "held_out_support_returned": 0,
+      "one_removed": {
+        "max_changed": 6,
+        "calls_changed": 23,
+        "guarded_lost": 0,
+        "guarded_gained": 0
+      },
+      "model_calls": 0
+    }
+  },
+  "independent_ffprobe": {
+    "records": 53,
+    "decoded": 30622,
+    "verified_positions": 212,
+    "per_solver": 212,
+    "excluded": [
+      "video_981"
+    ]
+  },
+  "controls": {
+    "synthetic": {
+      "glint": {
+        "sparse": "still",
+        "counts": {
+          "quiet": 61,
+          "localized": 2
+        },
+        "positions": [
+          22,
+          23
+        ]
+      },
+      "corner": {
+        "sparse": "still",
+        "counts": {
+          "quiet": 61,
+          "localized": 2
+        },
+        "positions": [
+          22,
+          23
+        ]
+      },
+      "dark": {
+        "sparse": "still",
+        "counts": {
+          "quiet": 61,
+          "localized": 2
+        },
+        "positions": [
+          22,
+          23
+        ]
+      },
+      "still": {
+        "sparse": "still",
+        "counts": {
+          "quiet": 63
+        },
+        "positions": []
+      },
+      "light": {
+        "sparse": "still",
+        "counts": {
+          "quiet": 61,
+          "exposure": 2
+        },
+        "positions": []
+      },
+      "noise": {
+        "sparse": "active",
+        "counts": {
+          "quiet": 63
+        },
+        "positions": []
+      },
+      "pan": {
+        "sparse": "still",
+        "counts": {
+          "quiet": 61,
+          "broad": 2
+        },
+        "positions": []
+      },
+      "cut": {
+        "sparse": "still",
+        "counts": {
+          "quiet": 61,
+          "broad": 2
+        },
+        "positions": []
+      }
+    },
+    "temporary_removed": true,
+    "model_calls": 0,
+    "cv": "5.1.0"
+  },
+  "known_window": {
+    "key": "video_9722",
+    "report": {
+      "earlier": "still",
+      "evidence": {
+        "coverage": {
+          "first": [
+            128000,
+            129000,
+            1,
+            30023
+          ],
+          "last": [
+            143000,
+            144000,
+            1,
+            30023
+          ],
+          "count": 16,
+          "preceding": [
+            127000,
+            128000,
+            1,
+            30023
+          ],
+          "following": [
+            144000,
+            145000,
+            1,
+            30023
+          ]
+        },
+        "decoded": 794,
+        "grid": [
+          192,
+          108
+        ],
+        "counts": {
+          "localized": 2,
+          "quiet": 12,
+          "scattered": 1
+        },
+        "changes": [
+          {
+            "reason": "localized",
+            "areas": [
+              {
+                "pixels": 24,
+                "box": [
+                  97,
+                  18,
+                  107,
+                  25
+                ]
+              }
+            ],
+            "truncated": false,
+            "index": 129,
+            "before": [
+              128000,
+              129000,
+              1,
+              30023
+            ],
+            "after": [
+              129000,
+              130000,
+              1,
+              30023
+            ]
+          },
+          {
+            "reason": "localized",
+            "areas": [
+              {
+                "pixels": 24,
+                "box": [
+                  111,
+                  28,
+                  126,
+                  33
+                ]
+              }
+            ],
+            "truncated": false,
+            "index": 143,
+            "before": [
+              142000,
+              143000,
+              1,
+              30023
+            ],
+            "after": [
+              143000,
+              144000,
+              1,
+              30023
+            ]
+          }
+        ],
+        "recognized": false,
+        "model_calls": 0
+      }
+    }
+  },
+  "local": {
+    "before_preview": [
+      {
+        "first": true,
+        "clips": 5,
+        "encoded": 10,
+        "reused": 3,
+        "orders": 2,
+        "post_index_calls": 0,
+        "stale_refused": true,
+        "withdrawn_refused": true,
+        "cleared": true
+      },
+      {
+        "first": false,
+        "clips": 5,
+        "encoded": 10,
+        "reused": 3,
+        "orders": 2,
+        "post_index_calls": 0,
+        "stale_refused": true,
+        "withdrawn_refused": true,
+        "cleared": true
+      }
+    ],
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "cpu_receipts": [
+      {
+        "fingerprint": "c6988fe335465c7dfa01b2e5ae80e678af9be07cff20778e1a8c2dee790a3692",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 45,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 45
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "c6988fe335465c7dfa01b2e5ae80e678af9be07cff20778e1a8c2dee790a3692",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 38,
+            "skipped": 0,
+            "total": 38
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 1,
+            "total": 56
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 32,
+            "skipped": 0,
+            "total": 32
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 170,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 171
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "c6988fe335465c7dfa01b2e5ae80e678af9be07cff20778e1a8c2dee790a3692",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 38,
+            "skipped": 0,
+            "total": 38
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 1,
+            "total": 56
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 32,
+            "skipped": 0,
+            "total": 32
+          }
+        ],
+        "complete": true,
+        "ran": 0,
+        "reused": 4,
+        "totals": {
+          "passed": 170,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 171
+        },
+        "model_calls": 0
+      }
+    ],
+    "independent_node": "test_portable_group_and_incomplete_transition ... ok"
+  },
+  "ci": {
+    "run": 52031381149,
+    "jobs": [
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160878447812,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160878448089,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160879668777,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "ci_tests": [
+    {
+      "job": 160878447812,
+      "suites": [
+        "Ran 113 tests in 3.325s",
+        "Ran 171 tests in 10.688s"
+      ],
+      "test": [
+        "test_portable_group_and_incomplete_transition (test_origins.Origins.test_portable_group_and_incomplete_transition) ... ok"
+      ]
+    },
+    {
+      "job": 160878448089,
+      "suites": [
+        "Ran 113 tests in 24.962s",
+        "Ran 171 tests in 82.195s"
+      ],
+      "test": [
+        "test_portable_group_and_incomplete_transition (test_origins.Origins.test_portable_group_and_incomplete_transition) ... ok"
+      ]
+    }
+  ],
+  "ubuntu": [
+    {
+      "reel_frames": 407,
+      "rate": 245760,
+      "seconds": [
+        713,
+        5
+      ],
+      "reopened_parts": 3,
+      "seams": 2,
+      "version": "0.18.1",
+      "temporary_removed": true,
+      "model_calls": 0
+    },
+    {
+      "abi": 8,
+      "overlapped": true,
+      "workers": 2,
+      "checks": [
+        "allowed",
+        "other_denied",
+        "input_read_only",
+        "creation_denied",
+        "thread_denied",
+        "socket_denied",
+        "filter_loaded",
+        "no_new_privileges"
+      ],
+      "opposite_conventions": true,
+      "images": 10,
+      "change_frames": 20,
+      "change_orders": 4,
+      "change_withdrawals": 2,
+      "withdrawals": 2,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  ],
+  "hosted_changes": [
+    {
+      "job": 160878447812,
+      "name": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "synthetic": {
+          "glint": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "localized": 2
+            },
+            "positions": [
+              22,
+              23
+            ]
+          },
+          "corner": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "localized": 2
+            },
+            "positions": [
+              22,
+              23
+            ]
+          },
+          "dark": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "localized": 2
+            },
+            "positions": [
+              22,
+              23
+            ]
+          },
+          "still": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 63
+            },
+            "positions": []
+          },
+          "light": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "exposure": 2
+            },
+            "positions": []
+          },
+          "noise": {
+            "sparse": "active",
+            "counts": {
+              "quiet": 63
+            },
+            "positions": []
+          },
+          "pan": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "broad": 2
+            },
+            "positions": []
+          },
+          "cut": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "broad": 2
+            },
+            "positions": []
+          }
+        },
+        "temporary_removed": true,
+        "model_calls": 0,
+        "cv": "5.1.0"
+      }
+    },
+    {
+      "job": 160878448089,
+      "name": "public (windows-2022, 3.14)",
+      "proof": {
+        "synthetic": {
+          "glint": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "localized": 2
+            },
+            "positions": [
+              22,
+              23
+            ]
+          },
+          "corner": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "localized": 2
+            },
+            "positions": [
+              22,
+              23
+            ]
+          },
+          "dark": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "localized": 2
+            },
+            "positions": [
+              22,
+              23
+            ]
+          },
+          "still": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 63
+            },
+            "positions": []
+          },
+          "light": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "exposure": 2
+            },
+            "positions": []
+          },
+          "noise": {
+            "sparse": "active",
+            "counts": {
+              "quiet": 63
+            },
+            "positions": []
+          },
+          "pan": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "broad": 2
+            },
+            "positions": []
+          },
+          "cut": {
+            "sparse": "still",
+            "counts": {
+              "quiet": 61,
+              "broad": 2
+            },
+            "positions": []
+          }
+        },
+        "temporary_removed": true,
+        "model_calls": 0,
+        "cv": "5.1.0"
+      }
+    }
+  ],
+  "approval": {
+    "unseen_private": false,
+    "new_home_gpu": false,
+    "paid": false
+  }
+}

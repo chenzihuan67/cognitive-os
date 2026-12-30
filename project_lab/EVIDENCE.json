@@ -1,0 +1,980 @@
+{
+  "baseline": "b96d9257c51125e8d262c185c2e8f623578c76a3",
+  "code": "f517a84418b18bf4ee8d359470f290e43a4273ad",
+  "ci": {
+    "run": 52012002930,
+    "jobs": [
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160816324891,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160816325118,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160817359304,
+        "conclusion": "success"
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "checkpoints": {
+    "ranking": "6bb78783bca7a6c40295f9e2e518b98b1eb66f7b",
+    "four_second_order": "7926fd8f08fa89af58fd7e526125283bb0a6f830",
+    "reference_trial": "38392bbbaf1a08f212391ed54073d86aed2a8f79",
+    "review_before_guard": "714f4793db1f97c8c197ac327e0bb223e86828b4",
+    "review_after_guard": "f517a84418b18bf4ee8d359470f290e43a4273ad"
+  },
+  "model_trial_environment": {
+    "os": "Linux x86_64",
+    "provider": "CPU",
+    "python": "3.12.14",
+    "onnxruntime": "1.32.0",
+    "numpy": "2.5.5",
+    "Pillow": "13.0.0",
+    "av": "19.1.0",
+    "tokenizers": "0.23.3",
+    "pysubs2": "1.9.1"
+  },
+  "local_audit": {
+    "project_lab": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 5232,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 49,
+          "skipped": 0,
+          "total": 49
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "media_lab": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    }
+  },
+  "unchanged_core_and_compute_lab": {
+    "unpinned_pdf": {
+      "passed": false,
+      "suites": {
+        "core": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 11,
+            "format": "unittest",
+            "passed": 482,
+            "skipped": 81,
+            "total": 574
+          },
+          "failure_headers": {
+            "test_file_layout": 4,
+            "test_merged_layout": 7
+          },
+          "log_bytes": 91398,
+          "seconds": 248.328,
+          "status": "failed"
+        },
+        "node": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "tap",
+            "passed": 14,
+            "skipped": 0,
+            "total": 14
+          },
+          "log_bytes": 2736,
+          "seconds": 1.124,
+          "status": "ok"
+        },
+        "plugin": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 218,
+            "skipped": 0,
+            "total": 218
+          },
+          "log_bytes": 27506,
+          "seconds": 23.04,
+          "status": "ok"
+        }
+      }
+    },
+    "pinned_pdf": {
+      "passed": true,
+      "suites": {
+        "core": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 562,
+            "skipped": 12,
+            "total": 574
+          },
+          "log_bytes": 71247,
+          "seconds": 612.173,
+          "status": "ok"
+        },
+        "node": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "tap",
+            "passed": 14,
+            "skipped": 0,
+            "total": 14
+          },
+          "log_bytes": 2735,
+          "seconds": 1.496,
+          "status": "ok"
+        },
+        "plugin": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 218,
+            "skipped": 0,
+            "total": 218
+          },
+          "log_bytes": 25694,
+          "seconds": 21.093,
+          "status": "ok"
+        }
+      }
+    }
+  },
+  "image_ranking": {
+    "public_only": true,
+    "temporary_removed": true,
+    "models": {
+      "siglip": {
+        "profile": "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad",
+        "dimension": 768,
+        "total": 19,
+        "resumed": 2,
+        "kept": 8,
+        "rebuilt": 11,
+        "top1": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "stale_rejected": true,
+        "retained_excluded": true,
+        "ranking_blocked_until_rebuilt": true,
+        "same_after_restore": true,
+        "withdrawal_and_drop": true
+      },
+      "openclip32": {
+        "profile": "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+        "dimension": 512,
+        "total": 19,
+        "resumed": 2,
+        "kept": 8,
+        "rebuilt": 11,
+        "top1": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "stale_rejected": true,
+        "retained_excluded": true,
+        "ranking_blocked_until_rebuilt": true,
+        "same_after_restore": true,
+        "withdrawal_and_drop": true
+      }
+    }
+  },
+  "ordered_retrieval": {
+    "siglip": {
+      "four_second_cases": [
+        {
+          "case": "AB",
+          "cuts": [
+            [
+              65536,
+              67584,
+              1,
+              16384
+            ]
+          ],
+          "observed": {
+            "en": "AB",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "BA",
+          "cuts": [
+            [
+              65536,
+              67584,
+              1,
+              16384
+            ]
+          ],
+          "observed": {
+            "en": "",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "ABA",
+          "cuts": [
+            [
+              65536,
+              67584,
+              1,
+              16384
+            ],
+            [
+              131072,
+              133120,
+              1,
+              16384
+            ]
+          ],
+          "observed": {
+            "en": "ABA",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "AAA",
+          "cuts": [],
+          "observed": {
+            "en": "",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "BBB",
+          "cuts": [],
+          "observed": {
+            "en": "",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "XX",
+          "cuts": [],
+          "observed": {
+            "en": "",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "AXB",
+          "cuts": [
+            [
+              65536,
+              67584,
+              1,
+              16384
+            ],
+            [
+              131072,
+              133120,
+              1,
+              16384
+            ]
+          ],
+          "observed": {
+            "en": "AB",
+            "zh": "",
+            "distractor": ""
+          }
+        }
+      ],
+      "three_second_development_before_flat_filter": [
+        {
+          "case": "AB",
+          "examples": "AB"
+        },
+        {
+          "case": "BA",
+          "examples": "BA"
+        },
+        {
+          "case": "ABA",
+          "examples": "ABA"
+        },
+        {
+          "case": "AAA",
+          "examples": ""
+        },
+        {
+          "case": "BBB",
+          "examples": ""
+        },
+        {
+          "case": "XX",
+          "examples": ""
+        },
+        {
+          "case": "AXB",
+          "examples": "AB"
+        },
+        {
+          "case": "AXA",
+          "examples": "ABA"
+        },
+        {
+          "case": "XBX",
+          "examples": ""
+        }
+      ],
+      "three_second_after_filter": {
+        "model": "siglip",
+        "profile": "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad",
+        "indexed": 85,
+        "cases": [
+          {
+            "case": "AB",
+            "expected": "AB",
+            "observed": {
+              "en": "AB",
+              "zh": "",
+              "examples": "AB",
+              "different_recordings": ""
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "BA",
+            "expected": "BA",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "BA",
+              "different_recordings": ""
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "ABA",
+            "expected": "ABA",
+            "observed": {
+              "en": "AB",
+              "zh": "",
+              "examples": "ABA",
+              "different_recordings": ""
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "AAA",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "BBB",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "XX",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 7
+          },
+          {
+            "case": "AXB",
+            "expected": "AB",
+            "observed": {
+              "en": "AB",
+              "zh": "",
+              "examples": "AB",
+              "different_recordings": ""
+            },
+            "flat_samples": 3
+          },
+          {
+            "case": "AXA",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 3
+          },
+          {
+            "case": "XBX",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 7
+          }
+        ],
+        "text_margin": 0.015,
+        "example_margin": 0.05,
+        "example_minimum": 0.55,
+        "removed": true,
+        "calibration": true,
+        "same_sources": true,
+        "separate_references": true,
+        "revoked_reference_rejected": true
+      },
+      "correct_order_out_of_four_and_withheld_out_of_five": {
+        "en": [
+          2,
+          5
+        ],
+        "zh": [
+          0,
+          5
+        ],
+        "examples": [
+          4,
+          5
+        ],
+        "different_recordings": [
+          0,
+          5
+        ]
+      }
+    },
+    "openclip32": {
+      "four_second_cases": [
+        {
+          "case": "AB",
+          "cuts": [
+            [
+              65536,
+              67584,
+              1,
+              16384
+            ]
+          ],
+          "observed": {
+            "en": "AB",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "BA",
+          "cuts": [
+            [
+              65536,
+              67584,
+              1,
+              16384
+            ]
+          ],
+          "observed": {
+            "en": "BA",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "ABA",
+          "cuts": [
+            [
+              65536,
+              67584,
+              1,
+              16384
+            ],
+            [
+              131072,
+              133120,
+              1,
+              16384
+            ]
+          ],
+          "observed": {
+            "en": "ABA",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "AAA",
+          "cuts": [],
+          "observed": {
+            "en": "",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "BBB",
+          "cuts": [],
+          "observed": {
+            "en": "",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "XX",
+          "cuts": [],
+          "observed": {
+            "en": "",
+            "zh": "",
+            "distractor": ""
+          }
+        },
+        {
+          "case": "AXB",
+          "cuts": [
+            [
+              65536,
+              67584,
+              1,
+              16384
+            ],
+            [
+              131072,
+              133120,
+              1,
+              16384
+            ]
+          ],
+          "observed": {
+            "en": "AB",
+            "zh": "",
+            "distractor": ""
+          }
+        }
+      ],
+      "three_second_development_before_flat_filter": [
+        {
+          "case": "AB",
+          "examples": "AB"
+        },
+        {
+          "case": "BA",
+          "examples": "BA"
+        },
+        {
+          "case": "ABA",
+          "examples": "ABA"
+        },
+        {
+          "case": "AAA",
+          "examples": ""
+        },
+        {
+          "case": "BBB",
+          "examples": ""
+        },
+        {
+          "case": "XX",
+          "examples": ""
+        },
+        {
+          "case": "AXB",
+          "examples": "AB"
+        },
+        {
+          "case": "AXA",
+          "examples": "ABA"
+        },
+        {
+          "case": "XBX",
+          "examples": ""
+        }
+      ],
+      "three_second_after_filter": {
+        "model": "openclip32",
+        "profile": "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+        "indexed": 85,
+        "cases": [
+          {
+            "case": "AB",
+            "expected": "AB",
+            "observed": {
+              "en": "AB",
+              "zh": "",
+              "examples": "AB",
+              "different_recordings": "AB"
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "BA",
+            "expected": "BA",
+            "observed": {
+              "en": "BA",
+              "zh": "",
+              "examples": "BA",
+              "different_recordings": "BA"
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "ABA",
+            "expected": "ABA",
+            "observed": {
+              "en": "ABA",
+              "zh": "",
+              "examples": "ABA",
+              "different_recordings": "ABA"
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "AAA",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "BBB",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 0
+          },
+          {
+            "case": "XX",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 7
+          },
+          {
+            "case": "AXB",
+            "expected": "AB",
+            "observed": {
+              "en": "AB",
+              "zh": "",
+              "examples": "AB",
+              "different_recordings": "AB"
+            },
+            "flat_samples": 3
+          },
+          {
+            "case": "AXA",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 3
+          },
+          {
+            "case": "XBX",
+            "expected": "",
+            "observed": {
+              "en": "",
+              "zh": "",
+              "examples": "",
+              "different_recordings": ""
+            },
+            "flat_samples": 7
+          }
+        ],
+        "text_margin": 0.015,
+        "example_margin": 0.05,
+        "example_minimum": 0.55,
+        "removed": true,
+        "calibration": true,
+        "same_sources": true,
+        "separate_references": true,
+        "revoked_reference_rejected": true
+      },
+      "correct_order_out_of_four_and_withheld_out_of_five": {
+        "en": [
+          4,
+          5
+        ],
+        "zh": [
+          0,
+          5
+        ],
+        "examples": [
+          4,
+          5
+        ],
+        "different_recordings": [
+          4,
+          5
+        ]
+      }
+    }
+  },
+  "learning": {
+    "first": {
+      "fixture": "synthetic reviewed terms with name drift",
+      "measurements": [
+        {
+          "step": 1,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": false,
+          "reviewed": true
+        },
+        {
+          "step": 2,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": false,
+          "reviewed": true
+        },
+        {
+          "step": 3,
+          "proposed": true,
+          "correct": true,
+          "raw_correct": false,
+          "reviewed": true
+        },
+        {
+          "step": 4,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": true,
+          "reviewed": true
+        },
+        {
+          "step": 5,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": true,
+          "reviewed": false
+        },
+        {
+          "step": 6,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": true,
+          "reviewed": false
+        },
+        {
+          "step": 7,
+          "proposed": true,
+          "correct": true,
+          "raw_correct": false,
+          "reviewed": true
+        },
+        {
+          "step": 8,
+          "proposed": true,
+          "correct": false,
+          "raw_correct": true,
+          "reviewed": true
+        },
+        {
+          "step": 9,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": false,
+          "reviewed": false
+        }
+      ],
+      "suggestions": 3,
+      "correct_suggestions": 2,
+      "veto_restore_and_removal_verified": true,
+      "handover_verified": true,
+      "reauthorization_required": true,
+      "automatic_edits": 0,
+      "temporary_removed": true
+    },
+    "after_change_on_same_material": {
+      "fixture": "synthetic reviewed terms with name drift",
+      "measurements": [
+        {
+          "step": 1,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": false,
+          "reviewed": true
+        },
+        {
+          "step": 2,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": false,
+          "reviewed": true
+        },
+        {
+          "step": 3,
+          "proposed": true,
+          "correct": true,
+          "raw_correct": false,
+          "reviewed": true
+        },
+        {
+          "step": 4,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": true,
+          "reviewed": true
+        },
+        {
+          "step": 5,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": true,
+          "reviewed": false
+        },
+        {
+          "step": 6,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": true,
+          "reviewed": false
+        },
+        {
+          "step": 7,
+          "proposed": true,
+          "correct": true,
+          "raw_correct": false,
+          "reviewed": true
+        },
+        {
+          "step": 8,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": true,
+          "reviewed": true
+        },
+        {
+          "step": 9,
+          "proposed": false,
+          "correct": null,
+          "raw_correct": false,
+          "reviewed": false
+        }
+      ],
+      "suggestions": 2,
+      "correct_suggestions": 2,
+      "veto_restore_and_removal_verified": true,
+      "handover_verified": true,
+      "reauthorization_required": true,
+      "automatic_edits": 0,
+      "temporary_removed": true
+    }
+  },
+  "no_private_data": true,
+  "home_gpu_run_for_this_code": false
+}

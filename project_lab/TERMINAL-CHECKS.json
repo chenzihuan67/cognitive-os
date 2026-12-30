@@ -1,0 +1,110 @@
+{
+  "system": "Linux POSIX PTY",
+  "synthetic": true,
+  "windows": false,
+  "production": false,
+  "hosted": false,
+  "columns": [
+    "review_return",
+    "temporary_studio_marker"
+  ],
+  "baseline": {
+    "commit": "c2457479e350bac3c156f5da5c67521794401127",
+    "fixtures": {
+      "arrow_fragments": [
+        "report_accepted",
+        "accepted"
+      ],
+      "paste_fragments": [
+        "report_accepted",
+        "accepted"
+      ]
+    }
+  },
+  "interim": {
+    "staged_tree": "5955c025283244643e82e7f2b66c3adc815e2fab",
+    "background_restore_error": "EIO",
+    "cases": {
+      "restore": {
+        "exit": 0,
+        "refused": true,
+        "restored": true,
+        "terminal_error": false
+      },
+      "background": {
+        "exit": 1,
+        "refused": true,
+        "restored": false,
+        "terminal_error": false
+      }
+    }
+  },
+  "final": {
+    "commit": "5d4ff6a5c827f968f3bb2ead1c570f7ff00b7f23",
+    "tree": "9b4717d524446fe70d737065e6757b4bacce639b",
+    "affected": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 83,
+            "skipped": 0,
+            "total": 83
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 88.87,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "e1777bc28bc152c289e205f4ff197d4d3d9f01bf51741f102247b688692fc70d",
+      "fingerprint": "b82fb6e239b3bcdf8d2bade97256779294ce58f6c57a61457ae4e8e97719e36b",
+      "registered": 777
+    },
+    "fixtures": {
+      "arrow_fragments": [
+        "closed",
+        "cancelled"
+      ],
+      "paste_fragments": [
+        "closed",
+        "cancelled"
+      ],
+      "arrow": [
+        "closed",
+        "cancelled"
+      ],
+      "positive": [
+        "report_accepted",
+        "accepted"
+      ],
+      "decline": [
+        "declined",
+        "cancelled"
+      ],
+      "cancel": [
+        "cancelled",
+        "cancelled"
+      ]
+    },
+    "foreground": {
+      "background": {
+        "decision_rejected": true,
+        "screen_untouched": true,
+        "buffer_preserved": true,
+        "mask_restored": true,
+        "settings": "restored"
+      },
+      "takeover": {
+        "decision_rejected": true,
+        "screen_untouched": true,
+        "buffer_preserved": true,
+        "mask_restored": true,
+        "settings": "kept_successor"
+      }
+    }
+  }
+}

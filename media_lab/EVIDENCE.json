@@ -1,0 +1,592 @@
+{
+  "base": "bd3475de02bc3968ee8344ce8f89c4ead85e2515",
+  "scope": "Only synthetic and public cases throughout branch development. The last CI did not repeat model trials.",
+  "attribution": {
+    "ci": "Final executable code on hosted machines, no GPU qualification",
+    "audit46": "compute_lab CPU execution and verification in cloud Linux",
+    "regression": "Unmodified core, compute_lab and Node in Linux",
+    "compare": "Two public clips, clip-level top result only",
+    "swap": "One frame from each clip per provider on CPU",
+    "learning": "Eight deliberately shifting examples before owner feedback",
+    "transfer_before": "Four template controls before literal quote guard",
+    "transfer_review": "Same synthetic controls after quote guard. Not accuracy estimates.",
+    "roundtrip": "Simulated approval, synthetic subtitles and one pinned public clip",
+    "strip": "Seven frame neighborhoods from each of two public clips before and after handover",
+    "ocr": "Real bounded OCR worker on synthetic signs; short Japanese failed",
+    "order": "Two stills reversed, not an action benchmark"
+  },
+  "evidence": {
+    "ci": {
+      "head": "cd56447df941e6be585e39483408c7d8c9f8cf20",
+      "run": 51990530946,
+      "jobs": [
+        {
+          "job": 160747471036,
+          "name": "isolated-video",
+          "conclusion": "success",
+          "lines": [
+            "{\"checks\": {\"appcontainer_token\": true, \"zero_capabilities\": true, \"positive_read\": true, \"job_membership\": true, \"single_process\": true, \"denied_read\": true, \"denied_write\": true, \"loopback_not_connected\": true, \"extra_process_denied\": true}, \"loopback\": \"bounded_timeout\", \"matched\": 7, \"temporary_removed\": true, \"private_approved\": false}"
+          ]
+        },
+        {
+          "job": 160747471393,
+          "name": "public (ubuntu-24.04, 3.12)",
+          "conclusion": "success",
+          "lines": [
+            "Ran 46 tests in 3.493s"
+          ]
+        },
+        {
+          "job": 160747471495,
+          "name": "public (windows-2022, 3.14)",
+          "conclusion": "success",
+          "lines": [
+            "Ran 46 tests in 15.147s",
+            "OK",
+            "  \"directml\": \"unavailable\",",
+            "  \"removed\": true,",
+            "  \"public_suite_passed\": true"
+          ]
+        }
+      ]
+    },
+    "audit46": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 4220,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 46,
+          "skipped": 0,
+          "total": 46
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "regression": {
+      "passed": true,
+      "suites": {
+        "core": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 562,
+            "skipped": 12,
+            "total": 574
+          },
+          "log_bytes": 70162,
+          "seconds": 513.196,
+          "status": "ok"
+        },
+        "node": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "tap",
+            "passed": 14,
+            "skipped": 0,
+            "total": 14
+          },
+          "log_bytes": 2733,
+          "seconds": 0.931,
+          "status": "ok"
+        },
+        "plugin": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 218,
+            "skipped": 0,
+            "total": 218
+          },
+          "log_bytes": 25694,
+          "seconds": 22.53,
+          "status": "ok"
+        }
+      }
+    },
+    "compare": {
+      "models": {
+        "siglip": {
+          "dimension": 768,
+          "seconds": 34.24,
+          "resume": {
+            "profile": "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad",
+            "total": 19,
+            "reused": 2,
+            "encoded": 17,
+            "stop": "complete"
+          },
+          "repeat_encoded": 0,
+          "answers": {
+            "射箭": {
+              "correct": true,
+              "span": [
+                30030,
+                31031,
+                1,
+                30000
+              ]
+            },
+            "打网球": {
+              "correct": true,
+              "span": [
+                15360,
+                15872,
+                1,
+                15360
+              ]
+            },
+            "archery": {
+              "correct": true,
+              "span": [
+                30030,
+                31031,
+                1,
+                30000
+              ]
+            },
+            "tennis": {
+              "correct": true,
+              "span": [
+                0,
+                512,
+                1,
+                15360
+              ]
+            }
+          }
+        },
+        "openclip32": {
+          "dimension": 512,
+          "seconds": 12.69,
+          "resume": {
+            "profile": "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+            "total": 19,
+            "reused": 2,
+            "encoded": 17,
+            "stop": "complete"
+          },
+          "repeat_encoded": 0,
+          "answers": {
+            "射箭": {
+              "correct": true,
+              "span": [
+                90090,
+                91091,
+                1,
+                30000
+              ]
+            },
+            "打网球": {
+              "correct": false,
+              "span": [
+                90090,
+                91091,
+                1,
+                30000
+              ]
+            },
+            "archery": {
+              "correct": true,
+              "span": [
+                270270,
+                271271,
+                1,
+                30000
+              ]
+            },
+            "tennis": {
+              "correct": true,
+              "span": [
+                92672,
+                93184,
+                1,
+                15360
+              ]
+            }
+          }
+        }
+      },
+      "cold_without_vectors": true,
+      "withdrawal_both": true,
+      "removed": true,
+      "device": "CPU",
+      "automatic_promotion": false
+    },
+    "swap": {
+      "result": {
+        "florence": {
+          "profile": "florence-community/Florence-2-base-ft@0b03b6f15a4a211370fb204aee4e7dd48887ea37",
+          "seconds": 116.444,
+          "checks": {
+            "archery": {
+              "span": [
+                150150,
+                151151,
+                1,
+                30000
+              ],
+              "words": 9,
+              "target_term": true,
+              "competing_term": false
+            },
+            "tennis": {
+              "span": [
+                61440,
+                61952,
+                1,
+                15360
+              ],
+              "words": 8,
+              "target_term": true,
+              "competing_term": false
+            }
+          }
+        },
+        "smol": {
+          "profile": "HuggingFaceTB/SmolVLM2-256M-Video-Instruct@9cda5c165b28c68a52e9bb542d2b89f0f6963709/frame512",
+          "seconds": 34.401,
+          "checks": {
+            "archery": {
+              "span": [
+                150150,
+                151151,
+                1,
+                30000
+              ],
+              "words": 13,
+              "target_term": true,
+              "competing_term": false
+            },
+            "tennis": {
+              "span": [
+                61440,
+                61952,
+                1,
+                15360
+              ],
+              "words": 9,
+              "target_term": true,
+              "competing_term": false
+            }
+          }
+        }
+      },
+      "device": "cpu",
+      "corrected_records_preserved": true,
+      "automatic_promotion": false,
+      "generated_memory_writes": 0,
+      "cleaned": true
+    },
+    "order": {
+      "provider": "HuggingFaceTB/SmolVLM2-256M-Video-Instruct@9cda5c165b28c68a52e9bb542d2b89f0f6963709/frame512",
+      "paired": [
+        {
+          "first": "archery",
+          "observed": [
+            "archery"
+          ],
+          "hit": true
+        },
+        {
+          "first": "tennis",
+          "observed": [
+            "archery"
+          ],
+          "hit": false
+        }
+      ],
+      "both_correct": false,
+      "scope": "two public stills, reversed; not continuous action recognition",
+      "promotion": false
+    },
+    "assessment": {
+      "retrieval_top1": {
+        "siglip": 4,
+        "openclip32": 3
+      },
+      "questions_per_encoder": 4,
+      "preferred_for_further_tests": "siglip",
+      "caption_terms": {
+        "florence": 2,
+        "smol": 2
+      },
+      "order_hits": 1,
+      "order_gate": "blocked",
+      "learning_proposals": 2,
+      "incorrect_proposals": 1,
+      "learning_gate": "owner_review_only",
+      "independent_pilot": "not_run",
+      "automatic_promotion": false,
+      "private_use": false
+    },
+    "roundtrip": {
+      "public_video": "8d029ab048f571b136a8c0afddbbac022606022ca95307a78655dbde9735a562",
+      "synthetic_subtitles": true,
+      "teacher_sources": 2,
+      "unseen_sentence_suggested": true,
+      "reviewed": true,
+      "profile": "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad",
+      "frames": 11,
+      "clock": [
+        30030,
+        31031,
+        1,
+        30000
+      ],
+      "same_image_retrieved": true,
+      "old_disabled": true,
+      "cold_pixels_equal": true,
+      "withdrawn": true,
+      "action_confirmed": false,
+      "removed": true
+    },
+    "strip": {
+      "archery": {
+        "frames": 7,
+        "anchor": [
+          150150,
+          151151,
+          1,
+          30000
+        ],
+        "pixel_digest": "547bf729cd57d5717acbd4d616ba3d96405cada968af33ea2ae1c1df165e18d9",
+        "identical_after_handover": true
+      },
+      "tennis": {
+        "frames": 7,
+        "anchor": [
+          61440,
+          61952,
+          1,
+          15360
+        ],
+        "pixel_digest": "f9237e953a6fa54278142a55fcb635bd5f7e6c544ccbede216eeed66cd551b50",
+        "identical_after_handover": true
+      }
+    },
+    "ocr": {
+      "eng7": {
+        "matched": true,
+        "found": true,
+        "reused": true,
+        "lines": 1
+      },
+      "chi_sim4": {
+        "matched": true,
+        "found": true,
+        "reused": true,
+        "lines": 1
+      },
+      "jpn3": {
+        "matched": false,
+        "found": false,
+        "reused": true,
+        "lines": 0
+      },
+      "jpn14": {
+        "matched": true,
+        "found": true,
+        "reused": true,
+        "lines": 1
+      }
+    },
+    "learning": {
+      "episodes": [
+        {
+          "trial": 1,
+          "proposed": false,
+          "correct": null,
+          "raw_matches": false,
+          "support": 0
+        },
+        {
+          "trial": 2,
+          "proposed": false,
+          "correct": null,
+          "raw_matches": false,
+          "support": 0
+        },
+        {
+          "trial": 3,
+          "proposed": true,
+          "correct": true,
+          "raw_matches": false,
+          "support": 2
+        },
+        {
+          "trial": 4,
+          "proposed": false,
+          "correct": null,
+          "raw_matches": true,
+          "support": 0
+        },
+        {
+          "trial": 5,
+          "proposed": true,
+          "correct": false,
+          "raw_matches": false,
+          "support": 3
+        },
+        {
+          "trial": 6,
+          "proposed": false,
+          "correct": null,
+          "raw_matches": false,
+          "support": 0
+        },
+        {
+          "trial": 7,
+          "proposed": false,
+          "correct": null,
+          "raw_matches": true,
+          "support": 0
+        },
+        {
+          "trial": 8,
+          "proposed": false,
+          "correct": null,
+          "raw_matches": false,
+          "support": 0
+        }
+      ],
+      "proposed": 2,
+      "correct_suggestions": 1,
+      "automatic_overwrites": 0,
+      "conflict_stops_later_suggestions": true,
+      "fixture": "synthetic exact phrase with label drift"
+    },
+    "transfer_before": {
+      "synthetic": true,
+      "scope": "same templates, four literal substitutions, no accuracy estimate",
+      "runs": 4,
+      "expected_replacement_suggestions": 4,
+      "quoted_name_false_suggestions": 4,
+      "automatic_edits": 0,
+      "observations": [
+        {
+          "one_source_abstained": true,
+          "unseen_correct": true,
+          "quoted_label_false_suggestion": true,
+          "exact_reuse_suggestions": 0,
+          "foreign_suggestions": 0,
+          "repeated_term_suggestions": 0,
+          "unchanged_before_review": true,
+          "same_after_switch": true,
+          "conflict_veto": true,
+          "removed_veto_resumes": true,
+          "withdrawn_support_abstained": true
+        },
+        {
+          "one_source_abstained": true,
+          "unseen_correct": true,
+          "quoted_label_false_suggestion": true,
+          "exact_reuse_suggestions": 0,
+          "foreign_suggestions": 0,
+          "repeated_term_suggestions": 0,
+          "unchanged_before_review": true,
+          "same_after_switch": true,
+          "conflict_veto": true,
+          "removed_veto_resumes": true,
+          "withdrawn_support_abstained": true
+        },
+        {
+          "one_source_abstained": true,
+          "unseen_correct": true,
+          "quoted_label_false_suggestion": true,
+          "exact_reuse_suggestions": 0,
+          "foreign_suggestions": 0,
+          "repeated_term_suggestions": 0,
+          "unchanged_before_review": true,
+          "same_after_switch": true,
+          "conflict_veto": true,
+          "removed_veto_resumes": true,
+          "withdrawn_support_abstained": true
+        },
+        {
+          "one_source_abstained": true,
+          "unseen_correct": true,
+          "quoted_label_false_suggestion": true,
+          "exact_reuse_suggestions": 0,
+          "foreign_suggestions": 0,
+          "repeated_term_suggestions": 0,
+          "unchanged_before_review": true,
+          "same_after_switch": true,
+          "conflict_veto": true,
+          "removed_veto_resumes": true,
+          "withdrawn_support_abstained": true
+        }
+      ]
+    },
+    "transfer_review": {
+      "synthetic": true,
+      "scope": "same templates, four literal substitutions, no accuracy estimate",
+      "runs": 4,
+      "expected_replacement_suggestions": 4,
+      "quoted_name_false_suggestions": 0,
+      "automatic_edits": 0,
+      "observations": [
+        {
+          "one_source_abstained": true,
+          "unseen_correct": true,
+          "quoted_label_false_suggestion": false,
+          "exact_reuse_suggestions": 0,
+          "foreign_suggestions": 0,
+          "repeated_term_suggestions": 0,
+          "unchanged_before_review": true,
+          "same_after_switch": true,
+          "conflict_veto": true,
+          "removed_veto_resumes": true,
+          "withdrawn_support_abstained": true
+        },
+        {
+          "one_source_abstained": true,
+          "unseen_correct": true,
+          "quoted_label_false_suggestion": false,
+          "exact_reuse_suggestions": 0,
+          "foreign_suggestions": 0,
+          "repeated_term_suggestions": 0,
+          "unchanged_before_review": true,
+          "same_after_switch": true,
+          "conflict_veto": true,
+          "removed_veto_resumes": true,
+          "withdrawn_support_abstained": true
+        },
+        {
+          "one_source_abstained": true,
+          "unseen_correct": true,
+          "quoted_label_false_suggestion": false,
+          "exact_reuse_suggestions": 0,
+          "foreign_suggestions": 0,
+          "repeated_term_suggestions": 0,
+          "unchanged_before_review": true,
+          "same_after_switch": true,
+          "conflict_veto": true,
+          "removed_veto_resumes": true,
+          "withdrawn_support_abstained": true
+        },
+        {
+          "one_source_abstained": true,
+          "unseen_correct": true,
+          "quoted_label_false_suggestion": false,
+          "exact_reuse_suggestions": 0,
+          "foreign_suggestions": 0,
+          "repeated_term_suggestions": 0,
+          "unchanged_before_review": true,
+          "same_after_switch": true,
+          "conflict_veto": true,
+          "removed_veto_resumes": true,
+          "withdrawn_support_abstained": true
+        }
+      ]
+    }
+  }
+}

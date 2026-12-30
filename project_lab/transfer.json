@@ -1,0 +1,277 @@
+{
+  "origin": "Perception Test validation, CC BY 4.0, Copyright 2022 DeepMind Technologies Limited",
+  "samples": {
+    "video_10325": {
+      "frame": "dd5e409524a8628f11002ded6da7be4af28cde211aaa7eb6c2839c00cd4efd00",
+      "media": "545210decdcf4495c4b80479e9543efa802c86fd15f9dd20acf5d39226eddd35",
+      "pts": 97000
+    },
+    "video_10398": {
+      "frame": "22de2dfcaa1c621f82cb06a15ac347b75e0d1d09c0fef18910e45d0c6f90b7d1",
+      "media": "a617db83e1b2515d84161e0ed7044aa02cb437952075f080ebeb51351f411122",
+      "pts": 98500
+    },
+    "video_10625": {
+      "frame": "888631021fc6a5068b53f851f1cd7e167b7698a65977b843b7c3787e56881fb1",
+      "media": "05c7260430d01721d0337397814f3858096be04e765c6a1ed7ba542e5e3307ff",
+      "pts": 111200
+    },
+    "video_10836": {
+      "frame": "a71e0547ab244b19927db456effb544d0e4c61da9d2621aa670b250bfb48594b",
+      "media": "b500eb74bcad0a8202134cdfd1b29014df8994443fc5fc84e238453443df9423",
+      "pts": 127488
+    },
+    "video_10842": {
+      "frame": "96b9d97b27088bdf55a32f5a0478344350954e599b8575180fc0116cdce20b6b",
+      "media": "5417a5cd902720f514bd5bd13a7fa54fada3e38b7e307c1026ab2c9ea2ec7dfd",
+      "pts": 57600
+    },
+    "video_10953": {
+      "frame": "d0bdfa03dc8de984a795238343c2c3da15e65489f166b29ac711fc07eeb0be96",
+      "media": "2d6a42e5ff7a360043bfc30b36f9d10ffb9fd280051f5d7703225e8804713131",
+      "pts": 254000
+    },
+    "video_1553": {
+      "frame": "f063e7e2b26ebf002baa5c8ba7ace8a775f85cb0cc12548c8d043090d7ee7f95",
+      "media": "73916907f7bc2ec6b09f410ccb3467ae38969e17c0df06c946fb29aafb10ec19",
+      "pts": 211000
+    },
+    "video_181": {
+      "frame": "03143049a06718c4fe52b2d67653235e79c44b7f44f506a2b3696f8789f76076",
+      "media": "66199cffc9456fb9ab25f9ee2e777aa2f22c175a853a3747fd0d0aac2e71be6e",
+      "pts": 334000
+    },
+    "video_2168": {
+      "frame": "401933e09f6e910ebe4f9aa2285b38c340608adf6dcd618ccab0d8667f8602c1",
+      "media": "7508f0f26c643dff5c93edfa3799a6712efc0c593279fcbacbbc08175dc8f25c",
+      "pts": 141500
+    },
+    "video_2292": {
+      "frame": "9b56a4413bcdac1ad11fe5bbb6fecd0244af4747da693e8287a97e3ebbf1fd6b",
+      "media": "2f23f831c416e719cb9c564dc98371131cd498744d5a590955d7d4037c583eaf",
+      "pts": 142000
+    },
+    "video_2361": {
+      "frame": "651fd96f8998ffd83d61297fbdf6d06bad9fd01184c04e95c3ed7a98fa7f9a4c",
+      "media": "67c2a5edf753c93fb019c388f8eb9689df5203b81450711af7f40fcceac7c2c5",
+      "pts": 193024
+    },
+    "video_2737": {
+      "frame": "fe028e05354039847f843eaecf7181e45258f454e73ce4b4f1f770f4ac527bf5",
+      "media": "e29bc8440b7c3cac2fbc7f4bf2ef519383775dd106aa3fe84375b39010cf7d24",
+      "pts": 158000
+    },
+    "video_284": {
+      "frame": "dca44590883186b40a99cb9b0a7b9d39869bcf41a32b4875c09dd0ab99d29f9f",
+      "media": "7e44ffdc71415f170ba252190f2976ed910b026b3ec5844e5613dd023a5a95eb",
+      "pts": 437000
+    },
+    "video_2841": {
+      "frame": "8839bbb984ed57cf9c42f078657a16d63310617b302d8674c1ed30e9edd7c0bb",
+      "media": "aa1c25eed6169e6d8e10389909e388e09c42faccb9716f8141900fbeaacef10e",
+      "pts": 102400
+    },
+    "video_3102": {
+      "frame": "6a7fd7349f9385cd342c7d0a277bd7153395ec9d92d8a2881a452c8a2e86a704",
+      "media": "6336e3e046002d2d6a07fe3e6c2740c61436394a64d7dbdf156a69237f77814a",
+      "pts": 60800
+    },
+    "video_3373": {
+      "frame": "ccce19f425daf82daae7d4fc9f8bde8ea9cb93e6a637e6e0b17fb069af5e058e",
+      "media": "74bdaaea9064707555003227fc1d0e47235598161e2c72e98d43b907aa4ac242",
+      "pts": 262000
+    },
+    "video_3815": {
+      "frame": "90cbf7902ce5867c834d88e938dc0008107e13f530b942117c7315ef4e0042fd",
+      "media": "d8cadc16c15a7d08379f0f47ed3c2230608988275e72a42e7747394cfdf5f25a",
+      "pts": 379000
+    },
+    "video_4048": {
+      "frame": "aa8ae0b31b424151dcb660472fa2c0be14419068c85043bff5cc4de49cec9977",
+      "media": "31ff7570678b8dceaf9e02261a0a947f6c96eb97e2bf9fae2f457040e331bd89",
+      "pts": 129500
+    },
+    "video_4142": {
+      "frame": "d145ad20a793356d20d53bfc55e3d11f2863bba1f5a0283fca6f2bfe00cd8642",
+      "media": "b6b26958dead1c52c9f04c577462a11af07ee65c69f8c09752b724547cdf8c5d",
+      "pts": 174000
+    },
+    "video_4575": {
+      "frame": "ba1a533ed42beb4c9db1152aee74439392b3154e2cd4757d66d49de0a28afaf0",
+      "media": "7a7e8c7ccfbded820af5d64f93be5ae59ad4c151d93bfa21d8593a967efe8004",
+      "pts": 95500
+    },
+    "video_4593": {
+      "frame": "04b5579c37dba7c6b92fe458041ba197281f0ce125c67b6c638f336ef0224ee2",
+      "media": "2f8a83e8912236fce0d0031c481537456bc6c630e92115da19daa2069407afb4",
+      "pts": 149500
+    },
+    "video_4630": {
+      "frame": "a2821112e6869c144e71a35f60dad07370c0d9048a2380c5f4cded840af68942",
+      "media": "a2b538e220f9464aa7bc243bef726a4fa106a1fadd5e1576f5ccca984fcc40bd",
+      "pts": 230000
+    },
+    "video_5179": {
+      "frame": "8c1d9124ef4436ebd633ca4e093317e7fa0956a191709600ab669cacc76d392e",
+      "media": "cc3fb7658de6970f70ebf1959c210ed777b67f2434565f0a728e19efa5c15fea",
+      "pts": 419000
+    },
+    "video_524": {
+      "frame": "c7936a76c33f7875bfd5d9d9c6d16f738ee9ba22be00e8cb600c2bb1a6edfe88",
+      "media": "bcfe06f6155c63d34c3517e337a3e779630b8a8940a5d05a56573be72327716f",
+      "pts": 407000
+    },
+    "video_5381": {
+      "frame": "e50c1ff912c14856033ea2ac9ed3c73b1ae480d61eb7ecb45f58533090f1b711",
+      "media": "84148f02cfbb658f6abe56d825fdef4ab5b56f68022db23fa1b97cd3a3fcdac9",
+      "pts": 81500
+    },
+    "video_5559": {
+      "frame": "aa338cf2955dd54762b3027da8cf4233a69e071d0fe37254561075d432fce6fc",
+      "media": "69601624522bc269aaf47f20004b8879bb135bd5832a56331e41284272f68767",
+      "pts": 145000
+    },
+    "video_5717": {
+      "frame": "12f8b2f6d2817992be493eee140d975bbcc29837238af43f3cb9ff30ca55da5f",
+      "media": "92483e9f236128877dea41941f997160ef4d70cdde310d6fe5684fb676795a18",
+      "pts": 193024
+    },
+    "video_5829": {
+      "frame": "8e9d65d4e0922e08fad96826fa4d69be93ce5abbd3e4353e47bf0d5683a4fd2d",
+      "media": "23b08381cce3c8c34278ed4ab00f9da6a82e2d84ee884c5d7803e490e50ef922",
+      "pts": 186000
+    },
+    "video_5881": {
+      "frame": "f214846b79e996063429cf1177cfe55bfd374c66c4f390d8ea4376c6e7d9f70a",
+      "media": "ac3af0227951b8b9c6b65c52fa8abb1e51a7050a229a2e78b22d0ceefbf91fac",
+      "pts": 156672
+    },
+    "video_6027": {
+      "frame": "c8dbf995fdbd69ea0261dea1ced3307c3241a2516e4de72fe35624a02941d35f",
+      "media": "20901b29d5ad0c941345e2d8e7a8f37e682fa738cfdc88abb93cf12fbbc78147",
+      "pts": 92400
+    },
+    "video_6588": {
+      "frame": "7904ede5b45d57e0cf919ab782cb1bdb97cd299bf941064815d142802516fb3b",
+      "media": "01d560e8c174aefdb93e61da34a4aca5617b83e68c9b2cd22fc216b688f0aec8",
+      "pts": 202500
+    },
+    "video_7021": {
+      "frame": "9bf1108de8655e2363c92c473285ecce9658356aca6cf31206405cabcc24aacf",
+      "media": "64166b97930a303d89d16d74e9a22ea87617d3eaae4df1a703a53b5c394b897a",
+      "pts": 174000
+    },
+    "video_8164": {
+      "frame": "1ba5e35cb362fd66e367c482c718166384b7fa725823df0122956249d0505667",
+      "media": "3b34d39f8f552e476e101fdb999e14fa9ce34efe9a537e4cce8302d7d5eaf148",
+      "pts": 96768
+    },
+    "video_8167": {
+      "frame": "a7895121baa7c6328baf276e3277632f2c100573d86783b97362ad65f1544942",
+      "media": "9d0aba060c0d599f92db007a6b91c4c81a031da5ac7e6612c0d6669dd0d1e23c",
+      "pts": 117760
+    },
+    "video_8285": {
+      "frame": "cf9bf7c3bf99ae556426bdbf3d8096f2b8702b62a9fa22e5d9ceea752aca9053",
+      "media": "df8693aef005373408e0a19a6fd8cdcd2613937a31d18c07550b46922e987944",
+      "pts": 441000
+    },
+    "video_8443": {
+      "frame": "04643901afbb74f33b6c54960a3596ed8cb9e467a222f3414f150c9347e08bcb",
+      "media": "6aef13ff13e014bdc9fa8e60387b6e7df7c7e63d6e139471ac91e8641fb1911d",
+      "pts": 297000
+    },
+    "video_8527": {
+      "frame": "77a3f3179230faf90d392d84dd046d7825bf275cbf54f6be495fba2dca3607cf",
+      "media": "fed0f0f142186c374dfd78d4325324757eb07b4da39eccd056075319d428d689",
+      "pts": 135168
+    },
+    "video_8746": {
+      "frame": "45759f440dc8b93dd74d8df1dd2bd17f02510e721c701d7ee61cf8a9afeed551",
+      "media": "44efc1afbd4f6af70035fe6c178077aa8048fb522e2e0c0e251943f69a858e9c",
+      "pts": 154000
+    },
+    "video_881": {
+      "frame": "0a741e3b182b9687c2b1a865a527da108c8342082aff1eaa873f95f156ed9c63",
+      "media": "15cd0780a852f69a82131361e1420e57bba92ae26c3875e99142baf371336c60",
+      "pts": 152576
+    },
+    "video_8966": {
+      "frame": "0089faa0a31e76fe397c682a838a884877f02f194ddfd04b660afcdea0c4a5d8",
+      "media": "4d6968d679bae58f3374acce3c465ac30355b61a0003070b782ffb85be36841b",
+      "pts": 103936
+    },
+    "video_9012": {
+      "frame": "1481f4e826772af4809c55dcd16faccc642c1f8ff9f9ed8e4e16cfc17a83887b",
+      "media": "05ff663203011dda2a5b4ca5cb467afcee688522e591ae2f64a675686283645a",
+      "pts": 287000
+    },
+    "video_9089": {
+      "frame": "1ec425234b4f96ab0e0a41786373d63017ce85a37190986a0fd800d25b143f2d",
+      "media": "b5c71843395fda8a4a69c7008d1536ffe0588c8c32c969c54899f586405b8059",
+      "pts": 334000
+    },
+    "video_9821": {
+      "frame": "408a9d43e0b96080c9679c6220a82620dc48f54b505e83a9399e85f53e051ab3",
+      "media": "4d8166c9190105baec11d169853e5c77f7c38360568e8d448f4a5f779da9076c",
+      "pts": 188000
+    },
+    "video_9940": {
+      "frame": "9596b0bedd061d21c971ff5771271434dc285c184043a0586f03f7cf0ae8bbbb",
+      "media": "500e6336848ac1c90c78c4651ee9c4d7dc634351afac5cbba3dfdc25770ea633",
+      "pts": 97792
+    }
+  },
+  "support": {
+    "Indoors in the kitchen": [
+      "video_2168",
+      "video_4048",
+      "video_8164",
+      "video_8167",
+      "video_10325",
+      "video_2292",
+      "video_8527",
+      "video_881"
+    ],
+    "Indoors in the living room or bedroom": [
+      "video_6027",
+      "video_3373",
+      "video_4142",
+      "video_284",
+      "video_5559",
+      "video_8285",
+      "video_10398",
+      "video_4575"
+    ]
+  },
+  "unlabeled": [
+    "video_10625",
+    "video_10836",
+    "video_10842",
+    "video_10953",
+    "video_1553",
+    "video_181",
+    "video_2361",
+    "video_2737",
+    "video_2841",
+    "video_3102",
+    "video_3815",
+    "video_4593",
+    "video_4630",
+    "video_5179",
+    "video_524",
+    "video_5381",
+    "video_5717",
+    "video_5829",
+    "video_5881",
+    "video_6588",
+    "video_7021",
+    "video_8443",
+    "video_8746",
+    "video_8966",
+    "video_9012",
+    "video_9089",
+    "video_9821",
+    "video_9940"
+  ]
+}

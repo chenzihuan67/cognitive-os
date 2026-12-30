@@ -39,7 +39,28 @@ def build_label():
 BUILD = build_label()
 
 
-def dispatch(app, action, args):
+def valid_detail_pin(pin):
+    from .ollama_adapter import catalog_digest
+    return catalog_digest(pin) is not None
+
+
+def inspect_model(app, name, approved=None, *, expected_pin=None):
+    from .studio_profiles import managed
+    def check(pin):
+        if expected_pin is not None and pin!=expected_pin:
+            raise tools.ModelDirectoryChanged("模型目录有变，请刷新后再核对")
+        if approved is not None:
+            approved(pin)
+        # A rejected trial cannot be used for inspection, including from
+        # the unload screen. The separate explicit unload path is unchanged.
+        app.check_model_origin("text", name, pin)
+        access = getattr(app, "remote_access", None)
+        if access is not None and managed(name,pin):
+            access.grant_revision(name,check_files=True)
+    return tools.inspect_model(name, check)
+
+
+def dispatch(app, action, args, *, request_role=None):
     if action == "remoteOwner":
         # Only the original local Studio owner token may reach this dispatcher
         # directly. The remote origin has an independent allowlisted dispatcher.
@@ -49,7 +70,11 @@ def dispatch(app, action, args):
             return app.remote_access.owner(**args)
         except Denied as exc:
             # Only the local owner can see setup guidance. Never echo supplied values.
+            if args.get("operation") in ("personalModel","personalModelClose","personalModelReapprove"):
+                raise ValueError("无法确认设备、许可或安装状态。请刷新私人模型许可核对原记录，勿重复提交。") from None
             hints = {
+                "Model permissions changed": "模型许可已变化或页面版本过旧。未保存设置，请重新打开远程访问设置核对。",
+                "Model requires verified local install": "此型号或摘要须经原工作台核验。请在本机私人模型许可中查看，未保存设置。",
                 "Already configured": "已有远程配置，请刷新后使用账号和入口管理，原设置未覆盖。",
                 "Listener unavailable": "本机监听端口不可用。请检查是否已有工作台占用，或核对远程端口设置。",
                 "Install requirements-remote.txt before enabling": "请先运行 start-remote-prerequisites.cmd，再重新启动工作台。",
@@ -67,9 +92,16 @@ def dispatch(app, action, args):
         return {"assetPage":manager.page, "assetStart":manager.start,
                 "assetPreview":manager.preview,"assetCancel":manager.cancel, "assetStatus":manager.status}[action](**args)
     if action == "snapshot":
-        return {**app.snapshot(),"build":BUILD,"remote_configurable":hasattr(app,"remote_access")}
+        data = app.snapshot()
+        access = getattr(app, "remote_access", None)
+        if access is not None:
+            access.snapshot_hints(data)
+        return {**data,"build":BUILD,"remote_configurable":access is not None}
     if action == "diagnostics":
+        from .studio_profiles import annotate
         data = tools.diagnostics(legacy=True) if args.get("legacy") is True else tools.diagnostics()
+        if data.get("models"):
+            data = dict(data, models=annotate(data["models"], getattr(app, "model_origin", None)))
         with app.assets.db() as db:
             models,loras = xl.options(db)
         if models or loras:
@@ -82,12 +114,20 @@ def dispatch(app, action, args):
         return data
     if action=="freeComfy":
         return xl.release(app)
+    if action=="describe" and args.get("kind") not in ("image","comfy"):
+        tools.require(args.get("kind") in ("text","load","unload","embedding") and
+                      (set(args)=={"kind","name"} or
+                       set(args)=={"kind","name","pin"} and valid_detail_pin(args["pin"])), "模型详情参数不符")
+        return inspect_model(app,args["name"],expected_pin=args.get("pin"))
     if action=="describe" and args.get("kind")=="comfy" and args.get("name")!=tools.comfy.NAME:
         return xl.profile(app.assets,args["name"],args.get("lora",""))
     if action == "submit" and args.get("kind") == "import":
         # Local desktop picker only. Reject any attempt to pass a client path.
         tools.require(not args.get("data"), "导入不得附带文件内容")
     if action == "submit":
+        tools.require("request_role" not in args and "personal_request" not in args, "提交来源由工作台核对")
+        if request_role is not None:
+            args["request_role"] = request_role
         args["raw"] = base64.b64decode(args.pop("data"),validate=True)
     if action == "result":
         suffix, raw = app.result(**args)
@@ -97,10 +137,70 @@ def dispatch(app, action, args):
     return methods[action](**args)
 
 
+def _local_dispatch(app, action, args):
+    """Only local handlers can consume offers made by a trusted host."""
+    if getattr(app, "_mini_demo", False):
+        if action == "diagnostics":
+            return {}
+        tools.require(action in ("snapshot", "miniExport"), "临时开发中心仅开放示例下载")
+    mini = getattr(app, "_mini_desk", None)
+    if mini is not None and action == "miniExport":
+        try:
+            return mini.export(args)
+        except Exception:
+            raise ValueError("模块或本次下载已失效，请刷新核对") from None
+    desk = getattr(app, "_owner_desk", None)
+    if desk is not None and action == "reviewAvailable":
+        # Compare only. Never acquire a handle or extend the active page's lease.
+        return desk.signal(action, args) is True
+    if desk is not None and action in ("reviewOpen", "reviewHere", "reviewLeave"):
+        return desk.signal(action, args)
+    # The separate remote handler already owns this non-reentrant lock.
+    # Never take a lane or a permission flag from the browser.
+    access = getattr(app, "remote_access", None)
+    if access is not None and action in ("run", "freeComfy"):
+        gpu = action == "freeComfy"
+        if action == "run":
+            tools.require(set(args) == {"ident"}, "请核对任务编号")
+            with app.transaction(False) as db:
+                row = db.execute("SELECT lane FROM tasks WHERE id=?", (args["ident"],)).fetchone()
+                tools.require(row and row[0] in ("gpu", "cpu"), "无法核对任务通道")
+                gpu = row[0] == "gpu"
+        if gpu:
+            from .remote_access import LaneBusy
+            try:
+                with access.gpu_guard():
+                    return dispatch(app, action, args)
+            except LaneBusy:
+                raise ValueError("本机资源正在使用或状态未确认，本次未执行。请先核对原任务。") from None
+    result = dispatch(app, action, args)
+    if action == "diagnostics" and result.get("models"):
+        review = access.checked_catalog if access is not None else app.review_imports
+        result = dict(result, models=review(result["models"]))
+    if action == "diagnostics" and access is not None:
+        result = dict(result)
+        access.install_hint(result)
+    if getattr(app, "_mini_demo", False):
+        result["mini_demo"] = True
+    if mini is not None and action == "snapshot":
+        try:
+            result["mini_offers"] = mini.offers(result["projects"])
+        except Exception:
+            # An unavailable optional package store must not break ordinary Studio.
+            result["mini_offers"] = []
+    if desk is not None and action == "snapshot":
+        desk.label_receipts(result["tasks"])
+        offer = desk.signal(action, args)
+        if offer:
+            result["local_review"] = offer
+    return result
+
+
 def server(app, companion_port=None):
     if companion_port is not None and (type(companion_port) is not int or not 1 <= companion_port <= 65535):
         raise ValueError("invalid companion port")
-    app.assets = Assets(app.path.parent, app)
+    if not getattr(app, "_mini_demo", False):
+        app.assets = Assets(app.path.parent, app)
     key = secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -144,12 +244,30 @@ def server(app, companion_port=None):
                 length, = self.headers.get_all("Content-Length",[])
                 tools.require(0 < int(length) <= 12<<20,"请求过大")
                 request = json.loads(self.rfile.read(int(length)))
-                result = dispatch(app,request["action"],request["args"])
+                result = _local_dispatch(app,request["action"],request["args"])
                 if request["action"] == "snapshot" and companion_port is not None:
                     result["companion_port"] = companion_port
                 body = json.dumps(result,ensure_ascii=False).encode()
             except Exception as exc:
-                msg = str(exc)[:180] if type(exc) in (ValueError, tools.FinishedTextError, tools.comfy.EngineFailed) else type(exc).__name__
+                if isinstance(exc, tools.InstallNotStarted):
+                    return self.send(400,json.dumps({"error":str(exc),"install_not_started":True}).encode())
+                if isinstance(exc, tools.GrantNotIssued):
+                    return self.send(400,json.dumps({"error":str(exc),"grant_not_issued":True}).encode())
+                if isinstance(exc, tools.ModelDirectoryChanged):
+                    return self.send(400,json.dumps({"error":"模型目录有变，请刷新设备后重新选择模型。"}).encode())
+                if isinstance(exc, tools.ModelNotRegistered):
+                    return self.send(400,json.dumps({"error":str(exc),"model_not_registered":True}).encode())
+                if isinstance(exc, tools.PendingLoad):
+                    return self.send(400,json.dumps({"error":str(exc),"load_pending":True}).encode())
+                if isinstance(exc, tools.PendingUnload):
+                    return self.send(400,json.dumps({"error":str(exc),"unload_pending":True}).encode())
+                if isinstance(exc, tools.ImportUnavailable):
+                    return self.send(400,json.dumps({"error":tools.ImportUnavailable.message,
+                                                     "resource_conflict":True}).encode())
+                if isinstance(exc, tools.ResourceUnavailable):
+                    return self.send(400,json.dumps({"error":"模型资源暂不可用，请核对原任务和设备。",
+                                                     "resource_conflict":True}).encode())
+                msg = str(exc)[:180] if type(exc) in (ValueError, tools.AssetUnavailable, tools.FinishedTextError, tools.comfy.EngineFailed) else type(exc).__name__
                 return self.send(400,json.dumps({"error":msg}).encode())
             self.send(200,body)
     http = ThreadingHTTPServer(("127.0.0.1",0), Handler)

@@ -1,0 +1,513 @@
+{
+  "commits": {
+    "base": "a15c9e9519981dad5116f4b13a3e6b450d2ad2d2",
+    "retirement": "b3cdc08bbc40afc6e31329606343aaad7dd14a59",
+    "expiry": "a13508a37281073ea0a0410060e38ff8afc701a2",
+    "challenges": "793b3a4b5d62ef0866bfd723d799358f9bf098b5",
+    "session_fix": "85e2711d78a081ab1507271545979305a3e6d70d",
+    "trial": "34b2cb5a4acfe168f6c87204032ae6cfca3ee572"
+  },
+  "platform": "Linux CPU",
+  "python": "3.12.14",
+  "dependencies": {
+    "av": "19.1.0",
+    "numpy": "2.5.5",
+    "Pillow": "13.0.0",
+    "pysubs2": "1.9.1"
+  },
+  "scope": {
+    "private_inputs": false,
+    "new_neural_calls": 0,
+    "windows_run": false,
+    "permanent_studio": false,
+    "hosted_ci_on_trial": false
+  },
+  "rebuilt_inflight": {
+    "before": {
+      "agree": {
+        "fresh_matches": true,
+        "old_binding_repeated": null,
+        "old_inflight_accepted": true
+      },
+      "compare": {
+        "fresh_matches": true,
+        "old_binding_repeated": true,
+        "old_inflight_accepted": true
+      },
+      "effects": {
+        "fresh_matches": true,
+        "old_binding_repeated": true,
+        "old_inflight_accepted": true
+      },
+      "guard": {
+        "fresh_matches": true,
+        "old_binding_repeated": true,
+        "old_inflight_accepted": true
+      },
+      "single": {
+        "fresh_matches": true,
+        "old_binding_repeated": null,
+        "old_inflight_accepted": true
+      },
+      "transition": {
+        "old_inflight_accepted": true,
+        "fresh_matches": true
+      }
+    },
+    "after": {
+      "agree": {
+        "fresh_matches": true,
+        "old_binding_repeated": null,
+        "old_inflight_accepted": false
+      },
+      "compare": {
+        "fresh_matches": true,
+        "old_binding_repeated": false,
+        "old_inflight_accepted": false
+      },
+      "effects": {
+        "fresh_matches": true,
+        "old_binding_repeated": false,
+        "old_inflight_accepted": false
+      },
+      "guard": {
+        "fresh_matches": true,
+        "old_binding_repeated": false,
+        "old_inflight_accepted": false
+      },
+      "single": {
+        "fresh_matches": true,
+        "old_binding_repeated": null,
+        "old_inflight_accepted": false
+      },
+      "transition": {
+        "old_inflight_accepted": false,
+        "fresh_matches": true
+      }
+    }
+  },
+  "synthetic_trial": {
+    "synthetic": true,
+    "windows": 32,
+    "frames": 320,
+    "neural_model_calls": 0,
+    "studio_recount": true,
+    "temporary_removed": true,
+    "transfer": {
+      "live_pairs": 4,
+      "cross": 5,
+      "transfer": 3,
+      "stale_handle": 1,
+      "expired": 2,
+      "withdrawn": 1,
+      "other_project_unchanged": 1
+    },
+    "predictions_sha256": "aed2f194eb84945d323c9c8f0e82632a6ddc557fbdeebe6bb52cd6ce36d1b255",
+    "scores": {
+      "midpoint": {
+        "steady": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "short_reversal": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        }
+      },
+      "shared_bias": {
+        "steady": {
+          "correct": 7,
+          "wrong": 0,
+          "held": 1
+        },
+        "short_reversal": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 5,
+          "held": 3
+        }
+      },
+      "shared_bias_guarded": {
+        "steady": {
+          "correct": 2,
+          "wrong": 0,
+          "held": 6
+        },
+        "short_reversal": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 1,
+          "held": 7
+        }
+      },
+      "corner_and_mean": {
+        "steady": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "short_reversal": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        }
+      },
+      "corner_and_mean_guarded": {
+        "steady": {
+          "correct": 2,
+          "wrong": 0,
+          "held": 6
+        },
+        "short_reversal": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        }
+      }
+    },
+    "stale_rejected": true
+  },
+  "synthetic_totals": {
+    "midpoint": {
+      "correct": 8,
+      "wrong": 24,
+      "held": 0
+    },
+    "shared_bias": {
+      "correct": 15,
+      "wrong": 5,
+      "held": 12
+    },
+    "shared_bias_guarded": {
+      "correct": 10,
+      "wrong": 1,
+      "held": 21
+    },
+    "corner_and_mean": {
+      "correct": 16,
+      "wrong": 0,
+      "held": 16
+    },
+    "corner_and_mean_guarded": {
+      "correct": 10,
+      "wrong": 0,
+      "held": 22
+    }
+  },
+  "synthetic_plans": {
+    "benchmark": "03610615106b1911de95db8d29e2b4e31be5374ceb3626a60d08bf46b915026a",
+    "transfer": "2ad8ab751756604aae1441973ed3e02bb858556d7d5cfbd077c2df464f612c49"
+  },
+  "feature_replay": {
+    "plan": "03610615106b1911de95db8d29e2b4e31be5374ceb3626a60d08bf46b915026a",
+    "public_inputs": "ea74ecce71fb64b0535b0a7baf9d4857cd5f96d701d0cba72b51fc004002e075",
+    "script": "4ceeae0e5e4f184f9dc0a810df3603e6929bdeb5075b91c2e41ba40c922873ec",
+    "prediction_hash": "3e3b36f63c9739405772b0e62ec8ca0d02ee78c04afe1cf8280a3423a46ea932",
+    "source_labels": "174d3fa7ffa0958ae1d61311f85747dd5d0a9ae3d1e21c504dd4a47e723f78c3",
+    "blind": false,
+    "cached_earlier_features": true,
+    "model_calls": 0,
+    "studio_recount": true,
+    "analysed": 58,
+    "results": {
+      "later": {
+        "before_correct": 2,
+        "after_correct": 2,
+        "before_held": 20,
+        "after_held": 20
+      },
+      "old": {
+        "before_correct": 3,
+        "after_correct": 3,
+        "before_held": 11,
+        "after_held": 11
+      },
+      "teachers": {
+        "before_held": 18,
+        "after_held": 19,
+        "before_correct": 2,
+        "after_correct": 2,
+        "before_wrong": 2,
+        "wrong_withheld": 1,
+        "after_wrong": 1
+      }
+    },
+    "oracle_disagreements": 0
+  },
+  "feature_totals": {
+    "before_correct": 7,
+    "before_wrong": 2,
+    "before_held": 49,
+    "after_correct": 7,
+    "after_wrong": 1,
+    "after_held": 50
+  },
+  "control_selection": {
+    "sensitivity": {
+      "later": {
+        "counts": {
+          "held": 20,
+          "correct_never": 2
+        },
+        "suggestions": [
+          [
+            "correct",
+            0,
+            0,
+            1001
+          ],
+          [
+            "correct",
+            0,
+            0,
+            1001
+          ]
+        ]
+      },
+      "old": {
+        "counts": {
+          "held": 11,
+          "correct_never": 3
+        },
+        "suggestions": [
+          [
+            "correct",
+            0,
+            0,
+            286
+          ],
+          [
+            "correct",
+            0,
+            0,
+            286
+          ],
+          [
+            "correct",
+            0,
+            0,
+            286
+          ]
+        ]
+      },
+      "teachers": {
+        "counts": {
+          "held": 18,
+          "correct_never": 2,
+          "wrong_conditional": 1,
+          "wrong_never": 1
+        },
+        "suggestions": [
+          [
+            "correct",
+            0,
+            0,
+            1001
+          ],
+          [
+            "correct",
+            0,
+            0,
+            1001
+          ],
+          [
+            "wrong",
+            0,
+            0,
+            1001
+          ],
+          [
+            "wrong",
+            2,
+            935,
+            1001
+          ]
+        ]
+      }
+    },
+    "plan": "ae82991f7d53ef1d16e25a85f1454958d3a85b5c812b9af9d582022bea607bc0",
+    "original": "3e3b36f63c9739405772b0e62ec8ca0d02ee78c04afe1cf8280a3423a46ea932",
+    "checksum": "7e0ea46f25169346bf40d1838c113f431e48fbd2341b5a4578d22947a63aa3c0",
+    "source_count": 58,
+    "studio_recount": true,
+    "oracle_mismatch": 0
+  },
+  "selection_columns": [
+    "grade",
+    "individual_veto_sources",
+    "combinations_vetoed",
+    "combinations_possible"
+  ],
+  "tests": {
+    "targeted_passed_overlapping": {
+      "fence": 4,
+      "deadline": 15,
+      "challenges": 4,
+      "session-check": 5
+    },
+    "initial_failure": {
+      "commit": "793b3a4b5d62ef0866bfd723d799358f9bf098b5",
+      "group": 2,
+      "passed": 106,
+      "errors": 1,
+      "diagnosis": "in-memory image review used the persistent retention gate"
+    },
+    "regression": {
+      "fingerprint": "78e5186f50181888442826bbfcafcc054873fcc0982f5627218fecbd5cad343c",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 89,
+          "skipped": 0,
+          "total": 89
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 109,
+          "skipped": 0,
+          "total": 109
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 126,
+          "skipped": 1,
+          "total": 127
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 94,
+          "skipped": 0,
+          "total": 94
+        }
+      ],
+      "complete": true,
+      "ran": 3,
+      "reused": 1,
+      "totals": {
+        "passed": 418,
+        "failed": 0,
+        "skipped": 1,
+        "expected_or_todo": 0,
+        "total": 419
+      },
+      "model_calls": 0
+    },
+    "checkpoint": [
+      [
+        1,
+        0
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        0,
+        4
+      ]
+    ],
+    "standalone_node_reader": "pass",
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    }
+  },
+  "supplemental_restore": {
+    "plan": "5c2936379d2762cd8aaec34365fd2e8761b329021ef1bd915676f954371586aa",
+    "counts": {
+      "target_paused": 1,
+      "target_restored": 1,
+      "target_rebuilt": 1,
+      "target_fresh": 1,
+      "target_withdrawn": 1,
+      "target_blocked_restore": 1,
+      "teaching_paused": 1,
+      "teaching_restored": 1,
+      "teaching_rebuilt": 1,
+      "teaching_fresh": 1,
+      "teaching_withdrawn": 1,
+      "teaching_blocked_restore": 1,
+      "control_paused": 1,
+      "control_restored": 1,
+      "control_rebuilt": 1,
+      "control_fresh": 1,
+      "control_withdrawn": 1,
+      "control_blocked_restore": 1
+    },
+    "synthetic": true,
+    "temporary_removed": true,
+    "studio_recount": true
+  }
+}

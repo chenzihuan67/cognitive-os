@@ -1,0 +1,446 @@
+{
+  "format": "cos-owner-project/1",
+  "platform": "Linux CPU",
+  "python": "3.12.14",
+  "baseline": "0cc9be5122dd87b623a8d4d5862d8762df9d2592",
+  "no_production_writes": true,
+  "windows_run": false,
+  "private_material": false,
+  "stage_one": {
+    "tree": "fa7182d63cff5081eb772d67928092c242da51ae",
+    "profile": {
+      "fingerprint": "79e75cba83ba1439c7cac6a512bf99311ec28856fcfce0497cbf7137c116ce64",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 45,
+          "skipped": 0,
+          "total": 45
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 65,
+          "skipped": 0,
+          "total": 65
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 32,
+          "skipped": 0,
+          "total": 32
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 30,
+          "skipped": 0,
+          "total": 30
+        }
+      ],
+      "profile": "studio",
+      "batches": [
+        3,
+        11,
+        15,
+        17
+      ],
+      "profile_complete": true,
+      "complete": false,
+      "ran": 4,
+      "reused": 0,
+      "totals": {
+        "passed": 172,
+        "failed": 0,
+        "skipped": 0,
+        "expected_or_todo": 0,
+        "total": 172
+      },
+      "model_calls": 0
+    },
+    "public_pairs": {
+      "clips": 8,
+      "ordered_pairs": 8,
+      "output_each": [
+        {
+          "frame_covered_cues": 0,
+          "indexed_cues": 0
+        },
+        {
+          "frame_covered_cues": 0,
+          "indexed_cues": 0,
+          "items_with_match": 0,
+          "items_without_match": 1,
+          "items_without_rows": 1
+        },
+        {
+          "frame_covered_cues": 0,
+          "indexed_cues": 1,
+          "items_with_match": 1,
+          "items_without_match": 0,
+          "items_without_rows": 1
+        },
+        {
+          "frame_covered_cues": 0,
+          "indexed_cues": 0,
+          "items_with_match": 0,
+          "items_without_match": 0,
+          "items_without_rows": 2
+        }
+      ],
+      "accepted": 32,
+      "identical_host_payloads": true,
+      "markers_absent": true,
+      "removed": true
+    }
+  },
+  "checkpoint": {
+    "commit": "46fc56b8fdeeea61a9b7deaf1a181f6cb319f8ac",
+    "tree": "d8a0bed719a6e15c100fdd921ca1f66ad7811c04",
+    "cpu": {
+      "batches": [
+        {
+          "batch": 6,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 60,
+            "skipped": 0,
+            "total": 60
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 30.45,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "5ca52d7226dab9e002079fa09a37934571b7c5ce2f0c8076d681418463d5d579",
+      "fingerprint": "22029a9d0162805ea753e9746758352b2f37d70da75befef7076e2f07d4eb955",
+      "registered": 700
+    },
+    "review": {
+      "combinations": 256,
+      "committed": false,
+      "groups": {
+        "original": {
+          "regular": {
+            "always_held": 13,
+            "changed_label": 0,
+            "constant": 3,
+            "intermittent": 10
+          },
+          "strict": {
+            "always_held": 16,
+            "changed_label": 0,
+            "constant": 1,
+            "intermittent": 9
+          }
+        },
+        "pairs": {
+          "regular": {
+            "always_held": 15,
+            "changed_label": 0,
+            "constant": 5,
+            "intermittent": 12
+          },
+          "strict": {
+            "always_held": 16,
+            "changed_label": 0,
+            "constant": 3,
+            "intermittent": 13
+          }
+        },
+        "patterns": {
+          "regular": {
+            "always_held": 6,
+            "changed_label": 0,
+            "constant": 1,
+            "intermittent": 5
+          },
+          "strict": {
+            "always_held": 9,
+            "changed_label": 0,
+            "constant": 0,
+            "intermittent": 3
+          }
+        },
+        "single": {
+          "regular": {
+            "always_held": 10,
+            "changed_label": 0,
+            "constant": 1,
+            "intermittent": 21
+          },
+          "strict": {
+            "always_held": 20,
+            "changed_label": 0,
+            "constant": 1,
+            "intermittent": 11
+          }
+        },
+        "transfer": {
+          "regular": {
+            "always_held": 7,
+            "changed_label": 0,
+            "constant": 2,
+            "intermittent": 7
+          },
+          "strict": {
+            "always_held": 11,
+            "changed_label": 0,
+            "constant": 2,
+            "intermittent": 3
+          }
+        }
+      },
+      "model_calls": 0,
+      "scores": {
+        "original": {
+          "regular": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 1,
+            "fragile_gain": 2,
+            "gain_lost_to_wrong": 0,
+            "gained": 3
+          },
+          "strict": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 1,
+            "fragile_gain": 1,
+            "gain_lost_to_wrong": 0,
+            "gained": 1
+          }
+        },
+        "pairs": {
+          "regular": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 0,
+            "fragile_gain": 2,
+            "gain_lost_to_wrong": 0,
+            "gained": 2
+          },
+          "strict": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 0,
+            "fragile_gain": 1,
+            "gain_lost_to_wrong": 0,
+            "gained": 2
+          }
+        },
+        "patterns": {
+          "regular": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 0,
+            "fragile_gain": 1,
+            "gain_lost_to_wrong": 0,
+            "gained": 1
+          },
+          "strict": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 0,
+            "fragile_gain": 0,
+            "gain_lost_to_wrong": 0,
+            "gained": 0
+          }
+        },
+        "single": {
+          "regular": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 1,
+            "fragile_gain": 2,
+            "gain_lost_to_wrong": 0,
+            "gained": 3
+          },
+          "strict": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 1,
+            "fragile_gain": 0,
+            "gain_lost_to_wrong": 0,
+            "gained": 1
+          }
+        },
+        "transfer": {
+          "regular": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 0,
+            "fragile_gain": 3,
+            "gain_lost_to_wrong": 0,
+            "gained": 3
+          },
+          "strict": {
+            "both_correct_and_wrong": 0,
+            "constant_wrong": 0,
+            "fragile_gain": 0,
+            "gain_lost_to_wrong": 0,
+            "gained": 0
+          }
+        }
+      },
+      "seal": "a2f1ad56bd750377c5710a7ed54cb7f45d6291fbe0bdb8274655d84cf6a5bacb"
+    },
+    "shapes": {
+      "regular": {
+        "always_held": 51,
+        "changed_label": 0,
+        "constant": 12,
+        "intermittent": 55
+      },
+      "strict": {
+        "always_held": 72,
+        "changed_label": 0,
+        "constant": 7,
+        "intermittent": 39
+      }
+    },
+    "outcomes": {
+      "regular": {
+        "both_correct_and_wrong": 0,
+        "constant_wrong": 2,
+        "fragile_gain": 10,
+        "gain_lost_to_wrong": 0,
+        "gained": 12
+      },
+      "strict": {
+        "both_correct_and_wrong": 0,
+        "constant_wrong": 2,
+        "fragile_gain": 2,
+        "gain_lost_to_wrong": 0,
+        "gained": 4
+      }
+    }
+  },
+  "stage_two": {
+    "tree": "304e7721fb172f455d14ebf405ce2bbbcf58b171",
+    "cpu": {
+      "batches": [
+        {
+          "batch": 2,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 22,
+            "skipped": 0,
+            "total": 22
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 13.25,
+          "temporary_removed": true
+        },
+        {
+          "batch": 7,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 42,
+            "skipped": 0,
+            "total": 42
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 43.82,
+          "temporary_removed": true
+        },
+        {
+          "batch": 15,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 35,
+            "skipped": 0,
+            "total": 35
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 113.29,
+          "temporary_removed": true
+        },
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 31,
+            "skipped": 0,
+            "total": 31
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 73.68,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "3cb99711e93a1dd888794515e621f159307437778f4bde9fa0678ea9024ecf13",
+      "fingerprint": "158ecbcbaa29d4d09bda5d575d6da16bd2961a343584a35c03da72343dd52c07",
+      "registered": 704
+    },
+    "public_replay": {
+      "frozen": "a2f1ad56bd750377c5710a7ed54cb7f45d6291fbe0bdb8274655d84cf6a5bacb",
+      "groups_matching": 5,
+      "real_vector_cases": 26,
+      "checkpoints": 16,
+      "error_changes": {
+        "regular": {
+          "still_wrong": 2,
+          "corrected": 0,
+          "wrong_to_held": 0,
+          "new_errors": 1
+        },
+        "strict": {
+          "still_wrong": 1,
+          "corrected": 0,
+          "wrong_to_held": 1,
+          "new_errors": 0
+        }
+      },
+      "removals": {
+        "regular": {
+          "fragile_gain": 2,
+          "gain_lost_to_wrong": 0
+        },
+        "strict": {
+          "fragile_gain": 1,
+          "gain_lost_to_wrong": 0
+        }
+      },
+      "committed": false,
+      "model_calls": 0
+    }
+  },
+  "last": {
+    "commit": "af40a8db57057fbb8165d92a52c0414d9080b1a6",
+    "tree": "08bbcc6c4476f9868ea83bee0cdc55d14ee978ea",
+    "host_and_removal_tests": 17,
+    "skip": 0,
+    "fail": 0,
+    "interrupt": {
+      "interrupted": "cancelled",
+      "peer": "accepted",
+      "cleaned": true,
+      "system": "Linux"
+    },
+    "combination": {
+      "accepted": [
+        "sound",
+        "duration",
+        "cues",
+        "reel_cues",
+        "paired"
+      ],
+      "host_closed": true,
+      "stale_source_blocked": true,
+      "temporary_removed": true
+    }
+  }
+}

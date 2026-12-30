@@ -1,0 +1,763 @@
+{
+  "agreement": {
+    "model_calls": 0,
+    "plan": "a3ba5324baf9aa36dc355b16ca891fe07ad3817f8b01e129bd9c1fffc6496b34",
+    "reports": {
+      "regular": {
+        "after": {
+          "cases": 26,
+          "conflicting_nonempty": 0,
+          "correct": 4,
+          "dropped": {
+            "correct_to_held": 4,
+            "wrong_to_held": 2
+          },
+          "held": 21,
+          "insufficient_without_conflict": 21,
+          "wrong": 1
+        },
+        "before": {
+          "cases": 26,
+          "conflicting_nonempty": 0,
+          "correct": 4,
+          "dropped": {
+            "correct_to_held": 1,
+            "wrong_to_held": 1
+          },
+          "held": 21,
+          "insufficient_without_conflict": 21,
+          "wrong": 1
+        }
+      },
+      "strict": {
+        "after": {
+          "cases": 26,
+          "conflicting_nonempty": 0,
+          "correct": 1,
+          "dropped": {
+            "correct_to_held": 2,
+            "wrong_to_held": 1
+          },
+          "held": 25,
+          "insufficient_without_conflict": 25,
+          "wrong": 0
+        },
+        "before": {
+          "cases": 26,
+          "conflicting_nonempty": 0,
+          "correct": 3,
+          "dropped": {
+            "wrong_to_held": 1
+          },
+          "held": 22,
+          "insufficient_without_conflict": 22,
+          "wrong": 1
+        }
+      }
+    },
+    "seal": "52c15040428839dcc95ab4d08a5602ffe3fe5d734d4784a8006426e369a731b6",
+    "views": [
+      "native",
+      "square",
+      "codec"
+    ]
+  },
+  "base": "a480bf5",
+  "code": [
+    "0261c7c3f7e1d10424765a0c88a09c250ba6cb7f",
+    "dade10ea2cbe4956fc8df556a99f3891b437483c"
+  ],
+  "corrected_log_counts": [
+    43,
+    45
+  ],
+  "interrupted_run": {
+    "counted": false,
+    "first_group_passed": 104,
+    "second": "test not completed"
+  },
+  "native": {
+    "overall": {
+      "all_within": false,
+      "clips": 56,
+      "eligible": 35,
+      "minimum_bytes": 186282288,
+      "minimum_within": false,
+      "oversize": 0,
+      "plane_matches": 175,
+      "rgb_matches": 175,
+      "smaller_controls": 35,
+      "trial_bytes": 80875114,
+      "verified": 35
+    },
+    "plan": "a522f76047c15fa633867d977ca03d93903d2cb462dfc475b3c108e1b3cb41e8",
+    "seal": "c0a1d41073317fe6f8ef437f0b4ff0b6b5da16d6b5f9cf4f32ef5512783596ab",
+    "teachers": {
+      "all_within": false,
+      "clips": 30,
+      "eligible": 17,
+      "minimum_bytes": 97164341,
+      "minimum_within": true,
+      "oversize": 0,
+      "plane_matches": 85,
+      "rgb_matches": 85,
+      "smaller_controls": 17,
+      "trial_bytes": 35325064,
+      "verified": 17
+    }
+  },
+  "platform": "Linux CPU",
+  "preprocessing": {
+    "plan": "40575b8ba91d17bdfd6ce6a55238121c5d11970d0a41b3a5e9b6898da2b66ea6",
+    "prior": "b634779857fe4bf9384ea069910eaed6e2058711558f17a96dbe5a0f2df023a3",
+    "reports": {
+      "regular": {
+        "codec_counts_match_studio": true,
+        "controls": {
+          "codec": {
+            "after": {
+              "correct": 5,
+              "disagreement": 0,
+              "held": 20,
+              "wrong": 1
+            },
+            "before": {
+              "correct": 4,
+              "disagreement": 1,
+              "held": 21,
+              "wrong": 1
+            }
+          },
+          "native": {
+            "after": {
+              "correct": 8,
+              "disagreement": 0,
+              "held": 15,
+              "wrong": 3
+            },
+            "before": {
+              "correct": 5,
+              "disagreement": 0,
+              "held": 19,
+              "wrong": 2
+            }
+          },
+          "square": {
+            "after": {
+              "correct": 5,
+              "disagreement": 2,
+              "held": 19,
+              "wrong": 2
+            },
+            "before": {
+              "correct": 4,
+              "disagreement": 1,
+              "held": 21,
+              "wrong": 1
+            }
+          }
+        },
+        "cross": {
+          "native_to_square": {
+            "all": {
+              "after": {
+                "correct": 5,
+                "disagreement": 2,
+                "held": 19,
+                "transitions": {
+                  "correct_to_held": 3,
+                  "wrong_to_held": 1
+                },
+                "wrong": 2
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              }
+            },
+            "cases": {
+              "after": {
+                "correct": 6,
+                "disagreement": 2,
+                "held": 19,
+                "transitions": {
+                  "correct_to_held": 2,
+                  "wrong_to_held": 2
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 2,
+                "held": 21,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              }
+            },
+            "openclip32": {
+              "after": {
+                "correct": 5,
+                "disagreement": 2,
+                "held": 18,
+                "transitions": {
+                  "correct_to_held": 3,
+                  "held_to_wrong": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 3
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              }
+            },
+            "siglip": {
+              "after": {
+                "correct": 8,
+                "disagreement": 0,
+                "held": 16,
+                "transitions": {
+                  "wrong_to_held": 1
+                },
+                "wrong": 2
+              },
+              "before": {
+                "correct": 5,
+                "disagreement": 0,
+                "held": 19,
+                "transitions": {},
+                "wrong": 2
+              }
+            },
+            "teachers": {
+              "after": {
+                "correct": 7,
+                "disagreement": 0,
+                "held": 16,
+                "transitions": {
+                  "correct_to_held": 2,
+                  "held_to_correct": 1,
+                  "held_to_wrong": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 3
+              },
+              "before": {
+                "correct": 6,
+                "disagreement": 1,
+                "held": 18,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "held_to_correct": 2
+                },
+                "wrong": 2
+              }
+            }
+          },
+          "square_to_codec": {
+            "all": {
+              "after": {
+                "correct": 5,
+                "disagreement": 0,
+                "held": 20,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "held_to_correct": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {},
+                "wrong": 1
+              }
+            },
+            "cases": {
+              "after": {
+                "correct": 1,
+                "disagreement": 2,
+                "held": 24,
+                "transitions": {
+                  "correct_to_held": 4,
+                  "held_to_wrong": 1,
+                  "wrong_to_held": 2
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 3,
+                "disagreement": 2,
+                "held": 23,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 0
+              }
+            },
+            "openclip32": {
+              "after": {
+                "correct": 6,
+                "disagreement": 1,
+                "held": 19,
+                "transitions": {
+                  "held_to_correct": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 2,
+                "held": 21,
+                "transitions": {},
+                "wrong": 1
+              }
+            },
+            "siglip": {
+              "after": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 20,
+                "transitions": {
+                  "correct_to_held": 1
+                },
+                "wrong": 2
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {},
+                "wrong": 1
+              }
+            },
+            "teachers": {
+              "after": {
+                "correct": 7,
+                "disagreement": 0,
+                "held": 17,
+                "transitions": {
+                  "held_to_correct": 2
+                },
+                "wrong": 2
+              },
+              "before": {
+                "correct": 6,
+                "disagreement": 1,
+                "held": 19,
+                "transitions": {
+                  "held_to_correct": 2
+                },
+                "wrong": 1
+              }
+            }
+          }
+        },
+        "end_to_end": {
+          "after": {
+            "correct_to_held": 3,
+            "wrong_to_held": 2
+          },
+          "before": {
+            "correct_to_held": 1,
+            "wrong_to_held": 1
+          }
+        }
+      },
+      "strict": {
+        "codec_counts_match_studio": true,
+        "controls": {
+          "codec": {
+            "after": {
+              "correct": 3,
+              "disagreement": 0,
+              "held": 23,
+              "wrong": 0
+            },
+            "before": {
+              "correct": 4,
+              "disagreement": 1,
+              "held": 21,
+              "wrong": 1
+            }
+          },
+          "native": {
+            "after": {
+              "correct": 3,
+              "disagreement": 0,
+              "held": 22,
+              "wrong": 1
+            },
+            "before": {
+              "correct": 3,
+              "disagreement": 0,
+              "held": 21,
+              "wrong": 2
+            }
+          },
+          "square": {
+            "after": {
+              "correct": 4,
+              "disagreement": 1,
+              "held": 21,
+              "wrong": 1
+            },
+            "before": {
+              "correct": 4,
+              "disagreement": 1,
+              "held": 21,
+              "wrong": 1
+            }
+          }
+        },
+        "cross": {
+          "native_to_square": {
+            "all": {
+              "after": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "held_to_correct": 2,
+                  "held_to_wrong": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {
+                  "held_to_correct": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              }
+            },
+            "cases": {
+              "after": {
+                "correct": 2,
+                "disagreement": 1,
+                "held": 23,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "held_to_wrong": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 2,
+                "disagreement": 0,
+                "held": 24,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "wrong_to_held": 2
+                },
+                "wrong": 0
+              }
+            },
+            "openclip32": {
+              "after": {
+                "correct": 3,
+                "disagreement": 1,
+                "held": 23,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "held_to_correct": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 0
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {
+                  "held_to_correct": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              }
+            },
+            "siglip": {
+              "after": {
+                "correct": 4,
+                "disagreement": 0,
+                "held": 20,
+                "transitions": {
+                  "held_to_correct": 1,
+                  "held_to_wrong": 1
+                },
+                "wrong": 2
+              },
+              "before": {
+                "correct": 3,
+                "disagreement": 0,
+                "held": 21,
+                "transitions": {},
+                "wrong": 2
+              }
+            },
+            "teachers": {
+              "after": {
+                "correct": 4,
+                "disagreement": 0,
+                "held": 21,
+                "transitions": {
+                  "held_to_correct": 1
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 5,
+                "disagreement": 0,
+                "held": 20,
+                "transitions": {
+                  "correct_to_held": 1,
+                  "held_to_correct": 3,
+                  "wrong_to_held": 1
+                },
+                "wrong": 1
+              }
+            }
+          },
+          "square_to_codec": {
+            "all": {
+              "after": {
+                "correct": 3,
+                "disagreement": 0,
+                "held": 23,
+                "transitions": {
+                  "correct_to_held": 2,
+                  "held_to_correct": 1,
+                  "wrong_to_held": 1
+                },
+                "wrong": 0
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {},
+                "wrong": 1
+              }
+            },
+            "cases": {
+              "after": {
+                "correct": 1,
+                "disagreement": 0,
+                "held": 25,
+                "transitions": {
+                  "correct_to_held": 3,
+                  "wrong_to_held": 1
+                },
+                "wrong": 0
+              },
+              "before": {
+                "correct": 2,
+                "disagreement": 2,
+                "held": 24,
+                "transitions": {
+                  "correct_to_held": 2,
+                  "wrong_to_held": 1
+                },
+                "wrong": 0
+              }
+            },
+            "openclip32": {
+              "after": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 22,
+                "transitions": {
+                  "wrong_to_held": 1
+                },
+                "wrong": 0
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {},
+                "wrong": 1
+              }
+            },
+            "siglip": {
+              "after": {
+                "correct": 3,
+                "disagreement": 0,
+                "held": 22,
+                "transitions": {
+                  "correct_to_held": 2,
+                  "held_to_correct": 1
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {},
+                "wrong": 1
+              }
+            },
+            "teachers": {
+              "after": {
+                "correct": 6,
+                "disagreement": 0,
+                "held": 19,
+                "transitions": {
+                  "held_to_correct": 2
+                },
+                "wrong": 1
+              },
+              "before": {
+                "correct": 4,
+                "disagreement": 1,
+                "held": 21,
+                "transitions": {},
+                "wrong": 1
+              }
+            }
+          }
+        },
+        "end_to_end": {
+          "after": {
+            "correct_to_held": 2,
+            "held_to_correct": 2,
+            "wrong_to_held": 1
+          },
+          "before": {
+            "held_to_correct": 1,
+            "wrong_to_held": 1
+          }
+        }
+      }
+    },
+    "seal": "579ac5fe84b3f2ed9ca2bd7e7c382219ff96740a589dad527dfab45e08bc5c7a"
+  },
+  "protocols": [
+    {
+      "protocol": "Same known 56 sources and 22+8 teaching / 26 cases from studio_trial. No tuning or new test claims. Hold selection and reviewed labels fixed. Reuse validated five-display features of originals. Add B, direct forced-square 224x224 PIL resize as in project trial without codec, and C, the same resize plus one MPEG-4 encode/decode. Require same source PTS and five unique derived display frames. Grade ordinary and strict, before and after, including transitions. Contrast all-original against B then B against C. For each contrast, switch queries only and examples only. As a diagnostic switch just OpenCLIP or just SigLIP 2. Count disagreement and changed outcomes separately. Require C to reproduce the actual prior Studio totals. Original features may not be copied as evidence for transformed pixels. No changes to default decisions. On the separate prior audio set check integer sample boundaries vs exact frame-origin alignment, with no rounding in authorized matching.\n",
+      "sha256": "40575b8ba91d17bdfd6ce6a55238121c5d11970d0a41b3a5e9b6898da2b66ea6"
+    },
+    {
+      "protocol": "Exploratory follow-up after seeing original budget 160 MiB and the sample-grid mismatch. Lossless display probe on all 56 previously used sources with PyAV libx264rgb, veryfast CRF 0, 1 fps, no B frames, compare five native RGB frame sizes and bytes per source; report individual caps and combined storage, no bypass. Single-source acoustic projection: preserve the original 16 kHz clock, four previously selected display intervals, assign a pulse only if the full sample fits in one interval, mark straddles and tails instead of stretching or merging, require exact reconstruction of source time and check against native frame linkage. Check every pulse and samples on either side of each boundary, no classifier. No new runtime grants.\n",
+      "sha256": "c27c49340b47efaaf834e5b3d056004a0d8b260dfa9ac1d6a694ae57d445f361"
+    },
+    {
+      "protocol": "Exploratory storage control after the RGB size result. For the same prior 56 authorized public sources in role order, keep the five exact display observations and their PTS association with the earlier validated reference. If the native decoder yields 8-bit yuv420p without rotation conversion, try PyAV libx264 CRF 0 with preset veryfast and no B frames and no RGB conversion. Verify exact YUV bytes and downstream RGB bytes after decode. A miss in either excludes that candidate. Compare the aggregate budget for this representation and for the smaller of each verified representation and its original. Report failed eligibility, size caps and unsupported cases. No bypass, retention, automatic migration, training or timeline use.\n",
+      "sha256": "a522f76047c15fa633867d977ca03d93903d2cb462dfc475b3c108e1b3cb41e8"
+    },
+    {
+      "protocol": "Exploratory after inspecting native, square and codec results. Measure whether requiring agreement on transformed versions erases real correct suggestions, and whether the same wrong label survives. Use the same 26 previous cases, both teaching states and both rules. Retain only nonempty consensus of both encoders on all three views. Evaluate separately, never multiply sample size by the number of variants. Verify each participating arm against the prior summaries. Report stable wrong, correct lost and number of conflicting nonempty labels. Do not return any labels, do not add variants as teachers and do not enable this filter by default.\n",
+      "sha256": "a3ba5324baf9aa36dc355b16ca891fe07ad3817f8b01e129bd9c1fffc6496b34"
+    }
+  ],
+  "regression": {
+    "additional": 7,
+    "failed": 0,
+    "fingerprint": "4e6c3920da7b336ce7dcd98ac3a91bb392b84bd2c29a05f46267a9efd733070b",
+    "initial": {
+      "batches": "81a064d9423443ed6d38fb2a707055cc88a54e9a6678b87e7ad0ac6d49eb4005",
+      "cases": "84545cd2c365be52122bb5375b0f2b92f81383e73efdc7f056ddd1b9548ea75b",
+      "failures": 0,
+      "fingerprint": "50bb8ca1c234d6c9e4c2d18d7f0a1c6e73d0acb1745f490c125f54ee7ef1b21b",
+      "group_count": 15,
+      "model_calls": 0,
+      "modules": 66,
+      "skipped": 0,
+      "total": 560
+    },
+    "names": "e922bd9de183067f239734aa88f254892b803255a2ec5864a78f59c6b778c8d3",
+    "passed": 567,
+    "skipped": 0,
+    "unique": 567
+  },
+  "rgb": {
+    "clips": 56,
+    "display_matches": 280,
+    "lossless_bytes": 313803243,
+    "per_file_oversize": 0,
+    "seal": "a2a03cd945d9d5b8f7fa359b5700b46e57d3e6794aaf05fb13dc0d7ffe55d219",
+    "source_bytes": 298395494,
+    "teacher_bytes": 152133385,
+    "total_budget": 167772160,
+    "within_byte_budget": false
+  },
+  "single_source": {
+    "all_exact": 0,
+    "cuts": 72,
+    "ends_match": 0,
+    "exact_cuts": 3,
+    "exact_internal": 570,
+    "full_match": 0,
+    "internal": 10169,
+    "items": 24,
+    "near_and_end": 0,
+    "near_grid": 4,
+    "projection": {
+      "boundary_mapped": 147,
+      "boundary_straddle": 69,
+      "pulse_mapped": 245
+    },
+    "projection_seal": "51d80bb792069fcbcdb1f6ee28692a41e4905bb055ea1b56ca496d2999063067",
+    "seal": "6feaf754341c9c2e0f6c56098755d7052264eb282d5df17a7bca162821e7911e"
+  },
+  "subset": {
+    "batch_recovered": true,
+    "case_list": "cf4fa59cbac180a981635139c5f5615603e6ef5a6af47950311b57ffbc4c4956",
+    "model_calls": 0,
+    "modules": [
+      "test_derivative_trial",
+      "test_pcm",
+      "test_pulse_origin",
+      "test_reel",
+      "test_regression",
+      "test_sample_projection",
+      "test_traces"
+    ],
+    "status": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 54,
+      "skipped": 0,
+      "total": 54
+    }
+  },
+  "workers": [
+    {
+      "new_encodings": 560,
+      "shard": 0,
+      "validated_records": 56
+    },
+    {
+      "new_encodings": 560,
+      "shard": 1,
+      "validated_records": 56
+    }
+  ]
+}

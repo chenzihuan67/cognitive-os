@@ -1,0 +1,102 @@
+{
+  "base": "2ca7ec910c0db26295b44b458fc87b558da4378e",
+  "code": "6f9f7f981240116d81ddf61abfb8826943e5cf72",
+  "platform": "Linux CPU",
+  "windows_run": false,
+  "household_gpu": false,
+  "externally_hosted_inference": false,
+  "source": "Perception Test public validation clips",
+  "exact_times": {
+    "plan": "ccd7fcde687f328098f8acd8898fe7d37397075749207a226aa53d65108ba93e",
+    "method": "014487a6e762b2613106f64a28abeda303928ad774c6e1b1bfaa552a84f499f7",
+    "stats": {
+      "action_requests": 94,
+      "action_sampled": 86,
+      "batch_calls": 19,
+      "files": 19,
+      "frames": 8892,
+      "sound_requests": 89,
+      "sound_sampled": 74,
+      "unique_intervals": 183,
+      "sound_partial_frame": 12,
+      "empty_source": 3,
+      "sound_repeated_frame": 3,
+      "action_partial_frame": 8
+    },
+    "model_calls": 0,
+    "temporary_removed": true,
+    "oracle_mismatches": 0,
+    "studio_recount": true
+  },
+  "synthetic": {
+    "windows": 3403,
+    "clock": "synthetic",
+    "deltas": 0,
+    "plan": "8af87aa3a4d48dea5d059661ee30227a14431b25a0c6b638f375776ed30ca119",
+    "stats": {
+      "sampled": 2366,
+      "repeated_frame": 575,
+      "partial_frame": 462,
+      "batches": 54,
+      "converted": 1236,
+      "denied_malformed": 4
+    }
+  },
+  "previous_controls_digest": "7533b56f80ea94cd5dcd53a98926261b30d33aa3349563b58bcf17f378d4fc2f",
+  "synthetic_reproduction_tests": 6,
+  "regression": {
+    "project": {
+      "passed": 392,
+      "failed": 0,
+      "skipped": 1,
+      "expected_or_todo": 0,
+      "total": 393
+    },
+    "groups": [
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 89,
+        "skipped": 0,
+        "total": 89
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 85,
+        "skipped": 0,
+        "total": 85
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 125,
+        "skipped": 1,
+        "total": 126
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 93,
+        "skipped": 0,
+        "total": 93
+      }
+    ],
+    "resumed": 3,
+    "reopened": 4,
+    "separate_node_passed": 1,
+    "media": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 113,
+      "skipped": 0,
+      "total": 113
+    },
+    "model_calls": 0
+  }
+}

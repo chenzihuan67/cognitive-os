@@ -1,0 +1,436 @@
+{
+  "attribution": "Perception Test validation, Copyright 2022 DeepMind Technologies Limited, CC BY 4.0. Derived selection, public labels, hashes and aggregate counts. https://github.com/google-deepmind/perception_test",
+  "code": "4e8f7093ee0463e88f50077c087cf5ac1b55c6d7",
+  "coverage": {
+    "external_inference": false,
+    "household_gpu": false,
+    "private_inputs": false,
+    "resident_studio": false,
+    "weights_updated": false,
+    "windows": false
+  },
+  "deletions": {
+    "code": "f6ac279f94ed20b5e3ad94bd56f1860ac9ab88442ba54db388fb99c5a87a0dbc",
+    "comparisons": 5120,
+    "counts": {
+      "controls": {
+        "centroid": {
+          "changed_targets": 0,
+          "correct": 130,
+          "held": 110,
+          "wrong": 80
+        },
+        "regular": {
+          "changed_targets": 0,
+          "correct": 90,
+          "held": 200,
+          "wrong": 30
+        },
+        "regular_control": {
+          "changed_targets": 1,
+          "correct": 81,
+          "held": 209,
+          "held_to_correct": 1,
+          "wrong": 30
+        },
+        "strict": {
+          "changed_targets": 0,
+          "correct": 60,
+          "held": 230,
+          "wrong": 30
+        },
+        "strict_control": {
+          "changed_targets": 0,
+          "correct": 60,
+          "held": 230,
+          "wrong": 30
+        }
+      },
+      "teachers": {
+        "centroid": {
+          "changed_targets": 17,
+          "correct": 304,
+          "correct_to_held": 7,
+          "held": 236,
+          "held_to_correct": 25,
+          "held_to_wrong": 7,
+          "wrong": 164,
+          "wrong_to_held": 19,
+          "wrong_to_wrong": 1
+        },
+        "regular": {
+          "changed_targets": 11,
+          "correct": 196,
+          "correct_to_held": 13,
+          "held": 450,
+          "held_to_correct": 11,
+          "held_to_wrong": 8,
+          "wrong": 58,
+          "wrong_to_held": 16
+        },
+        "regular_control": {
+          "changed_targets": 9,
+          "correct": 176,
+          "correct_to_held": 10,
+          "held": 470,
+          "held_to_correct": 10,
+          "held_to_wrong": 8,
+          "wrong": 58,
+          "wrong_to_held": 16
+        },
+        "strict": {
+          "changed_targets": 9,
+          "correct": 129,
+          "correct_to_held": 14,
+          "held": 531,
+          "held_to_correct": 11,
+          "held_to_wrong": 1,
+          "wrong": 44,
+          "wrong_to_held": 23
+        },
+        "strict_control": {
+          "changed_targets": 8,
+          "correct": 128,
+          "correct_to_held": 14,
+          "held": 532,
+          "held_to_correct": 10,
+          "held_to_wrong": 1,
+          "wrong": 44,
+          "wrong_to_held": 23
+        }
+      }
+    },
+    "decisions": "06f7fb17c1883ca907f574a97148c419e9cc0ce70bd4eb903651e968f54c1ad1",
+    "plan": "835311a4e8300717f33702a402924538a1d5d2dbb1e668cb4bf4e875b5539fe1",
+    "seal": "cb30b7db2c8c022731a49506a9954825c5a518dae833adb8c810541f1ec6450a",
+    "studio_recount": true
+  },
+  "diagnostics": {
+    "comparisons": 160,
+    "crosscheck": true,
+    "flat": 0,
+    "helper_sha256": "678e752703c2897b02457d89b6df6ad96b57cd9019026f58378a6d19cef75ad1",
+    "near_threshold": 0.99995,
+    "order_reversal": true,
+    "partitions": 4,
+    "plan": "f34ee96d05bb22e06ae2d138537c8f39f83d480e63ff72085e1bc66ac2047747",
+    "profile_reversal": true,
+    "profiles": [
+      {
+        "max_cosine": 0.9786309505248687,
+        "near_pairs": 0
+      },
+      {
+        "max_cosine": 0.985111894224283,
+        "near_pairs": 0
+      }
+    ],
+    "prompt_sha256": [
+      "5a65e224364952cbaf70007b66a1f0da2054cde0a08976e0d597934c26020f30",
+      "10fc77afeb3ed25414362bcff2f2b68178ab11ce387b58fb52894cf685b939bb"
+    ],
+    "reasons": {
+      "centroid": {
+        "disagree": 11,
+        "suggested": 21
+      },
+      "regular": {
+        "disagree": 1,
+        "suggested": 12,
+        "withheld_by_encoder": 19
+      },
+      "regular_control": {
+        "disagree": 1,
+        "suggested": 11,
+        "withheld_by_encoder": 20
+      },
+      "strict": {
+        "suggested": 9,
+        "withheld_by_encoder": 23
+      },
+      "strict_control": {
+        "suggested": 9,
+        "withheld_by_encoder": 23
+      }
+    },
+    "seal": "cb30b7db2c8c022731a49506a9954825c5a518dae833adb8c810541f1ec6450a",
+    "text_votes": "d52bdf4b756146210aa09ab4ae6a18843f9b6f5e925debe7408693e6dfd78d84"
+  },
+  "features": {
+    "image_encodings": 320,
+    "new": 32,
+    "reopen": {
+      "image_encodings": 0,
+      "new": 0,
+      "reused": 64
+    },
+    "reused": 32,
+    "target_clock_positions": 160
+  },
+  "outcomes": {
+    "methods": {
+      "centroid": {
+        "correct": 13,
+        "held": 11,
+        "unavailable": 0,
+        "wrong": 8
+      },
+      "regular": {
+        "correct": 9,
+        "held": 20,
+        "unavailable": 0,
+        "wrong": 3
+      },
+      "regular_control": {
+        "correct": 8,
+        "held": 21,
+        "unavailable": 0,
+        "wrong": 3
+      },
+      "strict": {
+        "correct": 6,
+        "held": 23,
+        "unavailable": 0,
+        "wrong": 3
+      },
+      "strict_control": {
+        "correct": 6,
+        "held": 23,
+        "unavailable": 0,
+        "wrong": 3
+      }
+    },
+    "represented_classes": 2,
+    "seal": "cb30b7db2c8c022731a49506a9954825c5a518dae833adb8c810541f1ec6450a",
+    "targets": 32
+  },
+  "parent": "SCENE-HOLDOUT.json",
+  "post_score_counts": {
+    "labels": [
+      "living_bedroom",
+      "kitchen",
+      "outdoors",
+      "bathroom"
+    ],
+    "regular_and_text_same_error": {
+      "0_as_1": 3
+    },
+    "text_choices": {
+      "1": 26,
+      "3": 1,
+      "None": 5
+    }
+  },
+  "runner_sha256": "641d9ad7119ad547769c6ac0c857084ba6bced20ad7f36168a58eb618991991e",
+  "secondary": {
+    "annotation": "174d3fa7ffa0958ae1d61311f85747dd5d0a9ae3d1e21c504dd4a47e723f78c3",
+    "by_class": {
+      "centroid": {
+        "kitchen": {
+          "correct": 8,
+          "held": 6,
+          "unavailable": 0,
+          "wrong": 2
+        },
+        "living_bedroom": {
+          "correct": 5,
+          "held": 5,
+          "unavailable": 0,
+          "wrong": 6
+        }
+      },
+      "regular": {
+        "kitchen": {
+          "correct": 7,
+          "held": 9,
+          "unavailable": 0,
+          "wrong": 0
+        },
+        "living_bedroom": {
+          "correct": 2,
+          "held": 11,
+          "unavailable": 0,
+          "wrong": 3
+        }
+      },
+      "regular_control": {
+        "kitchen": {
+          "correct": 7,
+          "held": 9,
+          "unavailable": 0,
+          "wrong": 0
+        },
+        "living_bedroom": {
+          "correct": 1,
+          "held": 12,
+          "unavailable": 0,
+          "wrong": 3
+        }
+      },
+      "strict": {
+        "kitchen": {
+          "correct": 5,
+          "held": 11,
+          "unavailable": 0,
+          "wrong": 0
+        },
+        "living_bedroom": {
+          "correct": 1,
+          "held": 12,
+          "unavailable": 0,
+          "wrong": 3
+        }
+      },
+      "strict_control": {
+        "kitchen": {
+          "correct": 5,
+          "held": 11,
+          "unavailable": 0,
+          "wrong": 0
+        },
+        "living_bedroom": {
+          "correct": 1,
+          "held": 12,
+          "unavailable": 0,
+          "wrong": 3
+        }
+      },
+      "text": {
+        "kitchen": {
+          "correct": 16,
+          "held": 0,
+          "unavailable": 0,
+          "wrong": 0
+        },
+        "living_bedroom": {
+          "correct": 0,
+          "held": 5,
+          "unavailable": 0,
+          "wrong": 11
+        }
+      }
+    },
+    "no_examples": {
+      "correct": 16,
+      "held": 5,
+      "unavailable": 0,
+      "wrong": 11
+    },
+    "profiles": {
+      "openclip32": {
+        "centroid": {
+          "correct": 18,
+          "held": 0,
+          "unavailable": 0,
+          "wrong": 14
+        },
+        "regular": {
+          "correct": 12,
+          "held": 13,
+          "unavailable": 0,
+          "wrong": 7
+        },
+        "strict": {
+          "correct": 11,
+          "held": 16,
+          "unavailable": 0,
+          "wrong": 5
+        }
+      },
+      "siglip": {
+        "centroid": {
+          "correct": 16,
+          "held": 0,
+          "unavailable": 0,
+          "wrong": 16
+        },
+        "regular": {
+          "correct": 14,
+          "held": 15,
+          "unavailable": 0,
+          "wrong": 3
+        },
+        "strict": {
+          "correct": 9,
+          "held": 20,
+          "unavailable": 0,
+          "wrong": 3
+        }
+      }
+    },
+    "studio_recount": true,
+    "transitions": {
+      "centroid_vs_regular": {
+        "correct_to_correct": 9,
+        "correct_to_held": 4,
+        "held_to_held": 11,
+        "wrong_to_held": 5,
+        "wrong_to_wrong": 3
+      },
+      "regular_vs_regular_control": {
+        "correct_to_correct": 8,
+        "correct_to_held": 1,
+        "held_to_held": 20,
+        "wrong_to_wrong": 3
+      },
+      "regular_vs_strict": {
+        "correct_to_correct": 6,
+        "correct_to_held": 3,
+        "held_to_held": 20,
+        "wrong_to_wrong": 3
+      },
+      "strict_vs_strict_control": {
+        "correct_to_correct": 6,
+        "held_to_held": 23,
+        "wrong_to_wrong": 3
+      },
+      "text_vs_centroid": {
+        "correct_to_correct": 8,
+        "correct_to_held": 6,
+        "correct_to_wrong": 2,
+        "held_to_correct": 2,
+        "held_to_held": 2,
+        "held_to_wrong": 1,
+        "wrong_to_correct": 3,
+        "wrong_to_held": 3,
+        "wrong_to_wrong": 5
+      },
+      "text_vs_regular": {
+        "correct_to_correct": 7,
+        "correct_to_held": 9,
+        "held_to_correct": 1,
+        "held_to_held": 4,
+        "wrong_to_correct": 1,
+        "wrong_to_held": 7,
+        "wrong_to_wrong": 3
+      }
+    }
+  },
+  "selection": {
+    "enrollment": "332a682aff29ad5df0b141591602cc75e0e7a608f7c9e3325c89a6e00951ae71",
+    "manifest": "94e6ddd85b7b5752389ed61949a254857b73098edcb8c874e79f1cfbe4eedc22",
+    "pairs": 16,
+    "previous_ids": 240,
+    "protocol": "03c547e788f0ad9c755a1488231dae45aca751c2894beb0a44366b10d2696150",
+    "range_bytes": 118585474,
+    "selection_after_first_score": true,
+    "sorted_gap_bytes": [
+      36,
+      413,
+      1136,
+      1229,
+      1442,
+      1833,
+      2601,
+      8669,
+      9057,
+      10498,
+      10669,
+      11786,
+      12032,
+      14653,
+      16792,
+      31109
+    ]
+  }
+}

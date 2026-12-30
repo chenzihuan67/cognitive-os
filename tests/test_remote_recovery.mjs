@@ -31,6 +31,14 @@ test("read retry has a strict bound",async()=>{
   const {api,calls}=setup([502,504,200]);
   await assert.rejects(api("snapshot"));assert.deepEqual(calls,["snapshot","snapshot"]);
 });
+test("refused model details ask for a catalog check without requesting a task receipt",async()=>{
+  for(const status of [400,403]){
+    const {api,calls}=setup([status,200]);
+    await assert.rejects(api("describe",{name:"fixture",kind:"text",pin:"1".repeat(64)}),e=>
+      /刷新模型列表/.test(e.message)&&/权限和登录状态/.test(e.message)&&!/任务|回执/.test(e.message));
+    assert.deepEqual(calls,["describe"]);
+  }
+});
 test("auth denial never retries",async()=>{
   const {api,calls}=setup([403,200]);
   await assert.rejects(api("snapshot"));assert.deepEqual(calls,["snapshot"]);

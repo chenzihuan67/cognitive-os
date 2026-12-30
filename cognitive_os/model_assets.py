@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 from threading import Event, Lock, Thread
@@ -16,7 +17,7 @@ from uuid import uuid4
 
 from .studio_comfy import FILES
 from . import studio_xl as xl
-from .studio_tools import require
+from .studio_tools import AssetUnavailable, require
 from .vault_candidate import plain, syncdir
 
 EXT = {'.safetensors', '.gguf', '.onnx', '.bin', '.ckpt', '.pt', '.pth', '.ggml',
@@ -148,6 +149,10 @@ class Assets:
             CREATE TABLE IF NOT EXISTS operations(
                 token TEXT PRIMARY KEY, action TEXT, state TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP,
                 done INTEGER DEFAULT 0, failed INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS intake_progress(
+                token TEXT PRIMARY KEY, planned INTEGER NOT NULL, added INTEGER NOT NULL DEFAULT 0,
+                duplicates INTEGER NOT NULL DEFAULT 0, reused_bytes INTEGER NOT NULL DEFAULT 0,
+                uploaded_asset TEXT);
             CREATE TABLE IF NOT EXISTS cleanup(sha TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS tombstones(
                 id TEXT PRIMARY KEY, operation TEXT, removed TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -196,11 +201,35 @@ class Assets:
                 syncdir(self.root)
             db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
 
+    def gguf_hold(self, row, checked):
+        """Metadata only. No weight reads, catalog probes or path disclosure.
+
+        A failed digest belongs to the shared bytes, not to one reference.
+        Older libraries may have no explicit verification record. Keep the
+        full content check in studio_import.install before every upload.
+        """
+        if checked is not None and checked["valid"] != 1:
+            return "failed"
+        try:
+            current = plain(self.blob(row["sha"])).stat()
+        except (OSError, ValueError, TypeError, RuntimeError):
+            return "unavailable"
+        if not stat.S_ISREG(current.st_mode) or current.st_nlink != 1 or current.st_size != row["size"]:
+            return "unavailable"
+        previous = self.verified.get(row["sha"])
+        if previous is not None and stamp(current) != previous:
+            return "changed"
+        return None
+
     def gguf(self, ident, pin):
         with self.db() as db:
-            row = db.execute("SELECT note FROM assets WHERE id=? AND sha=? AND format='GGUF' AND trash=0",
+            db.execute("BEGIN")
+            row = db.execute("SELECT note,sha,size FROM assets WHERE id=? AND sha=? AND format='GGUF' AND trash=0",
                              (ident,pin)).fetchone()
             require(row and 'Ollama' in row['note'], 'GGUF 不可用或发布方摘要不匹配')
+            checked = db.execute("SELECT valid FROM verification WHERE sha=?", (pin,)).fetchone()
+            if self.gguf_hold(row, checked):
+                raise AssetUnavailable()
             return plain(self.blob(pin))
 
     def page(self, trash=False, offset=0, query=''):
@@ -229,12 +258,16 @@ class Assets:
                 r['role'] = role[0] if role else None
                 checked = db.execute('SELECT * FROM verification WHERE sha=?',(r['sha'],)).fetchone()
                 r['verification'] = dict(checked) if checked else None
+                if not trash and r['format']=='GGUF':
+                    r['import_hold'] = self.gguf_hold(r, checked)
                 r['missing'] = db.execute("""SELECT count(*) FROM dependencies d WHERE parent=? AND NOT EXISTS
                     (SELECT 1 FROM assets WHERE name=d.required AND source=? AND trash=0)""",
                     (r['id'],r['source'])).fetchone()[0]
             cleanup = db.execute('SELECT count(*) FROM cleanup').fetchone()[0]
-            history = [dict(r) for r in db.execute(
-                'SELECT action,state,started,done,failed FROM operations ORDER BY rowid DESC LIMIT 10')]
+            history = [dict(r) for r in db.execute("""
+                SELECT action,state,started,done,failed,planned,added,duplicates,reused_bytes
+                FROM operations o LEFT JOIN intake_progress p ON p.token=o.token
+                ORDER BY o.rowid DESC LIMIT 10""")]
             size = db.execute('SELECT coalesce(sum(size),0) FROM (SELECT size FROM assets GROUP BY sha)').fetchone()[0]
         return dict(items=items,total=total,size=size,cleanup=cleanup,job=job,history=history)
 
@@ -286,7 +319,7 @@ class Assets:
         with self.lock:
             return self._start_locked(action,token,source,license,ident,confirm)
 
-    def _start_locked(self, action, token='', source='', license='', ident='', confirm=''):
+    def _start_locked(self, action, token='', source='', license='', ident='', confirm='', *, operation=None):
         require(action in ('files','folder','retry','import','trash','restore','purge','verify','cleanup','detect','deploy','detach'), '操作错误')
         require(self.job.get('state')!='busy', '已有资产任务')
         if action=='retry':
@@ -314,7 +347,7 @@ class Assets:
         selection = action == 'import' and self.job.get('action') in ('files','folder','retry')
         self.retry_batch = None
         self.stop.clear()
-        self.job = dict(state='busy',token=uuid4().hex,action=action,done=0,errors=[],failed=0,
+        self.job = dict(state='busy',token=operation or uuid4().hex,action=action,done=0,errors=[],failed=0,
                         skipped=0,bytes=0,total=0,added=0,duplicates=0,
                         staged_bytes=0,reused_bytes=0,phase='')
         if action=='import':
@@ -322,7 +355,7 @@ class Assets:
         Thread(target=self.run,args=(action,source,license,ident,selection),daemon=True).start()
         return dict(self.job)
 
-    def start_verified_upload(self,path,name,identity,source,license,expected_sha):
+    def start_verified_upload(self,path,name,identity,source,license,expected_sha,*,prepare=None):
         """Trusted in-process intake adapter (not a browser-callable path API).
 
         Caller must have already checked a generated staged file and the
@@ -334,9 +367,14 @@ class Assets:
             require(all(isinstance(x,str) and 0<len(x)<=256 for x in (name,source,license)), '登记信息无效')
             token=uuid4().hex
             require(isinstance(expected_sha,str) and re.fullmatch('[a-f0-9]{64}',expected_sha),'上传摘要无效')
+            # Persist the role and operation together before the worker can
+            # register anything. Never expose this hook to a picker request.
+            operation=uuid4().hex
+            if prepare is not None:
+                prepare(operation)
             self.pending=[(path,name,identity,expected_sha)]
             self.job=dict(state='ready',token=token)
-            try:return self._start_locked('import',token,source,license)
+            try:return self._start_locked('import',token,source,license,operation=operation)
             except Exception:
                 self.pending=[];self.job=dict(state='failed');raise
 
@@ -353,6 +391,8 @@ class Assets:
             with self.db() as db:
                 self.sweep(db)
                 db.execute("INSERT INTO operations(token,action,state) VALUES(?,?,'busy')",(job['token'],action))
+                if action=='import':
+                    db.execute("INSERT INTO intake_progress(token,planned) VALUES(?,?)",(job['token'],job['count']))
             recorded = True
             if action in ('files','folder'):
                 self.scan(action=='folder')
@@ -552,7 +592,7 @@ class Assets:
             dest = self.blob(sha)
             self.check()
             with self.db() as db:
-                existing = db.execute('SELECT trash FROM assets WHERE name=? AND sha=? AND source=? AND license=?',
+                existing = db.execute('SELECT id,trash FROM assets WHERE name=? AND sha=? AND source=? AND license=?',
                                       (name,sha,source,license)).fetchone()
                 require(not existing or not existing['trash'], '同一资产在回收站，请先恢复')
                 self.check()
@@ -581,6 +621,16 @@ class Assets:
                     db.execute("INSERT OR REPLACE INTO image_roles VALUES(?,?)",(sha,roles[0] if roles else 'other'))
                 if row.rowcount:
                     db.executemany('INSERT INTO dependencies VALUES(?,?)',[(ident,x) for x in shards])
+                # Record only committed registrations, even on an abrupt exit
+                # before the in-memory counters and operation summary advance.
+                require(row.rowcount or existing, '登记编号冲突')
+                asset_id = ident if row.rowcount else existing['id']
+                saved = db.execute("""UPDATE intake_progress SET added=added+?,
+                    duplicates=duplicates+?,reused_bytes=reused_bytes+?,uploaded_asset=?
+                    WHERE token=? AND added+duplicates<planned""",
+                    (row.rowcount,1-row.rowcount,identity[2] if reuse is not None else 0,
+                     asset_id if expected_sha is not None else None,self.job['token']))
+                require(saved.rowcount==1, '登记进度未保存')
                 db.execute('DELETE FROM cleanup WHERE sha=?',(sha,))
             committed = True
             if reuse is not None:
@@ -644,11 +694,14 @@ class Assets:
             db.execute('UPDATE assets SET trash=1 WHERE id=?',(ident,))
             db.commit()
         else:
-            require(plain(path).is_file(), '副本缺失')
+            info = plain(path).stat()
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, '副本缺失或存在异常链接')
             self.job.update(total=row['size'],bytes=0,current=row['name'])
-            valid = self.transfer(path,stamp(path.stat()))==row['sha']
+            identity = stamp(info)
+            valid = self.transfer(path,identity)==row['sha'] and info.st_size == row['size']
             db.execute('INSERT OR REPLACE INTO verification(sha,valid) VALUES(?,?)',(row['sha'],valid))
             db.commit()
             require(valid, '副本损坏，未恢复')
+            self.verified[row['sha']] = identity
             if action=='restore':
                 db.execute('UPDATE assets SET trash=0 WHERE id=?',(ident,))

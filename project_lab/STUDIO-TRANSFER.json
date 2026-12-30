@@ -1,0 +1,401 @@
+{
+  "baseline": "b751baa95da9a0151a5013c7180a41e0dee5f9fd",
+  "code": "f3a4bf5e09f940fd8dff24a7860d0a8a86608716",
+  "hosted": {
+    "artifact_metadata": [
+      {
+        "bytes": 14706,
+        "digest": "sha256:68fed460fc56f78faa031024a95dc81f28e82d2b4b3fe06611c4f91c18be9a6f",
+        "name": "Cognitive-OS-Offline-Reader"
+      },
+      {
+        "bytes": 143682870,
+        "digest": "sha256:0e0139b6243423b7b03d85f63c4b2cf1b1ab7b81f3cfc09935968405021642f5",
+        "name": "Cognitive-OS-Windows-Vision"
+      }
+    ],
+    "commit": "f3a4bf5e09f940fd8dff24a7860d0a8a86608716",
+    "jobs": [
+      {
+        "conclusion": "success",
+        "job_id": 161024120787,
+        "name": "public (ubuntu-24.04, 3.12)",
+        "result": [
+          "OK",
+          "OK"
+        ],
+        "tests": [
+          "Ran 113 tests in 3.806s",
+          "Ran 349 tests in 29.755s"
+        ]
+      },
+      {
+        "conclusion": "success",
+        "job_id": 161024121025,
+        "launcher": {
+          "cpu": {
+            "input_frames": 32,
+            "provider": "CPUExecutionProvider",
+            "query_inferences": 0,
+            "reference_images": 2,
+            "removed": true,
+            "resumed": 2,
+            "retrievals": 6,
+            "sampled_frames": 7,
+            "secondary_changes": 2,
+            "swapped_and_restored": true,
+            "unique_inputs": 26,
+            "withdrawal_blocked": 2
+          },
+          "gpu_confirmed": false,
+          "groups": {
+            "learning": "pass",
+            "motion": "pass",
+            "recovery": "pass",
+            "review": "pass"
+          },
+          "manifest": "e4e1601879bc826a7eb467647ac0aba9b8ba2ce1348a7383cc1f3c3c920fa7d9"
+        },
+        "name": "public (windows-2022, 3.14)",
+        "result": [
+          "OK",
+          "OK"
+        ],
+        "tests": [
+          "Ran 113 tests in 26.901s",
+          "Ran 349 tests in 252.756s"
+        ]
+      },
+      {
+        "boundary": {
+          "distinct": true,
+          "matched": 14,
+          "private_approved": false,
+          "sessions": [
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "denied_read": true,
+                "denied_write": true,
+                "extra_process_denied": true,
+                "job_membership": true,
+                "loopback_not_connected": true,
+                "positive_read": true,
+                "single_process": true,
+                "zero_capabilities": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            },
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "denied_read": true,
+                "denied_write": true,
+                "extra_process_denied": true,
+                "job_membership": true,
+                "loopback_not_connected": true,
+                "positive_read": true,
+                "single_process": true,
+                "zero_capabilities": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            }
+          ],
+          "temporary_removed": true
+        },
+        "conclusion": "success",
+        "job_id": 161026444274,
+        "name": "isolated-video"
+      }
+    ],
+    "run": 52076846293
+  },
+  "household_gpu": "unverified",
+  "linux_cpu": {
+    "coverage_module_after": 12,
+    "failing_new_tests_before": 2,
+    "host_node": "test_portable_group_and_incomplete_transition passed",
+    "queue": {
+      "complete": true,
+      "fingerprint": "8e0f1e991c2fdd74e6fbbf96cef1f5e0234692f6d883e483248ed27e5fd3db46",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 65,
+          "skipped": 0,
+          "total": 65
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 79,
+          "skipped": 0,
+          "total": 79
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 117,
+          "skipped": 1,
+          "total": 118
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 87,
+          "skipped": 0,
+          "total": 87
+        }
+      ],
+      "model_calls": 0,
+      "ran": 3,
+      "reused": 1,
+      "totals": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "passed": 348,
+        "skipped": 1,
+        "total": 349
+      }
+    },
+    "steps": [
+      {
+        "ran": 1,
+        "reused": 0
+      },
+      {
+        "ran": 3,
+        "reused": 1
+      },
+      {
+        "ran": 0,
+        "reused": 4
+      }
+    ]
+  },
+  "private_data": false,
+  "public_mp4": {
+    "read_only_time_experiment": {
+      "existing_reel": {
+        "context_spans_present": 504,
+        "following_span": true,
+        "intersecting_frames": 1,
+        "overlap_mismatches": 0,
+        "partial_edges": 378,
+        "selected_items": 1,
+        "time_windows": 504,
+        "unchanged_project": true,
+        "whole_asset_reads": 2,
+        "whole_decode": 882,
+        "whole_items": 2,
+        "window_milliseconds": 1
+      },
+      "index_only_development_comparison": {
+        "indexed": 42,
+        "mode": "owner-side indexed positions only",
+        "no_entire_frame": 124,
+        "original_payload_calls": 0,
+        "partial_boundaries": 1344,
+        "project_version_unchanged": true,
+        "studio": {
+          "overlap": 14126,
+          "whole": 12362
+        },
+        "whole_mismatches": 0,
+        "windows": 1806
+      }
+    },
+    "selected": {
+      "duplicate_reversed": true,
+      "invalid_asset_reads": 0,
+      "raw_ids_detected": false,
+      "reopened": true,
+      "report": {
+        "active_items": 2,
+        "totals": {
+          "change_candidates": 0,
+          "decoded_frames": 882,
+          "indexed_positions": 42,
+          "movies": 2,
+          "reviewed": 0,
+          "subtitles": 0,
+          "transcripts": 0,
+          "units": 42,
+          "unreviewed_candidates": 0
+        }
+      },
+      "scratch_removed": true,
+      "selection_preflight_rejections": 4,
+      "unchanged_project": true,
+      "valid_asset_reads": 2
+    }
+  },
+  "synthetic": {
+    "after": {
+      "handover": {
+        "inactive_root": "denied",
+        "new_root_old_request": "denied",
+        "reused_request": false
+      },
+      "recover": {
+        "inactive_root": "denied",
+        "new_root_old_request": "denied",
+        "reused_request": false
+      }
+    },
+    "before": {
+      "handover": {
+        "inactive_root": "denied",
+        "new_root_old_request": "available",
+        "reused_request": true
+      },
+      "recover": {
+        "inactive_root": "denied",
+        "new_root_old_request": "available",
+        "reused_request": true
+      }
+    },
+    "controlled_switches": [
+      {
+        "new_request_verified": true,
+        "phase": "measurement",
+        "prior_unavailable": true,
+        "transfer": "recover"
+      },
+      {
+        "new_request_verified": true,
+        "phase": "before_report_return",
+        "prior_unavailable": true,
+        "transfer": "recover"
+      },
+      {
+        "new_request_verified": true,
+        "phase": "measurement",
+        "prior_unavailable": true,
+        "transfer": "handover"
+      },
+      {
+        "new_request_verified": true,
+        "phase": "before_report_return",
+        "prior_unavailable": true,
+        "transfer": "handover"
+      }
+    ],
+    "large_catalog": {
+      "new_report_denied_after_withdrawal": true,
+      "old_results_denied_after_pause": true,
+      "original_reviewed": 1950,
+      "prior_location_inactive": true,
+      "prior_request_denied_after_recovery": true,
+      "recovered_reviewed": 1950,
+      "repeat_selection_denied": true,
+      "revoked_teaching": 1950,
+      "temporary_removed": true
+    },
+    "stages": {
+      "cases": [
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "handover",
+          "scope": "all",
+          "stage": "queued"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "handover",
+          "scope": "selected",
+          "stage": "queued"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "handover",
+          "scope": "all",
+          "stage": "review"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "handover",
+          "scope": "selected",
+          "stage": "review"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "handover",
+          "scope": "all",
+          "stage": "accepted"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "handover",
+          "scope": "selected",
+          "stage": "accepted"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "restore",
+          "scope": "all",
+          "stage": "queued"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "restore",
+          "scope": "selected",
+          "stage": "queued"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "restore",
+          "scope": "all",
+          "stage": "review"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "restore",
+          "scope": "selected",
+          "stage": "review"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "restore",
+          "scope": "all",
+          "stage": "accepted"
+        },
+        {
+          "disallowed_old": 5,
+          "passed": true,
+          "path": "restore",
+          "scope": "selected",
+          "stage": "accepted"
+        }
+      ],
+      "discards": 8,
+      "model_calls": 0,
+      "root_or_marker_detected": false,
+      "studio": {
+        "closed": 60,
+        "fresh": 12
+      },
+      "temporary_removed": true
+    }
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "cv2": "4.13.0",
+  "excluded": 0,
+  "framehash_matches": 6687,
+  "framehash_sha256": "63cd78b89bbb1a5787dd16c25383f0a28891b8d614cb50834ed87cf33d95e483",
+  "intervention": {
+    "adjacent_change": {
+      "covered": 0,
+      "events": 0,
+      "outside": 0,
+      "overlap": 0
+    },
+    "changed": 377,
+    "checkpoint_bytes": 236,
+    "combined": {
+      "covered": 0,
+      "events": 3,
+      "outside": 3,
+      "overlap": 0
+    },
+    "dense": {
+      "answered": 7,
+      "breaks": 43,
+      "crossing": 18,
+      "interrupted": 19,
+      "partial_spans": 12,
+      "partial_windows": 12,
+      "unprotected": 23,
+      "unsupported": 21,
+      "weak": 43
+    },
+    "exact": {
+      "covered": 27,
+      "events": 27,
+      "outside": 0,
+      "overlap": 27
+    },
+    "exact_sha": "a7d8c5698907f0d31e3858c6d827b0ffb0a97d2b56bddd24b15d0da7a886a5cd",
+    "ffmpeg": {
+      "covered": 27,
+      "events": 27,
+      "outside": 0,
+      "overlap": 27
+    },
+    "ffmpeg_sha": "a7d8c5698907f0d31e3858c6d827b0ffb0a97d2b56bddd24b15d0da7a886a5cd",
+    "open_ffmpeg": false,
+    "plus_repeats": {
+      "answered": 0,
+      "breaks": 66,
+      "crossing": 0,
+      "interrupted": 27,
+      "partial_spans": 9,
+      "partial_windows": 9,
+      "unprotected": 0,
+      "unsupported": 21,
+      "weak": 43
+    },
+    "restored": 30,
+    "scene_candidate": {
+      "covered": 0,
+      "events": 3,
+      "outside": 3,
+      "overlap": 0
+    },
+    "sparse": {
+      "answered": 7,
+      "breaks": 43,
+      "crossing": 18,
+      "interrupted": 19,
+      "partial_spans": 12,
+      "partial_windows": 12,
+      "unprotected": 23,
+      "unsupported": 21,
+      "weak": 43
+    }
+  },
+  "original": {
+    "adjacent_change": {
+      "covered": 0,
+      "events": 0,
+      "outside": 0,
+      "overlap": 0
+    },
+    "changed": 0,
+    "checkpoint_bytes": 236,
+    "combined": {
+      "covered": 0,
+      "events": 3,
+      "outside": 3,
+      "overlap": 0
+    },
+    "dense": {
+      "answered": 7,
+      "breaks": 43,
+      "crossing": 18,
+      "interrupted": 19,
+      "partial_spans": 12,
+      "partial_windows": 12,
+      "unprotected": 23,
+      "unsupported": 21,
+      "weak": 43
+    },
+    "exact": {
+      "covered": 0,
+      "events": 0,
+      "outside": 0,
+      "overlap": 0
+    },
+    "exact_sha": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "ffmpeg": {
+      "covered": 0,
+      "events": 0,
+      "outside": 0,
+      "overlap": 0
+    },
+    "ffmpeg_sha": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "open_ffmpeg": false,
+    "plus_repeats": {
+      "answered": 7,
+      "breaks": 43,
+      "crossing": 18,
+      "interrupted": 19,
+      "partial_spans": 12,
+      "partial_windows": 12,
+      "unprotected": 23,
+      "unsupported": 21,
+      "weak": 43
+    },
+    "restored": 3,
+    "scene_candidate": {
+      "covered": 0,
+      "events": 3,
+      "outside": 3,
+      "overlap": 0
+    },
+    "sparse": {
+      "answered": 7,
+      "breaks": 43,
+      "crossing": 18,
+      "interrupted": 19,
+      "partial_spans": 12,
+      "partial_windows": 12,
+      "unprotected": 23,
+      "unsupported": 21,
+      "weak": 43
+    }
+  },
+  "plan": "08a6d3385a7603257869acc1ea98e1b40c1ffd60dd78c6cc0d994e2ef84a3ba0",
+  "project_replay": [
+    {
+      "batch": 0,
+      "frames": 3478,
+      "matched": true,
+      "removed": true
+    },
+    {
+      "batch": 1,
+      "frames": 3209,
+      "matched": true,
+      "removed": true
+    }
+  ],
+  "runtime": [
+    12,
+    8,
+    100
+  ],
+  "tail_seconds": [
+    2372,
+    333
+  ],
+  "tested_seconds": 216,
+  "unchanged_marks": 217,
+  "windows": 27
+}

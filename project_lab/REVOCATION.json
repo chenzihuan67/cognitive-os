@@ -1,0 +1,399 @@
+{
+  "baseline": "152c461d293d76f3c52320e9e075c9903b1a60eb",
+  "capacity": {
+    "before": {
+      "bulk": "no room for teaching suspension",
+      "pause": "no room to suspend split speech",
+      "preview": "no room to suspend split speech",
+      "standalone": "no room to suspend split speech",
+      "withdraw": "no room to suspend split speech"
+    },
+    "epoch_after": {
+      "active_teaching": 0,
+      "decoded_bytes": 4194305,
+      "epoch": 101,
+      "initial_bytes": 4194304,
+      "initial_epoch": 99,
+      "pause": "ok",
+      "restore": "ok"
+    },
+    "epoch_before": {
+      "active_teaching": 0,
+      "atomic": true,
+      "initial_bytes": 4194304,
+      "initial_epoch": 99,
+      "pause": "blocked",
+      "reason": "library budget"
+    },
+    "final_manifest_bytes": {
+      "bridge": 4193694,
+      "bulk": 4151382
+    },
+    "initial_bytes": {
+      "bridge": 4194304,
+      "bulk": 4194304
+    },
+    "node_exports": {
+      "bridge": "ok",
+      "bulk": "ok"
+    },
+    "python_node_agreement": {
+      "accepted": [
+        "valid",
+        "unicode-limit",
+        "bom"
+      ],
+      "rejected": [
+        "blank",
+        "newline",
+        "ascii-nul",
+        "array",
+        "object",
+        "num",
+        "unicode-over",
+        "value-85",
+        "dual",
+        "tag",
+        "boolean-tag",
+        "cos1",
+        "h-extra",
+        "h-teach",
+        "h-rev",
+        "h-middle",
+        "h-2",
+        "h-wide",
+        "h-dropped",
+        "h-missing",
+        "h-order",
+        "h-odd",
+        "h-type",
+        "visual",
+        "unknown-channel",
+        "empty-channel",
+        "wrong-id",
+        "changed-prior",
+        "missing-text",
+        "empty-text",
+        "no-cos",
+        "explicit65",
+        "duplicate-field",
+        "noncanonical-row",
+        "extra-bytes",
+        "oversized"
+      ]
+    },
+    "replay": {
+      "active_post_size": 8254041,
+      "bridge_pause": true,
+      "bridge_post_size": 4202158,
+      "bulk_export_reopens": true,
+      "bulk_restored_count": 1950,
+      "no_regrant": true,
+      "post_restore_withdraw": true,
+      "preview_count": 4,
+      "project_withdraw": true,
+      "recovery_bytes": 4151443,
+      "same_standalone_as_project": true,
+      "standalone_reopens": true
+    },
+    "reserve": {
+      "before": 4194186,
+      "initial_epoch": 98,
+      "ordinary_edit": "rejected",
+      "reason": "library budget"
+    },
+    "studio_recovery": {
+      "new_report_denied_after_withdrawal": true,
+      "old_results_denied_after_pause": true,
+      "original_reviewed": 1950,
+      "prior_location_inactive": true,
+      "prior_request_denied_after_recovery": true,
+      "recovered_reviewed": 1950,
+      "repeat_selection_denied": true,
+      "revoked_teaching": 1950,
+      "temporary_removed": true
+    },
+    "synthetic": true
+  },
+  "code": "d57606564a9b6a170be370765d56ec4d4c9afb29",
+  "first_attempt": {
+    "commit": "c258861ab68a7282d2efa7dbb51bca4c85f73316",
+    "isolated_video": "skipped",
+    "run": 52074831921,
+    "ubuntu_and_windows": "test_reject_stale_inputs raised KeyError for units in a partial snapshot"
+  },
+  "hosted": {
+    "artifact_metadata": [
+      {
+        "bytes": 14706,
+        "digest": "sha256:4c7fbb4b9177ed40393cfe39720e2794d6df8d756232fec4e6b9f10a305dbb50",
+        "name": "Cognitive-OS-Offline-Reader"
+      },
+      {
+        "bytes": 143682870,
+        "digest": "sha256:fc887cf74638cb827afba0e298178e19e85145e8178e63d80f95e497b4dc5295",
+        "name": "Cognitive-OS-Windows-Vision"
+      }
+    ],
+    "commit": "d57606564a9b6a170be370765d56ec4d4c9afb29",
+    "jobs": [
+      {
+        "conclusion": "success",
+        "job_id": 161019063204,
+        "launcher": {
+          "cpu": {
+            "input_frames": 32,
+            "provider": "CPUExecutionProvider",
+            "query_inferences": 0,
+            "reference_images": 2,
+            "removed": true,
+            "resumed": 2,
+            "retrievals": 6,
+            "sampled_frames": 7,
+            "secondary_changes": 2,
+            "swapped_and_restored": true,
+            "unique_inputs": 26,
+            "withdrawal_blocked": 2
+          },
+          "gpu_confirmed": false,
+          "groups": {
+            "learning": "pass",
+            "motion": "pass",
+            "recovery": "pass",
+            "review": "pass"
+          },
+          "manifest": "e4e1601879bc826a7eb467647ac0aba9b8ba2ce1348a7383cc1f3c3c920fa7d9"
+        },
+        "name": "public (windows-2022, 3.14)",
+        "result": [
+          "OK",
+          "OK"
+        ],
+        "tests": [
+          "Ran 113 tests in 24.929s",
+          "Ran 347 tests in 229.448s"
+        ]
+      },
+      {
+        "conclusion": "success",
+        "job_id": 161019063360,
+        "name": "public (ubuntu-24.04, 3.12)",
+        "result": [
+          "OK",
+          "OK"
+        ],
+        "tests": [
+          "Ran 113 tests in 3.193s",
+          "Ran 347 tests in 24.242s"
+        ]
+      },
+      {
+        "boundary": {
+          "distinct": true,
+          "matched": 14,
+          "private_approved": false,
+          "sessions": [
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "denied_read": true,
+                "denied_write": true,
+                "extra_process_denied": true,
+                "job_membership": true,
+                "loopback_not_connected": true,
+                "positive_read": true,
+                "single_process": true,
+                "zero_capabilities": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            },
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "denied_read": true,
+                "denied_write": true,
+                "extra_process_denied": true,
+                "job_membership": true,
+                "loopback_not_connected": true,
+                "positive_read": true,
+                "single_process": true,
+                "zero_capabilities": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            }
+          ],
+          "temporary_removed": true
+        },
+        "conclusion": "success",
+        "job_id": 161021257858,
+        "name": "isolated-video"
+      }
+    ],
+    "run": 52075248304
+  },
+  "household_gpu": "unverified",
+  "linux": {
+    "host_node": {
+      "test_portable_group_and_incomplete_transition": "ok"
+    },
+    "media_queue": {
+      "completed": 2,
+      "model_calls": 0,
+      "reopened": true,
+      "suite": {
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        },
+        "log_bytes": 11707,
+        "status": "ok"
+      },
+      "temporary_removed": true
+    },
+    "project_queue": {
+      "complete": true,
+      "fingerprint": "5bb798ac69e9ca5490e2ab7e0ac75cfdf22e31d13c7a3682c7f8c68e80ad4fbd",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 63,
+          "skipped": 0,
+          "total": 63
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 79,
+          "skipped": 0,
+          "total": 79
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 117,
+          "skipped": 1,
+          "total": 118
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 87,
+          "skipped": 0,
+          "total": 87
+        }
+      ],
+      "model_calls": 0,
+      "ran": 3,
+      "reused": 1,
+      "totals": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "passed": 346,
+        "skipped": 1,
+        "total": 347
+      }
+    },
+    "ran_reused_by_step": [
+      [
+        1,
+        0
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        0,
+        4
+      ]
+    ]
+  },
+  "private_data": false,
+  "scene_review": {
+    "distinct_targets": 36,
+    "encoders": 2,
+    "events": 9000,
+    "groups": {
+      "held": {
+        "default_emitted": 813,
+        "default_wrong": 19,
+        "extra_withheld_right": 195,
+        "extra_withheld_wrong": 17,
+        "strict_emitted": 601,
+        "strict_wrong": 2,
+        "videos": 22
+      },
+      "previous": {
+        "default_emitted": 1090,
+        "default_wrong": 2,
+        "extra_withheld_right": 311,
+        "extra_withheld_wrong": 1,
+        "strict_emitted": 778,
+        "strict_wrong": 1,
+        "videos": 14
+      }
+    },
+    "insufficient_pairs": 3,
+    "mask_differences": 0,
+    "mask_sha256": "77376404159a3884fc3fc8a246035f90ffd7743e8e04e1e83d60e933623fc20d",
+    "model_calls": 0,
+    "omission_cross_check": {
+      "candidates": 1903,
+      "classifier": "cad8b88cd1ff8742c6f8557af9c66cdbf56b84d7",
+      "encoders": 2,
+      "frame_calls": 399630,
+      "labels_read": false,
+      "mask_mismatches": 0,
+      "model_calls": 0,
+      "pair_trials": 250,
+      "surviving_omissions": 21
+    },
+    "pairs": 250,
+    "prior_source_decisions_sha256": "ad874c8860841ca4585c227aaf80abe42d5388ddf8c1b1e36b580c3d2d018d33",
+    "seen_data": true,
+    "studio": {
+      "heldKept": 601,
+      "heldReview": 212,
+      "oldKept": 778,
+      "oldReview": 312
+    },
+    "teaching_videos": 23
+  },
+  "studio_selection": {
+    "duplicate_reversed": true,
+    "invalid_asset_reads": 0,
+    "raw_ids_detected": false,
+    "reopened": true,
+    "report": {
+      "active_items": 2,
+      "totals": {
+        "change_candidates": 0,
+        "decoded_frames": 882,
+        "indexed_positions": 42,
+        "movies": 2,
+        "reviewed": 0,
+        "subtitles": 0,
+        "transcripts": 0,
+        "units": 42,
+        "unreviewed_candidates": 0
+      }
+    },
+    "scratch_removed": true,
+    "selection_preflight_rejections": 4,
+    "unchanged_project": true,
+    "valid_asset_reads": 2
+  }
+}

@@ -1,0 +1,428 @@
+{
+  "base": "1346d8e",
+  "code": "f952a0c70bd328d082887a3ddff09eba9a26b833",
+  "invalidated": [
+    "zero_scale_control",
+    "mixed_preview_interface"
+  ],
+  "motion": {
+    "control": {
+      "complete_scale": 24,
+      "corroborated": 24,
+      "interrupted": 0,
+      "partial_only": 0,
+      "sparse_scale": 24,
+      "total": 24,
+      "with_candidates": 0,
+      "with_missing": 0
+    },
+    "identified_at_insert": 24,
+    "insert": {
+      "complete_scale": 0,
+      "corroborated": 0,
+      "interrupted": 24,
+      "partial_only": 24,
+      "sparse_scale": 24,
+      "total": 24,
+      "with_candidates": 24,
+      "with_missing": 0
+    },
+    "paired": {
+      "both": 0,
+      "neither": 0,
+      "only_insert": 24,
+      "only_original": 0
+    },
+    "plan": "23726d88c0b4258656bf1bc170369eabf87bea5c155445e62a3b1911975857e9",
+    "prior_changes": [
+      {
+        "blocked": true,
+        "exact": true,
+        "frame": 24107,
+        "nearby_blocked": false,
+        "nearby_candidates": 0,
+        "other_candidates": 0
+      },
+      {
+        "blocked": true,
+        "exact": true,
+        "frame": 24344,
+        "nearby_blocked": false,
+        "nearby_candidates": 0,
+        "other_candidates": 0
+      }
+    ],
+    "review": "ce30ed7bd87d265a5a0b3eb6933cacf5112748ba3faf717e524d624d53d19e9b",
+    "seal": "0ea9a7bd6c59df5664547c8d4ca74bdd33962c691544a0d2086417170e91b3cc",
+    "street": {
+      "complete_scale": 3,
+      "corroborated": 0,
+      "interrupted": 7,
+      "partial_only": 3,
+      "sparse_scale": 3,
+      "total": 10,
+      "with_candidates": 4,
+      "with_missing": 4
+    }
+  },
+  "origin": "943e52f41610854be627f7ae1adf7ce995a5d744",
+  "plans": {
+    "audio-plan": {
+      "protocol": "Known public Perception Test impact.json final 24 order, frozen after the original whole-record study. Never use an excluded source, never add new labels. Pinned WAV PCM at 16kHz and verified video display intervals. Split at first frame start at or after each 1/4, 1/2, 3/4 of the displayed duration, samples rounded up. Compare uncut 5 ms spectral peaks with four separately processed segments, no context. Globally detected peaks distributed by original sample number across the four half-open partitions form the exact rescue reference only for an already authorized continuous source. Verify identical reference events and visible frames against the saved uncut trial. Match in time at most once within 80 samples. Report losses, additions and changed display frames, separately within 2560 samples inclusive of a seam and away. Evaluate both sets with the existing sound/action interval measures and sound pairs. Retain negatives, unmapped samples and action exclusions. No classifier, no inference of cause. No changes to the project runtime. Do not infer a continuous source from separate asset IDs.\n",
+      "sha256": "482389e0d34912dd6be4286f9e6a425c5399ae1eb312d38187451b4d62e4915f"
+    },
+    "dense-plan": {
+      "protocol": "After seeing the one-second track-only controls, test missed within-step edits and report evidence from supported pieces WITHOUT rejoining separated motion. Use the existing FFmpeg scdet and adjacent difference default threshold 10 on all available frames and exact frame indices. A flagged change at j splits a step iff left < j <= right. Reject the complete span on any detected change OR insufficient tracks. For diagnostics only, list contiguous runs with independently supported movements (minimum 4 estimates in at least 4 one-second steps, original 1.003 threshold); never merge or vote between runs. The jump itself contributes no direction. Use existing 24 public center frames only, rendered as arrays, same digital scale 1.02**(i/2) at i=0..16. Compare untouched vs replacing only frame 7 with the next source, identical even observations. Inspect all 17 time points. Report both misses and false alarms, no retuning. Compare dense original frames on same 10 previously scored street windows. Observed cuts or flashing cannot imply identity, cause or real reversal.\n",
+      "sha256": "23726d88c0b4258656bf1bc170369eabf87bea5c155445e62a3b1911975857e9"
+    },
+    "design": {
+      "protocol": "Public control study on existing source_holdout.json (Perception Test validation CC BY 4.0). No semantic scoring. Use center of five verified display marks from each of 24 clips, downscale exactly to 320x240 gray. No generated assets or remote inference. Nine observations per sequence. Static, horizontal crop translation 3px/step, digital scaling 1.02**i, reversed scaling, shot change at slot 4 to next digest in increasing order, and scaling across the same break. Compare the existing upper distance rule to an evidence check. Surface apparent motion only. No claim of travel, identity or depth. Require all eight links to transfer at least 12 tracks at fraction >=0.28. Otherwise withhold the whole span. If scale is not withheld, report whether a global similarity fit (existing camera.edge_flow) gives same sign in >=4 intervals. Expect scaling to fool apparent motion. Require static and pan not miscalled expansion or contraction, scale and reversed scale sign as controls, cuts must interrupt even when zooming. Keep misses, no tuning on these films. Re-run 10 already studied street windows as regression only.\n",
+      "sha256": "fc7d3daa041aa523f9d75782233540e4657c608aed7194d75cfa4e953eab9645"
+    },
+    "spans-review": {
+      "protocol": "Follow-up to the dense test. Split at any missing upper-distance reading as well as weak full-frame paths and dense candidates. Keep paired counts for replaced frame 7 or its return at 8. Check two prior reported cuts 24107 and 24344 with 9 marks from -8 to 8 by twos, and same review windows centered 20 frames earlier as non-independent nearby controls. Report exact candidate and fourth-step interruption, all extra candidates, never infer break cause. Audit edge support on simultaneous measurements only, >=4 positive agreements with the voted direction and no reverse edge votes. No retuning, reused observations.\n",
+      "sha256": "ce30ed7bd87d265a5a0b3eb6933cacf5112748ba3faf717e524d624d53d19e9b"
+    }
+  },
+  "platform": "Linux CPU",
+  "scale_controls": {
+    "controls": {
+      "cut": {
+        "after": {
+          "hold": 24,
+          "larger": 0,
+          "smaller": 0
+        },
+        "before": {
+          "hold": 24,
+          "larger": 0,
+          "smaller": 0
+        },
+        "four_peripheral_votes": 0,
+        "interrupted": 24,
+        "weak_at_fourth_step": 24
+      },
+      "pan": {
+        "after": {
+          "hold": 24,
+          "larger": 0,
+          "smaller": 0
+        },
+        "before": {
+          "hold": 24,
+          "larger": 0,
+          "smaller": 0
+        },
+        "four_peripheral_votes": 0,
+        "interrupted": 0,
+        "weak_at_fourth_step": 0
+      },
+      "reverse": {
+        "after": {
+          "hold": 0,
+          "larger": 0,
+          "smaller": 24
+        },
+        "before": {
+          "hold": 0,
+          "larger": 0,
+          "smaller": 24
+        },
+        "four_peripheral_votes": 24,
+        "interrupted": 0,
+        "weak_at_fourth_step": 0
+      },
+      "scale": {
+        "after": {
+          "hold": 0,
+          "larger": 24,
+          "smaller": 0
+        },
+        "before": {
+          "hold": 0,
+          "larger": 24,
+          "smaller": 0
+        },
+        "four_peripheral_votes": 24,
+        "interrupted": 0,
+        "weak_at_fourth_step": 0
+      },
+      "scale_cut": {
+        "after": {
+          "hold": 24,
+          "larger": 0,
+          "smaller": 0
+        },
+        "before": {
+          "hold": 0,
+          "larger": 24,
+          "smaller": 0
+        },
+        "four_peripheral_votes": 0,
+        "interrupted": 24,
+        "weak_at_fourth_step": 24
+      },
+      "static": {
+        "after": {
+          "hold": 24,
+          "larger": 0,
+          "smaller": 0
+        },
+        "before": {
+          "hold": 24,
+          "larger": 0,
+          "smaller": 0
+        },
+        "four_peripheral_votes": 0,
+        "interrupted": 0,
+        "weak_at_fourth_step": 0
+      }
+    },
+    "opencv": "4.13.0",
+    "plan": "fc7d3daa041aa523f9d75782233540e4657c608aed7194d75cfa4e953eab9645",
+    "public_pin": "3548743f65d0a153b38dfe4cd6e78b66ee452633d904582dcc33aef8357bad01",
+    "seal": "8cf86141b2d395e2996de133ac4d708a3d349eaf23b78b6da90902c5ca746ee8",
+    "street": {
+      "after": {
+        "hold": 7,
+        "larger": 3,
+        "smaller": 0
+      },
+      "before": {
+        "hold": 1,
+        "larger": 9,
+        "smaller": 0
+      },
+      "four_peripheral_votes": 0,
+      "interrupted": 7,
+      "weak_at_fourth_step": 3
+    }
+  },
+  "seven_clip_recovery": {
+    "distinct": 4,
+    "no_id_or_label_found": true,
+    "rebuild": true,
+    "restore": true,
+    "stale_rejected": 5,
+    "temporary_removed": true,
+    "withdrawal": true
+  },
+  "sound": {
+    "archive_agreement": 24,
+    "changes": {
+      "far_added": 21,
+      "far_frame_changed": 5,
+      "far_lost": 4,
+      "far_matched": 228,
+      "near_added": 2,
+      "near_frame_changed": 0,
+      "near_lost": 2,
+      "near_matched": 11
+    },
+    "clips": 24,
+    "cuts": 72,
+    "excluded_actions": 6,
+    "frames": 10193,
+    "model_calls": 0,
+    "plan": "482389e0d34912dd6be4286f9e6a425c5399ae1eb312d38187451b4d62e4915f",
+    "reassembled": 24,
+    "samples": 5465307,
+    "scores": {
+      "split": {
+        "pairs": {
+          "clips": 24,
+          "exact_positive": 4,
+          "excess": 386,
+          "matched": 76,
+          "missed": 12,
+          "negative": 8,
+          "negative_with_pairs": 6,
+          "points": 262,
+          "positive": 15,
+          "positive_with_match": 15,
+          "predicted_pairs": 462,
+          "reference_pairs": 88
+        },
+        "sound": {
+          "action_covered": 80,
+          "actions": 84,
+          "covered": 79,
+          "inside": 84,
+          "intervals": 83,
+          "joint": 78,
+          "near_onset": 77,
+          "negatives": 8,
+          "negatives_triggered": 8,
+          "outside": 178,
+          "peaks": 262,
+          "unmapped": 0
+        }
+      },
+      "whole": {
+        "pairs": {
+          "clips": 24,
+          "exact_positive": 5,
+          "excess": 335,
+          "matched": 81,
+          "missed": 7,
+          "negative": 8,
+          "negative_with_pairs": 6,
+          "points": 245,
+          "positive": 15,
+          "positive_with_match": 15,
+          "predicted_pairs": 416,
+          "reference_pairs": 88
+        },
+        "sound": {
+          "action_covered": 80,
+          "actions": 84,
+          "covered": 80,
+          "inside": 85,
+          "intervals": 83,
+          "joint": 78,
+          "near_onset": 78,
+          "negatives": 8,
+          "negatives_triggered": 8,
+          "outside": 160,
+          "peaks": 245,
+          "unmapped": 0
+        }
+      }
+    },
+    "seal": "8477304d2354421ecde93aadff6f4f96fed18bb4547b5b99c9d1e8d329d34c6e"
+  },
+  "synthetic_mux": {
+    "checked_peaks": 3,
+    "exact_times_and_frames": true,
+    "independent_peaks": 2,
+    "original_peaks": 3
+  },
+  "temporary_studio": {
+    "encodings": [
+      280,
+      280
+    ],
+    "reports": {
+      "regular": {
+        "after_answered": 6,
+        "after_correct": 5,
+        "after_held": 20,
+        "after_novel_held": 0,
+        "after_novel_wrong": 0,
+        "after_wrong": 1,
+        "before_answered": 5,
+        "before_correct": 4,
+        "before_held": 21,
+        "before_novel_held": 0,
+        "before_novel_wrong": 0,
+        "before_wrong": 1,
+        "cases": 26,
+        "errors_no_longer_returned": 0,
+        "gained": 1,
+        "lost": 0,
+        "new_errors": 0,
+        "regression_detected": 0
+      },
+      "strict": {
+        "after_answered": 3,
+        "after_correct": 3,
+        "after_held": 23,
+        "after_novel_held": 0,
+        "after_novel_wrong": 0,
+        "after_wrong": 0,
+        "before_answered": 5,
+        "before_correct": 4,
+        "before_held": 21,
+        "before_novel_held": 0,
+        "before_novel_wrong": 0,
+        "before_wrong": 1,
+        "cases": 26,
+        "errors_no_longer_returned": 1,
+        "gained": 0,
+        "lost": 1,
+        "new_errors": 0,
+        "regression_detected": 1
+      }
+    },
+    "roles": [
+      22,
+      8,
+      26
+    ],
+    "temporary_removed": true,
+    "version_unchanged": true
+  },
+  "tests": {
+    "checkpoint_replays": 7,
+    "cpu_log_batches": 7,
+    "failed": 0,
+    "groups": {
+      "coverage": {
+        "modules": [
+          "test_coverage",
+          "test_coverage_ranges",
+          "test_reel_coverage"
+        ],
+        "passed": 59,
+        "repeat": 0
+      },
+      "final-studio": {
+        "modules": [
+          "test_lesson_preview",
+          "test_studio_lessons"
+        ],
+        "passed": 22,
+        "repeat": 0
+      },
+      "flow-test": {
+        "modules": [
+          "test_motion_controls",
+          "test_motion_holdout",
+          "test_street_reference"
+        ],
+        "passed": 13,
+        "repeat": 0
+      },
+      "origin-final": {
+        "modules": [
+          "test_pulse_origin"
+        ],
+        "passed": 7,
+        "repeat": 5
+      },
+      "pulses": {
+        "modules": [
+          "test_event_pcm",
+          "test_pcm",
+          "test_peak_boundaries",
+          "test_pulse_origin",
+          "test_traces"
+        ],
+        "passed": 27,
+        "repeat": 0
+      },
+      "spans": {
+        "modules": [
+          "test_motion_spans"
+        ],
+        "passed": 9,
+        "repeat": 0
+      },
+      "trace-regression": {
+        "modules": [
+          "test_action_audio",
+          "test_changes",
+          "test_event_paths",
+          "test_impact",
+          "test_impacts",
+          "test_reel"
+        ],
+        "passed": 40,
+        "repeat": 0
+      }
+    },
+    "model_calls_for_logs": 0,
+    "skipped": 0,
+    "tests": 172
+  }
+}

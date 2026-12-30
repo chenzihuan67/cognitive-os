@@ -1,0 +1,543 @@
+{
+  "additional_reference_test": {
+    "frames": 24959,
+    "passed": 1,
+    "rejected": [
+      "timestamp_repeat",
+      "digest_change",
+      "missing_frame"
+    ]
+  },
+  "audit_method": "098970f22e7cb92c54eff953c614c192c27b0af126d482073d42e203addb8744",
+  "base": "4d05000b4327bdec0a351f23ffb516e065685753",
+  "date_utc": "2026-12-27",
+  "diagnostic": {
+    "pairs": {
+      "regular": {
+        "baseline": {
+          "correct": 9,
+          "held": 20,
+          "wrong": 3
+        },
+        "both_blocks": {
+          "correct": 7,
+          "held": 24,
+          "wrong": 1
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 9,
+          "held": 22,
+          "wrong": 1
+        },
+        "lost_correct_strict_reasons": {
+          "frame_source_sensitive+time_sensitive": 1,
+          "source_sensitive": 1
+        },
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "regular_control": {
+        "baseline": {
+          "correct": 8,
+          "held": 21,
+          "wrong": 3
+        },
+        "both_blocks": {
+          "correct": 6,
+          "held": 25,
+          "wrong": 1
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 8,
+          "held": 23,
+          "wrong": 1
+        },
+        "lost_correct_strict_reasons": {
+          "frame_source_sensitive+time_sensitive": 1,
+          "source_sensitive": 1
+        },
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "strict": {
+        "baseline": {
+          "correct": 6,
+          "held": 23,
+          "wrong": 3
+        },
+        "both_blocks": {
+          "correct": 5,
+          "held": 26,
+          "wrong": 1
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 7,
+          "held": 24,
+          "wrong": 1
+        },
+        "lost_correct_strict_reasons": {
+          "source_sensitive": 1
+        },
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "strict_control": {
+        "baseline": {
+          "correct": 6,
+          "held": 23,
+          "wrong": 3
+        },
+        "both_blocks": {
+          "correct": 5,
+          "held": 26,
+          "wrong": 1
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 7,
+          "held": 24,
+          "wrong": 1
+        },
+        "lost_correct_strict_reasons": {
+          "source_sensitive": 1
+        },
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      }
+    },
+    "patterns": {
+      "regular": {
+        "baseline": {
+          "correct": 2,
+          "held": 9,
+          "wrong": 1
+        },
+        "both_blocks": {
+          "correct": 1,
+          "held": 11,
+          "wrong": 0
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 2,
+          "held": 10,
+          "wrong": 0
+        },
+        "lost_correct_strict_reasons": {
+          "frame_source_sensitive+source_sensitive": 1
+        },
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "regular_control": {
+        "baseline": {
+          "correct": 2,
+          "held": 9,
+          "wrong": 1
+        },
+        "both_blocks": {
+          "correct": 1,
+          "held": 11,
+          "wrong": 0
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 2,
+          "held": 10,
+          "wrong": 0
+        },
+        "lost_correct_strict_reasons": {
+          "frame_source_sensitive+source_sensitive": 1
+        },
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "strict": {
+        "baseline": {
+          "correct": 0,
+          "held": 12,
+          "wrong": 0
+        },
+        "both_blocks": {
+          "correct": 0,
+          "held": 12,
+          "wrong": 0
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 0,
+          "held": 12,
+          "wrong": 0
+        },
+        "lost_correct_strict_reasons": {},
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "strict_control": {
+        "baseline": {
+          "correct": 0,
+          "held": 12,
+          "wrong": 0
+        },
+        "both_blocks": {
+          "correct": 0,
+          "held": 12,
+          "wrong": 0
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 0,
+          "held": 12,
+          "wrong": 0
+        },
+        "lost_correct_strict_reasons": {},
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      }
+    },
+    "single": {
+      "regular": {
+        "baseline": {
+          "correct": 1,
+          "held": 22,
+          "wrong": 9
+        },
+        "both_blocks": {
+          "correct": 1,
+          "held": 28,
+          "wrong": 3
+        },
+        "effects": {
+          "changed_by_single_omissions": 0,
+          "suppressed_by_either_block": 1,
+          "suppressed_by_single_omissions": 1,
+          "survives_all_single_omissions": 0
+        },
+        "expanded": {
+          "correct": 4,
+          "held": 23,
+          "wrong": 5
+        },
+        "lost_correct_strict_reasons": {},
+        "new_errors": {
+          "0_to_1": 1
+        },
+        "prior_strict_reasons": {
+          "source_sensitive": 1
+        }
+      },
+      "regular_control": {
+        "baseline": {
+          "correct": 1,
+          "held": 23,
+          "wrong": 8
+        },
+        "both_blocks": {
+          "correct": 1,
+          "held": 28,
+          "wrong": 3
+        },
+        "effects": {
+          "changed_by_single_omissions": 0,
+          "suppressed_by_either_block": 1,
+          "suppressed_by_single_omissions": 1,
+          "survives_all_single_omissions": 0
+        },
+        "expanded": {
+          "correct": 4,
+          "held": 23,
+          "wrong": 5
+        },
+        "lost_correct_strict_reasons": {},
+        "new_errors": {
+          "0_to_1": 1
+        },
+        "prior_strict_reasons": {
+          "source_sensitive": 1
+        }
+      },
+      "strict": {
+        "baseline": {
+          "correct": 1,
+          "held": 28,
+          "wrong": 3
+        },
+        "both_blocks": {
+          "correct": 0,
+          "held": 30,
+          "wrong": 2
+        },
+        "effects": {
+          "changed_by_single_omissions": 0,
+          "suppressed_by_either_block": 3,
+          "suppressed_by_single_omissions": 1,
+          "survives_all_single_omissions": 2
+        },
+        "expanded": {
+          "correct": 1,
+          "held": 26,
+          "wrong": 5
+        },
+        "lost_correct_strict_reasons": {
+          "frame_source_sensitive": 1
+        },
+        "new_errors": {
+          "0_to_1": 3
+        },
+        "prior_strict_reasons": {
+          "frame_source_sensitive": 2,
+          "source_sensitive": 1
+        }
+      },
+      "strict_control": {
+        "baseline": {
+          "correct": 1,
+          "held": 29,
+          "wrong": 2
+        },
+        "both_blocks": {
+          "correct": 0,
+          "held": 30,
+          "wrong": 2
+        },
+        "effects": {
+          "changed_by_single_omissions": 0,
+          "suppressed_by_either_block": 3,
+          "suppressed_by_single_omissions": 1,
+          "survives_all_single_omissions": 2
+        },
+        "expanded": {
+          "correct": 1,
+          "held": 26,
+          "wrong": 5
+        },
+        "lost_correct_strict_reasons": {
+          "frame_source_sensitive": 1
+        },
+        "new_errors": {
+          "0_to_1": 3
+        },
+        "prior_strict_reasons": {
+          "frame_source_sensitive": 2,
+          "source_sensitive": 1
+        }
+      }
+    },
+    "transfer": {
+      "regular": {
+        "baseline": {
+          "correct": 3,
+          "held": 13,
+          "wrong": 0
+        },
+        "both_blocks": {
+          "correct": 3,
+          "held": 13,
+          "wrong": 0
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 6,
+          "held": 10,
+          "wrong": 0
+        },
+        "lost_correct_strict_reasons": {},
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "regular_control": {
+        "baseline": {
+          "correct": 3,
+          "held": 13,
+          "wrong": 0
+        },
+        "both_blocks": {
+          "correct": 3,
+          "held": 13,
+          "wrong": 0
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 6,
+          "held": 10,
+          "wrong": 0
+        },
+        "lost_correct_strict_reasons": {},
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "strict": {
+        "baseline": {
+          "correct": 2,
+          "held": 14,
+          "wrong": 0
+        },
+        "both_blocks": {
+          "correct": 2,
+          "held": 14,
+          "wrong": 0
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 2,
+          "held": 14,
+          "wrong": 0
+        },
+        "lost_correct_strict_reasons": {},
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      },
+      "strict_control": {
+        "baseline": {
+          "correct": 2,
+          "held": 14,
+          "wrong": 0
+        },
+        "both_blocks": {
+          "correct": 2,
+          "held": 14,
+          "wrong": 0
+        },
+        "effects": {},
+        "expanded": {
+          "correct": 2,
+          "held": 14,
+          "wrong": 0
+        },
+        "lost_correct_strict_reasons": {},
+        "new_errors": {},
+        "prior_strict_reasons": {}
+      }
+    }
+  },
+  "distinct_tests_passed": 91,
+  "ffmpeg": "7.1.5",
+  "implementation": "08584db1e3bb0cdd79d5cdb163b5666e952ee146",
+  "independent": {
+    "extra": {
+      "regular": {
+        "affected_by_removing_one": 1,
+        "kitchen": 1,
+        "kitchen_only_keeps_error": 1,
+        "living_only_keeps_error": 0
+      },
+      "regular_control": {
+        "affected_by_removing_one": 1,
+        "kitchen": 1,
+        "kitchen_only_keeps_error": 1,
+        "living_only_keeps_error": 0
+      },
+      "strict": {
+        "affected_by_removing_one": 1,
+        "kitchen": 1,
+        "kitchen_only_keeps_error": 3,
+        "living_only_keeps_error": 0
+      },
+      "strict_control": {
+        "affected_by_removing_one": 1,
+        "kitchen": 1,
+        "kitchen_only_keeps_error": 3,
+        "living_only_keeps_error": 0
+      }
+    },
+    "script": "fbcbdf4ceec786f87be3986c294393ddd4e5fa5d35fb7b64aadf4b7666df79cc",
+    "studio": true,
+    "summary": {
+      "checked_votes": 4416,
+      "verified_cells": 144
+    }
+  },
+  "observations": {
+    "openclip32": {
+      "cache_only": 0,
+      "initial": {
+        "complete": false,
+        "encoded": 10,
+        "parts": 2
+      },
+      "resumed": {
+        "complete": true,
+        "encoded": 40,
+        "late_minus_early": 0.0126035,
+        "order_check": true,
+        "scene_check": true,
+        "seal": "e48e909eb18417bb64d52edf855b11fd43c1bab219d8b4ec16ecf40bb3459e53",
+        "street_bins": 10
+      },
+      "reverse_changes_sign": true
+    },
+    "siglip": {
+      "cache_only": 0,
+      "initial": {
+        "complete": false,
+        "encoded": 10,
+        "parts": 2
+      },
+      "resumed": {
+        "complete": true,
+        "encoded": 40,
+        "late_minus_early": -0.001273,
+        "order_check": false,
+        "scene_check": true,
+        "seal": "5b17e1de3d94a1f950e73b8a840abd539510afe49b3c4a0395b8ae6166eb2f5b",
+        "street_bins": 10
+      },
+      "reverse_changes_sign": true
+    }
+  },
+  "platform": "Linux CPU",
+  "public_sources": [
+    "Miles Brothers, 1906, A Trip Down Market Street Before the Fire. Prelinger Archives public domain. https://archive.org/details/TripDown1905",
+    "Perception Test validation, Copyright 2022 DeepMind Technologies Limited, CC BY 4.0. Derived selection, public labels, hashes and aggregate counts. https://github.com/google-deepmind/perception_test"
+  ],
+  "reel": [
+    {
+      "batch": 0,
+      "frames": 12444,
+      "global_start": 0,
+      "matched": true,
+      "removed": true
+    },
+    {
+      "batch": 1,
+      "frames": 12515,
+      "global_start": 12444,
+      "matched": true,
+      "removed": true
+    }
+  ],
+  "reference_method": "ebaf261601d69c364fe16c1713a14f979b11026f52528f1ac86eb511e5bc03aa",
+  "source_pin": "4d81c152a3f002a86bf988150cff0f083e3fba96714c3ae3656f0e1f55fc27db",
+  "source_protocol": "a6a2e34738bfbd20117f06e0caf6557c6959e63118e3cba3e306380075896538",
+  "source_seal": {
+    "seal": "c7a68715ac097c598039333399ed999208912a7d0cd6188d4dc9c1479d6a7870"
+  },
+  "tests": {
+    "counts": {
+      "compute": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 49,
+        "skipped": 0,
+        "total": 49
+      },
+      "tests": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 41,
+        "skipped": 0,
+        "total": 41
+      }
+    },
+    "model_calls": 0,
+    "queue_calls": 4,
+    "removed": true,
+    "reopened": true,
+    "resumed": true
+  }
+}

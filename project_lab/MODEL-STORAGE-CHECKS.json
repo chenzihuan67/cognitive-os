@@ -1,0 +1,61 @@
+{
+  "commit": "8c9708b93264a06cc3d464882b8bd5cd97d3d168",
+  "tree": "445afb2916fd6490424fa56f8725a5c77613c4d4",
+  "affected": {
+    "batches": [
+      {
+        "batch": 16,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 52,
+          "skipped": 0,
+          "total": 52
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 20.84,
+        "temporary_removed": true
+      },
+      {
+        "batch": 11,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 66,
+          "skipped": 0,
+          "total": 66
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 13.65,
+        "temporary_removed": true
+      }
+    ],
+    "case_digest": "b84a45eb7d4dee2b03677c80fd274c9c69a7d6d00b872abb33661fe91ce6b41c",
+    "fingerprint": "7a6bddeb54e37f051eead4c43b95485dd0f01b936e74e2a8a97e28eddc2cab25",
+    "registered": 768
+  },
+  "system": "Linux CPU",
+  "checkout": "isolated",
+  "windows": false,
+  "hosted": false,
+  "weights_downloaded": false,
+  "models": 7,
+  "files": 13,
+  "expected_bytes": 66159205664,
+  "cli": {
+    "input": "synthetic",
+    "plan_exit": 0,
+    "sizes_exit": 0,
+    "incomplete_verify_exit": 2,
+    "no_directory_verify_exit": 2,
+    "matched_name_bytes": 9,
+    "other_bytes": 4,
+    "excluded_directories": 1,
+    "unchanged": true,
+    "unknown_names_shown": false
+  }
+}

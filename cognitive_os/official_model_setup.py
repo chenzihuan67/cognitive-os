@@ -242,7 +242,7 @@ def pinned_model(root, item, authorized):
 
 def import_model(root, authorized, stage):
     base=folder(root,'Resources','Models','Ollama')
-    entries=[m for m in studio_tools.catalog() if m['name']==MODEL_NAME]
+    entries=[m for m in studio_tools.catalog(import_target=MODEL_NAME) if m['name']==MODEL_NAME]
     if entries:
         require(len(entries)==1,'model_identity')
         stage('model_import')
@@ -345,7 +345,7 @@ class OfficialSetup:
                 control=access.control
                 service=control.services
                 s=service.status()
-                require(s['owned'] or not s['port_busy'],'unmanaged_engine')
+                require(s['owned'] or s['port_busy'] is False,'unmanaged_engine')
                 root=plain(service.root)
                 # Validate the fixed model directory before the engine writes.
                 folder(root,'Resources','Models','Ollama')

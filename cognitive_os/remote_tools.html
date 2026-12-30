@@ -21,23 +21,56 @@
 </div>
 </section>
 <section class="card" id="compose"><label>项目 <select id="project"></select></label>
-<div class="row"><input id="newProject" maxlength="80" placeholder="新项目名称"><button id="create">新建项目</button></div>
-<label>已批准本地模型 <select id="model"></select></label>
-<label>最低空闲显存 MiB <input id="memory" type="number" min="1" max="100000" value="2048"></label>
-<label>来源 <input id="source" required maxlength="256"></label><label>已核对许可 <input id="license" required maxlength="256"></label>
+<div class="row"><input id="newProject" autocomplete="off" maxlength="80" placeholder="新项目名称"><button id="create">新建项目</button></div>
+<label>本地模型 · 运行引擎为 Ollama <select id="model"></select></label>
+<small id="modelNote" role="status">正在核对可选模型…</small>
+<small class="choiceGuide" id="choiceGuide" hidden></small>
+<div class="row"><button id="reloadModels">刷新模型列表</button><button id="checkModel" disabled>核对模型能力</button><small id="modelAbilities" role="status"></small></div>
+<label>最低空闲显存 MiB <input id="memory" autocomplete="off" type="number" min="1" max="100000" step="1" required></label>
+<p id="resourceNote" role="status" hidden></p>
+<div id="memoryReview" class="row memoryReview" hidden></div>
+<label>来源 <input id="source" autocomplete="off" required maxlength="256"></label><label>已核对许可 <input id="license" autocomplete="off" required maxlength="256"></label>
+<small>手填的来源、许可和显存只在本页按项目和模型版本暂存。离开或重新加载页面会清空草稿。</small>
 <section id="dialogue" hidden>
 <h2>本页对话</h2>
 <p>只在本页显示最近 4 轮。刷新页面、切换项目或模型会清空上下文，原任务仍保留。</p>
 <div id="turns" aria-live="polite"></div>
+<p id="contextNotice" role="status" hidden></p>
 <div class="row"><label><input type="checkbox" id="follow" disabled> 带上以上对话追问</label>
 <button id="forget" disabled>清空上下文</button></div>
 </section>
-<label id="promptLabel">提示词 <textarea id="prompt" rows="6" maxlength="16000"></textarea></label>
+<label id="promptLabel">提示词 <textarea id="prompt" autocomplete="off" rows="6" maxlength="16000"></textarea></label>
+<small id="sampleNote" hidden>文本实测使用上方固定问题。向量实测另用三句内置样本比较相似度。图片生成和静帧短片请到创作台。</small>
 <div class="row"><button id="text" class="primary">发送</button><button id="embedding">向量样本对照</button></div>
-</section><section class="card"><div class="row"><button id="refresh">刷新</button><span id="status" role="status"></span></div><pre id="resources" hidden></pre><div id="tasks"></div></section>
+<section id="replyPanel" hidden>
+  <p id="replyStatus" role="status"></p>
+  <div class="row"><button id="checkReply" hidden>只核对原任务</button>
+    <button id="leaveReply" hidden>保留原任务，结束本页跟踪</button></div>
+  <div id="questionRecovery" hidden>
+    <small>仅限本页。只取回你这一问，不带之前的对话。刷新页面或切换项目后清除。</small>
+    <p id="questionConflict" role="status" hidden>已保留当前草稿。清空输入框后可再点取回。</p>
+    <pre id="questionPreview" hidden></pre>
+    <div class="row"><button id="recoverQuestion">取回本次问题</button>
+      <button id="dismissQuestion">放弃本次取回</button></div>
+  </div>
+</section>
+</section><section class="card">
+<div class="row"><h2>任务与成果</h2><button id="refresh">刷新</button><span id="status" role="status"></span></div>
+<pre id="resources" hidden></pre>
+<div id="historyTools" hidden>
+<label>查找任务 <input id="historyQuery" type="search" autocomplete="off" spellcheck="false" maxlength="128" placeholder="任务编号、模型名称或登记版本"></label>
+<div class="row"><button id="historyNewer">较新一页</button><button id="historyOlder">较早一页</button><small id="historyCount" role="status"></small></div>
+</div>
+<div id="tasks"></div></section>
 <section id="updates" class="card" hidden><h2>签名版本更新</h2><p>仅接受本机所有者信任密钥签名的完整版本。暂存不执行代码；自动切换由本机管理启动器负责。</p>
 <label>签名清单 JSON <input id="manifest" type="file" accept=".json"></label>
 <label>签名文件 <input id="signature" type="file"></label>
 <label>版本 ZIP <input id="archive" type="file" accept=".zip"></label>
-<button id="stage">验证并暂存</button><pre id="releaseStatus"></pre></section>
+<div class="row"><button id="stage" disabled>验证并暂存</button><button id="checkRelease">仅核对版本状态</button></div>
+<pre id="stageNote" role="status" hidden></pre>
+<button id="dismissStage" hidden>已在本机核实，清除暂存提示</button>
+<label id="releaseLookup" hidden>核对指定版本（可选）
+<input id="releaseTarget" placeholder="完整的 40 位提交号" spellcheck="false" autocapitalize="none" autocomplete="off">
+<small>仅在此页对照当前选择和最近 20 条版本记录。提交号不会发给服务器。</small></label>
+<pre id="releaseStatus" role="status"></pre></section>
 </main><script src="/remote-tools.js"></script></body></html>

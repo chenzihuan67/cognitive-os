@@ -1,0 +1,226 @@
+{
+  "code": "c2750b0d58ea791cb0fb86648237643e141ba1cd",
+  "paired": {
+    "model_calls": 0,
+    "order": [
+      "openclip32",
+      "siglip"
+    ],
+    "plan": "522ec62a6babfe35938eef5637dc8b6a95cecad7aa288e9cb09114e39372fcd7",
+    "prior": "36608063e88f1ba952e60841ff341c572608b5e15e56f4106343d179a04c6269",
+    "protocol": "Only the existing 56 public native feature sets. Keep the 22 teacher and 22+8 teacher baselines; score all 26 previously reviewed cases. Compare each local encoder individually and their unchanged agreement, ordinary and strict. Single-encoder predictions are offline diagnostics only. Seal decisions before opening case labels. Count correct, withheld and incorrect outcomes for each channel, the complete 3x3 paired table, different wrong labels, same wrong labels, accepted by just one channel and conflicts. Cross-check agreement totals against the exact native public Studio run in RANGE-STEPS.json. No candidate selection, tuning, embeddings or per-case outputs. Do not claim third-encoder validation or independent new questions.\n",
+    "reports": {
+      "regular": {
+        "after": {
+          "agreement": {
+            "correct": 8,
+            "held": 15,
+            "wrong": 3
+          },
+          "different_wrong": 0,
+          "nonempty_conflicts": 0,
+          "paired": {
+            "correct_correct": 8,
+            "correct_held": 1,
+            "correct_wrong": 0,
+            "held_correct": 2,
+            "held_held": 6,
+            "held_wrong": 4,
+            "wrong_correct": 0,
+            "wrong_held": 2,
+            "wrong_wrong": 3
+          },
+          "per_encoder": {
+            "openclip32": {
+              "correct": 9,
+              "held": 12,
+              "wrong": 5
+            },
+            "siglip": {
+              "correct": 10,
+              "held": 9,
+              "wrong": 7
+            }
+          },
+          "questions": 26,
+          "same_wrong": 3
+        },
+        "before": {
+          "agreement": {
+            "correct": 5,
+            "held": 19,
+            "wrong": 2
+          },
+          "different_wrong": 0,
+          "nonempty_conflicts": 0,
+          "paired": {
+            "correct_correct": 5,
+            "correct_held": 2,
+            "correct_wrong": 0,
+            "held_correct": 2,
+            "held_held": 11,
+            "held_wrong": 2,
+            "wrong_correct": 0,
+            "wrong_held": 2,
+            "wrong_wrong": 2
+          },
+          "per_encoder": {
+            "openclip32": {
+              "correct": 7,
+              "held": 15,
+              "wrong": 4
+            },
+            "siglip": {
+              "correct": 7,
+              "held": 15,
+              "wrong": 4
+            }
+          },
+          "questions": 26,
+          "same_wrong": 2
+        }
+      },
+      "strict": {
+        "after": {
+          "agreement": {
+            "correct": 3,
+            "held": 22,
+            "wrong": 1
+          },
+          "different_wrong": 0,
+          "nonempty_conflicts": 0,
+          "paired": {
+            "correct_correct": 3,
+            "correct_held": 4,
+            "correct_wrong": 0,
+            "held_correct": 4,
+            "held_held": 9,
+            "held_wrong": 3,
+            "wrong_correct": 0,
+            "wrong_held": 2,
+            "wrong_wrong": 1
+          },
+          "per_encoder": {
+            "openclip32": {
+              "correct": 7,
+              "held": 16,
+              "wrong": 3
+            },
+            "siglip": {
+              "correct": 7,
+              "held": 15,
+              "wrong": 4
+            }
+          },
+          "questions": 26,
+          "same_wrong": 1
+        },
+        "before": {
+          "agreement": {
+            "correct": 3,
+            "held": 21,
+            "wrong": 2
+          },
+          "different_wrong": 0,
+          "nonempty_conflicts": 0,
+          "paired": {
+            "correct_correct": 3,
+            "correct_held": 2,
+            "correct_wrong": 0,
+            "held_correct": 3,
+            "held_held": 14,
+            "held_wrong": 1,
+            "wrong_correct": 0,
+            "wrong_held": 1,
+            "wrong_wrong": 2
+          },
+          "per_encoder": {
+            "openclip32": {
+              "correct": 5,
+              "held": 18,
+              "wrong": 3
+            },
+            "siglip": {
+              "correct": 6,
+              "held": 17,
+              "wrong": 3
+            }
+          },
+          "questions": 26,
+          "same_wrong": 2
+        }
+      }
+    },
+    "seal": "8f2cf1c01915d6aa83a5b4f874464ca5cb69fcacd9de05819fc4f4d6ebc44a5c"
+  },
+  "platform": "Linux CPU",
+  "rebuild": {
+    "encodings": [
+      90,
+      90,
+      90,
+      90,
+      90
+    ],
+    "exact_vectors_per_check": [
+      [
+        90,
+        90
+      ],
+      [
+        90,
+        90
+      ],
+      [
+        90,
+        90
+      ]
+    ],
+    "live_rebuild_denied": true,
+    "models": [
+      "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+      "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+    ],
+    "other_profile_intact": true,
+    "partial_resume": true,
+    "plan": "11c8a7f55cfb1c034884cb751c2b39233d4abfa3bea58407ded77dab631a2f30",
+    "protocol": "Use 18 already reviewed public sources. Within each role take the lowest source SHA per label: 3 per class in the 22 base set, 1 per present class in 8 extras and 1 per class in the 26 cases. This stratified subset tests restoration only. Compare the same five exact display samples as the original. Build two real local CPU encoders, stop after five vectors then resume. Approve a temporary Studio lesson summary. Retire the second profile without modifying the first. Rebuild it identically, verify the old plan and old Studio request cannot be reused, issue a fresh plan and fresh lesson, then recover without index caches, rebuild both and check again. Require unchanged project content, all vectors equal to reference by key and position, no persistent Studio directories. No fitting or new accuracy claim.\n",
+    "receipt_unchanged": true,
+    "restored_empty": true,
+    "restored_replay_denied": true,
+    "roles": [
+      12,
+      2,
+      4
+    ],
+    "same_totals": true,
+    "seal": "75b73d5bb6d1077c412685b2b4633ff52845b29b317ba6a0ec1999ae450bfc0e",
+    "studio_reports": 3,
+    "temporary_removed": true
+  },
+  "tests": {
+    "batch_recovered": true,
+    "case_list": "72836903f422db4a848f9feb06dae4de41bb87b4d733f9a530f9167c4a0777e2",
+    "groups": [
+      17,
+      2,
+      26,
+      20,
+      30,
+      18
+    ],
+    "model_calls": 0,
+    "modules": [
+      "test_event_review",
+      "test_growth",
+      "test_guard",
+      "test_indexes",
+      "test_range_trial",
+      "test_recovery",
+      "test_rehearsal",
+      "test_studio_lessons",
+      "test_teaching_steps"
+    ],
+    "passed": 113
+  }
+}

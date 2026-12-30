@@ -1,0 +1,571 @@
+{
+  "commit": "0b407b1d041925c1ede02077b94856353cfe88e7",
+  "source": "temporary synthetic data and Unicode test comparisons",
+  "drill": {
+    "boundaries": {
+      "en": {
+        "suggested": 3,
+        "withheld": 10
+      },
+      "ja": {
+        "suggested": 3,
+        "withheld": 4
+      },
+      "overlap": {
+        "suggested": 1,
+        "withheld": 3
+      },
+      "zh": {
+        "suggested": 3,
+        "withheld": 4
+      }
+    },
+    "review_trial": "owner/1",
+    "subtitle": {
+      "frames": {
+        "count": 24,
+        "first": 2,
+        "last": 25
+      },
+      "model_calls": 0,
+      "revision": 1,
+      "scope_hits": 1,
+      "span": [
+        125,
+        1625,
+        1,
+        1000
+      ],
+      "teacher_grants": 0
+    }
+  },
+  "unicode": {
+    "oracle": {
+      "distribution": "2026.12.25",
+      "runtime": "2026.12.23",
+      "document": "# GraphemeBreakTest-18.0.0.txt",
+      "sha256": "b0cf047ee94485bbdc846de2b902f5f8a815f6b674f9d04223cddadd91c9df31",
+      "cases": 853,
+      "rejected_boundaries": 661,
+      "mismatch": 0
+    },
+    "edge_only": {
+      "runtime": "15.0.0",
+      "oracle": {
+        "deferred_break": 678,
+        "deferred_joined": 661,
+        "approved_break": 16
+      },
+      "edge_alphabet": 40299,
+      "non_default_properties": {
+        "Control": 0,
+        "CR": 0,
+        "LF": 0,
+        "Extend": 0,
+        "ZWJ": 0,
+        "Regional_Indicator": 0,
+        "Prepend": 0,
+        "SpacingMark": 0,
+        "L": 0,
+        "V": 0,
+        "T": 0,
+        "LV": 399,
+        "LVT": 10773
+      },
+      "chains": 12000,
+      "unexpected_joins": 0
+    }
+  },
+  "reproductions": {
+    "previous": [
+      [
+        {
+          "unit": 1,
+          "result": "\u4eca\u5929\u6b22\u8fce\u54c8"
+        },
+        {
+          "unit": 3,
+          "result": "\u8fd9\u4e2a\u6b22\u8fce\u3002"
+        },
+        {
+          "unit": 4,
+          "result": "\u6b22\u8fce\ufe0f"
+        },
+        {
+          "unit": 5,
+          "result": "\u54c8\u200d\u6b22\u8fce"
+        }
+      ],
+      [
+        {
+          "unit": 0,
+          "result": "a bistro\u0301"
+        },
+        {
+          "unit": 1,
+          "result": "a bistro."
+        },
+        {
+          "unit": 2,
+          "result": "a bistro\u200dX"
+        }
+      ]
+    ],
+    "current": [
+      [
+        {
+          "unit": 3,
+          "result": "\u8fd9\u4e2a\u6b22\u8fce\u3002"
+        }
+      ],
+      [
+        {
+          "unit": 1,
+          "result": "a bistro."
+        }
+      ]
+    ]
+  },
+  "local": {
+    "cpu_receipts": [
+      {
+        "fingerprint": "9aa29b48579a362377e6202c64603ae2407a4b9874be4dd1853f7c770d56c73a",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 45,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 45
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "9aa29b48579a362377e6202c64603ae2407a4b9874be4dd1853f7c770d56c73a",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 79,
+            "skipped": 1,
+            "total": 80
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 38,
+            "skipped": 0,
+            "total": 38
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 210,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 211
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "9aa29b48579a362377e6202c64603ae2407a4b9874be4dd1853f7c770d56c73a",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 79,
+            "skipped": 1,
+            "total": 80
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 38,
+            "skipped": 0,
+            "total": 38
+          }
+        ],
+        "complete": true,
+        "ran": 0,
+        "reused": 4,
+        "totals": {
+          "passed": 210,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 211
+        },
+        "model_calls": 0
+      }
+    ],
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "node_separate": "test_portable_group_and_incomplete_transition ... ok"
+  },
+  "ci": {
+    "run": 52036454524,
+    "jobs": [
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160894929953,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160894930186,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160896507964,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "ci_tests": [
+    {
+      "job": 160894929953,
+      "suites": [
+        "Ran 113 tests in 3.094s",
+        "Ran 211 tests in 13.747s"
+      ],
+      "test": [
+        "test_competing_edits_cannot_enter_batch (test_review.Selection.test_competing_edits_cannot_enter_batch) ... ok"
+      ]
+    },
+    {
+      "job": 160894930186,
+      "suites": [
+        "Ran 113 tests in 28.501s",
+        "Ran 211 tests in 127.287s"
+      ],
+      "test": [
+        "test_competing_edits_cannot_enter_batch (test_review.Selection.test_competing_edits_cannot_enter_batch) ... ok"
+      ]
+    }
+  ],
+  "hosted": [
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "boundaries": {
+          "en": {
+            "suggested": 3,
+            "withheld": 10
+          },
+          "ja": {
+            "suggested": 3,
+            "withheld": 4
+          },
+          "overlap": {
+            "suggested": 1,
+            "withheld": 3
+          },
+          "zh": {
+            "suggested": 3,
+            "withheld": 4
+          }
+        },
+        "review_trial": "owner/1",
+        "subtitle": {
+          "frames": {
+            "count": 24,
+            "first": 2,
+            "last": 25
+          },
+          "model_calls": 0,
+          "revision": 1,
+          "scope_hits": 1,
+          "span": [
+            125,
+            1625,
+            1,
+            1000
+          ],
+          "teacher_grants": 0
+        }
+      }
+    },
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "boundaries": {
+          "en": {
+            "suggested": 3,
+            "withheld": 10
+          },
+          "ja": {
+            "suggested": 3,
+            "withheld": 4
+          },
+          "overlap": {
+            "suggested": 1,
+            "withheld": 3
+          },
+          "zh": {
+            "suggested": 3,
+            "withheld": 4
+          }
+        },
+        "review_trial": "owner/1",
+        "subtitle": {
+          "frames": {
+            "count": 24,
+            "first": 2,
+            "last": 25
+          },
+          "model_calls": 0,
+          "revision": 1,
+          "scope_hits": 1,
+          "span": [
+            125,
+            1625,
+            1,
+            1000
+          ],
+          "teacher_grants": 0
+        }
+      }
+    }
+  ],
+  "ubuntu": [
+    {
+      "reel_frames": 407,
+      "rate": 245760,
+      "seconds": [
+        713,
+        5
+      ],
+      "reopened_parts": 3,
+      "seams": 2,
+      "version": "0.18.1",
+      "temporary_removed": true,
+      "model_calls": 0
+    },
+    {
+      "abi": 8,
+      "overlapped": true,
+      "workers": 2,
+      "checks": [
+        "allowed",
+        "other_denied",
+        "input_read_only",
+        "creation_denied",
+        "thread_denied",
+        "socket_denied",
+        "filter_loaded",
+        "no_new_privileges"
+      ],
+      "opposite_conventions": true,
+      "images": 10,
+      "change_frames": 20,
+      "change_orders": 4,
+      "change_withdrawals": 2,
+      "withdrawals": 2,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  ],
+  "approval": {
+    "private": false,
+    "new_home_gpu": false,
+    "automatic_corrections": false
+  }
+}

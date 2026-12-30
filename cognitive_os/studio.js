@@ -42,7 +42,11 @@ const views={studio:"创作台",tasks:"任务中心",library:"成果库",models:
 const calls={comfy:"生成图片",text:"生成文本",image:"生成图片",report:"计算合计",video:"制作短片",load:"加载",unload:"卸载",import:"导入"};
 let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text";
 let limit=30, currentURL, toast, scanning, sending=false, showing="", lastScan="", selected=null;
-let revision=0, change=0, syncSeq=0;
+let showingReply=null,updateFollowUp=null;
+let reselect=false;
+let revision=0, change=0, syncSeq=0, inspection=0;
+let displayedSeq=0, locatedId="";
+const lastOwnerRun=new Map();
 let remoteUploadTimer, remoteUploadBusy=false, remoteUploadSeq=0;
 const drafts=new Map(), edits=new Map(), running=new Set();
 const project=()=>state.projects.find(p=>p.id===pid);
@@ -55,21 +59,47 @@ function tell(text="",error=false){
   clearTimeout(toast);$("status").textContent=text;$("status").className=error?"error":"";
   if(text&&!error)toast=setTimeout(()=>tell(),6000);
 }
-async function api(action,args={}) {
+let visit=0,locked=false;
+function requireVisit(start){
+  if(locked||start!==visit)throw Error("已离开原页面，未继续操作。请核对原任务。");
+}
+async function api(action,args={},keepalive=false,signal=undefined) {
+  const start=visit;
+  if(action!=="reviewLeave")requireVisit(start);
+  const data=await requestStudio(action,args,keepalive,signal);
+  // A late review handle must still reach the existing release path.
+  if(action!=="reviewOpen"&&action!=="reviewLeave")requireVisit(start);
+  return data;
+}
+async function requestStudio(action,args,keepalive=false,signal=undefined) {
   if(remote)return remoteTasks.api(action,args);
   let res;
   try{
-    res=await fetch("/api",{method:"POST",headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
+    res=await fetch("/api",{method:"POST",keepalive,signal,headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
   }catch{
     $("connection").textContent="连接中断";
     throw Error("工作台连接中断，请重新打开启动窗口提供的页面。先核对任务状态，避免重复提交。");
   }
   if(res.status===403)throw Error("会话已失效，请从当前启动窗口重新打开工作台。");
   const data=await res.json();
-  if(!res.ok)throw Error(data.error||"请求未完成，请查看任务详情");
+  if(!res.ok){
+    const error=Error(data.error||"请求未完成，请查看任务详情");
+    error.refused=res.status===400&&typeof data.error==="string";
+    error.installNotStarted=action==="remoteOwner"&&args.operation==="personalModel"&&
+      args.approve===true&&error.refused&&data.install_not_started===true;
+    error.grantNotIssued=action==="remoteOwner"&&error.refused&&data.grant_not_issued===true&&
+      ((args.operation==="personalModel"&&args.approve===true)||
+       (args.operation==="personalModelReapprove"&&args.confirmed===true));
+    error.resourceConflict=action==="run"&&error.refused&&data.resource_conflict===true;
+    error.modelNotRegistered=action==="submit"&&error.refused&&data.model_not_registered===true;
+    error.loadPending=action==="submit"&&args.kind==="load"&&error.refused&&data.load_pending===true;
+    error.unloadPending=action==="submit"&&args.kind==="unload"&&error.refused&&data.unload_pending===true;
+    throw error;
+  }
   return data;
 }
 function problem(e){
+  if(locked)return;
   if($("panel").open){
     $("preview").querySelector(".error")?.remove();
     $("preview").prepend(el("p",e.message,"error"));$("preview").scrollTop=0;
@@ -86,17 +116,195 @@ function bind(button,fn){
 function button(label,fn,cls=""){
   const b=el("button",label,cls);bind(b,fn);return b;
 }
+// Same-tab local handoff. Only IDs and the operation survive a page reload.
+// Never construct a request from storage or infer success from an old row.
+function localTaskReceipts(){
+  const storageKey="studio.local.receipts.v1", entries=new Map();
+  const valid=id=>typeof id==="string"&&/^[a-f0-9]{32}$/.test(id);
+  function restore(){
+    try{
+      const rows=JSON.parse(sessionStorage.getItem(storageKey)||"[]");
+      if(!Array.isArray(rows))return;
+      const fresh=new Map();
+      for(const row of rows){
+        if(!Array.isArray(row)||row.length!==3)continue;
+        const [project,id,op]=row;
+        if(valid(project)&&valid(id)&&["submit","run","conflict"].includes(op))
+          fresh.set(id,{project,id,op,after:0,probe:op==="conflict"?probeSeq:0});
+      }
+      for(const [id,row] of entries)if(row.memoryOnly&&!fresh.has(id))fresh.set(id,row);
+      entries.clear();
+      for(const [id,row] of fresh)entries.set(id,row);
+    }catch{} // Storage unavailable. Keep the in-memory receipts.
+  }
+  restore();
+  function leave(){
+    for(const row of entries.values()){
+      row.active=false;row.after=syncSeq;row.note="";row.target=null;
+    }
+  }
+  function save(){
+    try{
+      if(entries.size)sessionStorage.setItem(storageKey,JSON.stringify(
+        [...entries.values()].map(r=>[r.project,r.id,r.op])));
+      else sessionStorage.removeItem(storageKey);
+      for(const row of entries.values())row.memoryOnly=false;
+    }catch{for(const row of entries.values())if(row.active||row.op==="conflict")row.memoryOnly=true}
+  }
+  function held(project,id){
+    return [...entries.values()].some(r=>r.project===project&&!r.active&&r.op!=="conflict"&&(!id||id===r.id));
+  }
+  function deviceCheck(id){
+    const row=entries.get(id);
+    if(row?.op!=="conflict")return "";
+    return appliedProbe>row.probe?"updated":"stale";
+  }
+  function begin(project,id,op){
+    const old=entries.get(id);
+    const retry=op==="run"&&old?.op==="conflict"&&old.project===project;
+    if(!valid(id)||!valid(project)||(old&&!retry)||(op==="submit"&&held(project)))
+      throw Error("请先核对原任务回执，勿重复提交。");
+    const row={project,id,op,active:true};
+    entries.set(id,row);save();
+    return (confirmed,conflict=false)=>{
+      if(entries.get(id)!==row||!row.active)return;
+      if(confirmed&&conflict&&op==="run"){
+        row.active=false;row.op="conflict";row.probe=probeSeq;row.after=syncSeq;save();
+      }else if(confirmed){entries.delete(id);save()}
+      else{row.active=false;row.after=syncSeq}
+    };
+  }
+  function match(tasks,project,id){
+    const matches=tasks.filter(t=>t.id===id), t=matches[0];
+    if(matches.length===1&&t.project===project&&t.spec?.project===project&&
+       t.spec.request===id&&Object.hasOwn(names,t.state))return t;
+  }
+  function observe(seq,tasks){
+    for(const row of entries.values()){
+      if(row.active||seq<=row.after)continue;
+      row.after=seq;
+      const t=match(tasks,row.project,row.id);
+      if(row.op==="conflict"){
+        if(t&&t.state!=="queued"){entries.delete(row.id);save()}
+        continue;
+      }
+      row.target=t;
+      row.note=t?(queueNotice(t)||(t.state==="queued"&&row.op==="run"?
+        "仍在排队，执行请求是否到达尚未确认":names[t.state])):"未找到唯一匹配的原任务，结果未确认";
+    }
+  }
+  function dismiss(row,message){
+    if(entries.get(row.id)!==row||row.project!==pid||row.active||row.op==="conflict"||
+       !confirm(message+"仅清除此提示，不会取消、重发或执行原任务。确认已核对？"))return false;
+    entries.delete(row.id);save();draw();
+    return true;
+  }
+  function acknowledgeRelease(task,message){
+    const row=entries.get(task.id);
+    if(!row||row.target!==task||match(state.tasks,pid,task.id)!==task||
+       task.spec.kind!=="unload"||task.revoked||
+       !((row.op==="submit"&&task.state==="queued")||
+         (["submit","run"].includes(row.op)&&["review","accepted"].includes(task.state))))
+      throw Error("本次卸载回执还不能确认，请先核对原单。");
+    return dismiss(row,message+"\n");
+  }
+  function render(){
+    const box=$("localRecovery");
+    box.replaceChildren();
+    for(const row of entries.values()){
+      if(row.active||row.op==="conflict"||row.project!==pid)continue;
+      const line=el("p",(row.op==="submit"?"登记":"执行")+"回执中断 · "+row.id.slice(0,12)+
+        " · "+(row.note||"等待核对")+"。未自动重试。");
+      if(row.target)line.append(locatorButton(row.target,()=>line.isConnected&&entries.get(row.id)===row&&!row.active));
+      line.append(button("刷新原任务",()=>refresh()),button("已核对，清除提示",()=>dismiss(row,"")));
+      box.append(line);
+    }
+    box.hidden=!box.childElementCount;
+  }
+  return {begin,held,match,observe,render,leave,restore,deviceCheck,acknowledgeRelease};
+}
+let probeSeq=0, appliedProbe=0;
+const localPending=remote?null:localTaskReceipts();
+let receiptWatch=null, receiptEpoch=0;
+function stopReceipt(){
+  receiptEpoch++;
+  if(receiptWatch)clearTimeout(receiptWatch.timer);
+  receiptWatch=null;
+}
+function receiptNumber(t){
+  let size=8;
+  const peers=state.tasks.filter(x=>x.project===t.project&&x.id!==t.id);
+  while(size<t.id.length&&peers.some(x=>x.id.startsWith(t.id.slice(0,size))))size+=4;
+  return t.id.slice(0,size);
+}
+function receiptMatches(t,tasks){
+  return tasks.some(x=>x.id===t.id&&x.project===t.project&&x.local_receipt&&
+    x.state===t.state&&x.revoked===t.revoked&&x.hash===t.hash);
+}
+async function currentReceipt(t){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),4000);
+  try{
+    return receiptMatches(t,(await api("snapshot",{},false,controller.signal)).tasks);
+  }finally{clearTimeout(timer)}
+}
+async function canShowReceipt(t,epoch){
+  if(epoch!==receiptEpoch||pid!==t.project||$("panel").open)return false;
+  let current=false;
+  try{current=await currentReceipt(t);}catch{}
+  if(epoch!==receiptEpoch||pid!==t.project||$("panel").open)return false;
+  if(current)return true;
+  tell("回执状态已变化或无法核对，请重新选择。");
+  refresh().catch(problem);
+  return false;
+}
+function dismissReceipt(t){
+  stopReceipt();
+  $("panel").close();
+  tell("回执 "+receiptNumber(t)+" 已变化或无法核对，已关闭旧详情。");
+  refresh().catch(problem);
+}
+function watchReceipt(t){
+  if(!t.local_receipt||!["queued","running","unknown","review"].includes(t.state))return;
+  const watch=receiptWatch={task:t};
+  async function poll(){
+    if(receiptWatch!==watch||!$("panel").open)return;
+    let current=false;
+    try{current=await currentReceipt(t);}catch{}
+    if(receiptWatch!==watch||!$("panel").open)return;
+    if(!current||pid!==t.project){dismissReceipt(t);return;}
+    watch.timer=setTimeout(poll,1000);
+  }
+  watch.timer=setTimeout(poll,1000);
+}
 function modal(title,...contents){
+  if(locked)return;
+  stopReceipt();
+  updateFollowUp=null;
   $("panelTitle").textContent=title;
   $("preview").replaceChildren(...contents);$("decisions").replaceChildren();
   if(!$("panel").open)$("panel").showModal();
   $("preview").scrollTop=0;
 }
 $("hidePanel").onclick=()=>$("panel").close();
-$("panel").onclose=()=>{
+function clearPanel(){
+  if($("panel").open)return;
+  stopReceipt();
+  updateFollowUp=null;
   if(currentURL)URL.revokeObjectURL(currentURL);
-  currentURL=null;showing="";$("preview").replaceChildren();$("decisions").replaceChildren();
+  $("panelTitle").textContent="";
+  currentURL=null;showing="";showingReply=null;$("preview").replaceChildren();$("decisions").replaceChildren();
+}
+// close events are queued. An already cleared dialog must not invalidate
+// a result request that the next operation has started in the meantime.
+$("panel").onclose=()=>{
+  if($("panelTitle").textContent)clearPanel();
+  if(catalogDue)updateModelMenu();
 };
+function closeReference(){
+  $("panel").close();
+  clearPanel();
+}
 function menu(open){
   $("sidebar").classList.toggle("open",open);$("shade").hidden=!open;
   document.querySelector(".workspace").inert=open;
@@ -107,7 +315,7 @@ $("dismiss").onclick=$("shade").onclick=()=>{menu(false);$("menu").focus()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("shade").hidden)menu(false)});
 window.matchMedia("(min-width:851px)").onchange=()=>menu(false);
 
-function profilesKey(){return JSON.stringify([pid,kind,selected?.name,selected?.digest])}
+function profilesKey(){return JSON.stringify([pid,kind,registrationKey(selected)])}
 function fields(){
   return {source:$("source").value,license_note:$("license").value,minimum:$("minimum").value};
 }
@@ -117,7 +325,8 @@ function fill(f={}){
 }
 function remember(){
   if(!pid||project()?.closed||$("compose").hidden)return;
-  drafts.set(pid+kind,{selected,negative:$("xlNegative").value,lora:$("xlLora").value,
+  if(kind==="import"&&$("managedName").dataset.asset)return;
+  drafts.set(pid+kind,{kind,selected,reselect,negative:$("xlNegative").value,lora:$("xlLora").value,
     strength:$("xlStrength").value,text:$("input").value,pin:$("pin").value,file:$("file").files[0]});
 }
 function updateCounter(){
@@ -131,10 +340,12 @@ function useFile(file){
   $("file").files=data.files;updateCounter();
 }
 function form(k){
+  if(k!=="unload")memoryReturn=null;
   revision++;change++;kind=k;
   $("managedName").textContent="执行时在系统弹窗选择单文件 GGUF";
   $("managedName").dataset.asset="";
   const draft=drafts.get(pid+k);
+  reselect=Boolean(draft?.reselect);
   $("tools").hidden=managed(k);$("manage").hidden=!managed(k);
   document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.kind===(k==="image"?"comfy":k)));
   $("files").hidden=!["report","video"].includes(k);
@@ -145,7 +356,7 @@ function form(k){
   $("operation").textContent=k==="load"?"预热模型，保留约 5 分钟。直接生成文本时也会自动加载。":"卸载已驻留的模型，不删除文件。请确认其他程序未在使用。";
   $("pictureMode").hidden=!["comfy","image"].includes(k);
   if(!$("pictureMode").hidden)$("renderer").value=k;
-  $("engine").textContent=k==="comfy"?"ComfyUI":k==="image"?"WebUI":"Ollama";
+  $("engine").textContent=k==="comfy"?"ComfyUI":k==="image"?"WebUI":"本地模型 · 引擎 Ollama";
   $("pin").value=draft?.pin||"";$("input").value=draft?.text||"";
   $("input").placeholder=({comfy:"用中文或英文描述想创作的画面、光线与构图…",text:"想让模型完成什么？写下问题、背景或要求…",image:"描述画面、光线与构图…",report:"粘贴 UTF-8 CSV，第一行为 id,amount，或选择上方文件。"})[k]||"";
   $("textHint").textContent=({comfy:"Z-Image-Turbo · 1024 × 1024 PNG · 8 步 · 引擎会暂存图片与历史",text:"单次推理 · 最多 4,096 个新 token",image:"WebUI · 512 × 512 PNG",report:"空白金额单独计数，不补零"})[k]||"";
@@ -160,24 +371,199 @@ function form(k){
   if(selected?.workflow==="sdxl-v1"&&draft?.lora){
     $("xlLora").value=draft.lora;updateLora();
   }
+  if(catalogDue)updateModelMenu();
+}
+function residency(m){
+  if(!device.loaded)return "unknown";
+  const row=Object.hasOwn(device.loaded,m.name)?device.loaded[m.name]:null;
+  if(row)return row.digest===m.digest?"exact":"changed";
+  const digest=value=>typeof value==="string"&&/^(sha256:)?[a-f0-9]{64}$/i.test(value)?
+    value.toLowerCase().replace(/^sha256:/,""):"";
+  const pin=digest(m.digest);
+  if(pin&&Object.values(device.loaded).some(r=>digest(r?.digest)===pin))return "alias";
+  return "absent";
+}
+function residencyLabel(status){
+  return {exact:"已加载",changed:"同名模型版本不符",alias:"同摘要模型仍驻留",
+    unknown:"驻留状态未知",absent:remote?"可见范围未见驻留":"未加载"}[status];
+}
+function residents(detailed=false){
+  if(!device.loaded)return "驻留状态未知";
+  const rows=Object.entries(device.loaded).map(([n,m])=>detailed?n+"　"+memory(m?.bytes/1048576):n);
+  return rows.join(detailed?"\n":"、")||(remote?"可见范围未见驻留":"暂无驻留模型");
+}
+function engineChoice(k){
+  return ["text","load","unload"].includes(k);
+}
+function registrationKey(m){
+  return m?JSON.stringify([m.name,m.digest,m.studio_origin,m.official_source,
+    m.official_license,m.official_minimum,m.approval_version??m.release_version]):"";
+}
+function matchesRegistration(t,m){
+  if(remote!=="personal")return true;
+  if(m.approval_version||t.approval_version)return Boolean(m.approval_version)&&
+    m.approval_version===t.approval_version;
+  // Older result cards can lack the public view stamp. A recorded
+  // grant is never a source of terms for an unversioned replacement.
+  return !t.spec.model?.import_grant&&(!t.spec.model_grant||t.spec.model_grant==="existing:personal");
+}
+// A missing or changed grant invalidates registrations in other drafts too.
+// Keep unsent text. An unavailable catalog cannot prove a revocation.
+function reconcileCatalog(previous){
+  for(const old of previous){
+    const c=reported.get(old);
+    if(c!==undefined)priorChecks.set(registrationKey(old),c==="reading"?"failed":c);
+  }
+  if(!Array.isArray(device.models))return;
+  const current=new Map(uniqueModels().filter(m=>m.studio_origin!=="unverified")
+    .map(m=>[registrationKey(m),m]));
+  for(const [key,row] of current){
+    const c=priorChecks.get(key);
+    if(c!==undefined)reported.set(row,c);
+  }
+  priorChecks.clear();
+  for(const d of drafts.values()){
+    if(!["text","load"].includes(d.kind)||!d.selected||current.has(registrationKey(d.selected)))continue;
+    d.selected=null;d.reselect=true;
+  }
+  for(const key of edits.keys()){
+    const [,k,identity]=JSON.parse(key);
+    if(!["text","load"].includes(k)||!identity||current.has(identity))continue;
+    // Local, manually registered models have no private grant to revoke.
+    // Only an explicit re-selection of that exact version can use the edit.
+    if(!remote&&JSON.parse(identity).slice(2).every(v=>v==null))continue;
+    edits.delete(key);
+  }
+}
+let catalogBusy=false, lastBusyProbe=0, installSeenAt=-1;
+function freeMemory(){
+  const gpu=device.gpu;
+  const free=gpu?.status==="ok"&&Array.isArray(gpu.devices)&&gpu.devices.length===1?
+    gpu.devices[0]?.memory_free_mib:null;
+  return Number.isSafeInteger(free)&&free>=0?free:null;
+}
+function lowMemory(minimum){
+  const free=freeMemory();
+  return free!==null&&Number.isSafeInteger(minimum)&&minimum>free;
+}
+function missingReading(){
+  const live=device.loaded;
+  return freeMemory()===null||!live||typeof live!=="object"||Array.isArray(live)||
+    Object.entries(live).some(([name,row])=>!name.trim()||typeof row?.digest!=="string"||
+      !/^(?:sha256:)?[a-f0-9]{64}$/i.test(row.digest));
+}
+function occupyingMemory(m){
+  const bytes=m&&residency(m)==="exact"&&device.loaded[m.name].bytes;
+  return Number.isSafeInteger(bytes)&&bytes>0&&Object.keys(device.loaded).length===1;
+}
+function queueResources(spec,task,onLow){
+  const unload=spec.kind==="unload";
+  if(!unload&&!["text","load","embedding"].includes(spec.kind))return "";
+  const check=remote?remoteTasks.deviceCheck(spec.request,device):localPending.deviceCheck(spec.request);
+  if(check==="stale")return "上次遇到资源冲突，请刷新设备后再核对原单。";
+  if(catalogBusy||device.catalogStale)return "尚未核实设备状态，请刷新设备。";
+  const original=uniqueModels().find(m=>m.name===spec.name&&m.digest===spec.pin);
+  if(unload){
+    if(!original)return "无法核对原任务的模型版本，不能卸载同名替代版本。";
+    if(task?.approval_version&&task.approval_version!==(original.approval_version??original.release_version))
+      return "原任务的模型许可已变化，请刷新原任务。";
+    if(residency(original)!=="exact")return "未确认原版本以原名称驻留，请刷新设备。不会卸载其他版本。";
+    return "";
+  }
+  const hold=modelHold(spec,original,task);
+  if(hold)return hold;
+  if(missingReading())
+    return (check?"上次遇到资源冲突，":"")+"显存或驻留状态未核实。请刷新设备。";
+  if(lowMemory(spec.minimum)){
+    const note="上次刷新空闲 "+device.gpu.devices[0].memory_free_mib+" MiB，低于原任务 "+spec.minimum+" MiB 门槛。";
+    if(spec.kind!=="text"||!occupyingMemory(original))return note;
+    onLow?.(original);
+    return note+"该版本仍占用显存。可等释放后刷新，原问题不会自动发送。";
+  }
+  if(Object.entries(device.loaded||{}).some(([name,row])=>name!==spec.name||row?.digest!==spec.pin))
+    return "上次检测到其他模型或版本驻留，请在模型管理核对。不会自动卸载。";
+  return "";
+}
+function modelHold(spec,original,task){
+  if(original?.import_hold)return "原导入记录、文件或受管引擎未核实。请核对原任务，勿重复导入。";
+  if(original?.file_hold)return "原模型文件或受管引擎尚未核实。请刷新设备，保留原任务。";
+  if(!original||original.studio_origin==="unverified")
+    return "原任务的模型版本不在当前可用目录中，不能用同名版本替代。";
+  if(task?.approval_version&&task.approval_version!==original.approval_version)
+    return "原任务的模型许可已变化，请刷新原任务。";
+  if(!supports(original,spec.kind==="embedding"?"embedding":"completion"))
+    return "原版本能力未核实，请在创作台选择原模型并查看「模型详情」。";
+  return "";
+}
+let queueUpdates=[];
+// A late reply can only update its original row. Preserve a previous check
+// across an unavailable catalog, until the next authoritative list or exit.
+const reported=new WeakMap();
+const priorChecks=new Map();
+function capabilities(m,meta){
+  const c=meta?.capabilities;
+  if(meta?.name!==m.name||meta.digest!==m.digest||!Array.isArray(c)||
+     !c.every(x=>typeof x==="string")||!c.some(x=>x==="completion"||x==="embedding"))
+    throw Error("未核实该版本的模型能力，请刷新目录后再核对。");
+  return c;
+}
+function supports(m,ability){
+  const c=reported.get(m);
+  return c===undefined||(Array.isArray(c)&&c.includes(ability));
+}
+function capabilityLabel(m){
+  const c=reported.get(m);
+  if(c===undefined)return "能力待核对，登记任务时会检查。";
+  if(c==="reading")return "正在核对模型能力…";
+  if(c==="failed")return "能力未核实，暂缓新任务。请先刷新设备，再点「模型详情」核对。";
+  return "上次引擎报告"+[["completion","文本生成"],["embedding","向量"],["vision","看图"]]
+    .filter(([k])=>c.includes(k)).map(([,label])=>label).join("、")+
+    (c.includes("vision")?"。当前输入只接收文字，不发送图片或视频。":"。");
+}
+function retiredModel(){
+  return remote==="personal"&&Array.isArray(device.models)&&device.models.some(m=>!remoteTasks.currentGrant(m));
+}
+function uniqueModels(){
+  const rows=Array.isArray(device.models)?device.models:[];
+  const names=new Map();
+  for(const m of rows)names.set(m?.name,(names.get(m?.name)||0)+1);
+  return rows.filter(m=>typeof m?.name==="string"&&m.name.trim()&&names.get(m.name)===1&&
+    (remote!=="personal"||remoteTasks.currentGrant(m))&&
+    typeof m.digest==="string"&&/^(?:sha256:)?[a-f0-9]{64}$/i.test(m.digest));
+}
+function selectCatalogModel(m,release=false){
+  if(catalogBusy||device.catalogStale||!uniqueModels().includes(m)||
+     (release?residency(m)!=="exact":m.studio_origin==="unverified"||!supports(m,"completion")))
+    throw Error("模型目录已变化，请刷新设备。");
+  navigate(release?"models":"studio",release?"unload":"text");
+  $("model").value=m.name;choose(m);$("model").focus();
 }
 function choices(){
-  const list=(kind==="comfy"?device.comfy:kind==="image"?device.images:device.models)||[];
-  return kind==="unload"?list.filter(m=>device.loaded?.[m.name]?.digest===m.digest):list;
+  const list=(kind==="comfy"?device.comfy:kind==="image"?device.images:uniqueModels())||[];
+  return kind==="unload"?list.filter(m=>residency(m)==="exact"):
+    list.filter(m=>m.studio_origin!=="unverified");
 }
 function populate(preferred=selected){
   const previous=selected;
   const items=needsModel(kind)?choices():[];
-  const prior=own().find(t=>["accepted","review"].includes(t.state)&&
+  const prior=own().find(t=>!t.revoked&&["accepted","review"].includes(t.state)&&
     (["comfy","image"].includes(kind)?t.spec.kind===kind:["text","load"].includes(t.spec.kind))&&
-    items.some(m=>m.name===t.spec.name&&m.digest===t.spec.pin));
-  const keep=items.find(m=>m.name===preferred?.name&&m.digest===preferred?.digest);
-  const chosen=keep||(kind==="comfy"&&!preferred&&items.length===1&&items[0])||(!preferred&&prior&&items.find(m=>m.name===prior.spec.name))||
-    (!preferred&&kind==="text"&&items.length===1&&items[0].official_source&&items[0])||null;
+    items.some(m=>m.name===t.spec.name&&m.digest===t.spec.pin&&matchesRegistration(t,m)));
+  const keep=items.find(m=>registrationKey(m)===registrationKey(preferred));
+  // Losing a selection is not a first visit. A second refresh must not
+  // silently attach a draft to another tag or a new version of the same tag.
+  if(engineChoice(kind)&&preferred&&!keep)reselect=true;
+  // Never assign an existing unbound question to a newly available model.
+  const suggest=!preferred&&!reselect&&!(engineChoice(kind)&&device.catalogStale)&&
+    !(kind==="text"&&$("input").value);
+  const chosen=keep||(suggest&&kind==="comfy"&&items.length===1&&items[0])||
+    (suggest&&prior&&items.find(m=>m.name===prior.spec.name&&m.digest===prior.spec.pin))||
+    (suggest&&kind==="text"&&items.length===1&&items[0].official_source&&items[0])||null;
   const select=$("model");
   select.replaceChildren(new Option(items.length?"选择模型":"暂无可选模型",""),
     ...items.map(m=>new Option((m.label||m.name)+(m.bytes?"  ·  "+memory(m.bytes/1048576):""),m.name)));
   select.value=chosen?.name||"";
+  select.disabled=engineChoice(kind)&&(!items.length||catalogBusy||Boolean(device.catalogStale));
   choose(chosen,Boolean(keep&&previous));
 }
 function updateLora(){
@@ -186,7 +572,7 @@ function updateLora(){
   $("xlLicense").textContent=addon?
     "LoRA 来源 "+(addon.source||"未登记")+" · "+(addon.license||"许可未核对")+" · 请一并核对授权":"";
 }
-$("xlLora").onchange=()=>{change++;updateLora()};
+$("xlLora").onchange=()=>{change++;inspection++;updateLora()};
 $("xlNegative").oninput=$("xlStrength").oninput=()=>{change++};
 bind($("freeComfy"),async()=>{
   if(!confirm("请求独立 ComfyUI 释放全部驻留模型？不会删除权重。"))return;
@@ -199,6 +585,8 @@ bind($("freeComfy"),async()=>{
     "已发送卸载请求 · 本机可用显存 "+memory(before)+" → "+memory(after)+"，以设备读数为准":reply);
 });
 function choose(m,keep=false){
+  if(memoryReturn&&m&&registrationKey(m)!==memoryReturn.registration)memoryReturn=null;
+  if(m)reselect=false;
   selected=m;
   const k=kind, granted=k==="import"||(needsModel(k)&&k!=="unload"&&m);
   const xl=k==="comfy"&&m?.workflow==="sdxl-v1";
@@ -217,102 +605,245 @@ function choose(m,keep=false){
   $("grant").hidden=!granted;$("budget").hidden=k==="import";
   if(!keep&&k!=="unload"){
     const edited=edits.get(profilesKey());
-    const recent=m&&own().find(t=>["review","accepted"].includes(t.state)&&!t.revoked&&
+    const recent=m&&!m.approval_version&&own().find(t=>["review","accepted"].includes(t.state)&&!t.revoked&&
+      matchesRegistration(t,m)&&
       t.spec.name===m.name&&t.spec.pin===m.digest&&
+      (!m.official_source||(t.spec.source===m.official_source&&t.spec.license_note===m.official_license))&&
       (["comfy","image"].includes(k)?t.spec.kind===k:["text","load"].includes(t.spec.kind)));
-    const preset=xl?{source:m.source,license_note:m.license,minimum:12288}:k==="comfy"&&m?{source:m.source,license_note:"Apache-2.0 · 个人本机试用",minimum:16384}:m?.official_source&&m?.official_license?{source:m.official_source,license_note:m.official_license,minimum:4096}:null;
+    const preset=xl?{source:m.source,license_note:m.license,minimum:12288}:k==="comfy"&&m?{source:m.source,license_note:"Apache-2.0 · 个人本机试用",minimum:16384}:m?.official_source&&m?.official_license?{source:m.official_source,license_note:m.official_license,minimum:m.official_minimum??4096}:null;
     const info=edited||recent?.spec||preset||{};
     fill(info);$("grant").open=!ready(fields())||k==="import"||Boolean(preset&&!edited&&!recent);
     $("reuse").textContent=edited?"本次编辑":recent?"沿用本项目登记 · 请核对用途":xl?"资产登记 · 请核对底模及 LoRA 许可":preset?"官方预设 · 请核对许可和用途":"首次使用请填写";
   }
-  const live=m&&device.loaded?.[m.name];
-  $("loaded").textContent=!m?"":k==="comfy"?"已连接":k==="image"?"当前检查点":live?.digest===m.digest?"已加载":device.loaded?"未加载":"状态未知";
-  $("loaded").className="tag "+(m&&(live?.digest===m.digest||k==="image"||k==="comfy")?"green":"");
+  const live=m&&residency(m);
+  $("loaded").textContent=!m?"":k==="comfy"?"已连接":k==="image"?"当前检查点":residencyLabel(live);
+  $("loaded").className="tag "+(m&&(live==="exact"||k==="image"||k==="comfy")?"green":"");
   controls();
 }
 function modelCards(){
   const grid=$("inventory");grid.replaceChildren();
-  if(!device.models?.length)return;
-  grid.append(el("h2","本机模型 · "+device.models.length));
-  for(const m of device.models){
+  if(!Array.isArray(device.models)||!device.models.length)return;
+  const models=uniqueModels();
+  grid.append(el("h2",(device.catalogStale?"上次模型目录 · ":"本机模型 · ")+models.length));
+  if(retiredModel())grid.append(el("p","模型许可已变化，请刷新模型列表。"));
+  else if(models.length!==device.models.length)grid.append(el("p","同名重复或摘要不明的模型暂不可选，请刷新设备核对。"));
+  for(const m of models){
     const card=el("div","","modelCard");
     const name=el("strong",m.name);
-    const live=device.loaded?.[m.name]?.digest===m.digest;
-    const embedding=/embedding/i.test(m.name);
+    const status=residency(m),live=status==="exact";
     card.append(name,el("small","文件 "+memory(m.bytes/1048576)+"　·　"+m.digest.slice(0,10)));
+    if(!device.catalogStale&&m.studio_origin!=="unverified")card.append(el("small",capabilityLabel(m)));
+    if(m.studio_origin){
+      card.append(el("small",m.import_hold?"原导入记录、文件或受管引擎未核实。已暂停使用，请核对原任务，勿重复导入。":
+        m.file_hold?"原模型文件或受管引擎尚未核实。暂停使用，未更改许可。":
+        m.studio_origin==="verified"?"匹配工作台安装记录，仍须核对执行许可":
+        m.studio_origin==="existing"?"匹配原有许可，未确认由工作台安装":"仅发现文件，未核实安装或原许可。不会用于生成或预热。"));
+    }
     const row=el("div","","row spread");
-    row.append(el("span",live?"驻留 "+memory(device.loaded[m.name].bytes/1048576):embedding?"可能为嵌入模型":device.loaded?"未加载":"状态未知","tag "+(live?"green":"")));
-    if(!embedding||live)row.append(button(live?"准备卸载":"用于文本",()=>{
-      const target=live?"unload":"text";
-      navigate(live?"models":"studio",target);
-      $("model").value=m.name;choose(m);$("model").focus();
-    },"link"));
+    if(!device.catalogStale&&live&&m.studio_origin==="unverified")
+      card.append(el("small","仅可准备卸载已核对的驻留版本。卸载释放显存，不删除模型文件。"));
+    row.append(el("span",live?"驻留 · 显存 "+memory(device.loaded[m.name].bytes/1048576):
+      residencyLabel(status),"tag "+(live?"green":"")));
+    const usable=()=>supports(m,"completion")&&m.studio_origin!=="unverified";
+    const pick=release=>button(release?"准备卸载":"选入创作台",()=>selectCatalogModel(m,release),"link");
+    if(!device.catalogStale&&usable())row.append(pick(false));
+    if(!device.catalogStale&&live)row.append(pick(true));
     card.append(row);grid.append(card);
   }
 }
-function laneBlock(){
-  return state.tasks.find(t=>["running","unknown"].includes(t.state)&&t.spec.lane===(["video","report"].includes(kind)?"cpu":"gpu"));
+function pendingLoads(m,registration){
+  if(!m)return [];
+  return own().filter(t=>{
+    const s=t.spec;
+    if(t.revoked||t.run_hold||!["queued","running","unknown","review"].includes(t.state)||
+       s?.kind!=="load"||s.request!==t.id||s.project!==pid||s.name!==m.name||s.pin!==m.digest||
+       !registeredVersion(s)||s.source!==registration.source||s.license_note!==registration.license_note||
+       s.minimum!==Number(registration.minimum))return false;
+    if(s.model?.import_receipt){
+      const grant=s.model.import_grant;
+      return grant?.role===(remote||"owner")&&
+        (remote!=="personal"||Boolean(m.approval_version)&&grant.version===m.approval_version);
+    }
+    if(s.model_grant==="owner"||s.local_model_owner)return !remote;
+    if(["test","existing:test"].includes(s.model_grant))return remote==="test";
+    if(s.model_grant==="existing:personal")return remote==="personal";
+    if(s.model_grant)return remote==="personal"&&!!m.approval_version&&t.approval_version===m.approval_version;
+    return !m.approval_version;
+  });
 }
+const catalogNotice="模型目录有重名或版本信息不完整。已排除无法确认的模型，请刷新模型列表，勿重复安装。";
 function engineHint(engine){
   if(!engine)return "尚未确认本地语言模型服务。";
   const messages={missing:"配置的本机目录中未发现 Ollama。",stopped:"Ollama 已安装，尚未启动。",exited:"Ollama 上次启动已退出。",starting:"Ollama 正在启动或尚未通过 API 检查，请稍后刷新。",port_busy:"本机端口已占用，暂不能确认 Ollama；不会接管其他进程。",unavailable:"本机服务管理未连接。",ready:"本机托管引擎已连接。",external_ready:"已有本地引擎响应。"};
   let hint=messages[engine.state]||"本机服务状态未确认。";
-  if(engine.available===0)hint+=" 尚无可识别的本地模型，可导入已核实的 GGUF。";
+  if(engine.catalog_incomplete)hint+=" "+catalogNotice;
+  else if(engine.available===0&&!engine.unconfirmed)hint+=" 请在本机核对模型目录和许可。";
+  else if(engine.unconfirmed)hint+=` 已有许可的模型中，${engine.unconfirmed} 个尚未核实安装记录、文件或受管引擎。请刷新设备，无需重新授权。`;
   else if(engine.available>0)hint+=` 本地模型 ${engine.available} 个，当前账号已批准 ${engine.approved} 个。`;
   return hint;
 }
 async function startEngine(){
+  if(state.install_hold)throw Error(installationNotice());
   try{await api("engineStart")}
   catch(e){await scan().catch(()=>{});throw Error("启动未确认，请查看刷新后的服务状态，勿重复启动。")}
   await scan(true);
   tell(engineHint(device.engine));
 }
+function hasChoiceCatalog(){
+  return view==="studio"&&kind==="text"&&!!lastScan&&!catalogBusy&&!device.catalogStale&&
+    !device.catalog_incomplete&&!device.engine?.catalog_incomplete&&!sending&&!laneBlock()&&
+    Array.isArray(device.models);
+}
+function canReviewChoices(){
+  return hasChoiceCatalog()&&device.models.length<=1&&device.models.length===choices().length&&
+    !device.models.some(m=>m.file_hold||m.import_hold);
+}
+function choiceHelp(){
+  const ready=canReviewChoices(),guide=$("choiceGuide");
+  const owner=!remote&&state.remote_configurable===true;
+  $("reviewChoices").hidden=!(owner&&ready);
+  let message="";
+  if(owner&&ready)
+    message="Ollama 是运行引擎。可先查看其他对话模型的大小和许可，确认后才会安装。";
+  else if(ready&&remote==="personal")
+    message=remoteTasks.choiceGuide(device,device.models.length);
+  else if(owner&&hasChoiceCatalog()&&device.models.some(m=>m?.studio_origin==="unverified")&&
+          choices().length&&uniqueModels().length===device.models.length){
+    // A valid choice can mask the reason a second local file was excluded.
+    message=device.models.some(m=>m.file_hold||m.import_hold)?
+      "部分模型文件或受管引擎尚未核实，已从列表中排除。请刷新设备，勿重复下载。":
+      "部分文件尚未核实工作台安装记录或原许可，未列为可选模型。请在「模型管理」核对，勿重复下载。";
+  }
+  guide.textContent=message;
+  guide.hidden=!guide.textContent;
+}
 function controls(){
+  updateFollowUp?.();
   const block=laneBlock(), modelRequired=needsModel(kind);
+  const stale=engineChoice(kind)&&(device.catalogStale||catalogBusy);
+  $("reloadModels").hidden=!engineChoice(kind);
+  $("reloadModels").disabled=catalogBusy||sending;
+  const scope=$("modelScope"), engine=device.catalogStale?null:device.engine;
+  const restricted=remote==="personal"&&engine?.available>engine?.approved&&Number.isInteger(engine?.approved);
+  const incomplete=!device.catalogStale&&(device.catalog_incomplete||engine?.catalog_incomplete);
+  scope.hidden=!((restricted||incomplete)&&["text","load","unload"].includes(kind));
+  scope.textContent=scope.hidden?"":incomplete?catalogNotice:engine.unconfirmed?engineHint(engine):
+    "本机识别到 "+engine.available+" 个模型，当前账号获准 "+engine.approved+" 个。请在本机工作台核对「私人模型许可」，再点「刷新模型列表」。无需重复下载。";
   const missing=modelRequired&&!choices().length;
-  const other=["text","load"].includes(kind)&&selected&&Object.keys(device.loaded||{}).some(n=>n!==selected.name);
+  choiceHelp();
+  const status=["text","load"].includes(kind)&&selected&&residency(selected);
+  const other=status&&(status==="changed"||Object.keys(device.loaded||{}).some(n=>n!==selected.name));
   let hint="";
   if(missing) hint=!lastScan?"正在检测本机服务…":kind==="comfy"?(device.comfy_note||"请双击 start-image.cmd，启动后刷新设备。"):kind==="image"?"没有可用的图片模型。请检查本机 WebUI 的 API 和当前 safetensors 模型。":
     !device.models?"未连接到本机 Ollama。请启动服务后刷新设备。":kind==="unload"?"没有确认可卸载的驻留模型。":"未发现文本模型。请检查模型目录或导入 GGUF。";
   if(remote&&missing&&lastScan&&["text","load"].includes(kind))
     hint=remote==="personal"&&device.engine?engineHint(device.engine):"当前工作区没有可用的已授权文本模型。请核对本机模型服务、资产登记和模型许可。";
+  if(missing&&!$("reviewChoices").hidden)hint="当前没有可选的对话模型。已有文件请先核对许可，勿重复下载。";
+  if(!remote&&missing&&["text","load"].includes(kind)&&device.models?.some(m=>m.studio_origin==="unverified"))
+    hint=device.models.some(m=>m.file_hold)?"原模型文件或受管引擎尚未核实。请刷新设备，勿重复下载。":
+      "已发现模型文件，尚未核实工作台安装或原许可。请查看模型管理，勿重复下载。";
   if(remote==="personal"&&lastScan&&kind==="import"&&device.engine?.available===null)
     hint=engineHint(device.engine);
-  if(other)hint="已有其他模型驻留。切换前请先核对并卸载。";
+  if(incomplete&&missing&&["text","load","unload"].includes(kind))hint=catalogNotice;
+  if(other)hint=status==="changed"?"同名模型的驻留版本与目录不符。请刷新设备，核实前不能立即执行。":
+    status==="alias"?"同一摘要仍以其他名称驻留。请先核对，不会自动卸载。":
+    "已有其他模型驻留。切换前请先核对并卸载。";
+  if(status==="unknown"&&lastScan)hint="尚未核实模型驻留状态。请刷新设备，执行前会复查。";
+  const unconfirmed=["text","load"].includes(kind)&&selected&&missingReading();
+  if(unconfirmed&&!other)hint="显存或驻留状态未核实。可先排队，刷新设备后再执行。";
+  if(kind==="load"&&status==="exact"&&!other&&!unconfirmed&&supports(selected,"completion"))
+    hint="该版本已驻留，可选入创作台。再次预热会重新请求保留约 5 分钟。";
+  if(engineChoice(kind)&&reselect&&!missing)hint="原模型、版本或许可已变化，草稿已保留。请重新选择模型。";
+  if(["text","load"].includes(kind)&&missing&&device.models?.length&&!uniqueModels().length)
+    hint="模型同名重复或摘要不明，暂不可选。请刷新设备核对。";
+  if(engineChoice(kind)&&retiredModel())hint="模型许可已变化，请刷新模型列表。";
+  const loads=kind==="load"&&!stale?pendingLoads(selected,fields()):[];
+  if(loads.length)hint="本项目已有相同预热任务，请先核对原单。不会重复登记或自动执行。";
+  if(stale)hint=catalogBusy?"正在核对可选模型和许可…":"本机模型目录未确认，已保留草稿。请刷新设备后再提交。";
   const gpu=device.gpu?.devices?.[0];
-  if(!hint&&selected&&kind!=="unload"&&needsModel(kind)&&Number.isFinite(gpu?.memory_free_mib)&&
-      Number($("minimum").value)>gpu.memory_free_mib)
-    hint="最近检测可用 "+gpu.memory_free_mib+" MiB，低于选定门槛。可先排队，执行前会复查。";
+  const low=selected&&kind!=="unload"&&needsModel(kind)&&lowMemory(Number($("minimum").value));
+  if(low&&(!hint||kind==="load"&&status==="exact"&&!loads.length&&!stale&&!other))
+    hint+="最近检测可用 "+gpu.memory_free_mib+" MiB，低于选定门槛。可先排队，执行前会复查。";
+  if(low&&kind==="text"&&remote!=="test"&&!stale&&occupyingMemory(selected))
+    hint+="该版本仍占用显存。可等释放后刷新，或先排队，再从原问题准备卸载。";
+  if(state.install_hold&&(missing||kind==="import"))hint=installationNotice();
   $("availability").hidden=!hint;$("availability").textContent=hint;
-  if(other)$("availability").append(button("查看驻留模型",()=>navigate("models","unload")));
-  if(missing&&lastScan)$("availability").append(button("重新检测",()=>scan(true)));
-  if(remote==="personal"&&device.engine?.can_start&&["text","load","import"].includes(kind))
+  const unloads=kind==="unload"&&selected?pendingUnloads(selected):[];
+  const unloading=unloads.length;
+  if(unloading){
+    $("availability").hidden=false;
+    $("availability").append(" 本项目已有卸载任务，请先核对原单。");
+    if(unloading===1)$("availability").append(locatorButton(unloads[0],()=>
+      kind==="unload"&&selected&&pendingUnloads(selected).includes(unloads[0]),"定位已有卸载"));
+  }
+  if(memoryReturn&&kind==="unload"&&view==="models"){
+    const link=memoryReturn;
+    $("availability").hidden=false;
+    $("availability").append(" 卸载不会发送原问题。",button(link.draft?"返回创作台草稿":"返回核对原问题",()=>returnQuestion(link),"link"));
+  }
+  const resident=draftReleaseTarget();
+  if(resident){
+    const target=selected,projectId=pid;
+    $("availability").append(button("准备卸载，保留输入",()=>openDraftReclaim(projectId,target,resident)));
+  }
+  if(loads.length===1)$("availability").append(locatorButton(loads[0],()=>
+    kind==="load"&&pendingLoads(selected,fields()).includes(loads[0])));
+  if(loads.length>1)$("availability").append(button("查看任务",()=>navigate("tasks")));
+  if(stale||status==="changed"||status==="unknown"||(low||unconfirmed)&&!other)$("availability").append(button("刷新设备",()=>scan(true)));
+  else if(other)$("availability").append(button("查看驻留模型",()=>navigate("models","unload")));
+  if(missing&&lastScan&&!stale)$("availability").append(button("重新检测",()=>scan(true)));
+  if(remote==="personal"&&!state.install_hold&&engine?.can_start&&["text","load","import"].includes(kind))
     $("availability").append(button("启动已安装引擎",startEngine));
-  if(remote==="personal"&&lastScan&&device.engine&&
+  if(remote==="personal"&&!state.install_hold&&!block&&!stale&&!incomplete&&!engine?.unconfirmed&&lastScan&&engine&&
       (device.engine.state==="missing"||device.engine.available===0)&&["text","load","import"].includes(kind)){
-    const link=el("a","初始化官方模型");link.href="/remote-control";link.target="_blank";link.rel="noreferrer";
+    const link=el("a","初始化 Qwen3 4B");link.href="/remote-control";link.target="_blank";link.rel="noreferrer";
     $("availability").append(link);
   }
   if(remote&&missing&&lastScan&&["text","load"].includes(kind)&&view!=="models")
     $("availability").append(button("打开模型资产库",()=>navigate("models")));
-  $("inspect").disabled=!selected;
+  const language=engineChoice(kind)&&selected&&!stale&&selected.studio_origin!=="unverified";
+  const unsupported=language&&kind!=="unload"&&!supports(selected,"completion");
+  const abilities=$("modelAbilities");
+  abilities.hidden=!language;
+  abilities.textContent=language?capabilityLabel(selected)+
+    (unsupported&&Array.isArray(reported.get(selected))?" 未报告文本生成，不能用于本页生成或预热。":""):"";
+  $("inspect").disabled=!selected||Boolean(stale)||selected?.studio_origin==="unverified"||
+    reported.get(selected)==="reading";
   $("inventory").hidden=!managed(kind);
   if(managed(kind))modelCards();
   const noEncoder=kind==="video"&&device.ffmpeg===false;
   $("fileNotice").hidden=!noEncoder;
   $("fileNotice").textContent=noEncoder?"当前未找到 FFmpeg，需将可信的 FFmpeg 加入 PATH 后重启工作台。":"";
-  const blocked=sending||!project()||project().closed||missing||noEncoder;
-  $("submit").disabled=Boolean(blocked||block||other||(remote==="personal"&&kind==="import"&&device.engine?.available===null));
+  const blocked=sending||unsupported||!project()||project().closed||missing||noEncoder||localPending?.held(pid)||
+    stale||loads.length||unloading||(engineChoice(kind)&&!selected);
+  $("submit").disabled=Boolean(blocked||block||other||unconfirmed||(low&&engineChoice(kind))||
+    (remote==="personal"&&kind==="import"&&device.engine?.available===null));
   $("queue").disabled=Boolean(blocked);
   const box=$("blocker");box.hidden=!block||$("compose").hidden;
   if(!box.hidden){
+    if(block.install){
+      box.replaceChildren(laneNotice(block),button("刷新任务状态",refreshBlock));
+      offerInstallCheck(box,block);
+      return;
+    }
     const p=state.projects.find(p=>p.id===block.project);
-    box.replaceChildren("「"+p.title+"」的"+labels[block.spec.kind]+(block.state==="unknown"?"尚未确认停止":"正在执行")+"，可先排队。",button("查看任务",()=>switchTo(block.project,"tasks")));
+    box.replaceChildren((p?"「"+p.title+"」的":"")+(labels[block.spec.kind]||"任务")+
+      (block.state==="unknown"?"尚未确认停止":"正在执行")+"，可先排队。",button("刷新任务状态",refreshBlock));
+    if(p)box.append(button("查看任务",()=>switchTo(block.project,"tasks")));
   }
 }
 $("renderer").onchange=()=>{remember();form($("renderer").value);if(kind==="image")scan(true).catch(problem)};
-$("model").onchange=()=>{change++;choose(choices().find(m=>m.name===$("model").value)||null)};
-$("grant").oninput=()=>{change++;edits.set(profilesKey(),fields());$("reuse").textContent="本次编辑";controls()};
+$("model").onchange=()=>{
+  change++;inspection++;
+  const model=choices().find(m=>m.name===$("model").value);
+  if(engineChoice(kind)&&!model)reselect=true;
+  choose(model||null);
+};
+$("grant").oninput=()=>{
+  change++;
+  if(kind!=="import"||!$("managedName").dataset.asset)edits.set(profilesKey(),fields());
+  $("reuse").textContent="本次编辑";controls();
+};
 $("input").oninput=()=>{change++;updateCounter()};
 $("clearFile").onclick=()=>{change++;useFile()};
 $("file").onchange=()=>{change++;updateCounter()};
@@ -328,56 +859,306 @@ function deviceInfo(){
   $("gpuDot").classList.toggle("on",Boolean(gpu));
   $("memory").textContent=memory(gpu?.memory_free_mib);
   $("vram").max=gpu?.memory_total_mib||1;$("vram").value=gpu?.memory_free_mib||0;
-  $("resident").textContent=device.loaded?Object.keys(device.loaded).join("、")||"暂无驻留模型":"驻留状态未知";
+  $("resident").textContent=residents();
   $("resident").title=$("resident").textContent;
 }
 async function scan(notify=false,fresh=true){
   // An earlier probe may predate a newly started service or a completed job.
+  const start=visit;
   if(fresh&&scanning)await scanning.catch(()=>{});
+  if(start!==visit)return;
   if(!scanning){
+    const probe=++probeSeq;
     scanning=api("diagnostics",{legacy:kind==="image"}).then(data=>{
+      if(start!==visit||probe<=lastBusyProbe)return;
+      appliedProbe=probe;
+      const previous=uniqueModels();
+      // A returning tab can learn about a download before its task list
+      // refreshes. Only a later snapshot can clear the resulting hold.
+      if(data.install_hold&&remote!=="test"){
+        state.install_hold=data.install_hold;
+        installSeenAt=syncSeq;
+      }
+      if(remote==="personal")remoteTasks.observeGrants(state,data.models);
       device=data;lastScan=new Date().toLocaleTimeString();deviceInfo();
+      reconcileCatalog(previous);
       if(remote==="test")$("freeComfy").hidden=!device.shared_release;
       if(needsModel(kind))populate();
       else controls();
-    }).finally(()=>{scanning=null});
+    },error=>{
+      // Keep the draft and last catalog, not stale occupancy or free VRAM.
+      if(start!==visit)throw error;
+      device={...device,loaded:null,gpu:null,catalogStale:true};lastScan="本次检测失败";deviceInfo();
+      if(needsModel(kind))populate();
+      else controls();
+      throw error;
+    }).finally(()=>{
+      if(start!==visit)return;
+      scanning=null;
+      for(const update of queueUpdates)update();
+    });
   }
   await scanning;
-  if(notify)tell("设备已刷新 · "+lastScan);
+  if(notify&&start===visit)tell("设备已刷新 · "+lastScan);
 }
 bind($("scan"),()=>scan(true));
+let catalogHidden=false,catalogDue=false;
+async function updateModelMenu(){
+  if(!catalogDue||catalogHidden||locked||catalogBusy||sending)return;
+  // Keep the refresh due until the picker is usable again, including
+  // returning from model details or another view with the same draft.
+  if(state.mini_demo||!project()||!engineChoice(kind)||$("compose").hidden||$("panel").open||localChoice)return;
+  catalogDue=false;
+  const start=visit;
+  catalogBusy=true;
+  $("model").disabled=true;
+  controls();
+  for(const update of queueUpdates)update();
+  try{await scan()}
+  catch(e){if(start===visit)problem(e)}
+  finally{
+    if(start===visit){
+      catalogBusy=false;
+      if(engineChoice(kind))$("model").disabled=!choices().length||Boolean(device.catalogStale);
+      controls();
+      for(const update of queueUpdates)update();
+      if(catalogDue)updateModelMenu();
+    }
+  }
+}
+bind($("reloadModels"),()=>{catalogDue=true;return updateModelMenu()});
+if(remote==="personal")remoteTasks.watchModelFocus(()=>{
+  if(locked)return;
+  catalogDue=true;updateModelMenu();
+});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){catalogHidden=true;return}
+  if(!catalogHidden)return;
+  catalogHidden=false;catalogDue=true;
+  updateModelMenu();
+});
 function details(label,value){
   const box=el("details");box.append(el("summary",label),el("pre",typeof value==="string"?value:JSON.stringify(value,null,2)));return box;
 }
 function devices(){
   menu(false);
-  const gpu=device.gpu?.devices?.[0],live=Object.entries(device.loaded||{});
+  const gpu=device.gpu?.devices?.[0];
   modal("设备与服务",el("h3",gpu?.name||"未确认可用显卡"),
     el("p","可用 "+memory(gpu?.memory_free_mib)+" / "+memory(gpu?.memory_total_mib)+" · 快照 "+(lastScan||"尚未完成")),
     el("h3","Ollama · "+(device.models?device.models.length+(remote?" 个已授权模型":" 个模型"):"未连接")),
     ...(remote==="personal"&&device.engine?[el("p",engineHint(device.engine))]:[]),
-    el("p",device.loaded?live.map(([n,m])=>n+"　"+memory(m.bytes/1048576)).join("\n")||"暂无驻留模型":"驻留状态未知"),
+    el("p",residents(true)),
     el("h3","图片与短片"),el("p","ComfyUI "+(device.comfy?.length?"已连接":"未就绪")+"　·　旧版 WebUI "+(device.images?.length?"已连接":"未确认")+"　·　FFmpeg "+(device.ffmpeg?"可用":"未检测到")),
     details("原始检测数据",device));
   $("decisions").append(button("刷新设备",async()=>{await scan();if($("panel").open)devices()},"primary"));
-  if(remote==="personal"&&device.engine?.can_start)
+  if(state.install_hold)$("preview").append(el("p",installationNotice()));
+  if(remote==="personal"&&!state.install_hold&&device.engine?.can_start)
     $("decisions").append(button("启动已安装引擎",async()=>{await startEngine();if($("panel").open)devices()}));
 }
 $("topDevice").onclick=$("system").onclick=devices;
 bind($("inspect"),async()=>{
-  const m=selected, id=revision;
-  const meta=await api("describe",{kind,name:m.name,...(m.workflow==="sdxl-v1"?{lora:$("xlLora").value}:{})});
-  if(revision!==id||selected?.name!==m.name)return;
+  const m=selected, id=revision, language=engineChoice(kind);
+  if(!m||locked||$("panel").open||language&&(catalogBusy||device.catalogStale||m.studio_origin==="unverified"))return;
+  // A later answer or dialog owns the panel, even after the user closes it.
+  const epoch=++receiptEpoch, choice=inspection;
+  const current=()=>epoch===receiptEpoch&&choice===inspection&&revision===id&&selected===m&&
+    !$("panel").open&&!locked&&!(language&&(device.catalogStale||catalogBusy));
+  if(language){reported.set(m,"reading");controls();for(const update of queueUpdates)update()}
+  let meta;
+  try{
+    meta=await api("describe",{kind,name:m.name,...(language?{pin:m.digest}:{}),
+      ...(language&&remote==="personal"&&m.approval_version?{approval_version:m.approval_version}:{}),
+      ...(m.workflow==="sdxl-v1"?{lora:$("xlLora").value}:{})});
+    if(language)reported.set(m,capabilities(m,meta));
+  }catch(e){
+    if(language)reported.set(m,"failed");
+    if(current())throw e;
+    return;
+  }finally{if(language)for(const update of queueUpdates)update()}
+  if(!current())return;
   if(m.digest!==meta.digest)throw Error("模型摘要已改变，请刷新设备并重新核对");
-  modal(m.label||m.name,el("p","SHA-256　"+meta.digest),el("h3","许可信息"),el("pre",meta.license||"暂无许可信息，请核对发布方。"),details("模型与工作流",meta));
+  const use=language?[el("h3","本次能力核对"),el("p",capabilityLabel(m)),
+    el("p","图片生成使用独立图像引擎。静帧短片把一张 PNG 制成两秒视频。")]:[];
+  modal(m.label||m.name,...use,el("p","SHA-256　"+meta.digest),el("h3","许可信息"),el("pre",meta.license||"暂无许可信息，请核对发布方。"),details("模型与工作流",meta));
 });
 
-function navigate(next,k,switching=false){
+// The local terminal owns the grant, preview and final decision.
+let localChoice=null, offerWatch=null;
+function localInvitation(){
+  const invite=localChoice||state.local_review;
+  return !remote&&Number.isSafeInteger(invite?.slot)&&invite.slot>0?invite:null;
+}
+function watchOffer(invitation){
+  if(offerWatch?.invitation===invitation)return;
+  if(offerWatch)clearTimeout(offerWatch.timer);
+  offerWatch=null;
+  if(!invitation)return;
+  const watch=offerWatch={invitation};
+  async function check(){
+    if(offerWatch!==watch)return;
+    let available=false;
+    try{available=await api("reviewAvailable",invitation);}catch{}
+    if(offerWatch!==watch||state.local_review!==invitation||localChoice)return;
+    if(available===true){
+      watch.timer=setTimeout(check,1000);
+      return;
+    }
+    delete state.local_review;
+    drawReview();
+    projectList();
+    if(invitation.project===pid&&!$("status").textContent)tell("本机复核邀请已失效或已在其他页面打开，请刷新核对。");
+  }
+  watch.timer=setTimeout(check,1000);
+}
+function drawReview(){
+  const b=$("localReview");
+  const invite=localInvitation();
+  b.hidden=!project()||project().closed||invite?.project!==pid;
+  const hint=$("reviewNumber");
+  hint.hidden=b.hidden;
+  hint.textContent=b.hidden?"":"本次工作室项目 "+invite.slot+" · 请核对本机终端编号";
+  b.textContent=b.hidden?"本机复核":(localChoice?"退出 ":"复核 ")+invite.slot;
+  b.title=b.hidden?"":(localChoice?"退出复核":"本机复核")+" · 本次工作室项目 "+invite.slot;
+  watchOffer(!localChoice&&invite?invite:null);
+}
+function leaveReview(){
+  const row=localChoice;
+  if(!row)return;
+  localChoice=null;
+  clearTimeout(row.timer);
+  if(row.handle)api("reviewLeave",{handle:row.handle},true).catch(()=>{});
+  drawReview();
+  projectList();
+  if(catalogDue)updateModelMenu();
+}
+async function signalReview(row){
+  if(row!==localChoice)return;
+  try{
+    if(!await api("reviewHere",{handle:row.handle}))throw Error();
+    if(row===localChoice)row.timer=setTimeout(()=>signalReview(row),1000);
+  }catch{
+    if(row===localChoice){leaveReview();tell("本机复核已结束或连接已中断");}
+  }
+}
+$("localReview").onclick=async()=>{
+  if(localChoice){leaveReview();return;}
+  const invitation=localInvitation();
+  if(!invitation||!project()||project().closed||invitation.project!==pid)return;
+  const row=localChoice={project:pid,slot:invitation.slot};
+  delete state.local_review;
+  drawReview();
+  try{
+    row.handle=await api("reviewOpen",invitation);
+    if(!row.handle)throw Error();
+    if(row!==localChoice){
+      await api("reviewLeave",{handle:row.handle},true);
+      return;
+    }
+    tell("请在本机终端核对用途和范围，离开项目将取消复核。");
+    await signalReview(row);
+  }catch{
+    if(row===localChoice){leaveReview();tell("邀请已失效、已在其他页面打开或连接中断，请刷新核对。",true);}
+  }
+};
+// The browser may restore this very document after logout. Closing a
+// dialog queues a later event, so clear the preview synchronously too.
+function shieldStudio(on){
+  $("sidebar").hidden=document.querySelector(".workspace").hidden=on;
+  $("returnGate").hidden=!on;
+}
+window.addEventListener("pagehide",()=>{
+  memoryReturn=null;
+  priorChecks.clear();
+  catalogHidden=catalogDue=catalogBusy=false;
+  scanning=null;
+  ++visit;++revision;++change;++miniEpoch;++syncSeq;++assetSeq;++remoteUploadSeq;
+  locked=true;
+  shieldStudio(true);
+  if(remote)remoteTasks.leave();
+  localPending?.leave();
+  leaveReview();watchOffer(null);menu(false);
+  if($("panel").open)$("panel").close();
+  clearPanel();
+  for(const timer of [assetSearch,assetTimer,remoteUploadTimer])clearTimeout(timer);
+  remember();
+  for(const draft of drafts.values())delete draft.file;
+  for(const id of ["file","remoteAssetFile","remoteAssetSha","remoteAssetSource","remoteAssetLicense",
+                    "assetSource","assetLicense","assetQuery"])$(id).value="";
+  for(const id of ["tasks","projects","history","inventory","assetJob","assetRows","assetPages",
+                    "assetHistory","remoteAssetPending","localRecovery"])$(id).replaceChildren();
+  assetToken=null;assetReviewToken="";
+  $("assetStop").hidden=$("assetReview").hidden=true;
+  $("assetSize").textContent="";
+  $("remoteAssetStatus").textContent="";
+  pid="";selected=null;locatedId="";
+  state={projects:[],tasks:[],events:[]};device={catalogStale:true};
+  lastScan="";deviceInfo();
+  $("returnState").textContent="正在核对本次访问和原任务。";
+});
+async function returnStudio(){
+  if(!locked)return;
+  catalogHidden=catalogDue=false;
+  const start=visit,seq=++syncSeq;
+  $("returnCheck").disabled=true;
+  try{
+    if(remote)remoteTasks.resume();
+    const data=await requestStudio("snapshot",{});
+    if(start!==visit)return;
+    localPending?.restore();
+    applySnapshot(data,seq);
+    locked=false;
+    shieldStudio(false);
+    if(!state.mini_demo)scan(false,false).catch(problem);
+  }catch{
+    if(start===visit)$("returnState").textContent="无法核对当前访问。旧页面已隐藏，未重发任务。";
+  }finally{if(start===visit)$("returnCheck").disabled=false}
+}
+$("returnCheck").onclick=returnStudio;
+window.addEventListener("pageshow",event=>{if(event.persisted)returnStudio()});
+
+// Locate only a receipt already reconciled in this view. No request, result
+// read, switch of project, or implicit release of a local review handle.
+function locatorButton(task,current,label="定位原任务"){
+  return button(label,()=>{
+    if(locked||!current())return;
+    locateTask(task);
+  },"link");
+}
+function locateTask(task){
+  if(localChoice||$("panel").open)throw Error("请先结束当前复核或关闭详情，未切换页面。");
+  const id=task.id;
+  if(task.project!==pid)throw Error("请先选择原任务所属项目，再定位任务。");
+  if(!/^[a-f0-9]{32}$/.test(id)||!project()||!state.tasks.includes(task)||
+     state.tasks.filter(t=>t.id===id).length!==1||task.spec?.request!==id||
+     task.spec.project!==pid||!Object.hasOwn(names,task.state))
+    throw Error("未能唯一核对原任务，请刷新任务列表。");
+  navigate("tasks",undefined,false,id);
+  const card=$("tasks").querySelector('article[data-task="'+id+'"]');
+  if(!card)throw Error("原任务已变化，请刷新任务列表。");
+  card.tabIndex=-1;
+  card.focus({preventScroll:true});
+  card.scrollIntoView({block:"center"});
+}
+if(remote)remoteTasks.setLocator(locatorButton);
+function modelAccess(){
+  const owner=!remote&&state.remote_configurable===true;
+  $("chatModels").hidden=view!=="models"||(!owner&&remote!=="personal");
+  $("managePersonal").hidden=!owner;
+  $("chatModelHelp").textContent=owner?
+    "先查看可选模型、下载大小与许可，再确认安装。安装后可在创作台选择模型。这里的对话模型用于文字，图片和短片使用各自的工具。":
+    remote==="personal"?"只有本机工作台能安装对话模型和管理私人许可。授权后，在创作台或本地 AI 对话点「刷新模型列表」。":"";
+}
+function navigate(next,k,switching=false,taskId=""){
+  memoryReturn=null;
+  miniEpoch++;
+  leaveReview();
   menu(false);if(!switching)remember();view=next;limit=30;tell();
   $("heading").textContent=$("breadcrumb").textContent=views[view];
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
-  $("filter").value="";$("search").value="";
+  locatedId=taskId;
+  $("filter").value="";$("search").value=taskId;
   $("assetPane").hidden=view!=="models";
+  modelAccess();
   if(view==="models"){assetList().catch(problem);if(remote)remotePending().catch(problem);}
   else clearTimeout(remoteUploadTimer);
   $("welcome").hidden=Boolean(project())||view==="models";
@@ -390,7 +1171,12 @@ function navigate(next,k,switching=false){
   draw();window.scrollTo(0,0);
 }
 function switchTo(id,next){
-  remember();pid=id;revision++;change++;sessionStorage.project=id;
+  if(receiptWatch)$("panel").close();
+  stopReceipt();
+  remember();pid=id;revision++;change++;
+  // A failed preference write must not leave the old editor under a new id.
+  try{sessionStorage.project=id}catch{}
+  if(!project()||project().closed)clearComposer();
   navigate(next||(project()?.closed?"library":"studio"),undefined,true);
 }
 function projectList(){
@@ -400,6 +1186,7 @@ function projectList(){
     b.append(el("span",p.title));b.title=p.title+" · "+p.id.slice(0,6);
     b.setAttribute("aria-current",String(p.id===pid));
     if(p.closed)b.append(el("small","已结项"));
+    else if(localInvitation()?.project===p.id)b.append(el("small","复核 "+localInvitation().slot));
     else if(state.projects.some(q=>q.id!==p.id&&q.title===p.title))b.append(el("small",p.id.slice(0,6)));
     $("projects").append(b);
   }
@@ -410,29 +1197,79 @@ document.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{
 });
 $("all").onclick=()=>navigate("tasks");
 $("newProject").onclick=()=>{
-  menu(false);$("welcome").hidden=false;$("cancelCreate").hidden=!project();$("title").focus();
+  leaveReview();menu(false);$("welcome").hidden=false;$("cancelCreate").hidden=!project();$("title").focus();
 };
 $("cancelCreate").onclick=()=>$("welcome").hidden=true;
 $("projectForm").onsubmit=async e=>{
   e.preventDefault();if($("create").disabled)return;
   $("create").disabled=true;
+  const title=$("title").value,epoch=revision,edit=change;
+  const current=()=>epoch===revision&&edit===change&&!$("welcome").hidden&&$("title").value===title;
   try{
-    const id=await api("project",{title:$("title").value});
-    await refresh(id);$("title").value="";tell("项目已创建");
+    const id=await api("project",{title});
+    try{
+      await refresh(()=>current()?id:null);
+    }catch(e){
+      if(!locked)tell("项目已创建，列表未刷新。请刷新项目列表，勿重复创建。",true);
+      return;
+    }
+    if(pid===id&&$("title").value===title)$("title").value="";
+    tell(pid===id?"项目已创建":"项目已创建，请在项目列表核对，勿重复创建。");
   }catch(e){problem(e)}finally{$("create").disabled=false}
 };
+function clearComposer(){
+  revision++;change++;inspection++;
+  selected=null;reselect=false;memoryReturn=null;
+  for(const id of ["input","pin","file","model","xlNegative","xlStrength"])$(id).value="";
+  $("managedName").dataset.asset="";$("managedName").textContent="";
+  $("xlLora").replaceChildren();
+  fill();updateCounter();
+}
+function discardClosedDrafts(projects){
+  const closed=new Set(projects.filter(p=>p.closed).map(p=>p.id));
+  if(!closed.size)return;
+  for(const [key,draft] of drafts)
+    if(closed.has(key.slice(0,-draft.kind.length)))drafts.delete(key);
+  for(const key of edits.keys())if(closed.has(JSON.parse(key)[0]))edits.delete(key);
+  if(closed.has(pid))clearComposer();
+}
 bind($("close"),async()=>{
   const id=pid;
+  if(!project()||project().closed)return;
   if(!confirm("结项「"+project().title+"」将删除本项目的暂存输入与草稿。保留已验收成果和回执，不清理独立备份或引擎缓存。确认结项？"))return;
-  await api("close",{project:id});
-  for(const k of drafts.keys())if(k.startsWith(id))drafts.delete(k);
-  for(const k of edits.keys())if(JSON.parse(k)[0]===id)edits.delete(k);
-  await refresh();
-  if(pid===id){$("input").value="";$("file").value="";$("pin").value="";navigate("library");tell("已结项，已保留成果仍可下载")}
+  leaveReview();
+  try{
+    if(await api("close",{project:id})!==null)throw Error("结项回执异常，请刷新核对。");
+  }catch(e){
+    if(e.refused||locked)throw e;
+    await refresh().catch(()=>{});
+    if(!state.projects.some(p=>p.id===id&&p.closed))throw e;
+  }
+  // A confirmed close is authoritative even if the following read fails.
+  const row=state.projects.find(p=>p.id===id);
+  if(row)row.closed=1;
+  discardClosedDrafts([{id,closed:1}]);
+  if(pid===id)navigate("library");
+  try{await refresh()}
+  catch{
+    if(!locked)tell("原项目已结项，列表未刷新。请刷新核对已保留的成果。",true);
+    return;
+  }
+  if(pid===id)tell("已结项，已保留成果仍可下载");
 });
 async function refresh(go){
   const seq=++syncSeq, data=await api("snapshot");
-  if(seq!==syncSeq&&!go)return;
+  if(seq!==syncSeq)return;
+  const target=go?.();
+  applySnapshot(data,seq,target&&data.projects.some(p=>p.id===target&&!p.closed)?target:null);
+}
+async function refreshBlock(){
+  await refresh();
+  if(!laneBlock("text")&&device.catalogStale)await scan();
+}
+function applySnapshot(data,seq,go){
+  const busy=laneBlock("text");
+  if(seq<=installSeenAt&&state.install_hold&&!data.install_hold)data.install_hold=state.install_hold;
   state=data;
   const port=data.companion_port;
   const links=Boolean(remote)||Number.isInteger(port)&&port>=1&&port<=65535;
@@ -443,14 +1280,31 @@ async function refresh(go){
     }
   }
   $("remoteSettings").hidden=Boolean(remote)||!data.remote_configurable;
+  $("personalModels").hidden=$("remoteSettings").hidden;
+  modelAccess();
   $("remoteLogout").hidden=!remote;
   $("assetFiles").hidden=$("assetFolder").hidden=Boolean(remote);
   $("remoteAssetUpload").hidden=!remote;
   if(remote==="test")$("freeComfy").hidden=!device.shared_release;
   for(const t of state.tasks)t.spec=JSON.parse(t.spec);
+  discardClosedDrafts(state.projects);
+  if(remote==="personal"&&remoteTasks.observeGrants(state,device.models)){
+    reconcileCatalog([]);
+    if(engineChoice(kind))populate();
+  }
+  if(busy&&!laneBlock("text")){
+    // A task transition is not a fresh GPU reading. Discard any probe
+    // started before we learned that the prior operation had ended.
+    lastBusyProbe=probeSeq;
+    device={...device,loaded:null,gpu:null,catalogStale:true};
+    deviceInfo();
+  }
+  displayedSeq=seq;
+  localPending?.observe(seq,state.tasks);
   $("connection").replaceChildren(el("i","","dot on"),remote==="test"?"远程测试已连接":remote?"私人远程已连接":"本机已连接");
   if(go||!project()){
-    const prev=sessionStorage.project;
+    let prev;
+    try{prev=sessionStorage.project}catch{}
     const latest=state.tasks.find(t=>state.projects.some(p=>p.id===t.project&&!p.closed));
     const target=go||state.projects.find(p=>p.id===prev)?.id||latest?.project||state.projects[0]?.id||"";
     switchTo(target);
@@ -502,10 +1356,315 @@ function reportTable(raw){
   if(rows.length>100)out.append(el("small","共 "+rows.length+" 项，仅预览前 100 项。"));
   out.append(details("原始 JSON",raw));return out;
 }
-async function show(t,download=false){
-  const data=await api("result",{ident:t.id,preview:t.state==="review"});
-  if(pid!==t.project)return;
-  const bytes=Uint8Array.from(atob(data.data),c=>c.charCodeAt(0)),ext=data.suffix;
+async function checkedReply(t,data){
+  const imported=t.spec.kind==="import";
+  const vector=t.spec.kind==="embedding";
+  const unload=t.spec.kind==="unload";
+  const load=t.spec.kind==="load";
+  if(!currentReply(t)||data?.suffix!==(vector||unload||load||imported?"json":"txt")||typeof data.data!=="string")throw Error();
+  const bytes=Uint8Array.from(atob(data.data),c=>c.charCodeAt(0));
+  const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+  if(Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("")!==t.hash||!currentReply(t))throw Error();
+  const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+  if(!text.trim())throw Error();
+  if(vector)vectorSummary(text,t.spec.name);
+  if(unload)unloadSummary(text,t.spec.name);
+  if(load)loadSummary(text,t.spec.name,t.spec.pin);
+  if(imported)importSummary(t,t.spec,text);
+  return bytes;
+}
+function currentReply(t){
+  const rows=state.tasks.filter(row=>row.id===t.id);
+  if(rows.length!==1)return false;
+  const row=rows[0],s=row.spec,old=t.spec;
+  if(s?.kind==="import")return row.project===t.project&&row.hash===t.hash&&row.revoked===0&&
+    row.state===t.state&&["review","accepted"].includes(row.state)&&s.project===t.project&&
+    s.request===t.id&&s.name==="studio-"+t.id+":latest"&&/^[0-9a-f]{64}$/.test(s.pin)&&
+    (s===old||JSON.stringify(s)===JSON.stringify(old));
+  return row.project===t.project&&row.hash===t.hash&&row.revoked===0&&row.state===t.state&&["review","accepted"].includes(row.state)&&
+    s?.request===t.id&&s.project===t.project&&old.request===t.id&&old.project===t.project&&
+    ["text","embedding","load","unload"].includes(s.kind)&&s.kind===old.kind&&s.input_hash===old.input_hash&&
+    typeof s.name==="string"&&s.name&&s.name===old.name&&s.model?.name===s.name&&old.model?.name===s.name&&
+    typeof s.pin==="string"&&/^(?:sha256:)?[a-f0-9]{64}$/i.test(s.pin)&&s.pin===old.pin&&
+    s.model.digest===s.pin&&old.model.digest===s.pin&&s.owner===old.owner&&s.model_grant===old.model_grant&&
+    (s===old||JSON.stringify(s)===JSON.stringify(old));
+}
+function importSummary(t,spec,text){
+  const r=JSON.parse(text),m=r?.installed,w=r?.weight_check;
+  if(spec.kind!=="import"||spec.project!==t.project||spec.request!==t.id||!/^[0-9a-f]{32}$/.test(t.id)||
+     spec.name!=="studio-"+t.id+":latest"||m?.name!==spec.name||
+     !/^[0-9a-f]{64}$/.test(spec.pin)||r.source_sha256!==spec.pin||
+     typeof m.digest!=="string"||!/^(?:sha256:)?[0-9a-fA-F]{64}$/.test(m.digest))throw Error();
+  if(!Object.hasOwn(r,"weight_check"))
+    return "已核对原导入回执。仅记录来源与目录版本，未独立核验安装权重。";
+  if(w?.kind!=="gguf-sha256-v1"||w.source!==spec.pin||
+     w.manifest!==m.digest.replace(/^sha256:/,"").toLowerCase()||
+     !Number.isSafeInteger(w.bytes)||w.bytes<4)throw Error();
+  return "导入时已核对清单和模型权重，与选定文件一致。当前安装状态和使用许可需另行核对。";
+}
+function loadSummary(text,name,pin){
+  const r=JSON.parse(text),live=r?.resident;
+  if(r?.action!=="load"||r.model!==name||!live||typeof live!=="object"||
+     Array.isArray(live)||!Object.hasOwn(live,name))throw Error();
+  if(Object.hasOwn(r,"scope")&&(r.scope!=="target"||Object.keys(live).length!==1))throw Error();
+  const target=live[name];
+  if(target?.digest!==pin||!Number.isSafeInteger(target.bytes)||target.bytes<0)throw Error();
+  return "当时已核对该版本驻留，引擎报告显存 "+(target.bytes/1048576).toFixed(1)+
+    " MiB。当前是否仍驻留请刷新设备，不能据此判断回答质量。";
+}
+function unloadSummary(text,name){
+  const r=JSON.parse(text);
+  if(r?.action!=="unload"||r.model!==name||!r.resident||typeof r.resident!=="object"||
+     Array.isArray(r.resident)||Object.hasOwn(r.resident,name))throw Error();
+  if(!Object.hasOwn(r,"scope"))return "旧版卸载回执仅按名称核对。当前驻留和空闲显存请刷新设备核实。";
+  if(r.scope!=="target"||Object.keys(r.resident).length)throw Error();
+  return "当时已核对目标不再驻留。此回执不能证明显存已回收，请刷新设备查看当前状态。";
+}
+function vectorSummary(text,name){
+  const v=JSON.parse(text);
+  if(v?.kind!=="embedding"||v.model!==name||(v.reported_model!=null&&v.reported_model!==name)||
+    !Number.isSafeInteger(v.dimensions)||v.dimensions<=0||
+    ![v.related_similarity,v.unrelated_similarity].every(x=>Number.isFinite(x)&&Math.abs(x)<=1+1e-9))throw Error();
+  const label=v.reported_model==null?"引擎未提供型号，型号未核实":"引擎回报型号 "+v.reported_model;
+  return label+" · "+v.dimensions+" 维 · 相关句相似度 "+v.related_similarity.toFixed(4)+
+    " · 无关句相似度 "+v.unrelated_similarity.toFixed(4)+"。仅反映这组样本。";
+}
+function offerFollowUp(t,recovered,answerBytes){
+  if(remote||project()?.closed||t.spec.kind!=="text"||t.state!=="accepted"||
+     (t.spec.model?.import_receipt&&t.spec.model.import_grant?.role!=="owner")||
+     (t.spec.model_grant!=null&&t.spec.model_grant!=="owner"))return;
+  const {name,pin,source,license_note,minimum}=t.spec;
+  const hasMinimum=registeredMinimum(t.spec);
+  const panel=$("panel"),start=visit;
+  const area=el("section","","followUp"),question=el("textarea");
+  question.setAttribute("aria-label","追问内容");
+  question.placeholder="针对这条回答继续提问…";
+  question.maxLength=65536;question.autocomplete="off";
+  const live=()=>start===visit&&!locked&&panel.open&&showingReply===t&&area.isConnected&&
+    pid===t.project&&project()?.closed===0&&currentReply(t)&&
+    state.tasks.some(row=>row.id===t.id&&row.state==="accepted");
+  const note=el("small","只引用这条已验收回答，不附带原问题和其他对话。新问题暂存至项目结项。关闭窗口会清空未发的追问。");
+  const info=el("div","","row");
+  const status=el("small");status.setAttribute("role","status");
+  let pending=false,checking=false;
+  const original=()=>uniqueModels().find(m=>m.name===name&&m.digest===pin);
+  function reason(){
+    if(answerBytes>65536)return "原回答超过 64 KiB，无法完整引用。请单独提问。";
+    if(!hasMinimum)return "原单最低空闲显存未核实。请在创作台另行提问。";
+    if(checking||catalogBusy)return "正在核对原模型…";
+    if(device.catalogStale)return "设备状态未核实，请刷新设备。";
+    return modelHold(t.spec,original(),t);
+  }
+  async function ask(now){
+    if(pending||sending)return;
+    if(!live())throw Error("项目或回答已变化，请重新打开原回答。");
+    if(localPending.held(pid))throw Error("请先核对原任务回执。");
+    const blocked=reason();
+    if(blocked)throw Error(blocked);
+    const raw=new TextEncoder().encode(question.value);
+    if(!question.value.trim()||raw.length>65536)throw Error("请输入不超过 64 KiB 的新问题。");
+    const model=original();
+    const args={project:t.project,request:crypto.randomUUID().replaceAll("-",""),kind:"text",
+      name,pin,source,license_note,minimum,answer_reference:{task:t.id,hash:t.hash}};
+    if(now){
+      const hold=queueResources(args);
+      if(hold||laneBlock("text"))throw Error((hold||"执行通道忙。")+"本次未登记，可选择仅排队。");
+    }
+    pending=true;question.readOnly=true;status.textContent="正在登记追问，请勿重发。";
+    try{
+      await sendPrepared(now,args,start,raw,model,live);
+    }finally{
+      pending=false;status.textContent="";update();
+    }
+  }
+  // Leave the question in its original textarea. A release has its own
+  // confirmation, empty input, task ID and receipt. No answer is attached.
+  const releaseInfo=el("small");
+  releaseInfo.setAttribute("role","status");
+  let releaseId="",releaseSpec=null,releaseRead=false;
+  function ownRelease(){
+    const row=localPending.match(state.tasks,t.project,releaseId);
+    if(row&&!row.revoked&&row.spec.kind==="unload"&&row.spec.name===releaseSpec.name&&
+       row.spec.pin===releaseSpec.pin&&(row.spec.model_grant==null||row.spec.model_grant==="owner"))return row;
+  }
+  async function readRelease(recovery){
+    const row=ownRelease();
+    const label="卸载任务 "+releaseId.slice(0,12)+" · "+releaseSpec.name;
+    let detail;
+    if(recovery&&row?.state==="queued"&&registeredVersion(row.spec)){
+      detail="已登记，仍在排队。未确认卸载，勿重复提交。";
+    }else if(row&&["review","accepted"].includes(row.state)){
+      const data=await api("result",{ident:releaseId,preview:row.state==="review"});
+      let bytes;
+      try{bytes=await checkedReply(row,data)}
+      catch{throw Error("卸载回执未通过核对，请保留原任务，勿重复提交。")}
+      detail=unloadSummary(new TextDecoder().decode(bytes),releaseSpec.name);
+    }else throw Error("卸载结果待核实，请核对原单。");
+    if(!live())return;
+    if(ownRelease()!==row)throw Error("卸载记录已变化，请重新核对。");
+    const message=label+" · "+detail;
+    if(recovery&&localPending.held(pid,releaseId)&&!localPending.acknowledgeRelease(row,message))return;
+    releaseInfo.textContent=message+" 追问未发送。";
+    releaseRead=true;
+  }
+  const recover=button("核对本次卸载回执",async()=>{
+    if(!live()||!releaseId||releaseRead||pending||checking||sending)return;
+    pending=true;update();
+    try{
+      const before=syncSeq;
+      await refresh();
+      if(!live())return;
+      if(displayedSeq<=before)throw Error("卸载状态尚未刷新。");
+      await readRelease(true);
+      if(live()&&releaseRead){
+        $("preview").querySelector(".error")?.remove();
+        await scan();
+      }
+    }finally{pending=false;update()}
+  },"link");
+  function releaseTarget(){
+    if(!live()||reason()||localPending.held(pid)||laneBlock("text"))return;
+    return checkedResident(original(),minimum);
+  }
+  async function releaseResident(){
+    if(pending||sending||checking||scanning||releaseId)return;
+    const resident=releaseTarget();
+    if(!resident||pendingUnloads(resident).length)return;
+    const targetKey=registrationKey(resident),answerKey=registrationKey(original());
+    const same=()=>registrationKey(releaseTarget())===targetKey&&registrationKey(original())===answerKey;
+    pending=true;update();
+    releaseInfo.textContent="正在核对原回答和驻留版本…";
+    try{
+      const before=syncSeq;
+      await refresh();
+      if(!live())return;
+      await scan();
+      const refreshed=releaseTarget();
+      if(displayedSeq<=before||!refreshed||!same()||pendingUnloads(refreshed).length){
+        releaseInfo.textContent="驻留、许可或任务已变化，未登记卸载。请重新核对。";
+        return;
+      }
+      if(!confirm("确认卸载 "+resident.name+"（"+resident.digest+"）？请先核实其他程序不在使用。不会删除文件或提交追问。")){
+        releaseInfo.textContent="已取消，未登记卸载。";
+        return;
+      }
+      releaseId=crypto.randomUUID().replaceAll("-","");
+      const args={project:t.project,request:releaseId,kind:"unload",name:resident.name,pin:resident.digest,
+        minimum:0,source:"",license_note:""};
+      releaseSpec=args;
+      const label="卸载任务 "+releaseId.slice(0,12);
+      releaseInfo.textContent=label+" 正在登记，请勿重发。";
+      await sendPrepared(false,args,start,new Uint8Array(0),refreshed);
+      if(!live())return;
+      // The registration snapshot must still contain the same accepted
+      // answer. Only our own newly registered release may be executed.
+      await scan();
+      const row=ownRelease(),existing=pendingUnloads(resident);
+      if(!same()||!row||existing.length!==1||existing[0]!==row){
+        releaseInfo.textContent=label+" 已登记，本窗口未请求执行。请在任务中心核对。";
+        return;
+      }
+      releaseInfo.textContent=label+" 正在执行，追问未发送。";
+      await executeQueued(row);
+      if(!live())return;
+      await readRelease(false);
+    }catch(e){
+      // Only an explicit registration refusal rules out this temporary
+      // receipt. A lost submission or execution still needs reconciliation.
+      if(e.modelNotRegistered||e.unloadPending){
+        releaseId="";releaseSpec=null;
+        releaseInfo.textContent="本次未登记新卸载任务。追问未发送。";
+      }else{
+        releaseInfo.textContent=releaseId?"请核对卸载任务 "+releaseId.slice(0,12)+"，勿重复提交。追问未发送。":
+          "暂时无法核对，未登记卸载。";
+      }
+      throw e;
+    }finally{
+      pending=false;update();
+    }
+  }
+  const release=button("核对并卸载驻留模型",releaseResident,"link");
+  const queue=button("仅排队",()=>ask(false)),send=button("授权并追问",()=>ask(true),"primary");
+  info.append(queue,send);
+  area.append(el("h3","引用这条回答追问"),note,question,
+    el("small",name+" · "+registeredVersion(t.spec)+" · "+(hasMinimum?minimum+" MiB":"显存门槛未核实")),
+    details("本次沿用的来源与许可",{来源:source,许可:license_note}),release,releaseInfo,recover,info,status);
+  area.hidden=true;
+  $("preview").append(area);
+  function open(){
+    if(!live())throw Error("请重新打开原回答。");
+    area.hidden=false;question.focus();area.scrollIntoView({block:"nearest"});
+  }
+  const launch=button("引用回答追问",open);
+  const warning=el("small");warning.setAttribute("role","status");
+  const retry=button("刷新原模型状态",async()=>{
+    if(!live()||pending||checking)return;
+    checking=true;update();
+    try{
+      if(laneBlock("text")||localPending.held(pid)||own().some(row=>
+        row.spec.kind==="unload"&&row.state==="queued"&&!row.revoked))await refresh();
+      if(live())await scan();
+    }
+    catch(e){if(!device.catalogStale)throw e}
+    finally{checking=false;update()}
+  });
+  $("decisions").append(launch,retry,warning);
+  function update(){
+    if(!live())return;
+    const hold=reason()||(localPending.held(pid)?"有回执中断，请先在原项目核对，勿重复发送。":"");
+    const wait=hold?"":laneNotice(laneBlock("text"))||queueResources({kind:"text",name,pin,minimum},t);
+    const resident=!pending&&!sending&&!releaseId&&wait&&releaseTarget();
+    const exists=resident&&pendingUnloads(resident).length;
+    release.hidden=!resident||!!exists;
+    recover.hidden=!releaseId||releaseRead||pending||checking||sending;
+    warning.hidden=!hold&&!wait;
+    warning.textContent=hold?"暂不能追问。"+hold+" 原回答仍可查看和下载。":
+      wait?wait+(exists?" 本项目已有卸载任务，先核对原单。":"")+" 可仅排队，或在这里刷新后再追问。刷新不会发送。":"";
+    retry.hidden=warning.hidden||answerBytes>65536||!hasMinimum;
+    retry.disabled=pending||checking||catalogBusy;
+    launch.disabled=queue.disabled=pending||sending||!!hold;
+    send.disabled=queue.disabled||!!wait;
+    question.readOnly=pending||!!hold;
+  }
+  updateFollowUp=update;
+  update();
+  if(recovered){
+    question.value=recovered;
+    status.textContent="已找回追问草稿。未重发，请核对原回答和许可。";
+    open();
+  }
+}
+async function show(t,download=false,recovered="",card=null){
+  const start=visit;
+  if(card&&!card.isConnected)return;
+  // A later preview owns the dialog, even if the first read finishes first.
+  const epoch=download?receiptEpoch:++receiptEpoch;
+  const superseded=()=>!download&&(epoch!==receiptEpoch||start!==visit||locked||pid!==t.project);
+  const modelReply=!t.local_receipt&&["text","embedding","load","unload","import"].includes(t.spec.kind);
+  if(modelReply&&!currentReply(t))throw Error("原任务已变化，请刷新后核对。");
+  let data;
+  try{data=await api("result",{ident:t.id,preview:t.state==="review"});}
+  catch(error){
+    if(superseded())return;
+    if(!t.local_receipt||download)throw error;
+    if(epoch===receiptEpoch&&pid===t.project&&!$("panel").open){
+      tell("回执暂不可用，请核对任务状态。");
+      refresh().catch(problem);
+    }
+    return;
+  }
+  if(start!==visit||locked||pid!==t.project||superseded())return;
+  if(t.local_receipt&&!download&&!await canShowReceipt(t,epoch))return;
+  let bytes;
+  if(modelReply){
+    try{bytes=await checkedReply(t,data)}
+    catch{
+      if(superseded())return;
+      throw Error(({embedding:"向量样本",unload:"卸载回执",load:"预热回执",import:"导入回执"}[t.spec.kind]||"回答")+"未通过核对，请重新读取原任务，勿重复发送。");
+    }
+    if(pid!==t.project||epoch!==receiptEpoch||(card&&!card.isConnected))return;
+  }else bytes=Uint8Array.from(atob(data.data),c=>c.charCodeAt(0));
+  const ext=data.suffix;
   const blob=new Blob([bytes],{type:({png:"image/png",mp4:"video/mp4"})[ext]||"text/plain"});
   if(download){
     const a=el("a");a.href=URL.createObjectURL(blob);a.download=t.id+"."+ext;a.click();
@@ -514,32 +1673,68 @@ async function show(t,download=false){
   const text=["txt","json"].includes(ext)?new TextDecoder().decode(bytes):"";
   let body;
   if(ext==="txt")body=renderText(text);
+  else if(modelReply&&t.spec.kind==="unload")body=el("p",unloadSummary(text,t.spec.name));
+  else if(modelReply&&t.spec.kind==="load")body=el("p",loadSummary(text,t.spec.name,t.spec.pin));
   else if(t.spec.kind==="report")body=reportTable(text);
   else if(ext==="json")body=el("pre",JSON.stringify(JSON.parse(text),null,2));
   else{
     body=el(ext==="png"?"img":"video");currentURL=URL.createObjectURL(blob);body.src=currentURL;
     body.controls=true;body.alt="图片成果";
   }
-  showing=t.id;
-  modal(labels[t.spec.kind]+" · "+(t.spec.model?.base?.label||t.spec.name||t.id.slice(0,8)),body);
+  showing=t.id;showingReply=modelReply?t:null;
+  modal(t.local_receipt?"本机复核回执 · "+receiptNumber(t):
+    labels[t.spec.kind]+" · "+(t.spec.model?.base?.label||t.spec.name||t.id.slice(0,8))+
+      (modelReply?" · "+receiptNumber(t):""),body);
+  watchReceipt(t);
+  if(modelReply&&t.spec.kind==="import")$("preview").prepend(el("p",importSummary(t,t.spec,text)));
+  else if(modelReply)$("preview").prepend(el("small",registeredVersion(t.spec)));
+  if(modelReply&&t.spec.kind==="embedding")$("preview").prepend(el("p",vectorSummary(text,t.spec.name)));
   if(ext==="txt"){
+    if(t.spec.release_after_text===true)
+      $("preview").append(el("p","本次推理已请求用完卸载。显存是否回收，请刷新设备核对。"));
     $("preview").append(details("查看原文",text));
     if(t.state==="accepted")$("decisions").append(button("复制原文",async()=>{
       await navigator.clipboard.writeText(text);$("decisions").firstChild.textContent="已复制";
     }));
   }
+  if(t.local_receipt)$("preview").prepend(el("p","这里只显示固定回执。保留回执不会确认本机报告，也不会写入记忆。"));
   $("preview").append(receipt(t));
-  if(t.state==="review")$("decisions").append(button("稍后验收",()=>$("panel").close()),button("确认验收并保留",()=>decide(t,"accept",t.hash),"primary"));
+  if(t.state==="review")$("decisions").append(button("稍后验收",()=>$("panel").close()),button(t.local_receipt?"仅保留回执":"确认验收并保留",()=>decide(t,"accept",t.hash),"primary"));
   else $("decisions").append(button("下载成果",()=>show(t,true),"primary"));
+  if(modelReply)offerFollowUp(t,recovered,bytes.length);
+}
+async function restoreReference(t){
+  const ref=t.spec.model?.answer_reference,start=visit,scope=revision;
+  const original=state.tasks.find(r=>r.id===ref?.task);
+  if(remote||project()?.closed||!ref||ref.version!==1||!original||original.project!==pid||pid!==t.project||
+     original.hash!==ref.hash||original.state!=="accepted"||!currentReply(original)||
+     original.spec.kind!=="text"||original.spec.pin!==t.spec.pin||original.spec.name!==t.spec.name||
+     !["failed","abandoned"].includes(t.state))throw Error("无法核对原回答，未恢复追问。");
+  const raw=await api("draft",{ident:t.id,project:pid});
+  if(typeof raw!=="string"||!raw.trim())throw Error("追问草稿为空，未恢复。");
+  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw));
+  if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")!==t.spec.input_hash||
+     !state.tasks.includes(t)||scope!==revision||pid!==t.project||start!==visit||$("panel").open)
+    throw Error("草稿或页面已变化，未恢复追问。");
+  await show(original,false,raw);
 }
 async function restore(t){
+  if(t.spec.model?.answer_reference)throw Error("请从已验收的原回答另行追问。");
   if(!confirm("恢复该任务的输入到文本草稿？现有文本草稿将被替换，执行前仍须重新授权。"))return;
   const token=change;
   const [draft]=await Promise.all([api("draft",{ident:t.id,project:pid}),scan()]);
   if(t.project!==pid||token!==change)throw Error("页面已切换，未覆盖当前输入");
-  const m=device.models?.find(m=>m.name===t.spec.name&&m.digest===t.spec.pin);
+  const m=uniqueModels().find(m=>m.name===t.spec.name&&m.digest===t.spec.pin);
+  if(m?.studio_origin==="unverified")throw Error("原模型尚未核实，未覆盖草稿。");
   if(!m)throw Error("原模型未发现或摘要变化，未覆盖草稿");
-  navigate("studio","text");$("model").value=m.name;choose(m);
+  navigate("studio","text");
+  if(!matchesRegistration(t,m)){
+    reselect=true;$("model").value="";choose(null);fill();
+    $("input").value=draft;updateCounter();$("input").focus();
+    tell("已恢复原问题。原许可与当前登记不一致或无法核对，请重新选择模型。");
+    return;
+  }
+  $("model").value=m.name;choose(m);
   $("input").value=draft;fill(t.spec);edits.set(profilesKey(),fields());
   $("reuse").textContent="已恢复登记 · 请核对用途";$("grant").open=false;
   updateCounter();$("input").focus();tell("已恢复原问题和模型资料，确认后即可生成。");
@@ -547,21 +1742,274 @@ async function restore(t){
 function revoke(t){
   if(confirm("撤权后丢弃待验成果。已经发出的请求可能仍会继续，确认撤权？"))return decide(t,"revoke");
 }
-function taskRow(t){
+function queueNotice(t){
+  if(remote)return remoteTasks.queueNotice(t);
+  if(t?.state!=="queued")return "";
+  if(t.revoked)return "任务已撤权，不能执行。";
+  if(t.run_hold==null)return "";
+  if(t.run_hold==="grant_changed")return "原模型许可已变化，这条排队任务不能再执行。重新授权只适用于新任务。";
+  if(t.run_hold==="original_role")return "无法确认原提交角色仍有该版本的许可。保留原任务，不会借用其他许可执行，请勿重发。";
+  if(t.run_hold==="context_changed")return "追问引用的原回答已撤回或无法核实。原任务保留，不能执行。";
+  return "暂时无法核实这条排队任务的模型许可，请刷新核对。";
+}
+// A local device read cannot certify a private queue entry. The files may
+// still have exactly the same digest after revocation and reapproval.
+const grantReads=new Map();
+function privateQueue(t){
+  const s=t.spec;
+  return !remote&&t.state==="queued"&&!t.revoked&&
+    ["text","load","embedding","unload"].includes(s?.kind)&&
+    !["owner","test","existing:test"].includes(s.model_grant);
+}
+function needsGrantRead(t){
+  return privateQueue(t)&&displayedSeq<=(grantReads.get(t.spec.name)??-1);
+}
+function laneBlock(k=kind){
+  const lane=["video","report"].includes(k)?"cpu":"gpu";
+  return state.tasks.find(t=>["running","unknown"].includes(t.state)&&
+    (t.spec.lane??(["video","report"].includes(t.spec.kind)?"cpu":"gpu"))===lane)||
+    (lane==="gpu"&&state.install_hold?{install:state.install_hold}:undefined);
+}
+function installationNotice(hold=state.install_hold){
+  return hold==="model_install_pending"?
+    "模型下载中或结果待核实。请在本机「私人模型许可」核对，勿重复安装。原任务保留，不会自动执行。":
+    "暂时无法核实模型安装记录。请刷新任务状态，勿重复安装或发送。";
+}
+function offerInstallCheck(box,block){
+  if(!remote&&state.remote_configurable&&block.install==="model_install_pending")
+    box.append(button("核对模型安装",()=>$("personalModels").click(),"link"));
+}
+function laneNotice(block){
+  if(!block)return "";
+  if(block.install)return installationNotice(block.install);
+  return block.state==="unknown"?
+    "上一项任务尚未确认停止。请在本机核实后刷新任务状态，勿重复发送。":
+    "同一执行通道正在使用。请等待完成后刷新任务状态，原单不会自动执行。";
+}
+function registeredVersion(spec){
+  if(!["text","load","embedding","unload"].includes(spec.kind)||!spec.name||spec.model?.name!==spec.name||
+     typeof spec.pin!=="string"||!/^(?:sha256:)?[a-f0-9]{64}$/i.test(spec.pin)||spec.model.digest!==spec.pin)return "";
+  return "登记版本 "+spec.pin.replace(/^sha256:/i,"").slice(0,12);
+}
+function registeredTask(t){
+  return registeredVersion(t.spec)&&t.spec.request===t.id&&t.spec.project===t.project&&
+    state.tasks.filter(row=>row.id===t.id).length===1;
+}
+function registeredMinimum(spec){
+  return Number.isSafeInteger(spec.minimum)&&spec.minimum>0;
+}
+function queueActionNotice(t){
+  const scope=queueNotice(t);
+  if(scope||t.state!=="queued")return scope;
+  if(needsGrantRead(t))return "原任务的模型许可待核对。请刷新任务状态，勿重复发送。";
+  const needsRead=remote ? !remoteTasks.canRun(state,t.id) :
+    lastOwnerRun.has(t.id)&&displayedSeq<=lastOwnerRun.get(t.id);
+  if(needsRead)
+    return "执行回执待核对，请先刷新原任务，勿重复执行。";
+  if(["text","load","embedding","unload"].includes(t.spec.kind)&&!registeredTask(t))
+    return "无法核对原任务及模型，请刷新任务列表。";
+  if(["text","load","embedding"].includes(t.spec.kind)&&!registeredMinimum(t.spec))
+    return "原单最低空闲显存未核实，请核对任务记录。";
+  return "";
+}
+function executeQueued(t){
+  if(t.project!==pid||t.state!=="queued"||state.tasks.filter(row=>row.id===t.id).length!==1||
+     !state.tasks.includes(t)||t.spec?.project!==t.project||t.spec.request!==t.id)
+    throw Error("当前无法核对原任务，请刷新任务列表。");
+  const hold=queueActionNotice(t)||laneNotice(laneBlock(t.spec.kind))||queueResources(t.spec,t);
+  if(hold)throw Error(hold);
+  return run(t.id,t.project);
+}
+// Use the full snapshot, not the visible page or the short event history.
+// The ledger serializes model descriptors canonically, including array order.
+function answerLinks(tasks,projectId){
+  const parents=new Map(),children=new Map(),byId=new Map();
+  if(remote||!projectId)return {parents,children};
+  for(const t of tasks)byId.set(t.id,byId.has(t.id)?null:t);
+  function eligible(t){
+    const s=t?.spec;
+    return s?.kind==="text"&&!t.local_receipt&&t.project===projectId&&s.project===projectId&&
+      typeof t.id==="string"&&/^[a-f0-9]{32}$/.test(t.id)&&t.id===s.request&&byId.get(t.id)===t&&
+      Object.hasOwn(names,t.state)&&(s.model_grant==null||s.model_grant==="owner")&&registeredVersion(s);
+  }
+  function descriptor({answer_reference,...model}){return JSON.stringify(model)}
+  for(const t of tasks){
+    const ref=t.spec?.model?.answer_reference;
+    if(ref?.version!==1||Object.keys(ref).length!==3||typeof ref.hash!=="string"||
+       !/^[a-f0-9]{64}$/.test(ref.hash)||!eligible(t))continue;
+    const parent=byId.get(ref.task);
+    if(parent===t||!eligible(parent)||parent.state!=="accepted"||parent.revoked!==0||
+       parent.hash!==ref.hash||parent.spec.owner!==t.spec.owner||
+       parent.spec.model_grant!==t.spec.model_grant||parent.spec.pin!==t.spec.pin||
+       parent.spec.name!==t.spec.name||descriptor(parent.spec.model)!==descriptor(t.spec.model))continue;
+    parents.set(t,parent);
+    if(!children.has(parent))children.set(parent,[]);
+    children.get(parent).push(t);
+  }
+  return {parents,children};
+}
+function appendAnswerLinks(box,t,links){
+  const parent=links.parents.get(t),children=links.children.get(t);
+  if(!parent&&!children)return;
+  const snapshot=state.tasks;
+  const current=()=>box.isConnected&&state.tasks===snapshot&&t.project===pid;
+  if(parent)box.append(locatorButton(parent,current,"定位原回答"));
+  if(!children)return;
+  const list=el("details","","replyList");
+  list.append(el("summary","直接追问 · "+children.length));
+  for(const child of children){
+    const row=el("div","","row spread");
+    const status=child.revoked?"已撤权 · "+names[child.state]:names[child.state];
+    row.append(el("small",localTime(child.created)+" · "+child.id.slice(0,12)+" · "+status),
+      locatorButton(child,current,"定位追问"));
+    list.append(row);
+  }
+  box.append(list);
+}
+// The original answer and composer may refer to different models. Only
+// consider one checked resident and the threshold of the actual question.
+function checkedResident(target,minimum){
+  if(remote||!target||locked||localChoice||
+     catalogBusy||device.catalogStale||device.catalog_incomplete||device.engine?.catalog_incomplete||
+     missingReading()||!supports(target,"completion"))return;
+  const models=uniqueModels();
+  const checked=m=>["verified","existing"].includes(m?.studio_origin)&&!m.file_hold&&!m.import_hold;
+  if(!models.includes(target)||!checked(target))return;
+  const resident=models.find(occupyingMemory);
+  if(!checked(resident)||residency(target)==="alias")return;
+  if(resident!==target||lowMemory(minimum))return resident;
+}
+// Only a navigation bookmark for this visit. It never contains the
+// question and cannot grant permission or run either operation.
+let memoryReturn=null;
+function draftReleaseTarget(){
+  if(view!=="studio"||kind!=="text"||sending||!pid||project()?.closed!==0||
+     localPending?.held(pid)||laneBlock("text"))return;
+  return checkedResident(selected,Number($("minimum").value));
+}
+function openDraftReclaim(projectId,target,resident){
+  if(scanning||$("panel").open||pid!==projectId||selected!==target||!resident||draftReleaseTarget()!==resident)
+    throw Error("项目或模型已变化，请重新核对。");
+  selectCatalogModel(resident,true);
+  memoryReturn={draft:true,project:pid,registration:registrationKey(resident),target:registrationKey(target)};
+  controls();
+}
+function memoryTarget(t){
+  if(locked||remote==="test"||!project()||project().closed||pid!==t.project||
+     t.state!=="queued"||t.revoked||t.run_hold||t.spec.kind!=="text"||
+     !/^[a-f0-9]{32}$/.test(t.id)||!/^[a-f0-9]{64}$/.test(t.spec.input_hash)||
+     !state.tasks.includes(t)||queueActionNotice(t)||laneBlock("text")||
+     running.has(t.id)||localPending?.held(pid))return;
+  let target;
+  queueResources(t.spec,t,m=>{target=m});
+  return target;
+}
+function openReclaim(t,model){
+  if(sending||scanning||localChoice||$("panel").open||!model||memoryTarget(t)!==model||pendingUnloads(model).length)
+    throw Error("任务或设备状态已变化，请重新核对。");
+  navigate("models","unload");
+  memoryReturn={id:t.id,project:pid,registration:registrationKey(model),input:t.spec.input_hash,pin:t.spec.pin,
+    name:t.spec.name,minimum:t.spec.minimum,approval:t.approval_version};
+  $("model").value=model.name;
+  choose(model);
+  $("model").focus();
+}
+function pendingUnloads(m){
+  return own().filter(row=>!row.revoked&&["queued","running","unknown"].includes(row.state)&&
+    row.spec.kind==="unload"&&row.spec.name===m.name&&row.spec.pin===m.digest);
+}
+async function returnQuestion(link){
+  if(locked||!link||link!==memoryReturn||link.project!==pid||sending||kind!=="unload")return;
+  const before=syncSeq;
+  await refresh();
+  if(locked||link!==memoryReturn)return;
+  if(displayedSeq<=before)throw Error("原任务尚未刷新，请稍后再核对。");
+  // Even a failed probe marks the catalog stale. Keep the original
+  // question reachable in that case, with execution still blocked.
+  try{await scan()}catch(e){if(!device.catalogStale)throw e}
+  if(locked||link!==memoryReturn||link.project!==pid||sending||kind!=="unload")return;
+  if(link.draft){
+    const draft=drafts.get(pid+"text");
+    if(remote||project()?.closed!==0||!draft||localChoice||$("panel").open||
+       (draft.selected&&registrationKey(draft.selected)!==link.target))
+      throw Error("草稿或项目已变化，请在创作台核对。");
+    navigate("studio","text");
+    $("input").focus();
+    return;
+  }
+  const t=state.tasks.find(row=>row.id===link.id), s=t?.spec;
+  if(s?.kind!=="text"||s.input_hash!==link.input||s.pin!==link.pin||s.name!==link.name||
+     s.minimum!==link.minimum||t.approval_version!==link.approval||!registeredVersion(s))
+    throw Error("原问题或许可已变化，请在任务中心核对。");
+  locateTask(t);
+}
+function taskRow(t,links){
   const box=el("article"),row=el("div","","row"),spec=t.spec;
   box.dataset.task=t.id;
   const mark=el("div","","kind "+spec.kind);mark.append(icon(icons[spec.kind],20));
   const item=el("div","","item");
-  item.append(el("strong",labels[spec.kind]+(spec.name?" · "+(spec.model?.base?.label||spec.name):"")),el("small",localTime(t.created)+"　"+t.id.slice(0,8)));
+  item.append(el("strong",labels[spec.kind]+(spec.name?" · "+(spec.model?.base?.label||spec.name):"")),el("small",localTime(t.created)+"　"+receiptNumber(t)));
+  const version=registeredVersion(spec);
+  if(version)item.append(el("small",version));
+  if(spec.model?.answer_reference)item.append(el("small","引用回答 · "+String(spec.model.answer_reference.task).slice(0,12)));
   const buttons=el("div","","row buttons");
   const badge=el("span",names[t.state]+(t.revoked&&["running","unknown"].includes(t.state)?" · 已撤权":""),"tag "+(colors[t.state]||""));
   row.append(mark,item,badge,buttons);box.append(row);
-  if(t.state==="queued"&&!running.has(t.id))buttons.append(button("执行",()=>run(t.id,t.project)));
-  if(t.state==="review")buttons.append(button("预览并验收",()=>show(t),"link"));
-  if(t.state==="accepted")buttons.append(button("查看",()=>show(t),"link"),button("下载成果",()=>show(t,true)));
-  if(spec.kind==="text"&&["abandoned","failed"].includes(t.state)&&!project().closed)
-    buttons.append(button("恢复为文本草稿",()=>restore(t),"link"));
-  if(t.state==="unknown")buttons.append(button("登记停止依据",()=>{
+  if(t.state==="queued"&&!t.revoked&&["text","load","embedding"].includes(spec.kind)&&
+     registeredTask(t)&&registeredMinimum(spec))
+    box.append(el("p","原单最低空闲显存 "+spec.minimum+" MiB。修改表单不会改变原单。"));
+  const hold=queueActionNotice(t);
+  const block=t.state==="queued"&&laneBlock(spec.kind);
+  if(hold){
+    const note=el("p",hold);
+    if((needsGrantRead(t)&&!t.run_hold)||(spec.model?.import_receipt&&t.run_hold==="unconfirmed"))
+      note.append(button("刷新任务状态",refreshBlock,"link"));
+    box.append(note);
+  }
+  else if(block){
+    const note=el("p",laneNotice(block));
+    note.append(button("刷新任务状态",refreshBlock,"link"));
+    if(block.install)offerInstallCheck(note,block);
+    else if(block.project===pid)note.append(locatorButton(block,()=>laneBlock(spec.kind)===block,"定位占用任务"));
+    box.append(note);
+  }
+  else if(t.state==="queued"&&!running.has(t.id)&&!localPending?.held(t.project,t.id)){
+    const execute=button("执行",()=>executeQueued(t));
+    buttons.append(execute);
+    if(["text","load","embedding","unload"].includes(spec.kind)){
+      const info=el("p"),text=el("span"),options=el("span");
+      info.append(text,button("刷新设备",()=>scan(true),"link"),options);
+      box.append(info);
+      const update=()=>{
+        const note=queueResources(spec,t);
+        text.textContent=note;
+        execute.hidden=Boolean(note);
+        info.hidden=!note;
+        options.replaceChildren();
+        const target=note&&spec.kind==="text"&&lowMemory(spec.minimum)&&memoryTarget(t);
+        if(target){
+          const pending=pendingUnloads(target);
+          if(pending.length===1)options.append(locatorButton(pending[0],()=>memoryTarget(t)===target,"定位已有卸载"));
+          else if(pending.length)options.append("本项目已有卸载单，请先核对。");
+          else options.append(button("准备卸载此版本",()=>openReclaim(t,target),"link"));
+        }
+      };
+      queueUpdates.push(update);update();
+    }
+  }
+  if(t.local_receipt){
+    box.append(el("small",t.state==="review"?
+      "本机复核回执 · 请在终端确认报告。若终端已中断，可撤权后重新申请。":
+      "本机复核回执 · 任务状态不能证明报告已确认。"));
+  }
+  if(t.state==="review")buttons.append(button(t.local_receipt?"查看回执":"预览并验收",()=>show(t,false,"",box),"link"));
+  if(t.state==="accepted")buttons.append(button("查看",()=>show(t,false,"",box),"link"),button("下载成果",()=>show(t,true)));
+  if(spec.kind==="text"&&["abandoned","failed"].includes(t.state)&&!project().closed){
+    if(!spec.model?.answer_reference)buttons.append(button("恢复为文本草稿",()=>restore(t),"link"));
+    else if(!remote)buttons.append(button("恢复追问草稿",()=>restoreReference(t),"link"));
+  }
+  if(t.state==="unknown"&&remote)box.append(el("p","执行结果待核实。只有本机工作台可以登记停止依据。"));
+  if(t.state==="unknown"&&!remote)buttons.append(button("登记停止依据",()=>{
     const note=prompt("仅在独立确认该请求或相关进程结束后，填写至少 8 字的核实依据。仅超时不可解除占用。");
     if(note)return decide(t,"stopped",note);
   }));
@@ -570,14 +2018,87 @@ function taskRow(t){
     if(event)box.append(el("small",event.note));
   }
   if(!t.revoked&&["queued","running","review","unknown"].includes(t.state))buttons.append(button("撤权",()=>revoke(t),"danger"));
-  const more=button("",()=>{
+  const more=button("",async()=>{
+    if(t.local_receipt&&!await canShowReceipt(t,++receiptEpoch))return;
     const data=receipt(t);data.open=true;
-    modal(labels[spec.kind]+" · "+t.id.slice(0,8),data);
+    modal((t.local_receipt?"本机复核回执":labels[spec.kind])+" · "+receiptNumber(t),data);
+    watchReceipt(t);
   },"icon");
   more.title="任务回执和授权";more.setAttribute("aria-label",more.title);more.append(icon("more"));
-  buttons.append(more);return box;
+  buttons.append(more);
+  appendAnswerLinks(box,t,links);
+  return box;
+}
+let miniEpoch=0;
+function drawMini(){
+  const offers=remote||view!=="studio"||!project()||project().closed
+    ? [] : (state.mini_offers||[]).filter(o=>o.project===pid);
+  let card=$("miniCenter");
+  if(state.mini_demo)document.body.classList.add("mini-demo");
+  if(!offers.length&&!state.mini_demo){card?.remove();return;}
+  if(!card){
+    card=el("section","","card");card.id="miniCenter";
+    $("compose").before(card);
+  }
+  const row=el("div","","row");
+  const rehearsal=state.mini_demo&&typeof state.mini_slot==="string";
+  const title=rehearsal&&state.mini_slot?"合成项目 "+state.mini_slot:"小程序";
+  card.replaceChildren(el("h2","开发中心 · "+title),
+    el("p","仅下载原生源码 ZIP，不含项目资料或 AppID。每份邀请限用一次。"),row);
+  if(!offers.length)row.append(el("p",rehearsal?
+    "暂无下载。请在本机终端选择项目并授权，再刷新。":"已无待下载工程，请返回本机终端退出。"));
+  if(rehearsal)row.append(button("刷新本机选择",()=>refresh()));
+  for(const offer of offers){
+    const name=offer.target==="wechat"?"微信":"抖音";
+    const template=offer.template==="catalog"?"商品目录":offer.template==="booking3"?"三时段预约":"预约";
+    const color=offer.color==="blue"?"蓝色":"青绿";
+    row.append(button("下载"+name+"工程 · "+template+" · "+color+" · v"+offer.revision,async()=>{
+      const epoch=miniEpoch;
+      if(pid!==offer.project||!state.mini_offers?.some(x=>x.ticket===offer.ticket))return;
+      let result;
+      try{result=await api("miniExport",offer);}
+      catch(error){
+        if(epoch!==miniEpoch)return;
+        await refresh();
+        throw error;
+      }
+      if(epoch!==miniEpoch||pid!==offer.project||project()?.closed)return;
+      const live=()=>epoch===miniEpoch&&pid===offer.project&&!project()?.closed&&
+        state.mini_offers?.some(x=>x.ticket===offer.ticket&&x.sha256===offer.sha256);
+      if(!live())return;
+      let bytes;
+      try{
+        if(!result.data||result.data.length>65536||result.sha256!==offer.sha256)throw Error();
+        bytes=Uint8Array.from(atob(result.data),c=>c.charCodeAt(0));
+        const hash=await crypto.subtle.digest("SHA-256",bytes);
+        const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("");
+        if(hex!==offer.sha256)throw Error();
+      }catch{
+        if(!live())return;
+        state.mini_offers=state.mini_offers.filter(x=>x.ticket!==offer.ticket);
+        drawMini();
+        throw Error("工程校验失败，已停止下载。请重新核对本机版本。");
+      }
+      if(!live())return;
+      const a=el("a");
+      a.href=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));
+      a.download=offer.revision==="0"?offer.target+"-demo.zip":
+        [offer.target,offer.template,offer.color,"v"+offer.revision].join("-")+".zip";
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      state.mini_offers=state.mini_offers?.filter(x=>x.ticket!==offer.ticket);
+      drawMini();tell("已请求下载"+name+"示例，请在官方工具中核验。");
+    }));
+  }
 }
 function draw(){
+  queueUpdates=[];
+  localPending?.render();
+  drawMini();
+  if(receiptWatch&&!receiptMatches(receiptWatch.task,state.tasks)){
+    stopReceipt();$("panel").close();tell("回执状态已变化，已关闭旧详情。");
+  }
+  if(!project()||project().closed)leaveReview();
+  drawReview();
   projectList();controls();
   $("projectName").textContent=project()?.title||"未选择项目";
   $("close").hidden=!project()||project().closed;
@@ -586,6 +2107,7 @@ function draw(){
   $("taskPanel").hidden=!project();
   $("closedMessage").hidden=!project()?.closed||!["studio","models"].includes(view);
   const list=own(), filter=$("filter").value,term=$("search").value.toLowerCase().trim();
+  const exact=view==="tasks"&&locatedId&&term===locatedId;
   const pending=list.filter(t=>["unknown","review","running","queued"].includes(t.state)).length;
   $("pending").textContent=pending||"";
   const filtered=list.filter(t=>{
@@ -594,11 +2116,14 @@ function draw(){
       const group=({issue:["unknown","failed"],past:["abandoned","cancelled"]})[filter]||[filter];
       if(!group.includes(t.state))return false;
     }
-    return (labels[t.spec.kind]+t.id+t.spec.name).toLowerCase().includes(term);
+    if(exact)return t.id===term;
+    return !term||[labels[t.spec.kind],t.id,t.spec.name,registeredVersion(t.spec)&&t.spec.pin]
+      .some(value=>typeof value==="string"&&value.toLowerCase().includes(term));
   });
   const compact=$("filters").hidden;
   $("taskTitle").textContent=compact?"最近任务":(view==="library"?"已保留成果":"项目任务")+" · "+filtered.length;
-  $("tasks").replaceChildren(...filtered.slice(0,compact?5:limit).map(taskRow));
+  const links=answerLinks(state.tasks,pid);
+  $("tasks").replaceChildren(...filtered.slice(0,compact?5:limit).map(t=>taskRow(t,links)));
   if(!filtered.length){
     const empty=el("div",term||filter?"没有匹配的任务":view==="library"?"验收并保留后，成果会在这里出现。":"还没有任务。选择上方工具开始创作。","empty");
     empty.prepend(icon(view==="library"?"folder":"tasks",26));$("tasks").append(empty);
@@ -606,34 +2131,68 @@ function draw(){
   $("more").hidden=compact||filtered.length<=limit;
   const ids=new Set(list.map(t=>t.id));
   $("history").textContent=state.events.filter(e=>ids.has(e.task)).map(e=>[localTime(e.stamp),e.task.slice(0,8),names[e.action]||e.action,e.note].join("  ")).join("\n")||"暂无记录";
-  if(showing&&!list.some(t=>t.id===showing&&["accepted","review"].includes(t.state)))$("panel").close();
+  if(showing&&(!list.some(t=>t.id===showing&&["accepted","review"].includes(t.state))||
+    (showingReply&&!currentReply(showingReply))))$("panel").close();
 }
-$("filter").onchange=$("search").oninput=()=>{limit=30;draw()};
+$("filter").onchange=$("search").oninput=()=>{locatedId="";limit=30;draw()};
 $("more").onclick=()=>{limit+=30;draw()};
 async function run(id,projectId){
+  const start=visit;
   if(running.has(id))return;
+  const finish=localPending?.begin(projectId,id,"run");
   running.add(id);const scope=revision;
-  const tick=()=>refresh().catch(problem);
+  const tick=()=>{if(start===visit)refresh().catch(problem)};
   const poll=setInterval(tick,2000);
+  let failure;
   try{
     tell("正在核对授权与资源，可以继续编辑草稿。");
     const call=api("run",{ident:id});
     setTimeout(()=>{if(running.has(id))tick()},180);
-    await call;
+    const response=await call;
+    if(finish&&response!==null)throw Error("执行回执格式不符，请先核对原任务。");
+  }catch(e){
+    failure=e;
+    finish?.(e.refused===true,e.resourceConflict===true);
   }finally{
-    clearInterval(poll);running.delete(id);await refresh();
-    scan().catch(problem);
+    clearInterval(poll);running.delete(id);
+    requireVisit(start);
+    if(!remote)lastOwnerRun.set(id,syncSeq);
+    try{
+      await refresh();
+      if(finish&&!failure){
+        const found=localPending.match(state.tasks,projectId,id);
+        if(!found||found.state==="queued")throw Error("本次执行结果未确认，请刷新原任务。");
+        finish(true);
+      }
+    }
+    catch(e){finish?.(false);draw();throw e}
+    finally{scan().catch(problem)}
   }
   const t=state.tasks.find(t=>t.id===id);
+  if(failure)throw queueNotice(t)?Error(queueNotice(t)):failure;
   tell();
   if(t?.state==="review"&&scope===revision&&projectId===pid&&!$("panel").open)await show(t);
   else if(t?.state==="review")tell("任务已完成，可在原项目验收");
 }
 async function submit(now){
+  const start=visit;
   if(sending)return;
   const k=kind, file=$("file").files[0],m=selected,id=pid;
   if(!id||project()?.closed)throw Error("请先创建一个开放项目");
+  if(now&&laneBlock(k))throw Error(laneNotice(laneBlock(k))+"本次未登记，可选择仅排队。");
   if(needsModel(k)&&!m){$("model").focus();throw Error("请选择要使用的本地模型")}
+  if(engineChoice(k)&&(catalogBusy||device.catalogStale||!choices().includes(m)))
+    throw Error("模型目录尚未核实，请刷新设备后再提交。");
+  if(["text","load"].includes(k)&&!supports(m,"completion"))
+    throw Error("当前版本未确认文本生成能力，未提交。");
+  if(k==="load"&&pendingLoads(m,fields()).length)
+    throw Error("本项目已有相同预热任务，请先核对原单。");
+  if(k==="unload"&&pendingUnloads(m).length)
+    throw Error("本项目已有卸载任务，请先核对原单。");
+  if(now&&["text","load"].includes(k)){
+    const conflict=queueResources({kind:k,name:m.name,pin:m.digest,minimum:Number($("minimum").value)});
+    if(conflict)throw Error(conflict+" 本次未登记，可选仅排队。");
+  }
   if(!$("grant").hidden&&!ready(fields())){
     $("grant").open=true;
     [$("source"),$("license"),$("minimum")].find(input=>!input.value.trim()||!input.validity.valid)?.focus();
@@ -653,29 +2212,127 @@ async function submit(now){
       lora_pin:addon?.digest||"",strength:addon?Number($("xlStrength").value):1});
   }
   if(k==="import"&&$("managedName").dataset.asset)args.asset=$("managedName").dataset.asset;
+  if(remote==="personal"&&engineChoice(k)){
+    const stamp=m.approval_version??(k==="unload"?m.release_version:null);
+    if(stamp)args.approval_version=stamp;
+  }
   if(!$("grant").hidden)Object.assign(args,fields(),{minimum:k==="import"?0:Number($("minimum").value)});
   const prompt=$("editor").hidden?"":$("input").value;
   if(now&&["import","unload"].includes(k)&&!confirm(k==="import"?"确认导入到本机 Ollama 模型库？结项不会移除模型。":"确认卸载 "+m.name+"？请先核实其他程序不在使用。"))return;
-  sending=true;controls();tell(k==="comfy"&&m.workflow==="sdxl-v1"?"正在核对 SDXL 权重和图片引擎…":k==="comfy"?"正在校验三份模型文件，首次读取约 20.7 GB，请稍候…":"正在登记"+labels[k]+"…");
+  tell(k==="comfy"&&m.workflow==="sdxl-v1"?"正在核对 SDXL 权重和图片引擎…":k==="comfy"?"正在校验三份模型文件，首次读取约 20.7 GB，请稍候…":"正在登记"+labels[k]+"…");
+  // Only the composer depends on the visible selection. A follow-up and
+  // its unload action have their own binding inside the answer window.
+  const edit=change,key=registrationKey(m);
+  const stillSelected=()=>edit===change&&id===pid&&k===kind&&project()?.closed===0&&
+    key===registrationKey(selected)&&(k!=="import"||(
+      $("pin").value.trim().toLowerCase()===args.pin&&($("managedName").dataset.asset||"")===(args.asset||"")))&&
+    ($("grant").hidden||(
+      $("source").value===args.source&&$("license").value===args.license_note&&
+      (k==="import"||Number($("minimum").value)===args.minimum)));
+  return sendPrepared(now,args,start,file||new TextEncoder().encode(prompt),m,null,stillSelected);
+}
+async function sendPrepared(now,args,start,input,model,referenceOpen=null,stillSelected=null){
+  const id=args.project;
+  const binding=["text","load"].includes(args.kind)?registrationKey(model):"";
+  function changed(){
+    if(!binding)return false;
+    const current=uniqueModels().find(row=>registrationKey(row)===binding);
+    return catalogBusy||device.catalogStale||!current||current.studio_origin==="unverified"||
+      !supports(current,"completion");
+  }
+  sending=true;controls();
   try{
-    const raw=file?new Uint8Array(await file.arrayBuffer()):new TextEncoder().encode(prompt);
+    const raw=input instanceof Uint8Array?input:new Uint8Array(await input.arrayBuffer());
+    requireVisit(start);
+    if(stillSelected&&!stillSelected())throw Error("当前选择或登记条件已变化，未登记。请核对后再提交。");
+    if(changed())throw Error("原模型、许可或文字能力待核对，未登记。请检查原模型详情。");
     let binary="";
     for(let i=0;i<raw.length;i+=16384)binary+=String.fromCharCode(...raw.subarray(i,i+16384));
     args.data=btoa(binary);
-    const task=await api("submit",args);
+    const finish=localPending?.begin(id,args.request,"submit");
+    let task;
+    try{
+      task=await api("submit",args);
+      if(task!==args.request)throw Error("登记回执和原任务编号不符，未请求执行。请核对 "+args.request);
+    }catch(e){
+      finish?.(e.refused===true);
+      requireVisit(start);
+      if(e.modelNotRegistered){
+        const previous=uniqueModels();
+        if(previous.includes(model)){
+          device={...device,models:device.models.filter(row=>row!==model),catalog_incomplete:true,
+            engine:device.engine&&{...device.engine,catalog_incomplete:true}};
+          reconcileCatalog(previous);
+          if(engineChoice(kind))populate();
+          for(const update of queueUpdates)update();
+          updateFollowUp?.();
+        }
+        throw e;
+      }
+      if((args.kind==="load"&&e.loadPending)||(args.kind==="unload"&&e.unloadPending)){
+        await refresh().catch(()=>{});
+        throw e;
+      }
+      if(remote==="personal"&&remoteTasks.isRefusal(e)){
+        reconcileCatalog([]);
+        if(engineChoice(kind))populate();
+        for(const update of queueUpdates)update();
+        throw e;
+      }
+      if(finish&&!e.refused){
+        if(referenceOpen?.())closeReference();
+        draw();
+        await refresh().catch(()=>{});
+        throw Error("登记回执未确认，请核对原任务 "+args.request.slice(0,12)+"。未请求执行。");
+      }
+      throw e;
+    }
+    requireVisit(start);
+    if(referenceOpen){
+      if(referenceOpen())closeReference();
+      else now=false;
+    }
+    const edited=now&&stillSelected&&!stillSelected();
+    const held=now&&(edited||changed());
+    if(held||now&&laneBlock(args.kind))now=false;
     if(now){
+      finish?.(true);
       try{await run(task,id)}
       catch(e){
-        if(state.tasks.find(t=>t.id===task)?.state==="queued")
-          throw Error(e.message+"。任务已排队，处理后直接点击该任务的「执行」，无需重新提交。");
+        const queued=state.tasks.find(t=>t.id===task);
+        if(queueNotice(queued))throw Error(queueNotice(queued));
+        if(queued?.state==="queued")
+          throw Error(e.message+"。任务已排队，请核对原任务状态，无需重新提交。");
         throw e;
       }
     }
-    else{await refresh();tell("已排队，点击任务旁的执行按钮即可开始。")}
-  }finally{sending=false;controls()}
+    else{
+      try{
+        await refresh();
+        if(finish&&!localPending.match(state.tasks,id,task))throw Error("登记结果未确认，请刷新原任务。");
+        if(referenceOpen){
+          const original=answerLinks(state.tasks,id).parents.get(state.tasks.find(t=>t.id===task));
+          if(!original||original.id!==args.answer_reference.task||original.hash!==args.answer_reference.hash)
+            throw Error("追问已登记，未能核对原回答。请刷新任务列表，勿重复提交。");
+        }
+        finish?.(true);
+      }
+      catch(e){finish?.(false);if(finish)draw();throw e}
+      const queued=state.tasks.find(t=>t.id===task);
+      if(held){
+        const reason=edited?"选择、草稿或登记条件已变化。":"";
+        tell(queueNotice(queued)||"已登记 "+task.slice(0,12)+"，未请求执行。"+reason+"请核对原模型详情和任务状态，勿重复提交。");
+        return;
+      }
+      if(referenceOpen){
+        if(pid!==id)return;
+        tell(queueNotice(queued)||"追问已登记 · "+task.slice(0,12)+" · "+names[queued.state]+"。可在原回答下展开「直接追问」定位。");
+      }else tell(queueNotice(queued)||"已登记，请在任务列表核对状态。");
+    }
+  }finally{sending=false;controls();if(catalogDue)updateModelMenu()}
 }
 bind($("queue"),()=>submit(false));bind($("submit"),()=>submit(true));
-refresh().then(()=>scan(false,false)).catch(problem);
+refresh().then(()=>state.mini_demo?undefined:scan(false,false)).catch(problem);
 
 if(remote){
   // Remote imports must select an already admitted asset, never the server desktop picker.
@@ -781,6 +2438,294 @@ function remoteInput(label,value="",type="text"){
   const row=el("label",label),input=el("input");input.type=type;input.value=value;
   row.append(input);return [row,input];
 }
+// Always use the original local owner session. Never resubmit network settings.
+async function personalModels(){
+  if(remote||!state.remote_configurable)return;
+  menu(false);
+  const pendingRecord=r=>r.other_pending||r.installation!==null&&
+    !["verified","closed_unapproved","incomplete"].includes(r.installation);
+  const list=async()=>{
+    const records=await api("remoteOwner",{operation:"personalModelStatus"});
+    if(!Array.isArray(records)||new Set(records.map(r=>r.name)).size!==records.length)
+      throw Error("许可记录不唯一，请刷新本机目录后重新核对。");
+    // A stopped engine or a completed download does not certify the old
+    // device reading. Refresh the original task list without submitting it.
+    const held=Boolean(state.install_hold);
+    const conflict=records.some(r=>r.installation==="incomplete_pending");
+    const pending=records.some(pendingRecord);
+    if(pending){
+      // The owner has already seen the hold. Keep it even if re-reading
+      // the task list fails or a snapshot begun before this read arrives.
+      state.install_hold ||= conflict?"state_unavailable":"model_install_pending";
+      installSeenAt=syncSeq;
+    }
+    // An edit in another tab can also retire the original grant. Only
+    // the scoped task snapshot decides whether the request is still valid.
+    for(const t of state.tasks){
+      if(!privateQueue(t)||t.run_hold)continue;
+      const s=t.spec, r=records.find(row=>row.name===s.name);
+      if(r&&grantReads.get(s.name)!==Infinity&&
+         (r.current!==s.pin||(r.revision&&r.revision!==s.model_grant)))
+        grantReads.set(s.name,syncSeq);
+    }
+    if(pending!==held||state.tasks.some(needsGrantRead)){
+      try{await refreshBlock()}
+      catch{draw();tell("安装记录已读，任务或设备状态未确认。请刷新原任务，勿重发。",true)}
+    }
+    return records;
+  };
+  const rows=await list();
+  const intro=el("p","新装从官方模型库下载。恢复许可仅复核工作台原先安装的文件。核验后向全部私人账号和现有会话开放，不接管试装副本，不自动发起对话或更改连接。");
+  const note=el("p","");note.setAttribute("role","status");
+  // A download or grant refusal describes this attempt. A later read describes
+  // the current record, which may have changed in another window.
+  const outcome=el("p","");outcome.hidden=true;outcome.setAttribute("role","status");
+  const items=el("div");
+  let saving=false;
+  // A failed device refresh keeps the editor's selection and draft. It cannot
+  // establish presence or absence for the owner's installation controls.
+  const catalog=()=>!device.catalogStale&&Array.isArray(device.models)?device.models:null;
+  const canCompose=()=>!remote&&state.remote_configurable===true&&project()?.closed===0&&!state.mini_demo;
+  const stamped=r=>typeof r.revision==="string"&&/^[a-f0-9]{32}$/.test(r.revision);
+  function installedModel({name,expected,installation,file_hold},matches){
+    const m=matches.length===1?matches[0]:null;
+    return m&&m.name===name&&m.official_minimum&&m.studio_origin==="verified"&&
+      !(installation==="verified"&&(file_hold||m.file_hold))&&
+      [expected,"sha256:"+expected].includes(m.digest)?m:null;
+  }
+  function selectionHold(record,m){
+    if(!m||record.installation!=="verified"||record.conflict||record.file_hold||
+       record.current!==m.digest||!/^[a-f0-9]{64}$/.test(record.expected)||
+       !stamped(record)||
+       m.file_hold||m.import_hold)return "请刷新本机目录，核对文件和许可记录。";
+    if(!supports(m,"completion"))return Array.isArray(reported.get(m))?
+      "该版本未报告文本生成能力，不能选入创作台。":"文本生成能力待核对，请在模型详情中确认。";
+    return canCompose()?"":"请先打开未结项的项目，再选择创作台模型。";
+  }
+  // The button is a request to select, never permission to send or install.
+  // A fresh status read follows the engine checks so even a revoke + regrant
+  // of the same digest invalidates a choice made on the original card.
+  async function pickText(row,record,original){
+    if(saving)return;
+    const {name}=record, start=visit, id=pid, epoch=revision, before=probeSeq;
+    const live=()=>!locked&&visit===start&&$("panel").open&&row.isConnected;
+    const ready=()=>canCompose()&&pid===id&&revision===epoch&&!localChoice&&!sending&&
+      !catalogBusy&&grantReads.get(name)!==Infinity;
+    if(!live())return;
+    if(!ready())throw Error("当前项目或操作状态有变，请重新打开模型许可。");
+    saving=true;
+    note.textContent="正在核对原安装、文字能力和许可…";
+    try{
+      await scan();
+      if(!live())return;
+      const probe=appliedProbe;
+      const current=()=>ready()&&!scanning&&probe>before&&probe===probeSeq&&probe===appliedProbe;
+      const matches=()=>(catalog()||[]).filter(m=>m.name.trim().toLowerCase()===name.toLowerCase());
+      const model=installedModel(record,matches());
+      if(!current()||selectionHold(record,model)||registrationKey(model)!==registrationKey(original))
+        throw Error("目录未确认");
+      const meta=await api("describe",{kind:"text",name,pin:model.digest});
+      if(!live())return;
+      const abilities=capabilities(model,meta);
+      const fresh=await list();
+      if(!live())return;
+      const rows=fresh.filter(r=>r.name===name), next=rows[0];
+      if(!current()||rows.length!==1||next.revision!==record.revision||next.expected!==record.expected||
+         next.current!==record.current||installedModel(next,matches())!==model||selectionHold(next,model)){
+        drawModels(fresh);
+        note.textContent="模型或许可已有变化，未切换。请核对当前记录后重新选择。";
+        return;
+      }
+      reported.set(model,abilities);
+      if(!abilities.includes("completion")){
+        drawModels(fresh);
+        note.textContent="该版本没有文字生成能力，未切换。";
+        return;
+      }
+      $("panel").close();
+      selectCatalogModel(model);
+      tell("已选入 "+record.label+"，未发送内容。");
+    }catch{
+      if(!live())return;
+      items.replaceChildren();
+      note.textContent="未能核实模型或许可，未切换。请刷新本机目录，无需重复安装。";
+    }finally{saving=false}
+  }
+  function drawModels(records){
+    items.replaceChildren();
+    const models=catalog(), selectionNotes=new Map();
+    const outside=records.some(r=>r.other_pending);
+    if(outside)items.append(el("p","有未列出的历史下载待核对。当前目录无法处理这笔记录，保留现场，暂停下载和更新。"));
+    const recorded=records.some(pendingRecord);
+    // A prior snapshot can still hold the lane when the owner list has
+    // changed. Only a later task snapshot can retire that observation.
+    const unresolved=!recorded&&Boolean(state.install_hold);
+    const pending=recorded||unresolved;
+    if(unresolved)items.append(el("p","任务状态未核实，暂缓下载和重新授权。可刷新核对状态，不会自动重试。"));
+    for(const record of records){
+      const {name,label,current,conflict,expected,size,installation,revision,recheck,engine_check,file_hold}=record;
+      const matches=(models||[]).filter(m=>m.name.trim().toLowerCase()===name.toLowerCase());
+      // The visible list omits some raw entries. Only an explicit absence
+      // from this same read can offer a new download. Never use it as a grant.
+      const check=models&&device.install_checks?.[name];
+      // A matching digest under another name rules out a fresh install.
+      // It does not prove the origin of the copy or give it a new grant.
+      const alias=!matches.length&&models?.some(m=>typeof m.digest==="string"&&
+        m.digest.trim().toLowerCase().replace(/^sha256:/,"")===expected);
+      const freshInstall=installation===null&&!pending&&check==="absent"&&!matches.length&&!alias;
+      const held=installation==="verified"&&(file_hold||matches.some(m=>m.file_hold));
+      const installed=installedModel(record,matches);
+      const pin=current||expected,approve=!current;
+      const close=!current&&installation==="unconfirmed";
+      const restore=!current&&!pending&&installation==="verified"&&recheck&&stamped(record)&&installed;
+      const confirmed=!conflict&&current&&installation==="verified"&&stamped(record)&&installed?.digest===current;
+      const row=el("article","","modelCard");
+      const caption=installation==="incomplete_pending"?"安装记录矛盾，保留现场。暂缓下载和更新。":
+        installation==="incomplete"?
+        "安装记录不完整，暂停使用和下载。"+(current?"已有私人许可，未自动更改。":"未授权，不会接管文件。"):
+        conflict?"已登记其他版本，保留原许可":
+        installation==="verified"&&!stamped(record)?"许可记录待核对，请刷新本机目录，勿重复安装。":
+        held?"原模型文件或受管引擎尚未核实。"+(current?"私人许可保留，可撤销。":"许可已撤销，暂不能重授。")+"请刷新本机目录，勿重复下载。":current?
+        (confirmed?"已允许私人使用，目录版本匹配":
+          matches.length===1&&matches[0].name===name&&matches[0].digest===current&&matches[0].studio_origin==="existing"?
+          "匹配原许可，未确认由工作台安装":"有私人许可，当前未确认该版本"):
+        close?"下载中或结果未核实，暂缓更新，请勿重复安装":
+        installation==="closed_unapproved"?"核对已结束，未授权，保留文件与记录":
+        restore?"许可已撤销，可在本机复核原文件，无需下载":
+        installation==="verified"?"许可已撤销，安装凭据或目录尚未核实，不会重新下载":installation!==null?"安装状态未知，暂停操作":
+        matches.length||check==="name"?"已有同名模型，不接管或覆盖":
+        alias||check==="alias"?"本机目录有同一版本的其他名称，不重复下载或接管":
+        unresolved?"任务状态未核实，暂缓下载":
+        pending?"另一项安装尚未核实，暂缓下载":
+        !models?"请先刷新本机目录":!freshInstall?"目录未完整核实，暂缓下载。请刷新本机目录。":
+        "全新安装 · "+(size/1e9).toFixed(1)+" GB";
+      row.append(el("strong",label),el("small",name+" · "+caption));
+      if(confirmed){
+        const hold=selectionHold(record,installed);
+        selectionNotes.set(name,hold||"可在创作台选择此模型。");
+        if(hold)row.append(el("small",hold));
+        else row.append(button("选入创作台",()=>pickText(row,record,installed),"primary"));
+      }
+      if(close){
+        const reason={
+          busy:"工作台仍有操作在进行，稍后可刷新核对状态。",
+          managed:"受管引擎仍在运行。确认下载及推理均已结束后，可从原控制台单独停止 Ollama。请保留控制台。",
+          occupied:"本机端口仍被占用，无法确认原引擎已停止。工作台不会接管或停止外部程序。",
+          stopped:"引擎已停止，端口未占用。仅在确认下载已结束后选择结束核对。"
+        };
+        row.append(el("p",Object.hasOwn(reason,engine_check)?reason[engine_check]:"无法确认引擎已停止，保留记录。可稍后刷新核对状态。"));
+      }
+      if(pin&&!conflict&&(!approve||(close&&engine_check==="stopped")||restore||freshInstall)){
+        const terms=record.license_name||"该版本的官方";
+        row.append(details("核对模型来源和摘要",{来源:"https://ollama.com/library/"+name,许可:terms,摘要:pin}));
+        const op=close?"结束核对并保持未授权":restore?"复核原文件并重新授权":approve?"下载并允许私人使用":"撤销私人许可";
+        const explanation=close?"仅在确认原引擎已停止且下载已结束时继续。这会解除本次安装对更新的暂缓，保留文件与记录，不重发、不授权，也不代表安装成功。":
+          restore?"仅在本机核对原清单、文件及文本能力。确认已核对 "+terms+" 许可，允许所有私人账号和现有会话发起新任务。不会下载或恢复旧任务。":
+          "适用于所有私人账号及已登录会话。"+(approve?"从 Ollama 官方库下载约 "+(size/1e9).toFixed(1)+" GB，确认已核对 "+terms+" 许可。":"不会删除模型或已有成果。");
+        row.append(button(op,async()=>{
+          if(saving||!row.isConnected||grantReads.get(name)===Infinity)return;
+          if(approve&&!close&&state.install_hold){
+            note.textContent="安装状态有变，未下载或重新授权。请刷新本机目录并核对原记录。";
+            return;
+          }
+          if(approve&&!close&&!restore&&(catalogBusy||scanning||catalog()!==models||device.install_checks?.[name]!=="absent")){
+            note.textContent="目录状态有变，未下载。请刷新本机目录后重新核对。";
+            return;
+          }
+          if(!confirm(op+" · "+label+"？\n"+explanation))return;
+          saving=true;
+          outcome.hidden=true;outcome.textContent="";
+          note.textContent=close?"正在核对原引擎状态。":restore?"正在逐项读取并核对原安装文件，不会下载。请勿重复提交。":
+            approve?"正在核对安装条件、下载和验证文件，请勿重复操作。":"正在撤销许可。";
+          let message="",declined=false;
+          try{
+            const request=close?{operation:"personalModelClose",name,pin,confirmed:true}:
+              restore?{operation:"personalModelReapprove",name,pin,revision,confirmed:true}:
+              {operation:"personalModel",name,pin,revision,approve};
+            // Keep old buttons inert even if the panel is closed mid-write.
+            // A read started before the reply (including a lost reply) is stale.
+            if(!close)grantReads.set(name,Infinity);
+            try{
+              if(!close&&state.tasks.some(needsGrantRead))draw();
+              await api("remoteOwner",request);
+            }
+            catch(e){
+              declined=approve&&((freshInstall&&e.installNotStarted===true)||
+                ((freshInstall||restore)&&e.grantNotIssued===true));
+              if(declined){
+                outcome.hidden=false;
+                outcome.textContent=label+" · "+e.message;
+                if(freshInstall){
+                  state.install_hold ||= "model_install_pending";
+                  installSeenAt=syncSeq;
+                  draw();
+                }
+              }else message=e.message;
+            }
+            finally{if(!close)grantReads.set(name,syncSeq)}
+            const fresh=await list();
+            const r=fresh.find(row=>row.name===name);
+            const incomplete=!r||r.installation==="verified"&&!stamped(r);
+            const verified=!declined&&!incomplete&&(!restore||r.revision!==revision)&&
+              (close?r.installation==="closed_unapproved"&&r.current===null:approve?r.installation==="verified"&&
+              r.expected===expected&&!r.conflict&&[pin,"sha256:"+pin].includes(r.current):r.current===null);
+            // Repaint only after the new catalog has replaced the pre-install
+            // snapshot. The receipt remains authoritative if diagnostics fail.
+            if(verified&&!close)await scan().catch(()=>{});
+            const selection=drawModels(fresh).get(name);
+            note.textContent=declined?"已刷新当前安装记录，未自动重试。":
+              incomplete?"许可记录未确认，请刷新本机目录，勿重复提交。":
+              verified?label+" · "+(close?"核对已结束，未授权。请核对原任务和设备，任务不会自动执行。":
+              restore?"已回读新许可，仅适用于新任务。未下载或推理。":
+              approve?"已核对安装和许可。尚未推理。":"已核对撤销结果。原模型文件保留。"):(message||"当前记录与预期不符，未自动重试。");
+            if(verified&&approve&&!close)note.textContent+=selection??
+              "本机目录尚未确认该版本。请刷新本机目录，无需重复下载。";
+          }catch{
+            if(state.tasks.some(needsGrantRead))draw();
+            note.textContent=declined?"当前记录未核实。请刷新本机目录，勿重复提交。":
+              "修改结果未确认。请先重新打开私人模型许可核对原记录，勿重复提交。";
+            items.replaceChildren();
+          }
+          finally{saving=false}
+        },approve&&!close?"primary":""));
+      }
+      items.append(row);
+    }
+    if(pending)items.append(button("刷新核对状态",async()=>{
+      if(saving)return;
+      saving=true;
+      try{
+        const fresh=await list();
+        drawModels(fresh);
+        note.textContent=state.install_hold&&!fresh.some(pendingRecord)?
+          "任务状态未核实，暂缓下载和重新授权。":"已刷新安装记录，未重新下载。";
+      }
+      catch{items.replaceChildren();note.textContent="未能刷新，请重新打开私人模型许可核对原记录。"}
+      finally{saving=false}
+    }));
+    return selectionNotes;
+  }
+  drawModels(rows);
+  modal("私人模型许可",intro,note,outcome,items,button("刷新本机目录",async()=>{
+    if(saving)return;
+    saving=true;
+    try{
+      await scan().catch(()=>{});
+      drawModels(await list());
+      note.textContent=catalog()?"已刷新本机目录和许可记录。":"已刷新许可记录，本机目录未确认。未重新下载。";
+    }
+    catch{items.replaceChildren();note.textContent="许可记录未确认，请重新打开私人模型许可。"}
+    finally{saving=false}
+  }));
+}
+bind($("personalModels"),personalModels);
+$("reviewChoices").onclick=()=>{
+  if(!remote&&state.remote_configurable===true&&canReviewChoices())$("personalModels").click();
+};
+// Share the owner dialog and its busy guard with the original sidebar entry.
+$("managePersonal").onclick=()=>{
+  if(!remote&&state.remote_configurable===true&&view==="models")$("personalModels").click();
+};
 async function remoteSettings(){
   const status=await api("remoteOwner",{operation:"status"});
   const [hostRow,host]=remoteInput("HTTPS 主机名（先在 Tunnel / Access 中配置）",status.host);
@@ -792,13 +2737,19 @@ async function remoteSettings(){
   const role=el("select");role.append(new Option("公司测试（只读写测试范围）","test"),new Option("本人私人访问","personal"));
   const pins=el("textarea");pins.rows=5;pins.value=JSON.stringify(status.models,null,2);pins.setAttribute("aria-label","按角色批准的模型名称与摘要 JSON");
   const picker=el("div");
+  const managedNames=new Set(Object.keys(status.managed_models||{}).map(s=>s.toLowerCase()));
+  const managedPins=new Set(Object.values(status.managed_models||{}));
   const pickModels=button("从本机模型目录选择",async()=>{
     const d=await api("diagnostics",{legacy:true});picker.replaceChildren();
     for(const m of [...(d.models||[]),...(d.comfy||[]),...(d.images||[]),...(d.loras||[])]){
       if(!m.digest)continue;
       const row=el("div",m.label||m.name,"assetRow");
+      const managed=managedNames.has(m.name.trim().split("/").pop().toLowerCase())||
+        managedPins.has(m.digest.toLowerCase().replace(/^sha256:/,""));
+      if(managed)row.append(el("small","新授权请到本机「私人模型许可」核对，不能在此接管已有文件。"));
       for(const [r,label] of [["personal","本人"],["test","公司测试"]]){
         const check=el("input");check.type="checkbox";check.checked=JSON.parse(pins.value)[r][m.name]===m.digest;
+        if(managed&&status.models[r][m.name]!==m.digest)check.disabled=true;
         const wrap=el("label",label);wrap.prepend(check);row.append(wrap);
         check.onchange=()=>{const p=JSON.parse(pins.value);if(check.checked)p[r][m.name]=m.digest;else delete p[r][m.name];pins.value=JSON.stringify(p,null,2)};
       }picker.append(row);
@@ -810,7 +2761,7 @@ async function remoteSettings(){
   const resumeRow=el("label","重启后在授权期限内恢复入口");resumeRow.prepend(resume);
   const protectedTransport=el("input");protectedTransport.type="checkbox";
   const selfModels=el("input");selfModels.type="checkbox";selfModels.checked=status.self_models;
-  const selfModelsRow=el("label","允许公司测试账号使用其自行上传、校验并实际导入的模型（不开放其他模型）");selfModelsRow.prepend(selfModels);
+  const selfModelsRow=el("label","允许测试账号使用其自行上传并核实的模型。GGUF 须有托管引擎的权重核验回执，仅有目录记录不授予使用权。");selfModelsRow.prepend(selfModels);
   const sharedRelease=el("input");sharedRelease.type="checkbox";sharedRelease.checked=status.shared_release;
   const sharedReleaseRow=el("label","允许公司测试释放共享图片引擎显存（空白测试阶段）");sharedReleaseRow.prepend(sharedRelease);
   const protection=el("label","我已配置 HTTPS、外层身份策略与源站 token 校验（不得裸露本机端口）");protection.prepend(protectedTransport);
@@ -824,7 +2775,13 @@ async function remoteSettings(){
   const actions=el("div","","assetRow");
   actions.append(button("创建或重置账号",async()=>{await api("remoteOwner",{operation:"account",name:name.value,identity:identity.value,password:pass.value,hours:Number(expiry.value),role:role.value});pass.value="";await remoteSettings()},"primary"));
   const network=el("div","","assetRow");
-  network.append(button("启用独立远程入口",async()=>{await api("remoteOwner",{operation:"enable",host:host.value,hours:Number(hours.value),models:JSON.parse(pins.value),protected_transport:protectedTransport.checked,resume:resume.checked,team:team.value,audience:audience.value,self_models:selfModels.checked,shared_release:sharedRelease.checked});await remoteSettings()},"primary"),button("关闭入口并撤销所有会话",async()=>{await api("remoteOwner",{operation:"disable"});await remoteSettings()}));
+  network.append(button("启用独立远程入口",async()=>{
+    await api("remoteOwner",{operation:"enable",host:host.value,hours:Number(hours.value),
+      models:JSON.parse(pins.value),models_revision:status.models_revision,
+      protected_transport:protectedTransport.checked,resume:resume.checked,team:team.value,
+      audience:audience.value,self_models:selfModels.checked,shared_release:sharedRelease.checked});
+    await remoteSettings();
+  },"primary"),button("关闭入口并撤销所有会话",async()=>{await api("remoteOwner",{operation:"disable"});await remoteSettings()}));
   const [tokenRow,token]=remoteInput("专用 Cloudflare Tunnel token（仅本机）","","password");
   const [shaRow,sha]=remoteInput("已核实的 cloudflared SHA-256");
   const saved=el("input");saved.type="checkbox";saved.checked=status.tunnel.saved;
@@ -847,7 +2804,7 @@ async function remoteSettings(){
     const r=await api("remoteOwner",{operation:"releaseTrust",public_key:publicKey.value,automatic:autoUpdate.checked});
     modal("已设置发布信任",details("版本状态",r));
   });
-  const first=!status.host&&!status.accounts.length;
+  const first=!status.host&&!status.accounts.length&&Object.values(status.models).every(p=>!Object.keys(p).length);
   const connector=[el("h3","公网连接器"),el("p",status.tunnel.edge_connected?"连接器已连接边缘；仍需从外网实际登录验证":status.tunnel.process_running?"连接器启动中":"连接器未运行"),tokenRow,shaRow,saveRow,tunnelControls];
   modal("远程访问设置",handoffPanel(status),...(first?[firstHandoff(status)]:[]),
     el("p",status.listening?`本机认证入口已启用 · Tunnel 目标 127.0.0.1:${status.port} · https://${status.host}`:`远程入口关闭 · Tunnel 目标 127.0.0.1:${status.port}`),
@@ -971,9 +2928,19 @@ async function assetList(poll=false){
     rows.append(batch);
   }
   const log=$("assetHistory");log.replaceChildren(el("summary","最近操作（本机时间以 UTC 记录）"));
-  for(const h of d.history)log.append(el("p",h.started+" · "+assetLabels[h.action]+" · "+({
-    ready:"扫描完成",done:"完成",partial:"部分完成",failed:"失败",empty:"空",busy:"进行中",cancelled:"取消",interrupted:"中断"
-  }[h.state]||h.state)+" · 处理 "+h.done+" / 失败 "+h.failed));
+  for(const h of d.history){
+    const stateLabel={ready:"扫描完成",done:"完成",partial:"部分完成",failed:"失败",
+      empty:"空",busy:"进行中",cancelled:"取消",interrupted:"中断"}[h.state]||h.state;
+    const unfinished=["busy","interrupted"].includes(h.state);
+    let summary=unfinished?"完成数量待核实":"处理 "+h.done+" / 失败 "+h.failed;
+    if(h.action==="import"&&Number.isInteger(h.planned)){
+      summary="已确认 "+(h.added+h.duplicates)+" / "+h.planned+" 项 · 新增 "+h.added+
+        " · 原有登记 "+h.duplicates+" · 复用副本 "+assetBytes(h.reused_bytes);
+      if(!unfinished&&h.failed)summary+=" · 失败 "+h.failed;
+      if(h.state==="interrupted")summary+=" · 请先核对资产库，未自动重试";
+    }
+    log.append(el("p",h.started+" · "+assetLabels[h.action]+" · "+stateLabel+" · "+summary));
+  }
   if(!d.total)rows.append(el("p",$("assetQuery").value?"没有匹配项":assetBin?"回收站为空":remote?"尚未登记模型，可上传单个模型文件并校验；分片请逐个登记。":"尚未登记模型，可多选文件或导入整个模型目录。"));
   for(const r of d.items){
     const card=el("article"), head=el("div","","assetRow"), details=el("details");
@@ -1014,20 +2981,28 @@ async function assetList(poll=false){
         },"primary"));
       }else actions.append(button("重新识别",()=>assetStart({action:"detect",ident:r.id})));
     }
-    if(!assetBin&&r.format==="GGUF"&&r.note.includes("Ollama")){
+    const gguf=!assetBin&&r.format==="GGUF"&&r.note.includes("Ollama");
+    const held=gguf&&(r.import_hold||(r.verification&&r.verification.valid!==1));
+    if(held){
+      const reason=r.import_hold==="unavailable"?"托管副本缺失或文件状态异常":
+        r.import_hold==="changed"?"托管副本在本次打开后发生变化":"托管副本未通过校验";
+      actions.append(el("span",reason+"。暂停导入，请先核对副本并重新校验。","error"));
+    }else if(gguf){
       actions.append(button("用于 Ollama 导入",()=>{
         if(!project()||project().closed)throw Error("请先打开项目");
         navigate("models","import");
         $("managedName").textContent="托管副本 · "+r.name;
         $("managedName").dataset.asset=r.id;
         $("pin").value=/^[a-f0-9]{64}$/.test(r.sha)?r.sha:"";fill({source:r.source,license_note:r.license});
+        $("reuse").textContent=ready(fields())?"资产登记 · 请核对许可和用途":"请补全来源和许可";
         $("grant").open=true;$("pin").focus();
       }));
     }
-    card.append(head,el("p",r.note));
+    card.append(head);
+    if(!held)card.append(el("p",r.note));
     if(r.missing)card.append(el("p","缺少 "+r.missing+" 个分片","error"));
     if(r.versions>1)card.append(el("small","同名同来源共 "+r.versions+" 个版本（含回收站） · "+r.sha.slice(0,12)));
-    if(r.verification)card.append(el("p",(r.verification.valid?"上次校验一致":"上次校验失败")+" · "+r.verification.checked+" UTC"));
+    if(r.verification)card.append(el("p",(r.verification.valid===1?"上次校验一致":"上次校验未通过")+" · "+r.verification.checked+" UTC"));
     card.append(details,actions);rows.append(card);
   }
   const pages=$("assetPages");pages.replaceChildren();
@@ -1056,11 +3031,17 @@ const remoteUploadLabels={receiving:"等待续传",importing:"正在校验与登
 function canFinishUpload(row){
   return ["receiving","failed","interrupted"].includes(row.state)&&row.received===row.size;
 }
-function resumableUpload(rows,file,sha){
+function uploadProvenance(row){
+  return Boolean(typeof row.source==="string"&&row.source.trim()&&typeof row.license==="string"&&row.license.trim());
+}
+function resumableUpload(rows,file,sha,source,license){
   const matches=rows.filter(r=>r.name===file.name&&r.sha===sha&&r.size===file.size&&
     (["receiving","importing"].includes(r.state)||canFinishUpload(r)));
-  if(matches.length>1)throw Error("存在多个同名同摘要暂存记录，请先核对上传列表。");
-  return matches[0];
+  if(!matches.length)return;
+  const exact=matches.filter(r=>uploadProvenance(r)&&r.source===source&&r.license===license);
+  if(exact.length>1)throw Error("存在多个相同登记，请先按上传编号核对暂存列表。");
+  if(!exact.length)throw Error("暂存记录的来源或许可不符或无法核实。请核对原记录，未续传或新建。");
+  return exact[0];
 }
 function uploadStatus(row){
   return (remoteUploadLabels[row.state]||"状态待核实")+" · "+assetBytes(row.received)+" / "+assetBytes(row.size);
@@ -1075,12 +3056,17 @@ async function remotePending(){
   if(!pending.length)box.append(el("p","暂无未完成的上传"));
   for(const r of [...pending,...rows.filter(r=>r.state==="done").slice(0,5)]){
     const line=el("div","","assetRow");
-    line.append(el("strong",r.name),el("span",uploadStatus(r)));
+    line.append(el("strong",r.name),el("span",uploadStatus(r)),el("small","上传编号 "+r.id));
+    if(r.state!=="done"){
+      line.append(el("small","SHA-256 "+r.sha));
+      if(uploadProvenance(r))line.append(el("small","来源 "+r.source),el("small","许可 "+r.license));
+      else line.append(el("small","原来源或许可待核对，暂缓登记。"));
+    }
     if(!remoteUploadBusy){
-      if(canFinishUpload(r))line.append(button(r.state==="receiving"?"校验并登记":"重新校验并登记",()=>remoteUploadOperation(async()=>{
+      if(canFinishUpload(r)&&uploadProvenance(r))line.append(button(r.state==="receiving"?"校验并登记":"重新校验并登记",()=>remoteUploadOperation(async()=>{
         await finishRemoteUpload(r);
       })));
-      else if(r.state==="receiving")line.append(el("small","重新选择原文件、填写相同摘要，点击上传 / 续传；沿用原记录来源和许可。"));
+      else if(r.state==="receiving"&&uploadProvenance(r))line.append(el("small","重新选择原文件，核对摘要、来源和许可后点击上传 / 续传。"));
       if(!["importing","done"].includes(r.state))line.append(button("取消暂存",()=>remoteUploadOperation(async()=>{
         if(confirm("取消此上传暂存？已登记模型不受影响。"))await api("assetUploadCancel",{id:r.id});
       })));
@@ -1094,6 +3080,7 @@ async function remotePending(){
 }
 async function remoteUploadOperation(fn){
   if(remoteUploadBusy)throw Error("已有模型上传操作，请先等待当前回执。");
+  const start=visit;
   remoteUploadBusy=true;clearTimeout(remoteUploadTimer);
   $("remoteAssetStart").disabled=true;
   $("remoteAssetRefresh").disabled=true;
@@ -1103,26 +3090,44 @@ async function remoteUploadOperation(fn){
     throw e;
   }finally{
     remoteUploadBusy=false;$("remoteAssetStart").disabled=false;$("remoteAssetRefresh").disabled=false;
-    try{await remotePending();await assetList()}catch(e){problem(e)}
+    if(start===visit)try{await remotePending();await assetList()}catch(e){problem(e)}
   }
 }
 async function finishRemoteUpload(row){
-  if(canFinishUpload(row))row=await api("assetUploadFinish",{id:row.id});
+  if(canFinishUpload(row)){
+    if(!uploadProvenance(row))throw Error("原来源或许可待核对，未请求登记。");
+    const result=await api("assetUploadFinish",{id:row.id});
+    const archived=result.state==="done"&&result.source===undefined&&result.license===undefined;
+    if(result.id!==row.id||result.sha!==row.sha||result.name!==row.name||result.size!==row.size||
+       result.received!==row.size||(!archived&&(result.source!==row.source||result.license!==row.license)))
+      throw Error("登记回执不符，请刷新上传记录。");
+    row=result;
+  }
   $("remoteAssetStatus").textContent=uploadStatus(row)+(row.state==="importing"?"；服务器继续校验，无需保持此页面。":"");
   return row;
 }
 bind($("remoteAssetRefresh"),async()=>{await remotePending();await assetList()});
 bind($("remoteAssetStart"),()=>remoteUploadOperation(async()=>{
+  const start=visit;
   const f=$("remoteAssetFile").files[0],sha=$("remoteAssetSha").value.trim().toLowerCase(),
     source=$("remoteAssetSource").value.trim(),license=$("remoteAssetLicense").value.trim();
   if(!f||!(/^[a-f0-9]{64}$/.test(sha))||!source||!license)throw Error("请选择文件并填写可信发布方摘要、来源和许可");
-  let row=resumableUpload(await remotePending(),f,sha);
-  if(!row)row=await api("assetUploadStart",{id:crypto.randomUUID().replaceAll("-",""),name:f.name,sha,size:f.size,source,license});
+  let row=resumableUpload(await remotePending(),f,sha,source,license);
+  const id=row?.id||crypto.randomUUID().replaceAll("-","");
+  const checkReceipt=r=>{
+    if(r.id!==id||r.name!==f.name||r.sha!==sha||r.size!==f.size||r.source!==source||r.license!==license||
+       !Number.isSafeInteger(r.received)||r.received<0||r.received>f.size)
+      throw Error("上传登记回执不符，请刷新后核对原记录。");
+  };
+  if(!row)row=await api("assetUploadStart",{id,name:f.name,sha,size:f.size,source,license});
   else $("remoteAssetStatus").textContent="已恢复原上传记录 · "+uploadStatus(row);
+  checkReceipt(row);
   while(row.state==="receiving"&&row.received<f.size){
     const offset=row.received,bytes=new Uint8Array(await f.slice(offset,offset+4*1024*1024).arrayBuffer());
+    requireVisit(start);
     let raw="";for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));
     row=await api("assetUploadChunk",{id:row.id,offset,data:btoa(raw)});
+    checkReceipt(row);
     if(row.received!==offset+bytes.length)throw Error("上传回执偏移不一致，请核对服务器暂存记录。");
     $("remoteAssetStatus").textContent=uploadStatus(row);
   }

@@ -1,0 +1,489 @@
+{
+  "commit": "078d47fb364360bf92e8b7ad2449ac8b073fe3b0",
+  "source": "DeepMind Perception Test validation, CC BY 4.0, Copyright 2022 DeepMind Technologies Limited",
+  "acoustic_pairs": {
+    "inputs": "1fe77d8e0dde23f68d626ad04d2e0d7d5bbb5f0d4054132f2a0c5b47f86f6652",
+    "counts": {
+      "transients": {
+        "clips": 24,
+        "points": 245,
+        "reference_pairs": 88,
+        "predicted_pairs": 416,
+        "matched": 81,
+        "excess": 335,
+        "missed": 7,
+        "negative": 8,
+        "negative_with_pairs": 6,
+        "positive": 15,
+        "positive_with_match": 15,
+        "exact_positive": 5
+      },
+      "clapping_score": {
+        "clips": 24,
+        "points": 77,
+        "reference_pairs": 88,
+        "predicted_pairs": 78,
+        "matched": 55,
+        "excess": 23,
+        "missed": 33,
+        "negative": 8,
+        "negative_with_pairs": 0,
+        "positive": 15,
+        "positive_with_match": 13,
+        "exact_positive": 6
+      }
+    },
+    "model_calls": 0
+  },
+  "long_pattern": {
+    "frames": 4320,
+    "queries": 6,
+    "seams": 6,
+    "matched_reference": true,
+    "elapsed_ms": 6785,
+    "totals": [
+      7,
+      3,
+      3003,
+      3,
+      3003,
+      0
+    ],
+    "checked_intersections": 147,
+    "unchanged": true,
+    "removed": true
+  },
+  "ordered_clock": {
+    "frames": 4096,
+    "checks": 2400,
+    "hits": 77939,
+    "same": true,
+    "tree_build_ms": 294,
+    "tree_ms": 3012,
+    "sorted_clock_ms": 73
+  },
+  "independent_wheels": [
+    "intervaltree==3.2.1 --hash=sha256:a8a8381bbd35d48ceebee932c77ffc988492d22fb1d27d0ba1d74a7694eb8f0b",
+    "sortedcontainers==2.4.0 --hash=sha256:a163dcaede0f1c021485e957a39245190e74249897e2ae4b2aa38595db237ee0"
+  ],
+  "synthetic": {
+    "trace_patterns": [
+      8,
+      2,
+      1,
+      0,
+      28,
+      0
+    ],
+    "clips": 2,
+    "frames": 160,
+    "pulse_matches": 8,
+    "video_passes": 2,
+    "audio_passes": 2,
+    "inference": 0,
+    "scipy": "1.18.1",
+    "removed": true
+  },
+  "local": {
+    "cpu_receipts": [
+      {
+        "fingerprint": "6f0ada7e54c14ab5fe70e987582cfa325e8b650cc2ae32154f3c02190d313565",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 45,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 45
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "6f0ada7e54c14ab5fe70e987582cfa325e8b650cc2ae32154f3c02190d313565",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 1,
+            "total": 62
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 38,
+            "skipped": 0,
+            "total": 38
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 192,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 193
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "6f0ada7e54c14ab5fe70e987582cfa325e8b650cc2ae32154f3c02190d313565",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 45,
+            "skipped": 0,
+            "total": 45
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 1,
+            "total": 62
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 38,
+            "skipped": 0,
+            "total": 38
+          }
+        ],
+        "complete": true,
+        "ran": 0,
+        "reused": 4,
+        "totals": {
+          "passed": 192,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 193
+        },
+        "model_calls": 0
+      }
+    ],
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "node_separate": "test_portable_group_and_incomplete_transition ... ok"
+  },
+  "ci": {
+    "run": 52033746413,
+    "jobs": [
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160886106788,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160886107137,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160887692081,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "ci_tests": [
+    {
+      "job": 160886106788,
+      "suites": [
+        "Ran 113 tests in 26.877s",
+        "Ran 193 tests in 110.545s"
+      ],
+      "test": [
+        "test_batch_joint_edges_and_playback_seam (test_traces.Timeline.test_batch_joint_edges_and_playback_seam) ... ok"
+      ]
+    },
+    {
+      "job": 160886107137,
+      "suites": [
+        "Ran 113 tests in 4.714s",
+        "Ran 193 tests in 14.660s"
+      ],
+      "test": [
+        "test_batch_joint_edges_and_playback_seam (test_traces.Timeline.test_batch_joint_edges_and_playback_seam) ... ok"
+      ]
+    }
+  ],
+  "hosted": [
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "trace_patterns": [
+          8,
+          2,
+          1,
+          0,
+          28,
+          0
+        ],
+        "clips": 2,
+        "frames": 160,
+        "pulse_matches": 8,
+        "video_passes": 2,
+        "audio_passes": 2,
+        "inference": 0,
+        "scipy": "1.18.1",
+        "removed": true
+      }
+    },
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "trace_patterns": [
+          8,
+          2,
+          1,
+          0,
+          28,
+          0
+        ],
+        "clips": 2,
+        "frames": 160,
+        "pulse_matches": 8,
+        "video_passes": 2,
+        "audio_passes": 2,
+        "inference": 0,
+        "scipy": "1.18.1",
+        "removed": true
+      }
+    }
+  ],
+  "ubuntu": [
+    {
+      "reel_frames": 407,
+      "rate": 245760,
+      "seconds": [
+        713,
+        5
+      ],
+      "reopened_parts": 3,
+      "seams": 2,
+      "version": "0.18.1",
+      "temporary_removed": true,
+      "model_calls": 0
+    },
+    {
+      "abi": 8,
+      "overlapped": true,
+      "workers": 2,
+      "checks": [
+        "allowed",
+        "other_denied",
+        "input_read_only",
+        "creation_denied",
+        "thread_denied",
+        "socket_denied",
+        "filter_loaded",
+        "no_new_privileges"
+      ],
+      "opposite_conventions": true,
+      "images": 10,
+      "change_frames": 20,
+      "change_orders": 4,
+      "change_withdrawals": 2,
+      "withdrawals": 2,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  ],
+  "approval": {
+    "private": false,
+    "new_home_gpu": false,
+    "real_time": false
+  }
+}

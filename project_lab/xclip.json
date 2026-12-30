@@ -1,0 +1,22 @@
+{
+  "model": "microsoft/xclip-base-patch32",
+  "revision": "a2e27a78a2b5d802e894b8a1ef14f3a8ce490963",
+  "files": {
+    "config.json": [
+      4718,
+      "13bb919d1ef16f3b80b03cdf5c575d688dfafd21d12566849cc557b00e058ce3"
+    ],
+    "preprocessor_config.json": [
+      309,
+      "c14b2b5c8f26a754df62235ba79d1ca63cfdd9b3de76ee688e4a30ea1e5c6986"
+    ],
+    "tokenizer.json": [
+      2224041,
+      "a75dc79c6ec004a7e2d346c20e0af8d29aa2b251ea356964718aef8b8f052e80"
+    ],
+    "model.safetensors": [
+      786414772,
+      "abf286e8cdd0612761c3e42d3a55eca998382dfa67a04a0f3fdcdfa4f150cdbb"
+    ]
+  }
+}

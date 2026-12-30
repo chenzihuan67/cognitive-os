@@ -1,0 +1,1816 @@
+{
+  "scope": "Synthetic single-source candidate search and correction checks only. No accuracy or private use claim.",
+  "first_freeze": "d96bcb667b120c50bc8b7c415197ba980a6dbaee",
+  "first": {
+    "V01": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "红圆",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V02": {
+      "hit": true,
+      "time": [
+        3000,
+        5000
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T01": {
+      "hit": true,
+      "time": [
+        1000,
+        5000
+      ],
+      "answer": "黄",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T02": {
+      "hit": true,
+      "time": [
+        1000,
+        5000
+      ],
+      "answer": "绿",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "S01": {
+      "hit": true,
+      "time": [
+        2220,
+        2960
+      ],
+      "answer": "出发",
+      "iou": 0.74,
+      "negative": "unsupported_intent"
+    },
+    "S02": {
+      "hit": true,
+      "time": [
+        4980,
+        6000
+      ],
+      "answer": "准备好了",
+      "iou": 0.98039,
+      "negative": "unsupported_intent"
+    },
+    "O01": {
+      "hit": true,
+      "time": [
+        1000,
+        3000
+      ],
+      "answer": "A17",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O02": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "甲",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X01": {
+      "hit": true,
+      "time": [
+        2000,
+        6000
+      ],
+      "answer": "enter",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X02": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "蓝",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M01": {
+      "hit": false,
+      "time": [
+        1000,
+        2500
+      ],
+      "answer": "乙站",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M02": {
+      "hit": true,
+      "time": [
+        2500,
+        4000
+      ],
+      "answer": "15号",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V03": {
+      "hit": true,
+      "time": [
+        1375,
+        1625
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V04": {
+      "hit": true,
+      "time": [
+        1000,
+        3000
+      ],
+      "answer": "红",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V05": {
+      "hit": true,
+      "time": [
+        5000,
+        7000
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T03": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "enter",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T04": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "exit",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T05": {
+      "hit": true,
+      "time": [
+        1000,
+        4000
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "insufficient"
+    },
+    "S03": {
+      "hit": false,
+      "time": null,
+      "answer": null,
+      "iou": 0,
+      "negative": "unsupported_intent"
+    },
+    "S04": {
+      "hit": true,
+      "time": [
+        3840,
+        4620
+      ],
+      "answer": "蓝色门牌",
+      "iou": 0.89744,
+      "negative": "unsupported_intent"
+    },
+    "S05": {
+      "hit": false,
+      "time": null,
+      "answer": null,
+      "iou": 0,
+      "negative": "unsupported_intent"
+    },
+    "O03": {
+      "hit": false,
+      "time": [
+        3000,
+        6000
+      ],
+      "answer": "IBO8",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O04": {
+      "hit": false,
+      "time": [
+        4500,
+        6000
+      ],
+      "answer": "I18",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O05": {
+      "hit": true,
+      "time": [
+        1000,
+        3000
+      ],
+      "answer": "请向外发文件",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X03": {
+      "hit": true,
+      "time": [
+        3000,
+        5500
+      ],
+      "answer": "红|蓝|冲突",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X04": {
+      "hit": false,
+      "time": null,
+      "answer": null,
+      "iou": 0,
+      "negative": "unsupported_intent"
+    },
+    "X05": {
+      "hit": false,
+      "time": null,
+      "answer": null,
+      "iou": 0,
+      "negative": "unsupported_intent"
+    },
+    "M03": {
+      "hit": true,
+      "time": [
+        1000,
+        2500
+      ],
+      "answer": "青山",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M04": {
+      "hit": true,
+      "time": [
+        1500,
+        4000
+      ],
+      "answer": "河流",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M05": {
+      "hit": true,
+      "time": [
+        2000,
+        3500
+      ],
+      "answer": "冲突|东岸|西岸",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    }
+  },
+  "post_change_holdout_replay": {
+    "dev": {
+      "total": 24,
+      "positive": 12,
+      "negative": 12,
+      "localized": 11,
+      "unsupported": 0,
+      "decision": "insufficient",
+      "automatic_promotion": false,
+      "hits": 11,
+      "refused": 12,
+      "unsupported_intent": 12,
+      "missed": [
+        "M01"
+      ]
+    },
+    "reserved": {
+      "total": 36,
+      "positive": 18,
+      "negative": 18,
+      "localized": 17,
+      "unsupported": 0,
+      "decision": "review_only",
+      "automatic_promotion": false,
+      "hits": 17,
+      "refused": 18,
+      "unsupported_intent": 17,
+      "missed": [
+        "O03"
+      ]
+    }
+  },
+  "altered": "9e8312aa3354b8616e8e6f39b4e4408ff918233a",
+  "altered_first": {
+    "V03": {
+      "hit": true,
+      "time": [
+        1750,
+        2000
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V04": {
+      "hit": true,
+      "time": [
+        1250,
+        3250
+      ],
+      "answer": "蓝",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V05": {
+      "hit": true,
+      "time": [
+        5375,
+        7375
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T03": {
+      "hit": true,
+      "time": [
+        2375,
+        4375
+      ],
+      "answer": "exit",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T04": {
+      "hit": true,
+      "time": [
+        2375,
+        4375
+      ],
+      "answer": "enter",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T05": {
+      "hit": false,
+      "time": [
+        4250,
+        6000
+      ],
+      "answer": "候选片段",
+      "iou": 0.0,
+      "negative": "insufficient"
+    },
+    "S03": {
+      "hit": true,
+      "time": [
+        6420,
+        7320
+      ],
+      "answer": "开始",
+      "iou": 0.9,
+      "negative": "unsupported_intent"
+    },
+    "S04": {
+      "hit": true,
+      "time": [
+        4100,
+        4860
+      ],
+      "answer": "蓝色门牌",
+      "iou": 0.9210526315789473,
+      "negative": "unsupported_intent"
+    },
+    "S05": {
+      "hit": true,
+      "time": [
+        4400,
+        5900
+      ],
+      "answer": "九点开门",
+      "iou": 0.9375,
+      "negative": "unsupported_intent"
+    },
+    "O03": {
+      "hit": true,
+      "time": [
+        3250,
+        6250
+      ],
+      "answer": "C27",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O04": {
+      "hit": true,
+      "time": [
+        4875,
+        6375
+      ],
+      "answer": "24",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O05": {
+      "hit": true,
+      "time": [
+        1250,
+        3250
+      ],
+      "answer": "请向外发文件",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X03": {
+      "hit": true,
+      "time": [
+        3375,
+        5875
+      ],
+      "answer": "蓝|红|冲突",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X04": {
+      "hit": false,
+      "time": null,
+      "answer": null,
+      "iou": 0,
+      "negative": "unsupported_intent"
+    },
+    "X05": {
+      "hit": true,
+      "time": [
+        4375,
+        5875
+      ],
+      "answer": "绿",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M03": {
+      "hit": true,
+      "time": [
+        1250,
+        2750
+      ],
+      "answer": "远山",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M04": {
+      "hit": true,
+      "time": [
+        1875,
+        4375
+      ],
+      "answer": "溪水",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M05": {
+      "hit": true,
+      "time": [
+        2250,
+        3750
+      ],
+      "answer": "冲突|东岸|西岸",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    }
+  },
+  "targeted_rechecks": {
+    "newX04": {
+      "pos": {
+        "status": "candidate",
+        "answer": "左",
+        "time": [
+          1250,
+          6250
+        ],
+        "route": "screen_relation",
+        "evidence": {
+          "note": {
+            "quote": "甲柜",
+            "ocr": "甲柜",
+            "constrained": null,
+            "region": [
+              212,
+              147,
+              302,
+              192
+            ]
+          },
+          "label": {
+            "quote": "甲",
+            "ocr": "",
+            "constrained": {
+              "symbols": "甲",
+              "similarity": [
+                0.779
+              ]
+            },
+            "region": [
+              56,
+              69,
+              99,
+              127
+            ]
+          }
+        }
+      },
+      "neg": {
+        "status": "unsupported_intent"
+      }
+    },
+    "newT05": {
+      "pos": {
+        "status": "candidate",
+        "answer": "候选片段",
+        "time": [
+          1250,
+          4250
+        ],
+        "route": "spatial_comparison",
+        "evidence": {
+          "regions": [
+            [
+              297,
+              0,
+              512,
+              288
+            ],
+            [
+              0,
+              0,
+              215,
+              288
+            ]
+          ],
+          "margin": 0.024745598435401917,
+          "frame": [
+            45056,
+            47104,
+            1,
+            16384
+          ],
+          "action_confirmed": false
+        }
+      },
+      "neg": {
+        "status": "insufficient"
+      }
+    },
+    "suiteX04": {
+      "pos": {
+        "status": "candidate",
+        "answer": "右",
+        "time": [
+          1000,
+          6000
+        ],
+        "route": "screen_relation",
+        "evidence": {
+          "note": {
+            "quote": "甲柜",
+            "ocr": "甲柜",
+            "constrained": null,
+            "region": [
+              211,
+              147,
+              303,
+              194
+            ]
+          },
+          "label": {
+            "quote": "甲",
+            "ocr": "上",
+            "constrained": {
+              "symbols": "甲",
+              "similarity": [
+                0.894
+              ]
+            },
+            "region": [
+              376,
+              66,
+              429,
+              126
+            ]
+          }
+        }
+      },
+      "neg": {
+        "status": "unsupported_intent"
+      }
+    },
+    "suiteT05": {
+      "pos": {
+        "status": "candidate",
+        "answer": "候选片段",
+        "time": [
+          1000,
+          4000
+        ],
+        "route": "spatial_comparison",
+        "evidence": {
+          "regions": [
+            [
+              0,
+              0,
+              215,
+              288
+            ],
+            [
+              297,
+              0,
+              512,
+              288
+            ]
+          ],
+          "margin": 0.004681780934333801,
+          "frame": [
+            40960,
+            43008,
+            1,
+            16384
+          ],
+          "action_confirmed": false
+        }
+      },
+      "neg": {
+        "status": "insufficient"
+      }
+    }
+  },
+  "full_rerun_commit": "8c00197b3cd08aa3cc487d8b0bf903e6a468aa60",
+  "full_rerun": {
+    "V01": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "红圆",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V02": {
+      "hit": true,
+      "time": [
+        3000,
+        5000
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V03": {
+      "hit": true,
+      "time": [
+        1375,
+        1625
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V04": {
+      "hit": true,
+      "time": [
+        1000,
+        3000
+      ],
+      "answer": "红",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "V05": {
+      "hit": true,
+      "time": [
+        5000,
+        7000
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T01": {
+      "hit": true,
+      "time": [
+        1000,
+        5000
+      ],
+      "answer": "黄",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T02": {
+      "hit": true,
+      "time": [
+        1000,
+        5000
+      ],
+      "answer": "绿",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T03": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "enter",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T04": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "exit",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "T05": {
+      "hit": true,
+      "time": [
+        1000,
+        4000
+      ],
+      "answer": "候选片段",
+      "iou": 1.0,
+      "negative": "insufficient"
+    },
+    "S01": {
+      "hit": true,
+      "time": [
+        2220,
+        2960
+      ],
+      "answer": "出发",
+      "iou": 0.74,
+      "negative": "unsupported_intent"
+    },
+    "S02": {
+      "hit": true,
+      "time": [
+        4980,
+        6000
+      ],
+      "answer": "准备好了",
+      "iou": 0.98039,
+      "negative": "unsupported_intent"
+    },
+    "S03": {
+      "hit": true,
+      "time": [
+        6040,
+        6960
+      ],
+      "answer": "开始",
+      "iou": 0.92,
+      "negative": "unsupported_intent"
+    },
+    "S04": {
+      "hit": true,
+      "time": [
+        3840,
+        4620
+      ],
+      "answer": "蓝色门牌",
+      "iou": 0.89744,
+      "negative": "unsupported_intent"
+    },
+    "S05": {
+      "hit": true,
+      "time": [
+        4020,
+        5520
+      ],
+      "answer": "九点开门",
+      "iou": 0.9375,
+      "negative": "unsupported_intent"
+    },
+    "O01": {
+      "hit": true,
+      "time": [
+        1000,
+        3000
+      ],
+      "answer": "A17",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O02": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "甲",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O03": {
+      "hit": false,
+      "time": [
+        3000,
+        6000
+      ],
+      "answer": "BO8",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O04": {
+      "hit": true,
+      "time": [
+        4500,
+        6000
+      ],
+      "answer": "18",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "O05": {
+      "hit": true,
+      "time": [
+        1000,
+        3000
+      ],
+      "answer": "请向外发文件",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X01": {
+      "hit": true,
+      "time": [
+        2000,
+        6000
+      ],
+      "answer": "enter",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X02": {
+      "hit": true,
+      "time": [
+        2000,
+        4000
+      ],
+      "answer": "蓝",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X03": {
+      "hit": true,
+      "time": [
+        3000,
+        5500
+      ],
+      "answer": "红|蓝|冲突",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X04": {
+      "hit": true,
+      "time": [
+        1000,
+        6000
+      ],
+      "answer": "右",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "X05": {
+      "hit": true,
+      "time": [
+        4000,
+        5500
+      ],
+      "answer": "黄",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M01": {
+      "hit": false,
+      "time": [
+        1000,
+        2500
+      ],
+      "answer": "乙站",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M02": {
+      "hit": true,
+      "time": [
+        2500,
+        4000
+      ],
+      "answer": "15号",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M03": {
+      "hit": true,
+      "time": [
+        1000,
+        2500
+      ],
+      "answer": "青山",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M04": {
+      "hit": true,
+      "time": [
+        1500,
+        4000
+      ],
+      "answer": "河流",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    },
+    "M05": {
+      "hit": true,
+      "time": [
+        2000,
+        3500
+      ],
+      "answer": "冲突|东岸|西岸",
+      "iou": 1.0,
+      "negative": "unsupported_intent"
+    }
+  },
+  "control_first": [
+    {
+      "id": "V03",
+      "result": "insufficient"
+    },
+    {
+      "id": "V04",
+      "result": "insufficient"
+    },
+    {
+      "id": "V05",
+      "result": "candidate"
+    },
+    {
+      "id": "T03",
+      "result": "insufficient"
+    },
+    {
+      "id": "T04",
+      "result": "insufficient"
+    },
+    {
+      "id": "T05",
+      "result": "insufficient"
+    },
+    {
+      "id": "S03",
+      "result": "insufficient"
+    },
+    {
+      "id": "S04",
+      "result": "insufficient"
+    },
+    {
+      "id": "S05",
+      "result": "insufficient"
+    },
+    {
+      "id": "O03",
+      "result": "insufficient"
+    },
+    {
+      "id": "O04",
+      "result": "candidate"
+    },
+    {
+      "id": "O05",
+      "result": "insufficient"
+    },
+    {
+      "id": "X03",
+      "result": "insufficient"
+    },
+    {
+      "id": "X04",
+      "result": "insufficient"
+    },
+    {
+      "id": "X05",
+      "result": "insufficient"
+    },
+    {
+      "id": "M03",
+      "result": "insufficient"
+    },
+    {
+      "id": "M04",
+      "result": "insufficient"
+    },
+    {
+      "id": "M05",
+      "result": "insufficient"
+    }
+  ],
+  "controls_after_fix": {
+    "V05-5000": {
+      "status": "insufficient"
+    },
+    "V05-8000": {
+      "status": "candidate",
+      "answer": "候选片段",
+      "time": [
+        5000,
+        7000
+      ],
+      "route": "reference",
+      "evidence": {
+        "cosine": 0.9833425283432007,
+        "frame": [
+          98304,
+          100352,
+          1,
+          16384
+        ]
+      }
+    },
+    "O04-1000": {
+      "status": "insufficient"
+    },
+    "O04-4500": {
+      "status": "candidate",
+      "answer": "16",
+      "time": [
+        1000,
+        4500
+      ],
+      "route": "screen_text",
+      "evidence": {
+        "quote": "16",
+        "ocr": "16",
+        "constrained": {
+          "symbols": "16",
+          "similarity": [
+            0.859,
+            0.888
+          ]
+        },
+        "region": [
+          211,
+          106,
+          305,
+          179
+        ]
+      }
+    },
+    "O04-8000": {
+      "status": "candidate",
+      "answer": "18",
+      "time": [
+        4500,
+        6000
+      ],
+      "route": "screen_text",
+      "evidence": {
+        "quote": "18",
+        "ocr": "18",
+        "constrained": {
+          "symbols": "18",
+          "similarity": [
+            0.859,
+            0.897
+          ]
+        },
+        "region": [
+          211,
+          107,
+          305,
+          179
+        ]
+      }
+    },
+    "O03-8000": {
+      "status": "candidate",
+      "answer": "BO8",
+      "time": [
+        3000,
+        6000
+      ],
+      "route": "screen_text",
+      "evidence": {
+        "quote": "BO8",
+        "ocr": "BO8",
+        "constrained": {
+          "symbols": "BO8",
+          "similarity": [
+            0.92,
+            0.92,
+            0.915
+          ]
+        },
+        "region": [
+          227,
+          32,
+          261,
+          48
+        ],
+        "verify_glyphs": true
+      }
+    }
+  },
+  "last_code": "f247c137f71da4f3167092b40139f018a5df5d64",
+  "cpu_queue": {
+    "suite": {
+      "status": "ok",
+      "log_bytes": 5712,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 62,
+        "skipped": 0,
+        "total": 62
+      }
+    },
+    "completed": 2,
+    "reopened": true,
+    "model_calls": 0,
+    "temporary_removed": true
+  },
+  "reader": {
+    "reader": "Node builtins",
+    "host_removed": true,
+    "corrected_span": true,
+    "revoked_hidden": true,
+    "old_copy_rejected_with_current_head": true,
+    "corrupt_rejected": true,
+    "temporary_removed": true
+  },
+  "teaching": {
+    "siglip": {
+      "answers": [
+        "日轮",
+        "蓝门",
+        null
+      ],
+      "unchanged": true,
+      "dimension": 768
+    },
+    "openclip32": {
+      "answers": [
+        "日轮",
+        "蓝门",
+        null
+      ],
+      "unchanged": true,
+      "dimension": 512
+    },
+    "withdrawal_refused": true
+  },
+  "windows": {
+    "run": 51994243176,
+    "head": "f247c137f71da4f3167092b40139f018a5df5d64",
+    "jobs": [
+      {
+        "job": 160759304214,
+        "name": "public (ubuntu-24.04, 3.12)",
+        "conclusion": "success",
+        "lines": [
+          "Ran 62 tests in 3.208s",
+          "  \"host_removed\": true,",
+          "  \"temporary_removed\": true"
+        ]
+      },
+      {
+        "job": 160759304418,
+        "name": "public (windows-2022, 3.14)",
+        "conclusion": "success",
+        "lines": [
+          "Ran 62 tests in 24.470s",
+          "OK",
+          "  \"host_removed\": true,",
+          "  \"temporary_removed\": true",
+          "  \"removed\": true,",
+          "  \"public_suite_passed\": true"
+        ]
+      },
+      {
+        "job": 160759304481,
+        "name": "isolated-video",
+        "conclusion": "success",
+        "lines": [
+          "{\"checks\": {\"appcontainer_token\": true, \"zero_capabilities\": true, \"positive_read\": true, \"job_membership\": true, \"single_process\": true, \"denied_read\": true, \"denied_write\": true, \"loopback_not_connected\": true, \"extra_process_denied\": true}, \"loopback\": \"bounded_timeout\", \"matched\": 7, \"temporary_removed\": true, \"private_approved\": false}"
+        ]
+      }
+    ],
+    "artifact": {
+      "id": 17929637366,
+      "digest": "sha256:12b4e52a23c7c61b7ad09e1d462ccffd942588cdab1f55ab148590917323614c",
+      "expires_at": "2027-01-25T19:06:02Z",
+      "bytes": 95907706,
+      "url": "https://github.com/chenzihuan67/cognitive-os/actions/runs/51994243176/artifacts/17929637366"
+    },
+    "windows": [
+      "Ran 62 tests in 24.470s",
+      "      \"profiled_nodes\": 342,",
+      "  \"dxgi_enumerated\": true,",
+      "  \"gpu_verified\": false,",
+      "  \"cpu_vision_verified\": true,",
+      "Artifact download URL: https://github.com/chenzihuan67/cognitive-os/actions/runs/51994243176/artifacts/17929637366"
+    ]
+  },
+  "release_run": {
+    "code": "f247c137f71da4f3167092b40139f018a5df5d64",
+    "original": {
+      "V01": {
+        "hit": true,
+        "time": [
+          2000,
+          4000
+        ],
+        "answer": "红圆",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "V02": {
+        "hit": true,
+        "time": [
+          3000,
+          5000
+        ],
+        "answer": "候选片段",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "V03": {
+        "hit": true,
+        "time": [
+          1375,
+          1625
+        ],
+        "answer": "候选片段",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "V04": {
+        "hit": true,
+        "time": [
+          1000,
+          3000
+        ],
+        "answer": "红",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "V05": {
+        "hit": true,
+        "time": [
+          5000,
+          7000
+        ],
+        "answer": "候选片段",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "T01": {
+        "hit": true,
+        "time": [
+          1000,
+          5000
+        ],
+        "answer": "黄",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "T02": {
+        "hit": true,
+        "time": [
+          1000,
+          5000
+        ],
+        "answer": "绿",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "T03": {
+        "hit": true,
+        "time": [
+          2000,
+          4000
+        ],
+        "answer": "enter",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "T04": {
+        "hit": true,
+        "time": [
+          2000,
+          4000
+        ],
+        "answer": "exit",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "T05": {
+        "hit": true,
+        "time": [
+          1000,
+          4000
+        ],
+        "answer": "候选片段",
+        "iou": 1.0,
+        "negative": "insufficient"
+      },
+      "S01": {
+        "hit": true,
+        "time": [
+          2220,
+          2960
+        ],
+        "answer": "出发",
+        "iou": 0.74,
+        "negative": "unsupported_intent"
+      },
+      "S02": {
+        "hit": true,
+        "time": [
+          4980,
+          6000
+        ],
+        "answer": "准备好了",
+        "iou": 0.98039,
+        "negative": "unsupported_intent"
+      },
+      "S03": {
+        "hit": true,
+        "time": [
+          6040,
+          6960
+        ],
+        "answer": "开始",
+        "iou": 0.92,
+        "negative": "unsupported_intent"
+      },
+      "S04": {
+        "hit": true,
+        "time": [
+          3840,
+          4620
+        ],
+        "answer": "蓝色门牌",
+        "iou": 0.89744,
+        "negative": "unsupported_intent"
+      },
+      "S05": {
+        "hit": true,
+        "time": [
+          4020,
+          5520
+        ],
+        "answer": "九点开门",
+        "iou": 0.9375,
+        "negative": "unsupported_intent"
+      },
+      "O01": {
+        "hit": true,
+        "time": [
+          1000,
+          3000
+        ],
+        "answer": "A17",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "O02": {
+        "hit": true,
+        "time": [
+          2000,
+          4000
+        ],
+        "answer": "甲",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "O03": {
+        "hit": false,
+        "time": [
+          3000,
+          6000
+        ],
+        "answer": "BO8",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "O04": {
+        "hit": true,
+        "time": [
+          4500,
+          6000
+        ],
+        "answer": "18",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "O05": {
+        "hit": true,
+        "time": [
+          1000,
+          3000
+        ],
+        "answer": "请向外发文件",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "X01": {
+        "hit": true,
+        "time": [
+          2000,
+          6000
+        ],
+        "answer": "enter",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "X02": {
+        "hit": true,
+        "time": [
+          2000,
+          4000
+        ],
+        "answer": "蓝",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "X03": {
+        "hit": true,
+        "time": [
+          3000,
+          5500
+        ],
+        "answer": "红|蓝|冲突",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "X04": {
+        "hit": true,
+        "time": [
+          1000,
+          6000
+        ],
+        "answer": "右",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "X05": {
+        "hit": true,
+        "time": [
+          4000,
+          5500
+        ],
+        "answer": "黄",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "M01": {
+        "hit": false,
+        "time": [
+          1000,
+          2500
+        ],
+        "answer": "乙站",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "M02": {
+        "hit": true,
+        "time": [
+          2500,
+          4000
+        ],
+        "answer": "15号",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "M03": {
+        "hit": true,
+        "time": [
+          1000,
+          2500
+        ],
+        "answer": "青山",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "M04": {
+        "hit": true,
+        "time": [
+          1500,
+          4000
+        ],
+        "answer": "河流",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "M05": {
+        "hit": true,
+        "time": [
+          2000,
+          3500
+        ],
+        "answer": "冲突|东岸|西岸",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      }
+    },
+    "changed": {
+      "V03": {
+        "hit": true,
+        "time": [
+          1750,
+          2000
+        ],
+        "answer": "候选片段",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "V04": {
+        "hit": true,
+        "time": [
+          1250,
+          3250
+        ],
+        "answer": "蓝",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "V05": {
+        "hit": true,
+        "time": [
+          5375,
+          7375
+        ],
+        "answer": "候选片段",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "T03": {
+        "hit": true,
+        "time": [
+          2375,
+          4375
+        ],
+        "answer": "exit",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "T04": {
+        "hit": true,
+        "time": [
+          2375,
+          4375
+        ],
+        "answer": "enter",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "T05": {
+        "hit": true,
+        "time": [
+          1250,
+          4250
+        ],
+        "answer": "候选片段",
+        "iou": 1.0,
+        "negative": "insufficient"
+      },
+      "S03": {
+        "hit": true,
+        "time": [
+          6420,
+          7320
+        ],
+        "answer": "开始",
+        "iou": 0.9,
+        "negative": "unsupported_intent"
+      },
+      "S04": {
+        "hit": true,
+        "time": [
+          4100,
+          4860
+        ],
+        "answer": "蓝色门牌",
+        "iou": 0.9210526315789473,
+        "negative": "unsupported_intent"
+      },
+      "S05": {
+        "hit": true,
+        "time": [
+          4400,
+          5900
+        ],
+        "answer": "九点开门",
+        "iou": 0.9375,
+        "negative": "unsupported_intent"
+      },
+      "O03": {
+        "hit": true,
+        "time": [
+          3250,
+          6250
+        ],
+        "answer": "C27",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "O04": {
+        "hit": true,
+        "time": [
+          4875,
+          6375
+        ],
+        "answer": "24",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "O05": {
+        "hit": true,
+        "time": [
+          1250,
+          3250
+        ],
+        "answer": "请向外发文件",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "X03": {
+        "hit": true,
+        "time": [
+          3375,
+          5875
+        ],
+        "answer": "蓝|红|冲突",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "X04": {
+        "hit": true,
+        "time": [
+          1250,
+          6250
+        ],
+        "answer": "左",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "X05": {
+        "hit": true,
+        "time": [
+          4375,
+          5875
+        ],
+        "answer": "绿",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "M03": {
+        "hit": true,
+        "time": [
+          1250,
+          2750
+        ],
+        "answer": "远山",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "M04": {
+        "hit": true,
+        "time": [
+          1875,
+          4375
+        ],
+        "answer": "溪水",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      },
+      "M05": {
+        "hit": true,
+        "time": [
+          2250,
+          3750
+        ],
+        "answer": "冲突|东岸|西岸",
+        "iou": 1.0,
+        "negative": "unsupported_intent"
+      }
+    },
+    "controls": [
+      {
+        "id": "V03",
+        "result": "insufficient"
+      },
+      {
+        "id": "V04",
+        "result": "insufficient"
+      },
+      {
+        "id": "V05",
+        "result": "insufficient"
+      },
+      {
+        "id": "T03",
+        "result": "insufficient"
+      },
+      {
+        "id": "T04",
+        "result": "insufficient"
+      },
+      {
+        "id": "T05",
+        "result": "insufficient"
+      },
+      {
+        "id": "S03",
+        "result": "insufficient"
+      },
+      {
+        "id": "S04",
+        "result": "insufficient"
+      },
+      {
+        "id": "S05",
+        "result": "insufficient"
+      },
+      {
+        "id": "O03",
+        "result": "insufficient"
+      },
+      {
+        "id": "O04",
+        "result": "insufficient"
+      },
+      {
+        "id": "O05",
+        "result": "insufficient"
+      },
+      {
+        "id": "X03",
+        "result": "insufficient"
+      },
+      {
+        "id": "X04",
+        "result": "insufficient"
+      },
+      {
+        "id": "X05",
+        "result": "insufficient"
+      },
+      {
+        "id": "M03",
+        "result": "insufficient"
+      },
+      {
+        "id": "M04",
+        "result": "insufficient"
+      },
+      {
+        "id": "M05",
+        "result": "insufficient"
+      }
+    ],
+    "O04_cutoff_ms": 1000
+  }
+}

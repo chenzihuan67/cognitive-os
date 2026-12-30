@@ -1,0 +1,263 @@
+{
+  "format": "cos-endpoint-review/1",
+  "base": "151a0ba7cc4bc8fb615a25adc904027b3674e1bb",
+  "platform": "Linux CPU",
+  "host": "temporary Studio",
+  "model_calls": 0,
+  "private_material": false,
+  "windows": false,
+  "core_changes": false,
+  "commits": [
+    {
+      "commit": "d780aa33fe62c82de4b0cfd6685ca3dbda757177",
+      "tree": "20de0d7e499606e1feda938da38a17b9db4f41c5"
+    },
+    {
+      "commit": "4080274099c7934e470961d275849d97b4b2a48b",
+      "tree": "11fa6e9a14dd31dec5557d703b577dbb1a630c57"
+    },
+    {
+      "commit": "24d8bc8997398ce92dc5bccd2f3fb8a7f2ddf05d",
+      "tree": "4c099640a78ae21494862b45d63291d69d5dbfef"
+    },
+    {
+      "commit": "86b40e472fd4470ff82d7ceacecf86d7cdf1b4ab",
+      "tree": "b311578586806465e4ffd50d66155950f956446a"
+    },
+    {
+      "commit": "01748bf6d62624a5f24ae7d99990e358954f63b2",
+      "tree": "b6cd90549ddeed144d727f6ef4316e3244fc332c"
+    },
+    {
+      "commit": "a0318f453bdd1fc8bd49e502cf0a06bd1be4f670",
+      "tree": "96e45a3961afefa67093c766b03c0c336d4deb06"
+    }
+  ],
+  "trial": {
+    "synthetic": {
+      "fixtures": 2,
+      "altered_per_fixture": 4,
+      "missed_before": 8,
+      "missed_after": 0,
+      "temporary_host": [
+        {
+          "altered": "_lost_gains",
+          "callbacks": 0,
+          "state": "cancelled"
+        },
+        {
+          "altered": "_withheld_errors",
+          "callbacks": 0,
+          "state": "cancelled"
+        }
+      ]
+    },
+    "frozen_public": {
+      "altered": 630,
+      "model_calls": 0,
+      "original": 5,
+      "passes_counts_only": 33,
+      "questions": 118,
+      "rejected_by_counts": 597,
+      "rejected_by_trace": 630,
+      "seal": "2d6207e10df0e68c49c3799d12f3d9a26fe772eac58b69efd7907f602dba1fbf",
+      "scenes_git_blob": "0f6584e669a61e60b160c3e6a9e6495fe5201f40",
+      "cohort": "b2005cdecc1dc454e5b8b9cad160621ff16c1b478a66a95ed43df12665574b81"
+    }
+  },
+  "profile": {
+    "base": 4,
+    "added": 2,
+    "cases": 2,
+    "permissions": [
+      "check_removals",
+      "check_withheld_errors"
+    ],
+    "before": {
+      "observation": {
+        "classifiers": 96,
+        "checkpoints": 253,
+        "callbacks": 1,
+        "checkpoint_ms": 1956,
+        "review_ms": 2743,
+        "state": "accepted"
+      },
+      "calls": {
+        "host": 759,
+        "paths": 506,
+        "canonical": 1518,
+        "checked": 253,
+        "version": 506,
+        "gate": 506,
+        "retained": 253,
+        "view": 253,
+        "check": 253
+      },
+      "inclusive_us": {
+        "host": 362393,
+        "paths": 24844,
+        "canonical": 185900,
+        "checked": 227015,
+        "version": 69310,
+        "gate": 24557,
+        "retained": 161822,
+        "view": 1546007,
+        "check": 1956593
+      }
+    },
+    "after": {
+      "observation": {
+        "classifiers": 96,
+        "checkpoints": 254,
+        "callbacks": 1,
+        "checkpoint_ms": 1648,
+        "review_ms": 2311,
+        "state": "accepted"
+      },
+      "calls": {
+        "host": 762,
+        "paths": 508,
+        "canonical": 1016,
+        "checked": 254,
+        "version": 508,
+        "gate": 508,
+        "retained": 254,
+        "view": 254,
+        "check": 254
+      },
+      "inclusive_us": {
+        "host": 297831,
+        "paths": 20689,
+        "canonical": 104653,
+        "checked": 137535,
+        "version": 55623,
+        "gate": 21858,
+        "retained": 126160,
+        "view": 1309854,
+        "check": 1648460
+      }
+    },
+    "read_comparison": {
+      "transactions_per_arm_per_block": 24,
+      "blocks_us": [
+        [
+          4965,
+          4219
+        ],
+        [
+          5350,
+          4700
+        ],
+        [
+          4680,
+          4442
+        ],
+        [
+          4928,
+          5053
+        ],
+        [
+          4773,
+          6356
+        ],
+        [
+          6348,
+          5242
+        ],
+        [
+          4814,
+          4625
+        ],
+        [
+          4833,
+          4868
+        ],
+        [
+          4895,
+          4654
+        ],
+        [
+          4979,
+          4959
+        ],
+        [
+          4753,
+          4583
+        ],
+        [
+          5087,
+          4656
+        ]
+      ],
+      "median_us": [
+        4911.5,
+        4678
+      ],
+      "faster": 9
+    }
+  },
+  "clock": {
+    "edges_only_separately": 0,
+    "feasible_records": 1106,
+    "full": 19686,
+    "inconsistent": 6840,
+    "mixed_impossible": 756,
+    "mixed_possible": 18930,
+    "none": 11550,
+    "partial": 8580,
+    "paths": 137781,
+    "records": 1296
+  },
+  "queue": [
+    {
+      "batch": 7,
+      "elapsed_ms": 27152,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 0,
+        "total": 44
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "batch": 4,
+      "elapsed_ms": 9917,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 86,
+        "skipped": 0,
+        "total": 86
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "batch": 18,
+      "elapsed_ms": 144394,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 69,
+        "skipped": 0,
+        "total": 69
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    }
+  ],
+  "subsets": {
+    "manifest_and_projects": 26,
+    "removals": 5,
+    "endpoint_bands_also_in_batch4": 4
+  }
+}

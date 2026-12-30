@@ -111,6 +111,26 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(self.api(session,'result',{'ident':task})['data'],data['data'])
         return task
 
+    def test_web_preflight_matches_local_and_authenticated_browser_pages(self):
+        status, _, body = self.request(self.addr.port, "GET", "/")
+        self.assertEqual(status, 200)
+        self.assertEqual(re.findall(rb'<script src="([^"]+)"', body), [b"/studio.js"])
+        self.assertNotIn(b'name="remote-', body)
+        tools = ("/remote-chat", "/remote-lab", "/remote-control")
+        for role, (cookie, csrf, identity) in (("personal", self.personal), ("test", self.test)):
+            for path in ("/", *tools, "/remote-vault"):
+                with self.subTest(path=path, role=role):
+                    status, _, body = self.request(self.remote_port, "GET", path, headers={
+                        "Host": HOST, "Cookie": cookie, "Cf-Access-Jwt-Assertion": identity})
+                    self.assertEqual(status, 200)
+                    self.assertEqual(re.findall(rb'name="remote-role" content="([^"]+)"', body), [role.encode()])
+                    self.assertEqual(re.findall(rb'name="remote-csrf" content="([^"]+)"', body), [csrf.encode()])
+                    expected = [b"/remote-vault.js"]
+                    if path != "/remote-vault":
+                        expected = [b"/remote-recovery.js", b"/studio.js" if path == "/" else b"/remote-tools.js"]
+                        self.assertEqual(body.count(b'id="reloadModels"'), 1)
+                    self.assertEqual(re.findall(rb'<script src="([^"]+)"', body), expected)
+
     def test_pinned_gateway_keeps_role_isolation_and_existing_accounts(self):
         from cognitive_os.remote_identity import GATEWAY_TEAM,GATEWAY_ISSUER
         from cognitive_os.remote_access import Denied
@@ -230,6 +250,183 @@ class RemoteTests(unittest.TestCase):
             self.assertNotIn('last_contact',self.api(session,'snapshot'))
             self.api(session,'remoteOwner',{'operation':'status'},want=403)
 
+    def test_registration_directory_change_refuses_only_new_open_requests(self):
+        from cognitive_os import studio_tools as tools
+        app = self.studio.remote_access.app
+        name, pin = "fixture:latest", "a"*64
+        model = dict(name=name, digest=pin)
+        other = dict(name=name, digest="b"*64)
+        def info(path,data=None):
+            if path == "/api/show":
+                return dict(capabilities=["completion","embedding"],license="fixture")
+            self.assertEqual(path,"/api/version")
+            return dict(version="fixture")
+        with patch.object(self.studio.remote_access,"pins",return_value={name:pin}), \
+             patch.object(tools,"api",side_effect=info), patch.object(tools,"execute") as engine:
+            for session in (self.test,self.personal):
+                project = self.api(session,"project",dict(title="synthetic"))
+                for kind in ("text","load","embedding","unload"):
+                    key=uuid4().hex
+                    args=dict(project=project,request=key,kind=kind,name=name,pin=pin,
+                              data="eA==" if kind=="text" else "",source="fixture",license_note="terms",minimum=4)
+                    with patch.object(tools,"catalog",side_effect=[[model],[other]]):
+                        receipt=self.api(session,"submit",args,want=412)
+                    self.assertEqual(receipt,dict(reason="model_version_changed",registered=False,
+                                                  request=key,project=project))
+                    self.assertNotIn(key,[r["id"] for r in self.api(session,"snapshot")["tasks"]])
+                    with patch.object(tools,"catalog",return_value=[model]):
+                        self.assertEqual(self.api(session,"submit",args),key)
+                    before=self.api(session,"snapshot")["tasks"]
+                    with patch.object(tools,"catalog",side_effect=[[model],[other]]):
+                        self.api(session,"submit",args,want=400)
+                    self.assertEqual(self.api(session,"snapshot")["tasks"],before)
+                    self.api(session,"decide",dict(ident=key,action="revoke"))
+                app.close_project(project)
+                with patch.object(tools,"catalog",side_effect=[[model],[other]]):
+                    self.api(session,"submit",dict(args,request=uuid4().hex),want=400)
+        engine.assert_not_called()
+
+    def test_stale_approval_refusal_is_bound_to_unused_request_and_open_project(self):
+        from cognitive_os.studio_profiles import LOCAL_TEXT
+        project=self.api(self.personal,"project",dict(title="synthetic"))
+        name="gpt-oss:20b"
+        args=dict(project=project,kind="text",request=uuid4().hex,name=name,
+                  pin=LOCAL_TEXT[name].digest,approval_version="0"*64,
+                  data=base64.b64encode(b"never stored").decode())
+        refusal=self.api(self.personal,"submit",args,want=412)
+        self.assertEqual(refusal,dict(reason="model_approval_changed",registered=False,
+                                      request=args["request"],project=project))
+        self.assertFalse(self.api(self.personal,"snapshot")["tasks"])
+        for version in ("bad",None,["0"*64]):
+            self.api(self.personal,"submit",dict(args,approval_version=version),want=403)
+        self.api(self.personal,"submit",dict(args,project=uuid4().hex),want=403)
+        self.api(self.personal,"submit",dict(args,kind="report"),want=403)
+        self.api(self.personal,"submit",args,want=403,origin="https://synthetic.invalid")
+        test_project=self.api(self.test,"project",dict(title="synthetic"))
+        self.api(self.test,"submit",dict(args,project=test_project),want=403)
+        existing=self.api(self.personal,"submit",dict(project=project,kind="report",
+            request=uuid4().hex,data=base64.b64encode(b"id,amount\na,2\n").decode()))
+        self.api(self.personal,"submit",dict(args,request=existing),want=403)
+        tasks=self.api(self.personal,"snapshot")["tasks"]
+        self.assertEqual([(t["id"],t["state"]) for t in tasks],[(existing,"queued")])
+
+    def test_browser_requires_the_personal_model_version_before_registration(self):
+        from cognitive_os import remote_access
+        from cognitive_os.studio_profiles import LOCAL_TEXT
+        access=self.studio.remote_access
+        project=self.api(self.personal,"project",dict(title="synthetic"))
+        name="gpt-oss:20b"
+        pin=LOCAL_TEXT[name].digest
+        tag="studio-"+uuid4().hex+":latest"
+        args=dict(project=project,kind="text",request=uuid4().hex,name=name,
+                  pin=pin,data=base64.b64encode(b"unregistered").decode())
+        revision=uuid4().hex
+        with patch.object(access,"pins",return_value={name:pin,tag:"2"*64}), \
+                patch.object(access,"grant_revision",return_value=revision) as current, \
+                patch.object(remote_access.studio_server,"dispatch",return_value=args["request"]) as register:
+            for kind in ("text","embedding","load","unload"):
+                for label,digest in ((name,pin),(tag,"2"*64)):
+                    refusal=self.api(self.personal,"submit",dict(args,kind=kind,name=label,pin=digest),want=403)
+                    self.assertNotIn("registered",refusal)
+            register.assert_not_called()
+            self.assertEqual(self.api(self.personal,"submit",dict(args,approval_version=remote_access.approval_version(revision))),
+                             args["request"])
+            self.assertEqual(register.call_count,1)
+            current.return_value=None
+            self.assertEqual(self.api(self.personal,"submit",args),args["request"])
+            self.assertEqual(register.call_count,2)
+
+    def test_chat_withdrawal_only_confirms_fresh_unregistered_followups(self):
+        from cognitive_os import studio_tools as tools
+        access=self.studio.remote_access
+        name,pin="fixture:latest","7"*64
+        with patch.object(access,"pins",return_value={name:pin}), \
+                patch.object(tools,"describe",return_value=dict(name=name,digest=pin)), \
+                patch.object(tools,"preflight"),patch.object(tools,"execute",return_value=b"answer") as engine:
+            for session in (self.personal,self.test):
+                project=self.api(session,"project",dict(title="synthetic"))
+                args=dict(project=project,kind="text",name=name,pin=pin,minimum=8,
+                          source="fixture",license_note="fixture",data=base64.b64encode(b"one").decode())
+                original=self.api(session,"submit",dict(args,request=uuid4().hex))
+                self.api(session,"run",dict(ident=original))
+                row=next(t for t in self.api(session,"snapshot")["tasks"] if t["id"]==original)
+                ref=dict(task=original,hash=row["hash"],input_hash=json.loads(row["spec"])["input_hash"])
+                follow=dict(args,request=uuid4().hex,data=base64.b64encode(b"follow").decode(),chat_receipts=[ref])
+                queued=self.api(session,"submit",follow)
+                self.api(session,"decide",dict(ident=original,action="revoke"))
+                fresh=dict(follow,request=uuid4().hex)
+                prior=self.api(session,"snapshot")["tasks"]
+                refusal=self.api(session,"submit",fresh,want=412)
+                self.assertEqual(refusal,dict(reason="chat_source_withdrawn",registered=False,
+                                              request=fresh["request"],project=project))
+                self.assertEqual(self.api(session,"submit",follow),queued)
+                self.api(session,"submit",dict(follow,data=args["data"]),want=400)
+                self.api(session,"run",dict(ident=queued),want=400)
+                self.api(session,"submit",fresh,want=403,origin="https://wrong.invalid")
+                self.api(session,"submit",dict(fresh,project=self.api(session,"project",dict(title="other"))),want=400)
+                for changes in (dict(hash="2"*64),dict(input_hash="3"*64)):
+                    self.api(session,"submit",dict(fresh,chat_receipts=[dict(ref,**changes)]),want=400)
+                if session==self.personal:
+                    self.api(session,"submit",dict(fresh,chat_receipts=[ref,dict(ref,task=uuid4().hex)]),want=400)
+                else:
+                    self.api(self.personal,"submit",fresh,want=403)
+                self.assertEqual(self.api(session,"snapshot")["tasks"],prior)
+                self.api(session,"decide",dict(ident=queued,action="revoke"))
+                access.app.close_project(project)
+                self.api(session,"submit",fresh,want=400)
+            self.assertEqual(engine.call_count,2)
+
+    def test_chat_withdrawal_uncertain_source_or_transaction_never_confirms_refusal(self):
+        from cognitive_os import studio_tools as tools
+        access=self.studio.remote_access
+        name,pin="fixture:latest","9"*64
+        with patch.object(access,"pins",return_value={name:pin}), \
+                patch.object(tools,"describe",return_value=dict(name=name,digest=pin)), \
+                patch.object(tools,"preflight"),patch.object(tools,"execute",return_value=b"answer"):
+            project=self.api(self.personal,"project",dict(title="synthetic"))
+            args=dict(project=project,kind="text",name=name,pin=pin,minimum=8,
+                      source="fixture",license_note="fixture",data=base64.b64encode(b"one").decode())
+            source=self.api(self.personal,"submit",dict(args,request=uuid4().hex))
+            self.api(self.personal,"run",dict(ident=source))
+            row=self.api(self.personal,"snapshot")["tasks"][0]
+            ref=dict(task=source,hash=row["hash"],input_hash=json.loads(row["spec"])["input_hash"])
+            follow=dict(args,request=uuid4().hex,chat_receipts=[ref])
+            self.api(self.personal,"decide",dict(ident=source,action="revoke"))
+            with patch("cognitive_os.studio._result_transitions",side_effect=OSError):
+                self.api(self.personal,"submit",follow,want=400)
+            with access.app.transaction() as db:
+                db.execute("UPDATE events SET note=? WHERE task=? AND action='review'",("0"*64,source))
+            self.api(self.personal,"submit",follow,want=400)
+            self.assertEqual([r["id"] for r in self.api(self.personal,"snapshot")["tasks"]],[source])
+
+    def test_duplicate_load_receipt_does_not_expose_hidden_tasks_or_consume_permission(self):
+        self.check_duplicate_operation("load")
+
+    def test_duplicate_unload_receipt_is_scoped_to_the_exact_submission(self):
+        self.check_duplicate_operation("unload")
+
+    def check_duplicate_operation(self,kind):
+        from cognitive_os import studio_tools as tools
+        project=self.api(self.test,'project',dict(title='fixture'))
+        name,pin="fixture:latest","a"*64
+        args=dict(project=project,request=uuid4().hex,kind=kind,data="",name=name,pin=pin,
+                  source="fixture",license_note="terms",minimum=12)
+        with patch.object(self.studio.remote_access,"pins",return_value={name:pin}), \
+                patch.object(tools,"describe",return_value=dict(name=name,digest=pin)), \
+                patch.object(tools,"execute") as engine:
+            private=self.api(self.personal,"submit",args)
+            for session in (self.personal,self.test):
+                key=args["request"] if session==self.personal else uuid4().hex
+                self.assertEqual(self.api(session,"submit",dict(args,request=key)),key)
+                new=uuid4().hex
+                refusal=self.api(session,"submit",dict(args,request=new),want=412)
+                self.assertEqual(refusal,dict(reason=kind+"_pending",registered=False,
+                                              request=new,project=project))
+                rows=self.api(session,"snapshot")["tasks"]
+                self.assertEqual([(r["id"],r["state"]) for r in rows],[(key,"queued")])
+                if session==self.test:self.assertNotIn(private,str(rows))
+            engine.assert_not_called()
+
     def test_gpu_conflicts_keep_original_job_queued_and_redact_other_models(self):
         from cognitive_os import studio_tools as tools
         project=self.api(self.test,'project',dict(title='fixture'))
@@ -238,18 +435,63 @@ class RemoteTests(unittest.TestCase):
         gpu=dict(status='ok',devices=[dict(memory_free_mib=1)])
         with patch.object(self.studio.remote_access,'pins',return_value={name:pin}), \
              patch.object(tools,'describe',return_value=dict(name=name,digest=pin)), \
+             patch.object(tools,'catalog',return_value=[dict(name=name,digest=pin)]), \
              patch.object(tools,'resident',return_value={}) as live, \
              patch.object(tools.inventory,'probe_nvidia',return_value=gpu), \
              patch.object(tools,'execute') as engine:
             ident=self.api(self.test,'submit',dict(project=project,request=uuid4().hex,kind='text',
                 data=base64.b64encode(b'hello').decode(),name=name,pin=pin,source='fixture',license_note='fixture',minimum=2))
+            original=self.api(self.test,'snapshot')['tasks'][0]['spec']
             for free in (1,None,4):
                 gpu['devices'][0]['memory_free_mib']=free
                 if free==4:live.return_value={'private-other-model':dict(digest='b'*64)}
                 result=self.api(self.test,'run',dict(ident=ident),want=409)
                 self.assertNotIn('private-other-model',str(result))
-                self.assertEqual([(t['id'],t['state']) for t in self.api(self.test,'snapshot')['tasks']],[(ident,'queued')])
+                self.assertEqual([(t['id'],t['state'],t['spec']) for t in self.api(self.test,'snapshot')['tasks']],
+                                 [(ident,'queued',original)])
+            with patch.object(tools,'diagnostics',return_value=dict(gpu=gpu,loaded=live.return_value,
+                               models=[dict(name=name,digest=pin)])):
+                info=self.api(self.test,'diagnostics')
+                self.assertEqual(info['loaded'],{})
+                self.assertNotIn('private-other-model',str(info))
+            status,_,data=self.request(self.addr.port,'POST','/api',json.dumps(dict(action='run',args=dict(ident=ident))),
+                {'Origin':'http://'+self.addr.netloc,'X-Session':self.addr.fragment,'Content-Type':'application/json'})
+            self.assertEqual(status,400)
+            self.assertIs(json.loads(data)['resource_conflict'],True)
+            self.assertNotIn(b'private-other-model',data)
             engine.assert_not_called()
+            live.return_value={}
+            engine.return_value=b'fixture answer'
+            self.api(self.test,'run',dict(ident=ident))
+            current=self.api(self.test,'snapshot')['tasks']
+            self.assertEqual([(t['id'],t['state'],t['spec']) for t in current],[(ident,'review',original)])
+            result=self.api(self.test,'result',dict(ident=ident,preview=True))
+            self.assertEqual(base64.b64decode(result['data']),b'fixture answer')
+            self.api(self.test,'run',dict(ident=ident),want=400)
+            engine.assert_called_once()
+
+    def test_hidden_gpu_hold_returns_conflict_without_disclosing_its_owner(self):
+        from cognitive_os import studio_tools as tools
+        project=self.api(self.test,"project",dict(title="fixture"))
+        app=self.studio.remote_access.app
+        private=app.project("hidden-work")
+        name,pin="fixture:latest","a"*64
+        with patch.object(self.studio.remote_access,"pins",return_value={name:pin}), \
+                patch.object(tools,"describe",return_value=dict(name=name,digest=pin)), \
+                patch.object(tools,"preflight") as probe,patch.object(tools,"execute",side_effect=TimeoutError) as engine:
+            other=app.submit(private,uuid4().hex,"unload",b"",name,pin=pin)
+            ident=self.api(self.test,"submit",dict(project=project,request=uuid4().hex,kind="text",
+                data=base64.b64encode(b"demo").decode(),name=name,pin=pin,source="fixture",license_note="fixture",minimum=2))
+            with self.assertRaises(TimeoutError):app.run(other)
+            app.decide(other,"revoke")
+            probe.reset_mock()
+            response=self.api(self.test,"run",dict(ident=ident),want=409)
+            snap=self.api(self.test,"snapshot")
+            self.assertEqual([(r["state"],r["id"]) for r in snap["tasks"]],[("queued",ident)])
+            for value in (private,other,"hidden-work","unknown"):
+                self.assertNotIn(value,str((response,snap)))
+            probe.assert_not_called()
+            engine.assert_called_once()
 
     def test_busy_gpu_refuses_request_without_queueing_for_later(self):
         from cognitive_os.remote_access import Denied
@@ -540,6 +782,14 @@ class RemoteTests(unittest.TestCase):
              patch('cognitive_os.studio_import.install') as install:
             self.api(self.personal,'run',dict(ident=pending),want=409)
             install.assert_not_called()
+        alias='registry.ollama.ai/library/STUDIO-'+pending
+        with patch('cognitive_os.ollama_adapter.request_json',return_value={'models':[dict(name=alias)]}), \
+             patch('cognitive_os.studio_import.install') as install:
+            conflict=self.api(self.personal,'run',dict(ident=pending),want=409)
+            self.assertIn('勿重复提交',conflict['error'])
+            self.assertEqual((conflict['reason'],conflict['ident']),('import_target',pending))
+            self.assertNotIn(alias,str(conflict))
+            install.assert_not_called()
         self.assertEqual(next(t for t in self.api(self.personal,'snapshot')['tasks'] if t['id']==pending)['state'],'queued')
         self.assertEqual(self.api(self.test,'assetPage')['total'],0)
         self.api(self.test,'assetUploadStatus',{'id':private['id']},want=403)
@@ -554,11 +804,157 @@ class RemoteTests(unittest.TestCase):
         rows=self.api(self.test,'assetPage')['items']
         self.assertEqual([r['id'] for r in rows],[result['asset']])
         self.assertEqual(rows[0]['sha'],digest)
+        # A directory-only import remains readable. It cannot establish a
+        # new weight binding or replace an existing role pin.
+        access=self.studio.remote_access
+        task=uuid4().hex
+        name='studio-'+task+':latest'
+        pin='b'*64
+        scope=self.api(self.test,'project',dict(title='Scoped import'))
+        self.api(self.test,'submit',dict(project=scope,request=task,kind='import',data='',
+                    asset=result['asset'],pin=digest,source='synthetic',license_note='fixture'))
+        ready=dict(name=name,digest=pin,size=len(data))
+        with patch('cognitive_os.ollama_adapter.request_json',
+                   side_effect=[{'models':[]}]*3+[{'models':[ready]}]), \
+             patch('cognitive_os.studio_import.upload'), \
+             patch('cognitive_os.studio_import.api',return_value={'status':'success'}):
+            access.app.run(task)
+        self.assertNotIn(name,access.pins('test'))
+        with access.db() as db:
+            db.execute('UPDATE settings SET self_models=1')
+        self.assertNotIn(name,access.pins('test'))
+        old=json.loads(access.app.result(task,preview=True)[1])
+        self.assertNotIn('weight_check',old)
+        self.assertEqual(old['installed']['digest'],pin)
+        for reserved in (name,'library/STUDIO-'+task):
+            explicit={reserved:'c'*64}
+            with access.db() as db:
+                db.execute('UPDATE settings SET models=?',(json.dumps(dict(personal={},test=explicit)),))
+            self.assertEqual(access.pins('test'),explicit)
+            with self.assertRaises(ValueError):
+                access.approved('test',name,pin)
+        self.assertEqual(access.pins('personal'),{})
+        # One failed verification applies to the bytes. It must neither
+        # reveal the owner's reference nor send the previously queued item.
+        manager=self.studio.remote_access.app.assets
+        with manager.db() as db:
+            db.execute("INSERT OR REPLACE INTO verification(sha,valid) VALUES(?,0)",(digest,))
+        blocked=self.api(self.test,"assetPage")["items"]
+        self.assertEqual([(r["id"],r["import_hold"]) for r in blocked],[(result["asset"],"failed")])
+        self.assertNotIn(private["asset"],str(blocked))
+        self.assertNotIn(str(manager.root),str(blocked))
+        with patch("cognitive_os.studio_import.install",side_effect=AssertionError):
+            error=self.api(self.personal,"run",dict(ident=pending),want=409)
+            self.assertIn("重新校验",error["error"])
+            self.assertNotIn(str(manager.root),str(error))
+        self.assertEqual(next(t for t in self.api(self.personal,"snapshot")["tasks"] if t["id"]==pending)["state"],"queued")
         bad=stage(self.test,'a'*64)
         self.assertEqual(bad['state'],'failed')
         self.assertEqual(self.api(self.test,'assetPage')['total'],1)
         self.api(self.test,'assetUploadCancel',{'id':bad['id']})
         self.assertEqual(self.sentinel.read_text(),'not an uploaded document')
+
+    def test_upload_continuation_keeps_origin_role_and_old_outstanding_records(self):
+        raw=b'GGUF'+bytes([3])+bytes(30)
+        args=dict(name="shared.gguf",sha=hashlib.sha256(raw).hexdigest(),size=len(raw))
+        def begin(session,source,terms):
+            return self.api(session,"assetUploadStart",dict(args,id=uuid4().hex,source=source,license=terms))
+        owner=begin(self.personal,"owner-origin","owner-terms")
+        first=begin(self.test,"  A  ","test-a")
+        second=begin(self.test,"A","test-b")
+        access=self.studio.remote_access
+        with access.db() as db:
+            db.executemany("""INSERT INTO uploads(id,role,name,sha,size,source,license,state)
+                VALUES(?,'test','old','a',35,'unused','none','cancelled')""",[(uuid4().hex,) for _ in range(103)])
+        rows=self.api(self.test,"assetUploads")
+        self.assertEqual(len(rows),100)
+        self.assertEqual([(r["id"],r["source"],r["license"]) for r in rows[:2]],
+                         [(second["id"],"A","test-b"),(first["id"],"A","test-a")])
+        self.assertNotIn(owner["id"],str(rows))
+        self.assertNotIn("owner-terms",str(rows))
+        self.assertNotIn("remote-test:",str(rows))
+        self.assertNotIn(str(self.root),str(rows))
+        self.assertNotIn("source",rows[-1])
+        self.api(self.test,"assetUploadStart",dict(args,id=first["id"],source="A",license="test-b"),want=403)
+        self.assertEqual(self.api(self.test,"assetUploadStatus",dict(id=first["id"])),first)
+        self.assertEqual(self.api(self.personal,"assetUploads"),[owner])
+
+    def test_intake_handoff_survives_worker_reply_loss_and_restart(self):
+        from tests.test_model_assets import wait
+        raw=b'GGUF'+bytes([3])+bytes(30)
+        ident=uuid4().hex
+        args=dict(name="sample.gguf",id=ident,sha=hashlib.sha256(raw).hexdigest(),size=len(raw),
+                  source="sample origin",license="sample terms")
+        self.api(self.test,"assetUploadStart",args)
+        self.api(self.test,"assetUploadChunk",dict(id=ident,offset=0,data=base64.b64encode(raw).decode()))
+        uploads=self.studio.remote_access.assets
+        manager=uploads.manager
+        finish=lambda:uploads.dispatch("test","assetUploadFinish",dict(id=ident))
+        with patch.object(uploads,"prepare_intake",side_effect=OSError("fixture")):
+            with self.assertRaises(OSError):finish()
+        self.assertEqual(manager.page()["history"],[])
+        self.assertEqual(uploads.sync("test",ident)["state"],"receiving")
+        with patch.object(manager,"_start_locked",side_effect=OSError("fixture")):
+            with self.assertRaises(OSError):finish()
+        self.assertEqual(uploads.sync("test",ident)["state"],"interrupted")
+        self.assertEqual(manager.page()["total"],0)
+        start=manager.start_verified_upload
+        def missing_response(*args,**kwargs):
+            job=start(*args,**kwargs)
+            row=uploads.upload_row("test",ident)
+            self.assertEqual((row["state"],row["token"]),("importing",job["token"]))
+            self.assertEqual(wait(manager)["state"],"done")
+            raise OSError("fixture lost response")
+        with patch.object(manager,"start_verified_upload",missing_response):
+            with self.assertRaises(OSError):finish()
+        item=manager.page()["items"][0]
+        self.assertTrue(uploads.path(ident).exists())
+        self.close_ship()
+        self.open_ship()
+        uploads=self.studio.remote_access.assets
+        with patch.object(uploads.manager,"start_verified_upload",side_effect=AssertionError):
+            result=uploads.sync("test",ident)
+            self.assertEqual((result["state"],result["asset"]),("done",item["id"]))
+            self.assertEqual(finish(),result)
+        self.assertFalse(uploads.path(ident).exists())
+        self.assertEqual(uploads.manager.page()["total"],1)
+        self.assertNotIn("source",result)
+        self.assertEqual(uploads.page("test",{})["history"],[])
+        row=uploads.page("test",{})["items"][0]
+        self.assertEqual((row["source"],row["license"]),("remote-test:"+ident+" · sample origin","sample terms"))
+
+    def test_unavailable_registered_bytes_hold_only_that_upload_without_grant(self):
+        from tests.test_model_assets import wait
+        raw=b'GGUF'+bytes([3])+bytes(30)
+        ident=uuid4().hex
+        args=dict(name="same.gguf",id=ident,sha=hashlib.sha256(raw).hexdigest(),size=len(raw),
+                  source="sample",license="terms")
+        other=uuid4().hex
+        uploads=self.studio.remote_access.assets
+        manager=uploads.manager
+        self.api(self.test,"assetUploadStart",dict(args,id=other))
+        self.api(self.test,"assetUploadStart",args)
+        self.api(self.test,"assetUploadChunk",dict(id=ident,offset=0,data=base64.b64encode(raw).decode()))
+        start=manager.start_verified_upload
+        def interrupt(*args,**kwargs):
+            start(*args,**kwargs)
+            self.assertEqual(wait(manager)["state"],"done")
+            raise OSError("lost reply")
+        with patch.object(manager,"start_verified_upload",interrupt):
+            with self.assertRaises(OSError):
+                uploads.dispatch("test","assetUploadFinish",dict(id=ident))
+        blob=manager.blob(args["sha"])
+        blob.rename(self.root/"fixture-detached")
+        self.assertEqual({r["id"]:r["state"] for r in self.api(self.test,"assetUploads")},
+                         {ident:"interrupted",other:"receiving"})
+        self.assertEqual(self.api(self.test,"assetPage")["total"],0)
+        self.assertEqual(uploads.path(ident).read_bytes(),raw)
+        self.assertEqual(self.api(self.test,"assetUploadCancel",dict(id=ident))["state"],"cancelled")
+        with uploads.access.db() as db:
+            db.execute("UPDATE uploads SET source='no-prefix' WHERE id=?",(other,))
+        self.assertNotIn("source",self.api(self.test,"assetUploadStatus",dict(id=other)))
+        self.api(self.test,"assetUploadChunk",dict(id=other,offset=0,data=base64.b64encode(raw).decode()),want=403)
+        self.api(self.test,"assetUploadFinish",dict(id=other),want=403)
 
     def test_update_defers_for_nonrestorable_remote_access(self):
         self.assertEqual(self.api(self.test,'updateStatus')['restart_hold'],'origin_resume_disabled')

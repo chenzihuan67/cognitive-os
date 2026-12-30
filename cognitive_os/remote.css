@@ -8,12 +8,30 @@
 .remote-standalone header{height:auto;flex-wrap:wrap;white-space:normal;padding:16px;border-radius:12px}
 .remote-standalone nav,.remote-standalone .row{flex-wrap:wrap}
 .remote-standalone .card{padding:18px;min-width:0}
+#updates #stageNote,#releaseStatus{box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;padding:12px 14px;border-radius:9px;border-left:4px solid var(--accent);background:var(--tint);font:14px/1.7 system-ui,sans-serif}
+#updates #stageNote,#updates #releaseStatus,#dismissStage{margin-top:12px}
+#releaseLookup{min-width:0;gap:7px}
+#releaseTarget{font:14px/1.6 ui-monospace,monospace;width:100%}
+#releaseLookup small{color:var(--muted)}
+#updates #stageNote.held,#releaseStatus.held{background:#fff5df;color:#633d10;border-left-color:#b87015}
 .remote-standalone label{display:grid;gap:4px;margin:8px 0}
 .remote-standalone input,.remote-standalone select,.remote-standalone textarea{max-width:100%;box-sizing:border-box}
 .remote-standalone pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
 .remote-standalone article{border-top:1px solid #d7e1db;padding:12px 0}
+#historyTools{margin:14px 0}
+#historyTools .row{align-items:center;gap:10px}
+#historyQuery{width:100%;min-width:0}
+#historyCount{color:var(--muted);overflow-wrap:anywhere}
 .remote-standalone main{grid-template-columns:minmax(0,1fr)}
 .remote-standalone article,.remote-standalone #acceptance{overflow-wrap:anywhere}
+#replyPanel{padding:12px 14px;border-radius:9px;background:var(--tint);min-width:0}
+#replyStatus,#modelNote{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.6}
+#replyStatus{margin:0}
+#replyPanel button{margin-top:8px}
+.remote-standalone #model{max-width:100%;min-width:0}
+.remote-standalone .memoryReview{margin:8px 0;padding:10px 12px;background:var(--tint);border-radius:8px}
+.remote-standalone .memoryReview a{color:var(--accent);text-underline-offset:3px}
+.remote-standalone .memoryReview small{flex:1 1 240px;min-width:0;line-height:1.6}
 #acceptance p{margin:8px 0 14px}
 #acceptance #handoffState{background:var(--tint);color:var(--ink);padding:10px;border-radius:8px}
 #checkResult:not(:empty){margin-top:12px}

@@ -1,0 +1,121 @@
+{
+  "schema": "owner-preview-checks/1",
+  "platform": "isolated Linux CPU",
+  "production": false,
+  "windows": false,
+  "model_calls": 0,
+  "code": "fa155661bdb11562231d927ad9d765132046a310",
+  "tree": "2f1139dbbbc5ece9d36aee66af735cd7145cb308",
+  "phase_before": {
+    "tests": 3,
+    "failed_assertions_including_subtests": 7
+  },
+  "phase_focused": {
+    "tests": 3,
+    "passed": 3
+  },
+  "final_cpu": {
+    "batch": 17,
+    "counts": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 113,
+      "skipped": 0,
+      "total": 113
+    },
+    "model_calls": 0,
+    "reopened": true,
+    "temporary_removed": true
+  },
+  "synthetic": {
+    "patterns": 34,
+    "trials": 73814,
+    "ns_lengths": 40,
+    "ns_valid": 420,
+    "ns_invalid": 51420
+  },
+  "temporary_studio": {
+    "indexed": 8,
+    "cuts_units_16": [
+      [
+        [
+          0,
+          80
+        ],
+        8,
+        1000000000
+      ],
+      [
+        [
+          0,
+          31,
+          80
+        ],
+        7,
+        812500000
+      ],
+      [
+        [
+          0,
+          30,
+          80
+        ],
+        8,
+        1000000000
+      ],
+      [
+        [
+          0,
+          31,
+          59,
+          80
+        ],
+        7,
+        812500000
+      ],
+      [
+        [
+          0,
+          30,
+          48,
+          60,
+          80
+        ],
+        8,
+        1000000000
+      ]
+    ],
+    "reads": 0,
+    "old_unavailable": true,
+    "states": [
+      "cancelled",
+      "accepted",
+      "accepted",
+      "accepted",
+      "accepted",
+      "accepted"
+    ]
+  },
+  "shifted_support": {
+    "ticks_per_second": 16,
+    "offset_ticks": [
+      -3,
+      -1,
+      1,
+      3
+    ],
+    "correction_points": 252,
+    "raw": {
+      "correct": 15,
+      "held": 1,
+      "wrong": 0
+    },
+    "unanimous": {
+      "correct": 12,
+      "held": 4,
+      "wrong": 0
+    },
+    "remux_shift": false
+  }
+}

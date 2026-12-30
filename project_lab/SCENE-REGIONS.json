@@ -1,0 +1,247 @@
+{
+  "base": "efbf572a95198040b547f91ab1d6e4124c657beb",
+  "code": "d3429ae364b7586860655f7de03d4788c41b7f67",
+  "cohorts": {
+    "pairs": {
+      "baseline": "b4afcfe2848ca28b20768794affaf6d7672ad743cb5fcf6a3bac758cdcdccc8c",
+      "prediction": {
+        "seal": "6fcc786c79ea80aca05a2e8fc5fdb1620f0fcec540a0d51d914639d08163bd15",
+        "targets": 12
+      },
+      "scores": {
+        "strict": {
+          "counts": {
+            "both": {
+              "correct": 3,
+              "held": 8,
+              "wrong": 1
+            },
+            "high": {
+              "correct": 4,
+              "held": 7,
+              "wrong": 1
+            },
+            "low": {
+              "correct": 4,
+              "held": 7,
+              "wrong": 1
+            },
+            "original": {
+              "correct": 5,
+              "held": 5,
+              "wrong": 2
+            }
+          },
+          "held_primary_changes": {
+            "high": 1,
+            "low": 1
+          }
+        },
+        "strict_control": {
+          "counts": {
+            "both": {
+              "correct": 3,
+              "held": 8,
+              "wrong": 1
+            },
+            "high": {
+              "correct": 4,
+              "held": 7,
+              "wrong": 1
+            },
+            "low": {
+              "correct": 4,
+              "held": 7,
+              "wrong": 1
+            },
+            "original": {
+              "correct": 5,
+              "held": 5,
+              "wrong": 2
+            }
+          },
+          "held_primary_changes": {
+            "high": 1,
+            "low": 1
+          }
+        }
+      }
+    },
+    "single": {
+      "baseline": "de548f72c8913e97f8669f7344c715caa97b8b3314fb7789db4321675a270aca",
+      "prediction": {
+        "seal": "77c2a4531e70361de0b5b456c8a14685dc532ddc81421a7bffd918476a3edb90",
+        "targets": 8
+      },
+      "scores": {
+        "strict": {
+          "counts": {
+            "both": {
+              "correct": 0,
+              "held": 7,
+              "wrong": 1
+            },
+            "high": {
+              "correct": 0,
+              "held": 7,
+              "wrong": 1
+            },
+            "low": {
+              "correct": 0,
+              "held": 7,
+              "wrong": 1
+            },
+            "original": {
+              "correct": 0,
+              "held": 5,
+              "wrong": 3
+            }
+          },
+          "held_primary_changes": {
+            "high": 0,
+            "low": 0
+          }
+        },
+        "strict_control": {
+          "counts": {
+            "both": {
+              "correct": 0,
+              "held": 7,
+              "wrong": 1
+            },
+            "high": {
+              "correct": 0,
+              "held": 7,
+              "wrong": 1
+            },
+            "low": {
+              "correct": 0,
+              "held": 7,
+              "wrong": 1
+            },
+            "original": {
+              "correct": 0,
+              "held": 6,
+              "wrong": 2
+            }
+          },
+          "held_primary_changes": {
+            "high": 0,
+            "low": 0
+          }
+        }
+      }
+    }
+  },
+  "image_blocks": {
+    "source": "94df069d136a420b824db658539d41468f4aa1d66354b5e238dcb0bcd339ddc2",
+    "studio": true,
+    "totals": {
+      "clips": 20,
+      "compared_blocks": 1280,
+      "comparison_pairs": 20,
+      "verified_pts": 100
+    }
+  },
+  "license": "Perception Test validation, Copyright 2022 DeepMind Technologies Limited, CC BY 4.0. Derived selection, public labels, hashes and aggregate counts. https://github.com/google-deepmind/perception_test",
+  "matrix": {
+    "effects": {
+      "pairs": {
+        "strict": {
+          "correct_high_sensitive": 1,
+          "correct_kept": 3,
+          "correct_low_sensitive": 1,
+          "wrong_both_sensitive": 1,
+          "wrong_kept": 1
+        },
+        "strict_control": {
+          "correct_high_sensitive": 1,
+          "correct_kept": 3,
+          "correct_low_sensitive": 1,
+          "wrong_both_sensitive": 1,
+          "wrong_kept": 1
+        }
+      },
+      "single": {
+        "strict": {
+          "wrong_both_sensitive": 2,
+          "wrong_kept": 1
+        },
+        "strict_control": {
+          "wrong_both_sensitive": 1,
+          "wrong_kept": 1
+        }
+      }
+    },
+    "source": "15f478675761e404d484db779aef9d07fe839177f04c3d5c97959cbdb0a75b9e",
+    "studio": true,
+    "totals": {
+      "matrix_decisions": 160,
+      "outcomes": 160
+    }
+  },
+  "new_masked_image_calls": 400,
+  "protocol": "94c54364a5a2794bf92917cd2ba47dc90bb5d5e8595f2f2e260bd40f902afaec",
+  "public_subset": "2d4b972d3f92ed1e9896fde75d24a813cf78ac462e890cb3c259d7efc8dc7342",
+  "recovery": {
+    "results": [
+      {
+        "additional_image_calls": 30,
+        "group": "single",
+        "new_targets": 1,
+        "primary": {
+          "image_encodings": 0,
+          "new": 0,
+          "reused": 40
+        },
+        "same": true
+      },
+      {
+        "additional_image_calls": 0,
+        "group": "pairs",
+        "new_targets": 0,
+        "primary": {
+          "image_encodings": 0,
+          "new": 0,
+          "reused": 44
+        },
+        "same": true
+      }
+    ],
+    "resumed": true,
+    "temporary_removed": true
+  },
+  "regression": {
+    "direct": 18,
+    "direct_outside_group": 2,
+    "distinct": 112,
+    "s_to_z": {
+      "completed": 2,
+      "model_calls": 0,
+      "reopened": true,
+      "suite": {
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 110,
+          "skipped": 0,
+          "total": 110
+        },
+        "log_bytes": 12769,
+        "status": "ok"
+      },
+      "temporary_removed": true
+    }
+  },
+  "scope": {
+    "diagnostic_only": true,
+    "external_inference": false,
+    "household_gpu": false,
+    "known_cases": true,
+    "private_media": false,
+    "resident_studio": false,
+    "system": "Linux CPU",
+    "windows": false
+  }
+}

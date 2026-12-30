@@ -1,0 +1,2188 @@
+{
+  "experiment": "1cd13b080a92bb4d94640d20f37c288ddff52cd9",
+  "personal_gpu_confirmed": false,
+  "private_approved": false,
+  "visual_design": "Frozen prospective comparative test with proxy labels derived from COCO 2017 validation captions. Hash-ordered sixteen per concept. First four per group for training only, twelve per group for evaluation, no resampling. Known are kitchen and living. Train reject bank one on transport and food, bank two on animals and sport. Report each fold separately, never combine the same tests. Predict per CLIP/SigLIP2 encoder and both agreeing. Baselines: nearest positive center, existing visual single profile, simple fixed prompt 4-way, text class rank relative to archived 30 mean scores. New opt-in score: winner positive center must strictly exceed every negative reference on that class, retain same winner under any positive omission and beat all negatives under that omission as well. No threshold search. Leave out failure or tie, weak evidence, near duplicate and blank. Separate held from correct, novel errors and known errors. This is a development sample; captions are proxies and need not describe the room where a photograph was taken. No claim of semantically correct venue.\n",
+  "design_sha": "54bb05009d90786b0801a2fb55e49ebd0fc0d78cde628ef4b81d0b3b985327a0",
+  "coco_caption_sha256": "afe3b30e403dd7f228e2373023abbd60042a6e10ec6874d3652df034d289ebb9",
+  "photographs": {
+    "samples": "b15439c37253e49dbe4b3aa9a7d554a0f039fda9eb53a4527acb3c0fd988b7fa",
+    "profiles": [
+      "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+      "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+    ],
+    "banks": [
+      [
+        "street",
+        "food"
+      ],
+      [
+        "animals",
+        "sport"
+      ]
+    ],
+    "reference": "fb7b0396421aec8bc0b77670bef39bc3070ab39938714d5f5428b8e73cfecca5",
+    "predictions": "bca9a9ad2799d1384723702f04d96b3c4524066374057d8e7f15e28b30f43c61",
+    "model_calls": 0,
+    "owner_matches": 144,
+    "comparisons": {
+      "center": {
+        "lost": [],
+        "gained": [
+          "429598",
+          "509824",
+          "415194",
+          "445846",
+          "319935",
+          "458410",
+          "464358"
+        ],
+        "new_errors": [
+          "357742",
+          "192670",
+          "57232",
+          "192191",
+          "38210",
+          "134856",
+          "572620",
+          "50844",
+          "21903",
+          "326128",
+          "247917",
+          "134722",
+          "284725",
+          "520009",
+          "96549",
+          "392722"
+        ],
+        "errors_no_longer_returned": []
+      },
+      "prompts": {
+        "lost": [
+          "116479"
+        ],
+        "gained": [
+          "175364",
+          "429598",
+          "294350",
+          "509824",
+          "415194",
+          "445846",
+          "124659",
+          "281032",
+          "319935",
+          "458410",
+          "39956"
+        ],
+        "new_errors": [
+          "118367",
+          "192191",
+          "486438",
+          "232489",
+          "50844",
+          "256916",
+          "438226",
+          "30213",
+          "360393",
+          "240250",
+          "157601",
+          "350148"
+        ],
+        "errors_no_longer_returned": []
+      },
+      "relative": {
+        "lost": [],
+        "gained": [
+          "429598",
+          "509824",
+          "415194",
+          "124659",
+          "319935",
+          "458410",
+          "39956"
+        ],
+        "new_errors": [
+          "192191",
+          "438226",
+          "360393"
+        ],
+        "errors_no_longer_returned": [
+          "249129"
+        ]
+      },
+      "reject0": {
+        "lost": [
+          "532901",
+          "552883",
+          "29596",
+          "116479"
+        ],
+        "gained": [
+          "445846"
+        ],
+        "new_errors": [],
+        "errors_no_longer_returned": [
+          "249129"
+        ]
+      },
+      "reject1": {
+        "lost": [
+          "532901",
+          "29596"
+        ],
+        "gained": [
+          "445846"
+        ],
+        "new_errors": [],
+        "errors_no_longer_returned": [
+          "249129"
+        ]
+      }
+    },
+    "results": {
+      "openclip32": {
+        "center": {
+          "total": {
+            "correct": 21,
+            "wrong": 3,
+            "held": 0,
+            "novel_held": 0,
+            "novel_wrong": 48
+          },
+          "by_group": {
+            "animals": {
+              "novel_wrong": 12
+            },
+            "food": {
+              "novel_wrong": 12
+            },
+            "kitchen": {
+              "correct": 12
+            },
+            "living": {
+              "correct": 9,
+              "wrong": 3
+            },
+            "sport": {
+              "novel_wrong": 12
+            },
+            "street": {
+              "novel_wrong": 12
+            }
+          }
+        },
+        "original": {
+          "total": {
+            "correct": 13,
+            "wrong": 0,
+            "held": 11,
+            "novel_held": 47,
+            "novel_wrong": 1
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "food": {
+              "novel_held": 12
+            },
+            "kitchen": {
+              "held": 5,
+              "correct": 7
+            },
+            "living": {
+              "correct": 6,
+              "held": 6
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "prompts": {
+          "total": {
+            "correct": 22,
+            "wrong": 2,
+            "held": 0,
+            "novel_held": 31,
+            "novel_wrong": 17
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 9,
+              "novel_wrong": 3
+            },
+            "food": {
+              "novel_wrong": 11,
+              "novel_held": 1
+            },
+            "kitchen": {
+              "wrong": 1,
+              "correct": 11
+            },
+            "living": {
+              "correct": 11,
+              "wrong": 1
+            },
+            "sport": {
+              "novel_held": 10,
+              "novel_wrong": 2
+            },
+            "street": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            }
+          }
+        },
+        "relative": {
+          "total": {
+            "correct": 21,
+            "wrong": 1,
+            "held": 2,
+            "novel_held": 40,
+            "novel_wrong": 8
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "food": {
+              "novel_wrong": 6,
+              "novel_held": 6
+            },
+            "kitchen": {
+              "wrong": 1,
+              "correct": 10,
+              "held": 1
+            },
+            "living": {
+              "correct": 11,
+              "held": 1
+            },
+            "sport": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "reject0": {
+          "total": {
+            "correct": 16,
+            "wrong": 0,
+            "held": 8,
+            "novel_held": 42,
+            "novel_wrong": 6
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "food": {
+              "novel_held": 7,
+              "novel_wrong": 5
+            },
+            "kitchen": {
+              "held": 2,
+              "correct": 10
+            },
+            "living": {
+              "correct": 6,
+              "held": 6
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "reject1": {
+          "total": {
+            "correct": 16,
+            "wrong": 0,
+            "held": 8,
+            "novel_held": 42,
+            "novel_wrong": 6
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "food": {
+              "novel_held": 7,
+              "novel_wrong": 5
+            },
+            "kitchen": {
+              "held": 2,
+              "correct": 10
+            },
+            "living": {
+              "correct": 6,
+              "held": 6
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        }
+      },
+      "siglip": {
+        "center": {
+          "total": {
+            "correct": 18,
+            "wrong": 6,
+            "held": 0,
+            "novel_held": 0,
+            "novel_wrong": 48
+          },
+          "by_group": {
+            "animals": {
+              "novel_wrong": 12
+            },
+            "food": {
+              "novel_wrong": 12
+            },
+            "kitchen": {
+              "wrong": 6,
+              "correct": 6
+            },
+            "living": {
+              "correct": 12
+            },
+            "sport": {
+              "novel_wrong": 12
+            },
+            "street": {
+              "novel_wrong": 12
+            }
+          }
+        },
+        "original": {
+          "total": {
+            "correct": 11,
+            "wrong": 2,
+            "held": 11,
+            "novel_held": 40,
+            "novel_wrong": 8
+          },
+          "by_group": {
+            "animals": {
+              "novel_wrong": 4,
+              "novel_held": 8
+            },
+            "food": {
+              "novel_held": 9,
+              "novel_wrong": 3
+            },
+            "kitchen": {
+              "wrong": 2,
+              "correct": 3,
+              "held": 7
+            },
+            "living": {
+              "correct": 8,
+              "held": 4
+            },
+            "sport": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "prompts": {
+          "total": {
+            "correct": 19,
+            "wrong": 4,
+            "held": 1,
+            "novel_held": 35,
+            "novel_wrong": 13
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 10,
+              "novel_wrong": 2
+            },
+            "food": {
+              "novel_wrong": 10,
+              "novel_held": 2
+            },
+            "kitchen": {
+              "wrong": 3,
+              "correct": 9
+            },
+            "living": {
+              "correct": 10,
+              "wrong": 1,
+              "held": 1
+            },
+            "sport": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "relative": {
+          "total": {
+            "correct": 17,
+            "wrong": 3,
+            "held": 4,
+            "novel_held": 43,
+            "novel_wrong": 5
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 12
+            },
+            "food": {
+              "novel_held": 8,
+              "novel_wrong": 4
+            },
+            "kitchen": {
+              "held": 3,
+              "correct": 6,
+              "wrong": 3
+            },
+            "living": {
+              "correct": 11,
+              "held": 1
+            },
+            "sport": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "reject0": {
+          "total": {
+            "correct": 8,
+            "wrong": 1,
+            "held": 15,
+            "novel_held": 48,
+            "novel_wrong": 0
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 12
+            },
+            "food": {
+              "novel_held": 12
+            },
+            "kitchen": {
+              "held": 8,
+              "correct": 3,
+              "wrong": 1
+            },
+            "living": {
+              "held": 7,
+              "correct": 5
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "reject1": {
+          "total": {
+            "correct": 12,
+            "wrong": 2,
+            "held": 10,
+            "novel_held": 46,
+            "novel_wrong": 2
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 12
+            },
+            "food": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "kitchen": {
+              "wrong": 2,
+              "correct": 4,
+              "held": 6
+            },
+            "living": {
+              "held": 4,
+              "correct": 8
+            },
+            "sport": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        }
+      },
+      "agreement": {
+        "center": {
+          "total": {
+            "correct": 15,
+            "wrong": 0,
+            "held": 9,
+            "novel_held": 31,
+            "novel_wrong": 17
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 8,
+              "novel_wrong": 4
+            },
+            "food": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "kitchen": {
+              "held": 6,
+              "correct": 6
+            },
+            "living": {
+              "correct": 9,
+              "held": 3
+            },
+            "sport": {
+              "novel_wrong": 7,
+              "novel_held": 5
+            },
+            "street": {
+              "novel_held": 7,
+              "novel_wrong": 5
+            }
+          }
+        },
+        "original": {
+          "total": {
+            "correct": 8,
+            "wrong": 0,
+            "held": 16,
+            "novel_held": 47,
+            "novel_wrong": 1
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 11,
+              "novel_wrong": 1
+            },
+            "food": {
+              "novel_held": 12
+            },
+            "kitchen": {
+              "held": 9,
+              "correct": 3
+            },
+            "living": {
+              "correct": 5,
+              "held": 7
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "prompts": {
+          "total": {
+            "correct": 18,
+            "wrong": 1,
+            "held": 5,
+            "novel_held": 36,
+            "novel_wrong": 12
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 10,
+              "novel_wrong": 2
+            },
+            "food": {
+              "novel_wrong": 10,
+              "novel_held": 2
+            },
+            "kitchen": {
+              "wrong": 1,
+              "correct": 9,
+              "held": 2
+            },
+            "living": {
+              "correct": 9,
+              "held": 3
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "relative": {
+          "total": {
+            "correct": 15,
+            "wrong": 0,
+            "held": 9,
+            "novel_held": 45,
+            "novel_wrong": 3
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 12
+            },
+            "food": {
+              "novel_held": 9,
+              "novel_wrong": 3
+            },
+            "kitchen": {
+              "held": 7,
+              "correct": 5
+            },
+            "living": {
+              "correct": 10,
+              "held": 2
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "reject0": {
+          "total": {
+            "correct": 5,
+            "wrong": 0,
+            "held": 19,
+            "novel_held": 48,
+            "novel_wrong": 0
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 12
+            },
+            "food": {
+              "novel_held": 12
+            },
+            "kitchen": {
+              "held": 9,
+              "correct": 3
+            },
+            "living": {
+              "held": 10,
+              "correct": 2
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        },
+        "reject1": {
+          "total": {
+            "correct": 7,
+            "wrong": 0,
+            "held": 17,
+            "novel_held": 48,
+            "novel_wrong": 0
+          },
+          "by_group": {
+            "animals": {
+              "novel_held": 12
+            },
+            "food": {
+              "novel_held": 12
+            },
+            "kitchen": {
+              "held": 8,
+              "correct": 4
+            },
+            "living": {
+              "held": 9,
+              "correct": 3
+            },
+            "sport": {
+              "novel_held": 12
+            },
+            "street": {
+              "novel_held": 12
+            }
+          }
+        }
+      }
+    }
+  },
+  "cached_inputs_reused_per_model": 96,
+  "independent": {
+    "both_banks_confirmed": 144,
+    "precision": "float64",
+    "sensitivity": [
+      {
+        "bank": 0,
+        "omitted": "202339",
+        "group": "street",
+        "counts": {
+          "novel_held": 48,
+          "held": 19,
+          "correct": 5
+        }
+      },
+      {
+        "bank": 0,
+        "omitted": "110721",
+        "group": "street",
+        "counts": {
+          "novel_held": 48,
+          "held": 19,
+          "correct": 5
+        }
+      },
+      {
+        "bank": 0,
+        "omitted": "581482",
+        "group": "street",
+        "counts": {
+          "novel_held": 48,
+          "held": 19,
+          "correct": 5
+        }
+      },
+      {
+        "bank": 0,
+        "omitted": "352491",
+        "group": "street",
+        "counts": {
+          "novel_held": 48,
+          "held": 19,
+          "correct": 5
+        }
+      },
+      {
+        "bank": 0,
+        "omitted": "473237",
+        "group": "food",
+        "counts": {
+          "novel_held": 48,
+          "held": 19,
+          "correct": 5
+        }
+      },
+      {
+        "bank": 0,
+        "omitted": "336356",
+        "group": "food",
+        "counts": {
+          "novel_held": 48,
+          "held": 19,
+          "correct": 5
+        }
+      },
+      {
+        "bank": 0,
+        "omitted": "213255",
+        "group": "food",
+        "counts": {
+          "novel_held": 46,
+          "novel_wrong": 2,
+          "held": 15,
+          "correct": 9
+        }
+      },
+      {
+        "bank": 0,
+        "omitted": "54605",
+        "group": "food",
+        "counts": {
+          "novel_held": 48,
+          "held": 19,
+          "correct": 5
+        }
+      },
+      {
+        "bank": 1,
+        "omitted": "500663",
+        "group": "animals",
+        "counts": {
+          "novel_held": 48,
+          "held": 17,
+          "correct": 7
+        }
+      },
+      {
+        "bank": 1,
+        "omitted": "553990",
+        "group": "animals",
+        "counts": {
+          "novel_held": 48,
+          "held": 17,
+          "correct": 7
+        }
+      },
+      {
+        "bank": 1,
+        "omitted": "64499",
+        "group": "animals",
+        "counts": {
+          "novel_held": 46,
+          "novel_wrong": 2,
+          "held": 15,
+          "correct": 9
+        }
+      },
+      {
+        "bank": 1,
+        "omitted": "191288",
+        "group": "animals",
+        "counts": {
+          "novel_held": 48,
+          "held": 17,
+          "correct": 7
+        }
+      },
+      {
+        "bank": 1,
+        "omitted": "261732",
+        "group": "sport",
+        "counts": {
+          "novel_held": 48,
+          "held": 17,
+          "correct": 7
+        }
+      },
+      {
+        "bank": 1,
+        "omitted": "173830",
+        "group": "sport",
+        "counts": {
+          "novel_held": 48,
+          "held": 17,
+          "correct": 7
+        }
+      },
+      {
+        "bank": 1,
+        "omitted": "335328",
+        "group": "sport",
+        "counts": {
+          "novel_held": 48,
+          "held": 17,
+          "correct": 7
+        }
+      },
+      {
+        "bank": 1,
+        "omitted": "559348",
+        "group": "sport",
+        "counts": {
+          "novel_held": 48,
+          "held": 17,
+          "correct": 7
+        }
+      }
+    ],
+    "studio": {
+      "rows": 2280,
+      "metrics": 42,
+      "sha": "6a23f0cea6cb6ad6bc3e99cb6bdb518e45e076f4b75d34e73940a21ff532b659",
+      "counts": {
+        "a0_agree_wrong": 0,
+        "a0_agreed": 0,
+        "a0_boundary": 10,
+        "a0_context_match": 0,
+        "a0_direct_match": 5,
+        "a0_disputed": 0,
+        "a1_agree_wrong": 1,
+        "a1_agreed": 5,
+        "a1_boundary": 1,
+        "a1_context_match": 5,
+        "a1_direct_match": 6,
+        "a1_disputed": 4,
+        "p0_agreement_correct": 5,
+        "p0_agreement_held": 19,
+        "p0_agreement_novel_held": 48,
+        "p0_agreement_novel_wrong": 0,
+        "p0_agreement_wrong": 0,
+        "p0_openclip32_correct": 16,
+        "p0_openclip32_held": 8,
+        "p0_openclip32_novel_held": 42,
+        "p0_openclip32_novel_wrong": 6,
+        "p0_openclip32_wrong": 0,
+        "p0_siglip_correct": 8,
+        "p0_siglip_held": 15,
+        "p0_siglip_novel_held": 48,
+        "p0_siglip_novel_wrong": 0,
+        "p0_siglip_wrong": 1,
+        "p1_agreement_correct": 7,
+        "p1_agreement_held": 17,
+        "p1_agreement_novel_held": 48,
+        "p1_agreement_novel_wrong": 0,
+        "p1_agreement_wrong": 0,
+        "p1_openclip32_correct": 16,
+        "p1_openclip32_held": 8,
+        "p1_openclip32_novel_held": 42,
+        "p1_openclip32_novel_wrong": 6,
+        "p1_openclip32_wrong": 0,
+        "p1_siglip_correct": 12,
+        "p1_siglip_held": 10,
+        "p1_siglip_novel_held": 46,
+        "p1_siglip_novel_wrong": 2,
+        "p1_siglip_wrong": 2
+      }
+    },
+    "model_calls": 0
+  },
+  "speech": {
+    "public_synthetic_only": true,
+    "asr_prompt": false,
+    "pilot_m01_rescored": false,
+    "version": "transport-tests/1",
+    "engine_source": "Bundled eSpeak NG 1.52.0.1 C API in installed Piper 1.9.2 espeakbridge.so, checked using RECORD and installed espeakbridge.c/CMN language files. No cross speaker inference.",
+    "official_docs": {
+      "vosk-api": {
+        "url": "https://raw.githubusercontent.com/alphacep/vosk-api/v0.3.45/src/vosk_api.h",
+        "hash": "4c96a346cb233c0dd2f9e84aa0d1e54bad05d738e14545f0f0227a1ee94f4261"
+      },
+      "vosk-recognizer": {
+        "url": "https://raw.githubusercontent.com/alphacep/vosk-api/v0.3.45/src/recognizer.cc",
+        "hash": "8d481c75efa60d7195e69c3b62871d6ba699013e0c1af25adcd8496930e98c01"
+      },
+      "vosk-adaptation": {
+        "url": "https://alphacephei.com/vosk/adaptation",
+        "hash": "675548fab5766f0a58a4d7a720f093915169b286f6876a0a93f800ca65988f7d"
+      },
+      "vosk-models": {
+        "url": "https://alphacephei.com/vosk/models",
+        "hash": "54ea4c1e367e18a67e8f4fce6232de62e5a467f8ec094266be7650efa1d7e77a"
+      },
+      "dtw_docs": {
+        "url": "https://raw.githubusercontent.com/wannesm/dtaidistance/master/src/dtaidistance/dtw_ndim.py",
+        "hash": "ea4f02f8af03b2aee556a84cf77324dcf6c36a8242cf46a5ef8c1fe54775a18a"
+      },
+      "piper-cn": {
+        "url": "https://raw.githubusercontent.com/OHF-Voice/piper1-gpl/main/src/piper_tts/phonemize_chinese.py",
+        "hash": "53a554f13197b07953df6a7462f24916065dcb951641e9e830148ea948c5bdd2"
+      },
+      "piper-cn-voice": {
+        "url": "https://huggingface.co/rhasspy/piper-voices/raw/6992629d6fdfcf57cbf19cae34e747a532a390f6/zh/zh_CN/chaowen/medium/MODEL_CARD",
+        "hash": "4f9386b738601ccfdcca09ba34deef9b976e60930a010c7d5444716d3cfdb0ef"
+      }
+    },
+    "contexts": {
+      "design": "82bb2a5f2f80753ae2501fbcfb2a6d5845300666adeb545d7c280332f1c83aa7",
+      "inputs": "172d94b125a07b61682acd9453f4fd45830fff1e1ca880d3a4c57933350bcf5f",
+      "outputs": "9456ad3e55ef02ba0fb3358207b06c03b61d048d2354e87c74cc92d0a8a3a625",
+      "synthetic_voice_hash": "83a5268616ad0aa2d3e2b67158824b5e23b24e0973473ce28859c059457b824e",
+      "contexts_checked": 10,
+      "exact_alone": 4,
+      "exact_context": 6,
+      "exact_suffix": 6,
+      "examples": [
+        {
+          "name": "甲站",
+          "alone": false,
+          "context": false,
+          "suffix": false,
+          "ambiguous": true
+        },
+        {
+          "name": "乙站",
+          "alone": false,
+          "context": false,
+          "suffix": false,
+          "ambiguous": false
+        },
+        {
+          "name": "北京站",
+          "alone": true,
+          "context": true,
+          "suffix": true,
+          "ambiguous": false
+        },
+        {
+          "name": "上海站",
+          "alone": true,
+          "context": true,
+          "suffix": true,
+          "ambiguous": false
+        },
+        {
+          "name": "广州站",
+          "alone": true,
+          "context": true,
+          "suffix": true,
+          "ambiguous": false
+        },
+        {
+          "name": "南京站",
+          "alone": true,
+          "context": true,
+          "suffix": true,
+          "ambiguous": false
+        },
+        {
+          "name": "西安站",
+          "alone": false,
+          "context": true,
+          "suffix": true,
+          "ambiguous": false
+        },
+        {
+          "name": "深圳站",
+          "alone": false,
+          "context": false,
+          "suffix": false,
+          "ambiguous": false
+        },
+        {
+          "name": "杭州站",
+          "alone": false,
+          "context": false,
+          "suffix": false,
+          "ambiguous": false
+        },
+        {
+          "name": "成都站",
+          "alone": false,
+          "context": true,
+          "suffix": true,
+          "ambiguous": false
+        }
+      ],
+      "distractors_exact": 7,
+      "silence_false": false,
+      "noise_false": false,
+      "lead_only": true,
+      "original_pilot_not_rescored": true
+    },
+    "paired": {
+      "default": {
+        "overall": {
+          "exact": 21,
+          "wrong": 0,
+          "held": 0,
+          "outside_match": 15,
+          "outside_held": 24
+        },
+        "per_seed": [
+          {
+            "exact": 7,
+            "wrong": 0,
+            "held": 0,
+            "outside_match": 6,
+            "outside_held": 7
+          },
+          {
+            "exact": 7,
+            "wrong": 0,
+            "held": 0,
+            "outside_match": 5,
+            "outside_held": 8
+          },
+          {
+            "exact": 7,
+            "wrong": 0,
+            "held": 0,
+            "outside_match": 4,
+            "outside_held": 9
+          }
+        ],
+        "m01": "甲站",
+        "known_1": [
+          "甲站",
+          "甲站",
+          "甲站"
+        ],
+        "errors": [
+          [
+            0,
+            "加站",
+            "甲站"
+          ],
+          [
+            0,
+            "架站",
+            "甲站"
+          ],
+          [
+            0,
+            "甲板",
+            "甲站"
+          ],
+          [
+            0,
+            "加班",
+            "甲站"
+          ],
+          [
+            0,
+            "假装",
+            "甲站"
+          ],
+          [
+            0,
+            "家长",
+            "甲站"
+          ],
+          [
+            1,
+            "加站",
+            "甲站"
+          ],
+          [
+            1,
+            "架站",
+            "甲站"
+          ],
+          [
+            1,
+            "甲板",
+            "甲站"
+          ],
+          [
+            1,
+            "加班",
+            "甲站"
+          ],
+          [
+            1,
+            "家长",
+            "甲站"
+          ],
+          [
+            2,
+            "加站",
+            "甲站"
+          ],
+          [
+            2,
+            "架站",
+            "甲站"
+          ],
+          [
+            2,
+            "甲板",
+            "甲站"
+          ],
+          [
+            2,
+            "加班",
+            "甲站"
+          ]
+        ]
+      },
+      "three": {
+        "overall": {
+          "exact": 19,
+          "wrong": 0,
+          "held": 2,
+          "outside_match": 0,
+          "outside_held": 39
+        },
+        "per_seed": [
+          {
+            "exact": 7,
+            "wrong": 0,
+            "held": 0,
+            "outside_match": 0,
+            "outside_held": 13
+          },
+          {
+            "exact": 6,
+            "wrong": 0,
+            "held": 1,
+            "outside_match": 0,
+            "outside_held": 13
+          },
+          {
+            "exact": 6,
+            "wrong": 0,
+            "held": 1,
+            "outside_match": 0,
+            "outside_held": 13
+          }
+        ],
+        "m01": null,
+        "known_1": [
+          "甲站",
+          null,
+          null
+        ],
+        "errors": []
+      },
+      "refs": {
+        "准备好了": "193bf52a7a0e98d6554771c6510225ab145625715bf4836b889cb1fb5c17dfba",
+        "结束": "a47b5aa7143b0c47031cf8ed22ebeafadd623b7b9408debe0bf35db642b48eb3",
+        "出发": "96d442cc707fd45503ebabf4618bad4a320e9b9556b9ded2a09f2e116964b0d7",
+        "甲站": "aa6b1a396d6204d52ecade69e6fe364920c38e3755861f4c768537bc9bcd092b",
+        "九点开门": "91b8455d19ded4255eacf940bbefa79dc85d4b1b6954c5cee516e992d0b8b3dd",
+        "开始": "07ae48f1d337b6ed51247d740e65212708ec14288eaea44d95dca38ec45da52c",
+        "蓝色门牌": "43ae80415b2d0088aa171c26b077c90ddf9b6754b9584c8302a51ef652243543"
+      },
+      "plan": "07768ac2f2d006807e66db84f26c2a05f4a5f0eec4e25e8bde753809d541edee",
+      "takes": "85add2ca6165aaf39bce6607c2464c44c0d9dae9c4e842ee43d1c82876b70d6a",
+      "negative_pins": [
+        "9ac157059c261ef0f9f882cdbf0ce53603e302745632db6228f4385c94d98ca1",
+        "fb413e8aa7d41e5b9cc888645c8d0006cd3b57200ad3217f091632e9824fb37b",
+        "3b2238178cd884f68f696981d5e2c6b87fc71513a0d9d7c4fa1b174352f1318b"
+      ],
+      "outcomes": "ca62e60356b590a0207d618d37d3435ce62db39d25da1e02b43ff0a4389b1e37"
+    },
+    "holdout": {
+      "default": {
+        "correct": 7,
+        "novel_held": 18,
+        "novel_wrong": 2,
+        "repeated_wrong": 3
+      },
+      "design": "15962d5a44d06d865c594d04b0eba6438a3d6abe7839e8f1914562d4654e1135",
+      "inputs": "9ae90fb6635080b8d39907430e44bbc31d02af4663d1bd49c2afc9434967b438",
+      "single": {
+        "correct": 7,
+        "novel_held": 19,
+        "novel_wrong": 1,
+        "repeated_held": 3
+      },
+      "three": {
+        "correct": 7,
+        "novel_held": 20,
+        "repeated_held": 3
+      }
+    },
+    "espeak": {
+      "test": "transport-espeak/1",
+      "source": "Piper 1.9.2 bundled eSpeak NG native synchronous rule synthesizer only",
+      "engine": "1.52.0.1",
+      "design": "07768ac2f2d006807e66db84f26c2a05f4a5f0eec4e25e8bde753809d541edee",
+      "manifest": "cd303d2345b21cbf4226a15da1055886ee9aa1f4e2a6ecf7680b3416889b695f",
+      "source_data": {
+        "cmn_dict": "2a41ddab7213d0284a984def6b40c72cbc40b346d3220db08c6ae324f46d59aa",
+        "intonations": "c4ff28c76c30cf7d9f07643e08ec39e68769ef648098269b5c0ab7731218e219",
+        "lang/sit/cmn": "a130a38e3b622735c2401cb37f6719f46995e84a133729185cef9a543ec0b072",
+        "lang/sit/cmn-Latn-pinyin": "14c2fc097db280416b688c2bf97de2e5da532c279754020fde7bf6cd624cdd10",
+        "phondata": "e4e698524686da9e207c79c1e6c896a024b0b4412741cdd28f059ebae0a78112",
+        "phonindex": "228460a9c89e0b9bf2439d5cc19b4a4799b096696c3a95d1dbcfe637582d205b",
+        "phontab": "37d4ac19d889676ff6e48f10e1ca3d285c6ac59a923419c3a565af963a14b426"
+      },
+      "library_sha": "fa26638f67115ae7a278e23d84905efacbf1913a6abe1094928f883e7c0a51c4",
+      "settings": {
+        "notes": "phoneme cross-check with cmn-latn-pinyin ignores stress, pauses and spaces only",
+        "pad": 8000,
+        "source_hz": 22050,
+        "synthesis": "synchronous, library defaults, no punctuation",
+        "target_hz": 16000,
+        "text": "utf8 unmodified Hanzi",
+        "voice": "cmn"
+      },
+      "verified_symbols_and_tones": 20,
+      "exact_symbols_with_spacing_stress": 14,
+      "references": {
+        "准备好了": "193bf52a7a0e98d6554771c6510225ab145625715bf4836b889cb1fb5c17dfba",
+        "结束": "a47b5aa7143b0c47031cf8ed22ebeafadd623b7b9408debe0bf35db642b48eb3",
+        "出发": "96d442cc707fd45503ebabf4618bad4a320e9b9556b9ded2a09f2e116964b0d7",
+        "甲站": "aa6b1a396d6204d52ecade69e6fe364920c38e3755861f4c768537bc9bcd092b",
+        "九点开门": "91b8455d19ded4255eacf940bbefa79dc85d4b1b6954c5cee516e992d0b8b3dd",
+        "开始": "07ae48f1d337b6ed51247d740e65212708ec14288eaea44d95dca38ec45da52c",
+        "蓝色门牌": "43ae80415b2d0088aa171c26b077c90ddf9b6754b9584c8302a51ef652243543"
+      },
+      "veto": [
+        "9ac157059c261ef0f9f882cdbf0ce53603e302745632db6228f4385c94d98ca1",
+        "fb413e8aa7d41e5b9cc888645c8d0006cd3b57200ad3217f091632e9824fb37b",
+        "3b2238178cd884f68f696981d5e2c6b87fc71513a0d9d7c4fa1b174352f1318b"
+      ],
+      "packages": {
+        "numpy": "2.5.5",
+        "av": "19.1.0",
+        "dtaidistance": "2.5.1"
+      },
+      "counts": {
+        "before": {
+          "correct": 0,
+          "held": 7,
+          "wrong": 0,
+          "outside_match": 0,
+          "outside_held": 13
+        },
+        "after": {
+          "correct": 0,
+          "held": 7,
+          "wrong": 0,
+          "outside_match": 0,
+          "outside_held": 13
+        }
+      },
+      "same_thresholds": {
+        "maximum": 0.46,
+        "separation": 0.07
+      },
+      "lost_correct": [],
+      "eliminated_wrong": [],
+      "original_pilot_rescored": false,
+      "asr": false
+    },
+    "espeak_distance": {
+      "known_close": 7,
+      "known_nearest_agrees": 2,
+      "known_weak": 7,
+      "outside_close": 13,
+      "outside_weak": 13
+    },
+    "legacy_fixture_source": {
+      "batches": [
+        "sounds.py",
+        "more_sounds.py"
+      ],
+      "common_voice": "zh_CN-chaowen-medium.onnx",
+      "sha256": "83a5268616ad0aa2d3e2b67158824b5e23b24e0973473ce28859c059457b824e",
+      "generators": [
+        "b8cdb4ce2755683709e01709aa5496a97039f1d4030f1935a0452ebd0bba8461",
+        "65ef57b190dc6817cf44cf675da00cd5901f2fa157673063e0913f46fbf5a9c4"
+      ]
+    },
+    "digests": {
+      "ablate.json": "a2db52995db4dbb00dd3491ac91899fe6c5c55eb720c02baa60cd592e9e28741",
+      "by-example.json": "9606b9ee1e66311dfca1b0aaa4ddd5500e9c880961d797bd07951d3427eafaf5",
+      "design.json": "82bb2a5f2f80753ae2501fbcfb2a6d5845300666adeb545d7c280332f1c83aa7",
+      "espeak-distance.json": "5f25c1f5d481b1b02f343cc2be1f79a1ab80858eadfc51cae3019e22717072a9",
+      "espeak-manifest.json": "cd303d2345b21cbf4226a15da1055886ee9aa1f4e2a6ecf7680b3416889b695f",
+      "espeak-result.json": "45f131c896e113094a1c654dad7bad0736bf74c2911e82b54590de7c7e38cc02",
+      "gate.json": "1f6f179ede4c35f79c54962292674c538dcde8c3236e9b4c2cc066f94fcdc94a",
+      "holdout-inputs.json": "9ae90fb6635080b8d39907430e44bbc31d02af4663d1bd49c2afc9434967b438",
+      "holdout-result.json": "8d959423f75fa7277c828254a94a08d8819b090c107ed28abd31a4c5ffe915d0",
+      "holdout.json": "15962d5a44d06d865c594d04b0eba6438a3d6abe7839e8f1914562d4654e1135",
+      "inputs.json": "172d94b125a07b61682acd9453f4fd45830fff1e1ca880d3a4c57933350bcf5f",
+      "outcomes.json": "ca62e60356b590a0207d618d37d3435ce62db39d25da1e02b43ff0a4389b1e37",
+      "paired-inputs.json": "85add2ca6165aaf39bce6607c2464c44c0d9dae9c4e842ee43d1c82876b70d6a",
+      "paired.json": "07768ac2f2d006807e66db84f26c2a05f4a5f0eec4e25e8bde753809d541edee",
+      "replicates.json": "7f3875fc0f3d7fe932c681a7a4f1c2fd58f4e2cb36c4f5b6914298980fdd47db",
+      "responses.json": "9456ad3e55ef02ba0fb3358207b06c03b61d048d2354e87c74cc92d0a8a3a625",
+      "scores.json": "060c32ee3d596403c1211b000af403ff640dc190ec46cfdf0a411f87b0487321",
+      "sources.json": "839b89cd7c931818411fda9e544e7d6c9724a1253b4e4855915eac8c2889be75",
+      "symbols.json": "6f56257a2ae892748f3e2d67f260502cf75ba9b2de7f430f471da16c2d637fb5"
+    }
+  },
+  "audio_boundary": {
+    "model": "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba",
+    "engine": "media-extract/2:a9ce292a6adf936471328a37b16f02267d3c7d25b3777cec806fb3c7bc66f0aa",
+    "rate": 16000,
+    "model_calls": 20,
+    "cases": [
+      {
+        "known": "甲站",
+        "window": [
+          25540,
+          41593
+        ],
+        "state": "boundary",
+        "direct_match": false,
+        "context_match": false
+      },
+      {
+        "known": "乙站",
+        "window": [
+          25540,
+          41752
+        ],
+        "state": "boundary",
+        "direct_match": false,
+        "context_match": false
+      },
+      {
+        "known": "北京站",
+        "window": [
+          25540,
+          45184
+        ],
+        "state": "boundary",
+        "direct_match": true,
+        "context_match": false
+      },
+      {
+        "known": "上海站",
+        "window": [
+          25540,
+          45228
+        ],
+        "state": "boundary",
+        "direct_match": true,
+        "context_match": false
+      },
+      {
+        "known": "广州站",
+        "window": [
+          25540,
+          44767
+        ],
+        "state": "boundary",
+        "direct_match": true,
+        "context_match": false
+      },
+      {
+        "known": "南京站",
+        "window": [
+          25540,
+          45577
+        ],
+        "state": "boundary",
+        "direct_match": true,
+        "context_match": false
+      },
+      {
+        "known": "西安站",
+        "window": [
+          25540,
+          46565
+        ],
+        "state": "boundary",
+        "direct_match": false,
+        "context_match": false
+      },
+      {
+        "known": "深圳站",
+        "window": [
+          25540,
+          46270
+        ],
+        "state": "boundary",
+        "direct_match": false,
+        "context_match": false
+      },
+      {
+        "known": "杭州站",
+        "window": [
+          25540,
+          46806
+        ],
+        "state": "boundary",
+        "direct_match": true,
+        "context_match": false
+      },
+      {
+        "known": "成都站",
+        "window": [
+          25540,
+          46150
+        ],
+        "state": "boundary",
+        "direct_match": false,
+        "context_match": false
+      }
+    ],
+    "states": {
+      "boundary": 10
+    },
+    "agree_wrong": 0,
+    "direct_matches": 5,
+    "context_matches": 0
+  },
+  "video_mid_gap": {
+    "model": "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba",
+    "engine": "media-extract/2:a9ce292a6adf936471328a37b16f02267d3c7d25b3777cec806fb3c7bc66f0aa",
+    "rate": 16000,
+    "model_calls": 20,
+    "cases": [
+      {
+        "known": "甲站",
+        "window": [
+          24740,
+          41593
+        ],
+        "state": "disputed",
+        "direct_match": false,
+        "context_match": false
+      },
+      {
+        "known": "乙站",
+        "window": [
+          24740,
+          41752
+        ],
+        "state": "disputed",
+        "direct_match": false,
+        "context_match": false
+      },
+      {
+        "known": "北京站",
+        "window": [
+          24740,
+          45184
+        ],
+        "state": "agreed",
+        "direct_match": true,
+        "context_match": true
+      },
+      {
+        "known": "上海站",
+        "window": [
+          24740,
+          45228
+        ],
+        "state": "agreed",
+        "direct_match": true,
+        "context_match": true
+      },
+      {
+        "known": "广州站",
+        "window": [
+          24740,
+          44767
+        ],
+        "state": "boundary",
+        "direct_match": true,
+        "context_match": false
+      },
+      {
+        "known": "南京站",
+        "window": [
+          24740,
+          45577
+        ],
+        "state": "agreed",
+        "direct_match": true,
+        "context_match": true
+      },
+      {
+        "known": "西安站",
+        "window": [
+          24740,
+          46565
+        ],
+        "state": "agreed",
+        "direct_match": true,
+        "context_match": true
+      },
+      {
+        "known": "深圳站",
+        "window": [
+          24740,
+          46270
+        ],
+        "state": "agreed",
+        "direct_match": false,
+        "context_match": false
+      },
+      {
+        "known": "杭州站",
+        "window": [
+          24740,
+          46806
+        ],
+        "state": "disputed",
+        "direct_match": true,
+        "context_match": false
+      },
+      {
+        "known": "成都站",
+        "window": [
+          24740,
+          46150
+        ],
+        "state": "disputed",
+        "direct_match": false,
+        "context_match": true
+      }
+    ],
+    "states": {
+      "disputed": 4,
+      "agreed": 5,
+      "boundary": 1
+    },
+    "agree_wrong": 1,
+    "direct_matches": 6,
+    "context_matches": 5
+  },
+  "scope_and_rebuild": {
+    "baseline_inputs": 96,
+    "profiles": 2,
+    "queries": 24,
+    "negative_controls": [
+      "cross_owner_token",
+      "mixed_examples",
+      "stale_reader_after_pause",
+      "paused_example",
+      "stale_copy_after_pause",
+      "restored_but_unindexed",
+      "withdrawn_reimport",
+      "stale_retire",
+      "withdrawn_after_rebuild",
+      "backup_rollback",
+      "old_instance_after_move"
+    ],
+    "second_project_unchanged": true,
+    "paused": 1,
+    "revoked": 1,
+    "recovered_active": 94,
+    "restored_paused": 1,
+    "cold_profiles": 0,
+    "original_intact": true,
+    "model_calls": 0,
+    "temporary_removed": true
+  },
+  "offline_checks": {
+    "synthetic": true,
+    "contradictions_rejected": [
+      "vision.projects.gpu.unique_inputs",
+      "vision.projects.gpu.sampled_frames",
+      "vision.adapter",
+      "vision.model",
+      "vision.status",
+      "vision.gpu.status",
+      "vision.projects.gpu.status",
+      "status",
+      "hardware.free_mib",
+      "hardware.gpu_utilization",
+      "tests.total",
+      "windows_acl_isolation",
+      "vision.gpu.free_mib_live",
+      "vision.gpu.infer_ms"
+    ],
+    "private_flag_rejected": true,
+    "initial_miss_followed_by_qualified_sample": true,
+    "invalid_admission_denied": [
+      "scheduled_invalid_gpu_utilization",
+      "scheduled_invalid_free_mib",
+      "scheduled_invalid_total_mib"
+    ],
+    "legacy_reader": {
+      "legacy_manifest": "2a6d29a85c008e3a19f1737ad18745ec8ecf3b7f7cf3ccb7879b7f5bd9387bbc",
+      "python_functions_equivalent_to_prior_publisher": true,
+      "synthetic_reader_only": true,
+      "selected_input_unchanged": true,
+      "temporary_removed": true,
+      "exit_codes": {
+        "valid": 0,
+        "partial": 3,
+        "too_big": 2,
+        "duplicate": 2,
+        "unknown": 2,
+        "damaged": 2,
+        "gpu_busy": 2,
+        "invalid_cosine": 2,
+        "malformed_detail": 2,
+        "bad_clock": 2
+      }
+    }
+  },
+  "regression": {
+    "project": {
+      "fingerprint": "b30d0fc406021663b7da423a50bf665810aa4ff003f7319463adeca37f1d76f8",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 61,
+          "skipped": 0,
+          "total": 61
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 74,
+          "skipped": 0,
+          "total": 74
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 106,
+          "skipped": 1,
+          "total": 107
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 63,
+          "skipped": 0,
+          "total": 63
+        }
+      ],
+      "complete": true,
+      "ran": 3,
+      "reused": 1,
+      "totals": {
+        "passed": 304,
+        "failed": 0,
+        "skipped": 1,
+        "expected_or_todo": 0,
+        "total": 305
+      },
+      "model_calls": 0
+    },
+    "complete_reopen_reused": 4,
+    "outside_queue": {
+      "test": "project_lab.test_origins.Origins.test_portable_group_and_incomplete_transition",
+      "passed": true
+    },
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "without_media_or_project": {
+      "passed": true,
+      "suites": {
+        "core": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 562,
+            "skipped": 12,
+            "total": 574
+          },
+          "log_bytes": 70939,
+          "seconds": 557.214,
+          "status": "ok"
+        },
+        "node": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "tap",
+            "passed": 14,
+            "skipped": 0,
+            "total": 14
+          },
+          "log_bytes": 2730,
+          "seconds": 0.719,
+          "status": "ok"
+        },
+        "plugin": {
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 218,
+            "skipped": 0,
+            "total": 218
+          },
+          "log_bytes": 25694,
+          "seconds": 23.572,
+          "status": "ok"
+        }
+      }
+    }
+  },
+  "earlier_video_sensitivity": [
+    {
+      "cases": 30,
+      "count_removed": 1,
+      "errors": 0,
+      "example": null
+    },
+    {
+      "cases": 435,
+      "count_removed": 2,
+      "errors": 0,
+      "example": null
+    },
+    {
+      "cases": 4060,
+      "count_removed": 3,
+      "errors": 0,
+      "example": null
+    },
+    {
+      "cases": 27405,
+      "count_removed": 4,
+      "errors": 1,
+      "example": {
+        "before": [
+          [
+            14,
+            26,
+            29,
+            26
+          ],
+          [
+            21,
+            30,
+            29,
+            28
+          ]
+        ],
+        "excluded": [
+          "video_6508",
+          "video_1560",
+          "video_2292",
+          "video_9722"
+        ],
+        "ranks": [
+          [
+            11,
+            26,
+            25,
+            22
+          ],
+          [
+            18,
+            26,
+            25,
+            24
+          ]
+        ],
+        "target": "video_394",
+        "wrong": 1
+      }
+    }
+  ],
+  "hosted": {
+    "run": 52058969393,
+    "commit": "1cd13b080a92bb4d94640d20f37c288ddff52cd9",
+    "jobs": [
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "job_id": 160967306859,
+        "conclusion": "success",
+        "tests": [
+          "Ran 113 tests in 4.344s",
+          "Ran 305 tests in 23.984s"
+        ]
+      },
+      {
+        "name": "public (windows-2022, 3.14)",
+        "job_id": 160967307221,
+        "conclusion": "success",
+        "tests": [
+          "Ran 113 tests in 33.937s",
+          "Ran 305 tests in 225.951s"
+        ],
+        "launcher": {
+          "manifest": "1650661d97ab23bb9e376ebce7d68020e5c10d04b6ddea5b46a1088040442a96",
+          "cpu": {
+            "input_frames": 32,
+            "provider": "CPUExecutionProvider",
+            "query_inferences": 0,
+            "reference_images": 2,
+            "removed": true,
+            "resumed": 2,
+            "retrievals": 6,
+            "sampled_frames": 7,
+            "secondary_changes": 2,
+            "swapped_and_restored": true,
+            "unique_inputs": 26,
+            "withdrawal_blocked": 2
+          },
+          "groups": {
+            "learning": "pass",
+            "motion": "pass",
+            "recovery": "pass",
+            "review": "pass"
+          },
+          "gpu_confirmed": false
+        }
+      },
+      {
+        "name": "isolated-video",
+        "job_id": 160969578071,
+        "conclusion": "success",
+        "boundary": {
+          "distinct": true,
+          "matched": 14,
+          "temporary_removed": true,
+          "private_approved": false,
+          "sessions": [
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "zero_capabilities": true,
+                "positive_read": true,
+                "job_membership": true,
+                "single_process": true,
+                "denied_read": true,
+                "denied_write": true,
+                "loopback_not_connected": true,
+                "extra_process_denied": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            },
+            {
+              "checks": {
+                "appcontainer_token": true,
+                "zero_capabilities": true,
+                "positive_read": true,
+                "job_membership": true,
+                "single_process": true,
+                "denied_read": true,
+                "denied_write": true,
+                "loopback_not_connected": true,
+                "extra_process_denied": true
+              },
+              "cpu_verified": true,
+              "cross_lesson_denied": true,
+              "lesson_withdrawal": true
+            }
+          ]
+        }
+      }
+    ],
+    "artifacts": [
+      {
+        "id": 17955967253,
+        "name": "Cognitive-OS-Offline-Reader",
+        "digest": "sha256:2e9fb4435592c52fe28f9049bcd9619ba42d3b70df5fb17ae9a3d940ebc2d41a",
+        "bytes": 13690
+      },
+      {
+        "id": 17955942367,
+        "name": "Cognitive-OS-Windows-Vision",
+        "digest": "sha256:9eb1a8232dd48a108a54f1ecbfd4a7ff0f3d08ec7b07f95766dc248e49bb4261",
+        "bytes": 143672852
+      }
+    ]
+  },
+  "model_rebuild": {
+    "active": 96,
+    "verified_caches": true,
+    "before_unchanged": 144,
+    "withdrawn": "213255",
+    "remaining": 95,
+    "old_version_blocked": true,
+    "missing_example_blocked": true,
+    "after_counts": {
+      "novel_held": 46,
+      "novel_wrong": 2,
+      "held": 15,
+      "correct": 9
+    },
+    "other_bank_unchanged": 72,
+    "original_unchanged": true,
+    "partial_blocked": true,
+    "stages": [
+      {
+        "profile": "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+        "total": 96,
+        "reused": 0,
+        "encoded": 8,
+        "stop": "limit",
+        "seconds": 8.58
+      },
+      {
+        "profile": "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+        "total": 96,
+        "reused": 8,
+        "encoded": 88,
+        "stop": "complete",
+        "seconds": 32.845
+      },
+      {
+        "profile": "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad",
+        "total": 96,
+        "reused": 0,
+        "encoded": 8,
+        "stop": "limit",
+        "seconds": 13.793
+      },
+      {
+        "profile": "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad",
+        "total": 96,
+        "reused": 8,
+        "encoded": 88,
+        "stop": "complete",
+        "seconds": 86.78
+      }
+    ]
+  },
+  "video_rescore": {
+    "prior_digest_matched": true,
+    "predictions": "aa53a66223841bef30de38d94ab3b5e64cc447d942e757afd7a184d241ad69b7",
+    "frame_count": 15629,
+    "selected": 150,
+    "aggregate": {
+      "siglip": {
+        "total": 41,
+        "both": 13
+      },
+      "openclip32": {
+        "total": 41,
+        "both": 13
+      }
+    },
+    "place": {
+      "mid": {
+        "rows": {
+          "same_wrong": 9,
+          "same_right": 10,
+          "openclip32_only": 6,
+          "siglip_only": 3,
+          "differ_both_wrong": 2
+        },
+        "by_class": {
+          "Indoors in the living room or bedroom": {
+            "same_wrong": 8,
+            "openclip32_only": 3,
+            "same_right": 2,
+            "siglip_only": 2,
+            "differ_both_wrong": 1
+          },
+          "Indoors in the kitchen": {
+            "same_right": 8,
+            "openclip32_only": 3,
+            "siglip_only": 1
+          },
+          "Outdoors": {
+            "same_wrong": 1,
+            "differ_both_wrong": 1
+          },
+          "Indoors in the bathroom": {}
+        },
+        "answer_key_upper_bound": 19
+      },
+      "mean": {
+        "rows": {
+          "same_wrong": 11,
+          "same_right": 14,
+          "openclip32_only": 2,
+          "siglip_only": 2,
+          "differ_both_wrong": 1
+        },
+        "by_class": {
+          "Indoors in the living room or bedroom": {
+            "same_wrong": 9,
+            "same_right": 2,
+            "openclip32_only": 2,
+            "siglip_only": 2,
+            "differ_both_wrong": 1
+          },
+          "Indoors in the kitchen": {
+            "same_right": 12
+          },
+          "Outdoors": {
+            "same_wrong": 2
+          },
+          "Indoors in the bathroom": {}
+        },
+        "answer_key_upper_bound": 18
+      }
+    },
+    "model_calls": 0
+  },
+  "image_to_video": {
+    "known_old_footage": true,
+    "selected": 18,
+    "usable": 17,
+    "excluded": [
+      "video_1757"
+    ],
+    "views": "center time",
+    "prediction_digest": "4896d98f6fda6bd6ce4c67770ed300c31d7a8d78113f532713002e6a5073248a",
+    "reused_per_profile": 96,
+    "new_encodings_per_profile": 17,
+    "query_model_calls": 0,
+    "temporary_removed": true,
+    "counts": {
+      "original": {
+        "agreement": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 11,
+          "novel_held": 6,
+          "novel_wrong": 0
+        }
+      },
+      "reject0": {
+        "agreement": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 11,
+          "novel_held": 6,
+          "novel_wrong": 0
+        }
+      },
+      "reject1": {
+        "agreement": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 11,
+          "novel_held": 6,
+          "novel_wrong": 0
+        }
+      }
+    }
+  },
+  "photo_reference": {
+    "original30": {
+      "raw": {
+        "correct": 14,
+        "wrong": 8,
+        "held": 6,
+        "novel_held": 0,
+        "novel_wrong": 2
+      },
+      "photos": {
+        "correct": 0,
+        "wrong": 0,
+        "held": 28,
+        "novel_held": 2,
+        "novel_wrong": 0
+      }
+    },
+    "followup17": {
+      "raw": {
+        "correct": 7,
+        "wrong": 3,
+        "held": 1,
+        "novel_held": 4,
+        "novel_wrong": 2
+      },
+      "photos": {
+        "correct": 1,
+        "wrong": 0,
+        "held": 10,
+        "novel_held": 6,
+        "novel_wrong": 0
+      }
+    },
+    "post_hoc": true,
+    "reference_images": 24,
+    "model_calls": 0,
+    "reference_hash": "b0658ecc746e395dd5300e41ffce3831a5ae771715c3f13a9683f5a34ab40946"
+  }
+}
