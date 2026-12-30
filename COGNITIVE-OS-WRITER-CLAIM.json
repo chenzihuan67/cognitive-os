@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230150058-install-reservation",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 15:00:58 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 15:11:34 UTC",
+  "status": "Cloud Linux isolated synthetic only. Studio checks manifest and weight conflicts around download reservation. Task holds survive unavailable snapshots and block stale approval actions. Two complete kits verified old and new transfer status, preserved an unapproved record after rollback, and withheld manual and automatic switching until closure. Python 675 passed, 4 Windows skipped, Node 344 passed and 64 archive groups. Tree 9dd13fb30f2b1e8bb64b05d912e3d3786ea62e2f patch SHA256 6ff932a3cdca6047d5d8e2595f6bea57a88a2b42380351d37fd4899360a3595b. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Check the original managed engine and permission boundary between reservation and pull. Require trusted manager, signed target and verified recovery before activation."
 }
