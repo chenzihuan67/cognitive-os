@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230112349-butler-entry",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 11:23:49 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 11:34:51 UTC",
+  "status": "Cloud Linux isolated synthetic only. Protected original Butler entry, migration and evidence dependencies. Interrupted incomplete trial resumed on original version. Independently read accepted report offline from prior kit with no activation. Python 616 passed, 4 Windows skipped, Node 301 passed, 64 archived exercises. 138 files, 100 retained entries. Tree 9f0b14af7f5b89626eb8b11cf747fb9da098fce3 patch SHA256 7264161aa7137e8a98f42fa4fff0ddc396eb5812c5f446d44d6bf5d02691a8f3. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Next address confirmed OCR and knowledge dependencies missed by candidate preflight. Require trusted manager, signed target and verified recovery before Windows activation."
 }
