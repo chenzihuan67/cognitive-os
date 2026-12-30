@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230020329-formal-models",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230021102-probe-timeouts",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 02:03:29 UTC",
-  "scope": "Cumulative shipment only. Leave prior files and baseline intact. Omit independently added standalone trial from the new candidate, retain original Studio and model profiles. Verify source and kit boundaries and replay, no use of trial or Windows changes.",
+  "claimedAt": "2026-12-30 02:11:02 UTC",
+  "scope": "Isolated formal candidate. Distinguish a timed-out required local check from an invalid candidate in Ship without retry, weakened gates, downloads, deployment or use of Windows. Check compatibility with existing delivery, status and recovery.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 02:09:45 UTC",
-  "status": "Cloud Linux isolated original Studio delivery candidate and full source archive verified without obsolete standalone trial. 132 paths including 43 new and 89 modified, no deletions vs fd3b19d. Tree 2828b6d2f356de0b1607a6adee9ea42831c0cbf4 patch SHA256 564b582ddd99228f959f39f79cb2f3d7aff3bec50f5f3ac81cbf7f56f03586c9. A concurrent synthetic health check exited 1. Isolated tracing, serial probe and clean replay passed. Cause of first failure not established. No Windows receipt, cleanup, activation, signing, deployment or experiment push.",
-  "next": "Keep fd3b19d and order unchanged while in flight. Check nonzero concurrent health probe diagnosis and preserve verified original capabilities. Respect existing order and signature, recovery and trial isolation limits."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
