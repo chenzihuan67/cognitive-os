@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230013654-model-capabilities",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230014806-chat-resources",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 01:36:54 UTC",
-  "scope": "Isolated original Studio, chat and model lab capability labels and actions, only existing readouts and synthetic fixtures. No Windows actions, experiment push or new endpoints.",
+  "claimedAt": "2026-12-30 01:48:06 UTC",
+  "scope": "Original Studio chat and model lab. Make visible memory and residency constraints understandable before new sends and on queued requests. Preserve role filtering, thresholds, original request IDs and readback. Isolated synthetic cases only, no branch or order edits.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 01:47:35 UTC",
-  "status": "Cloud Linux isolated Studio. Engine-reported capabilities on explicit owner details, lab and chat checks, no guessing from labels. Rechecked provenance, permission and version. Prior task representation unchanged. Tree 1ffd496d8db860ff4fa3a55ac0a6a9df1f5b2d1f patch SHA256 cd0058ca52cdd464f1220d3691fa096bce91c8d37a8958d96b2006a7ed8c2ee9. Clean replay, synthetic browser 360/1100, Python 420 passed 4 Windows skips, Node 141. No Windows receipt, installation, cleanup, signing, deployment or experiment push.",
-  "next": "Keep fd3b19d and the outstanding order unchanged. Check low memory and competing resident model feedback and resuming existing requests in original chat and lab."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
