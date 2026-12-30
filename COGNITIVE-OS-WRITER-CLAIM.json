@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230135422-entry-check",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230141701-model-names",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 13:54:22 UTC",
-  "scope": "Correct original existing-workspace preflight selection and signature wording, read-only selection validation, confirmation freshness, related handoff metadata and synthetic regression tests. Isolated Linux only. Preserve experiment HEAD and exchange, no host operations.",
+  "claimedAt": "2026-12-30 14:17:01 UTC",
+  "scope": "Align original Studio local owner model installation choices with the actual raw catalog refusal rules, handle unavailable, hidden and stale entries, preserve exact authorization and recovery, and verify matching web scripts. Isolated Linux synthetic only. Preserve experiment HEAD and exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 14:15:38 UTC",
-  "status": "Cloud Linux isolated synthetic only. Existing workspace entry distinguishes selection, registration and unchecked signatures. Preflight rejects damaged records, stale confirmations and keeps trial recovery. Original page follows the full version after storage failure and reload. Entry and JS pairing rechecked after initial mismatch. Isolated recheck passed with unchanged timeout after one parallel timeout. Python 664 passed, 4 Windows skipped, Node 337 passed, 64 final archive groups. 111 retained entries. Tree 6aa6d572d3f7108d14b9310a9f821af1b545b933 patch SHA256 53a133b844bfe72d41fa88f2382e82bdc522aec9a0dcad1eec4c3e4085a62f9b. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and exchange. Integrate only when permitted. Synthetic model list with registry prefix and different digest offers fresh download in original owner UI although backend refuses. Align refusal-only matching without extending grants. Require trusted manager, signed target and verified recovery before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
