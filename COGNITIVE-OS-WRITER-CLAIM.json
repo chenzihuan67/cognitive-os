@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230094035-import-proof",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230095658-import-current",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 09:40:35 UTC",
-  "scope": "Cloud Linux synthetic only. Bind owner-managed GGUF imports to the selected bytes, tag and manifest. Distinguish historical directory receipts in Studio without deriving trust from a bare tag. No experimental branch, exchange or real machine changes.",
+  "claimedAt": "2026-12-30 09:56:58 UTC",
+  "scope": "Cloud Linux synthetic only. Check the current primary weight identity for Studio imports before use, keep legacy receipts readable and preserve unload and explicit permissions. No experiment, orders or Windows changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 09:53:39 UTC",
-  "status": "Cloud Linux synthetic only. Ordinary Studio-owned GGUF imports checked against the exact manifest, primary layer, weight bytes and process. Directory-only receipts remain readable and do not derive test grants. Verified old and new receipts after cold restore. Replayed 138 files, 94 entries. 528 Python passed, 4 Windows skips, 270 Node passed. Tree 807912fb250f1286c38384bdcb2c2e0a7911e88d patch SHA256 bb5d795b0740692418814ecf7ded014bee0130a113bdec14d209ff4764539aeb. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Require trusted manager, signed target and verified recovery before Windows activation. Check post-import selection and changed files separately from historical receipt reads."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
