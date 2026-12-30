@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230010413-local-receipt",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 01:04:13 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 01:10:13 UTC",
+  "status": "Cloud Linux isolated original Studio: task ID reconciliation on missing registration/execution reply. Synthetic loopback HTTP at 360/1100, submit + run responses and one snapshot dropped, same task after reload, one explicit run, original answer read, no replay. Python 417 pass, 4 Windows skips, Node 95 pass. Tree 090c12d1aa3b03e67e20a4444950df3f99e2a558 patch SHA256 3cb1e642d2918bbb7a3d9c9d17cb863dc5affd08fecda270bba203faaddca1bd. No actual Windows, model install, cleanup, deployment, order receipt or experiment push.",
+  "next": "Keep fd3b19d and existing order. Reconcile composer and chat behavior on catalog loss, model version change and recovery while retaining drafts."
 }
