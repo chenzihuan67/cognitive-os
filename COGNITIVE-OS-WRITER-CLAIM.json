@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230203014-fresh-local",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 20:30:14 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
+  "releasedAt": "2026-12-30 20:30:39 UTC",
+  "status": "Packaged frozen PR 6 5c9a9d1c source for independent first installation. Linux synthetic ZIP extraction, recheck, Ship health and reopened model list (5) passed. No change to original signing request, trust, workflow or live instance. No Windows activation confirmed.",
+  "next": "Verify existing publication only, no retry. Fresh first install does not reuse remote sessions or authorizations."
 }
