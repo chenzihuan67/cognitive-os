@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230170808-registration",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 17:08:08 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 17:30:29 UTC",
+  "status": "Cloud Linux isolated synthetic only. Studio checks the selected model before and after metadata lookup for text, prewarm, vectors and unload. Changed versions refuse unused registrations, wrong receipt IDs retain the original without execution. Follow-up preserves draft on refused unload. Two archive readers, four queued records, one accepted report, cold restore and disposable manager rollback checked. 142-file cumulative replay. Tree 3fb23323ff3014f601b226b8ce8c514432a49ed1 patch SHA256 b71dd19cc0c6b26cebaea27cbabce8e44d07803a781060daff4572a70ea22d8e. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Next check model switching and stale details on the original Studio pages. Verify trusted manager, signed target and recovery before activation."
 }
