@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230045353-hub-review",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 04:53:53 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 05:01:08 UTC",
+  "status": "Cloud Linux synthetic. Owner-authorized knowledge drafts recheck hub identity, source and policy before dispatch and return. Explicit promotion retains provenance through previous reader restore. Tree 78b86e508d5dec657594a9766fd73efe8a0a2df3 patch SHA256 37609e4b71d77f220454deaffb315c7fe2f0972e24ba78a368b85b080be01c4f. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Reconcile accumulated changes when permitted. Check original dialogue policy withdrawal between selecting executor and sending prompt."
 }
