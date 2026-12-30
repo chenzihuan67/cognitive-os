@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230164640-queue-spec",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230170808-registration",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 16:46:40 UTC",
-  "scope": "Original task cards and manual execution conditions in Studio, chat and lab. Isolated synthetic Linux only. Preserve experiment and exchange.",
+  "claimedAt": "2026-12-30 17:08:08 UTC",
+  "scope": "Keep original model metadata tied to its version at Studio request registration and readback. Isolated Linux synthetic use only. Preserve experiment and exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 17:07:07 UTC",
-  "status": "Cloud Linux isolated synthetic only. Original model task cards show registered VRAM thresholds. Warmup needs a verified device read. Version changes during the final GPU or runner read blocked before model calls. Accepted answers with incomplete thresholds stay readable and downloadable without starting follow-up. 360/1100 browser checks and two temporary supervised packages booted, reopened and rolled back. 698 Python passed, 4 Windows skipped, 378 Node and 64 isolated groups passed. Tree edc4e6a8d5b0e2ce75ec365a7fe82ecb01e018cd patch SHA256 9b5d0360c3e29f62b6f5f34926dfb6ce41f2e153f7c24551126874cf0f6db71c. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Check model identity during registration for warmup, vector and release. Require trusted manager, signed target and verified recovery before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
