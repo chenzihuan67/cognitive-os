@@ -38,73 +38,129 @@ def suggest(current, route, approval=None):
         raise ValueError("invalid advice") from None
 
 
-def _fixture(current):
+_PROTOCOLS = ("chat", "messages", "responses")
+
+
+def _check_protocol(current, protocol):
     from time import monotonic
 
+    if type(protocol) is not str or protocol not in _PROTOCOLS:
+        raise ValueError("unsupported offline protocol")
+    question = prompt(current)
     template = "catalog" if current[1] == "booking3" else "booking3"
     text = json.dumps(dict(template=template, color="blue"))
 
     def fixture(route, request, deadline):
+        # Check the wire shape separately from the codec. Never send a request.
+        if protocol in ("chat", "messages"):
+            expected = dict(model="demo", max_tokens=128,
+                            messages=[dict(role="user", content=question)])
+        else:
+            expected = dict(model="demo", input=question, max_output_tokens=128, store=False)
+        if request != expected:
+            raise ValueError("unexpected request")
+        if protocol == "chat":
+            return dict(model=route.model, choices=[dict(finish_reason="stop",
+                        message=dict(role="assistant", content=text))])
+        if protocol == "messages":
+            return dict(model=route.model, type="message", role="assistant",
+                        stop_reason="end_turn", content=[dict(type="text", text=text)])
         return dict(model=route.model, status="completed", output=[
             dict(type="message", role="assistant", status="completed", content=[
                 dict(type="output_text", text=text)])])
 
-    route = Route("synthetic", "responses", "demo", 128)
-    permission = Approval(route, prompt(current), exchange=fixture, deadline=monotonic()+30,
+    route = Route("synthetic", protocol, "demo", 128)
+    permission = Approval(route, question, exchange=fixture, deadline=monotonic()+30,
                           cost_source="api", max_extra=0)
-    return suggest(current, route, permission)
+    return suggest(current, route, permission), permission.receipt()
 
 
-def offline_check():
+def _compare(current, protocol, *, guard=None):
+    """Compare against the selected revision. No protocol may rescue a failed one."""
+    if type(protocol) is not str or protocol not in (*_PROTOCOLS, "all"):
+        raise ValueError("unsupported offline protocol")
+    expected = preview(current, "catalog" if current[1] == "booking3" else "booking3", "blue")
+    checked = {}
+    for name in _PROTOCOLS if protocol == "all" else (protocol,):
+        if guard is not None:
+            guard()
+        plan, receipt = _check_protocol(current, name)
+        if (plan != expected or type(receipt) is not dict or receipt.get("dispatched") is not True
+                or receipt != dict(state="delivered", dispatched=True, capability="completion")):
+            raise ValueError("offline comparison failed")
+        checked[name] = receipt
+    return expected, checked
+
+
+def _fixture(current):
+    return _compare(current, "responses")[0]
+
+
+def offline_check(protocol=None):
     """Local fixture, not a network adapter. Accepts no project or credentials."""
-    return dict(mode="offline_fixture", plan=_fixture((0, "booking", "jade")))
+    current = (0, "booking", "jade")
+    if protocol is None:
+        return dict(mode="offline_fixture", plan=_fixture(current))
+    expected, checked = _compare(current, protocol)
+    if protocol == "all":
+        from .advice_check import check_boundaries
+        check_boundaries()
+    return dict(mode="offline_fixture", transport="memory", external_requests=0,
+                protocols=checked, plan=expected)
 
 
-def review(desk, project, slot, ask, show, *, clock=None):
+def review(desk, project, slot, ask, show, *, clock=None, protocol=None):
     """Foreground owner decision only. No reusable grant or project data in the prompt."""
     from time import monotonic
     from cognitive_os.studio_tools import require
-    from . import jobs, snapshots, workspace
+    from . import delivery, jobs, snapshots, workspace
 
+    if protocol is not None and (type(protocol) is not str or protocol not in (*_PROTOCOLS, "all")):
+        show("请选择 B chat、B messages、B responses 或 B all。未请求建议。")
+        return
     now = monotonic if clock is None else clock
     app = desk.app
-    require(type(app) is workspace.Rehearsal and app._mini_desk is desk, "仅限合成工作区")
     selected = slot, project
-    with desk.lock, app.transaction() as studio, desk.packs.transaction() as db:
-        require(app.selection == selected, "请重新选择项目")
-        desk.open_project(studio, project)
+    with delivery._selected(desk, project, slot) as (db, scope):
         epoch = app.selection_epoch
         current = snapshots.current(db, project)
         modules = jobs._generation(desk, db)
     deadline = now() + 120
+
+    def live():
+        require(app.selection_epoch is epoch and app.selection == selected
+                and now() < deadline and jobs._scope(desk) == scope, "建议已失效")
+
     # No database transaction or selection lock spans inference or console input.
-    plan = _fixture(current)
+    if protocol is None:
+        plan = _fixture(current)
+        names = "responses"
+    else:
+        plan, checked = _compare(current, protocol, guard=live)
+        names = " / ".join(checked)
     expected = current[0]
     _, template, color = plan["proposed"]
     require(plan["current"] == current and (template, color) != current[1:], "建议已变化")
 
-    def live():
-        require(app.selection_epoch is epoch and app.selection == selected
-                and now() < deadline, "建议已失效")
-
     def check(save=False):
-        with desk.lock, app.transaction() as studio, desk.packs.transaction() as db:
+        with delivery._selected(desk, project, slot, reserve_project=save) as (db, _):
             live()
-            desk.open_project(studio, project)
             require(jobs._generation(desk, db) == modules, "模块已变化")
             desk._check_review(db, project, expected, template, color, plan)
             live()
             if save:
                 result = snapshots.save(db, project, expected, template, color)
+                require(result == plan["proposed"] == snapshots.current(db, project), "建议版本回读不符")
                 live()  # Raise inside the transaction if append outlasted the review.
                 return result
 
     check()
-    show("离线模拟建议 · 仅本次选择有效，限时 120 秒，不授权导出")
+    show("离线模拟建议 · " + names + " · 仅文本 · 内存模拟，未联网或计费")
+    show("模拟文本已收到，方案尚未保存。仅本次选择有效，限时 120 秒，不授权导出。")
     workspace.show_change(plan, slot, show)
     check()
     if ask("输入 SAVE 追加此版，其他输入放弃建议 > ") != "SAVE":
         show("未保存")
         return
     result = check(save=True)
-    show("已保存 " + workspace.label(result) + "，需逐端重新授权")
+    show("已保存 " + workspace.label(result) + " · " + names + " 离线建议，需逐端重新授权")

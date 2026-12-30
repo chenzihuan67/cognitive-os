@@ -22,6 +22,7 @@ button.primary:hover:not(:disabled){background:#3348bb;color:white}
 .icon{width:36px;height:36px;padding:6px}
 svg{vertical-align:middle;flex:none}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.choiceGuide{display:block;margin:8px 0;line-height:1.6;color:var(--accent);overflow-wrap:anywhere}
 .spread{justify-content:space-between}
 .mobile{display:none}
 aside{background:var(--nav);color:#d3daec;display:flex;flex-direction:column;width:var(--side);position:fixed;inset:0 auto 0 0;padding:24px 16px 14px;overflow:auto;z-index:5}
@@ -70,6 +71,10 @@ h3{font-size:15px}
 .headline{margin-bottom:20px}
 #topDevice{font-size:13px}
 #status:empty{display:none}
+#localRecovery,#recovery{padding:12px 16px;margin-bottom:14px;background:#fff2dc;color:#75410c;font-size:14px}
+#localRecovery p,#recovery p{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;overflow-wrap:anywhere}
+#localRecovery p+p,#recovery p+p{margin-top:12px}
+#tasks article:focus{outline:2px solid #126a58;outline-offset:-3px;background:#edf8f4}
 #status,#blocker,#availability{padding:10px 14px;border-radius:10px;color:#354793;background:#e8edff;margin-bottom:14px;font-size:14px;overflow-wrap:anywhere}
 #status.error,#blocker,#availability{background:#fff2dc;color:#854407}
 #blocker button,#availability button{margin-left:8px}
@@ -151,6 +156,14 @@ dialog::backdrop{background:#10172d75;backdrop-filter:blur(3px)}
 td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line)}
 th{background:var(--paper)}
 #preview .error{color:#ac3030}
+.followUp{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
+.followUp small{display:block;line-height:1.6;color:var(--muted)}
+.followUp textarea{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;min-height:96px}
+.followUp .row{justify-content:flex-end;margin-top:12px}
+.replyList{margin-top:8px;border-top:1px solid var(--line)}
+.replyList summary{padding:8px 0;color:var(--accent);font-weight:550}
+.replyList .row{padding:3px 8px;gap:4px;background:var(--paper);border-radius:8px;overflow-wrap:anywhere}
+.replyList .row+.row{margin-top:4px}
 .handoffPanel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
 .handoffPanel ol{padding-left:22px;margin:8px 0}
 .handoffPanel .wait{color:var(--warn)}
@@ -193,7 +206,9 @@ aside small{color:#a7b4ce}
 
 #pictureMode{padding-top:16px;font-size:13px;color:var(--muted)}
 .kind.comfy{background:#ffeddf;color:#a15218}
-#assetPane{padding:clamp(12px,2vw,24px);margin-bottom:18px;min-width:0;overflow-wrap:anywhere}
+#chatModels,#assetPane{padding:clamp(12px,2vw,24px);margin-bottom:18px;min-width:0;overflow-wrap:anywhere}
+#chatModels .assetRow{margin:0 0 8px}
+#chatModelHelp{margin:0;line-height:1.6}
 #assetPane p,#assetPane small{color:var(--muted);font-size:13px}
 .assetRow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}
 .assetRow h2,.assetRow strong{margin-right:auto;min-width:0}

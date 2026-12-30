@@ -40,7 +40,7 @@ def handoff(handle, slot, key):
 
     unknown = dict(state="unknown", job=key)
     try:
-        before = jobs.request(packet("status"))
+        before = jobs.request(packet("status"), preflight=True)
     except Exception:
         return unknown
     if before["state"] != "queued":

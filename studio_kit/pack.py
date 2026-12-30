@@ -14,7 +14,7 @@ def pack(output):
         return subprocess.check_output(["git", *args], cwd=root)
 
     entries = {"media_lab/models.json", "check_instance.py", "init_instance.py",
-               "studio_kit/Start.cmd", "studio_kit/README.md"}
+               "studio_kit/Start.cmd", "studio_kit/README.md", "studio_kit/ship_status.py"}
     names = git("ls-files", "-z", "--", "cognitive_os", "project_lab", "media_lab", "mini_center")
     for name in names.decode().split("\0"):
         p = Path(name)

@@ -1,6 +1,6 @@
 """Recompute a visual suggestion from explicit active examples. No persistent classifier."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import unicodedata
 
 from media_lab.decode import frames
@@ -49,47 +49,8 @@ def _check_image(asset, blob, unit):
     return max(hi - lo for lo, hi in picture.convert("RGB").getextrema()) > 4
 
 
-def _read(lib, model, key, index, refs, *, pictures):
-    """Read one bounded set of verified vectors and (on first pass) their exact sources."""
-    ident = profile(model)
-    with lib.transaction() as (db, doc):
-        stamp = receipt(doc)
-        generation = local_generation(lib, db)
-        scope = doc["items"][key]["scope"]
-        require(
-            len(independent(doc, key, "frame", (s for s, _, _ in refs))) == len(refs),
-            "related visual sources",
-        )
-        rows = []
-        blobs = []
-        terms = {}
-        for src, n, rev in [(key, index, 0), *refs]:
-            unit, x = observation(db, doc, scope, src, n, ident, model.dimension)
-            require(len(unit["history"]) == rev, "stale or reviewed observation")
-            term = None
-            if rev:
-                term = unit["history"][-1]["value"]
-                require(label(term, 80) and term.strip() == term)
-                canon = unicodedata.normalize("NFKC", term).casefold()
-                require(
-                    terms.setdefault(canon, term) == term, "ambiguous class spellings"
-                )
-            asset = doc["items"][src]["assets"][0]
-            if pictures:
-                blobs.append((asset, lib.asset(db, asset), unit))
-            rows.append((term, x))
-        require(2 <= len(terms) <= 8, "rival examples required")
-    return generation, stamp, ident, rows, blobs
-
-
-def _distinct(vectors):
-    return all(
-        float(x @ y) <= 0.99995 for i, x in enumerate(vectors) for y in vectors[:i]
-    )
-
-
-def suggest(lib, model, key, index, examples):
-    require(type(examples) is list and 4 <= len(examples) <= 32)
+def _refs(key, examples):
+    require(type(examples) is list and 4 <= len(examples) <= 32, "example count")
     refs = []
     seen = {key}
     for row in examples:
@@ -101,12 +62,61 @@ def suggest(lib, model, key, index, examples):
         )
         seen.add(src)
         refs.append((src, n, rev))
-    refs.sort()
-    generation, stamp, ident, rows, blobs = _read(
-        lib, model, key, index, refs, pictures=True
-    )
-    checkpoint = review_checkpoint(lib, stamp, generation)
+    return sorted(refs)
 
+
+def _labels(doc, scope, key, index, refs):
+    """Common catalog checks. Never read assets, vectors or a model here."""
+    terms, labels = {}, []
+    for src, n, rev in [(key, index, 0), *refs]:
+        item = doc["items"][src]
+        require(item["scope"] == scope, "wrong example scope")
+        require(number(n) and n < len(item["units"]))
+        unit = item["units"][n]
+        require(unit["channel"] in ("frame", "image"))
+        require(len(unit["history"]) == rev, "stale or reviewed observation")
+        if rev:
+            term = unit["history"][-1]["value"]
+            require(label(term, 80) and term.strip() == term, "invalid visual label")
+            canon = unicodedata.normalize("NFKC", term).casefold()
+            require(terms.setdefault(canon, term) == term, "ambiguous class spellings")
+            labels.append(term)
+    require(
+        len(independent(doc, key, "frame", (s for s, _, _ in refs))) == len(refs),
+        "related visual sources",
+    )
+    require(2 <= len(terms) <= 8, "rival examples required")
+    require(min(Counter(labels).values()) >= 2, "two sources per class required")
+    return labels
+
+
+def _read(lib, model, key, index, refs, *, pictures):
+    """Read one bounded set of verified vectors and (on first pass) their exact sources."""
+    ident = profile(model)
+    with lib.transaction() as (db, doc):
+        stamp = receipt(doc)
+        generation = local_generation(lib, db)
+        scope = doc["items"][key]["scope"]
+        labels = _labels(doc, scope, key, index, refs)
+        rows = []
+        blobs = []
+        for (src, n, _), term in zip([(key, index, 0), *refs], [None, *labels], strict=True):
+            unit, x = observation(db, doc, scope, src, n, ident, model.dimension)
+            asset = doc["items"][src]["assets"][0]
+            if pictures:
+                blobs.append((asset, lib.asset(db, asset), unit))
+            rows.append((term, x))
+    return generation, stamp, ident, rows, blobs
+
+
+def _distinct(vectors):
+    return all(
+        float(x @ y) <= 0.99995 for i, x in enumerate(vectors) for y in vectors[:i]
+    )
+
+
+def _decision(refs, rows, blobs, checkpoint):
+    """Shared abstention, replay and evidence rules for verified observations."""
     def usable(media):
         checkpoint()
         return _check_image(*media)
@@ -115,13 +125,30 @@ def suggest(lib, model, key, index, examples):
     groups = defaultdict(list)
     for term, x in rows[1:]:
         groups[term].append(x)
-    require(all(len(v) >= 2 for v in groups.values()), "two sources per class required")
     reason = "duplicate"
     if _distinct([x for term, x in rows]):
         reason = "blank"
         if all(usable(p) for p in blobs):
             checkpoint()
             winner, reason, score, gap = _scores(q, groups)
+    if reason:
+        return dict(status="insufficient", reason=reason)
+    return dict(
+        status="suggestion",
+        text=winner,
+        similarity=score,
+        margin=gap,
+        references=refs,
+        support=[r for r, (t, _) in zip(refs, rows[1:], strict=True) if t == winner],
+    )
+
+
+def suggest(lib, model, key, index, examples):
+    refs = _refs(key, examples)
+    generation, stamp, ident, rows, blobs = _read(
+        lib, model, key, index, refs, pictures=True
+    )
+    decision = _decision(refs, rows, blobs, review_checkpoint(lib, stamp, generation))
     # A cache can be dropped without changing the project version.
     latest, new, again, check, _ = _read(lib, model, key, index, refs, pictures=False)
     require(
@@ -134,15 +161,4 @@ def suggest(lib, model, key, index, examples):
         ),
         "examples or model changed",
     )
-    report = dict(item=key, unit=index, receipt=stamp, profile=ident, confirmed=False)
-    if reason:
-        return dict(report, status="insufficient", reason=reason)
-    return dict(
-        report,
-        status="suggestion",
-        text=winner,
-        similarity=score,
-        margin=gap,
-        references=refs,
-        support=[r for r, (t, _) in zip(refs, rows[1:], strict=True) if t == winner],
-    )
+    return dict(item=key, unit=index, receipt=stamp, profile=ident, confirmed=False, **decision)

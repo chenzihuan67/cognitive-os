@@ -1,12 +1,15 @@
 """Demand-start and conservative idle shutdown for the local Ollama engine."""
 from pathlib import Path
+from hashlib import sha256
 import json
+import sqlite3
 from threading import Timer
 from time import monotonic, sleep
 from http.client import HTTPException
 
 from .ollama_adapter import MODEL, status, request_json
 from .services import port_open
+from .studio_profiles import legacy_models
 
 IDLE_SECONDS = 120
 START_TIMEOUT = 90
@@ -29,11 +32,12 @@ def offline_models(root):
             if not tag.is_file() or tag.is_symlink() or tag.stat().st_size > 1024 * 1024:
                 continue
             try:
-                data = json.loads(tag.read_text(encoding="utf-8"))
+                raw = tag.read_bytes()
+                data = json.loads(raw.decode("utf-8"))
                 size = sum(x["size"] for x in data.get("layers", []) if type(x.get("size")) is int)
                 name = model.name + ":" + tag.name
                 if size > 0 and not name.endswith((":cloud", "-cloud")):
-                    result.append({"name": name, "bytes": size})
+                    result.append({"name": name, "bytes": size, "digest": sha256(raw).hexdigest()})
             except (OSError, ValueError, TypeError, AttributeError):
                 continue
     return result
@@ -51,20 +55,44 @@ class DemandRuntime:
         self.closed = False
         self.cached = []
         self.automatic = False
+        self.studio_busy = None
+
+    def shared_busy(self, *, own_worker=False):
+        return self.shared_hold(own_worker=own_worker) is not None
+
+    def shared_hold(self, *, own_worker=False):
+        # The standalone console has no companion. A failed read on an
+        # integrated instance cannot establish that its engine is idle.
+        if self.studio_busy is None:
+            return None
+        try:
+            from .ship_update import model_install_hold, unresolved
+            if (self.studio_busy() is not False or
+                    (not own_worker and unresolved(self.queue.instance, control_gpu_only=True))):
+                return "unresolved_tasks"
+            return model_install_hold(self.queue.instance, integrated=True)
+        except (ImportError, OSError, ValueError, RuntimeError, sqlite3.Error):
+            return "state_unavailable"
 
     def report(self, live=None):
         live = status() if live is None else live
         if live["api"] == "ready":
             self.cached = live["installed"]
-            return {**live, "catalog_source": "api", "auto_available": True}
+            return self._menu(live, self.cached, "api", True)
         try:
             installed = self.cached or offline_models(self.services.root)
         except OSError:
             installed = self.cached
         executable = self.services.executable()
-        return {**live, "installed": installed, "catalog_source": "offline",
-                "auto_available": bool(executable and executable.is_file()),
-                "model_ready": False}
+        return self._menu({**live,"model_ready":False}, installed, "offline",
+                          bool(executable and executable.is_file()))
+
+    @staticmethod
+    def _menu(live, rows, source, automatic):
+        allowed = legacy_models(rows)
+        held = len(allowed) != len(rows)
+        return {**live, "installed": allowed, "catalog_source": source,
+                "studio_only": held, "auto_available": automatic and (not held or bool(allowed))}
 
     def state(self):
         return {"mode": "manual_keep_alive" if self.pinned else "on_demand",
@@ -106,6 +134,9 @@ class DemandRuntime:
         if not self.required(job):
             return
         with self.lock:
+            # The control queue already contains this worker's own running row.
+            if self.shared_busy(own_worker=True):
+                raise ValueError("Studio GPU state unavailable or unresolved")
             self.cancel_timer()
             live = status()
             if live["api"] == "ready":
@@ -144,7 +175,7 @@ class DemandRuntime:
             if self.closed or self.pinned or not self.automatic:
                 return
             try:
-                if any(j["state"] == "running" for j in self.queue.jobs()):
+                if self.shared_busy() or any(j["state"] == "running" for j in self.queue.jobs()):
                     self.schedule()
                     return
                 if not self.services.status()["owned"]:

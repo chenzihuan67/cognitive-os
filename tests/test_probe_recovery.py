@@ -154,6 +154,11 @@ s.qualify(sys.argv[2])
         from cognitive_os import ship_update as update
 
         stop = Event()
+        # The pre-drain proof checks the existing task ledger independently
+        # of the simulated remote hold below. Give it a real empty instance.
+        self.instance.write_text("schema_version = 1\n", encoding="utf-8")
+        with closing(self.store.db()) as db, db:
+            db.execute("INSERT INTO releases VALUES(?,?,?,'qualified')", (OLD, "old-tree", "old-digest"))
         self.store.probe = Mock(return_value=True)
         self.store.validate = Mock(return_value=self.instance.parent)
         child = Mock(stdin=Mock(), stdout=io.StringIO("SHIP_MANAGED_READY\n"))

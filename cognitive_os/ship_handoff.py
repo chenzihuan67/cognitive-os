@@ -1,14 +1,15 @@
 """Local owner entry. Inspect an explicit existing selection, never initialize it."""
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
 import sqlite3
+from typing import NamedTuple
 
-from .ship_update import (INVALID_SLOT, ReleaseStore, SHA, canonical, launch_options,
-                          plain, require, supervisor_lease, _supervise)
+from .ship_update import (INVALID_SLOT, ReleaseStore, SHA, canonical, check_selection, launch_options,
+                          plain, require, selection_records, supervisor_lease, _qualified, _supervise)
 
 
 class ExistingStore(ReleaseStore):
@@ -29,22 +30,45 @@ class ExistingStore(ReleaseStore):
         self.key = self.root / "owner-release.pub"
 
 
-def _legacy_request(db, active, previous):
-    return db.execute("""SELECT 1 FROM releases WHERE rowid=(SELECT max(rowid) FROM releases)
+class Selection(NamedTuple):
+    active: str | None
+    previous: str | None
+    automatic: int
+    pending: str | None
+    trial: str | None
+    legacy: str | None
+
+
+def _singleton(cursor):
+    rows = cursor.fetchmany(2)
+    require(len(rows) == 1 and type(rows[0][0]) is int and rows[0][0] == 1)
+    return rows[0][1:]
+
+
+def read_selection(db, *, allow_legacy=False):
+    """Compare full identifiers, including any request an old supervisor left behind."""
+    require(db.in_transaction)
+    active, previous, automatic = _singleton(db.execute(
+        "SELECT id,active,previous,automatic FROM selection"))
+    # Only the original launcher can migrate a pre-intent layout. Never
+    # interpret a damaged or empty existing table as an older database.
+    if allow_legacy and not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='release_intent' COLLATE NOCASE").fetchone():
+        pending = trial = None
+    else:
+        pending, trial = _singleton(db.execute("SELECT id,pending,trial FROM release_intent"))
+    check_selection(active, previous, automatic, pending, trial)
+    row = db.execute("""SELECT commit_id FROM releases WHERE rowid=(SELECT max(rowid) FROM releases)
                         AND state IN ('staged','deferred') AND commit_id IS NOT ?
-                        AND commit_id IS NOT ?""", (active, previous)).fetchone() is not None
+                        AND commit_id IS NOT ?""", (active, previous)).fetchone()
+    if row:
+        require(type(row[0]) is str and SHA.fullmatch(row[0]))
+    return Selection(active, previous, automatic, pending, trial, row[0] if row else None)
 
 
-def selection_metadata(directory):
-    """Local version records only. Never open configuration or initialize the store."""
-    directory = Path(directory)
-    require(directory.is_absolute() and ".." not in directory.parts)
-    if os.name == "nt":
-        require(len(directory.drive) == 2 and directory.drive[1] == ":")
-    for parent in (*reversed(directory.parents), directory):
-        plain(parent)
-    store = ExistingStore(directory)
-    require(store.instance.is_file() and store.instance.stat().st_nlink == 1)
+@contextmanager
+def selection_reader(store):
+    """One read-only snapshot without creating a ledger or recovering a journal."""
     path = store.database
     # Only the normal rollback journal layout. A read-only WAL connection
     # could still create sidecars. Don't follow or recover an existing journal.
@@ -61,22 +85,36 @@ def selection_metadata(directory):
         db.execute("PRAGMA query_only=ON")
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("BEGIN")
-        active, previous, automatic = db.execute(
-            "SELECT active,previous,automatic FROM selection WHERE id=1").fetchone()
-        pending, trial = db.execute("SELECT pending,trial FROM release_intent WHERE id=1").fetchone()
-        last, phase = db.execute("SELECT commit_id,state FROM runtime WHERE id=1").fetchone()
-        legacy = _legacy_request(db, active, previous)
-    for value in (active, previous, pending, trial, last):
-        require(value is None or (type(value) is str and SHA.fullmatch(value)))
-    require(type(automatic) is int and automatic in (0, 1))
+        yield db
+
+
+def selection_metadata(directory, *, include_records=False):
+    """Local version records only. Never open configuration or initialize the store."""
+    directory = Path(directory)
+    require(directory.is_absolute() and ".." not in directory.parts)
+    if os.name == "nt":
+        require(len(directory.drive) == 2 and directory.drive[1] == ":")
+    for parent in (*reversed(directory.parents), directory):
+        plain(parent)
+    store = ExistingStore(directory)
+    require(store.instance.is_file() and store.instance.stat().st_nlink == 1)
+    with selection_reader(store) as db:
+        active, previous, automatic, pending, trial, legacy = read_selection(db)
+        last, phase = _singleton(db.execute("SELECT id,commit_id,state FROM runtime"))
+        extra = {}
+        if previous and previous[:8] == active[:8]:
+            extra["prefix_conflict"] = True
+        if include_records:
+            records = selection_records(db, active, previous)
+            extra["selection_records"] = {name: row["state"] for name, row in records.items()}
+            extra["backup"] = "not_checked"
+    require(last is None or (type(last) is str and SHA.fullmatch(last)))
     require(phase in ("starting", "ready", "stopped"))
-    require(trial is None or trial == active)
-    require(previous is None or previous != active)
     return dict(state="recorded", active=active and active[:8], previous=previous and previous[:8],
                 automatic=bool(automatic), pending=pending is not None, trial=trial is not None,
-                legacy_request=legacy, last_start=phase,
+                legacy_request=legacy is not None, last_start=phase,
                 last_matches_selection=last == active if last and active else None,
-                connection="not_checked", signature="not_checked", rollback="not_checked")
+                connection="not_checked", signature="not_checked", rollback="not_checked", **extra)
 
 
 def inspect(directory):
@@ -86,29 +124,22 @@ def inspect(directory):
         return {"state": "no_selection"}
     require(isinstance(active, str) and SHA.fullmatch(active))
     store = ExistingStore(directory)
-    with closing(sqlite3.connect(store.database.as_uri() + "?mode=ro", uri=True, timeout=2)) as db:
-        db.execute("BEGIN")
-        selected, previous, automatic = db.execute(
-            "SELECT active,previous,automatic FROM selection WHERE id=1").fetchone()
-        require(selected == active and automatic in (0, 1))
-        pending, trial = db.execute("SELECT pending,trial FROM release_intent WHERE id=1").fetchone()
-        if pending is not None or trial is not None:
-            return {"state": "unresolved"}
+    with selection_reader(store) as db:
+        selected, previous, automatic, pending, trial, legacy = read_selection(db)
+        require(selected == active)
         # Refuse a legacy row which a regular supervisor would import on open.
-        if _legacy_request(db, active, previous):
+        if pending is not None or trial is not None or legacy is not None:
             return {"state": "unresolved"}
-        require(previous != active)
-        require(db.execute("SELECT commit_id,state FROM runtime WHERE id=1").fetchone() is not None)
+        _singleton(db.execute("SELECT id,commit_id,state FROM runtime"))
         artifacts = []
         for commit in (active, previous):
             if commit is None:
                 continue
-            code = store.validate(commit)
+            record = _qualified(db, commit)
+            require(record is not None)
+            code = store.validate(commit, record=record)
             require(plain(code / "cognitive_os" / "ship.py").is_file())
-            manifest = json.loads(plain(code.parent / "manifest.json").read_bytes())
-            artifacts.append([manifest["tree"], manifest["sha256"]])
-            require(db.execute("SELECT tree,sha,state FROM releases WHERE commit_id=?", (commit,)).fetchone()
-                    == (manifest["tree"], manifest["sha256"], "qualified"))
+            artifacts.append(record)
     # Bind the in-memory approval to the inspected files. No path or key in the report.
     files = (store.instance, store.database, store.key, store.root / "owner-instance.json")
     identity = [(s.st_dev, s.st_ino) for s in (plain(p).stat() for p in files)]
@@ -118,8 +149,10 @@ def inspect(directory):
     return dict(state="verified", previous=previous is not None, active=active, binding=binding)
 
 
-def run(directory, *, launch=False, ask=input, software_root=None, disks=(), remote_port=51191):
+def run(directory, *, launch=False, ask=input, software_root=None, disks=(), remote_port=51191,
+        open_owner=False):
     from .existing_ship import ROOT
+    require(type(open_owner) is bool and (not open_owner or launch is True))
     if software_root is not None:
         require(software_root.is_absolute())
     require(all(drive.is_absolute() for drive in disks))
@@ -131,29 +164,37 @@ def run(directory, *, launch=False, ask=input, software_root=None, disks=(), rem
         return 1
     if not launch:
         return 0
-    if ask("仅本次沿用已选签名工作台，保留原入口设置，暂停本次自动切换。输入 REUSE 确认 > ") != "REUSE":
+    token = "OPEN" if open_owner else "REUSE"
+    notice = "将在当前用户的默认浏览器打开本机所有者页面，请勿分享会话地址。" if open_owner else ""
+    if ask(f"仅本次沿用已选签名工作台，保留原入口设置，暂停本次自动切换。{notice}输入 {token} 确认 > ") != token:
         return 2
     require(inspect(directory) == plan)
     store = ExistingStore(directory)
     with supervisor_lease(store):
         require(inspect(directory) == plan)
-        return _supervise(store, directory, ROOT, options, software_root, None, True,
+        return _supervise(store, directory, ROOT, options, software_root, None, not open_owner,
                           pinned=plan["active"])
 
 
-def check_tools(directory, ask=input):
+def check_tools(directory, ask=input, *, delivery=False):
     """Never pass the instance, configuration or owner data to the test."""
-    from .host_check import _check_core
+    from .host_check import _check_core, _check_delivery
     directory = Path(directory).absolute()
     plan = inspect(directory)
     if plan["state"] != "verified":
         print(json.dumps(plan))
         return 1
-    if ask("仅对本人受信安装的已选签名核心运行临时合成自检。输入 CHECK 确认 > ") != "CHECK":
+    prompt = ("仅在已选签名版本中运行临时合成工作室、教学和离线协议检查。输入 CHECK 确认 > "
+              if delivery else "仅对本人受信安装的已选签名核心运行临时合成自检。输入 CHECK 确认 > ")
+    if ask(prompt) != "CHECK":
         return 2
     require(inspect(directory) == plan)
     core = ExistingStore(directory).slot(plan["active"]) / "code"
-    result = _check_core(core)
+    if delivery:
+        result = dict(_check_delivery(core), selected=plan["active"], supervisor="not_checked",
+                      activated=False)
+    else:
+        result = _check_core(core)
     if inspect(directory) != plan:
         print(json.dumps({"state": "selection_changed"}))
         return 1
@@ -167,19 +208,29 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--metadata-only", action="store_true",
                       help="Read local version records only, without configuration or signature checks")
+    parser.add_argument("--selection-records", action="store_true",
+                        help="With --metadata-only, check exact registrations without disclosing full IDs")
     mode.add_argument("--reuse", action="store_true")
+    parser.add_argument("--open-owner", action="store_true",
+                        help="With --reuse only, explicitly open the local owner page on this launch")
     mode.add_argument("--check-tools", action="store_true")
+    mode.add_argument("--check-delivery", action="store_true",
+                      help="Check Studio entries in the selected release using temporary synthetic data")
     parser.add_argument("--software-root", type=Path)
     parser.add_argument("--disk", action="append", type=Path, default=[])
     parser.add_argument("--remote-port", type=int, default=51191)
     args = parser.parse_args()
+    if args.selection_records and not args.metadata_only:
+        parser.error("--selection-records requires --metadata-only")
+    if args.open_owner and not args.reuse:
+        parser.error("--open-owner requires --reuse")
     try:
         if args.metadata_only:
-            print(json.dumps(selection_metadata(args.instance)))
+            print(json.dumps(selection_metadata(args.instance, include_records=args.selection_records)))
             return 0
-        if args.check_tools:
-            return check_tools(args.instance)
-        return run(args.instance, launch=args.reuse, software_root=args.software_root,
+        if args.check_tools or args.check_delivery:
+            return check_tools(args.instance, delivery=args.check_delivery)
+        return run(args.instance, launch=args.reuse, open_owner=args.open_owner, software_root=args.software_root,
                    disks=args.disk, remote_port=args.remote_port)
     except (*INVALID_SLOT, sqlite3.Error, ImportError, OverflowError):
         print(json.dumps({"state": "unavailable"}))

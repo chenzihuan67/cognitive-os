@@ -14,6 +14,109 @@ from cognitive_os.dashboard import make_server
 
 
 class DashboardTests(unittest.TestCase):
+    def test_shared_controls_use_the_real_first_pending_job_and_preserve_readback(self):
+        root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        instance = root / "instance.toml"
+        instance.write_text("schema_version = 1\n", encoding="utf-8")
+        server = self.enterContext(make_server(instance, port=0, vault_research_copy=True))
+        server.runtime.studio_busy = lambda: False
+        hold = self.enterContext(patch.object(server.runtime, "shared_hold", return_value=None))
+        self.enterContext(patch("cognitive_os.dashboard.discover", return_value={
+            "host":dict(system="test", machine="test", logical_cpus=4, python_version="3.11"),
+            "nvidia":dict(status="ok", devices=[]), "disks":[], "software":{}}))
+        self.enterContext(patch("cognitive_os.dashboard.llm_status", return_value=dict(
+            api="ready", installed=[dict(name="fixture:1", bytes=4, digest="c"*64)],
+            selected="fixture:1", model_ready=True)))
+        self.enterContext(patch("cognitive_os.dashboard.catalog", return_value=dict(api="ready", checkpoints=[])))
+        service = dict(owned=False, state="stopped", installed=True, port_busy=False, exit_code=None, pid=None)
+        self.enterContext(patch.object(server.services, "status", return_value=service))
+        jobs = [dict(project="smoke_test", id=f"{i:032x}", state="pending", created_at="now", exit_code=None)
+                for i in range(32)]
+        self.enterContext(patch.object(server.runtime.queue, "jobs", return_value=jobs))
+        stop = self.enterContext(patch.object(server.runtime, "manual_stop"))
+        start = self.enterContext(patch.object(server.runtime, "manual_start"))
+        kick = self.enterContext(patch.object(server.worker, "kick"))
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(server.shutdown)
+
+        def request(path, action=None):
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            try:
+                if action:
+                    conn.request("POST", path, urlencode(dict(token=token, action=action)),
+                                 {"Origin":f"http://127.0.0.1:{server.server_port}",
+                                  "Content-Type":"application/x-www-form-urlencoded"})
+                else:
+                    conn.request("GET", path)
+                response = conn.getresponse()
+                return response.status, response.read().decode()
+            finally:
+                conn.close()
+
+        def get(path):
+            code, content = request(path)
+            self.assertEqual(code, 200)
+            return content
+
+        normal = get("/")
+        token = re.search(r'name="token" value="([^"]+)"', normal)[1]
+        guarded = ("start_ollama", "shutdown", "llm_sample", "sd_sample")
+        for action in guarded:
+            self.assertIn(f'value="{action}"', normal)
+        hold.return_value = "model_install_pending"
+        jobs[0]["project"] = "llm_chat"
+        for path in ("/", "/diagnostics"):
+            page = get(path)
+            self.assertIn("私人模型许可", page)
+            self.assertIn("暂缓自动停止", page)
+            for action in guarded + ("stop_ollama", "work"):
+                self.assertNotIn(f'value="{action}"', page)
+            for link in ("/chat?history", "/model-lab?history"):
+                self.assertIn(link, page)
+        for action in ("register", "enqueue", "auto_ollama"):
+            self.assertIn(f'value="{action}"', page)
+        hold.reset_mock()
+        self.assertNotIn("control_hold", json.loads(get("/api/status")))
+        hold.assert_not_called()
+        for action in guarded:
+            self.assertEqual(request("/actions", action)[0], 409)
+        for name in ("llm_chat", "llm_sample", "sd_sample"):
+            jobs[0]["project"] = name
+            self.assertNotIn('value="work"', get("/"))
+            self.assertEqual(request("/actions", "work")[0], 409)
+        start.assert_not_called()
+        stop.assert_not_called()
+        kick.assert_not_called()
+        jobs[0]["project"], jobs[1]["project"] = "smoke_test", "llm_chat"
+        self.assertIn('value="work"', get("/"))
+        self.assertEqual(request("/actions", "work")[0], 303)
+        kick.assert_called_once_with(manual=True)
+        service.update(owned=True, state="running", port_busy=True, pid=32)
+        with patch("cognitive_os.dashboard.vault_jobs.Intake.status", return_value={"running":True}):
+            self.assertNotIn('value="stop_ollama"', get("/"))
+            self.assertEqual(request("/actions", "stop_ollama")[0], 409)
+        with patch.object(server.worker, "active", return_value=True):
+            self.assertNotIn('value="stop_ollama"', get("/"))
+            self.assertEqual(request("/actions", "stop_ollama")[0], 409)
+        jobs[-1]["state"] = "running"
+        self.assertNotIn('value="stop_ollama"', get("/"))
+        self.assertEqual(request("/actions", "stop_ollama")[0], 409)
+        jobs[-1]["state"] = "pending"
+        for reason in ("unresolved_tasks", "state_unavailable"):
+            hold.return_value = reason
+            self.assertNotIn('value="stop_ollama"', get("/"))
+            self.assertEqual(request("/actions", "stop_ollama")[0], 409)
+        stop.assert_not_called()
+        hold.return_value = "model_install_pending"
+        self.assertIn('value="stop_ollama"', get("/"))
+        self.assertEqual(request("/actions", "stop_ollama")[0], 303)
+        stop.assert_called_once_with()
+        hold.return_value = None
+        self.assertIn('value="shutdown"', get("/"))
+        self.assertNotIn("显卡操作暂缓", get("/"))
+
     def test_local_dashboard_and_api(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

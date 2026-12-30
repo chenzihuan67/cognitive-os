@@ -31,7 +31,11 @@ def launch(checkout):
 
 
 def prepare(checkout):
-    if services.port_open(11434):
+    try:
+        listening = services.port_open(11434)
+    except OSError:
+        return "无法确认本机端口状态，仅打开工作台，未启动引擎。"
+    if listening:
         if ollama_adapter.status()["api"] == "ready":
             return "已检测到现有 Ollama，不重复启动。请核对服务来源和离线配置。"
         return "端口 11434 已占用，无法识别 Ollama。未结束或替换任何进程。"
@@ -41,7 +45,11 @@ def prepare(checkout):
     for _ in range(24):
         if proc.poll() is not None:
             return "Ollama 启动失败，请单独运行 start-ollama.cmd 查看原因。"
-        if services.port_open(11434):
+        try:
+            listening = services.port_open(11434)
+        except OSError:
+            return "已请求启动 Ollama，状态未确认，请在工作台刷新设备。"
+        if listening:
             if ollama_adapter.status()["api"] == "ready":
                 return "Ollama 已就绪，窗口标题为 Cognitive OS - Ollama。"
             break

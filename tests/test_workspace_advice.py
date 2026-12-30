@@ -133,3 +133,128 @@ class WorkspaceAdvice(unittest.TestCase):
         with workspace.reopen(handle) as (desk, slots):
             self.assertEqual(jobs.process(desk, slots[0], key, "run")["state"], "saved")
             self.assertFalse(desk.pending)
+
+    def console(self, *actions):
+        steps = iter(["1", *actions, "", ""])
+        workspace.run(self.desk, self.slots, lambda _: next(steps), self.lines.append)
+        self.assertIsNone(next(steps, None))
+        return "\n".join(self.lines)
+
+    def test_per_action_selection_default_not_persistent_and_no_extra_grants(self):
+        with patch.object(advice, "_check_protocol", wraps=advice._check_protocol) as call, \
+                patch("socket.socket", side_effect=AssertionError("no transport")):
+            text = self.console("B messages", "NO", "B chat", "NO", "B responses", "NO",
+                                "B all", "SAVE", "B", "NO")
+        self.assertEqual([item.args[1] for item in call.call_args_list],
+                         ["messages", "chat", "responses", "chat", "messages", "responses", "responses"])
+        self.assertEqual(text.count("方案尚未保存"), 5)
+        self.assertEqual(text.count("未联网或计费"), 5)
+        self.assertIn("chat / messages / responses 离线建议", text)
+        self.assertEqual(text.count("已保存 v1"), 1)
+        self.assertEqual(self.desk.version(self.project), (1, "booking3", "blue"))
+        self.assertEqual(self.desk.version(self.other), snapshots.DEFAULT)
+        self.assertFalse(self.desk.pending or self.desk.staging)
+        self.assertEqual(jobs.recent(self.desk, self.project), [])
+
+    def test_unrecognized_protocol_is_not_sent_or_echoed(self):
+        with patch.object(advice, "_check_protocol", side_effect=AssertionError):
+            text = self.console("B external-test", "B ", "B all chat")
+        self.assertNotIn("external-test", text)
+        self.assertEqual(text.count("未请求建议"), 3)
+        self.assertFalse(self.desk.history(self.project))
+
+    def test_all_compares_current_revision_for_every_template_and_color(self):
+        for template in ("booking", "catalog", "booking3"):
+            for color in ("jade", "blue"):
+                current = (6, template, color)
+                plan, receipts = advice._compare(current, "all")
+                self.assertEqual(plan["current"], current)
+                self.assertEqual(plan["proposed"][0], 7)
+                self.assertNotEqual(plan["proposed"][1], template)
+                self.assertEqual(tuple(receipts), ("chat", "messages", "responses"))
+
+    def test_timeout_or_disagreement_never_shows_partial_advice_or_asks_save(self):
+        original = advice._check_protocol
+        for issue in ("timeout", "mismatch"):
+            def broken(current, name):
+                plan, receipt = original(current, name)
+                if name == "messages":
+                    if issue == "timeout":
+                        raise RuntimeError("do-not-print")
+                    return advice.preview(current, "catalog", "jade"), receipt
+                return plan, receipt
+            self.lines.clear()
+            with patch.object(advice, "_check_protocol", side_effect=broken) as check:
+                text = self.console("B all")
+                self.assertEqual([c.args[1] for c in check.call_args_list], ["chat", "messages"])
+            self.assertIn("不会改用其他协议或自动重试", text)
+            self.assertNotIn("do-not-print", text)
+            self.assertNotIn("模拟文本已收到", text)
+            self.assertNotIn(" → ", text)
+            self.assertFalse(self.desk.history(self.project))
+
+    def test_all_refuses_expired_save_without_affecting_other_project(self):
+        def expire(_):
+            self.now += 120
+            return "SAVE"
+
+        with self.assertRaises(ValueError):
+            advice.review(self.desk, self.project, "1", expire, self.lines.append,
+                          clock=lambda: self.now, protocol="all")
+        self.assertEqual(self.desk.version(self.project), snapshots.DEFAULT)
+        self.assertEqual(self.desk.version(self.other), snapshots.DEFAULT)
+
+    def test_all_drops_results_after_selection_changed_during_compare(self):
+        original = advice._check_protocol
+
+        def moved(current, name):
+            if name == "messages":
+                self.app.selection = "2", self.other
+                self.app.selection = "1", self.project
+            return original(current, name)
+
+        with patch.object(advice, "_check_protocol", side_effect=moved) as checked, self.assertRaises(ValueError):
+            advice.review(self.desk, self.project, "1", Mock(side_effect=AssertionError),
+                          self.lines.append, protocol="all")
+        self.assertEqual([c.args[1] for c in checked.call_args_list], ["chat", "messages"])
+        self.assertFalse(self.lines)
+        self.assertFalse(self.desk.history(self.project))
+
+    def test_old_session_cannot_save_during_reopen_or_generate_a_suggestion(self):
+        handle = workspace.create()
+        with workspace.reopen(handle) as (old, slots):
+            old.app.selection = "1", slots[0]
+        # A retained object can set selection again but has lost the original lease.
+        old.app.selection = "1", slots[0]
+        with workspace.reopen(handle) as (current, slots), \
+                patch.object(advice, "_check_protocol", side_effect=AssertionError):
+            with self.assertRaises(ValueError):
+                advice.review(old, slots[0], "1", lambda _: "SAVE", self.lines.append, protocol="messages")
+            self.assertFalse(current.history(slots[0]))
+        self.assertFalse(self.lines)
+
+    def test_slot_mismatch_stops_before_legacy_default(self):
+        self.app.selection = "1", self.other
+        with patch.object(advice, "_fixture", side_effect=AssertionError), self.assertRaises(ValueError):
+            advice.review(self.desk, self.other, "1", lambda _: "SAVE", self.lines.append)
+        self.assertFalse(self.desk.history(self.other))
+
+    def test_changed_scope_between_preview_and_save(self):
+        def change(_):
+            original = self.app._job_scope
+            self.addCleanup(setattr, self.app, "_job_scope", original)
+            self.app._job_scope = ("0" * 64, original[1])
+            return "SAVE"
+        with self.assertRaises(ValueError):
+            self.review(change)
+        self.assertFalse(self.desk.history(self.project))
+
+    def test_wrong_actual_saved_recipe_rolls_back_inside_transaction(self):
+        original = snapshots.save
+        def different(db, project, version, template, color):
+            original(db, project, version, "catalog", color)
+            return version + 1, template, color
+        with patch.object(snapshots, "save", side_effect=different), self.assertRaises(ValueError):
+            self.review(lambda _: "SAVE")
+        self.assertFalse(self.desk.history(self.project))
+        self.assertNotIn("已保存", "\n".join(self.lines))

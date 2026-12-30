@@ -40,9 +40,11 @@ class LocalMetadata(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute(sql, params)
 
-    def read(self, failure=False, directory=None):
+    def read(self, failure=False, directory=None, records=False):
         out = io.StringIO()
         args = ["ship_handoff", "--metadata-only", "--instance", str(directory or self.directory)]
+        if records:
+            args.append("--selection-records")
         with patch.object(sys, "argv", args), redirect_stdout(out):
             self.assertEqual(handoff.main(), 1 if failure else 0)
         data = json.loads(out.getvalue())
@@ -86,6 +88,33 @@ class LocalMetadata(unittest.TestCase):
                                       last_start="ready", last_matches_selection=True,
                                       connection="not_checked", signature="not_checked", rollback="not_checked"))
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_shared_prefix_and_opt_in_record_checks_never_output_ids_or_read_slot_files(self):
+        previous = ACTIVE[:-1]+"b"
+        self.write("UPDATE selection SET previous=?", (previous,))
+        self.write("INSERT INTO releases VALUES(?,?,?,'qualified')", (ACTIVE, "hidden", "hidden"))
+        self.assertTrue(self.read()["prefix_conflict"])
+        self.assertNotIn("selection_records", self.read())
+        self.assertEqual(self.read(records=True)["selection_records"]["previous"], "missing")
+        self.write("INSERT INTO releases VALUES(?,?,?,'rejected')", (previous, "hidden", "hidden"))
+        before = self.path.read_bytes()
+        result = self.read(records=True)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(result["selection_records"], dict(active="qualified", previous="not_qualified"))
+        self.assertEqual(result["active"], result["previous"])
+        self.assertTrue(result["prefix_conflict"])
+        for private in (ACTIVE, previous, "hidden", str(self.directory)):
+            self.assertNotIn(private, str(result))
+        for key in ("backup", "rollback", "signature", "connection"):
+            self.assertEqual(result[key], "not_checked")
+
+    def test_record_flag_requires_metadata_only(self):
+        for mode in ([], ["--reuse"], ["--check-delivery"]):
+            args = ["ship_handoff", "--instance", str(self.directory), "--selection-records", *mode]
+            with patch.object(sys, "argv", args), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as err:
+                    handoff.main()
+                self.assertEqual(err.exception.code, 2)
 
     def test_last_ready_different_full_sha_and_unresolved_switch(self):
         self.write("UPDATE runtime SET commit_id=?", (ACTIVE[:8] + "c"*32,))

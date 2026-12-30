@@ -369,6 +369,17 @@ def run(argv=None):
     c.add_argument("text")
     for name in ("trash", "restore"):
         cmd(name).add_argument("key")
+    c = cmd("teaching-grants")
+    c.add_argument("scope")
+    c.add_argument("--offset", type=int, default=0)
+    c.add_argument("--limit", type=int, default=20)
+    c = cmd("stop-teaching")
+    c.add_argument("scope")
+    c.add_argument("key")
+    c.add_argument("unit", type=int)
+    c.add_argument("revision", type=int)
+    c.add_argument("--term")
+    c.add_argument("--confirm", help="Confirm the matching stop-teaching preview")
     c = cmd("withdraw")
     c.add_argument("key")
     c.add_argument(
@@ -919,6 +930,13 @@ def run(argv=None):
             head=project.correct(
                 args.key, args.unit, args.revision, args.text, teach=args.teach
             )
+        )
+    if args.cmd == "teaching-grants":
+        return project.teaching_grants(args.scope, offset=args.offset, limit=args.limit)
+    if args.cmd == "stop-teaching":
+        return project.stop_teaching(
+            args.scope, args.key, args.unit, args.revision,
+            term=args.term, confirm=args.confirm,
         )
     if args.cmd == "withdraw":
         require(args.key == args.confirm, "confirmation mismatch")

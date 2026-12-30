@@ -37,10 +37,16 @@ def log_tail(instance, name):
 
 
 def port_open(port):
+    """Only an explicit loopback refusal is evidence of a free port.
+
+    Propagate ambiguous failures to callers. They must not launch a second
+    engine or change files on the assumption that nothing is listening.
+    """
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+        # Windows may take several retransmissions to report WSAECONNREFUSED.
+        with socket.create_connection(("127.0.0.1", port), timeout=4 if os.name == "nt" else 0.3):
             return True
-    except OSError:
+    except ConnectionRefusedError:
         return False
 
 
@@ -64,15 +70,19 @@ class ServiceManager:
     def executable(self):
         return self.root / "Software/Ollama/ollama.exe" if self.root else None
 
-    def status(self, api_ready=False):
+    def status(self, api_ready=False, *, probe_port=True):
         with self.lock:
             proc = self.process
             owned = proc is not None and proc.poll() is None
-            listening = api_ready or port_open(11434)
+            try:
+                listening = api_ready or (port_open(11434) if probe_port else None)
+            except OSError:
+                listening = None
             exe = self.executable()
             return {"installed": bool(exe and exe.is_file()),
                     "owned": owned, "pid": proc.pid if owned else None,
                     "state": ("ready" if api_ready else "starting") if owned
+                    else "unavailable" if listening is None
                     else "external" if listening else "exited" if proc else "stopped",
                     "exit_code": proc.returncode if proc and not owned else None,
                     "port_busy": listening}
@@ -81,7 +91,11 @@ class ServiceManager:
         with self.lock:
             if self.process is not None and self.process.poll() is None:
                 return
-            if port_open(11434):
+            try:
+                occupied = port_open(11434)
+            except OSError:
+                raise ValueError("cannot verify local Ollama port") from None
+            if occupied:
                 raise ValueError("port 11434 occupied by an unmanaged service")
             exe = self.executable()
             if os.name != "nt" or not exe or not exe.is_file():

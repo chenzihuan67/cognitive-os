@@ -49,6 +49,84 @@ class Jobs(unittest.TestCase):
             desk.save(slots[0], 0, "catalog", "blue")
         self.assertEqual(self.send()["state"], "stale")
 
+    def test_identical_plan_cannot_turn_cancellation_into_saved_receipt(self):
+        self.assertEqual(self.send("cancel")["state"], "cancelled")
+        with workspace.reopen(self.handle) as (desk, slots):
+            other = jobs.register(desk, slots[0], self.plan)
+            saved = jobs.process(desk, slots[0], other, "run")
+            self.assertEqual(saved["state"], "saved")
+            with desk.packs.transaction() as db:
+                db.execute("UPDATE recipe_jobs SET state='saved' WHERE id=?", (self.job,))
+        with self.assertRaises(ValueError):
+            self.send("status")
+        with workspace.reopen(self.handle) as (desk, slots):
+            self.assertEqual(jobs.recent(desk, slots[0]),
+                             [saved, dict(job=self.job, state="unknown")])
+            self.assertEqual(desk.history(slots[0]), [(1, "booking3", "jade")])
+
+    def test_rewound_cancellation_blocks_host_and_later_registration_is_not_run(self):
+        from mini_center import host
+
+        self.send("cancel")
+        with workspace.reopen(self.handle) as (desk, slots):
+            with desk.packs.transaction() as db:
+                db.execute("UPDATE recipe_jobs SET state='queued' WHERE id=?", (self.job,))
+            later = jobs.register(desk, slots[0], self.plan)
+        with patch.object(host, "_worker") as worker, patch.object(snapshots, "save") as save:
+            messages = []
+            host.finish(self.handle, [("1", self.job), ("1", later)], messages.append)
+            self.assertIn("unknown", messages[0])
+            with self.assertRaises(ValueError):
+                self.send()
+            worker.assert_not_called()
+            save.assert_not_called()
+        self.assertEqual(self.send("status", job=later)["state"], "queued")
+
+    def test_receipt_change_during_save_rolls_back_recipe(self):
+        save = snapshots.save
+
+        def interrupted(db, *args):
+            save(db, *args)
+            db.execute("UPDATE recipe_jobs SET stamp='bad' WHERE id=?", (self.job,))
+
+        with patch.object(snapshots, "save", side_effect=interrupted), self.assertRaises(ValueError):
+            self.send()
+        self.assertEqual(self.send("status")["state"], "queued")
+        with workspace.reopen(self.handle) as (desk, slots):
+            self.assertEqual(desk.version(slots[0])[0], 0)
+
+    def test_saved_legacy_receipt_remains_readable_without_migration(self):
+        saved = self.send()
+        with workspace.reopen(self.handle) as (desk, slots):
+            with desk.packs.transaction() as db:
+                row = db.execute("SELECT id,project,created,plan,generation FROM recipe_jobs").fetchone()
+                old = jobs._digest(*row)
+                db.execute("UPDATE recipe_jobs SET stamp=?", (old,))
+            self.assertEqual(jobs.process(desk, slots[0], self.job, "status"), saved)
+            with desk.packs.transaction() as db:
+                self.assertEqual(db.execute("SELECT stamp FROM recipe_jobs").fetchone()[0], old)
+
+    def test_menu_finds_older_job_after_reopen_with_one_bad_receipt(self):
+        with workspace.reopen(self.handle) as (desk, slots):
+            ids = [jobs.register(desk, slots[0], self.plan) for _ in range(11)]
+            foreign = jobs.register(desk, slots[1], desk.preview(slots[1], 0, "catalog", "blue"))
+            with desk.packs.transaction() as db:
+                db.execute("UPDATE recipe_jobs SET state='impossible' WHERE id=?", (ids[0],))
+            for page in (0, -1, True, 1.5, 1000000):
+                with self.assertRaises(ValueError):
+                    jobs.recent(desk, slots[0], page=page)
+        with workspace.reopen(self.handle) as (desk, slots), patch.object(snapshots, "save") as save:
+            steps = iter(["1", "T", "T 0", "T 2", "", ""])
+            lines = []
+            workspace.run(desk, slots, lambda prompt: next(steps), lines.append)
+            pages = [json.loads(s) for s in lines if s.startswith("[")]
+            self.assertEqual([r["job"] for r in pages[0]], list(reversed(ids[1:])))
+            self.assertEqual(pages[1], [dict(job=ids[0], state="unknown"),
+                                        dict(job=self.job, state="queued")])
+            self.assertNotIn(foreign, "".join(lines))
+            self.assertIn("不要重新登记", "".join(lines))
+            save.assert_not_called()
+
     def test_module_changed(self):
         with workspace.reopen(self.handle) as (desk, slots):
             desk.packs.change("install", "wechat")

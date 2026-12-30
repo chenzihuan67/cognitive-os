@@ -8,18 +8,20 @@ import uuid
 
 from . import studio_tools as tools, studio_import, studio_xl as xl
 from .owner_control import read_policy
+from .studio_profiles import managed, profile
 from .private_state import state_database
 from .queue import now
 from .studio_tools import digest, require
 from .vault_candidate import plain
 
-SCHEMA = """
+OCCUPIED = "CREATE UNIQUE INDEX occupied ON tasks(lane) WHERE state IN ('running','unknown')"
+SCHEMA = f"""
 CREATE TABLE projects(id TEXT PRIMARY KEY, title TEXT NOT NULL, closed INTEGER DEFAULT 0);
 CREATE TABLE tasks(
  id TEXT PRIMARY KEY, project TEXT REFERENCES projects(id), fingerprint TEXT NOT NULL,
  spec TEXT NOT NULL, input BLOB, lane TEXT NOT NULL, state TEXT NOT NULL,
  revoked INTEGER DEFAULT 0, output BLOB, hash TEXT, created TEXT NOT NULL);
-CREATE UNIQUE INDEX occupied ON tasks(lane) WHERE state IN ('running','unknown');
+{OCCUPIED};
 CREATE TABLE events(seq INTEGER PRIMARY KEY, task TEXT REFERENCES tasks(id),
  stamp TEXT NOT NULL, action TEXT NOT NULL, note TEXT);
 CREATE INDEX task_history ON events(task,action);
@@ -41,6 +43,131 @@ def fetch(db, ident):
     return task
 
 
+def _reference(spec):
+    model = spec.get("model")
+    if not isinstance(model, dict) or "answer_reference" not in model:
+        return None
+    ref = model["answer_reference"]
+    require(spec["kind"] == "text" and spec.get("model_grant") in (None, "owner")
+            and type(ref) is dict and set(ref) == {"task", "hash", "version"}
+            and type(ref["version"]) is int and ref["version"] == 1
+            and isinstance(ref["task"], str) and re.fullmatch("[0-9a-f]{32}", ref["task"])
+            and ref["task"] != spec["request"]
+            and isinstance(ref["hash"], str) and re.fullmatch("[0-9a-f]{64}", ref["hash"]),
+            "引用回答的登记不符")
+    return ref
+
+
+def _chat_receipts(spec):
+    """Restrictions on a supplied prompt, never permission to fetch another prompt."""
+    model = spec.get("model", {})
+    if not isinstance(model, dict) or "chat_receipts" not in model:
+        return ()
+    bound = model["chat_receipts"]
+    require(spec["kind"] == "text" and "answer_reference" not in model
+            and type(bound) is dict and set(bound) == {"version", "role", "turns"}
+            and type(bound["version"]) is int and bound["version"] == 1
+            and bound["role"] in ("test", "personal") and type(bound["turns"]) is list
+            and 1 <= len(bound["turns"]) <= 4, "追问登记不符")
+    seen = {spec["request"]}
+    for row in bound["turns"]:
+        require(type(row) is dict and set(row) == {"task", "hash", "input_hash"}
+                and isinstance(row["task"], str) and re.fullmatch("[a-f0-9]{32}", row["task"])
+                and row["task"] not in seen
+                and all(isinstance(row[k], str) and re.fullmatch("[a-f0-9]{64}", row[k])
+                        for k in ("hash", "input_hash")), "追问回执不符")
+        seen.add(row["task"])
+    return bound["turns"]
+
+
+def _engine_spec(spec):
+    # Bind the input format inside the exact model contract. Previous
+    # runners compare that whole object and must hold an unfamiliar queue
+    # entry, not send the question alone. Only this reader unwraps v1.
+    if (_reference(spec) is None and "import_receipt" not in spec.get("model", {})
+            and not _chat_receipts(spec)):
+        return spec
+    model = dict(spec["model"])
+    model.pop("answer_reference", None)
+    model.pop("import_receipt", None)
+    model.pop("import_grant", None)
+    model.pop("chat_receipts", None)
+    return dict(spec, model=model)
+
+
+def _chat_parent(spec, ref, row):
+    require(row and row["state"] in ("review", "accepted") and row["revoked"] == 0, "追问原回答已失效")
+    _chat_identity(spec, ref, row)
+
+
+def _chat_identity(spec, ref, row):
+    require(row["project"] == spec["project"] and row["hash"] == ref["hash"], "追问原回答已失效")
+    prior = json.loads(row["spec"])
+    role = spec["model"]["chat_receipts"]["role"]
+    require(prior["request"] == ref["task"] and prior["project"] == spec["project"]
+            and prior["input_hash"] == ref["input_hash"] and prior["kind"] == "text"
+            and all(prior.get(k) == spec.get(k) for k in ("name", "pin", "owner", "model_grant"))
+            and "answer_reference" not in prior["model"]
+            and prior["model"].get("chat_receipts", {}).get("role", role) == role
+            and prior["model"].get("import_grant") == spec["model"].get("import_grant")
+            and prior["model"].get("import_receipt") == spec["model"].get("import_receipt")
+            and _engine_spec(prior)["model"] == _engine_spec(spec)["model"], "追问原任务或模型许可有变")
+
+
+def _check_chat(db, spec, *, registering=False):
+    # The browser supplies the text. Only recheck the referenced receipts,
+    # not the stored questions or answer bodies. Do not walk older chains.
+    withdrawn = False
+    for ref in _chat_receipts(spec):
+        row = db.execute("""SELECT id,project,fingerprint,spec,state,revoked,hash,output IS NULL AS empty,
+            CASE WHEN input IS NOT NULL THEN 1 END AS input FROM tasks
+            WHERE id=? AND project=?""", (ref["task"], spec["project"])).fetchone()
+        require(row and row["input"] and digest(row["spec"].encode()) == row["fingerprint"],
+                "追问原回答的登记已失效")
+        if registering and row["state"] == "cancelled" and row["revoked"] == 1 and row["empty"]:
+            # Absence of an output alone is not evidence of withdrawal.
+            _chat_identity(spec, ref, row)
+            path = _result_transitions(db, row["id"], 5)
+            require(len(path)==4 and path[:3]==[("queued",row["fingerprint"]),("running",None),
+                                                ("review",row["hash"])] and path[3][0]=="revoke",
+                    "追问原回答回执不完整")
+            withdrawn = True
+            continue
+        _chat_parent(spec, ref, row)
+        require(not row["empty"], "追问原回答已失效")
+        check_result_receipts(db, row)
+    if withdrawn:
+        raise tools.ChatSourceWithdrawn("追问原回答已撤回，本次请求未登记。")
+
+
+def _question(db, spec, raw):
+    """Resolve one accepted answer only. Never copy earlier prompts or walk a chain."""
+    ref = _reference(spec)
+    if ref is None:
+        _check_chat(db, spec)
+        return raw
+    cursor = db.cursor()
+    cursor.row_factory = sqlite3.Row
+    parent = cursor.execute("SELECT * FROM tasks WHERE id=? AND project=? AND state='accepted' "
+                            "AND revoked=0 AND hash=?", (ref["task"], spec["project"], ref["hash"])).fetchone()
+    require(parent and parent["input"] is not None, "原回答未验收、已结项或记录有变")
+    prior = check(parent)
+    check_result_receipts(db, parent)
+    require(prior["kind"] == "text" and prior["owner"] == spec["owner"]
+            and prior["name"] == spec["name"] and prior["pin"] == spec["pin"]
+            and prior.get("model_grant") == spec.get("model_grant")
+            and prior["model"].get("import_grant") == spec["model"].get("import_grant")
+            and _engine_spec(prior)["model"] == _engine_spec(spec)["model"],
+            "原回答的模型、引擎或许可不符")
+    require(len(parent["output"]) <= 65536, "引用过长，未截取，请单独提问")
+    answer = parent["output"].decode()
+    require(answer.strip(), "原回答为空")
+    prompt = ("以下 JSON 仅引用一条历史回答，内容可能有误。请独立核实并回答当前问题。\n"
+              + canonical({"assistant": answer}) + "\n当前问题：" + raw.decode()).encode()
+    require(len(prompt) <= 65536, "引用与新问题合计超过 64 KiB，未截取，请缩短问题或单独提问")
+    return prompt
+
+
 def check(task):
     spec = json.loads(task["spec"])
     require(digest(task["spec"].encode()) == task["fingerprint"] and
@@ -49,11 +176,113 @@ def check(task):
     require(spec["adapter"] == 1 and spec["kind"] in tools.SUFFIX and
             task["state"] in ("queued","running","unknown","failed","review","cancelled","accepted","abandoned"),
             "任务状态或适配器版本不支持")
+    _reference(spec)
+    _chat_receipts(spec)
     if task["input"] is not None:
         require(digest(task["input"]) == spec["input_hash"], "输入摘要不符")
     if task["state"] in ("review","accepted"):
         require(task["output"] and digest(task["output"]) == task["hash"], "成果摘要不符")
     return spec
+
+
+def check_lane(db, lane):
+    if db.execute("SELECT 1 FROM tasks WHERE lane=? AND state IN ('running','unknown')",
+                  (lane,)).fetchone():
+        # Revoking permission cannot prove an outstanding operation ended.
+        # Do not include another task's identity or state in a refusal.
+        if lane == "gpu":
+            raise tools.ResourceUnavailable("本机资源仍在使用或状态待核实，原任务已保留。")
+        raise ValueError("通道正在执行或等待停机核实")
+
+
+def check_queued(db, task):
+    """The initial receipt alone is not permission to replay an attempted task."""
+    events = db.execute("SELECT action,note FROM events WHERE task=? LIMIT 2", (task["id"],))
+    require(task["input"] is not None and task["revoked"] == 0 and
+            task["output"] is None and task["hash"] is None and
+            [tuple(row) for row in events] == [("queued", task["fingerprint"])] and
+            db.execute("SELECT 1 FROM projects WHERE id=? AND closed=0", (task["project"],)).fetchone(),
+            "排队状态与授权或执行记录不符")
+
+
+class IncompleteReceipts(ValueError):
+    """A verified start and outcome still lack required transition evidence."""
+
+
+def _result_transitions(db, task, limit):
+    # Engine details and audit annotations cannot replace a state transition.
+    return [tuple(row) for row in db.execute("""
+        SELECT action,note FROM events WHERE task=? AND action IN
+            ('queued','running','review','accept','closed','failed','unknown',
+             'revoke','discarded','stopped')
+        ORDER BY seq LIMIT ?
+    """, (task, limit))]
+
+
+def check_result_receipts(db, task):
+    """Check one complete release path, independent of the display's last 100 events."""
+    project = db.execute("SELECT closed FROM projects WHERE id=?", (task["project"],)).fetchone()
+    state = task["state"]
+    require(state in ("review", "accepted") and task["revoked"] == 0 and project
+            and project[0] in (0, 1) and (task["input"] is None) == bool(project[0])
+            and (not project[0] or state == "accepted"), "成果状态与授权或结项不符")
+    expected = [("queued", task["fingerprint"]), ("running", None), ("review", task["hash"])]
+    if state == "accepted":
+        expected.append(("accept", task["hash"]))
+    if project[0]:
+        expected.append(("closed", None))
+    actual = _result_transitions(db, task["id"], len(expected) + 1)
+    if actual == expected:
+        return
+    # This is a diagnostic distinction only. Never infer a missing step
+    # from a result, a date, an old software version or a later approval.
+    outcome = ("accept" if state == "accepted" else "review", task["hash"])
+    remaining = iter(expected)
+    if (0 < len(actual) < len(expected) and actual[0] == expected[0] and outcome in actual
+            and all(step in remaining for step in actual)):
+        raise IncompleteReceipts("成果回执不一致，缺少中间步骤或结项记录。请保留原件，勿重新执行。")
+    raise ValueError("成果回执不一致")
+
+
+def verify_schema(db):
+    """Metadata only, also used by the update manager before a version switch."""
+    require(db.execute("PRAGMA user_version").fetchone()[0] == 1, "不支持此工作台版本")
+    index = db.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name='occupied'").fetchone()
+    require(index and index[0] and " ".join(index[0].split()) == OCCUPIED, "缺少或损坏资源互斥索引")
+    # Check even an empty Studio. A SELECT * loop alone cannot detect missing fields.
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for table, fields in (("projects", "id title closed"),
+                          ("tasks", "id project fingerprint spec input lane state revoked output hash created"),
+                          ("events", "seq task stamp action note")):
+        columns = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+        require(table in tables and set(fields.split()) <= columns, "工作台表结构不完整")
+
+
+def verify_database(db, *, full=False):
+    """Shared by normal startup and cold copies. Never initialize or recover here."""
+    verify_schema(db)
+    sql = "PRAGMA integrity_check" if full else "PRAGMA quick_check"
+    require([row[0] for row in db.execute(sql)] == ["ok"] and
+            not db.execute("PRAGMA foreign_key_check").fetchone(), "数据库损坏")
+    cursor = db.cursor()
+    cursor.row_factory = sqlite3.Row
+    pending_review = unresolved = 0
+    for task in cursor.execute("SELECT * FROM tasks"):
+        spec = check(task)
+        state = task["state"]
+        if state == "queued":
+            check_queued(db, task)
+            if _reference(spec):
+                _question(db, spec, task["input"])
+            continue
+        if state in ("review", "accepted"):
+            check_result_receipts(db, task)
+        else:
+            require(db.execute("SELECT 1 FROM events WHERE task=? AND action='queued' AND note=?",
+                               (task["id"], task["fingerprint"])).fetchone(), "缺少授权回执")
+        pending_review += state == "review"
+        unresolved += state in ("running", "unknown")
+    return {"pending_review": pending_review, "unresolved": unresolved}
 
 
 class Studio:
@@ -75,20 +304,7 @@ class Studio:
             if not version:
                 require(not db.execute("SELECT 1 FROM sqlite_master").fetchone(), "未知工作台格式")
                 db.executescript("BEGIN IMMEDIATE;"+SCHEMA+"COMMIT;")
-            require(version in (0,1), "不支持此工作台版本")
-            require(db.execute("PRAGMA quick_check").fetchone() == ("ok",) and
-                    not db.execute("PRAGMA foreign_key_check").fetchone(), "数据库损坏")
-            db.row_factory = sqlite3.Row
-            require(db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='occupied'").fetchone(),
-                    "缺少资源互斥索引")
-            for task in db.execute("SELECT * FROM tasks"):
-                check(task)
-                require(db.execute("SELECT 1 FROM events WHERE task=? AND action='queued' AND note=?",
-                                   (task["id"],task["fingerprint"])).fetchone(), "缺少授权回执")
-                if task["state"] in ("review","accepted"):
-                    require(db.execute("SELECT 1 FROM events WHERE task=? AND action=? AND note=?",
-                              (task["id"],"accept" if task["state"]=="accepted" else "review",task["hash"])).fetchone(),
-                            "成果回执不一致")
+            verify_database(db)
 
     @contextmanager
     def transaction(self, write=True):
@@ -106,6 +322,116 @@ class Studio:
         if kind in ("text","load","embedding") and policy is not None:
             require(name in policy["executors"], "owner.toml 未授权该执行模型")
         return policy["revision"] if policy else None
+
+    def gpu_busy(self):
+        """Same-instance control plane only. Read no project data or prompts."""
+        with self.transaction(False) as db:
+            return db.execute("SELECT 1 FROM tasks WHERE lane='gpu' "
+                              "AND state IN ('running','unknown') LIMIT 1").fetchone() is not None
+
+    def model_origin(self, name, pin):
+        access = getattr(self, "remote_access", None)
+        if access is None:
+            return "unverified"
+        return access.model_origin(name, pin)
+
+    def check_model_origin(self, kind, name, pin):
+        if kind not in ("text","load","embedding"):
+            return
+        if managed(name, pin):
+            require(self.model_origin(name, pin) in ("existing","verified"),
+                    "仅发现模型文件，未核实工作台安装或原许可。未调用模型。")
+        return self.import_receipt(name, pin)
+
+    def import_receipt(self, name, pin):
+        ident = studio_import.task_id(name)
+        if not ident:
+            return None
+        try:
+            with self.transaction(False) as db:
+                row = db.execute("SELECT * FROM tasks WHERE id=? AND json_extract(spec,'$.kind')='import'",
+                                 (ident,)).fetchone()
+                require(row, "缺少原导入记录。")
+                spec = check(row)
+                require(spec["name"] == name, "导入名称不符。")
+                check_result_receipts(db, row)
+                receipt = json.loads(row["output"])
+            if studio_import.check_current(getattr(self, "remote_access", None), receipt, spec, pin):
+                return row["hash"]
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, sqlite3.Error):
+            raise ValueError("原导入记录、文件或受管引擎未核实，请核对原任务，勿重复导入。") from None
+
+    def review_imports(self, models, pins=None):
+        def review(item):
+            name, pin = item["name"], item.get("digest")
+            if pins is None or (name in pins and pins[name] == pin):
+                try:
+                    if self.import_receipt(name, pin):
+                        return dict(item, import_checked=True)
+                except ValueError:
+                    return dict(item, studio_origin="unverified", file_hold=True, import_hold=True)
+            return item
+        return [review(item) for item in models] if models else models
+
+    def _check_import_receipt(self, spec):
+        if spec["kind"] in ("text","load","embedding"):
+            require(self.import_receipt(spec["name"], spec["pin"]) == spec["model"].get("import_receipt"),
+                    "原导入回执有变，请核对原任务。")
+
+    def _model_revision(self, spec):
+        if spec["kind"] in ("text","load","unload","embedding") and managed(spec.get("name"),spec.get("pin")):
+            access = getattr(self, "remote_access", None)
+            if access is not None:
+                return access.grant_revision(spec["name"], check_files=spec["kind"]!="unload")
+        return None
+
+    def _check_model_grant(self, spec):
+        # A new grant authorizes new requests. It must never resurrect old
+        # private queue entries, even if the owner opens the queue locally.
+        if "import_receipt" in spec.get("model", {}):
+            access = getattr(self, "remote_access", None)
+            require(access is not None, "无法确认原导入任务许可。")
+            access.check_import_grant(spec)
+        stamp = spec.get("model_grant")
+        current = self._model_revision(spec)
+        if (current is None and spec["kind"] in ("text","load","embedding","unload")
+                and managed(spec.get("name"), spec.get("pin"))):
+            if stamp is None and spec["kind"] == "unload":
+                return
+            access = getattr(self, "remote_access", None)
+            require(access is not None, "无法核对原许可。")
+            access.check_existing_grant(spec)
+            return
+        if stamp in ("owner", "test"):
+            require(current, "无法核实原安装记录。")
+            if stamp == "test":
+                self.remote_access.approved("test",spec["name"],spec["pin"])
+            return
+        require(current == stamp, "模型许可已变化，原排队任务不能继续。")
+        if stamp is not None:
+            self.remote_access.approved("personal",spec["name"],spec["pin"])
+
+    def _grant_at_return(self, spec):
+        # Check the separate model registry before opening a Studio write
+        # transaction. Do not acquire its lock while holding the task DB.
+        if spec["kind"] == "text" or (spec["kind"] in ("load","embedding") and studio_import.task_id(spec["name"])):
+            try:
+                self._check_import_receipt(spec)
+                self._check_model_grant(spec)
+            except (OSError, ValueError, sqlite3.Error, RecursionError):
+                return False
+        return True
+
+    def _policy_at_return(self, spec):
+        try:
+            return self.policy(spec["kind"], spec["name"]) == spec["owner"]
+        except (OSError, ValueError, RecursionError):
+            if spec["kind"] != "text":
+                raise
+            # The synchronous reply and model identity already passed their
+            # checks. Loss of authority rules out keeping the text, but does
+            # not turn a completed call into an uncertain GPU operation.
+            return False
 
     def select_owner_review(self, project, owner, grant):
         """Bind one local, single-use review to an open Studio project."""
@@ -125,9 +451,15 @@ class Studio:
         return ident
 
     def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin="", asset="",
-               lora="", lora_pin="", strength=1, negative=""):
+               lora="", lora_pin="", strength=1, negative="", *, request_role=None, answer_reference=None,
+               chat_receipts=None):
         require(re.fullmatch("[0-9a-f]{32}",request) and kind in tools.SUFFIX, "任务参数错误")
         require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
+        if answer_reference is not None:
+            require(request_role is None and kind == "text" and type(answer_reference) is dict
+                    and set(answer_reference) == {"task", "hash"}, "仅本机文字任务可引用已验收回答")
+        if chat_receipts is not None:
+            require(request_role in ("personal", "test") and kind == "text", "只接受原对话的追问回执")
         require(all(isinstance(v,str) and len(v)<=1024 for v in (name,source,license_note,pin)), "登记字段过长")
         if kind in ("text","image","comfy"):
             require(len(raw) <= 65536 and raw.decode().strip(), "请输入不超过 64 KiB 的文本")
@@ -154,25 +486,76 @@ class Studio:
                     "资产编号不正确")
             spec["asset"] = asset
         if gpu:
+            receipt = self.check_model_origin(kind, name, pin)
+            stamp = self._model_revision(spec)
+            if stamp:
+                require(request_role in (None, "test", "personal"), "提交来源未知")
+                spec["model_grant"] = stamp if request_role == "personal" else request_role or "owner"
+            elif (kind in ("text","load","embedding","unload") and managed(name,pin)
+                  and (kind != "unload" or request_role is not None)):
+                # Keep the submitting role in the task fingerprint even for
+                # exact approvals that predate installation records.
+                require(request_role in (None, "test", "personal"), "提交来源未知")
+                if request_role is None:
+                    # Previous readers require an unstamped owner grant on
+                    # both sides of a follow-up. Keep that contract on rollback.
+                    spec["local_model_owner"] = True
+                else:
+                    spec["model_grant"] = "existing:" + request_role
+                self._check_model_grant(spec)
             require(type(minimum) is int and (minimum > 0 or kind == "unload"), "请设置最低空闲显存 MiB")
             require(kind == "unload" or (source.strip() and license_note.strip()), "请先核实来源和许可")
             if is_xl:
                 spec["model"] = xl.profile(self.assets,name,lora)
                 require((spec["model"]["lora"] or {}).get("digest","")==lora_pin,"LoRA 摘要变化")
                 spec["strength"] = strength
+            elif kind in ("text","load","embedding","unload"):
+                try:
+                    spec["model"] = tools.describe(kind, name, expected_pin=pin)
+                except tools.ModelDirectoryChanged:
+                    # Never certify a retry, a closed project or a failed
+                    # ledger read as evidence of a new, unused request.
+                    with self.transaction(False) as db:
+                        unused = db.execute("SELECT 1 FROM projects WHERE id=? AND closed=0 "
+                                            "AND NOT EXISTS (SELECT 1 FROM tasks WHERE id=?)",
+                                            (project,request)).fetchone()
+                    require(unused, "模型目录有变，请核对原任务。")
+                    raise tools.ModelNotRegistered("模型目录有变，本次请求未登记、未执行。请刷新设备后重新选择。") from None
             else:
                 spec["model"] = tools.describe(kind,name)
             require(pin and spec["model"]["digest"] == pin, "模型摘要变化，请重新核实")
+            require(not {"import_receipt","import_grant"}.intersection(spec["model"]), "模型目录含保留字段")
+            if receipt is not None:
+                # Older runners compare the entire descriptor. A rollback
+                # must hold new imports if it cannot check the original files.
+                grant = self.remote_access.import_grant(spec, request_role)
+                spec["model"] = dict(spec["model"], import_receipt=receipt, import_grant=grant)
         if kind == "comfy":
             spec["seed"] = int(request[:13],16)
         if kind == "text":
+            require(not {"answer_reference","chat_receipts"}.intersection(spec["model"]), "模型目录含保留字段")
+            if chat_receipts is not None:
+                spec["model"] = dict(spec["model"], chat_receipts=dict(version=1,role=request_role,turns=chat_receipts))
+                _chat_receipts(spec)
+            if answer_reference is not None:
+                spec["model"] = dict(spec["model"], answer_reference=dict(answer_reference, version=1))
+                _reference(spec)
             spec["max_tokens"] = 4096
+            preset = profile(name, pin)
+            if preset:
+                # Freeze the settings on this new task. Replaying an older
+                # queued task must retain its original generation contract.
+                spec.update(think=preset.think, release_after_text=True)
             if name.split(":")[0] == "qwen3.5" or name=="cos-qwen3-4b-7485fe6f:latest":
                 spec["think"] = False
         if kind == "video":
             spec["binary"] = digest(Path(tools.ffmpeg()).read_bytes())
         data = canonical(spec)
         fingerprint = digest(data.encode())
+        # Never use the existence of an owner's task as a test-role hint.
+        # Read the role map outside the Studio transaction, like other grants.
+        visible = (self.remote_access.scoped_ids("task")
+                   if kind in ("load","unload") and request_role == "test" else None)
         with self.transaction() as db:
             if is_xl:
                 with self.assets.db() as library:
@@ -185,6 +568,29 @@ class Studio:
                 return request
             require(db.execute("SELECT 1 FROM projects WHERE id=? AND closed=0",(project,)).fetchone(),
                     "项目不存在或已关闭")
+            if kind in ("load","unload"):
+                # Keep the idempotent same-ID path above. Match all other
+                # fields, including model, owner, permission and resource
+                # limit. Never return another ID as a successful submission.
+                pending = db.execute("""SELECT id,fingerprint,state FROM tasks WHERE project=?
+                    AND lane='gpu' AND revoked=0 AND state IN ('queued','running','unknown','review')""",(project,))
+                for other, previous_hash, state in pending:
+                    if visible is not None and other not in visible:
+                        continue
+                    # A checked unload receipt is historical. The model
+                    # may have been loaded again since that operation.
+                    if kind == "unload" and state == "review":
+                        continue
+                    if digest(canonical(dict(spec,request=other)).encode()) == previous_hash:
+                        if kind == "unload":
+                            raise tools.PendingUnload("同一卸载任务已登记，请核对原任务。")
+                        raise tools.PendingLoad("同一预热任务已登记，请核对原任务。")
+            if chat_receipts is not None:
+                # Same write transaction as the unused-ID and open-project
+                # checks above. No post-insert path can return this refusal.
+                _check_chat(db, spec, registering=True)
+            elif answer_reference is not None:
+                _question(db, spec, raw)
             db.execute("""INSERT INTO tasks(id,project,fingerprint,spec,input,lane,state,created)
                        VALUES(?,?,?,?,?,?,'queued',?)""", (request,project,fingerprint,data,raw,spec["lane"],now()))
             record(db,request,"queued",fingerprint)
@@ -194,31 +600,62 @@ class Studio:
         with self.transaction(False) as db:
             task = fetch(db,ident)
             require(task["state"] == "queued", "只能执行待运行任务")
+            check_queued(db, task)
             spec = check(task)
+            _check_chat(db, spec)
+            # Avoid preflighting a second job against a busy engine. This
+            # read is advisory. Claim still checks in the write transaction.
+            check_lane(db, spec["lane"])
+        receipt = self.check_model_origin(spec["kind"], spec.get("name",""), spec.get("pin",""))
+        require(receipt == spec.get("model",{}).get("import_receipt"), "原导入回执有变，未执行任务。")
+        self._check_model_grant(spec)
+        if spec["kind"] == "import" and spec.get("asset"):
+            # Keep an already queued request recoverable until its exact
+            # reference passes again. Recheck at use as well.
+            self.assets.gguf(spec["asset"], spec["pin"])
         is_xl = spec.get("model",{}).get("workflow")==xl.WORKFLOW
         if is_xl:
             def current_xl():
                 return xl.profile(self.assets,spec["name"],(spec["model"]["lora"] or {}).get("name",""))
             tools.preflight(spec,current_xl())
         else:
-            tools.preflight(spec)
+            tools.preflight(_engine_spec(spec))
         with self.transaction() as db:
             current = fetch(db,ident)
-            require(current["state"] == "queued" and check(current) == spec and
-                    current["input"] is not None and not current["revoked"], "授权或输入变化")
+            require(current["state"] == "queued" and check(current) == spec, "授权或输入变化")
+            check_queued(db, current)
+            raw = _question(db, spec, current["input"])
             require(self.policy(spec["kind"],spec["name"]) == spec["owner"], "所有者策略变化")
-            require(not db.execute("SELECT 1 FROM tasks WHERE lane=? AND state IN ('running','unknown')",
-                                   (spec["lane"],)).fetchone(), "通道正在执行或等待停机核实")
+            check_lane(db, spec["lane"])
             db.execute("UPDATE tasks SET state='running' WHERE id=?",(ident,))
             record(db,ident,"running")
         sent = False
         try:
             def authorized():
                 nonlocal sent
+                # Ollama accepts a tag, not a digest. The runner can change
+                # while the queued task waits for its lane. Read the catalog
+                # and residency again with the lane reserved, outside the DB
+                # transaction. A refusal here is still a known unsent request.
+                if spec["kind"] in ("text","embedding","load","unload"):
+                    if spec["kind"] in ("text","embedding"):
+                        self._check_model_grant(spec)
+                    try:
+                        tools.preflight(_engine_spec(spec))
+                    except tools.ResourceUnavailable:
+                        # The task already left the queue. Do not return a
+                        # pre-claim conflict receipt inviting another run.
+                        raise ValueError("驻留或可用资源已变化，未发送模型请求。") from None
+                self._check_import_receipt(spec)
+                self._check_model_grant(spec)
                 with self.transaction(False) as db:
                     row = fetch(db,ident)
                     require(row["state"] == "running" and not row["revoked"] and
+                            row["input"] is not None and check(row) == spec and
                             self.policy(spec["kind"],spec["name"]) == spec["owner"], "授权已变化")
+                    if spec["kind"] == "text" and (_reference(spec) is not None or _chat_receipts(spec)):
+                        # A slow device check must not send a now-invalid quote.
+                        require(_question(db, spec, row["input"]) == raw, "原回答已变化")
                 sent = True
             if spec["kind"] == "comfy":
                 def track(uid,graph_sha256):
@@ -230,20 +667,26 @@ class Studio:
                 require(tools.png_size(output)==(1024,1024),"图片尺寸不符")
                 require((current_xl() if is_xl else tools.comfy.profile())==spec["model"],"执行后模型或引擎变化")
             elif spec["kind"] == "import":
-                if spec.get("asset"):
-                    path = self.assets.gguf(spec["asset"],spec["pin"])
-                    output = studio_import.install(spec,authorized,path)
-                else:
-                    output = studio_import.install(spec,authorized)
+                path = self.assets.gguf(spec["asset"],spec["pin"]) if spec.get("asset") else None
+                output = studio_import.install_task(getattr(self,"remote_access",None),spec,authorized,path)
+            elif spec["kind"] == "embedding":
+                # Status and capability reads can outlast a grant. Mark the
+                # request sent only at the boundary of the actual embed call.
+                output = tools.execute(_engine_spec(spec), raw, before_embed=authorized)
             else:
                 authorized()
-                output = tools.execute(spec,task["input"])
+                output = tools.execute(_engine_spec(spec),raw)
             require(isinstance(output,bytes) and 0 < len(output) <= tools.LIMIT, "成果为空或超限")
             checksum = digest(output)
+            grant_ok = self._grant_at_return(spec)
             with self.transaction() as db:
                 current = fetch(db,ident)
                 require(current["state"] == "running" and check(current) == spec, "任务状态变化")
-                if current["revoked"] or self.policy(spec["kind"],spec["name"]) != spec["owner"]:
+                try:
+                    _check_chat(db, spec)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    grant_ok = False
+                if current["revoked"] or not grant_ok or not self._policy_at_return(spec):
                     db.execute("UPDATE tasks SET state='cancelled',revoked=1 WHERE id=?",(ident,))
                     record(db,ident,"discarded")
                 else:
@@ -256,7 +699,10 @@ class Studio:
             state = "unknown" if sent and spec["lane"] == "gpu" and not ended else "failed"
             with self.transaction() as db:
                 db.execute("UPDATE tasks SET state=? WHERE id=? AND state='running'",(state,ident))
-                record(db,ident,state,str(exc) if ended else type(exc).__name__)
+                note = str(exc) if ended else type(exc).__name__
+                if spec["kind"] == "text" and not sent:
+                    note = "发送前复核未通过，未发送问题。请核对模型版本、资源与许可。"
+                record(db,ident,state,note)
             raise
 
     def recover(self):
@@ -274,9 +720,12 @@ class Studio:
             if action == "accept":
                 require(state == "review" and not task["revoked"] and note == task["hash"],"请核对成果摘要")
                 check(task)
+                check_result_receipts(db, task)
                 # Optional trusted owner verifier shares the acceptance transaction.
                 if guard is not None:
                     guard(db)
+                    require(dict(fetch(db, ident)) == dict(task), "待验成果已变化")
+                    check_result_receipts(db, task)
                 db.execute("UPDATE tasks SET state='accepted' WHERE id=?",(ident,))
             elif action == "revoke":
                 require(state in ("queued","running","unknown","review"),"不可撤销此任务")
@@ -295,6 +744,10 @@ class Studio:
             if guard is not None: guard(db)
             require(not db.execute("""SELECT 1 FROM tasks WHERE project=? AND
                   state IN ('running','unknown','queued','review')""",(project,)).fetchone(),"请先处理在途和待验任务")
+            # Do not clear the only input copy when a release cannot be verified.
+            for task in db.execute("SELECT * FROM tasks WHERE project=? AND state='accepted'", (project,)):
+                check(task)
+                check_result_receipts(db, task)
             require(db.execute("UPDATE projects SET closed=1 WHERE id=? AND closed=0",(project,)).rowcount,"项目已关闭")
             db.execute("UPDATE tasks SET input=NULL WHERE project=?",(project,))
             for row in db.execute("SELECT id FROM tasks WHERE project=?",(project,)):
@@ -309,23 +762,35 @@ class Studio:
             spec = check(task)
             require(spec["kind"] == "text" and self.policy("text",spec["name"]) == spec["owner"],
                     "授权已变更或非文本任务")
+            if _reference(spec) or _chat_receipts(spec):
+                _question(db, spec, task["input"])
             return task["input"].decode()
 
     def result(self, ident, preview=False):
         with self.transaction(False) as db:
             task = fetch(db,ident)
             require(task["state"] == "accepted" or (preview and task["state"] == "review"),"成果未放行")
-            require(db.execute("SELECT 1 FROM events WHERE task=? AND action=? AND note=?",
-                               (ident,"accept" if task["state"]=="accepted" else "review",task["hash"])).fetchone(),
-                    "成果回执不一致")
+            check_result_receipts(db, task)
             return tools.SUFFIX[check(task)["kind"]],task["output"]
 
     def snapshot(self):
         with self.transaction(False) as db:
-            return {key:[dict(r) for r in db.execute(sql)] for key,sql in (
+            data = {key:[dict(r) for r in db.execute(sql)] for key,sql in (
                 ("projects","SELECT * FROM projects ORDER BY rowid DESC"),
                 ("tasks","""SELECT id,project,state,created,revoked,hash,spec,
                     (SELECT note FROM events WHERE task=tasks.id AND action=\'comfy_prompt\' ORDER BY seq DESC LIMIT 1) AS comfy_prompt_id,
                     (SELECT note FROM events WHERE task=tasks.id AND action=\'comfy_workflow_sha256\' ORDER BY seq DESC LIMIT 1) AS comfy_workflow_sha256
                     FROM tasks ORDER BY rowid DESC"""),
                 ("events","SELECT * FROM events ORDER BY seq DESC LIMIT 100"))}
+            rows = {row["id"]:row for row in data["tasks"]}
+            for row in rows.values():
+                if (row["state"] != "queued" or row["revoked"] or not isinstance(row["spec"], str)
+                        or '"chat_receipts"' not in row["spec"]):
+                    continue
+                try:
+                    spec = json.loads(row["spec"])
+                    for ref in _chat_receipts(spec):
+                        _chat_parent(spec, ref, rows.get(ref["task"]))
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    row["run_hold"] = "context_changed"
+            return data

@@ -1,16 +1,46 @@
 """Local-only Ollama adapter; no model downloads or cloud calls."""
 from http.client import HTTPConnection, HTTPException
+import hashlib
 import json
 import math
+import os
+import re
 from pathlib import Path
 import sys
 import uuid
+
+if __package__:
+    from .studio_profiles import LOCAL_TEXT, candidate_tag, legacy_models
+else:
+    from studio_profiles import LOCAL_TEXT, candidate_tag, legacy_models
 
 MODEL = "qwen3.5:9b"
 HOST = "127.0.0.1"
 PORT = 11434
 LIMIT = 4 * 1024 * 1024
 CONNECT_TIMEOUT = 0.3
+
+
+class UnconfirmedModel(ValueError):
+    exit_code = 45
+
+
+class IncompleteText(ValueError):
+    exit_code = 46
+
+
+class UnconfirmedVersion(ValueError):
+    exit_code = 47
+
+
+def result_notice(job):
+    if job["state"] != "failed":
+        return ""
+    return {
+        UnconfirmedModel.exit_code: "引擎回报的型号缺失或不符，本次未采用结果。",
+        IncompleteText.exit_code: "引擎未返回完整正文，可能已达到长度限制。本次未采用结果。",
+        UnconfirmedVersion.exit_code: "无法确认手选模型或智能选择的模型版本，未采用结果。请核对目录和原任务。",
+    }.get(job.get("exit_code"), "")
 
 
 def request_json(path, payload=None, timeout=2):
@@ -37,22 +67,111 @@ def request_json(path, payload=None, timeout=2):
         conn.close()
 
 
-def status():
+def catalog_key(name):
+    """Group potentially identical targets for refusal only, never for grants."""
+    if not isinstance(name, str):
+        return ""
+    return (name.strip().casefold().removeprefix("registry.ollama.ai/")
+            .removeprefix("library/").removesuffix(":latest"))
+
+
+def _conflicts(models):
+    # Count before size, version, transport or role filtering. A discarded
+    # row can still make a name-only request ambiguous at the engine.
+    seen, blocked = set(), set()
+    for row in models:
+        if not isinstance(row, dict):
+            continue
+        name = catalog_key(row.get("name"))
+        alias = catalog_key(row.get("model", row.get("name")))
+        if name != alias:
+            blocked.update((name, alias))
+        if name in seen:
+            blocked.add(name)
+        seen.add(name)
+    blocked.discard("")
+    return blocked
+
+
+def install_check(data, name, digest):
+    """Raw catalog vetoes only. An absent tag still needs all file and owner checks."""
+    rows = data.get("models")
+    target = catalog_key(name)
+    if data.get("error") or not isinstance(rows, list) or not target:
+        return "unconfirmed"
+    result = "absent"
+    for row in rows:
+        if not isinstance(row, dict):
+            return "unconfirmed"
+        key = catalog_key(row.get("name"))
+        if not key or key != catalog_key(row.get("model", row["name"])):
+            return "unconfirmed"
+        if key == target or candidate_tag(row["name"]) == name:
+            result = "name"
+        pin = row.get("digest")
+        if (result == "absent" and isinstance(pin, str) and
+                pin.strip().lower().removeprefix("sha256:") == digest):
+            result = "alias"
+    return result
+
+
+def status(*, import_target=None, install_checks=None):
     try:
         data = request_json("/api/tags")
         models = data.get("models")
-        if not isinstance(models, list):
+        if data.get("error") or not isinstance(models, list):
             raise ValueError("invalid model catalog")
+        blocked = _conflicts(models)
+        if import_target is not None:
+            target = catalog_key(import_target)
+            if not target or "cloud" in target:
+                raise ValueError("invalid local import target")
+            for row in models:
+                if (not isinstance(row, dict) or not catalog_key(row.get("name")) or
+                        catalog_key(row["name"]) != catalog_key(row.get("model", row["name"]))):
+                    raise ValueError("incomplete import inventory")
+                if target == catalog_key(row["name"]):
+                    if (target in blocked or row["name"] != import_target or
+                            not catalog_digest(row.get("digest")) or
+                            type(row.get("size")) is not int or row["size"] <= 0 or
+                            row.get("remote_host") or row.get("remote_model")):
+                        raise ValueError("existing import target cannot be verified")
         installed = [{"name": m["name"], "bytes": m.get("size"), **({"digest": m["digest"]} if m.get("digest") else {})}
                      for m in models if isinstance(m, dict)
-                     and isinstance(m.get("name"), str) and m.get("size", 0) > 0
+                     and catalog_key(m.get("name")) and catalog_key(m["name"]) not in blocked
+                     and not m.get("remote_host") and m.get("size", 0) > 0
                      and not m.get("remote_model") and not m["name"].endswith((":cloud", "-cloud"))]
-        available = any(m["name"] == MODEL for m in installed)
+        available = any(m["name"] == MODEL for m in legacy_models(installed))
+        if install_checks is not None:
+            # Only the fixed candidates' verdicts leave this probe. Hidden
+            # names, remote addresses and discarded rows stay out of Studio.
+            install_checks.update({name: install_check(data, name, preset.digest)
+                                   for name, preset in LOCAL_TEXT.items()})
         return {"api": "ready", "installed": installed, "selected": MODEL,
-                "model_ready": available}
+                "model_ready": available, **({"catalog_conflict": True} if blocked else {})}
     except (OSError, HTTPException, ValueError, TypeError):
         return {"api": "unavailable", "installed": [], "selected": MODEL,
                 "model_ready": False}
+
+
+def _reported_model(result, expected, *, optional=False):
+    # Some older embedding responses contain vectors only. Do not invent
+    # an engine report from the request, even when there is only one model.
+    if optional and "model" not in result:
+        return None
+    actual = result.get("model")
+    if not isinstance(actual, str) or not actual.strip() or actual != expected:
+        raise UnconfirmedModel("local engine did not confirm the requested model")
+    return actual
+
+
+def _completion(result, expected):
+    reported = _reported_model(result, expected)
+    answer = result.get("response")
+    if (result.get("done") is not True or result.get("done_reason", "stop") != "stop"
+            or not isinstance(answer, str) or not answer.strip()):
+        raise IncompleteText("empty or incomplete language model response")
+    return reported, answer
 
 
 def generate(prompt):
@@ -62,10 +181,8 @@ def generate(prompt):
         "model": MODEL, "prompt": prompt, "stream": False, "think": False,
         "keep_alive": 0, "options": {"num_ctx": 8192, "num_predict": 512, "temperature": 0.2},
     }, timeout=300)
-    answer = result.get("response")
-    if result.get("done") is not True or not isinstance(answer, str) or not answer.strip():
-        raise ValueError("empty or incomplete language model response")
-    return {"model": result.get("model", MODEL), "prompt": prompt, "response": answer,
+    reported, answer = _completion(result, MODEL)
+    return {"model": MODEL, "reported_model": reported, "prompt": prompt, "response": answer,
             "done_reason": result.get("done_reason"), "eval_count": result.get("eval_count"),
             "eval_duration": result.get("eval_duration"), "total_duration": result.get("total_duration")}
 
@@ -83,11 +200,64 @@ SAMPLE_PROMPT = "请用中文简洁解释：个人知识库为什么应该保留
 EMBED_INPUTS = ["个人知识库应保留原始证据。", "个人记忆系统需要保存原始资料。", "今天的天气适合户外散步。"]
 
 
-def model_details(model):
+def catalog_digest(value):
+    if isinstance(value, str):
+        match = re.fullmatch(r"(?:sha256:)?([a-fA-F0-9]{64})", value)
+        if match:
+            return match[1].lower()
+    return None
+
+
+def check_residency(model, pin):
+    """Reject contradictory runner evidence. Absence after release is normal."""
+    if pin is None:
+        return  # Old, unversioned requests have no digest to compare.
+
+    def key(name):
+        value = catalog_key(name)
+        if not value:
+            raise UnconfirmedVersion("unidentified resident model")
+        return value
+
+    try:
+        data = request_json("/api/ps")
+    except (OSError, HTTPException, ValueError, RecursionError):
+        raise UnconfirmedVersion("residency unavailable") from None
+    if not isinstance(data, dict) or data.get("error") or not isinstance(data.get("models"), list):
+        raise UnconfirmedVersion("invalid residency response")
+    target, seen = key(model), False
+    for row in data["models"]:
+        if not isinstance(row, dict):
+            raise UnconfirmedVersion("invalid residency row")
+        name = key(row.get("name"))
+        alias = key(row.get("model", row["name"]))
+        if target not in (name, alias):
+            continue
+        if seen or name != alias or catalog_digest(row.get("digest")) != pin:
+            raise UnconfirmedVersion("resident version differs or is unknown")
+        seen = True
+
+
+def _check_target(model, studio_pin=None, *, catalog_pin=None):
     installed = status()["installed"]
-    if not any(m["name"] == model for m in installed):
-        raise ValueError("selected local model is not installed")
+    if studio_pin is None:
+        installed = legacy_models(installed)
+    matches = [m for m in installed if m["name"] == model]
+    # A manual menu choice is never a Studio provenance grant.
+    if catalog_pin is not None:
+        if (studio_pin is not None or catalog_digest(catalog_pin) != catalog_pin
+                or len(matches) != 1 or catalog_digest(matches[0].get("digest")) != catalog_pin):
+            raise UnconfirmedVersion("dialogue catalogue version changed or unavailable")
+    if len(matches) != 1 or (studio_pin is not None and
+                             (not studio_pin or matches[0].get("digest") != studio_pin)):
+        raise ValueError("selected local model is not installed or requires Studio verification")
+
+
+def model_details(model, *, studio_pin=None, catalog_pin=None):
+    _check_target(model, studio_pin, catalog_pin=catalog_pin)
     result = request_json("/api/show", {"model": model}, timeout=15)
+    if result.get("remote_host") or result.get("remote_model"):
+        raise UnconfirmedVersion("expected a local model")
     caps = result.get("capabilities")
     if not isinstance(caps, list):
         raise ValueError("model capabilities unavailable")
@@ -121,8 +291,10 @@ def cosine(a, b):
     return sum(x*y for x, y in zip(a, b)) / (na*nb)
 
 
-def generate_text(model, prompt, caps=None):
-    if caps is None:
+def generate_text(model, prompt, caps=None, *, catalog_pin=None, before_send=None):
+    if catalog_pin is not None:
+        caps = model_details(model, catalog_pin=catalog_pin)
+    elif caps is None:
         caps = model_details(model)
     if "completion" not in caps:
         raise ValueError("model does not support text generation")
@@ -130,11 +302,20 @@ def generate_text(model, prompt, caps=None):
                "keep_alive": 0, "options": {"num_ctx": 8192, "num_predict": 1024, "temperature": 0.2}}
     if "thinking" in caps:
         payload["think"] = "low" if model.startswith("gpt-oss:") else False
+    if catalog_pin is not None:
+        check_residency(model, catalog_pin)
+        _check_target(model, catalog_pin=catalog_pin)
+    else:
+        _check_target(model)
+    if before_send is not None:
+        # Capability and catalogue calls above may have outlived approval.
+        before_send()
     raw = request_json("/api/generate", payload, timeout=600)
-    answer = raw.get("response")
-    if raw.get("done") is not True or not isinstance(answer, str) or not answer.strip():
-        raise ValueError("empty or incomplete response")
-    data = {"prompt": prompt, "response": answer, "settings": payload,
+    reported, answer = _completion(raw, model)
+    if catalog_pin is not None:
+        check_residency(model, catalog_pin)
+        _check_target(model, catalog_pin=catalog_pin)
+    data = {"prompt": prompt, "response": answer, "settings": payload, "reported_model": reported,
             "eval_count": raw.get("eval_count"), "eval_duration": raw.get("eval_duration"),
             "done_reason": raw.get("done_reason")}
     n, duration = data["eval_count"], data["eval_duration"]
@@ -142,21 +323,45 @@ def generate_text(model, prompt, caps=None):
         data["tokens_per_second"] = round(n * 1e9 / duration, 2)
     data.update(model=model, kind="text", capabilities=caps,
                 total_duration=raw.get("total_duration"), load_duration=raw.get("load_duration"))
+    if catalog_pin is not None:
+        data["catalog_digest"] = catalog_pin
     return data
 
 
-def model_test_data(model, kind):
-    caps = model_details(model)
+def model_test_data(model, kind, *, studio_pin=None, catalog_pin=None, before_embed=None):
+    if catalog_pin is not None:
+        if studio_pin is not None:
+            raise UnconfirmedVersion("conflicting model checks")
+        if kind == "text":
+            return generate_text(model, SAMPLE_PROMPT, catalog_pin=catalog_pin)
+    # The Studio embedding worker already checked the grant and exact files.
+    # Its pinned target must still match the live engine, including after show.
+    caps = model_details(model, studio_pin=studio_pin, catalog_pin=catalog_pin)
     if kind == "text" and "completion" in caps:
         data = generate_text(model, SAMPLE_PROMPT, caps)
     elif kind == "embedding" and "embedding" in caps:
+        # Normalize only to compare the runner. The original, exact
+        # Studio grant is independent of this observation and of the lab.
+        pin = catalog_pin
+        if studio_pin is not None:
+            pin = catalog_digest(studio_pin)
+            if not pin:
+                raise UnconfirmedVersion("invalid Studio embedding version")
+        check_residency(model, pin)
+        _check_target(model, studio_pin, catalog_pin=catalog_pin)
+        if before_embed is not None:
+            before_embed()
         raw = request_json("/api/embed", {"model": model, "input": EMBED_INPUTS,
                            "truncate": False, "keep_alive": 0,
                            "options": {"num_ctx": 8192}}, timeout=600)
+        reported = _reported_model(raw, model, optional=True)
+        if pin is not None:
+            check_residency(model, pin)
+            _check_target(model, studio_pin, catalog_pin=catalog_pin)
         vectors = raw.get("embeddings")
         if not isinstance(vectors, list) or len(vectors) != 3 or not all(isinstance(v, list) for v in vectors):
             raise ValueError("unexpected embedding response")
-        data = {"inputs": EMBED_INPUTS, "dimensions": len(vectors[0]),
+        data = {"inputs": EMBED_INPUTS, "reported_model": reported, "dimensions": len(vectors[0]),
                 "related_similarity": cosine(vectors[0], vectors[1]),
                 "unrelated_similarity": cosine(vectors[0], vectors[2])}
     else:
@@ -164,14 +369,36 @@ def model_test_data(model, kind):
     if kind == "embedding":
         data.update(model=model, kind=kind, capabilities=caps,
                     total_duration=raw.get("total_duration"), load_duration=raw.get("load_duration"))
+        if catalog_pin is not None:
+            data["catalog_digest"] = catalog_pin
     return data
 
 
-def run_model_test(model, kind):
-    data = model_test_data(model, kind)
-    target = Path("sample-" + uuid.uuid4().hex + ".json")
-    with target.open("x", encoding="utf-8") as out:
-        json.dump(data, out, ensure_ascii=False, indent=2)
+def report_digest(data):
+    # Detect damaged or mixed reports. This does not authenticate the runner.
+    body = {k: v for k, v in data.items() if k != "report_sha256"}
+    encoded = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode("ascii")).hexdigest()
+
+
+def run_model_test(model, kind, *, catalog_pin=None, job=None):
+    if catalog_pin is not None or job is not None:
+        if (not isinstance(job, str) or not re.fullmatch("[0-9a-f]{32}", job)
+                or not catalog_pin or catalog_digest(catalog_pin) != catalog_pin
+                or not model or model == "auto" or kind not in ("text", "embedding")):
+            raise UnconfirmedVersion("invalid laboratory selection")
+    target = Path("sample-" + (job or uuid.uuid4().hex) + ".json")
+    if os.path.lexists(target):
+        raise ValueError("prior report exists, check original task")
+    data = model_test_data(model, kind, catalog_pin=catalog_pin)
+    if job is not None:
+        data["lab_job"] = job
+        data["report_sha256"] = report_digest(data)
+    raw = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+    if len(raw) > LIMIT:
+        raise ValueError("report exceeds limit")
+    with target.open("xb") as out:
+        out.write(raw)
     print(target, flush=True)
     return target
 
@@ -182,8 +409,14 @@ if __name__ == "__main__":
             run_sample()
         elif len(sys.argv) == 3:
             run_model_test(sys.argv[1], sys.argv[2])
+        elif (len(sys.argv) == 5 and sys.argv[3].startswith("--catalog=")
+              and sys.argv[4].startswith("--job=")):
+            run_model_test(sys.argv[1], sys.argv[2], catalog_pin=sys.argv[3][10:], job=sys.argv[4][6:])
         else:
             raise ValueError("expected model and test kind")
+    except (UnconfirmedModel, IncompleteText, UnconfirmedVersion) as exc:
+        print(f"LLM inference failed: {exc}", file=sys.stderr)
+        raise SystemExit(exc.exit_code)
     except (OSError, HTTPException, ValueError) as exc:
         print(f"LLM inference failed: {exc}", file=sys.stderr)
         raise SystemExit(1)

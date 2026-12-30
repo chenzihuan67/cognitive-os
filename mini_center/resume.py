@@ -98,9 +98,12 @@ def local_page(app):
             worker.join()
 
 
-def console(ask=input, show=print):
+def console(ask=input, show=print, *, study=None):
     web = "WEB 本机网页重开 / " if web_available() else ""
-    choice = ask("NEW 新建 / OPEN 重开 / " + web + "RESTORE 回退到新副本 / 回车退出 > ")
+    learn = "LEARN 样例学习 / NEW 新建小程序" if study is not None else "NEW 新建"
+    choice = ask(learn + " / OPEN 重开 / " + web + "RESTORE 回退到新副本 / 回车退出 > ")
+    if choice == "LEARN" and study is not None:
+        return study(ask=ask, show=show)
     if choice == "WEB" and not web:
         show("当前核心仅支持离线控制台，请改用 OPEN。")
         return
@@ -110,6 +113,11 @@ def console(ask=input, show=print):
         handle = workspace.create(())
     elif choice in ("OPEN", "WEB"):
         handle = ask("完整重开号 > ").strip()
+        if study is not None and handle.startswith("L"):
+            if choice == "WEB":
+                show("学习仅在本机终端提供，请用 OPEN 重开。")
+                return
+            return study(ask=ask, show=show, handle=handle)
     elif choice == "RESTORE":
         code = ask("回退码（只恢复合成配方与模块状态） > ").strip()
         if ask("输入 COPY 建立新副本，原项目不变 > ") != "COPY":

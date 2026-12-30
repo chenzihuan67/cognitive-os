@@ -1,5 +1,7 @@
 """Actual loopback launch and shared private-instance continuity, no model inference."""
+from contextlib import closing, redirect_stderr, redirect_stdout
 from http.client import HTTPConnection
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +14,159 @@ from unittest.mock import patch
 
 from cognitive_os import ship
 from cognitive_os.vault_cli import opened
+
+
+class ExistingSelectionTests(unittest.TestCase):
+    """Only disposable ledgers, never a real installer or supervisor."""
+
+    def setUp(self):
+        from cognitive_os import existing_ship, ship_update
+        self.entry = existing_ship
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "本机 # 100% &"
+        self.store = ship_update.ReleaseStore(ship.instance_config(self.root))
+        self.args = ["--instance", str(self.root)]
+        self.active = "a" * 40
+        self.write("UPDATE selection SET active=?", (self.active,))
+        self.out = self.enterContext(redirect_stdout(io.StringIO()))
+        self.err = self.enterContext(redirect_stderr(io.StringIO()))
+        self.prep = self.enterContext(patch.object(existing_ship, "prerequisites", return_value=0))
+        self.ask = self.enterContext(patch.object(existing_ship, "confirm", return_value=True))
+        self.start = self.enterContext(patch.object(existing_ship.subprocess, "run"))
+        self.start.return_value.returncode = 27
+        self.enterContext(patch.dict(os.environ, LOCALAPPDATA=str(self.root.parent)))
+        for method in ("__init__", "validate", "public_key", "status"):
+            self.enterContext(patch.object(ship_update.ReleaseStore, method, side_effect=AssertionError))
+
+    def write(self, sql, args=()):
+        with closing(self.store.db()) as db, db:
+            db.execute(sql, args)
+
+    def register(self, commit=None):
+        self.write("INSERT INTO releases VALUES(?,?,?,'qualified')",
+                   (commit or self.active, "b"*40, "c"*64))
+
+    def refused(self):
+        self.assertEqual(self.entry.main(self.args + ["--check"]), 1)
+        self.assertEqual(self.entry.main(self.args), 1)
+        self.prep.assert_not_called()
+        self.ask.assert_not_called()
+        self.start.assert_not_called()
+
+    def test_qualified_record_is_neither_signature_nor_runtime_evidence(self):
+        self.register()
+        self.write("UPDATE runtime SET commit_id=?,state='ready'", (self.active,))
+        self.write("UPDATE selection SET previous=?", ("b"*40,))
+        before = self.store.database.read_bytes()
+        self.assertEqual(self.entry.main(self.args + ["--check"]), 0)
+        self.assertEqual(self.store.database.read_bytes(), before)
+        self.prep.assert_called_once_with("--check")
+        self.ask.assert_not_called()
+        self.start.assert_not_called()
+        self.assertEqual(self.entry.main(self.args), 27)
+        self.start.assert_called_once()
+        for notice in (self.out.getvalue(), self.ask.call_args.args[1]):
+            self.assertIn("未验签", notice)
+            self.assertIn("未确认当前运行版本", notice)
+            self.assertIn("上一版的合格登记未确认", notice)
+            self.assertNotIn("选定的签名版本", notice)
+            self.assertNotIn(self.active, notice)
+
+    def test_missing_or_rejected_active_registration_is_not_an_ordinary_restart(self):
+        self.register(self.active[:8] + "b"*32)
+        self.refused()
+        self.assertIn("未确认所选版本的合格登记", self.out.getvalue())
+        self.assertIn("已停止检查", self.err.getvalue())
+        self.register()
+        self.write("UPDATE releases SET state='rejected'")
+        self.refused()
+
+    def test_failed_trial_can_still_reach_supervisor_for_recovery(self):
+        self.write("UPDATE release_intent SET trial=?", (self.active,))
+        before = self.store.database.read_bytes()
+        self.assertEqual(self.entry.main(self.args), 27)
+        self.assertIn("可能回退", self.ask.call_args.args[1])
+        self.assertEqual(self.start.call_args.args[0][-1], "launch")
+        self.assertEqual(self.store.database.read_bytes(), before)
+
+    def test_invalid_selection_is_not_an_unselected_instance(self):
+        for value in ("", "sensitive-text", "A"*40, 0, b"a"*40):
+            with self.subTest(value=value):
+                self.write("UPDATE selection SET active=?", (value,))
+                self.refused()
+        self.assertNotIn("sensitive-text", self.err.getvalue() + self.out.getvalue())
+        self.assertIn("无法核实原版本记录", self.err.getvalue())
+        self.write("DELETE FROM selection")
+        self.refused()
+
+    def test_empty_intent_row_is_not_a_legacy_format(self):
+        self.register()
+        self.write("DELETE FROM release_intent")
+        self.refused()
+
+    def test_multiple_selection_rows_cannot_mask_the_actual_state(self):
+        self.register()
+        self.write("ALTER TABLE selection RENAME TO original_selection")
+        self.write("CREATE TABLE selection AS SELECT * FROM original_selection")
+        self.write("INSERT INTO selection VALUES(2,NULL,NULL,0)")
+        self.refused()
+        from cognitive_os import ship_handoff
+        with self.assertRaises(ValueError):
+            ship_handoff.selection_metadata(self.root)
+
+    def test_no_ledger_recreation_or_journal_recovery(self):
+        self.register()
+        journal = self.store.database.with_suffix(".sqlite3-journal")
+        journal.write_bytes(b"synthetic")
+        with patch.object(self.entry.sqlite3, "connect", side_effect=AssertionError):
+            self.refused()
+            self.assertEqual(journal.read_bytes(), b"synthetic")
+            self.store.database.rename(self.root.parent / "saved.sqlite3")
+            self.refused()
+            self.assertFalse(self.store.database.exists())
+
+    def test_legacy_request_checked_without_import_and_changed_id_invalidates_confirmation(self):
+        self.register()
+        self.write("ALTER TABLE release_intent RENAME TO old_fixture")
+        self.write("INSERT INTO releases VALUES(?,?,?,'staged')", ("d"*40, "a"*40, "b"*64))
+        before = self.store.database.read_bytes()
+        self.assertEqual(self.entry.main(self.args + ["--check"]), 0)
+        self.assertIn("待处理的更新", self.out.getvalue())
+        self.assertEqual(before, self.store.database.read_bytes())
+
+        def change(*_):
+            self.write("UPDATE releases SET commit_id=? WHERE state='staged'", ("d"*39+"e",))
+            return True
+        self.ask.side_effect = change
+        self.assertEqual(self.entry.main(self.args), 1)
+        self.ask.assert_called_once()
+        self.start.assert_not_called()
+
+    def test_selection_changes_during_dependency_check_invalidate_result(self):
+        self.register()
+        def change(_):
+            self.write("UPDATE selection SET automatic=1")
+            return 0
+        self.prep.side_effect = change
+        self.assertEqual(self.entry.main(self.args + ["--check"]), 1)
+        self.assertIn("记录已变化", self.err.getvalue())
+
+    def test_recheck_before_preparation_and_launch(self):
+        self.register()
+        self.prep.return_value = 2
+        def change(*_):
+            self.write("UPDATE release_intent SET pending=?", ("e"*40,))
+            return True
+        self.ask.side_effect = change
+        self.assertEqual(self.entry.main(self.args), 1)
+        self.prep.assert_called_once_with("--check")
+        self.prep.return_value = 0
+        def withdraw(*_):
+            self.write("UPDATE releases SET state='rejected'")
+            return True
+        self.ask.side_effect = withdraw
+        self.assertEqual(self.entry.main(self.args), 1)
+        self.assertIn("待处理的更新", self.ask.call_args.args[1])
+        self.start.assert_not_called()
 
 
 class ShipTests(unittest.TestCase):
@@ -102,7 +257,6 @@ class ShipTests(unittest.TestCase):
     def test_existing_entry_detects_selected_release_and_stops_on_change(self):
         from cognitive_os import existing_ship as entry
         from cognitive_os.ship_update import ReleaseStore
-        from contextlib import closing
         store=ReleaseStore(ship.instance_config(self.instance))
         def select(value):
             with closing(store.db()) as db, db:
@@ -110,9 +264,13 @@ class ShipTests(unittest.TestCase):
             return True
         select('a'*40)
         self.assertEqual(entry.inspect_instance(self.instance),'a'*40)
-        with patch.object(entry,'confirm',side_effect=lambda *a:select('b'*40)), \
+        with closing(store.db()) as db, db:
+            for letter in "ab":
+                db.execute("INSERT INTO releases VALUES(?,?,?,'qualified')",(letter*40,'c'*40,'d'*64))
+        with patch.object(entry,'confirm',side_effect=lambda *a:select('b'*40)) as confirm, \
              patch.object(entry,'prerequisites',return_value=0), patch.object(entry.subprocess,'run') as run:
             self.assertEqual(entry.main(['--instance',str(self.instance)]),1)
+            confirm.assert_called_once()
             run.assert_not_called()
 
     def test_existing_entry_rechecks_dependencies_and_preserves_paths(self):

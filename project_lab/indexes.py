@@ -236,7 +236,7 @@ def retire(view, ident, inventory, *, binding=None):
         )
 
 
-def build(view, encoder, *, limit, cancel):
+def build(view, encoder, *, limit, cancel, expected_retirement=None):
     """Fence project cache retirement without holding a lock during inference.
 
     A project-wide removal interrupts older builders, including one starting
@@ -250,7 +250,7 @@ def build(view, encoder, *, limit, cancel):
 
     class Session:
         asset = staticmethod(view.asset)
-        generation = None
+        generation = expected_retirement
 
         @contextmanager
         def transaction(self):

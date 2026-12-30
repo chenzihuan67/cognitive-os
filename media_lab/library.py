@@ -112,30 +112,76 @@ def independent(doc, target, channel, keys, *, groups=None):
     return set(chosen.values())
 
 
-def rules(doc):
-    """Derive suggestions only from two independent, compatible, owner-taught sources.
+EXACT_MIN_SOURCES = 2
 
-    A single dissenting current correction vetoes generalization. No training
-    data, target text or reversible index survives here across calls.
-    """
+
+def _exact_votes(doc, only=None):
+    """Keep even non-teaching answers as vetoes. Count each item at most once."""
     groups = {}
     for key, item in doc["items"].items():
+        if only is not None and item["scope"] != only[0]:
+            continue
         for n, u in enumerate(item["units"]):
             if not u["history"] or not u["raw"]:
                 continue
-            h = u["history"][-1]
             group = (item["scope"], u["channel"], u["raw"])
+            if only is not None and group != only:
+                continue
+            h = u["history"][-1]
             votes = groups.setdefault(group, {})
             refs = votes.setdefault(h["value"], {})
-            if h["teach"] and transferable(u["raw"]) and transferable(h["value"]):
+            if h["teach"]:
                 refs[key] = (n, h["revision"])
-    return {
-        g: (answer, refs)
-        for g, votes in groups.items()
-        if len(votes) == 1
-        for answer, refs in votes.items()
-        if len(refs) >= 2 and answer != g[2]
-    }
+    return groups
+
+
+def _agreement(raw, votes):
+    """Resolve a single group before doing the target-relative source check."""
+    if not raw:
+        return "empty", None
+    if not transferable(raw):
+        return "quoted_input", None
+    if not votes:
+        return "unseen", None
+    if len(votes) != 1:
+        return "conflict", None
+    answer, refs = next(iter(votes.items()))
+    if answer == raw:
+        return "unchanged", None
+    if not transferable(answer):
+        return "quoted_answer", None
+    if not refs:
+        return "not_taught", None
+    return None, (answer, refs)
+
+
+def rules(doc):
+    """Collect compatible corrections. Independence still depends on the target."""
+    result = {}
+    for group, votes in _exact_votes(doc).items():
+        _, rule = _agreement(group[2], votes)
+        if rule and len(rule[1]) >= EXACT_MIN_SOURCES:
+            result[group] = rule
+    return result
+
+
+def exact_status(doc, key, index):
+    """One snapshot, one target. No source identifiers or text leave this check."""
+    item = doc["items"][key]
+    u = item["units"][index]
+    if u["history"]:
+        return dict(reason="reviewed")
+    group = (item["scope"], u["channel"], u["raw"])
+    if u["channel"] == "speech" and recording(item) is None:
+        return dict(reason="unknown_track")
+    votes = _exact_votes(doc, only=group).get(group, {})
+    reason, rule = _agreement(u["raw"], votes)
+    if reason:
+        return dict(reason=reason)
+    _, refs = rule
+    count = len(independent(doc, key, u["channel"], refs))
+    return dict(reason="available" if count >= EXACT_MIN_SOURCES else "insufficient",
+                items=len(refs), sources=count)
 
 
 def proposals(doc):
@@ -153,7 +199,7 @@ def proposals(doc):
                     independent(doc, key, u["channel"], refs, groups=sources)
                 )
             }
-            if len(support) >= 2:
+            if len(support) >= EXACT_MIN_SOURCES:
                 yield key, n, candidate, support
 
 

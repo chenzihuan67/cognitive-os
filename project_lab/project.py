@@ -136,19 +136,27 @@ def _gate(db, *, standalone=False):
     return _Gate(seal, origin, columns[-1] == "authority_id")
 
 
-def _create_gate(db, doc, hidden, *, successor=False):
+def _plan_gate(doc, hidden, *, successor=False):
+    """Mint a fresh origin locally, even if a handle must be saved before commit."""
     # Never copy this ID into an export. A legacy reader must fail its v1
     # comparison even when both the portable manifest and vectors are identical.
     alias = "successor" if successor else "gate"
     origin = uuid4().hex
-    db.execute(
-        f"CREATE TABLE {alias}.retention(id INTEGER PRIMARY KEY CHECK(id=1),"
-        "seal TEXT NOT NULL, authority_id TEXT NOT NULL)"
-    )
-    db.execute(
-        f"INSERT INTO {alias}.retention VALUES(1,?,?)",
-        (_seal(doc, hidden, origin), origin),
-    )
+    seal = _seal(doc, hidden, origin)
+
+    def install(db):
+        db.execute(
+            f"CREATE TABLE {alias}.retention(id INTEGER PRIMARY KEY CHECK(id=1),"
+            "seal TEXT NOT NULL, authority_id TEXT NOT NULL)"
+        )
+        db.execute(f"INSERT INTO {alias}.retention VALUES(1,?,?)", (seal, origin))
+
+    return origin, install
+
+
+def _create_gate(db, doc, hidden, *, successor=False):
+    _, install = _plan_gate(doc, hidden, successor=successor)
+    install(db)
 
 
 def _check(db, doc, gate=None):
@@ -247,6 +255,13 @@ class Project:
         from .review import pending
 
         return pending(self._view, scope, terms, offset=offset, limit=limit)
+
+    def review_evidence(self, scope, terms, page, index, *, offset=0, limit=20,
+                        source_offset=0, source_limit=8):
+        from .review import evidence
+
+        return evidence(self._view, scope, terms, page, index, offset=offset, limit=limit,
+                        source_offset=source_offset, source_limit=source_limit)
 
     def review_picks(
         self, scope, terms, page, picks, *, offset=0, limit=20, apply=False
@@ -420,6 +435,16 @@ class Project:
 
     def correct(self, key, unit, revision, text, *, teach=False):
         return self._view.correct(key, unit, revision, text, teach=teach)
+
+    def teaching_grants(self, scope, *, offset=0, limit=20):
+        from .teaching import grants
+
+        return grants(self._view, scope, offset=offset, limit=limit)
+
+    def stop_teaching(self, scope, key, unit, revision, *, term=None, confirm=None):
+        from .teaching import stop
+
+        return stop(self._view, scope, key, unit, revision, term=term, confirm=confirm)
 
     def preview(self, key, unit, revision, text, *, teach=False, term=None):
         from .impact import preview

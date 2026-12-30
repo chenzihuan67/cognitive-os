@@ -32,7 +32,7 @@ def _attach(db, target):
         require(db.execute(f"PRAGMA {alias}.quick_check").fetchall() == [("ok",)])
 
 
-def _populate(db, doc, hidden, *, paused=None):
+def _fill(db, doc, hidden, *, paused=None):
     token = receipt(doc)
     require(
         db.execute("SELECT head,manifest FROM incoming.live WHERE id=1").fetchone()
@@ -77,6 +77,10 @@ def _populate(db, doc, hidden, *, paused=None):
         require(
             row and len(row[0]) == size and digest(row[0]) == sha, "target integrity"
         )
+
+
+def _populate(db, doc, hidden, *, paused=None):
+    _fill(db, doc, hidden, paused=paused)
     # A replacement catalog starts its own retirement counter. A fresh local
     # origin prevents identical rebuilt vectors from reviving earlier bindings.
     # Commit this on the successor gate in the authority-switch transaction.

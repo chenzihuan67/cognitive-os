@@ -1,6 +1,7 @@
 """Review external evidence and maintain append-only private knowledge revisions."""
 from contextlib import closing
 import json
+import re
 import sqlite3
 
 from .private_state import state_database
@@ -77,6 +78,13 @@ def knowledge(instance, action, data):
             for key in ("assumptions", "external_constraints", "review_hub", "owner_revision"):
                 if key in data:
                     body[key] = field(data, key)
+            # Optional review provenance, never a grant or a promotion.
+            if "review_hub_digest" in data:
+                digest = field(data, "review_hub_digest")
+                if (not {"review_hub", "owner_revision"} <= body.keys()
+                        or not re.fullmatch("[0-9a-f]{64}", digest)):
+                    raise ValueError("incomplete review hub provenance")
+                body["review_hub_digest"] = digest
             if row is None or body["evidence"] not in row["original"]:
                 raise ValueError("evidence must quote the registered original")
         else:

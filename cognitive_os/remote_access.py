@@ -24,7 +24,8 @@ import time
 from urllib.parse import parse_qs, quote
 from uuid import uuid4
 
-from . import studio_tools, studio_server
+from . import ollama_adapter, studio_import, studio_tools, studio_server
+from .studio_profiles import LOCAL_TEXT, annotate, managed, profile
 from .private_state import state_database
 from .vault_candidate import key, plain
 from .vault_cli import opened
@@ -56,9 +57,22 @@ class LaneBusy(Denied):
     pass
 
 
+class ApprovalRefused(Denied):
+    """This submission was refused before dispatch and its ID was unused."""
+
+
 def need(condition, message='Request denied'):
     if not condition:
         raise Denied(message)
+
+
+def _page_html(file, body, csrf, role):
+    """Expand an authenticated page. Delivery checks use synthetic values only."""
+    if file in ("studio.html", "remote_tools.html"):
+        body = body.replace(b'<script ', b'<script src="/remote-recovery.js"></script><script ', 1)
+    metadata = ('<head><meta name="remote-csrf" content="' + escape(csrf, quote=True) +
+                '"><meta name="remote-role" content="' + escape(role, quote=True) + '">')
+    return body.replace(b'<head>', metadata.encode(), 1)
 
 
 def password_hash(password, salt):
@@ -82,6 +96,173 @@ def model_pins(value):
         need(isinstance(name, str) and 0 < len(name) <= 160 and
              all(c.isprintable() for c in name) and isinstance(pin, str) and PIN.fullmatch(pin))
     return value
+
+
+def installation_records(db):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='personal_model_grants'").fetchone():
+        return {}
+    return {name:(identity,revision) for name,identity,revision in
+            db.execute('SELECT name,identity,revision FROM personal_model_grants')}
+
+
+def usable_revision(record):
+    return record[1] if record and isinstance(record[1],str) and IDENT.fullmatch(record[1]) else None
+
+
+def installation_states(db, records):
+    """Reconcile one snapshot. Only absence from all three maps means no setup history."""
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' "
+                                      "AND name IN ('personal_model_install','personal_model_receipts')")}
+    history = (dict(db.execute("SELECT name,state FROM personal_model_install"))
+               if 'personal_model_install' in tables else {})
+    receipts = (dict(db.execute("SELECT name,pin FROM personal_model_receipts"))
+                if 'personal_model_receipts' in tables else {})
+    states = {}
+    for name in history.keys() | receipts.keys() | records.keys():
+        state = history.get(name)
+        record = records.get(name)
+        if state in ('unconfirmed','closed_unapproved') and name not in receipts and name not in records:
+            states[name] = state
+        elif (state == 'verified' and profile(name, receipts.get(name)) and usable_revision(record)
+              and isinstance(record[0],str) and re.fullmatch('[a-f0-9]{64}',record[0])):
+            states[name] = 'verified'
+        elif name in history and state not in ('verified','closed_unapproved'):
+            # Never clear the global unfinished-transfer hold on contradictory data.
+            states[name] = 'incomplete_pending'
+        else:
+            states[name] = 'incomplete'
+    return states
+
+
+def reviewed_catalog(models, records, history, checked, *, grants):
+    """Apply a bounded check only to the exact record that was checked."""
+    def review(model):
+        name = model['name']
+        origin = model.get('studio_origin')
+        state = history.get(name)
+        if origin == 'verified':
+            if state == 'verified' and records[name] == checked.get(name):
+                return model
+        elif origin != 'existing':
+            return model
+        elif state is None and any(name in role and role[name]==model.get('digest') for role in grants):
+            # Existing permission has no installation stamp. The exact grant
+            # must still be present after the (potentially slow) file checks.
+            return model
+        held = {k:v for k,v in model.items() if not k.startswith('official_') and k!='approval_version'}
+        held['studio_origin'] = 'unverified'
+        if state=='verified':
+            held['file_hold'] = True
+        return held
+    return [review(m) for m in models] if models else models
+
+
+def edit_revision(record):
+    """An invalid revision can still be compared for revocation, never restored or repaired."""
+    if record is None:
+        return None
+    return usable_revision(record) or 'incomplete-' + sha256(repr(record).encode('utf-8')).hexdigest()
+
+
+def existing_allowed(db, spec, pins):
+    """Old exact role maps have no installation revision. Never pool remote grants."""
+    name, pin = spec['name'], spec['pin']
+    stamp = spec.get('model_grant')
+    if stamp is None and spec.get('local_model_owner') is True:
+        return any(values.get(name) == pin for values in pins.values())
+    if stamp in ('existing:personal', 'existing:test'):
+        return pins[stamp.split(':')[1]].get(name) == pin
+    if stamp is not None:
+        return False
+    # Before the role was recorded, only a registered test task could rely
+    # on the test mapping. Do not relabel or rewrite an old queue entry.
+    if spec['kind'] == 'unload':
+        return True
+    scoped = db.execute("SELECT 1 FROM scope WHERE kind='task' AND id=?", (spec.get('request'),)).fetchone()
+    if scoped:
+        return pins['test'].get(name) == pin and bool(db.execute(
+            "SELECT 1 FROM scope WHERE kind='project' AND id=?", (spec.get('project'),)).fetchone())
+    return pins['personal'].get(name) == pin
+
+
+def rotate_grant(db, name, revision):
+    if not isinstance(revision,str) or not IDENT.fullmatch(revision):
+        return  # Do not turn a damaged revision into a usable grant on removal.
+    need(db.execute("UPDATE personal_model_grants SET revision=? WHERE name=? AND revision=?",
+                    (uuid4().hex,name,revision)).rowcount == 1, 'Model permissions changed')
+
+
+def approval_version(revision):
+    """Display staleness only. Do not expose the owner edit revision."""
+    return sha256(("personal-model-view:"+identifier(revision)).encode("ascii")).hexdigest()
+
+
+def import_versions(db):
+    """Opaque edit generations, independent of official installation receipts."""
+    versions = {(role, tag):identifier(stamp) for role, tag, stamp in
+                db.execute('SELECT role,tag,stamp FROM import_versions')}
+    need(('base','') in versions and ('self','') in versions)
+    return versions
+
+
+def import_version(versions, role, name, pin, derived=False):
+    ident = studio_import.task_id(name)
+    need(ident and name == 'studio-'+ident+':latest' and role in ('personal','test'))
+    value = [role, name, pin, versions['base',''], versions.get((role,ident))]
+    if derived:
+        value.append(versions['self',''])
+    return sha256(json.dumps(value, separators=(',', ':')).encode('ascii')).hexdigest()
+
+
+def import_permission(db, spec, pins, versions, *, submitting=False):
+    """Compare only the original role. No task contents or filesystem reads here."""
+    binding = spec['model']['import_grant']
+    name, pin, role = spec['name'], spec['pin'], binding['role']
+    if role == 'owner':
+        return binding == {'role':'owner'}
+    need(role in ('personal','test'))
+    if role == 'test':
+        if not submitting and not db.execute("SELECT 1 FROM scope WHERE kind='task' AND id=?",
+                                             (spec['request'],)).fetchone():
+            return False
+        if not db.execute("SELECT 1 FROM scope WHERE kind='project' AND id=?", (spec['project'],)).fetchone():
+            return False
+    derived = name not in pins[role]
+    if derived:
+        if (role != 'test' or not db.execute("SELECT self_models FROM settings WHERE id=1").fetchone()[0]
+                or any(ollama_adapter.catalog_key(k)==ollama_adapter.catalog_key(name) for k in pins[role])
+                or not db.execute("SELECT 1 FROM scope WHERE kind='task' AND id=?",
+                                  (studio_import.task_id(name),)).fetchone()):
+            return False
+    elif pins[role][name] != pin:
+        return False
+    return binding.get('version') == import_version(versions, role, name, pin, derived)
+
+
+def models_revision(db, models):
+    stamps = {k:edit_revision(record) for k,record in installation_records(db).items()}
+    payload = json.dumps([models,stamps,sorted(import_versions(db).items())],
+                         sort_keys=True, separators=(',', ':')).encode('ascii')
+    return sha256(payload).hexdigest()
+
+
+def check_pin_edit(db, proposed, revision):
+    """Compare both role maps inside the same transaction as the settings write."""
+    saved = json.loads(db.execute('SELECT models FROM settings WHERE id=1').fetchone()[0])
+    fields(saved, ('test','personal'))
+    for values in saved.values():
+        model_pins(values)
+    # Older local clients may resubmit unchanged maps, never blind changes.
+    need((saved == proposed if revision is None else revision == models_revision(db, saved)),
+         'Model permissions changed')
+    for role, values in proposed.items():
+        for name, pin in values.items():
+            if saved[role].get(name) == pin:
+                continue
+            need(not managed(name, pin), 'Model requires verified local install')
+    for name, (_,stamp) in installation_records(db).items():
+        if name in saved['personal'] and name not in proposed['personal']:
+            rotate_grant(db,name,stamp)
 
 
 @dataclass
@@ -176,6 +357,32 @@ class RemoteAccess:
                 db.execute('ALTER TABLE settings ADD COLUMN self_models INTEGER NOT NULL DEFAULT 0 CHECK(self_models IN (0,1))')
             if 'shared_release' not in {r[1] for r in db.execute('PRAGMA table_info(settings)')}:
                 db.execute('ALTER TABLE settings ADD COLUMN shared_release INTEGER NOT NULL DEFAULT 0 CHECK(shared_release IN (0,1))')
+            # Keep withdrawal atomic even if the owner edits the map from
+            # a previous release. Only changed, previously present entries
+            # need rotation. Removing a shadowing alias also ends the old
+            # self-model generation. Never write in a task or catalog read.
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS import_versions(
+                    role TEXT, tag TEXT, stamp TEXT NOT NULL, PRIMARY KEY(role,tag));
+                INSERT OR IGNORE INTO import_versions VALUES('base','',lower(hex(randomblob(16))));
+                INSERT OR IGNORE INTO import_versions VALUES('self','',lower(hex(randomblob(16))));
+                CREATE TRIGGER IF NOT EXISTS studio_import_switch AFTER UPDATE OF self_models ON settings
+                WHEN OLD.self_models IS NOT NEW.self_models
+                BEGIN
+                    UPDATE import_versions SET stamp=lower(hex(randomblob(16))) WHERE role='self';
+                END;
+                CREATE TRIGGER IF NOT EXISTS studio_import_pin AFTER UPDATE OF models ON settings
+                WHEN OLD.models IS NOT NEW.models AND json_valid(OLD.models) AND json_valid(NEW.models)
+                BEGIN
+                    INSERT OR REPLACE INTO import_versions(role,tag,stamp)
+                    SELECT roles.key,substr(lower(entry.key),instr(lower(entry.key),'studio-')+7,32),
+                           lower(hex(randomblob(16)))
+                    FROM json_each(OLD.models) AS roles, json_each(roles.value) AS entry
+                    WHERE roles.key IN ('personal','test') AND instr(lower(entry.key),'studio-')>0
+                      AND NOT EXISTS (SELECT 1 FROM json_each(NEW.models,'$.'||roles.key) AS updated
+                                      WHERE updated.key=entry.key AND updated.value=entry.value);
+                END;
+            """)
         from .remote_assets import RemoteAssets
         from .remote_tunnel import Tunnel
         from .ship_update import ReleaseStore
@@ -235,6 +442,8 @@ class RemoteAccess:
             except (ImportError, OSError):
                 auth_ready = False
             return dict(host=host, expires=expiry, models=models, accounts=accounts,resume=resume,team=team,audience=audience,
+                        models_revision=models_revision(db, models),
+                        managed_models={name:preset.digest for name,preset in LOCAL_TEXT.items()},
                         automatic=versions['automatic'], trusted=versions['trusted'], auth_ready=auth_ready,
                         self_models=bool(db.execute('SELECT self_models FROM settings').fetchone()[0]),
                         shared_release=bool(db.execute('SELECT shared_release FROM settings').fetchone()[0]),
@@ -248,6 +457,16 @@ class RemoteAccess:
 
     def owner(self, operation, **args):
         """Called exclusively by the existing local owner session."""
+        if operation == 'personalModelStatus':
+            fields(args)
+            return self.personal_models()
+        if operation in ('personalModel', 'personalModelClose', 'personalModelReapprove', 'enable', 'firstTest'):
+            if not self.management.acquire(blocking=False):
+                raise ValueError("有本机管理操作正在进行。本次未排队，请刷新核对。")
+            try:
+                return self._owner(operation, **args)
+            finally:
+                self.management.release()
         with self.management:
             return self._owner(operation,**args)
 
@@ -255,6 +474,16 @@ class RemoteAccess:
         if operation == 'status':
             fields(args)
             return self.status()
+        if operation == 'personalModel':
+            fields(args, ('name', 'pin', 'approve'), ('revision',))
+            return self.set_personal_model(**args)
+        if operation == 'personalModelReapprove':
+            fields(args, ('name','pin','revision','confirmed'))
+            need(args.pop('confirmed') is True)
+            return self.set_personal_model(**args,approve=True,restore=True)
+        if operation == 'personalModelClose':
+            fields(args, ('name', 'pin', 'confirmed'))
+            return self.close_personal_install(**args)
         if operation=='connectorCheck':
             fields(args)
             return {'sha':self.tunnel.available(),'status':self.tunnel.status()}
@@ -340,7 +569,8 @@ class RemoteAccess:
                     salt = secrets.token_bytes(32)
                     proof = password_hash(args.pop('password'), salt)
                     args.update(models={'test':{},'personal':{}}, resume=False)
-                fields(args, ('host','hours','models','protected_transport','resume','team','audience'),('self_models','shared_release'))
+                fields(args, ('host','hours','models','protected_transport','resume','team','audience'),
+                       ('self_models','shared_release','models_revision'))
                 host, hours, pins = args['host'], args['hours'], args['models']
                 fields(pins,('test','personal')); pins={k:model_pins(v) for k,v in pins.items()}
                 need(isinstance(host,str) and HOST.fullmatch(host) and not host.endswith('.localhost') and
@@ -348,10 +578,14 @@ class RemoteAccess:
                      'Require a protected HTTPS hostname, limited expiry and local owner confirmation')
                 need(type(args.get('self_models',False)) is bool and type(args.get('shared_release',False)) is bool)
                 access_config(args['team'],args['audience'])
-                try: verifier=AccessVerifier(args['team'],args['audience'])
-                except ImportError: raise Denied('Install requirements-remote.txt before enabling') from None
                 with self.db() as db:
                     db.execute('BEGIN IMMEDIATE')
+                    check_pin_edit(db, pins, args.get('models_revision'))
+                    if args.get('models_revision') is None:
+                        need(bool(db.execute('SELECT self_models FROM settings').fetchone()[0])
+                             ==args.get('self_models',False), 'Model permissions changed')
+                    try: verifier=AccessVerifier(args['team'],args['audience'])
+                    except ImportError: raise Denied('Install requirements-remote.txt before enabling') from None
                     if first:
                         need(self.http is None and not db.execute('SELECT 1 FROM accounts').fetchone()
                              and not db.execute('SELECT 1 FROM scope').fetchone()
@@ -512,6 +746,400 @@ class RemoteAccess:
         with self.db() as db:
             db.execute('INSERT OR IGNORE INTO scope VALUES(?,?)',(kind,ident))
 
+    def model_origin(self, name, pin):
+        """Owner-local provenance only. Role checks are independent and still mandatory."""
+        with self.lock, self.db() as db:
+            db.execute("BEGIN")
+            state = installation_states(db, installation_records(db)).get(name)
+            if state is not None:
+                return 'verified' if state == 'verified' and profile(name, pin) else 'unverified'
+            # Existing role mappings may predate installation receipts. Retain
+            # those exact mappings without implying a new Studio installation.
+            pins = json.loads(db.execute('SELECT models FROM settings WHERE id=1').fetchone()[0])
+            if pin and any(model_pins(pins[role]).get(name) == pin for role in ('personal','test')):
+                return 'existing'
+            return 'unverified'
+
+    def _checked_files(self, names):
+        """No registry call, weight reads or activation. Execution still rechecks."""
+        from .studio_install import check_current_files
+        checked = {}
+        if not names:
+            return checked
+        with self.db() as db:
+            db.execute('BEGIN')
+            records = installation_records(db)
+            history = installation_states(db,records)
+        # Do not hold the settings transaction across a service probe.
+        for name in names:
+            if history.get(name)=='verified':
+                try:
+                    check_current_files(self,name,records[name][0])
+                except (ValueError,RuntimeError):
+                    continue
+                checked[name] = records[name]
+        return checked
+
+    def _catalog_checks(self, models, pins=None):
+        return self._checked_files({m['name'] for m in models or () if m.get('studio_origin')=='verified'
+                                    and profile(m['name'],m.get('digest'))
+                                    and (pins is None or pins.get(m['name'])==m['digest'])})
+
+    def checked_catalog(self, models, pins=None):
+        models = self.app.review_imports(models, pins)
+        if not any(m.get('studio_origin') in ('verified','existing') for m in models or ()):
+            return models
+        checked = self._catalog_checks(models,pins)
+        with self.db() as db:
+            db.execute('BEGIN')
+            records = installation_records(db)
+            saved = json.loads(db.execute('SELECT models FROM settings WHERE id=1').fetchone()[0])
+            grants = [model_pins(saved[role]) for role in ('personal','test')]
+            return reviewed_catalog(models,records,installation_states(db,records),checked,grants=grants)
+
+    def personal_models(self):
+        """Only check previously registered presets. No general scan or account details."""
+        checked = self._checked_files(LOCAL_TEXT)
+        with self.lock, self.db() as db:
+            db.execute('BEGIN')
+            pins = model_pins(json.loads(db.execute("SELECT models FROM settings WHERE id=1").fetchone()[0])['personal'])
+            records = installation_records(db)
+            history = installation_states(db,records)
+            rows = [dict(name=name, label=preset.label, current=pins.get(name), expected=preset.digest,
+                         size=preset.size, license_name=preset.license_name, installation=history.get(name),
+                         revision=edit_revision(records.get(name)),
+                         recheck=name not in pins and history.get(name)=='verified',
+                         conflict=name in pins and not profile(name, pins[name]))
+                    for name, preset in LOCAL_TEXT.items()]
+        for row in rows:
+            name = row['name']
+            if row['installation']=='verified' and records[name]!=checked.get(name):
+                row['file_hold'] = True
+                row['recheck'] = False
+        # No settings lock during the probe. This preview is never sufficient
+        # to close an attempt, even if the engine appears stopped.
+        if 'unconfirmed' in history.values():
+            try:
+                with self.gpu_guard(reconcile=True):
+                    evidence = self._install_engine_state()
+            except LaneBusy:
+                evidence = 'busy'
+            for row in rows:
+                if row['installation'] == 'unconfirmed':
+                    row['engine_check'] = evidence
+        if any(k not in LOCAL_TEXT and v in ('unconfirmed','incomplete_pending') for k,v in history.items()):
+            for row in rows:
+                row['other_pending'] = True
+        return rows
+
+    def _install_engine_state(self):
+        """Local control lock held. Never infer process ownership from a port."""
+        from .studio_install import supported
+        if self.control is None or not supported(self.control.services.root):
+            return 'unknown'
+        try:
+            service = self.control.services.status()
+        except (OSError, ValueError, RuntimeError):
+            return 'unknown'
+        if (service.get("state") in ("stopped","exited") and service.get("owned") is False
+                and "pid" in service and service["pid"] is None and service.get("port_busy") is False):
+            return 'stopped'
+        if service.get("owned") is True:
+            return 'managed'
+        if service.get("port_busy") is True:
+            return 'occupied'
+        return 'unknown'
+
+    def grant_revision(self, name, *, check_files=False):
+        with self.lock, self.db() as db:
+            db.execute('BEGIN')
+            records = installation_records(db)
+            record = records.get(name)
+            if check_files:
+                need(installation_states(db,records).get(name) in (None,'verified'),
+                     '模型安装记录不完整，不能核实原许可。')
+        if record and check_files:
+            from .studio_install import check_current_files
+            check_current_files(self,name,record[0])
+        # A local release can still unload a resident model without inference.
+        return usable_revision(record)
+
+    def import_grant(self, spec, role):
+        if role is None:
+            return dict(role='owner')
+        name, pin = spec['name'], spec['pin']
+        with self.lock:
+            self.approved(role,name,pin)
+            with self.db() as db:
+                db.execute('BEGIN')
+                pins = json.loads(db.execute('SELECT models FROM settings').fetchone()[0])
+                versions = import_versions(db)
+                grant = dict(role=role,version=import_version(versions,role,name,pin,name not in pins[role]))
+                candidate = dict(spec,model=dict(spec['model'],import_grant=grant))
+                need(import_permission(db,candidate,pins,versions,submitting=True))
+                return grant
+
+    def check_import_grant(self, spec):
+        binding = spec['model'].get('import_grant')
+        need(isinstance(binding,dict) and binding.get('role') in ('owner','personal','test'),
+             '缺少原导入任务的提交角色或许可版本。')
+        role = binding['role']
+        if role == 'owner':
+            need(binding == {'role':'owner'})
+            return
+        with self.lock:
+            # Includes test asset ownership and verified import receipts.
+            self.approved(role,spec['name'],spec['pin'])
+            with self.db() as db:
+                db.execute('BEGIN')
+                pins = json.loads(db.execute('SELECT models FROM settings').fetchone()[0])
+                need(import_permission(db,spec,pins,import_versions(db)), '原导入任务的模型许可已变化。')
+
+    def check_existing_grant(self, spec):
+        with self.lock, self.db() as db:
+            db.execute('BEGIN')
+            pins = json.loads(db.execute('SELECT models FROM settings WHERE id=1').fetchone()[0])
+            fields(pins, ('test','personal'))
+            for values in pins.values():
+                model_pins(values)
+            records = installation_records(db)
+            need(spec['name'] not in records and
+                 (spec['kind']=='unload' or spec['name'] not in installation_states(db,records))
+                 and existing_allowed(db, spec, pins),
+                 '原任务的模型许可已变化，不能改用其他角色的许可。')
+
+    def snapshot_hints(self, data, role=None):
+        """Report a shared installation hold separately from per-task permissions."""
+        self.queue_hints(data['tasks'], role)
+        self.install_hint(data, role)
+
+    def install_hint(self, data, role=None):
+        """Existing owner reads may reveal a hold, never another model or its grant."""
+        if self.control is None or role not in (None, 'personal'):
+            return
+        # The pending transfer can belong to a different model and can
+        # survive a restart. Read only its state, without probing the engine.
+        from .ship_update import model_install_hold
+        hold = model_install_hold(self.instance, integrated=True)
+        if hold:
+            data['install_hold'] = hold
+
+    def queue_hints(self, tasks, role=None):
+        """Annotate fresh, already scoped snapshot rows. Never grant or persist permission."""
+        queue, imports = [], []
+        for task in tasks:
+            draft = role=='personal' and task['state'] in ('failed','abandoned')
+            load_check = role=='personal' and not task['revoked'] and task['state'] in ('running','unknown','review')
+            if not draft and not load_check and (task['state'] != 'queued' or task['revoked']):
+                continue
+            try:
+                spec = json.loads(task['spec'])
+            except (ValueError, TypeError):
+                continue
+            if (not draft and not load_check and role is not None and isinstance(spec,dict)
+                    and isinstance(spec.get("model"),dict) and "chat_receipts" in spec["model"]):
+                chat = spec["model"]["chat_receipts"]
+                if not isinstance(chat,dict) or chat.get("role") != role:
+                    task['run_hold'] = 'original_role'
+                    continue
+            if task.get('run_hold')=='context_changed':
+                continue
+            if load_check and (not isinstance(spec,dict) or spec.get('kind')!='load'):
+                continue
+            if (role is not None and isinstance(spec,dict) and isinstance(spec.get("model"),dict)
+                    and 'answer_reference' in spec['model']):
+                if not draft:
+                    task['run_hold'] = 'owner_only'
+                continue
+            # A catalog refresh may precede the next task snapshot. Bind
+            # the row to its original approval, even across re-approval.
+            if role=='personal' and not task['revoked'] and isinstance(spec,dict):
+                stamp = spec.get('model_grant')
+                if (isinstance(stamp,str) and IDENT.fullmatch(stamp)
+                        and (spec.get('kind')=='text' or not draft and spec.get('kind') in ('load','embedding','unload'))
+                        and spec.get('request')==task['id'] and spec.get('project')==task['project']):
+                    task['approval_version'] = approval_version(stamp)
+            if (isinstance(spec,dict) and isinstance(spec.get('model'),dict)
+                    and 'import_receipt' in spec['model']):
+                grant = spec['model'].get('import_grant')
+                if role=='personal' and isinstance(grant,dict) and grant.get('role')=='personal':
+                    task['approval_version'] = grant.get('version')
+                if not draft and not load_check:
+                    imports.append((task,spec))
+                continue
+            if draft or load_check:
+                continue
+            if (isinstance(spec,dict) and spec.get('kind') in ('text','load','unload','embedding')
+                    and managed(spec.get('name'),spec.get('pin'))):
+                queue.append((task,spec))
+        if not queue and not imports:
+            return
+        # One consistent read for the whole page. No file verification, model
+        # probes, task payloads or imported assets are needed to report a hold.
+        try:
+            need(plain(self.path).stat().st_nlink == 1)
+            with closing(sqlite3.connect(self.path.absolute().as_uri()+'?mode=ro',
+                                         uri=True,timeout=0.25)) as db:
+                db.execute('BEGIN')
+                raw, = db.execute('SELECT models FROM settings WHERE id=1').fetchone()
+                pins = json.loads(raw)
+                fields(pins,('test','personal'))
+                for values in pins.values():
+                    model_pins(values)
+                if imports:
+                    versions = import_versions(db)
+                    for task,spec in imports:
+                        grant = spec['model'].get('import_grant')
+                        if grant is None:
+                            # A previous queue format cannot establish who
+                            # submitted an import. Never infer it from today's pins.
+                            task['run_hold'] = 'original_role'
+                        elif (not isinstance(grant,dict) or spec.get('request')!=task['id']
+                                or spec.get('project')!=task['project']):
+                            task['run_hold'] = 'unconfirmed'
+                        elif role is not None and grant.get('role')!=role:
+                            task['run_hold'] = 'owner_only' if grant.get('role')=='owner' else 'original_role'
+                        elif not import_permission(db,spec,pins,versions):
+                            # Only an exact personal binding can retire the
+                            # corresponding choice and recover this tab's question.
+                            personal = (role=='personal' and grant.get('role')=='personal'
+                                        and set(grant)=={'role','version'}
+                                        and isinstance(grant['version'],str)
+                                        and re.fullmatch('[a-f0-9]{64}',grant['version'])
+                                        and spec['model'].get('name')==spec.get('name')
+                                        and spec['model'].get('digest')==spec.get('pin')
+                                        and grant['version']!=import_version(versions,role,spec['name'],spec['pin']))
+                            task['run_hold'] = 'grant_changed' if personal else 'original_role'
+                if not queue:
+                    return
+                grants = installation_records(db)
+                history = installation_states(db,grants)
+                records = {k:usable_revision(record) for k,record in grants.items()}
+                existing = {task['id']:existing_allowed(db, spec, pins) for task, spec in queue
+                            if isinstance(spec.get('name'),str) and spec['name'] not in records
+                            and isinstance(spec.get('pin'),str)}
+        except (Denied,OSError,sqlite3.Error,ValueError,TypeError,KeyError):
+            for task,_ in queue+imports:
+                task['run_hold'] = 'unconfirmed'
+            return
+        for task,spec in queue:
+            name, pin = spec.get('name'), spec.get('pin')
+            if not isinstance(name,str) or not isinstance(pin,str) or not pin:
+                task['run_hold'] = 'unconfirmed'
+                continue
+            current, stamp = records.get(name), spec.get('model_grant')
+            if (stamp == 'owner' or spec.get('local_model_owner') is True) and role is not None:
+                task['run_hold'] = 'owner_only'
+            elif spec['kind'] != 'unload' and history.get(name) not in (None,'verified'):
+                task['run_hold'] = 'unconfirmed'
+            elif current is None and name in records:
+                if role is not None or spec['kind']!='unload' or stamp is not None:
+                    task['run_hold'] = 'unconfirmed'
+            elif current is None:
+                if not existing.get(task['id']) and stamp in (None,'existing:personal','existing:test'):
+                    task['run_hold'] = 'original_role'
+                elif not existing.get(task['id']) or (role is not None and pins[role].get(name) != pin):
+                    task['run_hold'] = 'unconfirmed'
+            elif stamp not in ('owner','test') and stamp != current:
+                # A lost row or a legacy task is not proof of a new grant.
+                known = isinstance(stamp,str) and IDENT.fullmatch(stamp)
+                task['run_hold'] = 'grant_changed' if known else 'unconfirmed'
+            elif ((role is not None and pins[role].get(name) != pin)
+                  or (stamp == 'test' and pins['test'].get(name) != pin)
+                  or (stamp == current and pins['personal'].get(name) != pin)):
+                task['run_hold'] = 'unconfirmed'
+
+    @staticmethod
+    def _restore_record(db, name, revision):
+        records = installation_records(db)
+        need(installation_states(db,records).get(name)=='verified'
+             and records[name][1] == identifier(revision), 'Model permissions changed')
+        need(not db.execute("SELECT 1 FROM personal_model_install WHERE state IS NULL OR "
+                            "state NOT IN ('verified','closed_unapproved')").fetchone())
+        pin, = db.execute("SELECT pin FROM personal_model_receipts WHERE name=?", (name,)).fetchone()
+        return pin,records[name][0]
+
+    def close_personal_install(self, name, pin, confirmed):
+        """Acknowledge an interrupted attempt only. Never adopt or remove files."""
+        from .studio_install import supported
+        need(confirmed is True and profile(name, pin) is not None and pin == LOCAL_TEXT[name].digest)
+        need(self.control is not None and supported(self.control.services.root))
+        with self.gpu_guard(reconcile=True), self.lock, self.db() as db:
+            if self._install_engine_state() != 'stopped':
+                raise ValueError("尚未确认原引擎已停止，保留安装记录。不会主动停止引擎。")
+            db.execute("BEGIN IMMEDIATE")
+            need(name not in self.pins("personal"))
+            need(installation_states(db,installation_records(db)).get(name)=='unconfirmed')
+            need(db.execute("UPDATE personal_model_install SET state='closed_unapproved' "
+                            "WHERE name=? AND state='unconfirmed'", (name,)).rowcount == 1)
+            db.execute("INSERT INTO audit(stamp,actor,action,status) VALUES(?,?,?,?)",
+                       (int(time.time()), "owner", "personalModel:"+name, "closed_unapproved"))
+        return self.personal_models()
+
+    def set_personal_model(self, name, pin, approve, revision=None, *, restore=False):
+        """Mutate one exact role pin, never the listener, sessions or other roles."""
+        need(type(approve) is bool and profile(name, pin) is not None)
+        with self.gpu_guard(reconcile=not approve):
+            if approve:
+                from .studio_install import fresh_install, recheck_install
+                need(len(self.pins('personal')) < 32 and pin == LOCAL_TEXT[name].digest)
+                if restore:
+                    need(name not in self.pins('personal'))
+                    with self.db() as db:
+                        db.execute('BEGIN')
+                        recorded,identity=self._restore_record(db,name,revision)
+                    try:
+                        pin,checked,confirm_grant = recheck_install(self,name,identity,True)
+                    except Exception:
+                        raise studio_tools.GrantNotIssued("未能核实原文件、引擎或执行许可。本次未授权也未重新下载。") from None
+                    need((pin,checked)==(recorded,identity))
+                else:
+                    need(revision is None)
+                    pin,identity,confirm_grant = fresh_install(self, name, True)
+                need(profile(name, pin) is not None)
+                # Complete engine I/O before starting the permission write.
+                confirm_grant(identity)
+            with self.lock, self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                raw = db.execute('SELECT models FROM settings WHERE id=1').fetchone()[0]
+                pins = json.loads(raw)
+                fields(pins, ('test', 'personal'))
+                model_pins(pins['test'])
+                personal = model_pins(pins['personal'])
+                expected = None if approve else pin
+                if personal.get(name) != expected:
+                    raise ValueError('原许可与预览不符，请重新核对。未覆盖现有许可。')
+                if restore:
+                    need(self._restore_record(db,name,revision)==(pin,identity))
+                    personal[name] = pin
+                    model_pins(personal)
+                    rotate_grant(db,name,revision)
+                elif approve:
+                    personal[name] = pin
+                    model_pins(personal)
+                    need(db.execute("UPDATE personal_model_install SET state='verified' WHERE name=? AND state='unconfirmed'",
+                                    (name,)).rowcount == 1)
+                    db.execute("CREATE TABLE IF NOT EXISTS personal_model_receipts(name TEXT PRIMARY KEY, pin TEXT NOT NULL)")
+                    db.execute("INSERT INTO personal_model_receipts VALUES(?,?)", (name, pin))
+                    db.execute("CREATE TABLE IF NOT EXISTS personal_model_grants("
+                               "name TEXT PRIMARY KEY, identity TEXT NOT NULL, revision TEXT NOT NULL)")
+                    db.execute("INSERT INTO personal_model_grants VALUES(?,?,?)", (name,identity,uuid4().hex))
+                else:
+                    record = installation_records(db).get(name)
+                    need(revision == edit_revision(record), 'Model permissions changed')
+                    if record:
+                        rotate_grant(db,name,record[1])
+                    del personal[name]
+                db.execute('UPDATE settings SET models=? WHERE id=1', (json.dumps(pins),))
+                db.execute('INSERT INTO audit(stamp,actor,action,status) VALUES(?,?,?,?)',
+                           (int(time.time()), 'owner', 'personalModel:'+name,
+                            'reapproved' if restore else 'approved' if approve else 'revoked'))
+                if approve:
+                    # Fail the whole transaction, including the receipt and
+                    # audit entry, if the original verification is now stale.
+                    confirm_grant(identity, committing=True)
+        return self.personal_models()
+
     def scoped_ids(self, kind):
         with self.db() as db:
             return {r[0] for r in db.execute('SELECT id FROM scope WHERE kind=?',(kind,))}
@@ -525,10 +1153,20 @@ class RemoteAccess:
         if role!='test':return pins
         with self.db() as db:
             if not db.execute('SELECT self_models FROM settings').fetchone()[0]:return pins
+        return self._include_test_models(pins)
+
+    def _include_test_models(self,pins,*,previous=None):
         # No arbitrary installed model name or client-supplied digest. Only
         # verified outputs of test-owned imports and test-owned image bindings.
+        # Owner pins take precedence. Aliases can veto a derived permission,
+        # never extend an explicit permission to a different spelling.
+        reserved={ollama_adapter.catalog_key(name) for name in pins}
         tasks=self.scoped_ids('task')
         owned=self.scoped_ids('asset')
+        if previous is not None:
+            # Recheck only previously visible derived names, never widen a
+            # device response to an import added while the engine was busy.
+            tasks.intersection_update(studio_import.task_id(name) for name in previous)
         with self.app.transaction(False) as db:
             for ident in tasks:
                 row=db.execute("SELECT spec FROM tasks WHERE id=? AND json_extract(spec,'$.kind')='import' AND state IN ('review','accepted') AND revoked=0",(ident,)).fetchone()
@@ -538,17 +1176,20 @@ class RemoteAccess:
                 # Result() verifies both hash and the persisted receipt.
                 try:
                     _,body=self.app.result(ident,preview=True);r=json.loads(body);m=r['installed']
-                    if m['name']=='studio-'+ident+':latest' and r['source_sha256']==spec['pin'] and PIN.fullmatch(m['digest']):
+                    if (spec['name']=='studio-'+ident+':latest' and studio_import.checked_weight(r,spec['name'],spec['pin'])
+                            and PIN.fullmatch(m['digest']) and ollama_adapter.catalog_key(m['name']) not in reserved):
                         pins[m['name']]=m['digest']
                 except (ValueError,KeyError,TypeError):continue
         with self.app.assets.db() as db:
             for ident in owned:
-                row=db.execute('SELECT a.sha FROM assets a JOIN image_bindings b ON b.id=a.id WHERE a.id=? AND a.trash=0 AND b.ready=1',(ident,)).fetchone()
-                if row:pins['cos-'+ident]=row[0]
+                if previous is not None and 'cos-'+ident not in previous:continue
+                row=db.execute('SELECT a.sha FROM assets a JOIN image_bindings b ON b.id=a.id AND b.sha=a.sha '
+                               'WHERE a.id=? AND a.trash=0 AND b.ready=1',(ident,)).fetchone()
+                if row:pins.setdefault('cos-'+ident,row[0])
         return pins
 
     @contextmanager
-    def gpu_guard(self):
+    def gpu_guard(self, *, reconcile=False):
         # Same instance as the existing local dashboard. Remote GPU work may
         # not start another model process while that worker is active.
         # A queued HTTP request can outlive its browser session or model grant.
@@ -561,17 +1202,37 @@ class RemoteAccess:
             if self.control:
                 if self.control.worker.thread is not None or self.control.worker.closing:
                     raise LaneBusy('Local job lane busy')
+                if not reconcile:
+                    hold = self.control.runtime.shared_hold()
+                    if hold == "model_install_pending":
+                        raise LaneBusy("已有安装结果待核对，暂缓本次操作。")
+                    if hold:
+                        raise LaneBusy('Shared GPU state unresolved')
             yield
         finally:
             if lock is not None:lock.release()
 
-    def model_info(self, role, kind, name, lora=''):
+    def model_info(self, role, kind, name, lora='', *, selection=None):
         pins = self.pins(role)
         need(kind in ('text','load','unload','image','comfy','embedding') and isinstance(name,str) and name in pins)
         need(isinstance(lora,str) and (not lora or kind=='comfy' and lora in pins))
         args={'kind':kind,'name':name}
         if lora:args['lora']=lora
-        info = studio_server.dispatch(self.app,'describe',args)
+        if kind in ('text','load','unload','embedding'):
+            def check(pin):
+                # Check on both sides of the engine read. A details request has
+                # no task ID and must never enter the submission recovery path.
+                with self.lock:
+                    self.approved(role,name,pin)
+                    if selection is not None:
+                        if 'approval_version' in selection:
+                            need(self._matches_approval_version(role,selection))
+                        elif role=='personal':
+                            self._require_unversioned_pin(name,pin)
+            info = studio_server.inspect_model(self.app,name,check,
+                                               expected_pin=selection['pin'] if selection else None)
+        else:
+            info = studio_server.dispatch(self.app,'describe',args)
         self.approved(role,name,info.get('digest'))
         if lora:self.approved(role,lora,(info.get('lora') or {}).get('digest'))
         return info
@@ -600,6 +1261,8 @@ class RemoteAccess:
             state = 'ready' if service['owned'] else 'external_ready'
         elif service['owned']:
             state = 'starting'
+        elif service.get('port_busy') is None:
+            state = 'unavailable'
         elif service['port_busy']:
             state = 'port_busy'
         elif not service['installed']:
@@ -608,9 +1271,14 @@ class RemoteAccess:
             state = 'exited'
         else:
             state = 'stopped'
-        return dict(state=state,can_start=state in ('stopped','exited'),
-                    available=len(models) if ready else None,
-                    approved=sum(m['name'] in pins and pins[m['name']]==m.get('digest') for m in models) if ready else None)
+        visible = [m for m in models or () if m['name'] in pins and pins[m['name']]==m.get('digest')]
+        held = sum(m.get('studio_origin')=='unverified' for m in visible)
+        result = dict(state=state,can_start=state in ('stopped','exited'),
+                      available=len(models) if ready else None,
+                      approved=len(visible)-held if ready else None)
+        if held:
+            result['unconfirmed'] = held
+        return result
 
     def engine_start(self):
         """Start only the previously configured, loopback-only engine.
@@ -621,9 +1289,13 @@ class RemoteAccess:
         """
         need(self.control is not None)
         def read():
-            try: models = studio_tools.catalog()
+            report = {}
+            try: models = studio_tools.catalog(report=report)
             except Exception: models = None
-            return self.engine_readiness(models,self.pins('personal'))
+            pins = self.pins('personal')
+            models = self.checked_catalog(annotate(models,self.model_origin),pins)
+            current = self.pins('personal')
+            return dict(self.engine_readiness(models,{k:v for k,v in pins.items() if current.get(k)==v}), **report)
         with self.gpu_guard():
             current=read()
             if not current['can_start']:
@@ -636,7 +1308,37 @@ class RemoteAccess:
             self.control.runtime.manual_start()
             return read()
 
-    def dispatch(self, role, action, args):
+    def _require_unversioned_pin(self, name, pin):
+        need(not studio_import.task_id(name) and
+             not (profile(name,pin) and self.grant_revision(name)),
+             'Refresh model permissions')
+
+    def _matches_approval_version(self, role, args):
+        """Called under the owner lock. Never use a view version as a grant."""
+        name, pin, revision = args.get('name'), args.get('pin'), args['approval_version']
+        need(role=='personal' and args['kind'] in ('text','load','unload','embedding'))
+        need(isinstance(revision,str) and re.fullmatch('[0-9a-f]{64}',revision))
+        if studio_import.task_id(name):
+            with self.db() as db:
+                current = import_version(import_versions(db),role,name,pin)
+        else:
+            need(profile(name,pin))
+            stamp = self.grant_revision(name)
+            current = approval_version(stamp) if stamp else None
+        return current==revision and self.pins(role).get(name)==pin
+
+    def _check_approval_version(self, role, args):
+        if self._matches_approval_version(role,args):
+            return
+        # An interrupted earlier submission could already own this ID. Do not
+        # classify an existing task, closed project or failed read as absent.
+        with self.app.transaction(False) as db:
+            need(db.execute('SELECT 1 FROM projects WHERE id=? AND closed=0 '
+                            'AND NOT EXISTS (SELECT 1 FROM tasks WHERE id=?)',
+                            (args['project'],args['request'])).fetchone())
+        raise ApprovalRefused('Model approval no longer matches')
+
+    def dispatch(self, role, action, args, *, browser=False):
         """Strict application capability boundary; never forwards arbitrary URLs."""
         need(role in ('test','personal') and isinstance(action,str) and type(args) is dict)
         app = self.app
@@ -644,10 +1346,12 @@ class RemoteAccess:
             fields(args)
             projects, tasks = self.scoped_ids('project'), self.scoped_ids('task')
             data = app.snapshot()
-            if role=='personal':return {**data,'build':studio_server.BUILD}
-            return dict(projects=[p for p in data['projects'] if p['id'] in projects],
-                        tasks=[t for t in data['tasks'] if t['id'] in tasks and t['project'] in projects],
-                        events=[e for e in data['events'] if e['task'] in tasks],build=studio_server.BUILD)
+            if role=='test':
+                data = dict(projects=[p for p in data['projects'] if p['id'] in projects],
+                            tasks=[t for t in data['tasks'] if t['id'] in tasks and t['project'] in projects],
+                            events=[e for e in data['events'] if e['task'] in tasks])
+            self.snapshot_hints(data,role)
+            return {**data,'build':studio_server.BUILD}
         if action == 'project':
             fields(args,('title',)); need(isinstance(args['title'],str))
             with self.lock:
@@ -656,11 +1360,21 @@ class RemoteAccess:
                 if role=='test': self.register('project',ident)
                 return ident
         if action == 'submit':
-            fields(args,('project','request','kind','data'),('name','minimum','source','license_note','pin','asset','lora','lora_pin','strength','negative'))
+            fields(args,('project','request','kind','data'),('name','minimum','source','license_note','pin','asset','lora','lora_pin','strength','negative','approval_version','chat_receipts'))
             identifier(args['project']); identifier(args['request'])
             if role=='test': self.scoped('project',args['project'])
             kind=args['kind']; need(kind in ('report','video','text','load','unload','image','comfy','import','embedding'))
-            if kind=='import':
+            if 'chat_receipts' in args:
+                refs=args['chat_receipts']
+                need(kind=='text' and type(refs) is list and 1<=len(refs)<=4)
+                for ref in refs:
+                    fields(ref,('task','hash','input_hash'))
+                    identifier(ref['task'])
+            versioned = 'approval_version' in args
+            if versioned:
+                need(role=='personal' and kind in ('text','load','unload','embedding'))
+                need(not args.get('lora'))
+            elif kind=='import':
                 asset=identifier(args.get('asset'))
                 self.assets.entitled(role,asset)
                 self.app.assets.gguf(asset,args.get('pin'))
@@ -670,13 +1384,27 @@ class RemoteAccess:
             else:
                 need(not any(args.get(k) for k in ('name','pin','minimum','source','license_note')))
             with self.lock:
+                if versioned:
+                    self._check_approval_version(role,args)
+                    args = dict(args)
+                    del args['approval_version']
+                if kind in ('text', 'load', 'unload', 'embedding'):
+                    self.approved(role, args.get('name'), args.get('pin'))
+                    if browser and role=='personal' and not versioned:
+                        # An old page must not silently use a newer approval
+                        # for an unchanged tag and weight digest. Original
+                        # exact pins predate versioned installations.
+                        self._require_unversioned_pin(args['name'],args['pin'])
                 known=self.scoped_ids('task')
+                # Ordinary first turns can predate role stamps. Do not let
+                # a personal page attach a test turn, even in a shared project.
+                need(all((ref['task'] in known)==(role=='test') for ref in args.get('chat_receipts',())))
                 if role=='test':
                     with app.transaction(False) as db:
                         need(args['request'] in known or not db.execute('SELECT 1 FROM tasks WHERE id=?',
                                                                       (args['request'],)).fetchone())
                     need(args['request'] in known or len(known)<512,'Test task quota')
-                ident=studio_server.dispatch(app,action,dict(args))
+                ident=studio_server.dispatch(app,action,dict(args),request_role=role)
                 if role=='test': self.register('task',ident)
                 return ident
         if action in ('run','result','decide','draft'):
@@ -684,6 +1412,10 @@ class RemoteAccess:
             optional=('note',) if action=='decide' else ('preview',) if action=='result' else ()
             fields(args,required,optional)
             spec=self.task_spec(role,args['ident'])
+            if action in ('run','draft') and isinstance(spec.get('model'),dict):
+                need('answer_reference' not in spec['model'], 'Local owner only')
+                if 'chat_receipts' in spec['model']:
+                    need(spec['model']['chat_receipts']['role']==role,'Original role required')
             if action=='run' and spec['kind']=='import':
                 ident=identifier(spec.get('asset'))
                 self.assets.entitled(role,ident)
@@ -696,12 +1428,22 @@ class RemoteAccess:
                 need(args['action'] in ('accept','revoke'), 'Unknown effects require local owner reconciliation')
             if action=='draft' and role=='test': self.scoped('project',args['project'])
             if action=='run' and spec['lane']=='gpu':
+                if 'import_receipt' in spec.get('model',{}):
+                    need(spec['model'].get('import_grant',{}).get('role')==role, 'Original role required')
                 with self.gpu_guard():
-                    if spec['kind']=='import':
-                        # A missing engine is a preflight failure, not an
-                        # ambiguous upload. Keep the original task queued.
-                        try:studio_tools.catalog()
-                        except Exception:raise studio_tools.ResourceUnavailable('Local model engine unavailable') from None
+                    if spec['kind'] in ('text', 'load', 'unload', 'embedding'):
+                        self.approved(role, spec['name'], spec['pin'])
+                        if managed(spec['name'],spec['pin']):
+                            need(spec.get('local_model_owner') is not True, 'Local owner only')
+                            current = self.grant_revision(spec['name'])
+                            stamp = spec.get('model_grant')
+                            if current is None and stamp in (None,'existing:personal','existing:test'):
+                                self.check_existing_grant(spec)
+                            elif stamp == 'test':
+                                need(current, 'Missing model record')
+                                self.approved('test',spec['name'],spec['pin'])
+                            else:
+                                need(stamp==current, 'Model permissions changed')
                     return studio_server.dispatch(app,action,dict(args))
             return studio_server.dispatch(app,action,dict(args))
         if action=='close':
@@ -716,15 +1458,50 @@ class RemoteAccess:
         if action=='diagnostics':
             fields(args,(),('legacy',)); pins=self.pins(role)
             info=studio_server.dispatch(app,'diagnostics',dict(args))
-            with self.db() as db:shared=db.execute('SELECT shared_release FROM settings').fetchone()[0]
-            def filtered(items):return None if items is None else [m for m in items if pins.get(m['name'])==m.get('digest')]
+            info=dict(info, models=app.review_imports(info.get('models'), pins))
+            checked = self._catalog_checks(info.get('models'),pins)
+            with self.db() as db:
+                db.execute('BEGIN')
+                shared, raw, derived = db.execute('SELECT shared_release,models,self_models FROM settings WHERE id=1').fetchone()
+                explicit = model_pins(json.loads(raw)[role])
+                records = installation_records(db)
+                history = installation_states(db,records)
+                if role=='personal':
+                    versions = import_versions(db)
+            # Keep the intersection for this role only. A test import can
+            # lose its receipt or owner scope even if the settings are unchanged.
+            current = explicit
+            if role=='test' and derived and pins:
+                current = self._include_test_models(dict(explicit),previous=pins)
+            pins = {k:v for k,v in pins.items() if current.get(k)==v}
+            info = dict(info, models=reviewed_catalog(info.get('models'),records,history,checked,grants=(explicit,)))
+            def visible(name,item):
+                return name in pins and pins[name]==item.get('digest')
+            def filtered(items):return None if items is None else [m for m in items if visible(m['name'],m)]
             result = dict(gpu=info['gpu'],models=filtered(info.get('models')),
-                        loaded=None if info.get('loaded') is None else {n:m for n,m in info['loaded'].items() if pins.get(n)==m.get('digest')},
+                        loaded=None if info.get('loaded') is None else {n:m for n,m in info['loaded'].items() if visible(n,m)},
                         comfy=filtered(info.get('comfy')),images=filtered(info.get('images')),loras=filtered(info.get('loras')),
                         ffmpeg=info.get('ffmpeg',False),comfy_note='No approved image model is available',
                         shared_release=role=='personal' or bool(shared))
             if role=='personal':
                 result['engine']=self.engine_readiness(info.get('models'),pins)
+                if info.get('catalog_incomplete') is True:
+                    result['engine']['catalog_incomplete'] = True
+                if result['models']:
+                    result['models'] = [dict(m) for m in result['models']]
+                    for m in result['models']:
+                        name = m['name']
+                        if m.get('import_checked'):
+                            m['approval_version'] = import_version(versions,role,name,m['digest'])
+                            continue
+                        if history.get(name) != 'verified' or not profile(name,m.get('digest')):
+                            continue
+                        # A held file is never eligible for inference. Keep
+                        # the existing grant comparison for release only.
+                        if m.get('studio_origin')=='verified':
+                            m['approval_version'] = approval_version(records[name][1])
+                        elif m.get('file_hold'):
+                            m['release_version'] = approval_version(records[name][1])
                 # Only attach known provenance to the exact already-approved
                 # digest with a persisted successful installation receipt.
                 receipt=self.setup.status().get('receipt')
@@ -733,15 +1510,24 @@ class RemoteAccess:
                     result['models']=[dict(m,official_source=MODEL_SOURCE,official_license=MODEL_LICENSE)
                         if m['name']==MODEL_NAME and m.get('digest')==receipt.get('digest') else m
                         for m in result['models']]
+                self.install_hint(result, role)
             return result
         if action=='engineSetupStatus':
             fields(args);need(role=='personal')
-            return self.setup.status()
+            result = dict(self.setup.status())
+            self.install_hint(result, role)
+            return result
         if action=='engineStart':
             fields(args);need(role=='personal')
             return self.engine_start()
         if action=='describe':
-            fields(args,('kind','name'),('lora',)); return self.model_info(role,args['kind'],args['name'],args.get('lora',''))
+            fields(args,('kind','name'),('lora','pin','approval_version'))
+            selection=None
+            if 'pin' in args or 'approval_version' in args:
+                need(args['kind'] in ('text','load','unload','embedding') and 'lora' not in args and
+                     studio_server.valid_detail_pin(args.get('pin')))
+                selection=args
+            return self.model_info(role,args['kind'],args['name'],args.get('lora',''),selection=selection)
         if action=='freeComfy':
             fields(args)
             with self.db() as db:shared=db.execute('SELECT shared_release FROM settings').fetchone()[0]
@@ -757,7 +1543,21 @@ class RemoteAccess:
         if action=='updateStatus':
             from .ship_update import update_hold
             fields(args)
-            return dict(self.releases.status(),restart_hold=update_hold(self.instance))
+            status = dict(self.releases.status(include_records=True) if role == 'personal'
+                          else self.releases.status(), restart_hold=update_hold(self.instance))
+            if role == 'personal':
+                responding = getattr(self, 'responding_release', None)
+                status['responding_slot'] = ('unconfirmed' if responding is None else
+                                             'selected' if responding == status['active'] else 'different')
+                mode = getattr(self, 'feed_at_launch', 'unconfirmed')
+                status['feed_at_launch'] = (mode if status['responding_slot'] == 'selected' and
+                                            mode in ('requested', 'not_requested', 'pinned') else 'unconfirmed')
+                last = status.get('last_supervised_start') or {}
+                matched = (getattr(self, 'entry_checks_at_launch', None) == 'matching_v1' and
+                           status['feed_at_launch'] != 'unconfirmed' and status.get('trial') is None and
+                           last.get('commit') == responding and last.get('state') == 'ready')
+                status['entry_checks_at_launch'] = 'matching_v1' if matched else 'unconfirmed'
+            return status
         if action=='updateStage':
             fields(args,('manifest','signature','archive'))
             return self.releases.stage(args['manifest'],base64.b64decode(args['signature'],validate=True),
@@ -979,10 +1779,8 @@ def make_server(access, port):
                     '/remote-control':('remote_tools.html','text/html'),'/remote-tools.js':('remote_tools.js','application/javascript')}
             if self.path not in assets:return self.reply(404)
             file,mime=assets[self.path]; body=Path(__file__).with_name(file).read_bytes()
-            if file in ('studio.html','remote_tools.html'):
-                body=body.replace(b'<script ',b'<script src="/remote-recovery.js"></script><script ',1)
             if mime=='text/html':
-                body=body.replace(b'<head>',('<head><meta name="remote-csrf" content="'+escape(session[1],quote=True)+'"><meta name="remote-role" content="'+session[3]+'">').encode(),1)
+                body=_page_html(file,body,session[1],session[3])
             self.reply(200,body,mime+'; charset=utf-8')
 
         def do_POST(self):
@@ -1043,11 +1841,39 @@ def make_server(access, port):
                             def authorized():
                                 need(access.session(token,identity)==session,'Setup authorization ended')
                             result=access.setup.start(authorized)
-                        else:result=access.dispatch(session[3],action,req['args'])
+                        else:result=access.dispatch(session[3],action,req['args'],browser=True)
                         with access.lock:
                             need(access.session(token,identity)==session)
                             if session[3]=='test' and not chunk:
                                 session[5].observe(action,req['args'],result)
+                    except studio_tools.ModelNotRegistered:
+                        access.log(session[0],'submit','failed')
+                        with access.lock:
+                            need(action=='submit' and req['args'].get('kind') in ('text','load','embedding','unload')
+                                 and access.session(token,identity)==session)
+                        return self.json(412,dict(reason='model_version_changed',registered=False,
+                                                  request=req['args']['request'],project=req['args']['project']))
+                    except (studio_tools.PendingLoad,studio_tools.PendingUnload) as pending:
+                        access.log(session[0],'submit','failed')
+                        operation='unload' if isinstance(pending,studio_tools.PendingUnload) else 'load'
+                        with access.lock:
+                            need(action=='submit' and req['args'].get('kind')==operation
+                                 and access.session(token,identity)==session)
+                        return self.json(412,dict(reason=operation+'_pending',registered=False,
+                                                  request=req['args']['request'],project=req['args']['project']))
+                    except studio_tools.ChatSourceWithdrawn:
+                        access.log(session[0],'submit','failed')
+                        with access.lock:
+                            need(action=='submit' and req['args'].get('kind')=='text'
+                                 and req['args'].get('chat_receipts') and access.session(token,identity)==session)
+                        return self.json(412,dict(reason='chat_source_withdrawn',registered=False,
+                                                  request=req['args']['request'],project=req['args']['project']))
+                    except ApprovalRefused:
+                        access.log(session[0],'submit','failed')
+                        with access.lock:
+                            need(action=='submit' and session[3]=='personal' and access.session(token,identity)==session)
+                        return self.json(412,dict(reason='model_approval_changed',registered=False,
+                                                  request=req['args']['request'],project=req['args']['project']))
                     except Exception:
                         access.log(session[0],action if isinstance(action,str) and re.fullmatch(r'[A-Za-z]{1,32}',action) else 'invalid','failed')
                         raise
@@ -1055,8 +1881,13 @@ def make_server(access, port):
                     with access.lock:access.inflight[session[3]]-=1
                 access.log(session[0], action, 'ok')
                 self.json(200,result)
+            except studio_tools.AssetUnavailable:
+                self.json(409,{'error':'托管副本暂不可用。请先在模型管理中核对并重新校验。'})
+            except studio_tools.ImportUnavailable:
+                self.json(409,dict(error=studio_tools.ImportUnavailable.message,
+                                   reason='import_target',ident=req['args']['ident']))
             except (LaneBusy, studio_tools.ResourceUnavailable):
-                self.json(409,{'error':'模型资源暂不可用，请核对本机占用、驻留模型和显存，稍后从原任务执行。'})
+                self.json(409,{'error':'模型资源暂不可用，请核对原任务状态、模型许可和显存。'})
             except Denied:
                 self.json(403,{'error':'Remote request denied; check account, authorization and test scope.'})
             except (OSError,ValueError,RuntimeError,TypeError,KeyError,sqlite3.Error):

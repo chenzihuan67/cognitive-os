@@ -95,6 +95,75 @@ class Iteration(unittest.TestCase):
             with patch.dict(os.environ, {key: "1"}), self.assertRaises(ValueError):
                 run("all")
 
+    def test_studio_requires_each_complete_suite_and_hides_raw_output(self):
+        from compute_lab.iterate import run
+
+        def log(label, folder):
+            if label in ("recovery", "hold", "archive", "jobs", "worker"):
+                return "ok", OK.replace("10", "12")
+            if label in ("delivery", "rollback"):
+                return "ok", OK.replace("10", "17")
+            if label in ("reconcile", "inputs"):
+                return "ok", OK.replace("10", "13")
+            if label in ("protocols", "approval", "advice"):
+                return "ok", OK.replace("10", "13")
+            if label == "receipt":
+                return "ok", OK.replace("10", "5")
+            if label == "host":
+                return "ok", OK.replace("OK", "OK (skipped=1)")
+            if label == "handoff":
+                return "ok", OK.replace("10", "16").replace("OK", "OK (expected failures=1)")
+            if label == "selection":
+                return "failed", "no raw logs\n" + OK
+            if label == "upload":
+                return "unavailable", ""
+            if label == "resume":
+                return "ok", TAP.replace(" 1\n", " 10\n").replace("tests 10", "tests 11").replace(
+                    "todo 0", "todo 1"
+                )
+            self.assertEqual(label, "update")
+            return "ok", TAP.replace(" 1\n", " 15\n")
+
+        with patch("compute_lab.iterate.execute", side_effect=log):
+            result = run("studio")
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["scope"], "local_synthetic")
+        self.assertEqual(result["connection"], "not_checked")
+        self.assertNotIn("no raw logs", json.dumps(result))
+        self.assertEqual({k: v["status"] for k, v in result["suites"].items()}, {
+            "recovery": "ok", "hold": "ok", "archive": "ok", "jobs": "ok", "worker": "ok",
+            "delivery": "incomplete", "rollback": "incomplete", "reconcile": "incomplete", "inputs": "incomplete",
+            "protocols": "ok", "approval": "ok", "advice": "ok",
+            "receipt": "incomplete", "host": "incomplete", "handoff": "incomplete",
+            "selection": "failed", "upload": "unavailable", "resume": "incomplete",
+            "update": "ok",
+        })
+
+    def test_studio_update_is_separate_from_workflow_and_uses_one_fixed_file(self):
+        import tempfile
+        from pathlib import Path
+        from compute_lab.iterate import execute
+
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "compute_lab.iterate.shutil.which", return_value="node"
+        ), patch("compute_lab.iterate.invoke", return_value=("ok", TAP, "")) as invoke:
+            execute("update", Path(folder))
+            self.assertEqual(invoke.call_args.args[0],
+                             ["node", "--test", "--test-reporter=tap", "tests/test_ship_status.mjs"])
+            execute("node", Path(folder))
+            self.assertEqual(invoke.call_args.args[0][3:],
+                             ["tests/test_model_intake_recovery.mjs", "tests/test_remote_recovery.mjs"])
+            with self.assertRaises(KeyError):
+                execute("other.mjs", Path(folder))
+            self.assertEqual(invoke.call_count, 2)
+
+    def test_studio_invalid_or_mixed_summary_fails(self):
+        self.assertEqual(self.check("update", "ok", OK)["status"], "invalid_evidence")
+        self.assertEqual(self.check("update", "ok", TAP + TAP)["status"], "invalid_evidence")
+        self.assertEqual(self.check("update", "ok", TAP)["status"], "incomplete")
+        self.assertEqual(self.check("receipt", "ok", OK)["status"], "ok")
+        self.assertEqual(self.check("upload", "failed", TAP)["status"], "failed")
+
     def test_native_labels_are_fixed_and_duplicates_not_confirmed(self):
         from compute_lab.iterate import NATIVE_TESTS, native_checks
 

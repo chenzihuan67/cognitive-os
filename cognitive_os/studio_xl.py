@@ -43,6 +43,7 @@ def classify(data, meta):
 
 
 def path_for(ident, sha, role):
+    ensure(comfy.BASE is not None, comfy.NO_ROOT)
     ensure(re.fullmatch("[0-9a-f]{32}", ident) and re.fullmatch("[0-9a-f]{64}", sha)
            and role in FOLDERS, "部署记录异常")
     return comfy.BASE/"models"/FOLDERS[role]/f"cos-{ident}-{sha}.safetensors"
@@ -55,6 +56,8 @@ def setup(db):
 
 def options(db):
     models, loras = [], []
+    if comfy.BASE is None:
+        return models,loras
     for r in db.execute("""SELECT a.*, b.role FROM image_bindings b JOIN assets a ON
                         a.id=b.id AND a.sha=b.sha WHERE b.ready=1 AND a.trash=0 ORDER BY a.name,a.id"""):
         path = path_for(r["id"],r["sha"],r["role"])

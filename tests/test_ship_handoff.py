@@ -37,7 +37,7 @@ class Handoff(unittest.TestCase):
         self.seed()
         self.store.key.write_bytes(bytes(32))
         return self.enterContext(patch.object(handoff.ExistingStore, "validate",
-                                side_effect=lambda c: self.store.slot(c) / "code"))
+                                side_effect=lambda c, *, record: self.store.slot(c) / "code"))
 
     def test_tools_need_verified_selection_and_local_confirmation(self):
         with patch("cognitive_os.host_check._check_core") as probe:
@@ -94,9 +94,11 @@ class Handoff(unittest.TestCase):
         self.launch.assert_not_called()
 
     def test_check_and_decline(self):
-        self.stub()
+        verify = self.stub()
         before = self.store.database.read_bytes()
         self.assertEqual(handoff.run(self.root), 0)
+        self.assertEqual([(c.args, c.kwargs) for c in verify.call_args_list],
+                         [((c,), {"record": (c, c)}) for c in (ACTIVE, OLD)])
         self.assertEqual(json.loads(self.output.getvalue()), {"state":"verified", "previous":True})
         self.assertEqual(handoff.run(self.root, launch=True, ask=lambda _: ""), 2)
         self.assertEqual(before, self.store.database.read_bytes())
@@ -126,12 +128,29 @@ class Handoff(unittest.TestCase):
         with patch.object(update.time, "sleep"), patch.object(update.ReleaseStore, "qualify") as probe:
             self.assertEqual(handoff.run(self.root, launch=True, ask=lambda _: "REUSE"), 0)
         self.launch.assert_called_once()
+        self.assertIn("--no-browser", self.launch.call_args.args[0])
         self.assertEqual(self.launch.call_args.kwargs["cwd"], self.store.slot(ACTIVE) / "code")
         probe.assert_not_called()
         child.stdin.write.assert_not_called()
         s = self.store.status()
         self.assertEqual((s["active"], s["previous"], s["automatic"], s["pending"]),
                          (ACTIVE, OLD, True, NEXT))
+
+    def test_stage_during_final_pinned_verification_keeps_last_start(self):
+        verify = self.stub()
+        before = self.store.status()["last_supervised_start"]
+        def stage(commit, *, record):
+            with closing(self.store.db()) as db, db:
+                db.execute("UPDATE release_intent SET pending=?", (NEXT,))
+            return self.store.slot(commit) / "code"
+        verify.side_effect = stage
+        with self.assertRaisesRegex(ValueError, "during restart"):
+            update._supervise(handoff.ExistingStore(self.root), self.root, self.root,
+                              [], None, None, True, pinned=ACTIVE)
+        self.launch.assert_not_called()
+        state = self.store.status()
+        self.assertEqual(state["last_supervised_start"], before)
+        self.assertEqual((state["active"], state["pending"]), (ACTIVE, NEXT))
 
     def test_rejected_selection_cannot_start(self):
         self.stub()
@@ -147,6 +166,67 @@ class Handoff(unittest.TestCase):
             db.execute("INSERT INTO releases VALUES(?,?,?,'deferred')", (NEXT, NEXT, NEXT))
         self.assertEqual(handoff.inspect(self.root), {"state":"unresolved"})
         self.assertIsNone(self.store.status()["pending"])
+
+    def test_owner_browser_requires_explicit_reuse_and_separate_confirmation(self):
+        self.stub()
+        with self.assertRaises(ValueError):
+            handoff.run(self.root, open_owner=True)
+        with patch.object(handoff, "_supervise", return_value=0) as start:
+            self.assertEqual(handoff.run(self.root, launch=True, open_owner=True, ask=lambda _: "REUSE"), 2)
+            self.assertEqual(handoff.run(self.root, launch=True, ask=lambda _: "OPEN"), 2)
+            start.assert_not_called()
+            self.assertEqual(handoff.run(self.root, launch=True, ask=lambda _: "REUSE"), 0)
+            self.assertIs(start.call_args.args[6], True)
+            self.assertEqual(handoff.run(self.root, launch=True, open_owner=True, ask=lambda _: "OPEN"), 0)
+            self.assertIs(start.call_args.args[6], False)
+            self.assertEqual(start.call_args.kwargs, {"pinned": ACTIVE})
+        self.launch.assert_not_called()
+
+    def test_owner_browser_option_is_launch_only(self):
+        import sys
+        from contextlib import redirect_stderr
+        cmd = ["handoff", "--instance", str(self.root), "--open-owner"]
+        with patch.object(handoff, "run", return_value=0) as run, redirect_stderr(io.StringIO()):
+            for extra in ([], ["--metadata-only"], ["--check-tools"], ["--check-delivery"]):
+                with patch.object(sys, "argv", cmd + extra), self.assertRaises(SystemExit):
+                    handoff.main()
+            run.assert_not_called()
+            with patch.object(sys, "argv", cmd + ["--reuse"]):
+                self.assertEqual(handoff.main(), 0)
+            self.assertIs(run.call_args.kwargs["open_owner"], True)
+            self.assertIs(run.call_args.kwargs["launch"], True)
+        self.launch.assert_not_called()
+
+    def test_open_does_not_bypass_live_owner_or_a_changed_selection(self):
+        import sqlite3
+        self.stub()
+        with update.supervisor_lease(self.store), self.assertRaises(sqlite3.OperationalError):
+            handoff.run(self.root, launch=True, open_owner=True, ask=lambda _: "OPEN")
+        def change(_):
+            with closing(self.store.db()) as db, db:
+                db.execute("UPDATE release_intent SET pending=?", (NEXT,))
+            return "OPEN"
+        with self.assertRaises(ValueError):
+            handoff.run(self.root, launch=True, open_owner=True, ask=change)
+        self.launch.assert_not_called()
+
+    def test_open_browser_is_only_a_flag_on_the_original_signed_child(self):
+        self.stub()
+        child = Mock(stdin=Mock(), stdout=io.StringIO("SHIP_MANAGED_READY\n"))
+        child.wait.return_value = 0
+        child.poll.side_effect = [None, 0]
+        self.launch.return_value = child
+        with patch.object(update.time, "sleep"):
+            self.assertEqual(handoff.run(self.root, launch=True, open_owner=True, ask=lambda _: "OPEN"), 0)
+        self.launch.assert_called_once()
+        argv = self.launch.call_args.args[0]
+        self.assertIn("--managed-child", argv)
+        self.assertNotIn("--no-browser", argv)
+        self.assertNotIn("--open-owner", argv)
+        self.assertEqual(self.launch.call_args.kwargs["cwd"], self.store.slot(ACTIVE) / "code")
+        self.assertEqual(self.store.status()["active"], ACTIVE)
+        self.assertTrue(self.store.status()["automatic"])
+        self.assertNotIn("127.0.0.1", self.output.getvalue())
 
     def test_second_supervisor_cannot_start(self):
         self.stub()

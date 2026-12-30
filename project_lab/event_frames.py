@@ -68,10 +68,17 @@ def _summary(selected):
     return digest(encoded(["event-rgb24/1", selected]))
 
 
-def _observe(blob, indexed, windows, cancel, *, cross_sample=False, check_source=None):
+def _observe(blob, indexed, windows, cancel, *, cross_sample=False, check_source=None,
+             peak_cell=None):
     # Keep both grids on the same display clock. A second grid has its own
     # slots and may never borrow frames from the primary grid of its event.
     require(type(cross_sample) is bool)
+    peak_display = None
+    if peak_cell is not None:
+        require(not cross_sample and len(windows) == 1)
+        start, stop = windows[0]
+        onset, limit = peak_cell
+        require(start <= onset < limit <= stop and limit - onset == Fraction(1, 16000))
     offsets = (2, 1) if cross_sample else (2,)
     groups = windows * len(offsets)
     points = sorted(
@@ -94,6 +101,16 @@ def _observe(blob, indexed, windows, cancel, *, cross_sample=False, check_source
         decoded += 1
         if matched < len(indexed) and span == indexed[matched]:
             matched += 1
+        # Only compare timestamps. Do not sample any additional pixels or
+        # return a display interval that extends outside the authorized cut.
+        if peak_cell is not None and left <= onset < right:
+            require(peak_display is None)
+            if limit > right:
+                peak_display = dict(status="split")
+            elif left < start or right > stop:
+                peak_display = dict(status="partial")
+            else:
+                peak_display = dict(status="full", span=span)
         pixels = None
         while position < len(points) and points[position][0] < right:
             when, j = points[position]
@@ -132,6 +149,9 @@ def _observe(blob, indexed, windows, cancel, *, cross_sample=False, check_source
                     digest=_summary(selected),
                 )
             )
+    if peak_cell is not None:
+        require(peak_display is not None, "peak outside display clock")
+        answers[0]["peak_display"] = peak_display
     if cross_sample:
         primary, second = answers[: len(windows)], answers[len(windows) :]
         for row, other in zip(primary, second, strict=True):
@@ -148,7 +168,32 @@ def _observe(blob, indexed, windows, cancel, *, cross_sample=False, check_source
     return decoded, answers
 
 
-def _event_pcm(item, blob, length, windows, reference, active):
+def _peak(pcm, start, stop):
+    """One unambiguous absolute sample peak in complete cells, without guessing source."""
+    import numpy as np
+
+    # abs(-32768) does not fit in int16.
+    cells = np.frombuffer(pcm, dtype="<i2", count=stop - start, offset=2 * start)
+    magnitudes = np.abs(cells.astype(np.int32))
+    maximum = magnitudes.max()
+    if not maximum:
+        return {"status": "silent"}
+    if np.count_nonzero(magnitudes == maximum) != 1:
+        return {"status": "tied"}
+    return {"status": "unique", "sample": start + int(magnitudes.argmax())}
+
+
+def _peak_cell(pcm):
+    peak = pcm["peak"]
+    if peak["status"] in ("silent", "tied"):
+        return None
+    (segment,) = pcm["segments"]
+    n = peak["sample"]
+    require(peak["status"] == "unique" and type(n) is int and segment["start"] <= n < segment["stop"])
+    return Fraction(n, 16000), Fraction(n + 1, 16000)
+
+
+def _event_pcm(item, blob, length, windows, reference, active, *, peak=False):
     """Check complete sample cells on the same half-open timeline as the video."""
 
     active()
@@ -175,7 +220,12 @@ def _event_pcm(item, blob, length, windows, reference, active):
         encoded([kind, [[_ratio(a), _ratio(b)] for a, b in windows], segments])
     )
     require(reference is None or reference == value, "event audio reference mismatch")
+    extra = {}
+    if peak:
+        (segment,) = segments
+        extra["peak"] = _peak(pcm, segment["start"], segment["stop"])
     return dict(
+        **extra,
         format=kind,
         digest=value,
         matched_reference=reference is not None,
@@ -192,6 +242,7 @@ def check(
     allow_full_decode=False,
     expires=None,
     pcm_proof=False,
+    peak=False,
     pcm_reference=None,
     expected_binding=None,
     cancel=lambda: False,
@@ -215,6 +266,13 @@ def check(
     audio = pcm_proof or pcm_reference is not None
     cancel = _Deadline(view, expires, cancel)
     windows = _windows(events)
+    require(type(peak) is bool)
+    method = "owner-event-frames/1/pcm-1" if audio else "owner-event-frames/1"
+    if peak:
+        from .project import _View
+        require(type(view) is _View and view.authority[1] is True and len(windows) == 1
+                and pcm_proof and expires is not None, "protected single audio event required")
+        method += "/peak-2"
     require(cancel() is False, "event check cancelled")
     with view.transaction() as (db, doc):
         require(
@@ -228,7 +286,7 @@ def check(
         binding = digest(
             encoded(
                 [
-                    "owner-event-frames/1/pcm-1" if audio else "owner-event-frames/1",
+                    method,
                     view.authority,
                     stamp,
                     scope,
@@ -258,11 +316,12 @@ def check(
     extra = {}
     if audio:
         extra["pcm"] = _event_pcm(
-            item, blob, plans[0][2], windows, pcm_reference, active
+            item, blob, plans[0][2], windows, pcm_reference, active, peak=peak
         )
     check_source()
     decoded, answers = _observe(
-        blob, indexed, windows, cancel, check_source=check_source
+        blob, indexed, windows, cancel, check_source=check_source,
+        peak_cell=_peak_cell(extra["pcm"]) if peak else None,
     )
     require(cancel() is False, "event check cancelled")
     require(view.current() == stamp, "stale event source")

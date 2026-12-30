@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 import uuid
 
 from test_studio import png
@@ -50,9 +50,13 @@ class ImageTest(unittest.TestCase):
 
     def test_legacy_opt_in(self):
         with patch.object(tools,"catalog",return_value=[]) as cat, patch.object(tools,"resident"), patch.object(tools.inventory,"probe_nvidia"):
-            self.assertIsNone(tools.diagnostics()["images"])
-            cat.assert_called_once_with()
-            self.assertEqual(tools.diagnostics(True)["images"],[])
+            normal=tools.diagnostics()
+            self.assertIsNone(normal["images"])
+            cat.assert_called_once_with(report=normal, install_checks=normal["install_checks"])
+            cat.reset_mock()
+            legacy=tools.diagnostics(True)
+            self.assertEqual(legacy["images"],[])
+            self.assertEqual(cat.call_args_list,[call(report=legacy, install_checks=legacy["install_checks"]),call(True)])
 
     def test_wrong_service(self):
         with patch.object(c,"request",return_value={"system":{"argv":[]}}):

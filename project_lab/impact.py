@@ -7,16 +7,19 @@ from media_lab.portable import digest, encoded, receipt, require, validate
 from media_lab.transfer import iter_proposals
 
 
-def _state(doc, term):
+def _state(doc, term, *, scope=None):
     # Keep bounded fingerprints of the evidence, not a duplicate support
     # list per result. Support revisions matter even when the answer is stable.
     exact = {
         (key, unit): (value, digest(encoded(refs)))
         for key, unit, value, refs in proposals(doc)
+        if scope is None or doc["items"][key]["scope"] == scope
     }
     rules = {}
     if term is not None:
         for row in iter_proposals(doc, term):
+            if scope is not None and doc["items"][row["item"]]["scope"] != scope:
+                continue
             rules[row["item"], row["unit"]] = (
                 row["text"],
                 digest(encoded(sorted(row["support"]))),
@@ -58,16 +61,33 @@ def _diff(old, new):
     )
 
 
+def scoped_effects(doc, candidate, scope, term):
+    """Only counts leave the owner snapshot, including changes beyond page one."""
+    before = _state(doc, term, scope=scope)
+    after = _state(candidate, term, scope=scope)
+    return dict(
+        before=_measure(before),
+        after=_measure(after),
+        exact=_diff(before[0], after[0])["counts"],
+        term=_diff(before[1], after[1])["counts"] if term is not None else None,
+    )
+
+
 def preview(view, key, *, edit, term):
     """Read-only what-if for live suggestions. A real operation checks storage separately."""
-    with view.transaction() as (_, doc):
+    with view.transaction() as (db, doc):
         require(key in doc["items"], "no active item")
         candidate = deepcopy(doc)
+        if edit is not None:
+            from .project import _retained
+
+            unit, revision, text, teach = edit
+            append_review(candidate, key, unit, revision, text, teach=teach)
+            # A short active catalog can still share its remaining budget with
+            # paused items. Check the same next epoch as commit, before consent.
+            _retained(db, dict(candidate, epoch=candidate["epoch"] + 1))
     if edit is None:
         _, suspended = remove_active(candidate, key)
-    else:
-        unit, revision, text, teach = edit
-        append_review(candidate, key, unit, revision, text, teach=teach)
     result = compare(
         view, doc, candidate, term, "remove_from_active" if edit is None else "correct"
     )

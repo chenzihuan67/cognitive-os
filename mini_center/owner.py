@@ -4,6 +4,14 @@ import sys
 import tempfile
 
 
+def _saved(receipt, key, hashes):
+    # True compares equal to 1 in Python. Check both fields' types as well.
+    return (type(receipt) is dict and type(receipt.get("revision")) is int
+            and receipt.get("current") is True
+            and receipt == dict(job=key, state="saved", revision=1,
+                                current=True, sha256=hashes))
+
+
 def check():
     """CLI only. Use a disposable root, never an existing Studio instance."""
     from . import host, jobs, workspace
@@ -19,18 +27,32 @@ def check():
                 handle = workspace.create()
                 stage = "register"
                 with workspace.reopen(handle) as (desk, slots):
+                    project = slots[0]
                     plan = desk.preview(slots[0], 0, "booking3", "blue")
+                    hashes = {k: v["after"] for k, v in plan["targets"].items()}
                     key = jobs.register(desk, slots[0], plan)
                 stage = "handoff"
                 result = host.handoff(handle, "1", key)
-                if result["state"] != "saved":
+                if not _saved(result, key, hashes):
                     return dict(ok=False, stage=stage)
                 stage = "reopen"
                 with workspace.reopen(handle) as (desk, slots):
                     web = web_ready(desk.app)
-                    if (desk.version(slots[0]) != (1, "booking3", "blue")
+                    # Verify the persisted job, not just a matching recipe. Stay
+                    # inside the existing lease and never submit another run.
+                    if (slots[0] != project
+                            or desk.version(project) != (1, "booking3", "blue")
                             or desk.version(slots[1])[0] != 0 or desk.pending
-                            or result["sha256"] != {k: v["after"] for k, v in plan["targets"].items()}):
+                            or not _saved(jobs.process(desk, project, key, "status"), key, hashes)):
+                        return dict(ok=False, stage=stage)
+                    # Exercise recovery as if the original receipt and job ID
+                    # never reached the terminal. Do not dispatch a second time.
+                    from . import job_review
+                    desk.app.selection = ("1", project)
+                    current, rows, more = job_review.read(desk, project, "1")
+                    if (current != plan["proposed"] or more or len(rows) != 1
+                            or rows[0].get("job") != key or rows[0].get("state") != "saved"
+                            or rows[0].get("plan") != plan):
                         return dict(ok=False, stage=stage)
                 stage = "cleanup"
             finally:

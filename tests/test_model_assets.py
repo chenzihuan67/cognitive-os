@@ -9,7 +9,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from cognitive_os import model_assets as ma
+from cognitive_os import instance_archive as archive, model_assets as ma
 from cognitive_os.studio import Studio
 from cognitive_os.studio_server import dispatch
 from init_instance import initialize
@@ -67,6 +67,119 @@ class ModelAssets(unittest.TestCase):
         self.assertFalse(self.a.blob(x['sha']).exists())
         self.assertEqual(b.read_bytes(),self.file.read_bytes())
         self.assertEqual(self.a.page(True)['total'],0)
+
+    def test_archive_matches_distinct_registrations_and_keeps_existing_hold(self):
+        for terms in ("first-terms","second-terms"):
+            self.runjob("import",token=self.select(self.file),source="sample-origin",license=terms)
+        first,second=self.a.page()["items"]
+        self.runjob("trash",ident=second["id"])
+        with self.a.db() as db:
+            db.execute("INSERT INTO verification(sha,valid) VALUES(?,0)",(first["sha"],))
+        package=self.root/"backup"
+        anchor=archive.build(self.app.root,package)
+        before=archive.inventory(package)
+        expected=dict(status="matched",references=2,copies=1,in_trash=1,held_copies=1,execution_authority=False)
+        with patch.object(ma.Assets,"__init__",side_effect=AssertionError), \
+                patch.object(ma,"inspect_model",side_effect=AssertionError):
+            _,studio=archive.preflight(package,anchor,require_studio=True)
+            self.assertEqual(studio["model_assets"],expected)
+            self.assertEqual(archive.compare_studio(self.app.root,package,anchor)["model_assets"],expected)
+            for secret in (self.file.name,first["sha"],"sample-origin","first-terms",first["id"]):
+                self.assertNotIn(secret,json.dumps(studio,ensure_ascii=False))
+            target=self.root/"restore"
+            self.assertEqual(archive.build(package,target,anchor,require_studio=True),anchor)
+        self.assertEqual(archive.inventory(package),before)
+        restored=ma.Assets(target/"data"/archive.STATE)
+        self.assertEqual(restored.page()["items"][0]["import_hold"],"failed")
+        for trash,original in ((False,first),(True,second)):
+            r=restored.page(trash)["items"][0]
+            self.assertEqual((r["id"],r["license"],r["source"]),(original["id"],original["license"],original["source"]))
+
+    def test_anchor_alone_cannot_clear_missing_or_same_length_bad_asset(self):
+        item=self.add()
+        blob=self.a.blob(item["sha"])
+        for label in ("changed","missing","trashed"):
+            if label=="changed":blob.write_bytes(b"x"*item["size"])
+            elif label=="missing":blob.rename(self.root/"outside")
+            else:self.runjob("trash",ident=item["id"])
+            package=self.root/label
+            target=self.root/("restore-"+label)
+            anchor=archive.build(self.app.root,package)
+            self.assertEqual(archive.checked(package,anchor),archive.inventory(self.app.root))
+            for op in (lambda:archive.preflight(package,anchor),
+                       lambda:archive.compare_studio(self.app.root,package,anchor),
+                       lambda:archive.build(package,target,anchor,require_studio=True),
+                       lambda:archive.build(package,target,anchor,upgrade=True)):
+                with self.assertRaisesRegex(archive.StudioUnavailable,"model_copy_mismatch"):op()
+            self.assertFalse(target.exists())
+
+    def test_queued_managed_import_requires_exact_reference_even_if_bytes_match(self):
+        original=self.add()
+        self.runjob("import",token=self.select(self.file),source="new",license="other")
+        self.app.submit(self.app.project("sample"),"2"*32,"import",b"",pin=original["sha"],
+                        asset=original["id"],source="manually reviewed",license_note="sample")
+        for label in ("matched","different","removed"):
+            if label=="different":
+                with self.a.db() as db:
+                    db.execute("UPDATE assets SET id=? WHERE id=?",("e"*32,original["id"]))
+            if label=="removed":self.a.root.rename(self.root/"removed-library")
+            package=self.root/label
+            anchor=archive.build(self.app.root,package)
+            if label=="matched":
+                self.assertEqual(archive.preflight(package,anchor)[1]["model_assets"]["copies"],1)
+            else:
+                with self.assertRaisesRegex(archive.StudioUnavailable,"model_reference_changed"):
+                    archive.preflight(package,anchor)
+
+    def test_recover_legacy_index_and_manual_picker_without_external_assets(self):
+        empty=self.root/"empty.bin"
+        empty.write_bytes(b"")
+        index=self.root/"test.index.json"
+        index.write_text(json.dumps({"weight_map":{"t":"missing.safetensors"}}))
+        self.add(empty,index)
+        self.app.submit(self.app.project("sample"),"c"*32,"import",b"",pin="3"*64,
+                        source="manual",license_note="sample")
+        with self.a.db() as db:
+            db.executescript("DROP TABLE verification; DROP TABLE intake_progress; DROP TABLE image_roles; PRAGMA user_version=0")
+            db.execute("INSERT INTO cleanup VALUES(?)",("7"*64,))
+        (self.a.root/"copy.part").write_bytes(b"unfinished")
+        package=self.root/"legacy"
+        anchor=archive.build(self.app.root,package)
+        self.assertEqual(archive.preflight(package,anchor)[1]["model_assets"]["copies"],2)
+        self.assertTrue((package/"data"/archive.MODEL_DIR/"copy.part").exists())
+
+    def test_archive_rejects_untracked_bytes_but_permits_pending_cleanup(self):
+        item=self.add()
+        with self.a.db() as db:
+            db.execute("DELETE FROM assets")
+        package=self.root/"orphan"
+        anchor=archive.build(self.app.root,package)
+        with self.assertRaisesRegex(archive.StudioUnavailable,"untracked_model_copy"):
+            archive.preflight(package,anchor)
+        with self.a.db() as db:
+            db.execute("INSERT INTO cleanup VALUES(?)",(item["sha"],))
+        package=self.root/"pending"
+        anchor=archive.build(self.app.root,package)
+        self.assertEqual(archive.preflight(package,anchor)[1]["status"],"verified")
+        self.assertTrue(self.a.blob(item["sha"]).is_file())
+
+    def test_broken_model_index_preserves_rescue_and_explicit_quarantine(self):
+        self.add()
+        old=self.root/"old"
+        anchor=archive.build(self.app.root,old)
+        self.a.path.write_bytes(b"damaged-index")
+        before=archive.inventory(self.app.root)
+        target=self.root/"target"
+        rescue=self.root/"rescue"
+        with self.assertRaisesRegex(archive.StudioUnavailable,"invalid_model_index"):
+            archive.rollback(self.app.root,old,anchor,rescue,target,require_studio=True)
+        self.assertFalse(target.exists())
+        self.assertEqual(before,archive.inventory(rescue/"data"))
+        quarantine=self.root/"quarantine"
+        saved=archive.rollback(self.app.root,old,anchor,quarantine,target,require_studio=True,damaged=True)
+        self.assertTrue(saved["quarantined"])
+        self.assertEqual(before,archive.inventory(quarantine/"unverified"))
+        self.assertEqual(archive.preflight(target,anchor)[1]["model_assets"]["copies"],1)
 
     def test_reuse_without_temporary_copy_on_low_space(self):
         self.file.write_bytes(b'GGUF'+b'x'*(16<<20))
@@ -363,6 +476,70 @@ class ModelAssets(unittest.TestCase):
         self.assertTrue(fresh.blob(x['sha']).exists())
         self.assertFalse(fresh.blob(orphan).exists())
         self.assertFalse((fresh.root/'copy.part').exists())
+        self.assertIsNone(fresh.page()['history'][0]['planned'])
+
+    def test_restart_keeps_provenance_and_counts_committed_before_worker_summary(self):
+        # Snapshot the last committed state while the in-memory worker is still
+        # processing. No source path or process-local retry list is persisted.
+        import sqlite3
+        from shutil import copyfile
+        first=self.runjob("import",token=self.select(self.file),source="A",license="terms-a")
+        first_item=self.a.page()["items"][0]
+        for src,terms in (("A","terms-b"),("B","terms-b")):
+            self.runjob("import",token=self.select(self.file),source=src,license=terms)
+        self.runjob("trash",ident=first_item["id"])
+        self.runjob("restore",ident=first_item["id"])
+        original=self.a.ingest
+        other=self.root/"second.gguf"
+        other.write_bytes(self.file.read_bytes())
+        snapshot=self.root/"snapshot"
+        out=snapshot/"model-assets"
+        out.mkdir(parents=True)
+        def snap(path,*args):
+            original(path,*args)
+            if path==other:
+                with self.a.db() as db:
+                    db_copy=sqlite3.connect(out/self.a.path.name)
+                    try:db.backup(db_copy)
+                    finally:db_copy.close()
+                content=self.a.blob(first_item['sha'])
+                copyfile(content,out/content.name)
+        with patch.object(self.a,"ingest",snap):
+            self.runjob("import",token=self.select(self.file,other,self.file),source="A",license="terms-a")
+        recovered=ma.Assets(snapshot)
+        state=recovered.page()
+        h=state["history"][0]
+        self.assertEqual((h["state"],h["planned"],h["added"],h["duplicates"],h["reused_bytes"]),
+                         ("interrupted",3,1,1,70))
+        self.assertEqual(state["size"],35)
+        self.assertEqual(recovered.pending,[])
+        self.assertIsNone(recovered.retry_batch)
+        self.assertNotIn(first["token"],str(state))
+        self.assertNotIn(str(self.root),str(state))
+        ids={(r["name"],r["source"],r["license"]):r["id"] for r in state["items"]}
+        self.assertEqual(ids[(self.file.name,"A","terms-a")],first_item["id"])
+        self.assertEqual(len(set(ids.values())),4)
+        self.assertEqual(ids,{(r["name"],r["source"],r["license"]):r["id"] for r in self.a.page()["items"]})
+        self.assertEqual(ma.Assets(snapshot).page()["history"],state["history"])
+
+    def test_progress_and_registration_commit_as_one_unit(self):
+        with self.a.db() as db:
+            db.execute("""CREATE TRIGGER simulated_progress_error BEFORE UPDATE ON intake_progress
+                BEGIN SELECT RAISE(ABORT, 'synthetic'); END""")
+        self.runjob("import","failed",token=self.select(self.file),source="A",license="A")
+        self.assertEqual(self.a.page()["total"],0)
+        h=self.a.page()["history"][0]
+        self.assertEqual((h["planned"],h["added"],h["duplicates"],h["failed"]),(1,0,0,1))
+
+    def test_progress_never_counts_error_or_untouched_inputs_as_registered(self):
+        other=self.root/"other.gguf"
+        other.write_bytes(self.file.read_bytes())
+        token=self.select(self.file,other)
+        other.write_bytes(b"changed length")
+        self.runjob("import","partial",token=token,source="A",license="terms")
+        h=ma.Assets(self.app.path.parent).page()["history"][0]
+        self.assertEqual((h["planned"],h["added"],h["duplicates"],h["failed"]),(2,1,0,1))
+        self.assertNotIn("uploaded_asset",h)
 
     def test_static_hints(self):
         path = self.root/'HomoSimile-NAIXL_v7.09.safetensors'
@@ -399,12 +576,106 @@ class ModelAssets(unittest.TestCase):
             submit('b'*64)
         tid = submit(x['sha'])
         self.runjob('trash','failed',ident=x['id'])
-        with patch('cognitive_os.studio_import.choose') as chooser, patch(
+        with patch('cognitive_os.ollama_adapter.request_json',return_value={'models':[]}), \
+             patch('cognitive_os.studio_import.choose') as chooser, patch(
                 'cognitive_os.studio_import.upload',side_effect=TimeoutError):
             with self.assertRaises(TimeoutError):
                 self.app.run(tid)
             chooser.assert_not_called()
         self.runjob('trash','failed',ident=x['id'])
+
+    def test_failed_verification_holds_shared_bytes_not_independent_licences(self):
+        alias=self.root/'copy.gguf'
+        raw=self.file.read_bytes()
+        alias.write_bytes(raw)
+        for item,licence in ((self.file,"A"),(alias,"B")):
+            self.runjob('import',token=self.select(item),source="sample",license=licence)
+        first,second=self.a.page()["items"]
+        self.assertEqual(first["sha"],second["sha"])
+        self.assertNotEqual(first["id"],second["id"])
+        pid=self.app.project("sample")
+        def submit(row,token):
+            return self.app.submit(pid,token*32,"import",b"",asset=row["id"],pin=row["sha"],
+                                   source=row["source"],license_note=row["license"])
+        pending=submit(first,"1")
+        path=self.a.blob(first["sha"])
+        path.write_bytes(raw[:-1]+b"!")
+        self.runjob("verify","failed",ident=second["id"])
+        path.write_bytes(raw)
+        self.a=self.app.assets=ma.Assets(self.app.path.parent,self.app)
+        with patch('cognitive_os.studio_tools.preflight',side_effect=AssertionError), \
+                patch('cognitive_os.studio_import.install',side_effect=AssertionError):
+            for row in self.a.page()["items"]:
+                self.assertEqual(row["import_hold"],"failed")
+                with self.assertRaisesRegex(ValueError,"重新校验"):submit(row,"2")
+            with self.assertRaisesRegex(ValueError,"重新校验"):self.app.run(pending)
+        with self.app.transaction(False) as db:
+            self.assertEqual([tuple(r) for r in db.execute("SELECT id,state FROM tasks")],[(pending,"queued")])
+        self.runjob("verify",ident=first["id"])
+        rows=self.a.page()["items"]
+        self.assertEqual({r["id"]:r["license"] for r in rows},{first["id"]:"B",second["id"]:"A"})
+        self.assertTrue(all(r["import_hold"] is None for r in rows))
+        self.assertEqual(submit(first,"1"),pending)
+        with patch("cognitive_os.ollama_adapter.request_json",return_value={"models":[]}), \
+             patch("cognitive_os.studio_import.install",return_value=b"synthetic") as install:
+            self.app.run(pending)
+            install.assert_called_once()
+            self.assertEqual(install.call_args.args[-1],path)
+
+    def test_metadata_check_does_not_read_weights_or_treat_missing_as_ok(self):
+        import os
+        entry=self.add()
+        digest=entry["sha"]
+        target=self.a.blob(digest)
+        self.runjob("verify",ident=entry["id"])
+        raw=target.read_bytes()
+        def held(reason):
+            with patch.object(Path,"open",side_effect=AssertionError("metadata only")):
+                row=self.a.page()["items"][0]
+                self.assertEqual(row["import_hold"],reason)
+                self.assertEqual(row["verification"]["valid"],1)
+                with self.assertRaisesRegex(ValueError,"重新校验"):self.a.gguf(entry["id"],digest)
+        target.write_bytes(raw)
+        stamp=target.stat().st_mtime_ns
+        os.utime(target,ns=(stamp,stamp+5000000000))
+        held("changed")
+        self.runjob("verify",ident=entry["id"])
+        self.assertIsNone(self.a.page()["items"][0]["import_hold"])
+        target.write_bytes(b"x")
+        held("unavailable")
+        target.rename(self.root/"synthetic-damaged")
+        held("unavailable")
+        target.mkdir()
+        held("unavailable")
+
+    def test_legacy_gguf_without_receipt_keeps_pre_upload_hash_check(self):
+        entry=self.add()
+        self.a=self.app.assets=ma.Assets(self.app.path.parent,self.app)
+        target=self.a.gguf(entry["id"],entry["sha"])
+        self.assertIsNone(self.a.page()["items"][0]["verification"])
+        target.write_bytes(target.read_bytes()[:-1]+b"!")
+        ident=self.app.submit(self.app.project("sample"),"3"*32,"import",b"",asset=entry["id"],
+                              pin=entry["sha"],source="synthetic",license_note="example")
+        with patch("cognitive_os.ollama_adapter.request_json",return_value={"models":[]}), \
+             patch("cognitive_os.studio_import.upload",side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError,"来源摘要不符"):self.app.run(ident)
+        with self.app.transaction(False) as db:
+            self.assertEqual(db.execute("SELECT state FROM tasks WHERE id=?",(ident,)).fetchone()[0],"failed")
+
+    def test_alias_link_is_never_accepted_as_a_managed_copy(self):
+        entry=self.add()
+        target=self.a.blob(entry["sha"])
+        alias=self.root/"alias.gguf"
+        try:
+            alias.hardlink_to(target)
+        except OSError:
+            self.skipTest("requires hard links")
+        self.assertEqual(self.a.page()["items"][0]["import_hold"],"unavailable")
+        with self.assertRaisesRegex(ValueError,"重新校验"):
+            self.a.gguf(entry["id"],entry["sha"])
+        with patch.object(self.a,"transfer",side_effect=AssertionError):
+            self.runjob("verify","failed",ident=entry["id"])
+        self.assertEqual(alias.read_bytes(),self.file.read_bytes())
 
     def test_trash_duplicate(self):
         x = self.add()

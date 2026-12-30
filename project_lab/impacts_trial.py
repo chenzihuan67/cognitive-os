@@ -1,13 +1,12 @@
 """A real synthetic mux with isolated impulses, including an FFT batch boundary."""
 
 from fractions import Fraction
+from io import BytesIO
 import json
 from pathlib import Path
 import tempfile
 
 from media_lab.portable import require
-from media_lab.impacts import transients
-from project_lab.__main__ import run
 from project_lab.project import create, head, Project
 
 POSITIONS = [8000, 24000, 81920, 118400]
@@ -17,7 +16,8 @@ def make(file, *, samples=None, moving=False, still=False):
     import av
     import numpy as np
 
-    with av.open(str(file), "w") as out:
+    memory = isinstance(file, BytesIO)
+    with av.open(file if memory else str(file), "w", format="mp4" if memory else None) as out:
         v = out.add_stream("mpeg4", rate=10)
         v.codec_context.width = 96
         v.codec_context.height = 64
@@ -65,6 +65,8 @@ def make(file, *, samples=None, moving=False, still=False):
 def verify():
     import numpy as np
     from scipy import __version__ as scipy_version
+    from media_lab.impacts import transients
+    from project_lab.__main__ import run
 
     require(not transients(np.zeros(16000, dtype=np.float32)))
     with tempfile.TemporaryDirectory() as td:

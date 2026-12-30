@@ -3,6 +3,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib
+import shutil
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -35,6 +38,44 @@ def fixture(root):
 
 
 class Acceptance(unittest.TestCase):
+    def test_standalone_replay_imports_and_review_without_checkout(self):
+        # A new top-level import can break the extracted kit before any of
+        # the four checks has a chance to report its own result.
+        source = Path(__file__).resolve().parent
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            target = root / "project_lab"
+            target.mkdir()
+            for module in INCLUDED:
+                name = module + ".py"
+                shutil.copyfile(source / name, target / name)
+            media = root / "media_lab"
+            media.mkdir()
+            shutil.copyfile(source.parent / "media_lab/models.json", media / "models.json")
+            for path in (source.parent / "media_lab").glob("*.py"):
+                shutil.copyfile(path, media / path.name)
+            check = """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from project_lab import (workbench_check, bracket_trial, recovery_trial,
+                         scratch_trial, growth_trial, sheet_trial)
+from project_lab.scratch import temporary
+with temporary('study') as book:
+    for i in range(3):
+        key = book.add('txt', ('example\\n%d' % i).encode(), expected=book.current)
+        if i < 2:
+            book.edit(key, 0, 0, 'review', teach=True, expected=book.current)
+    page = book.candidates([], expected=book.current)
+    assert len(page['rows']) == 1 and page['rows'][0]['item'] == key
+    assert book.inspect([], page['page'], 0, expected=book.current)['text'] == 'review'
+"""
+            result = subprocess.run(
+                [sys.executable, "-I", "-S", "-B", "-X", "utf8", "-c", check],
+                cwd=root, capture_output=True, encoding="utf-8", timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_replay_components_ship_together(self):
         for name in ("project", "reel", "repeats", "sheet_trial", "workbench_check"):
             self.assertEqual(INCLUDED.count(name), 1)

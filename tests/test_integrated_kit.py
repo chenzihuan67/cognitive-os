@@ -11,7 +11,10 @@ from studio_kit.start import check
 class Kit(unittest.TestCase):
     def test_isolated_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(len(list(check(Path(tmp).resolve()))), 3)
+            steps = list(check(Path(tmp).resolve()))
+            self.assertIn("升级与回退演练", steps[-1])
+            self.assertIn("停教后建议消失", steps[-2])
+            self.assertEqual(len(steps), 5)
 
     def test_closed_publication(self):
         with tempfile.TemporaryDirectory() as tmp:

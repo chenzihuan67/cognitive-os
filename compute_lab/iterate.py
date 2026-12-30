@@ -18,6 +18,34 @@ from .providers import environment, invoke
 PYTHON_SUITES = {"plugin": "compute_lab", "core": "tests"}
 NODE_TESTS = ("tests/test_model_intake_recovery.mjs", "tests/test_remote_recovery.mjs")
 
+# A separate foreground owner check. Each audited module has its own receipt
+# and minimum number of cases, so one large suite cannot hide a missing one.
+# Keep the existing core workflow and the provider allowlist unchanged.
+STUDIO_PYTHON = {
+    "recovery": ("tests.test_studio_recovery", 12),
+    "rollback": ("tests.test_studio_resume", 22),
+    "hold": ("tests.test_ship_studio_hold", 5),
+    "archive": ("tests.test_archive_jobs", 4),
+    "jobs": ("tests.test_mini_jobs", 12),
+    "inputs": ("tests.test_mini_inputs", 23),
+    "reconcile": ("tests.test_mini_reconcile", 14),
+    "worker": ("tests.test_mini_host.Handoff", 11),
+    "receipt": ("tests.test_mini_host.Diagnostics", 6),
+    "delivery": ("tests.test_mini_delivery.Delivery", 18),
+    "host": ("tests.test_host_check", 7),
+    "handoff": ("tests.test_ship_handoff", 15),
+    "selection": ("tests.test_ship_status", 4),
+    "protocols": ("tests.test_commercial_protocols", 13),
+    "approval": ("tests.test_commercial_advice", 7),
+    "advice": ("tests.test_workspace_advice", 12),
+}
+STUDIO_NODE = {
+    "upload": (NODE_TESTS[0], 4),
+    "resume": (NODE_TESTS[1], 10),
+    "update": ("tests/test_ship_status.mjs", 15),
+}
+STUDIO = STUDIO_PYTHON | STUDIO_NODE
+
 
 NATIVE_TESTS = (
     "test_actual_windows_dpapi",
@@ -46,20 +74,24 @@ def assess(label, state, text, directory):
     result = {"status": state, "log_bytes": len(text.encode())}
     if state not in ("ok", "failed"):
         return result
-    require(label in (*PYTHON_SUITES, "node"))
+    require(label in (*PYTHON_SUITES, "node", *STUDIO))
     if label == "core" and os.name == "nt":
         result["windows"] = native_checks(text)
     request = {"op": "triage", "data": {"text": text}}
     tasks = batch(directory, "1" * 32, [request])
     (row,) = tasks["results"]
     counts = row.get("value")
-    expected = "tap" if label == "node" else "unittest"
+    expected = "tap" if label == "node" or label in STUDIO_NODE else "unittest"
     if not counts or counts["format"] != expected:
         result["status"] = "invalid_evidence"
     else:
         result["counts"] = counts
         if counts["failed"] or not counts["passed"]:
             result["status"] = "failed"
+        elif label in STUDIO and state == "ok" and (
+            counts["passed"] != counts["total"] or counts["passed"] < STUDIO[label][1]
+        ):
+            result["status"] = "incomplete"
     if result["status"] != "ok" and label in PYTHON_SUITES:
         # Subtests may yield more failure headers than the number of tests.
         # Keep those useful diagnostics even if the totals can't be reconciled.
@@ -104,11 +136,17 @@ def execute(label, folder):
             LOCALAPPDATA=str(folder),
             **windows_tools(env["SystemRoot"]),
         )
-    if label == "node":
+    if label == "node" or label in STUDIO_NODE:
         node = shutil.which("node")
         if not node:
             return "unavailable", ""
-        args = [node, "--test", "--test-reporter=tap", *NODE_TESTS]
+        files = NODE_TESTS if label == "node" else (STUDIO_NODE[label][0],)
+        args = [node, "--test", "--test-reporter=tap", *files]
+    elif label in STUDIO_PYTHON:
+        args = [
+            sys.executable, "-E", "-S", "-B", "-X", "utf8",
+            "-m", "unittest", "-v", STUDIO_PYTHON[label][0],
+        ]
     else:
         args = [
             sys.executable,
@@ -131,10 +169,14 @@ def run(group):
     require(
         not os.environ.get("COS_COMPUTE_CHILD") and not os.environ.get("COS_ITERATING")
     )
+    if group == "mini":
+        from . import mini_behavior
+        return mini_behavior.run()
     suites = {
         "all": ("plugin", "core", "node"),
         "plugin": ("plugin",),
         "core": ("core", "node"),
+        "studio": tuple(STUDIO),
     }[group]
     results = {}
     for label in suites:
@@ -153,15 +195,18 @@ def run(group):
         ):
             results[label] = {"status": "unconfirmed"}
         results[label]["seconds"] = round(time.monotonic() - start, 3)
-    return {
+    report = {
         "suites": results,
         "passed": all(item["status"] == "ok" for item in results.values()),
     }
+    if group == "studio":
+        report.update(scope="local_synthetic", connection="not_checked")
+    return report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--group", choices=("all", "plugin", "core"), default="all")
+    parser.add_argument("--group", choices=("all", "plugin", "core", "studio", "mini"), default="all")
     report = run(parser.parse_args().group)
     print(json.dumps(report, ensure_ascii=True, sort_keys=True))
     sys.exit(0 if report["passed"] else 1)

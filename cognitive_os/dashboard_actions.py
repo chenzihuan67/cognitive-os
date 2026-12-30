@@ -72,21 +72,37 @@ def enqueue_llm_sample(instance, queue):
     return queue.enqueue("llm_sample", [sys.executable, str(script)])
 
 
-def enqueue_model_test(instance, queue, model, kind, defer_validation=False):
-    from .ollama_adapter import model_details
+def enqueue_model_test(instance, queue, model, kind, defer_validation=False, *, catalog_pin=None):
+    from .ollama_adapter import catalog_digest, model_details
+    if catalog_pin is not None and (not model or model == "auto" or catalog_digest(catalog_pin) != catalog_pin):
+        raise ValueError("invalid manual laboratory version")
     required = {"text": "completion", "embedding": "embedding"}.get(kind)
-    if required is None or (not defer_validation and required not in model_details(model)):
+    if required is None or (not defer_validation and required not in model_details(model, catalog_pin=catalog_pin)):
         raise ValueError("model does not support test")
     ensure_test_project(instance, "llm_sample")
     script = Path(__file__).resolve().with_name("ollama_adapter.py")
-    return queue.enqueue("llm_sample", [sys.executable, str(script), model, kind])
+    argv = [sys.executable, str(script), model, kind]
+    if catalog_pin is None:
+        return queue.enqueue("llm_sample", argv)
+    identifier = uuid.uuid4().hex
+    argv.extend(["--catalog=" + catalog_pin, "--job=" + identifier])
+    return queue.enqueue("llm_sample", argv, identifier=identifier)
 
 
-def enqueue_chat(instance, queue, model, prompt, defer_validation=False):
-    from .ollama_adapter import model_details
-    from .chat_page import workspace, write_record, validate_prompt
+def enqueue_chat(instance, queue, model, prompt, defer_validation=False, *, catalog_pin=None, page_revision=None):
+    from .ollama_adapter import model_details, catalog_digest
+    from .chat_page import DialoguePermissionError, workspace, write_record, validate_prompt
     validate_prompt(prompt)
-    policy = read_policy(Path(instance).resolve().parent)
+    if catalog_pin is not None and (model == "auto" or catalog_digest(catalog_pin) != catalog_pin):
+        raise ValueError("invalid manual dialogue version")
+    try:
+        policy = read_policy(Path(instance).resolve().parent)
+    except (OSError, ValueError, RecursionError) as exc:
+        raise DialoguePermissionError(DialoguePermissionError.BEFORE_SEND) from exc
+    # None is a direct local submission. An empty string is a browser
+    # form issued before an owner policy existed.
+    if page_revision is not None and page_revision != (policy["revision"] if policy else ""):
+        raise DialoguePermissionError(DialoguePermissionError.BEFORE_SEND)
     if policy and model != "auto" and model not in policy["executors"]:
         raise ValueError("executor not authorized by owner")
     if model != "auto" and not defer_validation and "completion" not in model_details(model):
@@ -102,6 +118,12 @@ def enqueue_chat(instance, queue, model, prompt, defer_validation=False):
     if model == "auto":
         routing = check_instance(Path(instance)).get("routing", {})
         record.update({key: routing[key] for key in ("hub_model", "hub_pool") if key in routing})
-    write_record(folder, identifier, "request", record)
     script = Path(__file__).resolve().with_name("chat_page.py")
-    return queue.enqueue("llm_chat", [sys.executable, str(script), identifier], identifier=identifier)
+    argv = [sys.executable, str(script), identifier]
+    if catalog_pin is not None:
+        # Old dialogue runners refuse extra arguments instead of silently
+        # sending a pinned question to a different version after rollback.
+        record["catalog_digest"] = catalog_pin
+        argv.append("--catalog=" + catalog_pin)
+    write_record(folder, identifier, "request", record)
+    return queue.enqueue("llm_chat", argv, identifier=identifier)

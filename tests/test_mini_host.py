@@ -126,6 +126,54 @@ class Handoff(unittest.TestCase):
 
 
 class Diagnostics(unittest.TestCase):
+    def test_handoff_requires_exact_receipt_for_registered_job(self):
+        from mini_center import owner
+        original = host.handoff
+        for change in ({"job": "different"}, {"revision": 2}, {"revision": True},
+                       {"current": False}, {"current": 1}, {"sha256": {}},
+                       {"extra": "do not echo"}):
+            def mismatch(handle, slot, key):
+                return {**original(handle, slot, key), **change}
+
+            with self.subTest(fields=change), patch.object(host, "handoff", side_effect=mismatch) as run:
+                self.assertEqual(owner.check(), dict(ok=False, stage="handoff"))
+                run.assert_called_once()
+
+    def test_reopen_requires_durable_job_even_if_saved_recipe_matches(self):
+        from mini_center import owner
+        original = host.handoff
+
+        def damage(handle, slot, key):
+            receipt = original(handle, slot, key)
+            self.assertEqual(receipt["state"], "saved")
+            with workspace.reopen(handle) as (desk, slots), desk.packs.transaction() as db:
+                self.assertEqual(db.execute(
+                    "UPDATE recipe_jobs SET stamp='broken' WHERE id=?", (key,)
+                ).rowcount, 1)
+            return receipt
+
+        with patch.object(host, "handoff", side_effect=damage) as run:
+            self.assertEqual(owner.check(), dict(ok=False, stage="reopen"))
+            run.assert_called_once()
+
+    def test_reopen_only_checks_registered_id_and_does_not_retry(self):
+        from mini_center import owner
+        original = jobs.process
+        calls = []
+
+        def record(desk, project, key, action):
+            calls.append((project, key, action))
+            result = original(desk, project, key, action)
+            if len(calls) == 3:
+                result["current"] = 1
+            return result
+
+        with patch.object(jobs, "process", side_effect=record):
+            self.assertEqual(owner.check(), dict(ok=False, stage="reopen"))
+        # The worker runs separately. Parent reads before/after and on reopen.
+        self.assertEqual([c[2] for c in calls], ["status"] * 3)
+        self.assertEqual(len(set(calls)), 1)
+
     def test_failure_is_bounded_and_disposable(self):
         from mini_center import owner
         original = tempfile.tempdir

@@ -138,12 +138,13 @@ def _authority(root, expected):
         yield db, _gate(db, standalone=True)
 
 
-def _payload(root, expected, gate):
+def _payload(root, expected, gate, *, active_only=False):
     """Read only fixed names and digest-addressed blobs from the selected directory."""
     hidden = {}
     source = root
     paused = None
     if not os.path.lexists(root / "evidence.json"):
+        require(not active_only, "active copy required")
         require(
             {p.name for p in root.iterdir()} == {"active", "paused", "recovery.json"},
             "partial recovery copy",
@@ -175,6 +176,18 @@ def _payload(root, expected, gate):
             raw = read(paused / key, size)
             require(len(raw) == size and digest(raw) == key, "damaged paused payload")
     return source, doc, hidden, paused
+
+
+@contextmanager
+def _verified_active_copy(root, expected, folder):
+    """Inspect a standalone active copy under its original, protected gate."""
+    origin = path_check(root, True)
+    base = path_check(folder, True)
+    require(not base.is_relative_to(origin) and not origin.is_relative_to(base))
+    with _authority(origin, expected) as (db, gate):
+        require(gate.protected, "protected project required")
+        _, doc, _, _ = _payload(base, expected, gate, active_only=True)
+        yield db, gate, doc
 
 
 def recover(root, expected, folder, *, destination=None):

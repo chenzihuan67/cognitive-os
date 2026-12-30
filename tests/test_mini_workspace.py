@@ -89,6 +89,39 @@ class Reopen(unittest.TestCase):
             with self.assertRaises(ValueError):
                 desk.save(slots[0], 1, "catalog", "jade", reviewed=view)
 
+    def test_previous_lease_or_reversed_slots_cannot_enter_menu(self):
+        with ws.reopen(self.handle) as (old, slots):
+            pass
+        with ws.reopen(self.handle) as (desk, slots):
+            for owner, order in ((old, slots), (desk, slots[::-1])):
+                with self.assertRaises(ValueError):
+                    ws.run(owner, order, lambda _: self.fail(), lambda _: self.fail())
+            self.assertTrue(all(not desk.history(project) for project in slots))
+
+    def test_old_prompt_cannot_edit_register_or_grant_after_switch_back(self):
+        from mini_center import jobs
+
+        for sequence in (["E", "2", "2", "SAVE"], ["J", "3", "1", "AUTO"],
+                         ["B all", "SAVE"], ["A", "1", "ALLOW"], ["M", "2", "D", "APPLY"]):
+            with self.subTest(action=sequence[0]), ws.reopen(self.handle) as (desk, slots):
+                approved, log = [], []
+                replies = iter(["1", *sequence])
+                def ask(_):
+                    reply = next(replies)
+                    if reply == sequence[-1]:
+                        desk.app.selection = "2", slots[1]
+                        desk.app.selection = "1", slots[0]
+                    return reply
+
+                with self.assertRaises(ValueError):
+                    ws.run(desk, slots, ask, log.append, approved=approved)
+                self.assertIsNone(desk.app.selection)
+                self.assertFalse(desk.pending or approved)
+                self.assertNotIn("已授权", log)
+                self.assertFalse(jobs.recent(desk, slots[0]))
+                self.assertTrue(all(not desk.history(project) for project in slots))
+                self.assertEqual(desk.packs.status()["douyin"], "enabled")
+
     def test_reinstall_before_confirmation(self):
         with ws.reopen(self.handle) as (desk, slots):
             def confirm(_):

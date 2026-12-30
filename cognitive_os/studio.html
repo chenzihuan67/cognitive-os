@@ -6,6 +6,11 @@
 <link rel="stylesheet" href="/studio.css">
 </head>
 <body>
+<section id="returnGate" class="card" hidden>
+  <h1>返回工作台</h1>
+  <p id="returnState" role="status">正在核对本次访问和原任务。</p>
+  <button id="returnCheck" class="primary">重新核对</button>
+</section>
 <aside id="sidebar">
   <div class="brand">
     <svg aria-hidden="true" viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor" stroke-width="3.3">
@@ -29,7 +34,11 @@
     <a id="labLink" target="_blank" rel="noreferrer" data-icon="chip">多模型实验室</a>
     <a id="controlLink" target="_blank" rel="noreferrer" data-icon="tasks">控制台与资源</a>
   </nav>
-  <nav aria-label="远程访问"><button id="remoteSettings" data-icon="lock" hidden>远程访问设置</button><button id="remoteLogout" data-icon="power" hidden>退出远程会话</button></nav>
+  <nav aria-label="远程访问">
+    <button id="personalModels" data-icon="lock" hidden>私人模型许可</button>
+    <button id="remoteSettings" data-icon="lock" hidden>远程访问设置</button>
+    <button id="remoteLogout" data-icon="power" hidden>退出远程会话</button>
+  </nav>
   <div class="projectLabel row"><span>我的项目</span><button id="newProject" class="icon" aria-label="新建项目" title="新建项目" data-icon="plus"></button></div>
   <div id="projects"></div>
   <div class="machine">
@@ -54,7 +63,15 @@
   <main>
     <div class="row spread headline"><h1 id="heading">创作台</h1><button id="topDevice" data-icon="chip">设备详情</button></div>
     <div id="status" role="status" aria-live="polite"></div>
+    <section id="localRecovery" class="card" role="status" hidden></section>
     <p id="reviewNumber" role="status" hidden></p>
+    <section id="chatModels" class="card" hidden aria-labelledby="chatModelsTitle">
+      <div class="assetRow">
+        <h2 id="chatModelsTitle">本机对话模型</h2>
+        <button id="managePersonal" class="primary" hidden>安装与管理许可</button>
+      </div>
+      <p id="chatModelHelp"></p>
+    </section>
     <section id="assetPane" class="card" hidden>
       <div class="assetRow"><h2>模型资产库</h2><small id="assetSize"></small></div>
       <p>登记本机共享模型资产。仅在你选择加载或部署时使用引擎；登记不会运行文件。</p>
@@ -109,11 +126,16 @@
         </div>
         <div id="models">
           <div class="row bar" id="existing">
-            <label for="model" id="engine">Ollama</label>
+            <label for="model" id="engine">本地模型 · 引擎 Ollama</label>
             <select id="model" aria-label="选择本地模型"></select>
+            <button id="reloadModels" class="link" data-icon="refresh">刷新模型列表</button>
             <span id="loaded" class="tag"></span>
             <button id="inspect" class="link" data-icon="info">模型详情</button>
           </div>
+          <small id="modelScope" role="status" hidden></small>
+          <small class="choiceGuide" id="choiceGuide" hidden></small>
+          <button id="reviewChoices" class="link" data-icon="box" type="button" hidden>查看可装模型与许可</button>
+          <small id="modelAbilities" role="status" hidden></small>
           <div id="xlOptions" hidden>
             <div class="row">
               <label for="xlLora">SDXL LoRA</label><select id="xlLora"></select>
@@ -161,7 +183,7 @@
         <button id="all" class="link" data-icon="chevron">全部任务</button></div>
       </div>
       <div id="filters" class="row" hidden>
-        <input id="search" type="search" placeholder="搜索模型、任务类型或编号" aria-label="搜索任务">
+        <input id="search" type="search" placeholder="模型、登记版本、类型或编号" aria-label="搜索任务">
         <select id="filter" aria-label="任务状态"><option value="">全部状态</option><option value="review">待验收</option><option value="queued">已排队</option><option value="running">运行中</option><option value="accepted">已保留</option><option value="issue">需处理</option><option value="past">已停止或撤销</option></select>
       </div>
       <div id="tasks" class="card"></div>

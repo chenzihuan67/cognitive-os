@@ -15,6 +15,15 @@ from media_lab.portable import (
 )
 from media_lab.transfer import iter_proposals
 
+MAX_OFFSET = 4096
+MAX_LINKS = 65536
+
+
+def unit_position(key, index, unit):
+    """Position only. The standalone review kit does not ship owner controls."""
+    return dict(item=key, unit=index, revision=len(unit["history"]),
+                channel=unit["channel"], span=unit["span"])
+
 
 def _options(scope, terms, offset, limit):
     require(label(scope, 64) and type(terms) in (list, tuple) and len(terms) <= 8)
@@ -22,7 +31,7 @@ def _options(scope, terms, offset, limit):
         all(label(s, 48) and len(s) >= 2 for s in terms)
         and len(set(terms)) == len(terms)
     )
-    require(number(offset) and offset <= 4096 and number(limit, 1) and limit <= 20)
+    require(number(offset) and offset <= MAX_OFFSET and number(limit, 1) and limit <= 20)
     return scope, sorted(terms), offset, limit
 
 
@@ -38,7 +47,7 @@ def _rows(doc, scope, terms):
         unit = item["units"][n]
         require(not unit["history"])
         links += len(refs)
-        require(links <= 65536, "too many lesson links for one view")
+        require(links <= MAX_LINKS, "too many lesson links for one view")
         slot = grouped.setdefault((key, n), {})
         slot.setdefault(text, []).append(dict(rule=rule, support=sorted(refs)))
 
@@ -86,7 +95,7 @@ def _summary(rows):
     )
 
 
-def _page(doc, options):
+def _page(view, doc, options):
     scope, terms, offset, limit = options
     rows = _rows(doc, scope, terms)
     shown = rows[offset : offset + limit]
@@ -100,13 +109,72 @@ def _page(doc, options):
         more=offset + len(shown) < len(rows),
         rows=shown,
     )
-    return dict(data, page=digest(encoded(["owner-review/1", data]))), rows
+    # Recovery and handover may preserve the entire catalog and its receipt.
+    # The temporary in-memory desk has its own identity but no persistent gate.
+    binding = (["project", view.authority] if hasattr(view, "authority")
+               else ["session", view.identity])
+    return dict(data, page=digest(encoded(["owner-review/2", binding, data]))), rows
 
 
 def pending(view, scope, terms=(), *, offset=0, limit=20):
     options = _options(scope, terms, offset, limit)
     with view.transaction() as (_, doc):
-        return _page(doc, options)[0]
+        return _page(view, doc, options)[0]
+
+
+def _checked_page(view, doc, options, page):
+    current, rows = _page(view, doc, options)
+    require(current["page"] == page, "stale review page")
+    return current, rows
+
+
+def _position(key, index, unit):
+    position = unit_position(key, index, unit)
+    if unit["channel"] == "subtitle":
+        # Asset zero is the standalone caption file. Sidecar times are also
+        # subtitle times, not proof that a matching frame or sound was found.
+        position["subtitle_source"] = "sidecar" if unit["asset"] else "standalone"
+    return position
+
+
+def evidence(view, scope, terms, page, index, *, offset=0, limit=20,
+             source_offset=0, source_limit=8):
+    """Read catalog positions for one visible suggestion, never caller-supplied refs."""
+    options = _options(scope, terms, offset, limit)
+    require(label(page, 64) and len(page) == 64 and number(index) and index < limit)
+    require(number(source_offset) and source_offset < MAX_LINKS)
+    require(number(source_limit, 1) and source_limit <= 20)
+    with view.transaction() as (_, doc):
+        current, _ = _checked_page(view, doc, options, page)
+        require(index < len(current["rows"]), "row not displayed")
+        row = current["rows"][index]
+        key, n = row["item"], row["unit"]
+        target = _position(key, n, doc["items"][key]["units"][n])
+        # Each reason has its own independent sources. One source may have
+        # several matching units, or support both an exact and a term match.
+        shown, total = [], 0
+        for choice, answer in enumerate(row["alternatives"], 1):
+            for reason, match in enumerate(answer["evidence"], 1):
+                refs = match["support"]
+                start = max(0, source_offset - total)
+                total += len(refs)
+                if start >= len(refs) or len(shown) == source_limit:
+                    continue
+                count = len({ref[0] for ref in refs})
+                for source, slot, rev in refs[start : start + source_limit - len(shown)]:
+                    item = doc["items"][source]
+                    unit = item["units"][slot]
+                    history = unit["history"]
+                    require(item["scope"] == scope and unit["channel"] == target["channel"])
+                    require(history and len(history) == rev and history[-1]["teach"] is True)
+                    shown.append(dict(
+                        choice=choice, reason=reason,
+                        kind="exact" if match["rule"] is None else "term",
+                        sources=count, units=len(refs), source=_position(source, slot, unit),
+                    ))
+        require(shown, "no evidence at this offset")
+        return dict(target=target, status=row["status"], rows=shown,
+                    total=total, offset=source_offset, more=source_offset + len(shown) < total)
 
 
 def decide(view, scope, terms, page, picks, *, offset=0, limit=20, apply=False):
@@ -120,8 +188,7 @@ def decide(view, scope, terms, page, picks, *, offset=0, limit=20, apply=False):
         and len(set(picks)) == len(picks)
     )
     with view.transaction() as (db, doc):
-        current, all_before = _page(doc, options)
-        require(current["page"] == page, "stale review page")
+        current, all_before = _checked_page(view, doc, options, page)
         selected = set()
         candidate = deepcopy(doc)
         for index in sorted(picks):

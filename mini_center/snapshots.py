@@ -6,33 +6,54 @@ import re
 from zipfile import ZipFile
 
 from cognitive_os.studio_tools import require
-from .bindings import check_page
+from .bindings import TITLES, check_page
 from .templates import COLORS, TEMPLATES, TARGETS, bundle
 
 DEFAULT = (0, "booking", "jade")
+STYLE_SHA256 = {
+    "jade": "df0728af6a602cbd20524844c0f8cd04768d0ed610bc98a83a69ec0404ce2095",
+    "blue": "5e5c280746650a49cd6e029550248c1dcef56689b8cdf4ed790feeb9635a64eb",
+}
+
+
+def _config(data):
+    def unique(items):
+        obj = dict(items)
+        require(len(obj) == len(items), "配置键重复")
+        return obj
+
+    return json.loads(data.decode("utf-8"), object_pairs_hook=unique)
 
 
 def validate(data, target, template, color):
+    checked_sources(data, target, template, color)
+    return sha256(data).hexdigest()
+
+
+def checked_sources(data, target, template, color):
+    """Return only the independently checked built-in compiler inputs."""
     # Only canonical, bounded, trusted archives reach the ZIP reader.
     require(target in TARGETS and data == bundle(target, template, color), "工程与模板不一致")
     markup, style = TARGETS[target]
     with ZipFile(BytesIO(data)) as archive:
         read = archive.read
-        config = json.loads(read("project.config.json"))
+        config = _config(read("project.config.json"))
         require(config == {"projectname": "demo-" + target, "compileType": "miniprogram"}, "配置不匹配")
-        app = json.loads(read("app.json"))
-        require(isinstance(app, dict) and isinstance(app.get("window"), dict)
-                and app.get("pages") == ["pages/home/index"], "页面路由不符")
+        app = _config(read("app.json"))
+        require(template in TITLES and app == {"pages": ["pages/home/index"],
+                "window": {"navigationBarTitleText": TITLES[template]}}, "页面配置或路由不符")
         page, = app["pages"]
         paths = ["app.js", "app.json", "project.config.json"]
         paths.extend(page + "." + ext for ext in ("js", "json", markup, style))
         require(sorted(paths) == sorted(archive.namelist()) and archive.testzip() is None, "工程文件不完整")
-        require(json.loads(read(page + ".json")) == {}, "页面配置不符")
+        require(_config(read(page + ".json")) == {}, "页面配置不符")
         require(read("app.js") == b"App({})\n", "应用入口不符")
         check_page(target, template, (markup, style), app["window"].get("navigationBarTitleText"),
                    read(page + "." + markup), read(page + ".js"))
-        require(COLORS[color] in read(page + "." + style).decode(), "配色不符")
-    return sha256(data).hexdigest()
+        stylesheet = read(page + "." + style)
+        require(sha256(stylesheet).hexdigest() == STYLE_SHA256.get(color)
+                and COLORS[color] in stylesheet.decode(), "样式或配色不符")
+        return {name: read(name) for name in paths}
 
 
 def create(db):
