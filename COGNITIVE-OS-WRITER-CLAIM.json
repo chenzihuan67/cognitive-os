@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230154334-draft-switch",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 15:43:34 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 15:56:30 UTC",
+  "status": "Cloud Linux isolated synthetic only. Studio now retains the typed draft across explicit resident release, rechecks the selected version on return, prevents duplicate releases and permits resource refresh inside a follow-up. Chromium 360/1100: one explicit A unload then B question and follow-up, 15359 held and 15360 manually sent, cancelled release plus HTTP 502 safe, replacement unbound, pending release located. 697 Python passed, 4 Windows skipped, 352 Node passed, 64 archive groups passed. 111 declared entries checked, temporary two-slot rollback confirmed. Tree 1af07a8374f0da118c4a2fab65489ea6fcb65ea8 patch SHA256 8427739d77e162599893ec868fd2c4d01db3582f6c049f7d8c15b2ed6246fbcd. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Check how an open follow-up can retain its draft while the owner verifies a competing resident model's release. Require trusted manager, signed target and verified recovery before activation."
 }
