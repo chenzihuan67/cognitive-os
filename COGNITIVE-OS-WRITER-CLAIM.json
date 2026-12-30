@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230011109-catalog-draft",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 01:11:09 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 01:17:21 UTC",
+  "status": "Cloud Linux isolated original Studio catalog and version-bound drafts. Tree ef16bdb99d6a749783c81debbec4e066e78c67cc patch SHA256 6d0f185193eebcac99becf536944b1178fde1925127354734a579973bfd6fa9d. Chromium 360/1100 synthetic stale/duplicate and project switch checks, original controls retained. No Windows, model install, cleanup, deployment, order receipt or experiment push.",
+  "next": "Keep fd3b19d and existing order. Verify draft separation on original chat and model lab."
 }
