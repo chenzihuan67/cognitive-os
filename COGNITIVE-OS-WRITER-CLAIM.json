@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230002516-asset-verification",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230003329-asset-history",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 00:25:16 UTC",
-  "scope": "Original model asset verification and GGUF import queue checks in offline Linux synthetic copies. No real host, model, order, permissions or experiment branch changes.",
+  "claimedAt": "2026-12-30 00:33:29 UTC",
+  "scope": "Offline original Studio model asset intake, permission and history continuity checks with synthetic data only. No host, models, order or experiment branch change.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 00:31:19 UTC",
-  "status": "Cloud Linux isolated model assets, original web and queue reject known failed GGUF until reverified, retaining grants and task identity. Tree eaff279747d1c12b3fa94f7cdbd8de5e7085308f patch SHA256 f369777cda52d7bdb9a8692fbf984d9b81e360349300730888e291fd8303fe7f. 133 paths replayed. Python 400 pass 4 Windows skips, Node 84 pass; dual width synthetic Studio and recovery checks. No actual Windows, model installation, cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and existing order. Continue product integration and verify shared asset references and source/licence continuity on recovery."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
