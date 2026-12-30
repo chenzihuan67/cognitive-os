@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230100933-import-grant",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 10:09:33 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 10:21:46 UTC",
+  "status": "Cloud Linux isolated synthetic only. Studio managed GGUF queues retain original role through permission withdrawal, reapproval and rollback. Prior replies remain readable. Verified original pages, personal draft and cold restore. 541 Python passed, 4 Windows skipped, 270 Node passed, 64 archive groups. Replayed 138 files, 94 entries. Tree b491d0c4148434165ecb33ab0d707c93e32d80f6 patch SHA256 12e03e82b9b77ce64c4264f1156656ddb0396f8565b1dbc9a1748c2b474e7faf. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Require trusted manager, signed target and verified recovery before Windows activation. Check original personal chat model switching and conversation continuity."
 }
