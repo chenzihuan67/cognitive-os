@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230162120-chat-scope",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230164640-queue-spec",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 16:21:20 UTC",
-  "scope": "Original chat page selection, drafts and receipt scoping, isolated synthetic Linux. Preserve exchange and experiment HEAD.",
+  "claimedAt": "2026-12-30 16:46:40 UTC",
+  "scope": "Original task cards and manual execution conditions in Studio, chat and lab. Isolated synthetic Linux only. Preserve experiment and exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 16:45:43 UTC",
-  "status": "Cloud Linux isolated synthetic only. Chat, model lab and composer retain the original queue without automatic execution on changed registration. Re-entered drafts survive late answers without stale follow-up; cross-project notices and earlier rejection cleared in their own scope. Browser tests at 360 and 1100, 697 Python passed, 4 Windows skipped, 373 Node passed, 64 archive groups, 111 declared entries and disposable two-slot rollback verified. Tree b04a9ccc8c672f520f0dad456e6fd5e389105149 patch SHA256 68d817b1e5edfa3f8a0460c01d0622d5a0ceee2ac9c948528f487d5e85410f40. No experiment push, Windows receipt, production signing, activation, independent trial use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Review whether the queued task explains the original conditions separately from current edits. Require trusted manager, signed target and verified recovery before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
