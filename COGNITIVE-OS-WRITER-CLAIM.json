@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230031025-locate-receipt",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230031752-model-list",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 03:10:25 UTC",
-  "scope": "Original Studio explicit interrupted task lookup and scoped recovery. Linux synthetic only. Preserve fd3b19d and in-flight exchange.",
+  "claimedAt": "2026-12-30 03:17:52 UTC",
+  "scope": "Keep original Studio, private chat and lab catalogs current after an approved installation or revocation. Preserve grants and drafts. Linux synthetic only. Hold fd3b19d and unchanged exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 03:16:27 UTC",
-  "status": "Cloud Linux synthetic Studio interrupted receipt locator validated locally and in role-scoped UI, same project and exact ID only. Original 132-file replay independently reconstructed using per-file delivery-index.json, 75 entry anchors and 76 checksums verified. Tree 980997b41ee6f185fff9e91dd38a849ac7b04a89 patch SHA256 7e7391a428b21a88697ea540603b9129c3dd4bf00f385b7a2fa5cb640ad34de5. No experiment push, signing, Windows receipt, trial cleanup or deployment.",
-  "next": "Protect fd3b19d and the pending exchange. On legitimate handoff, reconcile later files against delivery-index.json under the existing CAS protocol. Continue original Studio and chat catalog/permission synchronization following model setup."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
