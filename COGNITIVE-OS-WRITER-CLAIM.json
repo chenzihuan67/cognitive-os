@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230193224-local-check-r2",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 19:32:24 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
+  "releasedAt": "2026-12-30 19:36:32 UTC",
+  "status": "Standalone local preflight R2: reproduced the Windows environment key problem, fixed lookup, cleanup and stop-state handling. Linux synthetic checks only. No owner-local backup completion, signing or activation confirmed. Experiment and candidate unchanged.",
+  "next": "Wait for genuine owner-local backup, restore and rollback verification before activating the original signed channel. No upload of local private files or logs."
 }
