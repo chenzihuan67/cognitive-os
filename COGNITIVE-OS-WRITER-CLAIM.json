@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230044610-route-version",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230045353-hub-review",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 04:46:10 UTC",
-  "scope": "Linux synthetic. Carry automatic routing decision version to the local text worker and offline reader. Verify no silent retarget or duplicate generation. No change to experiment or Windows requests.",
+  "claimedAt": "2026-12-30 04:53:53 UTC",
+  "scope": "Linux isolated synthetic. Protect original knowledge draft between approved hub selection, use and return. Check catalogue and current owner policy, preserve explicit promotion and old history. No exchange or experiment change.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 04:52:55 UTC",
-  "status": "Cloud Linux synthetic. Automatic dialogue routing binds verified version to the actual executor across normal and fallback routes. Owner separation, withdrawal during routing, same-name replacement before and during inference, and old/new offline readers checked. 133 paths, 75 declared entry checks, 42 isolated archive exercises. Tree 5d6ed2e2a6af8dce22a670c088cb23c27fdb348a patch SHA256 b09280b1b927f9669c41d73e75332a2969b0ee1ab6f32aa69cfe3070098ab5a1. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
-  "next": "Protect fd3b19d and exchange. Reconcile accumulated changes when permitted. Check owner-governed knowledge draft hub use for version drift and permission changes without accessing real material."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
