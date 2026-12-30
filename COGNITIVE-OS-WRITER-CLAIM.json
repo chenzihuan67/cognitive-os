@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230003329-asset-history",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230004352-asset-restore",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 00:33:29 UTC",
-  "scope": "Offline original Studio model asset intake, permission and history continuity checks with synthetic data only. No host, models, order or experiment branch change.",
+  "claimedAt": "2026-12-30 00:43:52 UTC",
+  "scope": "Offline cold-copy preflight for original Studio model index and references on synthetic data only. Preserve recovery and old paths. No host, models, order or experiment branch change.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 00:43:31 UTC",
-  "status": "Cloud Linux isolated original Studio asset upload provenance and interruption recovery. Tree 807db76ba15c9ff7bf4fe7d374d2e0ae333bacf8 patch SHA256 2f15e12bf8c9c8b41f363cfe04eebbb765a4a61143f6f3bc88cf65b9ee52cc75. 134 paths clean replay. Forced process exit recovered 1/1 without repeat, dual width synthetic upload and independent terms, Python 406 pass 4 Windows skips, Node 89 pass. No actual Windows, model install, cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and existing order. Check cold backup asset index and references against original registrations before restore while preserving damaged recovery."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
