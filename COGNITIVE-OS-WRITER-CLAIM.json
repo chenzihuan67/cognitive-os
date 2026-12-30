@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230004352-asset-restore",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230005155-asset-qualification",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 00:43:52 UTC",
-  "scope": "Offline cold-copy preflight for original Studio model index and references on synthetic data only. Preserve recovery and old paths. No host, models, order or experiment branch change.",
+  "claimedAt": "2026-12-30 00:51:55 UTC",
+  "scope": "Isolated Studio release continuity and candidate checks for original model library, upload and cold restore. Synthetic data only. No host, models, order, signer or experiment branch change.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 00:51:34 UTC",
-  "status": "Cloud Linux isolated cold backup checks: Studio model index and shared copies matched to exact queued references. Tree 0eecf217f066d9f994519c9778304a0d9df4c514 patch SHA256 e32000f6a35f08c9c13007d4121cdfc58bba6693cd63d696d77fb25321744c9d. 135 paths clean replay. Damaged same-length copy held and quarantined, earlier synthetic registrations restored, Python 416 pass 4 Windows skips, Node 89 pass. No actual Windows, model install, cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and existing order. Verify preservation of upload and archive checks across candidate qualification."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
