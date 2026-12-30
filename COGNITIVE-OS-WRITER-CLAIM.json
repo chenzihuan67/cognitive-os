@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230011740-chat-draft",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230012422-lab-receipt",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 01:17:40 UTC",
-  "scope": "Isolated original Studio chat/lab drafts per project and version, synthetic async reply and switching validation. No Windows actions, no experiment update while pinned.",
+  "claimedAt": "2026-12-30 01:24:22 UTC",
+  "scope": "Isolated original chat and lab receipt concurrency, revocation and acknowledgement loss tests. No experiment writes while pinned, no Windows actions.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 01:24:08 UTC",
-  "status": "Cloud Linux isolated original chat and lab scoped page drafts. Tree e063e8da07a0fa2c631275b6d8b7cbc3bc324840 patch SHA256 ca9c01f05729c0bea72173431642bf3ecc1760dc2c531d2ed0cc83e02976c6cd. Chromium 360/1100 synthetic project/catalog checks. No Windows, install, cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and original order. Guard stale refresh/answer and interrupted lab receipts."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
