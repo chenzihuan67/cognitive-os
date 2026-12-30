@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230005858-model-readback",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230010413-local-receipt",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 00:58:58 UTC",
-  "scope": "Original Studio owner model permission card and catalog refresh after a synthetic installation, readback interruption, revoke and recovery. Isolated Linux only. No host, real model, order, CI or experiment branch changes.",
+  "claimedAt": "2026-12-30 01:04:13 UTC",
+  "scope": "Studio local composer: reconcile interrupted task registration and execution by original request, guard repeated submission. Verify synthetic Linux only. No real model, host, order, CI or experiment changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 01:03:53 UTC",
-  "status": "Cloud Linux isolated Studio: fixed stale local model permission card after synthetic installation. Two screen widths, exact catalog agreement, interrupted approval, recovery without replay, revoke still available with device failure. Python 417 pass, 4 Windows skips, Node 92 pass. Tree ad7415fd014f340e82a570ddcf5324b73bf58c79 patch SHA256 0726767feb285a1620a7d99d2920f33095004594625f4882fac25b98a989f4c3. No actual Windows, model install, cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and existing order. Reproduced missing local Studio task after a dropped POST reply. Add local read-only reconciliation without resubmission."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
