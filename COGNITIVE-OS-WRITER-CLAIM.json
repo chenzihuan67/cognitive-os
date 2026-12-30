@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230052922-older-receipts",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230053843-report-check",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 05:29:22 UTC",
-  "scope": "Linux isolated synthetic. Locate older local dialogue and model lab results beyond the latest 30, preserve original permissions, project isolation and receipt identity, no new work or engine replay. No exchange or experiment change.",
+  "claimedAt": "2026-12-30 05:38:43 UTC",
+  "scope": "Linux isolated synthetic. Verify missing, unreadable or mismatched reports and dialogue receipts on original local pages, protect existing permissions, historical results, avoid automatic replay. No exchange or experiment changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 05:38:03 UTC",
-  "status": "Cloud Linux synthetic. Both original consoles locate older tasks by scoped ID, offline answer and report reopened after restart with newer entries and prior reader. 136-file patch replay and unrelated-file/conflict checks passed. Tree 7a82e0c3632c95ffe2ae4548155e5db9a03338c1 patch SHA256 ce33d8194dff836d2497c2c6c9971d209cf02e8d8ada64e3f9fac7f686fa4ff9. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
-  "next": "Protect fd3b19d and exchange. Reconcile cumulative files when permitted. Check missing or damaged report feedback and no resubmission on original pages."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
