@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230021914-model-reply",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 02:19:14 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 02:26:53 UTC",
+  "status": "Cloud Linux isolated Studio original and personal pages with synthetic fixtures. Queued requests held if pinned model no longer in current catalog. Same-tag resident conflict after generation withheld; original accepted answer read offline after restart. 132 paths no deletions vs fd3b19d. Tree 21177fa03e687d79ee8f1315392b1883636884f6 patch SHA256 89a3893ed98dfe182a2cdc2728b4a81b75cd6c270c0a9df0df0d803a6770221a. No Windows receipt, model download, trial cleanup, signing, deployment or experiment update.",
+  "next": "Keep original in-flight order and fd3b19d unchanged. Check access to earlier original answers after many tasks and model changes without contacting an engine. Preserve trusted installation and recovery gates."
 }
