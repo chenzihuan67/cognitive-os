@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230182726-deliver",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 18:27:26 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
+  "releasedAt": "2026-12-30 18:33:56 UTC",
+  "status": "Owner-authorized unclaimed #1 cancelled in 15ef49f42e2f3be373e5a9711403180bc02a6c1c. No Windows claim, report, acceptance or second order. Delivered the complete reviewed Studio version in b746db67a26c97af7681ea35efa43f0a2f8cf749 on the personal experiment branch. Verified 143 changed paths and tree 930d262af0cd9420fae2f1d32b62632c354719fc. No signing request, Windows switch or model download.",
+  "next": "Prepare the authorized original PR #6 signing candidate from the delivered product while preserving candidate CI. Before sending any signing request verify original Windows backup readiness, rollback, exact versions and idle state. Signed publication can trigger activation."
 }
