@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230061538-install-records",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 06:15:38 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 06:27:22 UTC",
+  "status": "Cloud Linux synthetic. Original Studio holds partial model records without falling back to legacy approvals, still allows owner revocation. Prior and candidate archives reopened one fixture across rollback. Cumulative 136 paths clean replay. Tree c980f95f35ed13e28c7617de179a0a6bc14d65ef patch SHA256 91df623a1a89151315645038d2c3726c815deafcfb6b02516212ab80e2e75951. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Recheck exact history for delivery, then verify original model workflow on file replacement. Require signed target and verified rollback before actual install."
 }
