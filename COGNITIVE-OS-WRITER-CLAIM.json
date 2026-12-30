@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230120154-grant-return",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 12:01:54 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 12:15:40 UTC",
+  "status": "Cloud Linux, isolated synthetic Studio only. Private window return now checks catalog, preserves unbound drafts and clears replaced grants after modal dismissal. Incomplete memory/residency keeps text and vector work queued. Chromium at 360 and 1100 verified switching thresholds, one original run and answer, no duplicate. Python 640 passed with 4 Windows skips, Node 316 passed, 64 archive exercises. 138 files, 111 retained entries. Tree 20af37586febe658346fb798f3b7f0881e54624d patch SHA256 8ffa26e93f83a67d2bdde19f75415c664b907545afe09222970c1da750126412. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate when permitted. Confirmed same-tab exit to Studio loses chat draft by design. Offer a private new-tab path to check memory without passing content, auto-release or added authority. Require trusted manager, signed target and verified recovery before Windows activation."
 }
