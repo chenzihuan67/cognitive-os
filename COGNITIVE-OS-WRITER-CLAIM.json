@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230050148-dialogue-permissions",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230051642-text-end",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 05:01:48 UTC",
-  "scope": "Linux isolated synthetic. Preserve owner permission from local dialogue queue through routing and generation to answer receipt. Verify withdrawal, existing selection, previous reader and no reissue. No experiment or exchange change.",
+  "claimedAt": "2026-12-30 05:16:42 UTC",
+  "scope": "Linux isolated synthetic. On a verified completed Studio text call, discard revoked results without holding the lane indefinitely. Preserve uncertain outcomes and prior approvals. No experiment or exchange change.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 05:16:10 UTC",
-  "status": "Cloud Linux synthetic. Original dialogue rechecks page, queue, hub, executor and result permissions. Released controls probe checks candidate contracts. Older reader reopened accepted output. Tree dbef5e3eac52bfd7fece3d9d54f947fd1a5bcdc3 patch SHA256 47b6210f4fc31b883d074d0d0b88a08726803942b26b2640aa73a2039731ca0f. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
-  "next": "Protect fd3b19d and exchange. Studio synthetic completed text with revoked executor incorrectly holds GPU lane as unknown. Keep true timeouts unresolved. Reconcile when permitted."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
