@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230043805-form-receipts",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230044610-route-version",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 04:38:05 UTC",
-  "scope": "Linux synthetic. Prevent duplicate queue entries on local dialogue and model laboratory forms after missed redirects. Preserve original authorization and control actions. No change to fd3b19d or Windows requests.",
+  "claimedAt": "2026-12-30 04:46:10 UTC",
+  "scope": "Linux synthetic. Carry automatic routing decision version to the local text worker and offline reader. Verify no silent retarget or duplicate generation. No change to experiment or Windows requests.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 04:45:40 UTC",
-  "status": "Cloud Linux synthetic. Same original local dialogue or test form with lost redirect locates one job despite version change, changed input refused, deliberate new request works. Old and new readers opened all four receipts offline. Auto-selected execution still exposed to version drift. Tree 8b5f8fac8c5fb7b711b009bd2d620320875fe9c7 patch SHA256 c6902e21afac6b74d4b66d36448d980d38e09d671d03051c0f142953ac6fd30e. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
-  "next": "Keep fd3b19d and exchange unchanged pending protocol clearance. Reconcile cumulative delivery when permitted. Correct execution after automatic selection where show changes the version."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
