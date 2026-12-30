@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230022729-receipt-history",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230023606-history-return",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 02:27:29 UTC",
-  "scope": "Find and read earlier Studio answers across pinned model changes beyond the first fifty scoped tasks, without new data reads, model load or automatic action. Isolated tests and receipt replay, no Windows or experiment ref change.",
+  "claimedAt": "2026-12-30 02:36:06 UTC",
+  "scope": "Cloud Linux original Studio history return and pending receipts. Isolated synthetic tests only. Keep in-flight experiment HEAD and ticket unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 02:34:22 UTC",
-  "status": "Cloud Linux isolated Studio original model history search, paging with no auto execution. In a 53-task synthetic role-scoped archive the first approved reply was readable across three original views without a selectable model. 430 Python pass, 4 Windows skips, 172 Node pass, 27 isolated exercises. Clean replay, 132 paths no deletions vs fd3b19d. Tree 7adc08056d714c36836cb88dd53b9453fed17566 patch SHA256 94e0cbab001bb6398729a4c60a93603b7fbd1ab83b6030fddff93024ac47ce1e. No Windows receipt, trial cleanup, activation, signing, deployment or experiment push.",
-  "next": "Keep original order and fd3b19d unchanged while in flight. Verify any real Windows result independently. Resume original model and recovery work from the same checkpoint."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
