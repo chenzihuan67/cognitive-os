@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230053843-report-check",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 05:38:43 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 05:48:23 UTC",
+  "status": "Cloud Linux synthetic. Original local pages withhold mismatched text and damaged reports, retain job identity and do not resubmit. Earlier and current readers reopened intact fixtures. One initial legacy control call count discrepancy, targeted and group reruns passed with unchanged checks; cause unconfirmed. Tree de71b0230b5a5ec908565aa65087f30d7c6d0185 patch SHA256 e0cd7bda8f7da3d2e211ae9991d89fead5d0eb71972b3f26875e62d75426554c. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Reconcile cumulative changes when permitted. Review compatibility of original local controls in candidate upgrade, including legacy delivery gate."
 }
