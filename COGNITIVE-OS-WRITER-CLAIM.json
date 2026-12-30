@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230085322-manager-retention",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230090548-manager-catalog",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 08:53:22 UTC",
-  "scope": "Cloud Linux isolated synthetic Studio. Verify continuity of original Windows manager, updater, health and workspace entry points when an older candidate probe passes. No experiment or exchange changes, real release or Windows access.",
+  "claimedAt": "2026-12-30 09:05:48 UTC",
+  "scope": "Cloud Linux isolated synthetic Studio. Report launch-time entry protection separately from manager verification. Preserve original status reader. Prevent duplicate model catalog names from authorizing execution or unload. No experiment or exchange changes, real release or Windows access.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 09:03:20 UTC",
-  "status": "Cloud Linux synthetic only. The candidate checks its own management interfaces. Original launchers, workspace and update paths checked before switch and after interrupted trial. Replayed 136 files, 93 entries. One concurrent delivery timeout, unchanged isolated checks passed. Tree ac0c7e4cd1a03e5ce9c3cb21290125c048d01808 patch SHA256 553974a9833cdbcf4bf3c9f3d826dff911dcff4c4fdc61cd78fe9204846eac1a. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Verify the installed supervisor's compatibility, signed target and recovery before Windows activation. Continue original workbench model acceptance."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
