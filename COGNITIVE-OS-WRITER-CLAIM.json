@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230031752-model-list",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 03:17:52 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 03:36:02 UTC",
+  "status": "Cloud Linux isolated Studio model catalog refresh, draft retention and same-version regrant checks validated in three role-scoped browser views. First replay caught a manual-profile regression, fixed and rechecked. 132-file candidate reconstructed, 75 entry anchors and 78 checksums verified. Tree f9e362b5f739669eb67f435a027b2db2f55b329b patch SHA256 b312c77ab566aa9da98c4a7a0be75db509ad684559e553bb01a792df33db32f4. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and original in-flight order. Reconcile delivery-index.json against latest history when permitted. Check stale-grant refusals vs uncertain submission receipts without repeating sends."
 }
