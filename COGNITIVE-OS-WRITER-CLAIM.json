@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230092644-import-guard",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 09:26:44 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 09:38:37 UTC",
+  "status": "Cloud Linux isolated synthetic only. Guarded original Studio GGUF import before claim, upload and create. A conflicting readback no longer yields a success receipt. Explicit model pins take priority over older test receipts. Replayed 138 files, 94 entries. Desktop and narrow UI checks, loopback and rollback exercises passed. 521 Python passed, 4 Windows skips, 268 Node passed. Tree ed19d773a1655faa761c883324050d517b40d8fb patch SHA256 be0a230307945911d7f138e2402f3487ad4ae8d5da2bfc815ab4f58d27fddbd6. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Require trusted manager, signed target and verified recovery before Windows activation. Check the distinction between an import receipt and verified weights."
 }
