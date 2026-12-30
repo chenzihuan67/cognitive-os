@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230084139-ability-refresh",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 08:41:39 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 08:51:10 UTC",
+  "status": "Cloud Linux synthetic only. Studio, chat and lab retain exact catalog restrictions. Changed model checks during registration hold the original without execution. Replayed 136 files, 75 entries. Tree 21aed9641af3079344b468bcd1f01c770a171625 patch SHA256 0a3a8e578d6b5dd0b3b98fa261882e8c521a0ae287fd71c22e1b56f8458cc047. No experiment push, Windows receipt, signing, activation, trial use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Review management runtime compatibility and original release checks. Signed target and verified recovery required for Windows."
 }
