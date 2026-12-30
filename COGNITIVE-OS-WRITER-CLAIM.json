@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230193224-local-check-r2",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230194012-local-check-r3",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 19:32:24 UTC",
-  "scope": "Fix Windows task look-up, cleanup control flow and non-sensitive diagnostics in the standalone local pre-update verifier. No product, workflow, update or signing changes.",
+  "claimedAt": "2026-12-30 19:40:12 UTC",
+  "scope": "Resolve ambiguous local version gate in standalone pre-update check, including status transitions and offline failure codes. No change to releases, signing, workflows or product.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5c9a9d1c5dac3a473bd767161dfe69a26465a554",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
-  "releasedAt": "2026-12-30 19:36:32 UTC",
-  "status": "Standalone local preflight R2: reproduced the Windows environment key problem, fixed lookup, cleanup and stop-state handling. Linux synthetic checks only. No owner-local backup completion, signing or activation confirmed. Experiment and candidate unchanged.",
-  "next": "Wait for genuine owner-local backup, restore and rollback verification before activating the original signed channel. No upload of local private files or logs."
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
 }
