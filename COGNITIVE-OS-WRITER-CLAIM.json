@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230065343-model-load",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230070949-model-send",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 06:53:43 UTC",
-  "scope": "Personal Linux synthetic Studio only. Verify explicit load after queue, model replacement, interrupted operations and historical receipts. Preserve prior capabilities, personal permissions, and old task data. No real model request or Windows change, no experiment or exchange write.",
+  "claimedAt": "2026-12-30 07:09:49 UTC",
+  "scope": "Personal Studio and original local dialogue pre-send version, resource, residence and grant checks. Preserve old answers, rejected trial and in-flight exchange. Isolated Linux synthetic only.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 07:08:18 UTC",
-  "status": "Cloud Linux synthetic only. Original Studio checks active warmups across tabs, rechecks exact version before load and reads past target receipts. Selection without sending, four-process readback and rollback validated. Prior parallel self-check timeout passed separately unchanged. Synchronized control proof after initial failure. Clean cumulative replay 136 files, 75 anchors. Tree 6dcc9d7e142f17335f2d85184162d615a39f5688 patch SHA256 58cf8d76382fd9ddd3c133c1bee7f46af4ac12c9b9406d398db9c1385e85b047. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
-  "next": "Protect fd3b19d and exchange. Prioritize delivery when permitted. Check original text generation version and resources immediately before sending, preserve existing permissions and receipts."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
