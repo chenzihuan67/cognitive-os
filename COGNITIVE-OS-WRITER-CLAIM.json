@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230125039-slot-records",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230130505-rescue-check",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 12:50:39 UTC",
-  "scope": "Separate selected and previous qualification records from signature, backup and rollback readiness. Read the exact pair in the original metadata/status transaction and handle missing, old and conflicting evidence. Synthetic Linux only. Preserve protected HEAD and the exchange.",
+  "claimedAt": "2026-12-30 13:05:05 UTC",
+  "scope": "Preserve the original cold archive and correct false rollback confirmations. Check exact rescue and destination roles, detect stale copies before publication and resume. Isolated synthetic Linux only. Preserve experiment HEAD and exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 13:03:21 UTC",
-  "status": "Cloud Linux isolated synthetic only. Status now checks exact selected and previous registrations beyond 20 entries in a single snapshot. Local opt-in redacted records, short-ID ambiguity, stale receipt holds, concurrent selection change, cross-version readback and mixed-page rejection verified. 644 Python passed, 4 Windows skipped, 330 Node passed, 64 archive exercises. 111 declared entries retained. 139-file cumulative replay. Tree 028387066578eb18f7a6cd88ca37d8fa24beecec patch SHA256 4336803f10d3aa02f25a190e17f293928733e9357c7814d91a51c7c3b20681d4. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Check evidence for backup and rollback on isolated synthetic copies. No real backup contents. Require trusted manager, signed target and verified recovery before Windows activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
