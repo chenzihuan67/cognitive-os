@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230141701-model-names",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230143513-runner-identity",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 14:17:01 UTC",
-  "scope": "Align original Studio local owner model installation choices with the actual raw catalog refusal rules, handle unavailable, hidden and stale entries, preserve exact authorization and recovery, and verify matching web scripts. Isolated Linux synthetic only. Preserve experiment HEAD and exchange.",
+  "claimedAt": "2026-12-30 14:35:13 UTC",
+  "scope": "Resolve original Studio residency and receipt contradictions when local engine reports normalized aliases or different runner identity. Preserve exact selection, role grants, unload checks and no duplicate execution across restart. Synthetic Linux only. Keep experiment HEAD and exchange unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 14:34:46 UTC",
-  "status": "Cloud Linux, synthetic. Both local owner entry points share the installer's raw catalog checks. Reserved tag variants require provenance, no alias grants. Old and new archive comparison at two widths. 667 Python passed, 4 Windows skipped, 339 Node passed, 64 packaged exercises. Clean replay and repack agree. Tree d661d4622f29b43c0ecf5c48609ed84766e0b6cc patch SHA256 d0759445d14430161df98ab569f37dfc351772c0af2fc4b1480ff9b00a7474c7. No experiment push, Windows receipt, signing, activation, trial use or cleanup. Separate runner alias contradiction reproduced in synthetic output review.",
-  "next": "Preserve fd3b19d and exchange. Check post-generation residency reports for same tag aliases and contradictory model fields before accepting output. Verify no replay after reopen. Integrate only when permitted. Original manager, signed target and recovery checks required before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
