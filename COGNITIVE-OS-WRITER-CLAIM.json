@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230015621-studio-receipt-guard",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230020329-formal-models",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 01:56:21 UTC",
-  "scope": "Check original Studio queue and run controls with lost write, lost confirmation and stale snapshot. Preserve original owner behavior, retained data and grants. Synthetic isolated local-only validation, no experiment or order changes.",
+  "claimedAt": "2026-12-30 02:03:29 UTC",
+  "scope": "Cumulative shipment only. Leave prior files and baseline intact. Omit independently added standalone trial from the new candidate, retain original Studio and model profiles. Verify source and kit boundaries and replay, no use of trial or Windows changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 02:02:25 UTC",
-  "status": "Cloud Linux synthetic original Studio owner and personal task cards held on lost execution and missing snapshot. Tree 0213a71b8dd48926d29637ff77434cb57cba4577 patch SHA256 2df4bab1cf2594fbb17d5cdf5c59355d5441e03f249bf96df52843ead3ff4508. Clean replay, 360/1100, Python 420 passed 4 Windows skips, Node 160. No Windows evidence, real cleanup, deployment or experiment push.",
-  "next": "Keep fd3b19d and outstanding order. Check the obsolete independent trial launcher and instructions in the cumulative source tree, keep user data and prior installations unchanged."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
