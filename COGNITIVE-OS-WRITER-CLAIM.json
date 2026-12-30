@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230002051-engine-entries",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230002516-asset-verification",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 00:20:51 UTC",
-  "scope": "Offline synthetic candidate qualification and retention checks for original Studio launch, engine ownership, image setup and model assets. No real host, order or experiment changes.",
+  "claimedAt": "2026-12-30 00:25:16 UTC",
+  "scope": "Original model asset verification and GGUF import queue checks in offline Linux synthetic copies. No real host, model, order, permissions or experiment branch changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 00:24:59 UTC",
-  "status": "Cloud Linux isolated candidate checks retained 73 entries, refused missing engines with old success stubs, model assets metadata remained readable across explicit synthetic rollback. Tree 00188d05ebabae58dbdaa4401bf76b846255a46f patch SHA256 9a1011b4e33eb83314c490cf7a3d4386b591f7fce3ba7f3a5288880e3cf301ba. 129 paths, replay, Python 365 pass 4 Windows skips, Node 84 pass. No actual Windows, model installation, cleanup, deployment, order receipt or experiment push.",
-  "next": "Keep fd3b19d and existing order. Check failed verification before queueing original local asset import, no real assets."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
