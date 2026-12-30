@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230064153-model-unload",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 06:41:53 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 06:52:31 UTC",
+  "status": "Cloud Linux isolated synthetic only. Reproduced old wrong-version unload. Original workbench and control now check queue, grant, exact resident target, recheck before sending and verify historical unload results. Old-to-new and rollback readback verified, no resend. Name-based engine still has an external race. No experiment push, Windows receipt, trial access or cleanup, signing or deployment. Tree 2da1ff9f50e29174485316e2bf7328f934e7523b patch SHA256 8d835a7bb4cbad4c9135c16d111188c2eddfce66ed93d1c9c02063fc471198da.",
+  "next": "Preserve fd3b19d and exchange while in flight. Continue original model load, task identity and receipt safeguards. Require trusted Windows evidence and verified backup and rollback before real installation."
 }
