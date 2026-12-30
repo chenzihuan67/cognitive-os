@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230143513-runner-identity",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230144803-entry-retention",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 14:35:13 UTC",
-  "scope": "Resolve original Studio residency and receipt contradictions when local engine reports normalized aliases or different runner identity. Preserve exact selection, role grants, unload checks and no duplicate execution across restart. Synthetic Linux only. Keep experiment HEAD and exchange unchanged.",
+  "claimedAt": "2026-12-30 14:48:03 UTC",
+  "scope": "Check version-bound follow-up availability in Studio and gate candidate legacy report readback against prior answers, isolated Linux synthetic only. Hold experiment HEAD and exchange unchanged, no host operations.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 14:45:11 UTC",
-  "status": "Cloud Linux synthetic only. Original Studio holds conflicting text and vector results and rechecks the vector grant at send time. 24 synthetic loopback cases in previous and current packages, both readers retained states after restart without retry. 672 Python passed (4 Windows skipped), 339 Node passed, 64 packaged exercises. Clean replay, 111 declared entries and matching repack. Tree 6a9eccbcbe2187e83677460bf29fe0b13b5f5a98 patch SHA256 28a14a9624e439e10b77b5e52f448863faf0f1a7f5eda52c2fe2083a9056ce93. No experimental push, signing, Windows receipt, activation, trial use or cleanup.",
-  "next": "Preserve fd3b19d and exchange. Recheck original page and release compatibility against preserved capabilities, integrate accumulated patch when protocol allows. Original manager, exact signed target and verified backup/rollback required before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
