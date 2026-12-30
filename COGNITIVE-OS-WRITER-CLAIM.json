@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230173153-model-view",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 17:31:53 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 17:52:28 UTC",
+  "status": "Cloud Linux synthetic only. Bound Studio details to the selected digest and approval revision. Late reports no longer replace answers, drafts or reopened views. Follow-up hints end with context. Original HTTP and 360/1100 browser checks, prior/current boot, receipt restore and rollback passed. Python 702 passed 4 Windows skips, Node 387 passed, 64 archive groups. Cumulative 143 files replayed; 111 declared entries. Tree 62fd07515f153968ce8fc60de7a973af0a7ca91f patch SHA256 f2a432baa8dbc1aa8c2e1c0061ad58f3b5f0758f97e9790d052484332bc5e84b. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and exchange. Integrate only when permitted. Check original model inventory after upgrade for distinct history, formal install, trial exclusion and unload-only states. Require trusted manager, signed target and verified recovery before activation."
 }
