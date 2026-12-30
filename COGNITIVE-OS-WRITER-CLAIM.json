@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230103918-chat-refusal",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 10:39:18 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 10:53:05 UTC",
+  "status": "Cloud Linux isolated synthetic only. Studio follow-up now distinguishes verified withdrawal before registration from lost acknowledgement. Verified old and new pages, HTTP, cold restore, and queued hold. 549 Python passed, 4 Windows skipped, 293 Node passed, 64 archive groups. Two parallel timeouts passed at lower concurrency with unchanged limits. Replayed 138 files, 94 entries. Tree 0e02aaa71fca1c31ae6324a8ee58f15d04e5096f patch SHA256 b3b54e1b1ec007a0e250fe5e05df024c2630797167e614f17ba7e881530e2bde. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Require trusted manager, signed target and verified recovery before Windows activation. Check original model permissions and page compatibility."
 }
