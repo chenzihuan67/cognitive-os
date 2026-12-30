@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230043805-form-receipts",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 04:38:05 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 04:45:40 UTC",
+  "status": "Cloud Linux synthetic. Same original local dialogue or test form with lost redirect locates one job despite version change, changed input refused, deliberate new request works. Old and new readers opened all four receipts offline. Auto-selected execution still exposed to version drift. Tree 8b5f8fac8c5fb7b711b009bd2d620320875fe9c7 patch SHA256 c6902e21afac6b74d4b66d36448d980d38e09d671d03051c0f142953ac6fd30e. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Keep fd3b19d and exchange unchanged pending protocol clearance. Reconcile cumulative delivery when permitted. Correct execution after automatic selection where show changes the version."
 }
