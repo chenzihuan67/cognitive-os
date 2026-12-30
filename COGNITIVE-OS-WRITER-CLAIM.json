@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230102351-chat-proof",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 10:23:51 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 10:38:12 UTC",
+  "status": "Cloud Linux isolated synthetic only. Studio chat rechecks up to four sources before accepting and executing follow-ups. Verified withdrawal, import role, previous reader and cold restore. 547 Python passed, 4 Windows skipped, 287 Node passed, 64 archive groups. Replayed 138 files, 94 entries. Tree e5ec9aeb13bcfd7d7cfa2de9c2b9c701fced9325 patch SHA256 c2017b2c56ad92058a17bf2d4ecf6ffdb95c59eff6d4db6f170ea037b31368d4. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when allowed. Require signed target, trusted manager and recovery before Windows activation. Chat-clock reproduced precise refusal after page check: distinguish known refusal from unconfirmed receipt."
 }
