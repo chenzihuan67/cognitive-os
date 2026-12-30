@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230191901-local-restore",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230193224-local-check-r2",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 19:19:01 UTC",
-  "scope": "Prepare an offline, owner-operated pre-update backup and recovery check for the staged Studio version. Synthetic validation only here. No change to candidate, exchange, release request or installed services.",
+  "claimedAt": "2026-12-30 19:32:24 UTC",
+  "scope": "Fix Windows task look-up, cleanup control flow and non-sensitive diagnostics in the standalone local pre-update verifier. No product, workflow, update or signing changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5c9a9d1c5dac3a473bd767161dfe69a26465a554",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
-  "releasedAt": "2026-12-30 19:27:18 UTC",
-  "status": "Prepared a separate offline pre-update backup and isolated restore checker. Linux synthetic archive and simulated supervisor checks passed. No actual Windows execution, backup confirmation, signing request or deployment. Experiment and original PR candidate unchanged.",
-  "next": "Wait for genuine owner-local recovery and signed version preflight on the original computer. Preserve candidate, automatic channel and rollback. No secrets, archives, logs or machine data in this repository. No blind restaging."
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
 }
