@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230042721-lab-catalog",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 04:27:21 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 04:37:35 UTC",
+  "status": "Cloud Linux synthetic. Original laboratory text and embedding tasks pin menu version, report by full queue ID, fail closed on drift and swapped files. Offline readback and previous version refusal verified. Reproduced duplicate submission when browser lost redirect. Tree c5a483406605b6f5e947f1b23886b05d8c81a590 patch SHA256 ceef29e46b3b2ca1d6d27ec04d0c8ff88e2e0a44439c5665882d7f952fff7ff4. No experiment push, Windows receipt, trial cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Reconcile cumulative delivery when permitted. Address duplicate registration after lost redirects at original local lab and chat."
 }
