@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230113549-reading-entry",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 11:35:49 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 11:46:51 UTC",
+  "status": "Cloud Linux isolated synthetic only. Three missing reader dependencies rejected before any instance start. Prior selected index read back from both kits, stale hits suppressed after withdrawal in both. Python 640 passed, 4 Windows skipped. Node 301 passed, 64 archived exercises. 138 files, 111 retained entries. Tree 45fb431712f42e13f158ee7f65ac539d2e61f53c patch SHA256 f684c038701c8d26648c2b5a1c28b542f45ae204853965104fee708eadd9e316. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Next allow explicit selection of a verified local model directly from the original owner dialog, with draft preservation and fresh status. Require trusted manager, signed target and verified recovery before Windows activation."
 }
