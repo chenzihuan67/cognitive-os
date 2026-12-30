@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230194012-local-check-r3",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 19:40:12 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
+  "releasedAt": "2026-12-30 19:43:11 UTC",
+  "status": "Standalone local preflight R3: separated version registration, signature, files and service state checks. Reproduced ambiguous R2 rejection on signed stopped synthetic fixture. Added guarded stopped-service path and read-only rechecks. Linux synthetic evidence only. Actual cause on Windows not yet confirmed. Experiment and candidate unchanged.",
+  "next": "Require genuine local backup, independent restore, rollback and service readiness before original signed update. No remote transfer of private backups or logs."
 }
