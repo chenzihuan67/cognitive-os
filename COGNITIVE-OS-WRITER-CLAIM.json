@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230105501-grant-view",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230111036-web-preflight",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 10:55:01 UTC",
-  "scope": "Cloud Linux isolated synthetic only. Preserve queued fd3b19d. Reconcile original Studio model choices and pending dialogue after a confirmed grant change, including inactive tracking and prior interfaces. No signing or activation.",
+  "claimedAt": "2026-12-30 11:10:36 UTC",
+  "scope": "Linux isolated Studio delivery preflight for reviewed browser scripts and live page controls. Preserve original entry points, pending task, experiment HEAD, accounts and all user data. No deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 11:08:31 UTC",
-  "status": "Cloud Linux isolated synthetic only. Original Studio rejects unversioned browser use of versioned personal models, clears stale choices from scoped queue holds and preserves legacy exact pins. Verified old and current pages, HTTP and cold restore. 550 Python passed, 4 Windows skipped, 301 Node passed, 64 archive groups. Replayed 138 files, 94 entries. Tree 9b414a3e962019d174715a228686d5032e05b94b patch SHA256 d7eb43ce13be8dc452c18accf5fd1f26a5bb5d2590ed05dcc827d581ef1768b9. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and exchange, integrate only when permitted. Require trusted manager, signed target and verified recovery before Windows activation. Check mixed script and missing control readiness in original web preflight."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
