@@ -1,14 +1,17 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230183440-stage-pr6",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 18:34:40 UTC",
   "scope": "Prepare this version's original PR #6 signing candidate from b746db67a26c97af7681ea35efa43f0a2f8cf749. Preserve all PR #6 CI, leave signer request unchanged, no release or activation before verified original-machine backup and rollback.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
+  "candidateHead": "5c9a9d1c5dac3a473bd767161dfe69a26465a554",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
+  "releasedAt": "2026-12-30 18:36:43 UTC",
+  "status": "Owner-authorized cancellation of unclaimed #1 in 15ef49f42e2f3be373e5a9711403180bc02a6c1c, no acceptance or repeat order. Verified 143-file delivery on b746db67a26c97af7681ea35efa43f0a2f8cf749. Staged PR #6 version 5c9a9d1c5dac3a473bd767161dfe69a26465a554, tree c33b3fe4f9486c71b5554d0d5d6bc69fffe3c883, matching delivered product and preserving original PR workflows. Draft, not merged. [skip ci] candidate has zero workflow runs. No new signing request or release, original Windows activation and model installation unverified.",
+  "next": "Use only the existing trusted Windows installation to verify current and previous signed versions, no pending or trial state, trusted supervisor compatibility, usable cold backup and rollback before triggering signed publication. Do not infer readiness from source or historical results. Keep original channel, licenses, credentials, models and data intact."
 }
