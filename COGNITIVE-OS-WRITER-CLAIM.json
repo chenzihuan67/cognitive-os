@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230020329-formal-models",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 02:03:29 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 02:09:45 UTC",
+  "status": "Cloud Linux isolated original Studio delivery candidate and full source archive verified without obsolete standalone trial. 132 paths including 43 new and 89 modified, no deletions vs fd3b19d. Tree 2828b6d2f356de0b1607a6adee9ea42831c0cbf4 patch SHA256 564b582ddd99228f959f39f79cb2f3d7aff3bec50f5f3ac81cbf7f56f03586c9. A concurrent synthetic health check exited 1. Isolated tracing, serial probe and clean replay passed. Cause of first failure not established. No Windows receipt, cleanup, activation, signing, deployment or experiment push.",
+  "next": "Keep fd3b19d and order unchanged while in flight. Check nonzero concurrent health probe diagnosis and preserve verified original capabilities. Respect existing order and signature, recovery and trial isolation limits."
 }
