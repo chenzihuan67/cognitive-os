@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261229235421-reply-origin",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-29 23:54:21 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 00:00:33 UTC",
+  "status": "Cloud Linux isolated Studio original console model response verification tree 5517dcb91091edde7e97ceb0f368bfbd3756819c patch SHA256 310d060fba6b9f4729b000c2641fd7117ac61ba74e0d2a4750760d89ad72e55a. Synthetic queue and worker reports tested across restarts, legacy records retained, archive replay byte identical. No actual Windows, model, cleanup, deployment, order receipt or experiment push.",
+  "next": "Keep fd3b19d and original order. Check model setup and cold start while the original console shares the runtime."
 }
