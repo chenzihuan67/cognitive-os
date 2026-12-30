@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230181129-project-closure",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230182726-deliver",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 18:11:29 UTC",
-  "scope": "Keep project closure, draft cleanup, active project and model choices consistent when other tabs close projects or original replies are delayed. Isolated Linux synthetic verification only. No experiment or exchange changes.",
+  "claimedAt": "2026-12-30 18:27:26 UTC",
+  "scope": "Owner-authorized cancellation of unclaimed Windows roundtrip #1, followed by the complete reviewed Studio delivery on the personal experiment branch. No activation, signing request or release until backup and rollback evidence is verified.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 18:21:47 UTC",
-  "status": "Paused at user's request. Isolated Linux only. Fixed project closure cleanup, preference write failure, stale creation and changed draft holds. Added three local text presets with individual license labels to Studio for a total of five. Public manifests and license digests only. Focused final checks: 92 Node, 5 Python, packaged Chromium and 111 declared entries. No full retest. Replayed 143-file tree 998a85abb16a5d402ff4102bd60f5e78b7ba71b1 patch SHA256 13b44b73dfb81ffaf677eedc99d7ffa8e55f59379aa43a81172867a9bdc2c80b. No experiment push, signing, physical activation, Windows receipt, trial cleanup or weight download.",
-  "next": "Prioritize formal delivery when permitted. Preserve fd3b19d while exchange requires it. Confirm trusted supervisor, signed target and backup/rollback conditions before activation. No further automatic work or external handoff pending owner resumption."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
