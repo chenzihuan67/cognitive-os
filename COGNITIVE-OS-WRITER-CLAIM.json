@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230065343-model-load",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 06:53:43 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 07:08:18 UTC",
+  "status": "Cloud Linux synthetic only. Original Studio checks active warmups across tabs, rechecks exact version before load and reads past target receipts. Selection without sending, four-process readback and rollback validated. Prior parallel self-check timeout passed separately unchanged. Synchronized control proof after initial failure. Clean cumulative replay 136 files, 75 anchors. Tree 6dcc9d7e142f17335f2d85184162d615a39f5688 patch SHA256 58cf8d76382fd9ddd3c133c1bee7f46af4ac12c9b9406d398db9c1385e85b047. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange. Prioritize delivery when permitted. Check original text generation version and resources immediately before sending, preserve existing permissions and receipts."
 }
