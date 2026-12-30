@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230151305-pull-guard",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230152929-grant-guard",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 15:13:05 UTC",
-  "scope": "Verify the original managed engine, owner policy, GPU, installation and catalogue at the download boundary. Preserve explicit non-start replies. Isolated synthetic Linux only. No real downloads, model usage, experiment or exchange changes.",
+  "claimedAt": "2026-12-30 15:29:29 UTC",
+  "scope": "Offline original Studio owner grant after download and reapproval. Check manager continuity and owner policy at the transaction boundary, isolated synthetic validation and replay. Preserve experiment and queued exchange.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 15:28:29 UTC",
-  "status": "Cloud Linux isolated synthetic only. Local Studio rechecks the original engine, permissions, GPU, disk, catalog and reservation before pull. Six post-reservation changes now issue zero mock pulls. Explicit refusal stays distinct from unknown on failed readback. Prior pins replay attachment corrected and checked. 685 Python passed, 4 Windows skipped, 347 Node passed, 64 archive exercises. Initial concurrent probe timed out. Standalone unchanged probe and synthetic rollback passed. Tree ac085a292fcd87720e31e71a2e6badb65e5203b5 patch SHA256 c4fd6bc4fe76cea806fd34c598d0b50d5c400c309f00635e2cbdf08a28109520. No experiment push, Windows receipt, production signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Check engine and permission changes between transfer verification and grant commit. Require trusted manager, signed target and verified recovery before activation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
