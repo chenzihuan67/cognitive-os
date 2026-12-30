@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230072634-model-memory",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 07:26:34 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 07:44:40 UTC",
+  "status": "Cloud Linux synthetic only. Original Studio warm model low-memory continuation, explicit unload with a late tag recheck, active unload deduplication, return to original queued question. Simulated lost response held across restart. Clean cumulative replay, 75 entry checks, 508 Python passed / 4 Windows skips, 242 Node passed, 59 kit exercises. Tree b6b2be93a2514824ca202e1ce2b08fc3edfd20ce patch SHA256 c6c8c18d142855e0244f89c583df9f704461764de314978b8186ae6e4656d24a. No experiment push, Windows receipt, trial access or cleanup, signing or deployment.",
+  "next": "Protect fd3b19d and exchange while queued. Review prior changes for delivery under the original trust chain. Check pending GPU lane and unresolved unload handling in the original Studio and chat before queued execution."
 }
