@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261230111036-web-preflight",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-30 11:10:36 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
+  "releasedAt": "2026-12-30 11:22:16 UTC",
+  "status": "Cloud Linux isolated synthetic only. Original Studio checks the reviewed browser scripts, real rendered controls and scoped metadata. Five damaged fixtures held before instance creation, intact and CRLF passed. One concurrent delivery timeout, unchanged isolated recheck passed. 554 Python passed, 4 Windows skipped, 301 Node passed, 64 archive groups. Replayed 138 files and 94 entries. Tree c13500ab715129850a5a7c553a18f221eaa226f2 patch SHA256 d6eaf29ec0beac3bbe76478f613e7a3802e23d950b1afdf1c99d034461f4aabc. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
+  "next": "Preserve fd3b19d and the exchange. Original manager, exact signed target and verified recovery required for Windows. Retain Butler entry dependencies; a synthetic copy missing transport still passed health. See web-dependency.sh."
 }
