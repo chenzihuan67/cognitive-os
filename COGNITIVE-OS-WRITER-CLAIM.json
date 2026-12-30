@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230064153-model-unload",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230065343-model-load",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 06:41:53 UTC",
-  "scope": "Personal Linux isolated synthetic only. Check original Studio exact resident model and approval before release, preserve older results and queue ownership. Prevent mistaken or duplicate unload on version changes, no real weights or services. No changes to experiment or exchange.",
+  "claimedAt": "2026-12-30 06:53:43 UTC",
+  "scope": "Personal Linux synthetic Studio only. Verify explicit load after queue, model replacement, interrupted operations and historical receipts. Preserve prior capabilities, personal permissions, and old task data. No real model request or Windows change, no experiment or exchange write.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 06:52:31 UTC",
-  "status": "Cloud Linux isolated synthetic only. Reproduced old wrong-version unload. Original workbench and control now check queue, grant, exact resident target, recheck before sending and verify historical unload results. Old-to-new and rollback readback verified, no resend. Name-based engine still has an external race. No experiment push, Windows receipt, trial access or cleanup, signing or deployment. Tree 2da1ff9f50e29174485316e2bf7328f934e7523b patch SHA256 8d835a7bb4cbad4c9135c16d111188c2eddfce66ed93d1c9c02063fc471198da.",
-  "next": "Preserve fd3b19d and exchange while in flight. Continue original model load, task identity and receipt safeguards. Require trusted Windows evidence and verified backup and rollback before real installation."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
