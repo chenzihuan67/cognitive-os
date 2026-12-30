@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230100933-import-grant",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261230102351-chat-proof",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 10:09:33 UTC",
-  "scope": "Cloud Linux synthetic only. Keep owned Studio import tasks bound to the submitting role across grant changes, preserve history and independent unload. No exchange, branch or Windows changes.",
+  "claimedAt": "2026-12-30 10:23:51 UTC",
+  "scope": "Cloud Linux isolated synthetic only. Preserve queued fd3b19d. Verify original personal chat answer withdrawal, import selection and follow-up context with original receipts. No activation or deployment.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "c1c03fb9ebe0457fce04fdcc5ead282f77092f15",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac",
-  "releasedAt": "2026-12-30 10:21:46 UTC",
-  "status": "Cloud Linux isolated synthetic only. Studio managed GGUF queues retain original role through permission withdrawal, reapproval and rollback. Prior replies remain readable. Verified original pages, personal draft and cold restore. 541 Python passed, 4 Windows skipped, 270 Node passed, 64 archive groups. Replayed 138 files, 94 entries. Tree b491d0c4148434165ecb33ab0d707c93e32d80f6 patch SHA256 12e03e82b9b77ce64c4264f1156656ddb0396f8565b1dbc9a1748c2b474e7faf. No experiment push, Windows receipt, signing, activation, trial model use or cleanup.",
-  "next": "Preserve fd3b19d and the exchange. Integrate only when permitted. Require trusted manager, signed target and verified recovery before Windows activation. Check original personal chat model switching and conversation continuity."
+  "experimentHead": "fd3b19dea9f2752668666a3c0cc10f79a71765ac"
 }
