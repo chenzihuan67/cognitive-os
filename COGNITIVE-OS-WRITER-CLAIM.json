@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20261231-journey-deep-audit",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T14:57:07.026Z",
@@ -10,10 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/task-first-workspace-20261231",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Cross-project overview, actionable download recovery, real flow tests and eight-journey cumulative map in development",
-  "next": "User asks investigation before development: official Blender/InvokeAI/ComfyUI/VS Code/Unity/Apple documentation compared and linked. Actual Windows model and remote acceptance remains unresolved. Candidate ready for review of bounded real workflows; pending explicit live update direction.",
+  "status": "Global scoped task/result index, direct model-install recovery guidance, disambiguated paused queue, empty-state actions. 401 Node and 189 Python pass; local browser real CPU report with retrieval, scope/draft retention and hold; synthetic TLS remote isolation; existing Studio plus SDXL/LoRA fixture acceptance. 47/47 IDs mapped to 8 journeys, no claim E3.",
+  "next": "Further verified UX and real end-to-end release gates; no signed production promotion. Owner Windows remains unavailable.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "experimentHead": "0f351fb103c45cdd3e1433f129b24307ad6040ba",
-  "experimentTree": "bb8148873716c24bb4d21aec25d343f1630c3849",
-  "releasedAt": "2026-12-31T14:36:54.858Z"
+  "experimentHead": "fb7468884b2dbb40a0cbd501339dd075deb7b96b",
+  "experimentTree": "dc64d11455fa402525843008aedde1e8a61a6bcd",
+  "releasedAt": "2026-12-31T14:58:08.060Z"
 }
