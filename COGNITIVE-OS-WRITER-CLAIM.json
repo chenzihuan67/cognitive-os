@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-t1a-write-20270101-1808-fc6b0819",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T18:09:00.874Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Clean recovery 47/47, 7/7, 409/409, 246/246 verified.",
-  "next": "T1a-Write-01 and incremental verification, record gates and release.",
+  "status": "Stopped for manual transfer. CPU focused tests 58/58 at 0169309. Handoff-only HEAD verified. T1a overall WIP.",
+  "next": "Authorized successor only. Read dev/unified-task-core-20270101-t0b/HANDOFF.md and verify cold checkout before CAS. No publication.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "86a1959d2248c3f9a6bdd737d57b505f1619240b",
-  "experimentTree": "65e626cd8409a9adae25fddc4ae66d5aec1de644",
-  "verifiedAt": "2026-12-31T18:05:13.771Z",
+  "experimentHead": "4023faa74c8ec807a71e6b3cff45791e8b9e5057",
+  "experimentTree": "5a7f8b9d96f8f17742606d54e0c08699ab9c2778",
+  "verifiedAt": "2026-12-31T18:17:25.992Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -23,5 +23,6 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
+  "releasedAt": "2026-12-31T18:17:25.992Z"
 }
