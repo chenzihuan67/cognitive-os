@@ -371,6 +371,25 @@ python3 -B -m unittest -v tests.test_a9_research_domain
 ```
 实测 2/2 通过（0.910 s，0 失败/错误/跳过），`git diff --check` 无输出。
 
+### A10 VERIFIED · 终态全量复验与 Windows / RTX 3090 实机交接手册（E1/E2 完结，E3 待实机）
+
+产出分权限、分风险的实机交接手册 `docs/research/E3-WINDOWS-3090-HANDOFF-A10.md`（覆盖八条日常产品路径与 47 项累计需求的 E1/E2 vs E3 边界，以及四档 Windows + RTX 3090 实机验收任务链与证据标准）。在最终代码树上完整重跑全部自动化与真实浏览器验收：
+```sh
+python3 -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_task_mcp tests.test_t4_workbench tests.test_a2_unified_lifecycle tests.test_a3_ollama_bridge tests.test_a4_nodes_acp tests.test_a5_handoff tests.test_a8_update_recovery_faults tests.test_a9_research_domain
+python3 -B -m tests.probe_task_migration
+node --check cognitive_os/task_core/overview.js && node --test tests/*.mjs
+PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome bash -c 'for n in unified_workspace connection_recovery download_queue_interaction unified_chat task_core_workbench; do python3 -m "tests_browser.$n" || exit 1; done'
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_queue tests.test_studio tests.test_worker tests.test_demand_routing tests.test_ship_studio_hold tests.test_studio_recovery tests.test_studio_personal_models tests.test_instance_archive
+```
+实测结果：
+- 统一内核及 A2–A9 全专项：**91/91** 通过（49.851 s，0 失败/错误/跳过）
+- 迁入准入探针：**7/7** 通过（退出 0）
+- Node JS 全组：**411/411** 通过（2696.85 ms，0 失败/取消/跳过）
+- Linux 本机真实 Chromium 浏览器套件：**5/5** 通过（`UNIFIED_WORKSPACE_BROWSER_OK`、`CONNECTION_RECOVERY_BROWSER_OK`、`DOWNLOAD_QUEUE_INTERACTION_BROWSER_OK`、`UNIFIED_CHAT_BROWSER_OK`、`TASK_CORE_WORKBENCH_BROWSER_OK`）
+- 冻结旧基线回归：**246 项**（245 通过、1 跳过即 Windows 专属控制台用例，227.902 s，0 失败/错误）
+
+未改生产入口、`main`、候选分支 `work/oss-adoption-20261220`、签名发布、Windows 实例或新增 CI。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `4743b2d2d323e176e1379953c36e829d7bd2477b`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进收官 `A10`（全套统一内核与 A2–A9 联合复验、411 项 Node、5 项真实 Chromium 浏览器验收、246 项冻结旧回归，产出 Windows/3090 分权分风险实机交接手册，随后安全释放 CAS 写锁）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `05753103e3fbdb40ea9f34885315824f87bc237b`。本提交完成后立即按单写者 CAS 协议释放锁 `antigravity-a1-a10-20261231-1912-62b64244` 并回读确认。本环境所有无硬件/账号阻塞的 A1–A10 研发与 E1/E2 验收已全部完成；后续接手人请按 `docs/research/E3-WINDOWS-3090-HANDOFF-A10.md` 在真实 Windows + RTX 3090 与已授权外部账号环境下按四档顺序执行 E3 实机验收。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
