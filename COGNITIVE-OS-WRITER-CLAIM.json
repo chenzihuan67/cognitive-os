@@ -1,17 +1,17 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-20270101-energy-query",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-20270101-unified-chat",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T16:07:03.111Z",
-  "scope": "Independent next development branch for energy estimate UI, existing query and mobile/visible metric fixes. Published 0339 candidate and signer unchanged.",
+  "claimedAt": "2026-12-31T16:19:39.691Z",
+  "scope": "Isolated unified conversation development based on 5dfb8d6; preserve existing tasks, authorization and rollback. Signed 0339 feed unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
   "pr": 6,
-  "experimentBranch": "experiment/performance-energy-20270101",
+  "experimentBranch": "experiment/unified-conversation-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "5dfb8d6 frozen tree 623e26fdee9020a6170930674bd795680911606c: 1318 Python (1240 passed,78 skipped,0 fails),404 JS,9 browser suites all pass under explicit normal CJK fontconfig; initial two browser failures reproduced old 0339 on default headless font environment and resolved without changing app/test. 7-day synthetic capacity and archive integrity, extracted SHIP_HEALTH_OK. ZIP 6464669 bytes sha256 e107f28c8f26b3ec16b1b1263e4d889875ae002361ff1a9cc124b59e99577663. Published 0339 signer/feed unchanged.",
-  "next": "Continue unified conversation as independent experiment: existing v1 receipt contract preserved; design v2 explicit first-turn thread and role binding, no auto-learning or external context. Windows real device still unavailable; no automatic publication of next development candidate.",
+  "status": "Energy candidate fully verified. New local and remote browser chat with synthetic replies/real task receipts passed, context tamper/role/withdrawal and draft tests passed; 407 Node regression passed before final presentation refinements. Full frozen checks pending.",
+  "next": "Commit exact new tree to independent ref, rerun all tests against freeze, no production promotion without separately verified candidate.",
   "candidateTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
   "experimentHead": "5dfb8d6b8fdcb732569ecc58022dedd2f49eb50b",
   "experimentTree": "623e26fdee9020a6170930674bd795680911606c",
@@ -22,6 +22,5 @@
     "tag": "ship-signed-0339ea93b26be42d75e66506c4179a9a56abb064",
     "archiveSHA256": "4cee797d810fd431cb8c953fa101fc92080f3bfd51329a8e83fedaf74dea67ca",
     "archiveSize": 6459535
-  },
-  "releasedAt": "2026-12-31T16:07:35.434Z"
+  }
 }
