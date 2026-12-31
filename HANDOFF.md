@@ -154,6 +154,15 @@ python -B -m unittest tests.test_ship_studio_hold tests.test_remote_update tests
 
 CLI-01 前两条命令分别 44/44 通过（4.179 s，0 失败、错误、跳过）和 7/7 通过。新增 tests.test_task_migration.StudioSession 两项：固定工具实际执行 84−37 得 47。CLI 子进程和工作台环回 HTTP 同时读取 queued、running、review、accepted，逐阶段对照任务和尝试，运行时阻止重复执行及升级。停止服务后冷备、恢复，从原件引用读回 47。安装状态接口还验证错误会话、伪造角色、未迁入写入拒绝。工作台与 CLI 仅并发读取，提交和运行从受信内核调用，并未完成两端写入。
 
+### T1a-Audit-01 VERIFIED · 损坏账本的运行时拒绝
+
+干净远端工作树 0f31aff，父 118c0c3。CLI-01 三条命令依次 44/44（6.356 s）、7/7、246/246（85.032 s），node --check 通过，node --test tests/*.mjs 408/408（2252.33838 ms），均零失败、错误、跳过。另在合成库注入故障复现：丢失 one_holder 仍可领取，删除 reviews 后 CLI 与成果仍认作已验收。修复后每次核心事务同一快照校验结构及所有者；恢复、工作台、CLI、读取成果和依赖放行复用独立验收校验，既有客户端不重建丢失的库。
+```sh
+python -B -m unittest tests.test_task_core tests.test_task_migration tests.test_instance_archive
+python -B -m tests.probe_task_migration
+```
+修复后 57/57（含备份 10 项，5.311 s），准入 7/7，零失败、错误、跳过。新增 EvidenceDamage 3 项。
+
 ## 当前检查点
 
-上一笔已回读提交 `118c0c35b2f5a88c66891f8aa632c4978fdfa97a`。T1a 读取及保护联合验收 VERIFIED，写入迁入 WIP。下一 T1a-Audit-01 在只读干净克隆验证合并差异、双入口专项、准入、基线、JavaScript，检查权限和故障边界，仅修复可复现缺口。不发布或改变真实模型、设备、候选及签名流程。
+上一笔已回读提交 `0f31aff7b6ec1a255c610dd49c537089017608b4`。T1a-Audit-01 VERIFIED。下一 T1a-Verify-01 从本次远端 HEAD 干净检出，核对专项、探针、原冻结回归、JS 和 git diff --check，只更新本文件。写入与安装实机仍未迁入，禁止签名发布或接入旧实例。

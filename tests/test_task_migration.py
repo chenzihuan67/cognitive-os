@@ -413,3 +413,42 @@ class UpdateHold(Instance):
         self.assertFalse(blocked)
         self.assertEqual(self.core.path.read_bytes(), original)
         self.assert_single()
+
+
+class EvidenceDamage(Instance):
+    def test_existing_client_rechecks_exclusive_index_before_claim(self):
+        with self.core._transaction() as db:
+            db.execute("DROP INDEX one_holder")
+        with self.assertRaises(ValueError):
+            self.core.claim(self.task, "fixture", digest(b"fixture"))
+        with self.assertRaises(ValueError):
+            Core(self.config, "owner")
+
+    def test_owner_change_stops_existing_client(self):
+        with self.core._transaction() as db:
+            db.execute("UPDATE authority SET owner='other'")
+        with self.assertRaises(PermissionError):
+            self.core.cancel("owner", self.task)
+
+    def test_no_unreviewed_acceptance_for_cli_or_dependent_task(self):
+        import time
+        from cognitive_os.task_core import Request
+        pin = digest(b"fixture")
+        ticket = self.core.claim(self.task, "fixture", pin)
+        self.core.dispatch(ticket, "fixture", pin, b"in", "session")
+        self.core.completed(ticket, "fixture", pin, "session", "out", b"result")
+        self.core.review("owner", self.task, ticket.attempt, b"result", criteria_ref="check",
+                         evidence_hash=digest(b"proof"), accept=True)
+        spec = Request("work", "cpu.digest.v1", "ref", digest(b"in"), int(time.time()) + 600,
+                       dependencies=(self.task,))
+        child = self.core.submit("owner", "child", spec)
+        self.core.authorize("owner", child, "fixture", pin, spec.deadline)
+        with self.core._transaction() as db:
+            db.execute("DELETE FROM reviews")
+        with self.assertRaises(CalledProcessError):
+            cli(self.config, "jobs")
+        with self.assertRaises(ValueError):
+            self.core.result("owner", self.task)
+        with self.assertRaises(ValueError):
+            self.core.claim(child, "fixture", pin)
+        self.assertFalse(self.core.resources("owner"))

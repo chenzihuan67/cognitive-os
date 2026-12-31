@@ -118,6 +118,9 @@ def fetch(db, task):
     row = db.execute("SELECT * FROM tasks WHERE id=?", (task,)).fetchone()
     if not row or digest(row["spec"].encode()) != row["fingerprint"]:
         raise ValueError("missing or damaged task")
+    if row["state"] == "accepted":
+        # Dependencies must never unlock on an unsubstantiated acceptance.
+        Core._artifact(db, task, row)
     return row, json.loads(row["spec"])
 
 
@@ -157,17 +160,25 @@ class Core:
         integer(slots, 1, 64)
         self.slots = slots
         from .inspection import selecting
-        with selecting(self.path), self._transaction() as db:
-            initialize_schema(db, owner, slots)
+        with selecting(self.path), self._transaction(initializing=True):
+            pass
 
     @contextmanager
-    def _transaction(self, write=True):
-        from .inspection import check_mode, present
+    def _transaction(self, write=True, *, initializing=False):
+        from .inspection import check_mode, present, verify
         check_mode(self.path)
-        present(self.path)
-        with closing(sqlite3.connect(self.path, timeout=15, isolation_level=None)) as db, db:
+        if not present(self.path) and not initializing:
+            raise ValueError("missing authority")
+        mode = "rwc" if initializing else ("rw" if write else "ro")
+        uri = self.path.as_uri() + "?mode=" + mode
+        with closing(sqlite3.connect(uri, uri=True, timeout=15, isolation_level=None)) as db, db:
+            db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            if initializing:
+                initialize_schema(db, self.owner, self.slots)
+            if verify(db) != (self.owner, self.slots):
+                raise PermissionError("authority mismatch")
             yield db
 
     def _owner(self, actor):
@@ -477,6 +488,17 @@ class Core:
                 ("admitted", None), ("running", None), ("driver_completed", artifact["digest"]),
                 ("review", None)] + ([("accepted", artifact["digest"])] if row["state"] == "accepted" else []):
             raise ValueError("incomplete receipt trail")
+        check_hash(artifact["digest"])
+        review = db.execute("SELECT * FROM reviews WHERE attempt=?", (row["current_attempt"],)).fetchone()
+        if row["state"] == "accepted":
+            owner = db.execute("SELECT owner FROM authority").fetchone()[0]
+            if (not review or review["reviewer"] != owner or owner == artifact["origin"]
+                    or review["verdict"] != "accepted" or review["digest"] != artifact["digest"]):
+                raise ValueError("missing independent review")
+            check_hash(review["evidence_hash"])
+            identifier(review["criteria_ref"])
+        elif review:
+            raise ValueError("unexpected review")
         return dict(artifact)
 
     def result(self, actor, task):

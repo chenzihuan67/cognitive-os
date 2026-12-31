@@ -6,7 +6,7 @@ import os
 import sqlite3
 
 from ..private_state import state_database
-from . import digest, identifier, integer, initialize_schema
+from . import Core, digest, identifier, integer, initialize_schema
 
 LEGACY = ("jobs.sqlite3", "studio.sqlite3", "remote-access.sqlite3")
 CORE = "tasks.sqlite3"
@@ -89,6 +89,7 @@ def verify(db):
         raise ValueError("invalid authority")
     identifier(owners[0][0])
     integer(owners[0][1], 1, 64)
+    return tuple(owners[0])
 
 
 @contextmanager
@@ -115,6 +116,8 @@ def jobs(path, *, details=False, installs_only=False):
             if (row["state"] not in STATES or not row["project"] or not isinstance(row["spec"], str)
                     or digest(row["spec"].encode()) != row["fingerprint"]):
                 raise ValueError("invalid task record")
+            if row["state"] in ("accepted", "review"):
+                Core._artifact(db, row["id"], row)
             item = {key: row[key] for key in ("id", "project", "state", "revoked",
                                                 "current_attempt", "revision")}
             if details or installs_only:

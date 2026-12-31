@@ -81,12 +81,4 @@ def validate_task(db, row, owner, slots):
         else:
             require(len(keys) == 1 and keys <= {f"cpu:{slot}" for slot in range(slots)})
     if state in ("review", "accepted"):
-        artifact = Core._artifact(db, task, row)
-        check_hash(artifact["digest"])
-        review = db.execute("SELECT * FROM reviews WHERE attempt=?", (row["current_attempt"],)).fetchone()
-        if state == "accepted":
-            require(review and review["reviewer"] == owner and review["verdict"] == state
-                    and review["digest"] == artifact["digest"])
-            check_hash(review["evidence_hash"])
-        else:
-            require(not review)
+        Core._artifact(db, task, row)
