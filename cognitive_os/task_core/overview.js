@@ -139,6 +139,45 @@ function detail(item, id) {
   item.append(area);
 }
 
+const pauseLabels = {
+  unresolved_tasks: "存在未确认结束任务（阻止升级）",
+  waiting_authorization: "存在待授权任务",
+  waiting_resource: "存在等待资源任务",
+  pending_review: "存在待独立验收任务",
+};
+
+function workbenchPanel(list, wb) {
+  const panel = el("article", "", "card");
+  const nodes = Array.isArray(wb.nodes) && wb.nodes.length
+    ? wb.nodes.map(n => n.resource + "@" + n.node + "(" + n.phase + ")").join("、")
+    : "无活动租约";
+  const pauses = Array.isArray(wb.pause_reasons) && wb.pause_reasons.length
+    ? wb.pause_reasons.map(r => pauseLabels[r] || r).join("；")
+    : "无暂停/阻塞";
+  const gpuText = wb.metrics && wb.metrics.gpu && wb.metrics.gpu.available
+    ? String(wb.metrics.gpu.utilization_percent) + "%"
+    : "未知";
+  const costText = wb.metrics && wb.metrics.cost && wb.metrics.cost.status !== "unknown"
+    ? String(wb.metrics.cost.status)
+    : "未知";
+  panel.append(
+    el("strong", "统一工作台 · 节点与指标"),
+    el("small", "执行节点/租约：" + nodes),
+    el("small", "暂停原因：" + pauses),
+    el("small", "GPU 指标：" + gpuText + " · 成本指标：" + costText)
+  );
+  if (Array.isArray(wb.rooms) && wb.rooms.length) {
+    const roomRow = el("div", "", "row");
+    for (const room of wb.rooms) {
+      const btn = el("button", room.label + (room.enabled ? "" : "（未开放）"));
+      btn.disabled = room.enabled !== true;
+      roomRow.append(btn);
+    }
+    panel.append(roomRow);
+  }
+  list.append(panel);
+}
+
 async function reload() {
   refresh.disabled = true;
   rows.replaceChildren();
@@ -152,6 +191,7 @@ async function reload() {
     byId("workspaceSummaryHint").textContent = enabled ?
       "仅允许固定整数差值。其余任务只读，未开放真实模型下载与远程访问。" : "此实例仅核对任务状态。";
     const list = document.createDocumentFragment();
+    if (data.workbench) workbenchPanel(list, data.workbench);
     if (enabled) composer(list);
     for (const task of data.tasks) {
       const item = document.createElement("article");

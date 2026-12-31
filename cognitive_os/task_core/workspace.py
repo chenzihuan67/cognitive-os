@@ -1,5 +1,5 @@
 """Existing Studio owner session, read-only by default."""
-from .inspection import MixedAuthority, jobs
+from .inspection import MixedAuthority, jobs, workbench_summary
 
 
 class CoreWorkspace:
@@ -11,7 +11,7 @@ class CoreWorkspace:
         from .cpu import enabled
         writes = enabled(self.path)
         return {"tasks": rows, "read_only": not writes, "cpu_difference": writes,
-                "remote_configurable": False}
+                "remote_configurable": False, "workbench": workbench_summary(self.path)}
 
     def local_request(self, action, args):
         if action == "snapshot" and args == {}:

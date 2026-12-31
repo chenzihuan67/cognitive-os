@@ -159,3 +159,62 @@ def unresolved(path):
             OR length(s.evidence_hash)!=64 OR s.evidence_hash GLOB '*[^0-9a-f]*' LIMIT 1""").fetchone():
             raise ValueError("missing stop evidence")
         return False
+
+
+def workbench_summary(path):
+    """Read-only T4 unified workbench summary: nodes, pause reasons, unknown metrics, rooms, handoff."""
+    from . import cpu
+    cpu_enabled = cpu.enabled(path)
+    with readonly(path) as db:
+        slots = db.execute("SELECT slots FROM authority").fetchone()[0]
+        rows = db.execute("SELECT id, state FROM tasks ORDER BY rowid").fetchall()
+        by_state = {}
+        pending_review_ids = []
+        unresolved_ids = []
+        for row in rows:
+            st = row["state"]
+            if st not in STATES:
+                raise ValueError("unknown task state")
+            by_state[st] = by_state.get(st, 0) + 1
+            if st == "review":
+                pending_review_ids.append(row["id"])
+            if st in ACTIVE:
+                unresolved_ids.append(row["id"])
+        leases = [
+            dict(row) for row in db.execute(
+                """SELECT l.resource, l.generation, l.attempt, a.task, a.node, a.phase
+                FROM leases l JOIN attempts a ON a.id=l.attempt
+                WHERE l.released IS NULL ORDER BY l.resource"""
+            ).fetchall()
+        ]
+    pause_reasons = []
+    if unresolved(path):
+        pause_reasons.append("unresolved_tasks")
+    if by_state.get("waiting_authorization"):
+        pause_reasons.append("waiting_authorization")
+    if by_state.get("waiting_resource"):
+        pause_reasons.append("waiting_resource")
+    if pending_review_ids:
+        pause_reasons.append("pending_review")
+    return {
+        "nodes": leases,
+        "pause_reasons": pause_reasons,
+        "metrics": {
+            "gpu": {"available": False, "status": "unknown", "utilization_percent": None, "power_w": None},
+            "cost": {"status": "unknown", "budget_unit": "local_attempts"},
+        },
+        "handoff": {
+            "total_tasks": len(rows),
+            "by_state": by_state,
+            "pending_review_ids": pending_review_ids,
+            "unresolved_ids": unresolved_ids,
+            "slots": slots,
+        },
+        "rooms": [
+            {"id": "tasks", "label": "任务中心", "enabled": True},
+            {"id": "cpu_difference", "label": "固定差值计算", "enabled": cpu_enabled},
+            {"id": "model_install", "label": "模型安装", "enabled": False, "reason": "未开放真实下载"},
+            {"id": "external_agents", "label": "外部代理与算力", "enabled": False, "reason": "待接入真实授权节点"},
+            {"id": "multimodal_domains", "label": "视听与学习领域", "enabled": False, "reason": "待独立样本验收后启用"},
+        ],
+    }

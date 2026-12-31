@@ -96,3 +96,42 @@ test("CPU controls require separate gestures and bind the review to the observed
   assert.deepEqual(calls.at(-1), {operation:"review", task:"t", attempt:"one",
     artifact_digest:"output", expected:47, accept:true, confirmed:true});
 });
+
+test("T4 workbench panel shows active nodes, pause reasons, unknown metrics, and disables future rooms", async () => {
+  const ids = Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m => [m[1], element()]));
+  const document = {
+    getElementById: key => ids[key], querySelector: element, querySelectorAll: () => [],
+    createElement: tag => ({...element(), tag}), createDocumentFragment: element
+  };
+  const fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      read_only: true,
+      tasks: [{id: "t1", project: "install_lab", state: "running"}],
+      workbench: {
+        nodes: [{resource: "gpu:0", node: "local-synthetic-installer", phase: "running"}],
+        pause_reasons: ["unresolved_tasks", "waiting_resource"],
+        metrics: {gpu: {available: false, status: "unknown"}, cost: {status: "unknown"}},
+        rooms: [
+          {id: "tasks", label: "任务中心", enabled: true},
+          {id: "external_agents", label: "外部代理与算力", enabled: false, reason: "待接入"},
+        ],
+      },
+    }),
+  });
+  await runInNewContext(script, {
+    document, fetch, location: {hash: "#fixture"}, sessionStorage: {},
+    history: {replaceState() {}}, window: element(),
+  });
+  const all = node => [node, ...node.children.flatMap(all)];
+  const nodes = all(ids.workspaceRows);
+  const texts = nodes.map(n => n.textContent || "").join("\n");
+  assert.match(texts, /gpu:0@local-synthetic-installer/);
+  assert.match(texts, /存在未确认结束任务/);
+  assert.match(texts, /GPU 指标：未知 · 成本指标：未知/);
+  const buttons = nodes.filter(n => n.tag === "button");
+  const enabledBtn = buttons.find(b => b.textContent === "任务中心");
+  const disabledBtn = buttons.find(b => b.textContent === "外部代理与算力（未开放）");
+  assert.equal(enabledBtn.disabled, false);
+  assert.equal(disabledBtn.disabled, true);
+});

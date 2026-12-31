@@ -278,6 +278,25 @@ python3 -B -m unittest -v tests.test_task_mcp
 - **T2 阻塞**：当前 Linux VM 经实查无 `nvidia-smi`（无 3090 GPU）、无 `ollama`、无原生 `codex` / `claude` / `agy` 外部代理客户端及真实账号额度凭据，无法执行真实外部代理参与、3090 空闲许可模型评估与真实账单/额度校验。
 - **T3 远端阻塞**：私有 Secure MCP Tunnel、ChatGPT 自定义 MCP、个人 Dot 调用资格及真实 Windows 主机在本环境不可用，且禁止公网绕过身份或使用未授权账号。
 
+### T4-Workbench-01 VERIFIED · 统一工作台只读聚合、节点、暂停原因、未知指标与未来置灰房间（E1/E2）
+
+在 `cognitive_os/task_core/inspection.py` 新增只读 `workbench_summary(path)`，聚合活动执行节点与租约（`nodes`）、暂停/阻塞原因（`pause_reasons`：`unresolved_tasks`、`waiting_authorization`、`waiting_resource`、`pending_review`）、真实未知态 GPU/成本指标（`metrics`，无实机观测时明确标 `unknown`，不伪造数值）、任务接力摘要（`handoff`：`total_tasks`、`by_state`、`pending_review_ids`、`unresolved_ids`、`slots`）以及符合第 47 项需求的未来能力房间列表（`rooms`，未实现能力显式 `enabled: false`）。在 `cognitive_os/task_core/workspace.py` 将 `workbench` 纳入 `CoreWorkspace.snapshot()`，保留全部既有字段；在 `cognitive_os/task_core/overview.js` 渲染统一工作台只读摘要与置灰未开放房间按钮。新增 `tests/test_t4_workbench.py` 并在 `tests/test_task_overview.mjs` 新增合成 DOM 契约测试。
+```sh
+node --check cognitive_os/task_core/overview.js && node --test tests/test_task_overview.mjs && node --test tests/*.mjs
+python3 -B -m unittest -v tests.test_t4_workbench
+python3 -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_task_mcp tests.test_t4_workbench
+python3 -B -m tests.probe_task_migration
+```
+实测结果：语法通过、DOM 专项 3/3（154.63 ms）、Node 全组 411/411（2844.40 ms）、T4 HTTP 专项 1/1（0.308 s）、统一内核全专项 77/77（35.606 s）、迁入准入 7/7（退出 0），均零失败、错误、跳过；`git diff --check` 无输出。未改生产入口、主干、候选、Windows、签名、发布或 CI。
+
+### 本轮安全收尾与全链阻塞清单（T1a → T5）
+
+- **已完成（E1/E2 隔离实测）**：`T1a-Install-Write-01`、`T1a-Install-Write-02`、`T1b` 新空合成实例隔离联合验收与完整回归（含 246 冻结旧回归与 4/4 Linux Chromium 浏览器套件）、`T3-MCP-01` 本机 CLI stdio MCP 服务、`T4-Workbench-01` 统一工作台只读聚合与置灰未来房间。
+- **剩余任务真实阻塞（不可伪造或绕过）**：
+  1. **T2（外部代理与 3090 GPU）**：本 VM 无 NVIDIA 3090 GPU（无 `nvidia-smi`）、无 `ollama`、无原生 `codex`/`claude`/`agy` 客户端与真实账号额度凭据。
+  2. **T3 远端（Secure MCP Tunnel / ChatGPT 自定义 MCP / Dot / Windows）**：缺少真实外部账户资格、组织权限与真实 Windows 主机。
+  3. **T4 实机与 T5 真实用途领域接入**：真实 GPU 功耗/吞吐、Mac/iPad/Windows E3 跨设备验收，以及学习/视听/资料领域的真实模型与独立真实样本验收（按 ARCHITECTURE 第 5 节禁止为展示功能假接入）。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `179febb9b51c6837606c6c2d55a40e1fccfffddd`；当前由 `antigravity-t1a-t5-20261231-1850-62b64244` 持锁推进。下一小步推进 `T4-Workbench-01`（统一工作台只读聚合任务池、执行节点与租约、暂停/阻塞原因、性能/GPU 指标未知值呈现、独立验收与任务接力摘要，保留既有界面与未来置灰房间）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `9594f320b23118f2a5d5f9471d15eb82b25dcaca`。本提交完成后立即按单写者 CAS 协议释放锁 `antigravity-t1a-t5-20261231-1850-62b64244` 并回读确认。后续接手人在具备真实 Windows / Mac / iPad、3090 GPU 或已授权外部代理/MCP 账号环境时，按本文冷启动核对 HEAD 与 `RELEASED` 锁后，可直接从 T2 实机代理评估、T3 私有 Secure MCP Tunnel 联调、T4 实机 GPU/跨设备验收及 T5 独立真实样本领域接入继续推进。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
