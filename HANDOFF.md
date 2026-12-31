@@ -98,6 +98,18 @@ PYTHONDONTWRITEBYTECODE=1 python -m tests.probe_task_migration
 ```
 旧路径关键子集 9/9 通过，2.683 s，失败、错误、跳过各 0。包含所有者停机、Studio 验收撤权、升级拦截、安装顺序、取消、不确定、显式恢复、清理和权限。这 9 项已包含在原 246 中，不另加。独立复跑准入仍为 2/7，5 未通过，0 跳过，退出 1，准确复现 T1a-01 的 5 个缺口。
 
+### T1a-03 VERIFIED JS · 浏览器 WIP
+
+干净工作树 c2a16ceca850b7e0ffe3c2cf23585204169e1f68。Node v24.24.0，`node --test tests/*.mjs` 实测 408/408，1775.465185 ms，失败、取消、跳过、todo 各 0。原工作台合成浏览器命令如下，复验时使用有授权且可启动的本地 Chromium。
+```sh
+export PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium
+for name in unified_workspace connection_recovery download_queue_interaction unified_chat; do
+  python -m "tests_browser.$name"
+  echo "$name exit=$?"
+done
+```
+4 个入口启动均失败（通过 0、启动错误 4、跳过 0，未执行页面断言）。本机 /usr/bin/chromium 指向缺失的 /usr/lib/chromium/chromium，独立临时目录尝试 `PLAYWRIGHT_BROWSERS_PATH="$PWD/../pw" python -B -m playwright install --only-shell chromium` 官方源 HTTP 403，未绕过。JS 结果不证明浏览器、真实 Windows、Mac/iPad、模型、GPU、远程账户、升级或部署验收。
+
 ## 当前检查点
 
-上一笔已回读提交 `c2a16ceca850b7e0ffe3c2cf23585204169e1f68`。T1a 迁入仍 WIP。下一项在独立克隆运行原 tests_browser/ 里的工作台、断线恢复与下载队列合成浏览器验收，记录结果，只更新本文件。不得安装模型、开放外部访问或发布。
+上一笔已回读提交 `07823493c31a7cf9002c144a03f5fd395dd27d8c`。T0b 隔离 E1 VERIFIED。T1a 评估已完成，迁入 WIP，尚无生产接入。下一任务 T1a-CLI-01：取得新锁后先在隔离工作树、全新合成实例，将 CLI jobs 状态读取与统一内核做单向只读映射，验证相同任务 ID、仅一份可执行账本，在未迁移的写操作上拒绝混用。范围 cognitive_os/task_core/、tests/probe_task_migration.py 和 tests/test_task_core.py，正式 CLI 接线另按迁入范围授权。执行 T0b-01、基线和 T1a-01 命令，保留 5 个门槛逐项对照。随后依次处理 Studio、安装、备份与升级，再做 T1b，浏览器在具备本机二进制的授权环境重验。禁止提前切换现有启动路径或发布。
