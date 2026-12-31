@@ -133,6 +133,7 @@
       <div class="welcome-kicker">COGNITIVE OS · 个人 AI 空间</div>
       <h2>你现在想做什么？</h2>
       <p>先选择一件事。工作台会建立一个独立工作区，只有你明确提交时才会运行模型。</p>
+      <div id="welcomeAttention" class="workspace-attention" role="status" hidden></div>
       <div id="quickStarts" class="quick-grid" aria-label="开始工作">
         <button type="button" data-start-kind="text" data-icon="type"><strong>开始对话</strong><small>提问、写作、翻译</small></button>
         <button type="button" data-start-kind="comfy" data-icon="image"><strong>制作图片</strong><small>描述你想要的画面</small></button>
@@ -220,6 +221,13 @@
       </div>
       <div class="footnote">本地处理 · 内容暂存至项目结项，保留的成果不受影响。不会自动学习或对外发送。</div>
       <div id="inventory" hidden></div>
+    </section>
+    <section id="workspaceSummary" class="card workspace-summary" aria-labelledby="workspaceSummaryTitle" hidden>
+      <div class="row spread"><h2 id="workspaceSummaryTitle">全部项目概览</h2><button id="overviewRefresh" data-icon="refresh">刷新概览</button></div>
+      <p id="workspaceSummaryHint"></p>
+      <div id="workspaceTotals" class="overview-totals"></div>
+      <div id="workspaceAttention" class="workspace-attention" role="status" hidden></div>
+      <div id="workspaceRows" class="overview-rows"></div>
     </section>
     <section id="noProject" class="card welcome" hidden><h2>还没有选择项目</h2><p>在侧栏打开一个项目，或者创建新的工作空间。模型下载不需要先创建项目。</p><button id="emptyNewProject" class="primary">新建工作空间</button><button id="emptyDownloads">查看模型下载</button></section>
     <section id="taskPanel" hidden>

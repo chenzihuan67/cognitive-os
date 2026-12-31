@@ -1086,7 +1086,7 @@ window.addEventListener("pagehide",()=>{
   for(const id of ["file","remoteAssetFile","remoteAssetSha","remoteAssetSource","remoteAssetLicense",
                     "assetSource","assetLicense","assetQuery"])$(id).value="";
   for(const id of ["tasks","projects","history","inventory","assetJob","assetRows","assetPages",
-                    "assetHistory","remoteAssetPending","localRecovery"])$(id).replaceChildren();
+                    "assetHistory","remoteAssetPending","localRecovery","workspaceRows","workspaceTotals","workspaceAttention","welcomeAttention"])$(id).replaceChildren();
   assetToken=null;assetReviewToken="";
   $("assetStop").hidden=$("assetReview").hidden=true;
   $("assetSize").textContent="";
@@ -1860,7 +1860,7 @@ function laneBlock(k=kind){
 }
 function installationNotice(hold=state.install_hold){
   return hold==="model_install_pending"?
-    "模型下载中或结果待核实。请在本机「私人模型许可」核对，勿重复安装。原任务保留，不会自动执行。":
+    "模型下载中或结果待核实。请在本机「模型中心 → 下载与许可」核对，勿重复安装。原任务保留，不会自动执行。":
     "暂时无法核实模型安装记录。请刷新任务状态，勿重复安装或发送。";
 }
 function offerInstallCheck(box,block){
@@ -2178,6 +2178,60 @@ function drawMini(){
     }));
   }
 }
+// All summaries use only the already authorized snapshot. They never read
+// another project's payload, infer a grant or execute an existing task.
+function visibleProjectTasks(){
+  const ids=new Set(state.projects.map(p=>p.id));
+  return state.tasks.filter(t=>ids.has(t.project));
+}
+const overviewGroups=[
+  ["等待",["queued"]],["运行中",["running"]],["待验收",["review"]],
+  ["需核对",["unknown","failed"]],["已保留",["accepted"]]
+];
+function countStates(tasks,states){return tasks.filter(t=>states.includes(t.state)).length}
+function overviewAttention(box){
+  box.replaceChildren();box.hidden=!state.install_hold||remote==="test";
+  if(box.hidden)return;
+  box.append(el("strong","模型安装需要处理"),el("p",state.install_hold!=="model_install_pending"?"暂时无法读取原安装状态，先重新核对设备和任务，勿重复发送或下载。":remote==="personal"?
+    "请在 Windows 本机的模型中心核对原下载。当前远程账户不能安装或恢复模型。表格等非 GPU 工作仍可按实际状态使用。":
+    "原下载结果还没有核实。打开模型中心处理原记录，勿重复下载；不需要新建项目。"));
+  if(state.install_hold==="model_install_pending"&&!remote&&state.remote_configurable===true)box.append(button("前往下载与许可",()=>navigate("models",undefined,false,"","catalog"),"primary"));
+  else box.append(button("刷新状态",refreshBlock));
+}
+function paintOverview(){
+  const active=["tasks","library"].includes(view),library=view==="library";
+  const box=$("workspaceSummary");box.hidden=!active;
+  if(!active)return;
+  const tasks=visibleProjectTasks(), byProject=new Map(state.projects.map(p=>[p.id,[]]));
+  for(const task of tasks)byProject.get(task.project).push(task);
+  const attention=new Map([...byProject].map(([id,rows])=>[id,countStates(rows,["unknown","failed","review","running","queued"])]));
+  const groups=library?[overviewGroups[4]]:overviewGroups;
+  $("workspaceSummaryTitle").textContent=library?"全部项目的成果":"全部项目的任务";
+  $("workspaceSummaryHint").textContent=library?"先选择成果所属项目，再预览或下载已保留的内容。":
+    "查看所有可见项目的进度，选择项目查看原任务。";
+  $("workspaceTotals").replaceChildren(...groups.map(([label,states])=>{
+    const item=el("div","","overview-count");item.append(el("strong",String(countStates(tasks,states))),el("small",label));return item;
+  }));
+  overviewAttention($("workspaceAttention"));
+  $("workspaceAttention").hidden=library||$("workspaceAttention").hidden;
+  const rows=$("workspaceRows");rows.replaceChildren();
+  for(const p of [...state.projects].sort((a,b)=>{
+    return Number(Boolean(attention.get(b.id)))-Number(Boolean(attention.get(a.id)))||Number(Boolean(a.closed))-Number(Boolean(b.closed));
+  })){
+    const own=byProject.get(p.id);
+    if(library&&!countStates(own,["accepted"]))continue;
+    const row=el("button","","overview-project");row.type="button";
+    row.setAttribute("aria-pressed",String(p.id===pid));
+    row.setAttribute("aria-label",(library?"查看成果：":"查看任务：")+p.title+(p.closed?"，已结项":"")+(state.projects.some(q=>q.id!==p.id&&q.title===p.title)?"，"+p.id.slice(0,6):""));
+    const detail=el("span","","overview-project-text");
+    const title=el("strong",p.title),sub=el("small",(p.closed?"已结项 · ":"")+(library?"已保留 "+countStates(own,["accepted"]):groups.filter(([,states])=>countStates(own,states)>0).map(([label,states])=>label+" "+countStates(own,states)).join(" · ")||"还没有任务"));
+    detail.append(title,sub);row.append(detail,icon("chevron"));
+    row.onclick=()=>{switchTo(p.id,view);$("taskTitle").tabIndex=-1;$("taskTitle").focus({preventScroll:true});$("taskPanel").scrollIntoView({block:"start"})};
+    rows.append(row);
+  }
+  if(!rows.children.length)rows.append(el("p",library?"还没有保留的成果。任务完成并验收后会出现在这里。":"还没有工作项目，从 AI 工作台开始即可。","empty"));
+}
+bind($("overviewRefresh"),()=>refresh());
 function draw(){
   queueUpdates=[];
   localPending?.render();
@@ -2190,6 +2244,9 @@ function draw(){
   projectList();controls();
   const choosing=view==="studio"&&(creating||!project()||project().closed);
   $("welcome").hidden=!choosing;
+  if(choosing)overviewAttention($("welcomeAttention"));
+  else {$("welcomeAttention").hidden=true;$("welcomeAttention").replaceChildren()}
+  paintOverview();
   $("cancelCreate").hidden=!creating||!project();
   $("projectName").textContent=choosing?"开始工作":project()?.title||"私人空间";
   $("close").hidden=choosing||!project()||project().closed;
@@ -2203,8 +2260,9 @@ function draw(){
   $("closedMessage").hidden=choosing||!project()?.closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
   const list=own(), filter=$("filter").value,term=$("search").value.toLowerCase().trim();
   const exact=view==="tasks"&&locatedId&&term===locatedId;
-  const pending=list.filter(t=>["unknown","review","running","queued"].includes(t.state)).length;
-  $("pending").textContent=pending||"";
+  const globalPending=countStates(visibleProjectTasks(),["unknown","review","running","queued"]);
+  $("pending").textContent=globalPending||"";
+  $("pending").setAttribute("aria-label",`${globalPending} 项待处理任务`);
   const filtered=list.filter(t=>{
     if(view==="library"&&t.state!=="accepted")return false;
     if(view==="tasks"&&filter){
@@ -2216,12 +2274,16 @@ function draw(){
       .some(value=>typeof value==="string"&&value.toLowerCase().includes(term));
   });
   const compact=$("filters").hidden;
-  $("taskTitle").textContent=compact?"最近任务":(view==="library"?"已保留成果":"项目任务")+" · "+filtered.length;
+  $("taskTitle").textContent=compact?"最近任务":(view==="library"?"已保留成果":"项目任务")+" · "+(project()?.title||"未选择项目")+" · "+filtered.length;
   const links=answerLinks(state.tasks,pid);
   $("tasks").replaceChildren(...filtered.slice(0,compact?5:limit).map(t=>taskRow(t,links)));
   if(!filtered.length){
-    const empty=el("div",term||filter?"没有匹配的任务":view==="library"?"验收并保留后，成果会在这里出现。":"还没有任务。选择上方工具开始创作。","empty");
-    empty.prepend(icon(view==="library"?"folder":"tasks",26));$("tasks").append(empty);
+    const empty=el("div",term||filter?"没有匹配的任务":view==="library"?"验收并保留后，成果会在这里出现。":"还没有任务。","empty");
+    empty.prepend(icon(view==="library"?"folder":"tasks",26));
+    if(term||filter)empty.append(button("清除筛选",()=>{$("filter").value="";$("search").value="";locatedId="";draw()},"link"));
+    else if(view==="library")empty.append(button("前往任务中心",()=>navigate("tasks"),"link"));
+    else if(view==="tasks")empty.append(button("新建工作",openNewWork,"link"));
+    $("tasks").append(empty);
   }
   $("more").hidden=compact||filtered.length<=limit;
   const ids=new Set(list.map(t=>t.id));
@@ -2607,13 +2669,24 @@ async function personalModels(inline=false){
     queueBox.replaceChildren(el("h3","下载队列"));
     const past=el("details");past.append(el("summary","已结束的下载记录"));
     let pastCount=0;
+    const recoverable=i=>{
+      const original=currentQueueRecords.find(r=>r.name===i.name&&r.expected===i.pin);
+      return original&&["unconfirmed","closed_unapproved"].includes(original.installation)&&
+        (i.state==="needs_review"||(i.state==="failed"&&i.phase==="closed_unapproved")||(i.state==="queued"&&i.recovery===true));
+    };
     if(queuePaused){
-      queueBox.append(el("p","队列暂停；已提交项目保留。请先核对中断安装，再明确恢复。"),
-        button("核对后恢复队列",async()=>{
-          if(!confirm("确认恢复等待中的下载？不会重新发送中断项目。"))return;
-          try{renderQueue(await queueAction("personalModelQueueResume",{confirmed:true}));}
-          catch(e){note.textContent=e.message}
-        }));
+      const recovery=queueItems.filter(recoverable);
+      const blocked=currentQueueRecords.some(r=>r.other_pending||["unconfirmed","incomplete_pending","incomplete"].includes(r.installation))||
+        queueItems.some(i=>i.recovery&&i.state==="queued");
+      const waiting=queueItems.filter(i=>i.state==="queued"&&!i.recovery).length;
+      queueBox.append(el("p","队列暂停 · "+waiting+" 项等待。"+(recovery.length?"先在下方原型号上选择「复核原文件并继续队列」，不会重新下载该型号。":blocked?"原安装仍需核对，请查看下方模型状态；不要重复安装。":"原记录可进行恢复核对。")));
+      // Never suggest a resume that the authoritative preflight will reject.
+      // Closed-unapproved may explicitly be left unapproved, not silently retried.
+      if(!blocked)queueBox.append(button(recovery.length?"保留未授权，继续其余下载":"核对后恢复队列",async()=>{
+        if(!confirm("确认恢复等待中的下载？未授权的原型号保持未授权，不会重新发送中断项目。"))return;
+        try{renderQueue(await queueAction("personalModelQueueResume",{confirmed:true}));}
+        catch(e){note.textContent=e.message}
+      }));
     }
     if(!queueItems.length)queueBox.append(el("p","尚无排队项目。可以连续添加多个型号，由后台依次处理。"));
     for(const i of queueItems){
@@ -2634,9 +2707,7 @@ async function personalModels(inline=false){
         if(i.updated)card.append(el("small","最近状态更新 "+new Date(i.updated*1000).toLocaleTimeString()));
       }
       if(i.state==="needs_review"&&p.last_phase)card.append(el("small","暂停于："+(queueStatus[p.last_phase]||"结果核对")));
-      const original=currentQueueRecords.find(r=>r.name===i.name&&r.expected===i.pin);
-      if(queuePaused&&original&&["unconfirmed","closed_unapproved"].includes(original.installation)&&
-          (i.state==="needs_review"||(i.state==="failed"&&i.phase==="closed_unapproved")||(i.state==="queued"&&i.recovery===true))){
+      if(queuePaused&&recoverable(i)){
         card.append(button("复核原文件并继续队列",async()=>{
           if(saving||!confirm("只复核原工作台安装的 "+i.name+" 及官方摘要、全部文件和许可。不重新下载此模型。核验成功才继续已排队的其他模型。"))return;
           saving=true;

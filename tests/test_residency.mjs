@@ -722,7 +722,7 @@ test("a pending setup holds even a different model, without changing approval or
   assert.equal(ctx.laneBlock("video"),undefined);
   assert.equal(ctx.laneBlock("report"),undefined);
   assert.equal(ctx.queueActionNotice(task),"");
-  assert.throws(()=>ctx.executeQueued(task),/私人模型许可/);
+  assert.throws(()=>ctx.executeQueued(task),/模型中心 → 下载与许可/);
   ctx.state.install_hold="state_unavailable";
   assert.throws(()=>ctx.executeQueued(task),/无法核实模型安装记录/);
   assert.deepEqual(calls,[]);
@@ -1156,6 +1156,8 @@ test("reviewed original model has an explicit no-redownload recovery action",asy
   };
   await app.personalModels();
   assert.ok(button("复核原文件并继续队列"));
+  assert.equal(button("核对后恢复队列"),undefined);
+  assert.ok(button("保留未授权，继续其余下载"));
   await button("复核原文件并继续队列").click();
   assert.equal(calls.length,1);
   assert.equal(calls[0].id,row.id);

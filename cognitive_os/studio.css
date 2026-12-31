@@ -354,3 +354,10 @@ a{color:#8cdbca;text-underline-offset:3px}
 #roomFields textarea{min-height:70px;resize:none;background:#1d2a38;border:1px solid #495767;padding:8px}
 .room-actions{gap:9px;margin:14px 0}.room-actions button{white-space:normal}#roomRequirement{display:block;line-height:1.6;color:var(--muted)}
 @media(max-width:650px){.room-layout{grid-template-columns:1fr}.room-canvas{min-height:170px}.room-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.room-card strong{font-size:14px}#roomPreview{padding:15px}}
+
+/* A global read-only index, with original project actions kept scoped. */
+.workspace-summary{padding:22px;margin-bottom:22px}.workspace-summary p{color:var(--muted);line-height:1.6;margin:10px 0}
+.overview-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;margin:16px 0}
+.overview-count{display:grid;gap:6px;border:1px solid #3a4c60;border-radius:10px;background:#182b3a;padding:14px}.overview-count strong{font-size:24px;color:#a3eadb}.overview-count small{color:#adbdcc}
+.overview-rows{display:grid;gap:8px}.overview-project{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:12px;width:100%;padding:12px;background:#1d2d3d;border:1px solid #374d60;white-space:normal}.overview-project[aria-pressed=true]{border-color:#8ad8c7;background:#2a3d49}.overview-project-text{min-width:0;display:grid;gap:6px;overflow-wrap:anywhere}.overview-project-text small{color:#a5b6c9}.overview-project svg{flex:none}.workspace-attention{background:#35312a;border:1px solid #8f7555;padding:14px;border-radius:12px;margin:12px 0}.workspace-attention strong{color:#ffdb9f}.workspace-attention p{color:#e3d4bd;margin:8px 0}.workspace-attention button{white-space:normal}
+@media(max-width:590px){.workspace-summary{padding:14px}.overview-totals{grid-template-columns:repeat(3,minmax(0,1fr))}.overview-count{padding:9px}.overview-count strong{font-size:20px}}
