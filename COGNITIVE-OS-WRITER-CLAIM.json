@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-202612310908-release",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T09:08:32Z",
@@ -11,6 +11,7 @@
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "0f8a2fbc6308bae1f7a285dca2144394058bb2dd",
-  "status": "Release request preparation, no signing triggered yet.",
-  "next": "Release claim before the original isolated signing workflow starts."
+  "status": "Owner approved exact 3da86060 signed prerelease. Request commit prepared; candidate and signer inputs checked. No candidate code changed or prior release retried.",
+  "next": "Original isolated signer may now read the RELEASED candidate; request ref update must use expected signer HEAD.",
+  "releasedAt": "2026-12-31T09:09:37.296Z"
 }
