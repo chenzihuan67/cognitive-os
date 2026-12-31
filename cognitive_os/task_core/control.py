@@ -1,0 +1,162 @@
+"""Unified owner lifecycle control for isolated task_core instances.
+
+Shared by local CLI and authenticated loopback Studio CoreWorkspace so both
+operate on the exact same tasks.sqlite3 authority, task IDs, and resource leases.
+Never accepts host paths, actor identities, shell commands, or remote URLs.
+"""
+import re
+import time
+
+from . import Core, check_hash, identifier, integer, installation
+from .inspection import existing, readonly
+
+
+def _fields(args, *names, optional=()):
+    if type(args) is not dict:
+        raise ValueError("invalid command")
+    keys = set(args)
+    required = {"operation", *names}
+    allowed = required | set(optional)
+    if not required <= keys <= allowed:
+        raise ValueError("unexpected command fields")
+
+
+def _check_live_root(path):
+    if path is None:
+        raise PermissionError("isolated task_core authority not found")
+    root = path.parent.parent
+    if root.name.casefold() in ("data", "unverified"):
+        raise PermissionError("archive copy is read-only")
+    config = root / "instance.toml"
+    if existing(config) != path:
+        raise ValueError("authority mismatch")
+    with readonly(path) as db:
+        owner, slots = db.execute("SELECT owner, slots FROM authority").fetchone()
+    return config, owner, slots
+
+
+def _open_core(path):
+    config, owner, slots = _check_live_root(path)
+    return Core(config, owner, slots), owner
+
+
+def _task_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{32}", value):
+        raise ValueError("invalid task")
+    return value
+
+
+def command(path, args):
+    """Unified owner lifecycle commands: events, attempt_record, result, recover, confirm_stopped, cancel."""
+    if type(args) is not dict:
+        raise ValueError("invalid command")
+    core, owner = _open_core(path)
+    op = args.get("operation")
+    if op == "events":
+        _fields(args, "task", optional=("limit",))
+        task = _task_id(args["task"])
+        limit = args.get("limit", 50)
+        integer(limit, 1, 200)
+        rows = core.events(owner, task)
+        tail = rows[-limit:]
+        return {
+            "task": task,
+            "total": len(rows),
+            "events": [
+                {"seq": r[0], "attempt": r[1], "kind": r[2], "receipt_ref": r[3]}
+                for r in tail
+            ],
+        }
+    if op == "attempt_record":
+        _fields(args, "task", "attempt")
+        task = _task_id(args["task"])
+        attempt = _task_id(args["attempt"])
+        return core.attempt_record(owner, task, attempt)
+    if op == "result":
+        _fields(args, "task")
+        task = _task_id(args["task"])
+        return core.result(owner, task)
+    if op == "recover":
+        _fields(args, "confirmed")
+        if args["confirmed"] is not True:
+            raise PermissionError("recovery confirmation required")
+        changed = core.recover(owner, time.time_ns())
+        return {"recovered": changed}
+    if op == "confirm_stopped":
+        _fields(args, "task", "attempt", "session", "evidence_hash", "verified_stopped", "confirmed")
+        if args["confirmed"] is not True or args["verified_stopped"] is not True:
+            raise PermissionError("explicit stop confirmation required")
+        task = _task_id(args["task"])
+        attempt = _task_id(args["attempt"])
+        session = identifier(args["session"])
+        check_hash(args["evidence_hash"])
+        core.confirm_stopped(
+            owner, task, attempt,
+            session=session,
+            evidence_hash=args["evidence_hash"],
+            verified_stopped=True,
+        )
+        return core.status(owner, task)
+    if op == "cancel":
+        _fields(args, "task", "confirmed")
+        if args["confirmed"] is not True:
+            raise PermissionError("cancellation confirmation required")
+        task = _task_id(args["task"])
+        core.cancel(owner, task)
+        return core.status(owner, task)
+    raise ValueError("unsupported taskControl operation")
+
+
+def install_command(path, args):
+    """Unified owner commands for the isolated synthetic install workflow.
+
+    Never performs live downloads or accepts host source directories.
+    """
+    if type(args) is not dict:
+        raise ValueError("invalid command")
+    if not installation.enabled(path):
+        raise PermissionError("isolated install workflow not enabled")
+    core, owner = _open_core(path)
+    op = args.get("operation")
+    if op == "permissions":
+        _fields(args)
+        return {"permissions": installation.permissions(path)}
+    if op == "inspect":
+        _fields(args, "task")
+        return installation.inspect(path, _task_id(args["task"]))
+    if op == "authorize":
+        _fields(args, "task", "fingerprint", "pin", "until", "confirmed")
+        return installation.authorize(
+            core, _task_id(args["task"]),
+            fingerprint=args["fingerprint"], pin=args["pin"],
+            until=args["until"], confirmed=args["confirmed"],
+        )
+    if op == "review":
+        _fields(args, "task", "attempt", "receipt_digest", "accept", "confirmed")
+        return installation.review(
+            core, _task_id(args["task"]),
+            attempt=args["attempt"], receipt_digest=args["receipt_digest"],
+            accept=args["accept"], confirmed=args["confirmed"],
+        )
+    if op == "set_permission":
+        _fields(args, "task", "model", "receipt_digest", "allowed", "confirmed")
+        return installation.set_permission(
+            core, _task_id(args["task"]),
+            model=args["model"], receipt_digest=args["receipt_digest"],
+            allowed=args["allowed"], confirmed=args["confirmed"],
+        )
+    if op == "cleanup":
+        _fields(args, "task", "attempt", "confirmed")
+        return installation.cleanup_attempt(
+            core, _task_id(args["task"]), _task_id(args["attempt"]),
+            confirmed=args["confirmed"],
+        )
+    if op == "cancel":
+        _fields(args, "task", "confirmed")
+        if args["confirmed"] is not True:
+            raise PermissionError("cancellation confirmation required")
+        task = _task_id(args["task"])
+        installation.inspect(path, task)
+        core.cancel(owner, task)
+        return installation.inspect(path, task)
+    raise ValueError("unsupported installTask operation")

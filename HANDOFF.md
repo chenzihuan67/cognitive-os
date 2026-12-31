@@ -301,6 +301,15 @@ python3 -B -m tests.probe_task_migration
 
 从远端 HEAD `48a7db1434f8e5abac1ef8fda92875bbc0e26b58` 核对 `RELEASED` 锁后，按 CAS 认领新锁 `antigravity-a1-a10-20261231-1912-62b64244`（协调提交 `911f22442a63f72fecfc105b0c4cfe1f3ea3b7d4`，blob SHA `635e3f489c6960de54a3115600526f7739928567`）。逐一审查 `cli.py`、`queue.py`、`studio.py`、`studio_server.py`、`remote_access.py`、`model_install_queue.py`、`demand_runtime.py`、`services.py`、`ship.py` 及 `cognitive_os/task_core/` 公开接口，产出代码到 47 项累计需求的实际证据与缺口矩阵 `docs/research/MIGRATION-GAP-MATRIX-A1.md`，明确 A2–A10 可执行缺口与真实硬件/账号 E3 阻塞边界。
 
+### A2 VERIFIED · 统一任务内核生命周期控制贯通 CLI 与 CoreWorkspace
+
+新增 `cognitive_os/task_core/control.py`（`command` / `install_command`），并在 `cognitive_os/cli.py`（`task-control`、`install-task`）与 `cognitive_os/task_core/workspace.py`（`taskControl`、`installTask`）共用同一套实现：覆盖 `events`、`attempt_record`、`result`、`recover`、`confirm_stopped`、`cancel` 以及合成安装 `inspect`、`authorize`、`review`、`set_permission`、`permissions`、`cleanup`、`cancel`。所有入口共享同一任务 ID、唯一 `tasks.sqlite3` 与资源租约，明确拒绝未迁入操作与旧库实例。
+```sh
+python3 -B -m unittest -v tests.test_a2_unified_lifecycle
+python3 -B -m tests.probe_task_migration
+```
+实测 2/2 通过（3.761 s）、迁入准入 7/7，零失败/错误/跳过；`git diff --check` 无输出。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `48a7db1434f8e5abac1ef8fda92875bbc0e26b58`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10 研发任务链。A1 已完成，下一小步推进 `A2`（补齐统一任务内核的恢复、停机核实、事件/尝试查询及合成安装控制路由，贯通 CLI 与 `CoreWorkspace` 单权威）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `e30b31895dc48ff59d9f7ea902de2c7dbbc2a13a`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A3`（复用既有 Ollama 下载/校验/许可/推理/清理边界，实现真实引擎可接入的最薄适配层，并以本地确定 HTTP 服务实测流式进度、中断、异常、核对、重复申请、清理与租约）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。

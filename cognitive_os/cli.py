@@ -30,6 +30,10 @@ def main(argv=None):
             command.add_argument("argv", nargs=argparse.REMAINDER)
     cpu = commands.add_parser("cpu-task", help="isolated owner difference operation, JSON on stdin")
     cpu.add_argument("instance", type=Path)
+    ctrl = commands.add_parser("task-control", help="isolated owner task lifecycle control, JSON on stdin")
+    ctrl.add_argument("instance", type=Path)
+    inst = commands.add_parser("install-task", help="isolated owner synthetic install control, JSON on stdin")
+    inst.add_argument("instance", type=Path)
     review = commands.add_parser("hub-review", help="draft a source assessment with a local hub")
     review.add_argument("instance", type=Path)
     review.add_argument("source_id", type=int)
@@ -66,13 +70,18 @@ def main(argv=None):
     vault_cli.configure(commands.add_parser("vault", help="copy-only storage candidate"))
     args = parser.parse_args(argv)
     try:
-        if args.action == "cpu-task":
-            from .task_core.cpu import command
+        if args.action in ("cpu-task", "task-control", "install-task"):
             from .task_core.inspection import existing
             raw = sys.stdin.buffer.read(4097)
             if len(raw) > 4096:
-                raise ValueError("CPU request too large")
-            print(json.dumps(command(existing(args.instance), json.loads(raw))))
+                raise ValueError("Task core request too large")
+            if args.action == "cpu-task":
+                from .task_core.cpu import command as run_op
+            elif args.action == "task-control":
+                from .task_core.control import command as run_op
+            else:
+                from .task_core.control import install_command as run_op
+            print(json.dumps(run_op(existing(args.instance), json.loads(raw))))
             return 0
         if args.action in ("jobs", "enqueue", "work-once", "cancel", "mark-interrupted",
                             "run", "task-review", "dashboard", "hub-review"):
