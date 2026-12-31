@@ -486,6 +486,12 @@ V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安
 
 使用上列 Chromium，设置 STUDIO_CHROMIUM_EXECUTABLE 指向本机浏览器绝对路径，PYTHONDONTWRITEBYTECODE=1。 `for n in v4_catalog b2_model_center_queue b8_eight_journeys v4_dialogue; do python3 -m "tests_browser.$n" || exit 1; done` 4/4 通过。06c 的 Node 命令 411/411（1770.922473 ms），0 失败或跳过。git diff --check 通过。v4_catalog 无后端预置申请，在页面逆序登记五个型号，反向逐一授权，重载后按登记顺序执行，逐项显示最近校验字节、验收与单独许可，重开后撤销一项。数据库核实五次尝试、五次审查、无残留租约及旧账本。仅本地合成文件，未验真实下载、引擎共享和后台长任务。
 
+### V4-37a VERIFIED · 临时清场和冷备边界
+
+`python3 -B -m unittest tests.test_v4_clearance tests.test_a9_research_domain tests.test_b4_documents_assets tests.test_task_migration tests.test_a8_update_recovery_faults` 最终 34/34（5.012 s），无失败、错误、跳过。初测 33/34 暴露升级保护读取了受限字段，已改为仅核对任务编号、尝试和文件存在性，原禁止读取载荷测试未放宽。git diff --check 通过。
+
+tests/test_v4_clearance.py 实测原始输入及提取全文均移除，新冷备逐文件无测试原文，旧请求重投不能恢复文件，保留摘要和经确认的抽象记录。删除中断或旧 B4 仅清输入时，屏蔽原文检索，阻止备份和升级，需再次显式确认同一记录。相同内容独立任务互不删除，纯代办不进资产搜索。此处为当前实例的逻辑清场，不覆盖历史备份、底层介质、其他任务、本人填写的摘要。旧记录缺证或共享时须单独核实，不自动处理。
+
 ## 当前检查点
 
-上一笔已回读提交 `16368a1ca4509229321f37b9b7d00b9591929767`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 37/51，修复 document_domain.py 中临时原件清场后提取文本仍可检索、同原件引用和冷备校验，复跑 B4 与新故障案例，再推进 09。
+上一笔已回读提交 `cdcee9ce50f91761854758dd628fb7f2c833939e`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 09 以 document_domain.py、inspection.py、overview.js 和 tests_browser 完成仅本机资料导入、预览、独立验收、引用回查。复跑 37a、浏览器专项和 Node，禁止上传真实私人资料。

@@ -20,11 +20,14 @@ def validate(db, path):
         owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
-            from . import cpu, installation
+            from . import cpu, installation, document_domain
             if row["workflow"] == cpu.FLOW:
                 validate_difference(db, row, path)
             elif row["workflow"] == installation.FLOW:
                 validate_install(db, row, path)
+            elif row["workflow"] == document_domain.FLOW:
+                record = document_domain.read_record(db, path, row, json.loads(row["spec"]))
+                require(not record["clearance_pending"])
         validate_install_permissions(db, path)
         require(not db.execute("""SELECT 1 FROM leases l JOIN attempts a ON a.id=l.attempt
                     WHERE (l.released IS NULL) != (a.ended IS NULL) OR l.generation<1 LIMIT 1""").fetchone())

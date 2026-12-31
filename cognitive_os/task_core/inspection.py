@@ -147,6 +147,20 @@ def unresolved(path):
                 raise ValueError("unknown task state")
             if state in ACTIVE:
                 return True
+        # Metadata only. Both current and older partial clearances leave
+        # the extracted output alongside the abstract until the final unlink.
+        from . import document_domain as docs
+        for task, attempt in db.execute(
+                "SELECT id,current_attempt FROM tasks WHERE workflow=?", (docs.FLOW,)):
+            marker = docs._obj_path(path, "abstracts", task)
+            if marker.is_symlink():
+                return True
+            if marker.exists():
+                if not attempt or not marker.is_file():
+                    return True
+                output = docs._obj_path(path, "outputs", attempt)
+                if output.exists() or output.is_symlink():
+                    return True
         # Redundant checks are intentional: a damaged task projection must not
         # permit restart over a live worker or a lease missing a stop record.
         if db.execute("SELECT 1 FROM leases WHERE released IS NULL LIMIT 1").fetchone():
