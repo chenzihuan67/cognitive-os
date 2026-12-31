@@ -1,4 +1,4 @@
-"""Read-only local owner projection, served by the original Studio session."""
+"""Existing Studio owner session, read-only by default."""
 from .inspection import MixedAuthority, jobs
 
 
@@ -13,6 +13,9 @@ class CoreWorkspace:
     def local_request(self, action, args):
         if action == "snapshot" and args == {}:
             return self.snapshot()
+        if action == "cpuTask":
+            from .cpu import command
+            return command(self.path, args)
         if action == "remoteOwner" and type(args) is dict:
             return self.remote_access.owner(**args)
         raise MixedAuthority()

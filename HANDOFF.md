@@ -8,7 +8,7 @@ Schema `handoff/1`。普通 Markdown，任何获准的 Codex、Antigravity、Gem
 
 ## 写入与中断恢复
 
-以 [实时锁](https://github.com/chenzihuan67/cognitive-os/blob/coordination/cognitive-os-writer/COGNITIVE-OS-WRITER-CLAIM.json) 为唯一依据。T0b 已释放（6e3b18f）。T1a 本轮个人 ChatGPT 认领 `personal-dot-t1a-20270101-1745-fc6b0819`，CAS c5cfff06feab900c6725d2abd1389b9709bd3a64。检查点记录生成时持锁，结束另行在协调分支 CAS 释放。
+以 [实时锁](https://github.com/chenzihuan67/cognitive-os/blob/coordination/cognitive-os-writer/COGNITIVE-OS-WRITER-CLAIM.json) 为唯一依据。T0b 已释放（6e3b18f）。T1a 读取与保护已释放（abd79fb）。写入增量本轮个人 ChatGPT 认领 `personal-dot-t1a-write-20270101-1808-fc6b0819`，CAS 7b4a4d0ffe962f576dd2a2c1440ac5671142468f。检查点记录生成时持锁，结束另行在协调分支 CAS 释放。
 1. 只读核查最新用户授权、[三方协议](https://github.com/chenzihuan67/cognitive-os/blob/handoff/three-ai-collaboration-20261226/docs/COLLABORATION-THREE-AI.zh-CN.md)、PR #6、CI、锁、候选和开发 HEAD。检查最近提交的文件差异，复跑下列测试。远端未回读的本地工作均视为待核实。
 2. CLAIMED 或归属不明时禁止写入，不按时间抢锁。中断时由所有者确认前任确实停止，原持有者释放或经明确授权按协议 CAS 交接。仅 RELEASED 才用最新 blob SHA 认领新的唯一 claimId 并回读。不同会话只经有合法授权的人工接力。
 3. 每次写前核对锁与旧 HEAD，用 expected_sha 快进独立分支，每笔含 [skip ci]、本文件及该增量。逐文件回读和核对 HEAD 后再继续。资源不足时记下断点，完成后仅释放自有锁，回读确认。
@@ -174,6 +174,18 @@ node --test tests/*.mjs
 
 **范围与限制**：新建统一实例由受信宿主显式创建。原 CLI jobs、本机 Studio 和模型队列都读取同一个权威，旧实例保持旧工作方式，不自动改库或迁移。安装进度仅接收受信回调；无实际安装、远端授权、真实 GPU、真实账号、Windows 控制台或发布实测。未迁入写操作拒绝。新旧入口尚未完全替代，不得据 7/7 提前退役旧系统。
 
+### T1a-Write 冷启动 VERIFIED
+
+从 86a1959d2248c3f9a6bdd737d57b505f1619240b（父 9e7c524）全新浅克隆，git status --porcelain 空，核对实时 refs、三方协议、47 项矩阵及锁。CLI-01 三条命令分别为 47/47（5.417 s）、7/7、246/246（82.818 s）。Verify-01 的脚本专项 1/1（130.808122 ms）及 Node 全组 409/409（1991.022729 ms），各组零失败、错误、跳过。
+
+### T1a-Write-01a VERIFIED · 提交、显式批准和撤销
+
+仅限受信本机宿主已明确创建的全新隔离工作流（owner / isolated_difference_v1 / cpu_lab / check_difference）。CLI 的 `python -B -m cognitive_os.cli cpu-task <instance.toml>` 从 stdin 接收固定 JSON，原 Studio 本机授权会话的 cpuTask 使用同一处理函数。只接受两整数、请求编号和截止时间，不接受角色、路径、命令、网址或任意能力。授权绑定输入规格、程序 pin、有效期、显式确认，在同一事务拒绝重复初次授权。原始整数仅保存在实例内固定目录。
+```sh
+python -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes
+```
+51/51 通过，5.943 s，0 失败、错误、跳过。新增 Submission 4 项，含 CLI 子进程与 HTTP 并发同请求、不同输入拒绝、重开旧会话失效、过期或错 pin、未登记实例和其他所有者拒绝。
+
 ## 当前检查点
 
-上一笔已回读提交 `9e7c524af05e98d55db9d77271222ffe3b3a9629`。T1a 状态、保护及隔离联合验收 VERIFIED；完整迁入 WIP。下一 T1a-Write-01 在全新隔离目录先复跑 CLI-01、Verify-01，再核对授权，建立单个本地固定 CPU 能力经 CLI 与 Studio 的同请求提交、授权、执行与复核闭环。范围 cognitive_os/task_core/、cli.py、studio_server.py、tests/test_task_migration.py。验收同请求只生成一个 task_id、一份尝试、一份可复核成果，错误角色和超期只能拒绝，严禁将任意 argv、路径或网络传入内核。随后按领域迁入模型安装写入与授权恢复，再做 T1b 双入口实测。禁止生产接入、签名、发布或真实安装。
+上一笔已回读提交 `86a1959d2248c3f9a6bdd737d57b505f1619240b`。T1a-Write-01a VERIFIED，执行与验收 WIP。下一 01b 在 task_core/cpu.py、local.py、tests/test_task_writes.py 实现单次运行与独立回读复核，双端并发、迟到、撤权、重开及错误输入故障测试，运行 01a 命令。仍禁止任何真实模型、下载、签名、发布。
