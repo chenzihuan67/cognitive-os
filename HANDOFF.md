@@ -427,6 +427,14 @@ python3 -B -m unittest -v tests.test_b5_b7_telemetry_collab tests.test_task_mcp
 ```
 实测 5/5 通过（2.348 s，0 失败/错误/跳过），工作台 HTTP 与 MCP stdio 返回逐字段完全一致；`git diff --check` 无输出。
 
+### B8 VERIFIED · 真实 Chromium 多视口端到端闭环（模型中心 → 验收许可 → AI 对话 → 重连，Linux E2）
+
+新增 `tests_browser/b8_eight_journeys.py`，在全新隔离实例同时启用固定 CPU、模型中心与 AI 对话工作流，以本机真实 `/usr/bin/google-chrome`（Playwright）验证桌面（1280×800）、平板（820×1180）、窄屏（390×844）无横向溢出、置灰未来房间、无许可提示、经页面完成安装独立验收与显式授予许可、随后解锁对话输入框并完成登记 → 显式授权 → 撤销轮次及会话失效重连提示，全程唯一 `tasks.sqlite3` 无旧库。
+```sh
+PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome python3 -m tests_browser.b8_eight_journeys
+```
+实测通过（`B8_EIGHT_JOURNEYS_BROWSER_OK`），`git diff --check` 无输出。仅 Linux Chromium 视口闭环，不替代真实 Windows/Mac/iPad E3。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `b38c6c41c343efdcf07647f81b92033ff473f139`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 B/C 阶段。下一小步推进 `B8`（真实 Chromium 多视口端到端闭环，覆盖模型中心、AI 对话、任务中心、空态/失败/重连与置灰未来房间）与 `C 阶段`（持久化工作流 DAG、认知资产核心、可修订学习边界与可靠性工程）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `8d38b1254cc7ae6497fcdd63571d3616229dcaa1`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 阶段。B1–B8 已全部完成并实测；下一小步推进 `C 阶段`（C2 持久化工作流依赖图/优先级/取消传递 + C7/C9 认知资产核心：原证据/事实/解释/冲突/未知/修订/撤回与可验证抽象经验边界）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
