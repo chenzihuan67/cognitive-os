@@ -207,7 +207,7 @@ class Core:
                 raise ValueError("workflow not open")
             refs = request.dependencies + (() if request.parent is None else (request.parent,))
             for ref in refs:
-                if not db.execute("SELECT 1 FROM tasks WHERE id=? AND workflow=?",
+                if not db.execute("SELECT 1 FROM tasks WHERE id=? AND workflow=? AND revoked=0",
                                   (identifier(ref), request.workflow)).fetchone():
                     raise ValueError("foreign task")
             task = uuid4().hex
@@ -263,7 +263,10 @@ class Core:
             self._grant(db, row, node, pin)
             if capability is not None and capability != spec["capability"]:
                 raise PermissionError("capability mismatch")
-            if any(fetch(db, dep)[0]["state"] != "accepted" for dep in spec["dependencies"]):
+            dependencies = list(spec["dependencies"])
+            if spec["parent"] and spec["parent"] not in dependencies:
+                dependencies.append(spec["parent"])
+            if any(fetch(db, dep)[0]["state"] != "accepted" for dep in dependencies):
                 return None
             resources = RESOURCES[spec["capability"]]
             held = {r[0] for r in db.execute("SELECT resource FROM leases WHERE released IS NULL")}
@@ -404,21 +407,25 @@ class Core:
         self._owner(actor)
         with self._transaction() as db:
             db.row_factory = sqlite3.Row
-            row, _ = fetch(db, task)
-            if row["state"] == "accepted":
-                raise ValueError("accepted result is immutable")
-            if row["revoked"]:
-                return
-            attempt = row["current_attempt"]
-            db.execute("UPDATE tasks SET revoked=1 WHERE id=?", (task,))
-            event(db, task, "revoked", attempt)
-            if row["state"] == "admitted":
-                self._end(db, task, attempt, "cancelled", "not_sent", row["fingerprint"])
-            elif row["state"] in ("running", "unknown"):
-                self._transition(db, task, attempt, "cancel_requested")
-            else:
-                db.execute("UPDATE tasks SET state='cancelled' WHERE id=?", (task,))
-                event(db, task, "cancelled", attempt)
+            self._cancel(db, task)
+
+    def _cancel(self, db, task):
+        """Apply within the caller's write transaction, including a cascade."""
+        row, _ = fetch(db, task)
+        if row["state"] == "accepted":
+            raise ValueError("accepted result is immutable")
+        if row["revoked"]:
+            return
+        attempt = row["current_attempt"]
+        db.execute("UPDATE tasks SET revoked=1 WHERE id=?", (task,))
+        event(db, task, "revoked", attempt)
+        if row["state"] == "admitted":
+            self._end(db, task, attempt, "cancelled", "not_sent", row["fingerprint"])
+        elif row["state"] in ("running", "unknown"):
+            self._transition(db, task, attempt, "cancel_requested")
+        else:
+            db.execute("UPDATE tasks SET state='cancelled' WHERE id=?", (task,))
+            event(db, task, "cancelled", attempt)
 
     def confirm_stopped(self, actor, task, attempt, *, session, evidence_hash, verified_stopped):
         """Explicit owner attestation after checking the exact execution externally.

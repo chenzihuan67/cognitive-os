@@ -533,6 +533,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 旧 B7 路径 performance.sqlite3 与既有采集器实际写出的 performance-v1.sqlite3 不符，工作台摘要也始终显示未知。现复用真实 v1 采样库、指标白名单和有效时间窗，区分最近探针与有界历史。失败、过期、未来时间、缺失或异常库不冒充当前值；同秒替换、0 值、多卡不折算为任务指标，费用未知。查询不启动探测器。
 `python3 -B -m unittest tests.test_v4_telemetry tests.test_performance tests.test_b5_b7_telemetry_collab tests.test_t4_workbench tests.test_task_mcp` 16/16（1.641 s），06c Node 411/411（1955.435314 ms），V4-00 环境 `python3 -m tests_browser.task_core_workbench` 1/1，0 失败或跳过。git diff --check 通过。实际 Performance 文件和合成探针，Chromium 核对 0%、13.5 W 到失败未知，stdio MCP 核对多设备与工作台一致。未测真实设备，未默认启动新采集器。
 
+### V4-13a VERIFIED · 父依赖与撤销事务
+
+`python3 -B -m unittest tests.test_v4_workflow tests.test_task_core tests.test_c2_c7_c9_workflow_cognition tests.test_task_writes tests.test_v4_dialogue` 44/44（6.200 s），0 失败、错误、跳过，git diff --check 通过。仅指定 parent 的子任务也必须等待原件验收，失败原因可查，明确重授权成功后才放行。队列排除授权比任务早过期的情形。菱形依赖在同一写事务撤销，半途注入异常无部分撤销，拒绝错误角色及撤销后的新子项。排序是就绪建议，未保证任意负载下无饥饿。
+
 ## 当前检查点
 
-上一笔已回读提交 `e95cf99b9386f968f860b245ec5064be34bb1d75`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 13/15/26，修正 workflow_dag 与领取对父任务和过期授权判断不一致、control 事件分页错位。复跑核心、C2、MCP 及新增竞争测试，禁止引入第二套调度。
+上一笔已回读提交 `b0f0d3cb066db0281f970b8324fcd46bdd128798`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 26a 检查 control.py、mcp_server.py 事件序号、游标和边界，用已安装的官方 MCP Python SDK 通过本机 stdio 验证，禁止隧道、账号、费用和远程操作。
