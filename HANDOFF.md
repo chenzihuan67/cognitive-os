@@ -342,6 +342,15 @@ python3 -B -m unittest -v tests.test_task_mcp
 ```
 实测 4/4 通过（1.881 s，0 失败/错误/跳过），`git diff --check` 无输出。未对公网开放、未绕过授权。
 
+### A7 VERIFIED · 统一工作台多状态交互升级与真实 Chromium 多视口验收（Linux E2，非真实跨设备 E3）
+
+升级 `cognitive_os/task_core/overview.js`：统一工作台面板新增执行节点/CPU 槽位、成果库（已验收/待验收计数）、暂停原因、显式未知 GPU/成本指标、空态卡片、全状态明确下一步操作提示（`waiting_authorization` / `queued` / `waiting_resource` / `running` / `unknown` / `cancel_requested` / `review` / `accepted` / `failed` / `cancelled` / 重连失效）以及置灰未来能力房间（含对话入口与外部代理/模型安装/视听学习）。新增 `tests_browser/task_core_workbench.py` 以本机真实 `/usr/bin/google-chrome`（Playwright）实测桌面（1280×800）、平板（820×1180）、窄屏（390×844）无横向溢出、空态、置灰未来房间、完整点击闭环（提交 → 核对 → 授权 → 执行 → 独立核算验收 → 成果库计数更新）与会话失效重连提示。
+```sh
+node --check cognitive_os/task_core/overview.js && node --test tests/test_task_overview.mjs
+PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome python3 -m tests_browser.task_core_workbench
+```
+实测：语法通过、DOM 契约 3/3（183.36 ms）、真实 Chromium 多视口验收通过（`TASK_CORE_WORKBENCH_BROWSER_OK`），`git diff --check` 无输出。明确标注：仅 Linux Chromium 视口验收，不替代真实 Windows/Mac/iPad E3 跨设备验收。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `e32d5b7759c1c01051a99dbf153e608cbdd966f4`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A7`（产品级统一工作台信息架构与多状态明确下一步交互升级，保留置灰未来房间，并用真实 Chromium 实测桌面/窄屏/平板尺寸）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `4275614eff587bee2e2a2a839ddf2a493ffb21a7`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A8`（独立临时实例可更新/可恢复工程与故障注入：冷备、升级阻止、回退、冷启动、版本一致性、进程中断、未知任务、残留文件与恢复失败全覆盖）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。

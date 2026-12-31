@@ -1,0 +1,91 @@
+"""Real Linux Chromium multi-viewport verification for isolated task_core workbench (A7).
+
+Verifies desktop (1280x800), tablet (820x1180), and narrow (390x844) layouts,
+empty state, full interactive submit -> authorize -> execute -> review -> accepted flow,
+disabled future capability rooms, and session-loss reconnect guidance.
+Explicitly Linux Chromium E2 evidence; does not claim real Windows/Mac/iPad E3 acceptance.
+"""
+from contextlib import ExitStack
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, cpu
+from init_instance import initialize
+
+
+def main():
+    executable = os.environ.get("STUDIO_CHROMIUM_EXECUTABLE", "/usr/bin/google-chrome")
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        config = initialize(root / "a7_fixture")
+        core = Core(config, cpu.OWNER, slots=1)
+        core.workflow(cpu.OWNER, cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        with ExitStack() as stack:
+            http, url, _, _ = stack.enter_context(ship.workspaces(
+                config.parent, root, remote_port=0, observe_performance=False))
+            thread = Thread(target=http.serve_forever, args=(0.02,))
+            thread.start()
+            stack.callback(thread.join)
+            stack.callback(http.shutdown)
+
+            with sync_playwright() as p:
+                browser = p.chromium.launch(executable_path=executable, headless=True)
+                try:
+                    # 1) Verify empty state & disabled future rooms across desktop, tablet, and narrow viewports.
+                    for name, vp in (("desktop", {"width": 1280, "height": 800}),
+                                     ("tablet", {"width": 820, "height": 1180}),
+                                     ("narrow", {"width": 390, "height": 844})):
+                        ctx = browser.new_context(viewport=vp)
+                        page = ctx.new_page()
+                        page.goto(url, wait_until="networkidle")
+                        page.wait_for_selector("text=统一工作台 · 节点、成果与指标", timeout=10000)
+                        assert page.locator("text=当前无任务").is_visible(), f"{name}: missing empty state"
+                        assert page.locator("text=GPU 指标：未知 · 成本指标：未知").is_visible()
+                        assert page.get_by_role("button", name="外部代理与算力（未开放）").is_disabled()
+                        assert page.get_by_role("button", name="对话入口（未开放）").is_disabled()
+                        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{name}: horizontal overflow"
+                        ctx.close()
+
+                    # 2) Interactive E2 flow on desktop: submit -> authorize -> execute -> review -> accepted.
+                    ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+                    page = ctx.new_page()
+                    page.goto(url, wait_until="networkidle")
+                    page.wait_for_selector("text=提交差值计算", timeout=10000)
+                    inputs = page.locator("#workspaceRows input")
+                    inputs.nth(0).fill("84")
+                    inputs.nth(1).fill("37")
+                    page.get_by_role("button", name="提交差值计算").click()
+                    page.wait_for_selector("[data-state='waiting_authorization']", timeout=10000)
+
+                    page.get_by_role("button", name="核对计算").click()
+                    page.get_by_role("button", name="确认授权一次").click()
+                    page.wait_for_selector("[data-state='queued']", timeout=10000)
+
+                    page.get_by_role("button", name="核对计算").click()
+                    page.get_by_role("button", name="执行已授权计算").click()
+                    page.wait_for_selector("[data-state='review']", timeout=10000)
+
+                    page.get_by_role("button", name="核对计算").click()
+                    page.get_by_role("button", name="确认验收").wait_for(state="visible", timeout=10000)
+                    page.locator("#workspaceRows input").last.fill("47")
+                    page.get_by_role("button", name="确认验收").click()
+                    page.wait_for_selector("[data-state='accepted']", timeout=10000)
+                    assert page.locator("text=成果库：已验收 1 项 · 待验收 0 项").is_visible()
+
+                    # 3) Verify reconnect guidance when session is cleared.
+                    page.evaluate("sessionStorage.session = 'bad-session'")
+                    page.reload(wait_until="domcontentloaded")
+                    page.wait_for_selector("text=状态不可用，请刷新重连或从本机重新打开", timeout=10000)
+                    ctx.close()
+                finally:
+                    browser.close()
+    print("TASK_CORE_WORKBENCH_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()

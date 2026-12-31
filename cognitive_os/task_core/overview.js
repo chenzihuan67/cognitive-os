@@ -139,6 +139,20 @@ function detail(item, id) {
   item.append(area);
 }
 
+const nextStepHints = {
+  waiting_authorization: "下一步：点击「核对计算」并明确确认授权一次。",
+  queued: "下一步：点击「核对计算」执行已授权计算。",
+  waiting_resource: "等待资源释放后可执行。",
+  admitted: "已领取资源租约，等待执行开始。",
+  running: "运行中：请等待完成或刷新核对进度。",
+  cancel_requested: "已暂停：需核实外部进程已停止后再释放租约。",
+  unknown: "已暂停：结果待核实，需外部确认停机后再处理。",
+  review: "下一步：点击「核对计算」，输入独立核算值后确认验收或拒绝。",
+  accepted: "已验收：成果已固化。",
+  failed: "已失败：可核对事件并在确认停机后清理残留重试。",
+  cancelled: "已取消：可按需发起新请求。",
+};
+
 const pauseLabels = {
   unresolved_tasks: "存在未确认结束任务（阻止升级）",
   waiting_authorization: "存在待授权任务",
@@ -146,7 +160,7 @@ const pauseLabels = {
   pending_review: "存在待独立验收任务",
 };
 
-function workbenchPanel(list, wb) {
+function workbenchPanel(list, wb, tasks) {
   const panel = el("article", "", "card");
   const nodes = Array.isArray(wb.nodes) && wb.nodes.length
     ? wb.nodes.map(n => n.resource + "@" + n.node + "(" + n.phase + ")").join("、")
@@ -160,11 +174,15 @@ function workbenchPanel(list, wb) {
   const costText = wb.metrics && wb.metrics.cost && wb.metrics.cost.status !== "unknown"
     ? String(wb.metrics.cost.status)
     : "未知";
+  const acceptedCount = Array.isArray(tasks) ? tasks.filter(t => t.state === "accepted").length : 0;
+  const reviewCount = Array.isArray(tasks) ? tasks.filter(t => t.state === "review").length : 0;
+  const slots = wb.handoff && Number.isSafeInteger(wb.handoff.slots) ? wb.handoff.slots : 1;
   panel.append(
-    el("strong", "统一工作台 · 节点与指标"),
-    el("small", "执行节点/租约：" + nodes),
+    el("strong", "统一工作台 · 节点、成果与指标"),
+    el("small", "执行节点/租约：" + nodes + " · CPU 槽位：" + slots),
     el("small", "暂停原因：" + pauses),
-    el("small", "GPU 指标：" + gpuText + " · 成本指标：" + costText)
+    el("small", "GPU 指标：" + gpuText + " · 成本指标：" + costText),
+    el("small", "成果库：已验收 " + acceptedCount + " 项 · 待验收 " + reviewCount + " 项")
   );
   if (Array.isArray(wb.rooms) && wb.rooms.length) {
     const roomRow = el("div", "", "row");
@@ -173,6 +191,9 @@ function workbenchPanel(list, wb) {
       btn.disabled = room.enabled !== true;
       roomRow.append(btn);
     }
+    const dialogBtn = el("button", "对话入口（未开放）");
+    dialogBtn.disabled = true;
+    roomRow.append(dialogBtn);
     panel.append(roomRow);
   }
   list.append(panel);
@@ -191,8 +212,16 @@ async function reload() {
     byId("workspaceSummaryHint").textContent = enabled ?
       "仅允许固定整数差值。其余任务只读，未开放真实模型下载与远程访问。" : "此实例仅核对任务状态。";
     const list = document.createDocumentFragment();
-    if (data.workbench) workbenchPanel(list, data.workbench);
+    if (data.workbench) workbenchPanel(list, data.workbench, data.tasks);
     if (enabled) composer(list);
+    if (!data.tasks.length && data.workbench) {
+      const empty = el("article", "", "card");
+      empty.append(
+        el("strong", "当前无任务"),
+        el("small", enabled ? "下一步：可在上方输入被减数与减数并提交差值计算，或点击刷新核对。" : "当前为隔离只读视图，点击刷新核对最新状态。")
+      );
+      list.append(empty);
+    }
     for (const task of data.tasks) {
       const item = document.createElement("article");
       item.className = "card";
@@ -209,6 +238,9 @@ async function reload() {
           item.textContent += " · " + progress.completed + " / " + progress.total + " 字节";
         }
       }
+      if (data.workbench && nextStepHints[task.state]) {
+        item.append(el("small", nextStepHints[task.state]));
+      }
       if (enabled && task.cpu_difference === true) {
         item.dataset.state = task.state;
         detail(item, task.id);
@@ -219,7 +251,7 @@ async function reload() {
     total.textContent = data.tasks.length + " 项任务";
     status.textContent = "本机已连接";
   } catch {
-    status.textContent = "状态不可用，请刷新或从本机重新打开";
+    status.textContent = "状态不可用，请刷新重连或从本机重新打开";
   } finally {
     refresh.disabled = false;
   }
