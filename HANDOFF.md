@@ -417,6 +417,16 @@ python3 -B -m unittest -v tests.test_b4_documents_assets tests.test_a9_research_
 ```
 实测 3/3 通过（2.319 s，0 失败/错误/跳过），`git diff --check` 无输出。
 
+### B5+B6+B7 VERIFIED · 多节点接力 API、本机引擎实况核查与工作台/MCP 共用性能驾驶舱（E1/E2）
+
+- **B5**：在 `CoreWorkspace` 接入 `handoffAction`（`build` / `verify` 中立跨账号交接包），供工作台直接生成与核验断点包。
+- **B6 阻塞事实**：本 Linux VM 无 `ollama` 二进制与 NVIDIA GPU（已实查），不伪造实机下载或 GPU 推理；已保留 A3 `OllamaBridge` 环回协议适配与 A10 实机验收步骤。
+- **B7**：新增 `cognitive_os/task_core/telemetry.py`（Schema `cognitive-os-telemetry:1`），经 `CoreWorkspace`（`performanceQuery`）与 `mcp_server.py`（`task_core_performance`）共用同一版本化只读查询接口，准确输出真实任务运行耗时、槽位与活动租约，并严格区分 `observed` 与 `unknown`（无 `performance.sqlite3` 观测时不伪造 GPU/功耗/成本数值）。
+```sh
+python3 -B -m unittest -v tests.test_b5_b7_telemetry_collab tests.test_task_mcp
+```
+实测 5/5 通过（2.348 s，0 失败/错误/跳过），工作台 HTTP 与 MCP stdio 返回逐字段完全一致；`git diff --check` 无输出。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `c0f02abc17950862e457b116dd1a64df99598ee3`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 B/C 阶段。下一小步推进 `B5+B6+B7`（多节点协作与接力 API、本机引擎实况核查、工作台与 MCP 共用的版本化性能驾驶舱查询接口 `telemetry.py`）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `b38c6c41c343efdcf07647f81b92033ff473f139`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 B/C 阶段。下一小步推进 `B8`（真实 Chromium 多视口端到端闭环，覆盖模型中心、AI 对话、任务中心、空态/失败/重连与置灰未来房间）与 `C 阶段`（持久化工作流 DAG、认知资产核心、可修订学习边界与可靠性工程）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。

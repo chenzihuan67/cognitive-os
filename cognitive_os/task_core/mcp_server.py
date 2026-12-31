@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import sys
 
-from . import control, cpu, handoff, inspection, installation, integer
+from . import control, cpu, handoff, inspection, installation, integer, telemetry
 from .. import ship_update
 
 SUPPORTED_VERSIONS = ("2024-11-05", "2025-03-26")
@@ -105,6 +105,15 @@ def _tool_specs(allow_cpu_submit):
             },
         },
         {
+            "name": "task_core_performance",
+            "description": "Versioned read-only telemetry query (observed vs unknown GPU/cost/task metrics).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 200}},
+                "additionalProperties": False,
+            },
+        },
+        {
             "name": "task_core_cpu_inspect",
             "description": "Read-only inspection of a registered isolated CPU difference task.",
             "inputSchema": {
@@ -189,6 +198,10 @@ class TaskCoreMCPServer:
             if set(arguments) != {"revision_ref"}:
                 raise ValueError("unexpected arguments")
             return handoff.build_package(self.path, revision_ref=arguments["revision_ref"])
+        if name == "task_core_performance":
+            if not set(arguments) <= {"limit"}:
+                raise ValueError("unexpected arguments")
+            return telemetry.query(self.path, limit=arguments.get("limit", 50))
         if name == "task_core_cpu_inspect":
             if set(arguments) != {"task"}:
                 raise ValueError("unexpected arguments")

@@ -31,6 +31,26 @@ class CoreWorkspace:
         if action == "documentTask":
             from .document_domain import command
             return command(self.path, args)
+        if action == "performanceQuery":
+            from .telemetry import query
+            if type(args) is not dict or not set(args) <= {"limit"}:
+                raise ValueError("unexpected performanceQuery args")
+            return query(self.path, limit=args.get("limit", 50))
+        if action == "handoffAction":
+            from . import handoff
+            if type(args) is not dict:
+                raise ValueError("invalid handoffAction")
+            op = args.get("operation")
+            if op == "build":
+                return handoff.build_package(
+                    self.path,
+                    revision_ref=args["revision_ref"],
+                    blockers=args.get("blockers", ()),
+                    next_step=args.get("next_step", ""),
+                )
+            if op == "verify":
+                return handoff.verify_package(self.path, args["package"])
+            raise ValueError("unsupported handoffAction")
         if action == "remoteOwner" and type(args) is dict:
             return self.remote_access.owner(**args)
         raise MixedAuthority()
