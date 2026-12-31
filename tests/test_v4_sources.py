@@ -113,3 +113,12 @@ class Sources(unittest.TestCase):
                     self.post("review", **review, accept=True)
                 self.assertEqual(docs.inspect(self.path, task)["state"], "review")
                 self.assertEqual(self.post("review", **review, accept=False)["state"], "failed")
+
+    def test_list_validates_multiple_records_in_one_snapshot(self):
+        from unittest.mock import patch
+        tasks = [self.accepted("txt", "sample " + str(i), str(i), 1) for i in range(4)]
+        with patch.object(docs, "readonly", wraps=docs.readonly) as opened:
+            documents = docs.list_documents(self.path)
+        self.assertEqual([d["task"] for d in documents], tasks)
+        self.assertEqual(opened.call_count, 2)
+        self.assertTrue(all("units" in d for d in documents))

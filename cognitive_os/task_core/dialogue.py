@@ -337,7 +337,9 @@ def history(path, thread_id=None):
         ids = [r[0] for r in db.execute(
             "SELECT id FROM tasks WHERE workflow=? ORDER BY rowid", (FLOW,),
         ).fetchall()]
-    turns = [inspect_turn(path, tid) for tid in ids]
+        if any(not isinstance(tid, str) or not re.fullmatch(r"[a-f0-9]{32}", tid) for tid in ids):
+            raise ValueError("invalid task")
+        turns = [read_turn(db, path, tid) for tid in ids]
     if thread_id is not None:
         turns = [t for t in turns if t["thread_id"] == thread_id]
     return turns

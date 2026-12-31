@@ -359,7 +359,9 @@ def list_documents(path):
         raise PermissionError("isolated document workflow not enabled")
     with readonly(path) as db:
         ids = [r[0] for r in db.execute("SELECT id FROM tasks WHERE workflow=? ORDER BY rowid", (FLOW,)).fetchall()]
-    return [inspect(path, tid) for tid in ids]
+        if any(not isinstance(tid, str) or not re.fullmatch(r"[a-f0-9]{32}", tid) for tid in ids):
+            raise ValueError("invalid task")
+        return [read_record(db, path, *fetch(db, tid)) for tid in ids]
 
 
 def search(path, query, *, limit=20):

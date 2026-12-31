@@ -139,6 +139,15 @@ class DialogueHTTP(unittest.TestCase):
         again = Core(self.env.config, "owner")
         self.assertEqual(dialogue.history(again.path, "alpha")[-1], second)
 
+    def test_history_reads_every_turn_in_one_authority_snapshot(self):
+        from unittest.mock import patch
+        ids = [self.ready(i)["task"] for i in range(1, 5)]
+        with patch.object(dialogue, "readonly", wraps=dialogue.readonly) as opened:
+            turns = dialogue.history(self.env.core.path, "alpha")
+        self.assertEqual([t["task"] for t in turns], ids)
+        self.assertEqual(opened.call_count, 2)  # workflow gate plus a single list snapshot
+        self.assertFalse(self.env.calls)
+
     def test_regrant_keeps_history_but_refuses_stale_reference_before_storage(self):
         self.env.app.dialogue_engine = self.env.engine
         first = self.post("execute", **self.ready())
