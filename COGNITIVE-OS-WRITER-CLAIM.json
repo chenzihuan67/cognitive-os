@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-unified-chat",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T16:19:39.691Z",
@@ -10,11 +10,11 @@
   "pr": 6,
   "experimentBranch": "experiment/unified-conversation-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Energy candidate fully verified. New local and remote browser chat with synthetic replies/real task receipts passed, context tamper/role/withdrawal and draft tests passed; 407 Node regression passed before final presentation refinements. Full frozen checks pending.",
-  "next": "Commit exact new tree to independent ref, rerun all tests against freeze, no production promotion without separately verified candidate.",
+  "status": "Published 0339 still PR and feed; 5dfb8 verified. Independent bf8b9c4 cumulative conversation: bound first-turn and up to four receipts, tampered content rejected, current-question-only draft recovery, local+synthetic remote TLS browser passed with lost executed reply readback; 407 JS before final CSS/refinement. Frozen full regression pending.",
+  "next": "Verify frozen exact checkout and all previous browsers; Windows unavailable. No new signed publication until authorized.",
   "candidateTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
-  "experimentHead": "5dfb8d6b8fdcb732569ecc58022dedd2f49eb50b",
-  "experimentTree": "623e26fdee9020a6170930674bd795680911606c",
+  "experimentHead": "bf8b9c4561e9f79c6da678c476956b82dd213798",
+  "experimentTree": "d2f6155a4950462469575c907377016fefa1eea6",
   "verifiedAt": "2026-12-31T16:11:48.357Z",
   "publication": {
     "commit": "0339ea93b26be42d75e66506c4179a9a56abb064",
@@ -22,5 +22,6 @@
     "tag": "ship-signed-0339ea93b26be42d75e66506c4179a9a56abb064",
     "archiveSHA256": "4cee797d810fd431cb8c953fa101fc92080f3bfd51329a8e83fedaf74dea67ca",
     "archiveSize": 6459535
-  }
+  },
+  "releasedAt": "2026-12-31T16:20:43.467Z"
 }
