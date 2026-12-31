@@ -18,10 +18,19 @@ def validate(db, path):
     db.row_factory = sqlite3.Row
     try:
         owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
+        from . import projects
+        project_flows = set()
+        for project, in db.execute("SELECT project FROM workflows WHERE goal_ref=?", (projects.GOAL,)):
+            project_flows.add(projects.flow(project))
+            current = projects.summary(db, project)
+            for task, in db.execute("SELECT id FROM tasks WHERE workflow=?", (projects.flow(project),)):
+                seals = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='project_closed'",
+                                   (task,)).fetchall()
+                require([r[0] for r in seals] == ([current["seal"]] if current["state"] == "closed" else []))
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
             from . import cpu, dialogue, installation, document_domain
-            if row["workflow"] == cpu.FLOW:
+            if row["workflow"] == cpu.FLOW or row["workflow"] in project_flows:
                 validate_difference(db, row, path)
             elif row["workflow"] == installation.FLOW:
                 validate_install(db, row, path)

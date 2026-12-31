@@ -108,7 +108,7 @@ def readonly(path):
 def jobs(path, *, details=False, installs_only=False):
     """Expose states exactly. Unknown is not failed, and review is not success."""
     with readonly(path) as db:
-        rows = db.execute("""SELECT t.id,w.project,t.state,t.revoked,t.spec,t.fingerprint,t.workflow,
+        rows = db.execute("""SELECT t.id,w.project,t.state,t.revoked,t.spec,t.fingerprint,t.workflow,w.goal_ref,
             t.current_attempt,t.revision FROM tasks t LEFT JOIN workflows w ON t.workflow=w.id
             ORDER BY t.rowid""")
         results = []
@@ -133,7 +133,12 @@ def jobs(path, *, details=False, installs_only=False):
                     continue
                 elif capability == "cpu.difference.v1":
                     from .cpu import FLOW
-                    if row["workflow"] == FLOW:
+                    from . import projects
+                    if row["goal_ref"] == projects.GOAL:
+                        projects.check(db, row["project"])
+                        item["owner_project"] = row["project"]
+                        item["cpu_difference"] = True
+                    elif row["workflow"] == FLOW:
                         item["cpu_difference"] = True
             results.append(item)
         return results

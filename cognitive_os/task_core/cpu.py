@@ -9,7 +9,7 @@ import re
 import tempfile
 import time
 
-from . import Core, Request, digest, fetch, integer
+from . import Core, Request, digest, fetch, integer, projects
 from .inspection import existing, readonly, selecting
 from ..vault_candidate import plain, syncdir
 
@@ -81,13 +81,16 @@ def store_object(path, ref, data):
         syncdir(target.parent)
 
 
-def inspect(path, task, *, identity_only=False):
+def inspect(path, task, *, identity_only=False, project=None):
     from . import local
     if not isinstance(task, str) or not re.fullmatch("[a-f0-9]{32}", task):
         raise ValueError("invalid task")
     with readonly(path) as db:
         row, spec = fetch(db, task)
-        if (row["workflow"] != FLOW or spec["workflow"] != FLOW or spec["capability"] != local.CAPABILITY
+        workflow = FLOW if project is None else projects.flow(project)
+        if project is not None:
+            projects.check(db, project)
+        if (row["workflow"] != workflow or spec["workflow"] != workflow or spec["capability"] != local.CAPABILITY
                 or spec["input_ref"] != spec["input_hash"] or spec["max_attempts"] != 1):
             raise PermissionError("outside fixed CPU workflow")
         if identity_only:
@@ -120,6 +123,18 @@ def command(path, args):
         raise ValueError("invalid command")
     core = owner_core(path)
     operation = args.get("operation")
+    if operation in ("create_project", "projects", "close_project"):
+        return projects.command(core, args)
+    project = None
+    workflow = FLOW
+    if "project" in args:
+        args = args.copy()
+        project = args.pop("project")
+        workflow = projects.flow(project)
+        with readonly(path) as db:
+            state = projects.check(db, project)
+            if state == "closed" and operation != "inspect":
+                raise PermissionError("closed project is read-only")
     if operation == "submit":
         fields(args, "request", "values", "deadline")
         request = args["request"]
@@ -132,8 +147,8 @@ def command(path, args):
         ref = digest(data)
         store_object(path, ref, data)
         task = core.submit(OWNER, "cpu_" + request, Request(
-            FLOW, local.CAPABILITY, ref, ref, args["deadline"]))
-        return inspect(path, task)
+            workflow, local.CAPABILITY, ref, ref, args["deadline"]))
+        return inspect(path, task, project=project)
 
     task = args.get("task")
     if operation == "cancel":
@@ -141,10 +156,10 @@ def command(path, args):
         if args["confirmed"] is not True:
             raise PermissionError("confirmation required")
         # Withdrawal must work even when input or output bytes are damaged.
-        inspect(path, task, identity_only=True)
+        inspect(path, task, identity_only=True, project=project)
         core.cancel(OWNER, task)
-        return inspect(path, task, identity_only=True)
-    info = inspect(path, task)
+        return inspect(path, task, identity_only=True, project=project)
+    info = inspect(path, task, project=project)
     if operation == "inspect":
         fields(args, "task")
         return info
@@ -163,7 +178,7 @@ def command(path, args):
             raise PermissionError("execution refused")
         result = local.execute(core, task, info["values"],
                                lambda ref, data: store_object(path, ref, data))
-        return {**inspect(path, task), "executed": result is not None}
+        return {**inspect(path, task, project=project), "executed": result is not None}
     elif operation == "review":
         fields(args, "task", "attempt", "artifact_digest", "expected", "accept", "confirmed")
         integer(args["expected"], -2 * 10**15, 2 * 10**15)
@@ -180,4 +195,4 @@ def command(path, args):
                     evidence_hash=evidence, accept=args["accept"])
     else:
         raise ValueError("unsupported CPU operation")
-    return inspect(path, task)
+    return inspect(path, task, project=project)

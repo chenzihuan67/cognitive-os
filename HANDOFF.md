@@ -541,6 +541,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 已安装 requirements-oss-lab.txt 对应 mcp 1.29.0。`python3 -B -m unittest tests.test_v4_mcp_client tests.test_task_mcp tests.test_a2_unified_lifecycle tests.test_b5_b7_telemetry_collab` 初跑 7 通过、2 错误，发现协议已声明 cursor 但调用端仍拒绝，修复后 9/9（3.381 s），无失败、错误、跳过，git diff --check 通过。官方 ClientSession 启动真实 stdio 子进程，默认只读及显式允许 CPU 提交两种模式，提交仍待所有者授权。与工作台同一任务比对全部 66 个事件、尝试、回执及结果摘要，纠正旧接口误把纳秒时间当尝试号并截断至前 50 条的问题。默认读最近记录，显式 cursor=0 从头分页，纳秒字符串保精度。未验证实际账号、隧道、桌面应用或所有 SDK 实现。
 
+### V4-02a VERIFIED · CPU 项目结项边界
+
+`python3 -B -m unittest tests.test_v4_projects tests.test_task_writes tests.test_task_core tests.test_task_migration tests.test_task_mcp` 65/65（10.503 s），0 失败、错误、跳过。git diff --check 通过。复用 workflows、tasks、events 和现有产物。仅本机已启用差值能力。项目编号明确绑定任务，默认范围、错误项目、远程分发不得读项目原件。结项与新增提交竞争时只能一项生效；过期项目快照、未完成、未验收、未知、待停止、原件篡改均拒绝。验收后保持只读回查，冷备验证关闭记录。仅验证此领域和单一所有者，未实现多角色项目协作。
+
 ## 当前检查点
 
-上一笔已回读提交 `92567a2077012e6bf063a3b6f8d8cdb8960a2623`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 02/10 复核工作流项目边界和结项条件，限定独立新实例。仅可在所有任务结束且无未知租约时显式关闭，验证并发、错误角色、成果只读回查及旧入口兼容。
+上一笔已回读提交 `1e12cea76cbf3be682233e0cb1a05780d970eccf`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 02b 在原工作台 overview.js 和 tests_browser 验证新建、选择、执行、验收、结项和从全局找回，复跑 Node、工作台浏览器组及 02a。

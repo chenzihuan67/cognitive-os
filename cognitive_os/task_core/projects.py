@@ -1,0 +1,93 @@
+"""Isolated owner projects using only existing workflows, tasks and artifact receipts."""
+import json
+import re
+import sqlite3
+
+from . import Core, digest, event, fetch
+from .inspection import readonly
+
+GOAL = "owner_difference_project_v1"
+
+
+def flow(project):
+    if not isinstance(project, str) or not re.fullmatch("[a-f0-9]{32}", project):
+        raise ValueError("invalid project id")
+    return "difference_" + project
+
+
+def check(db, project):
+    row = db.execute("""SELECT state FROM workflows WHERE id=? AND project=?
+        AND goal_ref=? AND graph_version=1""", (flow(project), project, GOAL)).fetchone()
+    if not row or row[0] not in ("open", "closed"):
+        raise PermissionError("unknown owner project")
+    return row[0]
+
+
+def summary(db, project):
+    state = check(db, project)
+    receipts = []
+    blocked = []
+    for row in db.execute("SELECT * FROM tasks WHERE workflow=? ORDER BY rowid", (flow(project),)):
+        task = row["id"]
+        _, spec = fetch(db, task)
+        if spec["workflow"] != flow(project) or spec["capability"] != "cpu.difference.v1":
+            raise ValueError("inconsistent project")
+        receipt = None
+        if row["state"] == "accepted":
+            art = Core._artifact(db, task, row)
+            if art["project"] != project:
+                raise ValueError("wrong artifact project")
+            receipt = art["digest"]
+        elif row["state"] != "cancelled":
+            blocked.append(task)
+        receipts.append([task, row["state"], row["fingerprint"], row["current_attempt"], receipt])
+    for held in db.execute("""SELECT DISTINCT t.id FROM attempts a JOIN tasks t ON a.task=t.id
+            LEFT JOIN leases l ON l.attempt=a.id LEFT JOIN stops s ON s.attempt=a.id
+            WHERE t.workflow=? AND (a.ended IS NULL OR s.at IS NULL OR s.at!=a.ended
+            OR l.released IS NULL)""", (flow(project),)):
+        if held[0] not in blocked:
+            blocked.append(held[0])
+    if state == "closed" and blocked:
+        raise ValueError("closed project has unresolved work")
+    seal = digest(json.dumps([project, receipts], separators=(",", ":")).encode())
+    return dict(project=project, state=state, tasks=len(receipts),
+                accepted=sum(r[1] == "accepted" for r in receipts), blocked=blocked, seal=seal)
+
+
+def listing(path):
+    with readonly(path) as db:
+        return [summary(db, row[0]) for row in db.execute(
+            "SELECT project FROM workflows WHERE goal_ref=? ORDER BY rowid", (GOAL,))]
+
+
+def command(core, args):
+    from . import cpu
+    from .archive import validate_difference, validate_task
+    if core.owner != cpu.OWNER or not cpu.enabled(core.path):
+        raise PermissionError("isolated owner workflow required")
+    operation = args["operation"]
+    if operation == "projects":
+        cpu.fields(args)
+        return {"projects": listing(core.path)}
+    project = args.get("project")
+    workflow = flow(project)
+    if args.get("confirmed") is not True:
+        raise PermissionError("explicit project confirmation required")
+    with core._transaction() as db:
+        db.row_factory = sqlite3.Row
+        if operation == "create_project":
+            cpu.fields(args, "project", "confirmed")
+            db.execute("INSERT OR IGNORE INTO workflows VALUES(?,?,?,1,'open')", (workflow, project, GOAL))
+            return summary(db, project)
+        cpu.fields(args, "project", "seal", "confirmed")
+        current = summary(db, project)
+        if operation != "close_project" or current["blocked"] or current["seal"] != args["seal"]:
+            raise PermissionError("stale or incomplete project")
+        if current["state"] == "closed":
+            return current
+        for row in db.execute("SELECT * FROM tasks WHERE workflow=?", (workflow,)):
+            validate_task(db, row, core.owner, core.slots)
+            validate_difference(db, row, core.path)
+            event(db, row["id"], "project_closed", receipt=current["seal"])
+        db.execute("UPDATE workflows SET state='closed' WHERE id=?", (workflow,))
+        return summary(db, project)
