@@ -1,6 +1,6 @@
 """A3 deterministic local HTTP server verification for OllamaBridge.
 
-Uses a local loopback test HTTP server mimicking Ollama's /api/pull, /api/show,
+Uses a local loopback test HTTP server mimicking Ollama's /api/pull, /api/tags,
 /api/generate, and /api/delete endpoints. Explicitly E1/E2 protocol verification;
 does not claim real Ollama binary download or 3090 GPU acceptance.
 """
@@ -25,9 +25,12 @@ class _FakeOllamaState:
     def __init__(self, expected_digest):
         self.expected_digest = expected_digest
         self.pull_mode = "ok"
-        self.show_digest = expected_digest
+        self.tag_digest = expected_digest
         self.infer_mode = "ok"
         self.deleted = []
+        self.requests = []
+        self.snapshots = []
+        self.on_tags = None
 
 
 def _make_handler(state):
@@ -47,10 +50,22 @@ def _make_handler(state):
             self.end_headers()
             self.wfile.write(raw)
 
+        def do_GET(self):
+            state.requests.append(self.path)
+            if self.path != "/api/tags":
+                return self._send_json(404, {})
+            if state.on_tags:
+                state.on_tags()
+            if state.snapshots:
+                return self._send_json(200, state.snapshots.pop(0))
+            return self._send_json(200, {"models": [{"name": state.model, "model": state.model,
+                                                      "digest": "sha256:" + state.tag_digest}]})
+
         def do_POST(self):
+            state.requests.append(self.path)
             req = self._json()
             if self.path == "/api/pull":
-                if state.pull_mode == "http500":
+                if req.get("model") != state.model or state.pull_mode == "http500":
                     return self._send_json(500, {"error": "engine failure"})
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-ndjson")
@@ -75,8 +90,6 @@ def _make_handler(state):
                     self.wfile.write((json.dumps(item) + "\n").encode())
                     self.wfile.flush()
                 return
-            if self.path == "/api/show":
-                return self._send_json(200, {"digest": "sha256:" + state.show_digest})
             if self.path == "/api/generate":
                 if state.infer_mode == "wrong_model":
                     return self._send_json(200, {"model": "other:1b", "response": "hi", "done": True})
@@ -108,6 +121,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.model = "qwen3.5:9b"
         self.digest = digest(b"pinned-ollama-manifest-v1")
         self.state = _FakeOllamaState(self.digest)
+        self.state.model = self.model
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(self.state))
         self.thread = Thread(target=self.server.serve_forever, args=(0.02,), daemon=True)
         self.thread.start()
@@ -134,7 +148,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
         large = {"digest": "sha256:" + "2"*64, "size": 180,
                  "mediaType": "application/vnd.ollama.image.model"}
         raw = json.dumps({"config": small, "layers": [large, large]}).encode()
-        self.digest = digest(raw)
+        self.digest = self.state.tag_digest = digest(raw)
         task, spec = self._ready_pull("layers")
         self.state.pull_mode = "layers"
 
@@ -170,6 +184,57 @@ class A3OllamaBridgeTests(unittest.TestCase):
         records = [json.loads(e[4]) for e in self.core.events("owner", task) if e[2] == "install_progress"]
         self.assertIn("engine_verifying", [r["phase"] for r in records])
         self.assertTrue(all(r["total"] is None for r in records))
+
+    def test_first_install_requires_exact_postflight(self):
+        task, spec = self._ready_pull("first")
+        self.state.snapshots = [{"models": []}]
+        result = self.bridge.pull_task(self.core, task, model=self.model,
+                                       expected_digest=self.digest, input_bytes=spec)
+        self.assertEqual(result["state"], "review")
+        self.assertEqual(self.state.requests, ["/api/tags", "/api/pull", "/api/tags"])
+
+    def test_catalog_veto_before_and_after_execution(self):
+        row = {"name": self.model, "digest": self.digest}
+        good = {"models": [row]}
+        bad = [{"models": [dict(row, digest="0"*64)]}, {"models": [row, row]},
+               {"models": [row, dict(row, name="library/" + self.model)]},
+               {"models": [dict(row, model="other")]}, {"models": [dict(row, remote_host="remote")]},
+               {"models": [None]}, dict(good, error="inventory failed"), {"models": []}]
+        for pull in (True, False):
+            for after in (False, True):
+                for index, snapshot in enumerate(bad):
+                    if pull and not after and snapshot == {"models": []}:
+                        continue
+                    with self.subTest(pull=pull, after=after, index=index):
+                        self.state.requests.clear()
+                        self.state.snapshots = ([good] if after else []) + [snapshot]
+                        key = f"case_{pull}_{after}_{index}"
+                        task, data = self._ready_pull(key) if pull else self._ready_infer(key)
+                        call = self.bridge.pull_task if pull else self.bridge.infer_task
+                        kwargs = {"input_bytes": data} if pull else {"prompt_bytes": data}
+                        with self.assertRaises(UnconfirmedVersion):
+                            call(self.core, task, model=self.model, expected_digest=self.digest, **kwargs)
+                        expected = ["/api/tags"]
+                        if after:
+                            expected.extend(["/api/pull" if pull else "/api/generate", "/api/tags"])
+                        self.assertEqual(self.state.requests, expected)
+                        status = self.core.status("owner", task)
+                        self.assertEqual(status["state"], "unknown")
+                        self.assertTrue(engine_busy(self.core.path))
+                        attempt = status["current_attempt"]
+                        rec = self.core.attempt_record("owner", task, attempt)
+                        self.core.confirm_stopped("owner", task, attempt, session=rec["session_ref"],
+                                                  evidence_hash=digest(b"fixture stopped"), verified_stopped=True)
+
+    def test_revoked_during_version_check(self):
+        task, prompt = self._ready_infer("revoked")
+        self.state.on_tags = lambda: self.core.cancel("owner", task)
+        with self.assertRaises(PermissionError):
+            self.bridge.infer_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                   prompt_bytes=prompt)
+        self.assertEqual(self.state.requests, ["/api/tags"])
+        self.assertEqual(self.core.status("owner", task)["state"], "cancel_requested")
+        self.assertTrue(engine_busy(self.core.path))
 
     def test_refuses_non_loopback_host(self):
         with self.assertRaises(ValueError):
@@ -245,19 +310,19 @@ class A3OllamaBridgeTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model="other:1b",
                                              confirmed=True, exclusive_store=isolated)
-        self.state.show_digest = "0"*64
+        self.state.tag_digest = "0"*64
         with self.assertRaises(UnconfirmedVersion):
             self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model,
                                              confirmed=True, exclusive_store=isolated)
         self.assertFalse(self.state.deleted)
-        self.state.show_digest = self.digest
+        self.state.tag_digest = self.digest
         self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model,
                                          confirmed=True, exclusive_store=isolated)
         self.assertEqual(self.state.deleted, [self.model])
 
-        # Wrong digest on /api/show -> UnconfirmedVersion -> unknown & leases held.
+        # Wrong digest on /api/tags -> UnconfirmedVersion -> unknown & leases held.
         self.state.pull_mode = "ok"
-        self.state.show_digest = "0" * 64
+        self.state.tag_digest = "0" * 64
         t2, spec2 = self._ready_pull("pull_bad_digest")
         with self.assertRaises(UnconfirmedVersion):
             self.bridge.pull_task(self.core, t2, model=self.model, expected_digest=self.digest, input_bytes=spec2)
@@ -268,7 +333,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
                                   evidence_hash=digest(b"stopped-bad-digest"), verified_stopped=True)
 
         # Inference fails closed on mismatched model and incomplete response.
-        self.state.show_digest = self.digest
+        self.state.tag_digest = self.digest
         self.state.infer_mode = "wrong_model"
         ti1, p1 = self._ready_infer("inf_wrong_model")
         with self.assertRaises(UnconfirmedModel):

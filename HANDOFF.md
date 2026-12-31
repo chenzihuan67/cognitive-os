@@ -587,6 +587,12 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 E3 全部未获实机证据，隔离分支不能替换正式版。真实 Windows / 3090 / Ollama、模型下载及清理、外部账号或计费、真实授权客户端、Mac/iPad、签名升级与回退均须另行授权和独立验证。未更改现行候选、主干、CI 或部署。A10 旧说明中的清理还需独占存储证明，不能只凭停机删除。
 
+### V4-07a · 本机标签核验与 R2 补验
+
+前任停止，协调分支 4285272 RELEASED，开发 HEAD b137022、父 9d80453、候选 1a31a27 和 PR #6 草稿一致。冷启动按 R2 末节四模块 14/14（3.688 s）、迁移 7/7，CAS 认领 309162e。Linux Python 3.12.14 在未改动的 b137022 独立目录重跑 R2 末条冻结命令（python3），246/246（116.104 s），前后干净。此结果仅补验交接版本。
+
+另建工作树执行 `python3 -B -m unittest tests.test_a3_ollama_bridge tests.test_v4_dialogue` 13/13（4.729 s），无失败、错误、跳过，git diff --check 通过。按 [Ollama 列表](https://docs.ollama.com/api/tags) 使用 GET /api/tags，替换 /api/show 假定摘要，拉取前允许空目录，完成后和生成前后要求唯一精确本地版本，复用到对话和原有独占清理校验。环回夹具覆盖别名、重复、错版、远端条目、返回错误、查询间换版及撤权。未确认保持 unknown 和租约。前后采样无法排除期间换版再还原，不保证引擎原子锁定，未连接真实服务。
+
 ## 当前检查点
 
-上一笔已回读提交 `9d80453e9fb260cf3906332d68dd55889a86cd6c`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。当前暂停。继任者须先获授权，按上方协议只读核验 HEAD、父提交、RELEASED 与前任停止，在干净 checkout 重跑 `python3 -B -m unittest tests.test_v4_retrieval tests.test_v4_handoff tests.test_v4_nodes tests.test_v4_acp` 和迁移探针；写前再 CAS 认领。下一小项 07，仅检查 cognitive_os/task_core/ollama_bridge.py 和 tests/test_a3_ollama_bridge.py 中 pull/infer 的版本来源，按官方 /api/tags 离线夹具复验错版、歧义、执行前后换版及未确认结果，运行 `python3 -B -m unittest tests.test_a3_ollama_bridge tests.test_v4_dialogue`。不接真实服务，不触碰发布门槛。
+上一笔已回读提交 `b13702239f67785b52839e1fdc36ff0c25d14bd1`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 06，核对追问在模型重新许可后是否登记了无法执行的任务。

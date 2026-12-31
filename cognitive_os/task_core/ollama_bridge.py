@@ -11,7 +11,7 @@ from uuid import uuid4
 from types import SimpleNamespace
 
 from . import Core, check_hash, digest, identifier, inspection, installation
-from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion
+from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_key
 
 PULL_NODE = "local-ollama-installer"
 INFER_NODE = "local-ollama-inference"
@@ -98,14 +98,30 @@ class OllamaBridge:
         finally:
             conn.close()
 
-    def _verify_model_digest(self, model, expected_digest):
-        info = self._request_json("POST", "/api/show", {"name": model})
-        reported = info.get("digest", "")
-        if isinstance(reported, str) and reported.startswith("sha256:"):
-            reported = reported.removeprefix("sha256:")
-        if reported != expected_digest:
-            raise UnconfirmedVersion("model digest mismatch")
-        return info
+    def _verify_model_digest(self, model, expected_digest, *, allow_absent=False):
+        """Aliases can veto an operation, but only an exact local tag can verify it."""
+        key = catalog_key(model)
+        if not key or key.endswith((":cloud", "-cloud")):
+            raise UnconfirmedVersion("local model required")
+        catalog = self._request_json("GET", "/api/tags")
+        rows = catalog.get("models")
+        if "error" in catalog or type(rows) is not list:
+            raise UnconfirmedVersion("model inventory unavailable")
+        found = False
+        for row in rows:
+            if type(row) is not dict or not catalog_key(row.get("name")):
+                raise UnconfirmedVersion("invalid model inventory")
+            name = row["name"]
+            alias = row.get("model", name)
+            if key not in (catalog_key(name), catalog_key(alias)):
+                continue
+            if (found or name != model or alias != model or row.get("remote_host")
+                    or row.get("remote_model")
+                    or row.get("digest") not in (expected_digest, "sha256:" + expected_digest)):
+                raise UnconfirmedVersion("ambiguous or changed local model")
+            found = True
+        if not found and not allow_absent:
+            raise UnconfirmedVersion("missing local model")
 
     def pull_task(self, core, task, *, model, expected_digest, input_bytes, hook=None,
                   manifest_bytes=None, expected_size=None):
@@ -125,11 +141,14 @@ class OllamaBridge:
         try:
             report = installation.reporter(core, ticket)
             report("manifest_check")
+            self._verify_model_digest(model, expected_digest, allow_absent=True)
+            if not core.dispatch_current(ticket, PULL_NODE, pin):
+                raise PermissionError("pull no longer authorized")
             conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
             saw_success = False
             counts = {}
             try:
-                body = json.dumps({"name": model, "stream": True}).encode("utf-8")
+                body = json.dumps({"model": model, "stream": True}).encode("utf-8")
                 conn.request("POST", "/api/pull", body, {"Content-Type": "application/json"})
                 resp = conn.getresponse()
                 if resp.status != 200:
@@ -197,6 +216,8 @@ class OllamaBridge:
             return None
         try:
             self._verify_model_digest(model, expected_digest)
+            if not core.dispatch_current(ticket, INFER_NODE, pin):
+                raise PermissionError("inference no longer authorized")
             prompt = prompt_bytes.decode("utf-8")
             resp = self._request_json("POST", "/api/generate", {
                 "model": model, "prompt": prompt, "stream": False,
@@ -204,8 +225,10 @@ class OllamaBridge:
             if resp.get("model") != model:
                 raise UnconfirmedModel("engine returned mismatched model")
             text = resp.get("response")
-            if resp.get("done") is not True or not isinstance(text, str) or not text:
+            if ("error" in resp or resp.get("done") is not True or resp.get("done_reason", "stop") != "stop"
+                    or not isinstance(text, str) or not text.strip()):
                 raise IncompleteText("incomplete generation response")
+            self._verify_model_digest(model, expected_digest)
             output = json.dumps({
                 "model": model,
                 "digest": expected_digest,
@@ -253,15 +276,7 @@ class OllamaBridge:
         check_hash(expected_digest)
         tag = model + ":latest"
 
-        def check_version():
-            tags = self._request_json("GET", "/api/tags").get("models")
-            if type(tags) is not list:
-                raise ValueError("model list unavailable")
-            matches = [item.get("digest") for item in tags if type(item) is dict and item.get("name") == tag]
-            if matches not in ([expected_digest], ["sha256:" + expected_digest]):
-                raise UnconfirmedVersion("missing, ambiguous or changed version")
-
-        check_version()
+        self._verify_model_digest(tag, expected_digest)
         before_send()
         response = self._request_json("POST", "/api/chat", {
             "model": tag, "messages": messages, "stream": False, "keep_alive": 0,
@@ -272,5 +287,5 @@ class OllamaBridge:
                 or message.get("role") != "assistant" or message.get("tool_calls")
                 or type(message.get("content")) is not str or not message["content"].strip()):
             raise IncompleteText("incomplete chat receipt")
-        check_version()
+        self._verify_model_digest(tag, expected_digest)
         return message["content"]
