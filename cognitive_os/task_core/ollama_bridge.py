@@ -1,0 +1,198 @@
+"""Thin loopback-only Ollama install & inference bridge for task_core.Core.
+
+Reuses Ollama HTTP/NDJSON conventions and pinned-digest fail-closed rules
+from cognitive_os.ollama_adapter / studio_install. Never connects to non-loopback
+hosts, never auto-accepts or auto-grants model permissions, and always holds
+Core resource leases on uncertain outcomes until explicit owner confirm_stopped.
+"""
+from http.client import HTTPConnection, HTTPException
+import json
+from uuid import uuid4
+
+from . import Core, check_hash, digest, identifier, inspection, installation
+from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion
+
+PULL_NODE = "local-ollama-installer"
+INFER_NODE = "local-ollama-inference"
+MAX_LINE_BYTES = 65536
+MAX_BODY_BYTES = 4 * 1024 * 1024
+
+
+def pull_pin(model, expected_digest):
+    check_hash(expected_digest)
+    if not isinstance(model, str) or not 1 <= len(model) <= 128:
+        raise ValueError("invalid model tag")
+    return digest(f"ollama-pull-v1:{model}:{expected_digest}".encode())
+
+
+def infer_pin(model, expected_digest):
+    check_hash(expected_digest)
+    if not isinstance(model, str) or not 1 <= len(model) <= 128:
+        raise ValueError("invalid model tag")
+    return digest(f"ollama-infer-v1:{model}:{expected_digest}".encode())
+
+
+def engine_busy(path):
+    """Read-only check whether tasks.sqlite3 holds any GPU or Ollama engine lease."""
+    with inspection.readonly(path) as db:
+        return bool(db.execute(
+            "SELECT 1 FROM leases WHERE released IS NULL AND resource IN ('gpu:0','engine:ollama') LIMIT 1"
+        ).fetchone())
+
+
+class OllamaBridge:
+    def __init__(self, host="127.0.0.1", port=11434, *, timeout=10):
+        if host not in ("127.0.0.1", "localhost"):
+            raise ValueError("OllamaBridge only allows loopback host")
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError("invalid loopback port")
+        self.host = host
+        self.port = port
+        self.timeout = timeout
+
+    def _request_json(self, method, path, payload=None):
+        conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
+        try:
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+            headers = {"Content-Type": "application/json"} if body is not None else {}
+            conn.request(method, path, body, headers)
+            resp = conn.getresponse()
+            raw = resp.read(MAX_BODY_BYTES + 1)
+            if resp.status != 200:
+                raise ValueError(f"Ollama HTTP {resp.status}")
+            if len(raw) > MAX_BODY_BYTES:
+                raise ValueError("Ollama response exceeds limit")
+            if not raw:
+                return {}
+            data = json.loads(raw)
+            if type(data) is not dict:
+                raise ValueError("unexpected Ollama response")
+            return data
+        finally:
+            conn.close()
+
+    def _verify_model_digest(self, model, expected_digest):
+        info = self._request_json("POST", "/api/show", {"name": model})
+        reported = info.get("digest", "")
+        if isinstance(reported, str) and reported.startswith("sha256:"):
+            reported = reported.removeprefix("sha256:")
+        if reported != expected_digest:
+            raise UnconfirmedVersion("model digest mismatch")
+        return info
+
+    def pull_task(self, core, task, *, model, expected_digest, input_bytes, hook=None):
+        """Stream Ollama /api/pull under model.install.v1 leases, stopping at review."""
+        if not isinstance(core, Core):
+            raise ValueError("expected Core")
+        pin = pull_pin(model, expected_digest)
+        ticket = core.claim(task, PULL_NODE, pin, capability="model.install.v1")
+        if ticket is None:
+            return None
+        session = uuid4().hex
+        if not core.dispatch(ticket, PULL_NODE, pin, input_bytes, session):
+            return None
+        try:
+            report = installation.reporter(core, ticket)
+            report("manifest_check")
+            conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
+            saw_success = False
+            last_completed = 0
+            try:
+                body = json.dumps({"name": model, "stream": True}).encode("utf-8")
+                conn.request("POST", "/api/pull", body, {"Content-Type": "application/json"})
+                resp = conn.getresponse()
+                if resp.status != 200:
+                    raise ValueError(f"pull HTTP {resp.status}")
+                while True:
+                    line = resp.readline(MAX_LINE_BYTES + 1)
+                    if not line:
+                        break
+                    if len(line) > MAX_LINE_BYTES:
+                        raise ValueError("pull stream line too large")
+                    text = line.strip()
+                    if not text:
+                        continue
+                    chunk = json.loads(text)
+                    if type(chunk) is not dict or "error" in chunk:
+                        raise ValueError("pull stream reported error")
+                    st = chunk.get("status", "")
+                    total = chunk.get("total")
+                    completed = chunk.get("completed")
+                    if (isinstance(st, str) and st.startswith("pulling")
+                            and type(total) is int and type(completed) is int
+                            and total > 0 and 0 <= completed <= total and completed >= last_completed):
+                        last_completed = completed
+                        report("downloading", completed, total)
+                    elif st == "verifying sha256 digest":
+                        report("verifying")
+                    elif st == "success":
+                        saw_success = True
+                        report("download_complete")
+                    if hook is not None:
+                        hook(ticket, session, st)
+            finally:
+                conn.close()
+            if not saw_success:
+                raise ValueError("pull stream ended without success")
+            self._verify_model_digest(model, expected_digest)
+            report("model_check")
+            receipt = json.dumps({
+                "attempt": ticket.attempt,
+                "model": model,
+                "digest": expected_digest,
+                "engine": "ollama",
+            }, sort_keys=True, separators=(",", ":")).encode()
+            core.completed(ticket, PULL_NODE, pin, session, ticket.attempt, receipt)
+            return core.status(core.owner, task)
+        except Exception:
+            core.lost(ticket)
+            raise
+
+    def infer_task(self, core, task, *, model, expected_digest, prompt_bytes):
+        """Run pinned local Ollama /api/generate under gpu.text.v1 leases, stopping at review."""
+        if not isinstance(core, Core) or type(prompt_bytes) is not bytes:
+            raise ValueError("invalid inference arguments")
+        pin = infer_pin(model, expected_digest)
+        ticket = core.claim(task, INFER_NODE, pin, capability="gpu.text.v1")
+        if ticket is None:
+            return None
+        session = uuid4().hex
+        if not core.dispatch(ticket, INFER_NODE, pin, prompt_bytes, session):
+            return None
+        try:
+            self._verify_model_digest(model, expected_digest)
+            prompt = prompt_bytes.decode("utf-8")
+            resp = self._request_json("POST", "/api/generate", {
+                "model": model, "prompt": prompt, "stream": False,
+            })
+            if resp.get("model") != model:
+                raise UnconfirmedModel("engine returned mismatched model")
+            text = resp.get("response")
+            if resp.get("done") is not True or not isinstance(text, str) or not text:
+                raise IncompleteText("incomplete generation response")
+            output = json.dumps({
+                "model": model,
+                "digest": expected_digest,
+                "response": text,
+                "eval_count": resp.get("eval_count"),
+            }, sort_keys=True, separators=(",", ":")).encode()
+            core.completed(ticket, INFER_NODE, pin, session, ticket.attempt, output)
+            return core.status(core.owner, task), output
+        except Exception:
+            core.lost(ticket)
+            raise
+
+    def delete_stopped_model(self, core, task, attempt, *, model, confirmed):
+        """Delete model on loopback Ollama only after failed/cancelled install is confirmed stopped."""
+        if not isinstance(core, Core) or confirmed is not True:
+            raise PermissionError("explicit cleanup confirmation required")
+        identifier(task)
+        identifier(attempt)
+        status = core.status(core.owner, task)
+        if status["state"] not in ("failed", "cancelled"):
+            raise PermissionError("can only delete model for failed or cancelled install")
+        rec = core.attempt_record(core.owner, task, attempt)
+        if rec["ended"] is None or not rec["stop_source"]:
+            raise PermissionError("attempt stop not verified")
+        self._request_json("DELETE", "/api/delete", {"name": model})
+        return {"deleted": True, "model": model, "task": task, "attempt": attempt}

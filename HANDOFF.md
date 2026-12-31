@@ -310,6 +310,14 @@ python3 -B -m tests.probe_task_migration
 ```
 实测 2/2 通过（3.761 s）、迁入准入 7/7，零失败/错误/跳过；`git diff --check` 无输出。
 
+### A3 VERIFIED · 最薄 Ollama 安装与推理适配层（本地确定 HTTP 协议实测，非实机下载）
+
+复用 `cognitive_os/ollama_adapter.py` 与 `studio_install.py` 的环回约束、摘要 pin 及 `UnconfirmedVersion` / `UnconfirmedModel` / `IncompleteText` 语义，新增 `cognitive_os/task_core/ollama_bridge.py`（`OllamaBridge`、`pull_task`、`infer_task`、`delete_stopped_model`、`engine_busy`）：仅允许 `127.0.0.1`/`localhost`，下载流式进度绑定当前尝试与租约、完成后停在 `review`（不自动接受/授权），流中断/错摘要/残缺响应均转 `unknown` 并保持租约直至显式 `confirm_stopped`；`delete_stopped_model` 仅允许已核实停止的失败/取消尝试。新增 `tests/test_a3_ollama_bridge.py` 以本地确定 `ThreadingHTTPServer` 实测。
+```sh
+python3 -B -m unittest -v tests.test_a3_ollama_bridge
+```
+实测 3/3 通过（0.928 s，0 失败/错误/跳过），`git diff --check` 无输出。本环境无真实 Ollama 引擎与 3090 GPU，实机验收步骤将统一纳入 A10 实机交接清单。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `e30b31895dc48ff59d9f7ea902de2c7dbbc2a13a`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A3`（复用既有 Ollama 下载/校验/许可/推理/清理边界，实现真实引擎可接入的最薄适配层，并以本地确定 HTTP 服务实测流式进度、中断、异常、核对、重复申请、清理与租约）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `5cc61fc8a1ba39d749c6c5f05742e0c1af6f9ab2`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A4`（多节点协作基础：`NodeDriver`、能力登记、账号/计费主体隔离、额度窗口、预算、任务派发/回执/取消/不确定态及 ACP 协议可替换适配器）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。

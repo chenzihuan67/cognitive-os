@@ -1,0 +1,225 @@
+"""A3 deterministic local HTTP server verification for OllamaBridge.
+
+Uses a local loopback test HTTP server mimicking Ollama's /api/pull, /api/show,
+/api/generate, and /api/delete endpoints. Explicitly E1/E2 protocol verification;
+does not claim real Ollama binary download or 3090 GPU acceptance.
+"""
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
+import time
+import unittest
+
+from cognitive_os.ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion
+from cognitive_os.task_core import Core, Request, digest, inspection
+from cognitive_os.task_core.ollama_bridge import (
+    INFER_NODE, PULL_NODE, OllamaBridge, engine_busy, infer_pin, pull_pin,
+)
+from init_instance import initialize
+
+
+class _FakeOllamaState:
+    def __init__(self, expected_digest):
+        self.expected_digest = expected_digest
+        self.pull_mode = "ok"
+        self.show_digest = expected_digest
+        self.infer_mode = "ok"
+        self.deleted = []
+
+
+def _make_handler(state):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def _json(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            return json.loads(self.rfile.read(length)) if length else {}
+
+        def _send_json(self, code, obj):
+            raw = json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self):
+            req = self._json()
+            if self.path == "/api/pull":
+                if state.pull_mode == "http500":
+                    return self._send_json(500, {"error": "engine failure"})
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.end_headers()
+                lines = [
+                    {"status": "pulling manifest"},
+                    {"status": "pulling layer", "completed": 40, "total": 100},
+                    {"status": "pulling layer", "completed": 100, "total": 100},
+                ]
+                if state.pull_mode == "stream_error":
+                    lines.append({"error": "connection reset"})
+                elif state.pull_mode == "truncated":
+                    pass
+                else:
+                    lines.extend([
+                        {"status": "verifying sha256 digest"},
+                        {"status": "success"},
+                    ])
+                for item in lines:
+                    self.wfile.write((json.dumps(item) + "\n").encode())
+                    self.wfile.flush()
+                return
+            if self.path == "/api/show":
+                return self._send_json(200, {"digest": "sha256:" + state.show_digest})
+            if self.path == "/api/generate":
+                if state.infer_mode == "wrong_model":
+                    return self._send_json(200, {"model": "other:1b", "response": "hi", "done": True})
+                if state.infer_mode == "incomplete":
+                    return self._send_json(200, {"model": req["model"], "response": "partial", "done": False})
+                return self._send_json(200, {
+                    "model": req["model"], "response": "deterministic-ok", "done": True, "eval_count": 7,
+                })
+            self._send_json(404, {"error": "not found"})
+
+        def do_DELETE(self):
+            req = self._json()
+            if self.path == "/api/delete":
+                state.deleted.append(req.get("name"))
+                return self._send_json(200, {})
+            self._send_json(404, {"error": "not found"})
+
+    return Handler
+
+
+class A3OllamaBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.config = initialize(self.root / "a3_instance")
+        self.core = Core(self.config, "owner", slots=1)
+        self.core.workflow("owner", "ollama_install_v1", "models", "pull")
+        self.core.workflow("owner", "ollama_infer_v1", "chat", "generate")
+        self.until = int(time.time()) + 1200
+        self.model = "qwen3.5:9b"
+        self.digest = digest(b"pinned-ollama-manifest-v1")
+        self.state = _FakeOllamaState(self.digest)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(self.state))
+        self.thread = Thread(target=self.server.serve_forever, args=(0.02,), daemon=True)
+        self.thread.start()
+        self.addCleanup(self.thread.join)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.bridge = OllamaBridge("127.0.0.1", self.server.server_address[1])
+
+    def _ready_pull(self, req_id):
+        spec = json.dumps({"model": self.model, "digest": self.digest}, sort_keys=True).encode()
+        task = self.core.submit("owner", req_id, Request(
+            "ollama_install_v1", "model.install.v1", "pull_" + req_id, digest(spec), self.until))
+        self.core.authorize("owner", task, PULL_NODE, pull_pin(self.model, self.digest), self.until)
+        return task, spec
+
+    def _ready_infer(self, req_id, prompt=b"hello"):
+        task = self.core.submit("owner", req_id, Request(
+            "ollama_infer_v1", "gpu.text.v1", "inf_" + req_id, digest(prompt), self.until))
+        self.core.authorize("owner", task, INFER_NODE, infer_pin(self.model, self.digest), self.until)
+        return task, prompt
+
+    def test_refuses_non_loopback_host(self):
+        with self.assertRaises(ValueError):
+            OllamaBridge("192.168.1.50", 11434)
+
+    def test_streaming_pull_progress_idempotency_and_lease_mutex(self):
+        task, spec = self._ready_pull("pull_ok_1")
+        # Duplicate submit with same request_id returns same task id.
+        dup = self.core.submit("owner", "pull_ok_1", Request(
+            "ollama_install_v1", "model.install.v1", "pull_pull_ok_1", digest(spec), self.until))
+        self.assertEqual(dup, task)
+
+        infer_task, prompt = self._ready_infer("inf_blocked_1")
+        entered, release = Event(), Event()
+
+        def hold(ticket, session, st):
+            if st == "pulling layer" and not entered.is_set():
+                entered.set()
+                release.wait(10)
+
+        with ThreadPoolExecutor(1) as pool:
+            fut = pool.submit(self.bridge.pull_task, self.core, task,
+                              model=self.model, expected_digest=self.digest, input_bytes=spec, hook=hold)
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertTrue(engine_busy(self.core.path))
+                # Inference is blocked while pull holds gpu:0 + engine:ollama.
+                self.assertIsNone(self.bridge.infer_task(
+                    self.core, infer_task, model=self.model, expected_digest=self.digest, prompt_bytes=prompt))
+                self.assertEqual(self.core.status("owner", infer_task)["state"], "waiting_resource")
+            finally:
+                release.set()
+            done = fut.result()
+
+        self.assertEqual(done["state"], "review")
+        self.assertFalse(engine_busy(self.core.path))
+        kinds = [e[2] for e in self.core.events("owner", task)]
+        self.assertIn("install_progress", kinds)
+        self.assertNotIn("accepted", kinds)
+
+        # Once pull finishes, inference runs cleanly and returns deterministic output receipt.
+        inf_status, out = self.bridge.infer_task(
+            self.core, infer_task, model=self.model, expected_digest=self.digest, prompt_bytes=prompt)
+        self.assertEqual(inf_status["state"], "review")
+        self.assertEqual(json.loads(out)["response"], "deterministic-ok")
+
+    def test_pull_interruption_digest_mismatch_cleanup_and_infer_fail_closed(self):
+        # Truncated stream -> unknown, leases held -> confirm_stopped -> delete_stopped_model.
+        self.state.pull_mode = "truncated"
+        t1, spec1 = self._ready_pull("pull_trunc")
+        with self.assertRaises(ValueError):
+            self.bridge.pull_task(self.core, t1, model=self.model, expected_digest=self.digest, input_bytes=spec1)
+        st1 = self.core.status("owner", t1)
+        self.assertEqual(st1["state"], "unknown")
+        self.assertTrue(engine_busy(self.core.path))
+        # Cleanup refused while unknown/unconfirmed.
+        with self.assertRaises(PermissionError):
+            self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model, confirmed=True)
+        rec1 = self.core.attempt_record("owner", t1, st1["current_attempt"])
+        self.core.confirm_stopped("owner", t1, st1["current_attempt"], session=rec1["session_ref"],
+                                  evidence_hash=digest(b"stopped-pull"), verified_stopped=True)
+        self.assertFalse(engine_busy(self.core.path))
+        self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model, confirmed=True)
+        self.assertEqual(self.state.deleted, [self.model])
+
+        # Wrong digest on /api/show -> UnconfirmedVersion -> unknown & leases held.
+        self.state.pull_mode = "ok"
+        self.state.show_digest = "0" * 64
+        t2, spec2 = self._ready_pull("pull_bad_digest")
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.pull_task(self.core, t2, model=self.model, expected_digest=self.digest, input_bytes=spec2)
+        st2 = self.core.status("owner", t2)
+        self.assertEqual(st2["state"], "unknown")
+        rec2 = self.core.attempt_record("owner", t2, st2["current_attempt"])
+        self.core.confirm_stopped("owner", t2, st2["current_attempt"], session=rec2["session_ref"],
+                                  evidence_hash=digest(b"stopped-bad-digest"), verified_stopped=True)
+
+        # Inference fails closed on mismatched model and incomplete response.
+        self.state.show_digest = self.digest
+        self.state.infer_mode = "wrong_model"
+        ti1, p1 = self._ready_infer("inf_wrong_model")
+        with self.assertRaises(UnconfirmedModel):
+            self.bridge.infer_task(self.core, ti1, model=self.model, expected_digest=self.digest, prompt_bytes=p1)
+        sti1 = self.core.status("owner", ti1)
+        self.core.confirm_stopped("owner", ti1, sti1["current_attempt"],
+                                  session=self.core.attempt_record("owner", ti1, sti1["current_attempt"])["session_ref"],
+                                  evidence_hash=digest(b"stop-inf-1"), verified_stopped=True)
+
+        self.state.infer_mode = "incomplete"
+        ti2, p2 = self._ready_infer("inf_incomplete")
+        with self.assertRaises(IncompleteText):
+            self.bridge.infer_task(self.core, ti2, model=self.model, expected_digest=self.digest, prompt_bytes=p2)
+        self.assertTrue(inspection.unresolved(self.core.path))
+
+
+if __name__ == "__main__":
+    unittest.main()
