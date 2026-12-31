@@ -702,6 +702,10 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 模型中心分列失败、撤销后仍有目录的合成尝试，删除前确认模型、任务和尝试，回读后显示实际文件数。Chromium v4_catalog 390px 下拒验、重登、验收和授予新许可，取消旧清理保留文件，确认仅移除旧文件，刷新后新许可保留。tests.test_v4_queue 与 tests.test_task_install_writes 18/18、JS 411/411。无真实下载、目录清理或实机结论。
 
+### V4-43a · 隔离工作台开页空闲
+
+Linux 独立命令 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_idle。真实本地 Studio 默认轮询，打开合成 CPU 项目页，预热 2 秒后 3 个连续 10 秒窗。Python 进程含测试开销，单核 CPU 0.0235%、0.1062%、0.0958%，边界 RSS 37332–37352 KiB，新增连接和 /proc/self/io write_bytes 增量均为零。刷新可用，租约为空，线程退出。未计浏览器、驱动、引擎、GPU 或整机功耗，无长期或 Windows 低耗结论。
+
 ## 当前检查点
 
-上一笔已回读提交 `9eb9f06ed0f1f15837e41da211b1f0f36db59fd0`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 43，隔离工作台进程空闲成本实测。
+上一笔已回读提交 `a58ec38e1eee5ab54d64bb03e15eb767b5088e2a`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 31，人工选两条带来源的解释，复读证据并列核对。
