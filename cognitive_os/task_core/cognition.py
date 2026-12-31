@@ -32,12 +32,17 @@ def _record_path(path, entry_id):
     return _store_dir(path) / (entry_id + ".json")
 
 
-def _write_record(path, entry_id, record):
+def _write_record(path, entry_id, record, *, expected=None):
     raw = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     target = _record_path(path, entry_id)
     with inspection.selecting(path):
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         plain(target.parent)
+        if expected is not None:
+            if read_entry(path, entry_id)["entry_digest"] != expected:
+                raise PermissionError("stale entry update")
+        elif target.exists() or target.is_symlink():
+            raise ValueError("entry already exists")
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
             stream.write(raw)
             stream.flush()
@@ -56,7 +61,8 @@ def read_entry(path, entry_id):
     expected = record.get("entry_digest")
     body = {k: v for k, v in record.items() if k != "entry_digest"}
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    if digest(canonical) != expected:
+    if (digest(canonical) != expected or record["id"] != entry_id
+            or record["status"] not in STATUSES or record["kind"] not in KINDS):
         raise ValueError("cognition entry tampered")
     return record
 
@@ -68,7 +74,7 @@ def _seal(body):
 
 def record_entry(path, *, kind, content, source_ref, status="active",
                  task_id=None, artifact_digest=None, contradicts=(), supersedes=None,
-                 confirmed=False):
+                 confirmed=False, citation=None):
     """Record a typed cognitive entry. Promoting to fact or abstract_experience requires confirmed=True."""
     if kind not in KINDS:
         raise ValueError("unsupported cognitive kind")
@@ -76,7 +82,7 @@ def record_entry(path, *, kind, content, source_ref, status="active",
         raise ValueError("unsupported cognitive status")
     if kind in ("fact", "abstract_experience") and confirmed is not True:
         raise PermissionError(f"explicit owner confirmation required for {kind}")
-    if not isinstance(content, str) or not 1 <= len(content.strip()) <= MAX_BODY_BYTES:
+    if not isinstance(content, str) or not content.strip() or len(content.encode()) > MAX_BODY_BYTES:
         raise ValueError("invalid cognitive content")
     identifier(source_ref)
 
@@ -116,10 +122,12 @@ def record_entry(path, *, kind, content, source_ref, status="active",
         "supersedes": supersedes,
         "created_ns": time.time_ns(),
     }
+    if citation is not None:
+        body["citation"] = citation
     return _write_record(path, entry_id, _seal(body))
 
 
-def transition_status(path, entry_id, *, new_status, reason, confirmed):
+def transition_status(path, entry_id, *, new_status, reason, confirmed, expected=None):
     """Explicitly retract, retire, or mark unknown/conflicting without deleting history."""
     if confirmed is not True:
         raise PermissionError("explicit confirmation required")
@@ -128,11 +136,18 @@ def transition_status(path, entry_id, *, new_status, reason, confirmed):
     if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 512:
         raise ValueError("reason required")
     cur = read_entry(path, entry_id)
+    if expected is not None and cur["entry_digest"] != expected:
+        raise PermissionError("stale entry")
+    if cur["status"] in ("retracted", "retired"):
+        raise PermissionError("terminal entry requires a separate revision")
     body = {k: v for k, v in cur.items() if k != "entry_digest"}
+    body["status_history"] = [*cur.get("status_history", []), {
+        "status": cur["status"], "reason": cur.get("status_reason"), "digest": cur["entry_digest"],
+        "at": cur.get("updated_ns", cur["created_ns"])}]
     body["status"] = new_status
     body["status_reason"] = reason.strip()
     body["updated_ns"] = time.time_ns()
-    return _write_record(path, entry_id, _seal(body))
+    return _write_record(path, entry_id, _seal(body), expected=cur["entry_digest"])
 
 
 def list_entries(path, *, kind=None, status=None):
@@ -151,3 +166,73 @@ def list_entries(path, *, kind=None, status=None):
             items.append(rec)
     items.sort(key=lambda r: r["created_ns"])
     return items
+
+
+def command(path, args):
+    """Local owner notes only. No free-form provenance, arbitrary task or auto-promotion."""
+    from . import document_domain as docs
+    from .control import _fields
+    if not docs.enabled(path) or type(args) is not dict:
+        raise PermissionError("document workspace required")
+    op = args.get("operation")
+    if op == "list":
+        _fields(args)
+        return {"notes": [r for r in list_entries(path) if r.get("citation")]}
+    if op == "record":
+        _fields(args, "task", "index", "input_hash", "artifact_digest", "kind", "content", "confirmed")
+        if args["confirmed"] is not True or args["kind"] not in ("interpretation", "opinion", "fact"):
+            raise PermissionError("explicit decision required")
+        task = args["task"]
+        if docs.inspect(path, task)["retention"] != "long_term":
+            raise PermissionError("only long-term sources can support persistent notes")
+        ref = {key: args[key] for key in ("index", "input_hash", "artifact_digest")}
+        result = docs.cite(path, task, **ref)
+        return record_entry(path, task_id=task, artifact_digest=result["artifact_digest"],
+                            source_ref=result["source_label"], kind=args["kind"], content=args["content"],
+                            confirmed=True, citation={**ref, "version": result["version"],
+                                                      "content_digest": result["content_digest"],
+                                                      "location": result["location"]})
+    if op in ("source", "status"):
+        _fields(args, "id", "expected", *(("new_status", "reason", "confirmed") if op == "status" else ()))
+        item = read_entry(path, args["id"])
+        citation = item.get("citation")
+        if not citation or item["entry_digest"] != args["expected"]:
+            raise PermissionError("stale or unrelated entry")
+        if op == "status":
+            return transition_status(path, args["id"], new_status=args["new_status"], reason=args["reason"],
+                                     confirmed=args["confirmed"], expected=args["expected"])
+        return docs.cite(path, item["task_id"], index=citation["index"], input_hash=citation["input_hash"],
+                         artifact_digest=item["artifact_digest"])
+    raise ValueError("unknown note operation")
+
+
+def verify_archive(db, path):
+    """Check file identity, revision links, provenance receipts and cited units."""
+    from . import document_domain as docs, fetch, integer
+    records = {entry["id"]: entry for entry in list_entries(path)}
+    for item in records.values():
+        integer(item["version"])
+        prior = item["supersedes"]
+        if item["version"] != (records[prior]["version"] + 1 if prior else 1):
+            raise ValueError("missing previous version")
+        if any(link not in records or link == item["id"] for link in item["contradicts"]):
+            raise ValueError("missing conflict evidence")
+        task = item["task_id"]
+        if task is None:
+            if item.get("citation"):
+                raise ValueError("missing source")
+            continue
+        row, spec = fetch(db, task)
+        if row["state"] != "accepted" or Core._artifact(db, task, row)["digest"] != item["artifact_digest"]:
+            raise ValueError("damaged provenance")
+        ref = item.get("citation")
+        if ref:
+            doc = docs.read_record(db, path, row, spec)
+            integer(ref["index"], 0, len(doc.get("units", ())) - 1)
+            raw = docs._read(docs._obj_path(path, "inputs", doc["input_hash"]), doc["input_hash"])
+            if (doc["retention"] != "long_term" or doc["version"] != ref["version"]
+                    or doc["source_label"] != item["source_ref"] or doc["input_hash"] != ref["input_hash"]
+                    or doc["artifact_digest"] != ref["artifact_digest"]
+                    or digest(json.loads(raw)["text"].encode()) != ref["content_digest"]
+                    or doc["units"][ref["index"]]["location"] != ref["location"]):
+                raise ValueError("unbound citation")

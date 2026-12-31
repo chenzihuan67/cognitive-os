@@ -502,6 +502,10 @@ tests/test_v4_clearance.py 实测原始输入及提取全文均移除，新冷�
 
 仅显式开启 isolated_document_extract_v1 的隔离实例。tests_browser/v4_documents.py 经实际文件输入、工作台、子进程解析、错条数拒绝、显式收录、重载检索、原件摘要、确认清场及外部原文件不变。四宽度无整页横向滚动。只限可信 UTF-8 TXT/MD/CSV ≤256 KiB；未开放 PDF、任意路径或外传。导航按钮可跳转到启用的工作区。
 
+### V4-32a VERIFIED · 来源绑定的所有者记录
+
+`python3 -B -m unittest tests.test_v4_clearance tests.test_a9_research_domain tests.test_b4_documents_assets tests.test_task_migration tests.test_a8_update_recovery_faults tests.test_v4_sources tests.test_v4_notes tests.test_c2_c7_c9_workflow_cognition` 41/41（7.260 s），0 失败、错误、跳过。git diff --check 通过。仅本机 sourceNote 受理长期资料真实命中，要求明确确认类型与内容，绑定原文摘要、版本、位置和任务回执。拒绝远程角色、临时资料和未确认晋升。并发状态修改按旧摘要核对，仅一次成功。保留变更理由与旧摘要，撤回后拒绝恢复为有效。冷备核对记录身份、版本、来源及引用，篡改时停止。语义判断仍归所有者，未证明知识本身为真。
+
 ## 当前检查点
 
-上一笔已回读提交 `4b2b392ab17b76c4dc9608a89333aef68b6f8eae`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 32/40 在 cognition.py、workspace.py、overview.js 与隔离测试验证所有者从长期资料引用建立解释或已核实陈述、撤销与复核；禁止临时资料自动晋升，复跑 C7/C9 和资料专项。
+上一笔已回读提交 `d88bb582f068c9b413a28fd0ba4174ab96d24497`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 40 在 overview.js 和 tests_browser 从原件回查显式写入解释、再次核实与撤回，复跑资料 E2 和 Node。

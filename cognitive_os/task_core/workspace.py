@@ -31,6 +31,9 @@ class CoreWorkspace:
         if action == "dialogueTask":
             from .dialogue import command
             return command(self.path, args, engine=self.dialogue_engine)
+        if action == "sourceNote":
+            from .cognition import command
+            return command(self.path, args)
         if action == "documentTask":
             from .document_domain import command
             return command(self.path, args)

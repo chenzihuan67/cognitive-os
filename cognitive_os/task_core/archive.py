@@ -29,6 +29,8 @@ def validate(db, path):
                 record = document_domain.read_record(db, path, row, json.loads(row["spec"]))
                 require(not record["clearance_pending"])
         validate_install_permissions(db, path)
+        from . import cognition
+        cognition.verify_archive(db, path)
         require(not db.execute("""SELECT 1 FROM leases l JOIN attempts a ON a.id=l.attempt
                     WHERE (l.released IS NULL) != (a.ended IS NULL) OR l.generation<1 LIMIT 1""").fetchone())
         require(not db.execute("""SELECT 1 FROM events e JOIN attempts a ON e.attempt=a.id
