@@ -50,10 +50,21 @@ def main():
                     assert raw[0]['thread']==raw[1]['thread'] and len(raw[0]['turns'])==1 and raw[1]['turns']==[]
                     turns.get_by_role('button',name='确认验收并保留').first.click()
                     expect(turns).to_contain_text('已保留至成果库')
+                    anchor=rows[0]["id"]
+                    page.reload();expect(page.locator('#connection')).to_contain_text('本机已连接')
+                    expect(page.locator('#chatMode')).not_to_be_checked()
+                    page.click('#scan')
+                    page.locator('#chatAnchor').select_option(anchor)
+                    page.click('#chatResume');expect(turns).to_contain_text('合成回答 2')
+                    expect(page.locator('#chatNotice')).to_contain_text('尚未发送任何消息')
+                    assert len(prompts)==2
+                    page.fill('#input','third after resume');page.click('#submit')
+                    expect(turns).to_contain_text('合成回答 3')
+                    assert 'first question' in prompts[2] and 'second question' in prompts[2]
                     page.click('#newChatThread');expect(turns).not_to_contain_text('first question')
                     page.fill('#input','fresh question');page.click('#submit')
-                    expect(turns).to_contain_text('合成回答 3')
-                    assert prompts[2]=='fresh question'
+                    expect(turns).to_contain_text('合成回答 4')
+                    assert prompts[3]=='fresh question'
                     for width in (320,390,810,1280):
                         page.set_viewport_size({'width':width,'height':900})
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

@@ -172,20 +172,92 @@ function unifiedChatContext(){
         &&row.hash===t.hash&&row.spec?.input_hash===t.input_hash&&b?.version===2&&b.role===role&&b.thread===thread;
     });
   }
+  async function resume(data,modelKey,tasks,role,current){
+    const token=epoch;
+    if(pending||data.role!==role||!Array.isArray(data.turns)||data.turns.length<1||data.turns.length>4||
+       !/^[a-f0-9]{32}$/.test(data.thread)||data.turns.at(-1)?.task!==data.anchor)return false;
+    const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,"0")).join("");
+    const seen=new Set();
+    for(const turn of data.turns){
+      const rows=tasks.filter(t=>t.id===turn.task),row=rows[0],b=row?.spec?.model?.chat_receipts;
+      if(seen.has(turn.task)||rows.length!==1||row.project!==data.project||row.revoked!==0
+        ||!["review","accepted"].includes(row.state)||row.hash!==turn.hash||row.spec?.input_hash!==turn.input_hash
+        ||row.spec.name!==data.name||row.spec.pin!==data.pin||b?.version!==2||b.role!==role||b.thread!==data.thread
+        ||typeof turn.user!=="string"||typeof turn.assistant!=="string"||!turn.user.trim()||!turn.assistant.trim()
+        ||await digest(turn.user)!==b.question_hash||await digest(turn.assistant)!==turn.hash)return false;
+      seen.add(turn.task);
+    }
+    if(token!==epoch||!current())return false;
+    thread=data.thread;binding=JSON.stringify([data.project,modelKey]);turns=data.turns.map(t=>({...t}));pending=null;epoch++;
+    return true;
+  }
   function knownFailure(request){if(pending?.request===request){pending=null;epoch++}}
-  return {reset,prepare,start,matches,finish,valid,knownFailure,get turns(){return turns},get pending(){return pending},get binding(){return binding}};
+  return {reset,prepare,start,matches,finish,valid,resume,knownFailure,get turns(){return turns},get pending(){return pending},get binding(){return binding}};
 }
 const chatContext=unifiedChatContext();
-let chatEnabled=false,chatMessage="",chatDrawKey="",chatReading=false;
+let chatEnabled=false,chatMessage="",chatDrawKey="",chatReading=false,chatResumeBusy=false,chatHistoryKey="";
 const chatRole=remote||"owner";
 function resetChat(message=""){chatContext.reset();chatMessage=message;chatDrawKey="";}
 function enableChat(enabled){
   chatEnabled=enabled;resetChat(enabled?"新对话。仅在本标签页保留最多四轮上下文；原任务与成果仍按项目管理。":"");
   renderChat();
 }
+function chatHistoryRows(){
+  const selected=new Map();
+  for(const t of state.tasks){
+    const b=t.spec?.model?.chat_receipts;
+    if(t.project!==pid||t.revoked!==0||!["review","accepted"].includes(t.state)||b?.version!==2||b.role!==chatRole)continue;
+    if(!selected.has(b.thread))selected.set(b.thread,t);
+  }
+  return [...selected.values()].slice(0,50);
+}
+function renderChatHistory(visible){
+  const rows=visible?chatHistoryRows():[],select=$("chatAnchor"),key=JSON.stringify(rows.map(t=>[t.id,t.state]));
+  $("chatHistory").hidden=!rows.length;
+  if(key!==chatHistoryKey){
+    const old=select.value;chatHistoryKey=key;
+    select.replaceChildren(new Option("选择已有对话",""),...rows.map(t=>new Option(
+      localTime(t.created)+" · "+t.spec.name+" · "+t.spec.model.chat_receipts.thread.slice(0,8),t.id)));
+    if(rows.some(t=>t.id===old))select.value=old;
+  }
+  $("chatResume").disabled=!select.value||chatResumeBusy||sending||Boolean(chatContext.pending);
+}
+async function resumeChat(){
+  if(chatResumeBusy||sending||chatContext.pending)return;
+  const projectId=pid,anchor=$("chatAnchor").value,scope=revision,edit=change;
+  if(!anchor)return;
+  chatResumeBusy=true;renderChat();
+  try{
+    await refresh();
+    const t=chatHistoryRows().find(t=>t.id===anchor);
+    const m=uniqueModels().find(m=>m.name===t?.spec.name&&m.digest===t.spec.pin);
+    if(!t||!m||device.catalogStale||m.studio_origin==="unverified"||!supports(m,"completion")||!matchesRegistration(t,m))
+      throw Error("原模型或许可未核实，请先刷新模型列表；不恢复其他模型的上下文。");
+    const data=await api("conversationRead",{project:projectId,anchor});
+    if(data.project!==projectId||data.anchor!==anchor||data.name!==m.name||data.pin!==m.digest)
+      throw Error("原对话回执不符");
+    // No reading completion may overwrite a later project, draft, model or selection.
+    const current=()=>revision===scope&&change===edit&&pid===projectId&&$("chatAnchor").value===anchor
+      &&!catalogBusy&&!device.catalogStale&&uniqueModels().includes(m)
+      &&state.tasks.some(row=>row.id===anchor&&row.hash===t.hash&&row.revoked===0&&matchesRegistration(row,m))
+      &&Array.isArray(data.turns)&&data.turns.every(turn=>state.tasks.some(row=>row.id===turn.task&&row.project===projectId
+        &&row.revoked===0&&["review","accepted"].includes(row.state)&&row.hash===turn.hash
+        &&row.spec?.input_hash===turn.input_hash&&row.spec?.model?.chat_receipts?.thread===data.thread
+        &&row.spec?.model?.chat_receipts?.role===chatRole));
+    if(!current()||!await chatContext.resume(data,registrationKey(m),state.tasks,chatRole,current))
+      throw Error("原对话已变化，未恢复。");
+    chatEnabled=true;
+    $("model").value=m.name;choose(m);fill(t.spec);edits.set(profilesKey(),fields());
+    $("grant").open=false;chatMessage="已恢复已选择的原对话；尚未发送任何消息。";chatDrawKey="";
+    renderChat();
+  }finally{chatResumeBusy=false;renderChat();controls()}
+}
+$("chatAnchor").onchange=()=>renderChatHistory(true);
+bind($("chatResume"),resumeChat);
 function renderChat(){
   const visible=kind==="text"&&view==="studio"&&project()&&!project().closed&&!state.mini_demo;
   $("chatPane").hidden=!visible;$("chatMode").checked=chatEnabled;
+  renderChatHistory(visible);
   $("composer").classList.toggle("chat-inline",Boolean(visible&&chatEnabled));
   if(visible){
     $("textHint").textContent=chatEnabled?"连续对话 · 最多引用最近 4 轮 · 每次最多 4,096 个新 token":"单次推理 · 最多 4,096 个新 token";

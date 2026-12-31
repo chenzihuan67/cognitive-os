@@ -53,7 +53,14 @@ def main():
                         assert not test.api(test.test,'snapshot')['tasks']
                         page.reload();expect(page.locator('#chatMode')).not_to_be_checked()
                         expect(page.locator('#chatTurns')).not_to_contain_text('remote one')
+                        anchor=rows[0]['id']
+                        page.click('#scan');page.locator('#chatAnchor').select_option(anchor)
+                        page.click('#chatResume');expect(turns).to_contain_text('远程合成回答 3')
+                        expect(page.locator('#chatNotice')).to_contain_text('尚未发送任何消息')
                         assert len(prompts)==3
+                        page.fill('#input','remote after resume');page.click('#submit')
+                        expect(turns).to_contain_text('远程合成回答 4')
+                        assert 'remote lost response' in prompts[3] and len(prompts)==4
                     finally:context.close();browser.close()
             finally:http.shutdown();thread.join();http.server_close()
     finally:test.doCleanups()

@@ -204,6 +204,7 @@
         </div>
         <section id="chatPane" class="chat-pane" aria-label="连续对话" hidden>
           <div class="row spread"><label class="row"><input id="chatMode" type="checkbox"> 连续对话（当前标签页）</label><button id="newChatThread" type="button" class="link">新对话</button></div>
+          <div id="chatHistory" class="row" hidden><label for="chatAnchor">已有对话</label><select id="chatAnchor" aria-label="选择要恢复的原对话"></select><button id="chatResume" type="button">恢复所选对话</button></div>
           <p id="chatNotice" role="status"></p>
           <div id="chatTurns" class="chat-turns" aria-live="polite"></div>
           <button id="chatCheck" type="button" hidden>核对原对话任务</button>

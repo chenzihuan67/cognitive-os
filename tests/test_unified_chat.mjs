@@ -1,12 +1,12 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {randomUUID} from "node:crypto";
+import {randomUUID,webcrypto,createHash} from "node:crypto";
 import vm from "node:vm";
 
 const source=readFileSync(new URL("../cognitive_os/studio.js",import.meta.url),"utf8");
 const make=vm.runInNewContext(source.slice(source.indexOf("function unifiedChatContext()"),source.indexOf("const chatContext="))+";unifiedChatContext",
- {crypto:{randomUUID},TextEncoder});
+ {crypto:{randomUUID,subtle:webcrypto.subtle},TextEncoder});
 const model={name:"demo",digest:"a".repeat(64)}, role="owner";
 const project="b".repeat(32),input_hash="c".repeat(64),hash="d".repeat(64);
 function submit(c,q,role="owner"){
@@ -49,4 +49,17 @@ test("bounded context and explicit failure preserve only actual accepted receipt
  const x=submit(c,"pending");c.knownFailure(x.row.id);assert.equal(c.pending,null);
  assert.equal(c.turns.length,4);
  const fresh=c.prepare(project,"different-model",model,"new");assert.equal(fresh.refs.length,0);
+});
+
+test("explicit history resume verifies answer and question digests and refuses stale reads",async()=>{
+  const c=make(),thread=randomUUID().replaceAll("-",""),anchor=randomUUID().replaceAll("-","");
+  const sha=s=>createHash("sha256").update(s).digest("hex");
+  const turn={task:anchor,hash:sha("answer"),input_hash:sha("question"),user:"question",assistant:"answer"};
+  const row={id:anchor,project,state:"review",revoked:0,hash:turn.hash,spec:{name:model.name,pin:model.digest,input_hash:turn.input_hash,
+    model:{chat_receipts:{version:2,role,thread,question_hash:sha(turn.user),turns:[]}}}};
+  const data={project,anchor,thread,role,name:model.name,pin:model.digest,turns:[turn]};
+  assert.equal(await c.resume({...data,turns:[{...turn,assistant:"fake"}]},"key",[row],role,()=>true),false);
+  assert.equal(await c.resume(data,"key",[row],role,()=>false),false);
+  assert.equal(await c.resume(data,"key",[row],role,()=>true),true);
+  assert.equal(c.prepare(project,"key",model,"next").refs[0].task,anchor);
 });

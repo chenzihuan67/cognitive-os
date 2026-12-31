@@ -861,6 +861,43 @@ class Studio:
                 _question(db, spec, task["input"])
             return task["input"].decode()
 
+    def conversation_read(self, project, anchor, *, request_role=None, allowed_ids=None):
+        """One explicitly selected, same-role, active conversation anchor.
+
+        Recover the latest bounded turns from verified receipts, not other
+        projects or arbitrary history; this is read-only and never submits.
+        """
+        require(request_role in (None,"personal","test") and
+                all(isinstance(v,str) and re.fullmatch(r"[a-f0-9]{32}",v)
+                    for v in (project,anchor)),"对话入口不符")
+        role=request_role or "owner"
+        with self.transaction(False) as db:
+            require(db.execute("SELECT 1 FROM projects WHERE id=? AND closed=0",(project,)).fetchone(),"原项目已结束")
+            task=fetch(db,anchor);spec=check(task);binding=spec.get("model",{}).get("chat_receipts",{})
+            require(task["project"]==project and binding.get("version")==2 and binding.get("role")==role
+                    and task["state"] in ("review","accepted") and task["revoked"]==0,"原对话或身份已变化")
+            if allowed_ids is not None:
+                require(anchor in allowed_ids,"原对话不在当前范围")
+            check_result_receipts(db,task)
+            _check_chat(db,spec,raw=task["input"])
+            refs=_chat_receipts(spec)[-3:]
+            for ref in refs:
+                if allowed_ids is not None:require(ref["task"] in allowed_ids,"原对话不在当前范围")
+            rows=[fetch(db,ref["task"]) for ref in refs]+[task]
+            turns=[]
+            for row in rows:
+                prior=check(row);check_result_receipts(db,row)
+                b=prior["model"].get("chat_receipts",{})
+                require(b.get("version")==2 and b.get("thread")==binding["thread"] and b.get("role")==role
+                        and row["project"]==project,"原对话已变化")
+                question,_=_unified_prompt(row["input"],_chat_receipts(prior))
+                require(digest(question.encode())==b["question_hash"],"原问题摘要不符")
+                answer=row["output"].decode("utf-8")
+                turns.append(dict(task=row["id"],hash=row["hash"],input_hash=prior["input_hash"],user=question,assistant=answer))
+            wire=canonical(turns)
+            require(len(wire)<=16000 and len(wire.encode())<=65536,"原对话过长，请查看原任务或开始新对话")
+            return dict(project=project,anchor=anchor,thread=binding["thread"],role=role,name=spec["name"],pin=spec["pin"],turns=turns)
+
     def result(self, ident, preview=False):
         with self.transaction(False) as db:
             task = fetch(db,ident)

@@ -964,6 +964,22 @@ class RemoteAccess:
         """Annotate fresh, already scoped snapshot rows. Never grant or persist permission."""
         queue, imports = [], []
         for task in tasks:
+            # A verified conversation anchor may be resumed, but only with
+            # the precise approval version originally attached to that turn.
+            # Read the existing spec; never derive continuity from today's grant.
+            if role=='personal' and task.get('state') in ('review','accepted') and not task.get('revoked'):
+                try:
+                    previous=json.loads(task['spec'])
+                    marker=previous.get('model',{}).get('chat_receipts',{})
+                    if (previous.get('kind')=='text' and marker.get('version')==2 and marker.get('role')=='personal'
+                            and previous.get('request')==task['id'] and previous.get('project')==task['project']):
+                        stamp=previous.get('model_grant')
+                        grant=previous['model'].get('import_grant',{})
+                        if isinstance(stamp,str) and IDENT.fullmatch(stamp):
+                            task['approval_version']=approval_version(stamp)
+                        elif isinstance(grant,dict) and grant.get('role')=='personal' and re.fullmatch('[a-f0-9]{64}',str(grant.get('version',''))):
+                            task['approval_version']=grant['version']
+                except (ValueError,TypeError,KeyError,AttributeError):pass
             draft = role=='personal' and task['state'] in ('failed','abandoned')
             load_check = role=='personal' and not task['revoked'] and task['state'] in ('running','unknown','review')
             if not draft and not load_check and (task['state'] != 'queued' or task['revoked']):
@@ -1540,6 +1556,12 @@ class RemoteAccess:
                 ident=studio_server.dispatch(app,action,dict(args),request_role=role)
                 if role=='test': self.register('task',ident)
                 return ident
+        if action=='conversationRead':
+            fields(args,('project','anchor'));identifier(args['project']);identifier(args['anchor'])
+            if role=='test':self.scoped('project',args['project'])
+            self.task_spec(role,args['anchor'])
+            allowed=self.scoped_ids('task') if role=='test' else None
+            return app.conversation_read(args['project'],args['anchor'],request_role=role,allowed_ids=allowed)
         if action in ('run','result','decide','draft'):
             required=('ident','action') if action=='decide' else ('ident','project') if action=='draft' else ('ident',)
             optional=('note',) if action=='decide' else ('preview',) if action=='result' else ()

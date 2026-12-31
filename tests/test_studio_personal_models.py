@@ -1002,6 +1002,28 @@ class LocalModels(unittest.TestCase):
         project=self.queue_page("personal")[child]["project"]
         self.assertEqual(self.a.app.draft(child,project),"new question only")
 
+    def test_explicit_conversation_read_recovers_only_same_role_and_bounded_turns(self):
+        _,_,_,submit=self.import_permissions();thread=uuid4().hex
+        p=submit("personal",chat_thread=thread,chat_receipts=[])
+        self.a.app.run(p);ref=self.chat_ref(p)
+        q=submit("personal",chat_thread=thread,chat_receipts=[ref],data=base64.b64encode(self.unified_prompt([ref],question="new question")).decode())
+        self.a.app.run(q);project=self.queue_page("personal")[q]["project"]
+        current_version=self.a.dispatch("personal","diagnostics",{})["models"][0]["approval_version"]
+        self.assertEqual(self.queue_page("personal")[q]["approval_version"],current_version)
+        before=self.a.app.snapshot()
+        reply=self.a.dispatch("personal","conversationRead",dict(project=project,anchor=q))
+        self.assertEqual(reply["thread"],thread)
+        self.assertEqual([t["user"] for t in reply["turns"]],["sample","new question"])
+        self.assertEqual([t["task"] for t in reply["turns"]],[p,q])
+        self.assertEqual(self.a.app.snapshot(),before)
+        self.assertEqual(len(self.requests),2)
+        with self.assertRaises((Denied,ValueError)):self.a.dispatch("test","conversationRead",dict(project=project,anchor=q))
+        with self.assertRaises(ValueError):self.a.app.conversation_read(project,q)
+        with self.assertRaises((Denied,ValueError)):self.a.dispatch("personal","conversationRead",dict(project=self.a.app.project("other"),anchor=q))
+        self.a.app.decide(p,"revoke")
+        with self.assertRaises(ValueError):self.a.dispatch("personal","conversationRead",dict(project=project,anchor=q))
+        self.assertEqual(len(self.requests),2)
+
     def test_chat_receipts_role_and_shape_are_bound_before_registration(self):
         _,_,_,submit=self.import_permissions()
         original=submit("personal")

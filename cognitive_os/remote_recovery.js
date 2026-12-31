@@ -236,7 +236,7 @@ const remoteTasks = (() => {
     }
     box.hidden=!box.childElementCount;
   }
-  const retryableReads=new Set(["snapshot","diagnostics","updateStatus","engineSetupStatus"]);
+  const retryableReads=new Set(["snapshot","diagnostics","updateStatus","engineSetupStatus","conversationRead"]);
   async function request(action,args){
     const began=++sequence;
     // The browser's deadline ends only the wait, never the server's job.

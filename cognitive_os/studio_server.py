@@ -132,6 +132,9 @@ def dispatch(app, action, args, *, request_role=None):
         if request_role is not None:
             args["request_role"] = request_role
         args["raw"] = base64.b64decode(args.pop("data"),validate=True)
+    if action == "conversationRead":
+        tools.require(set(args)=={"project","anchor"},"对话读取参数不符")
+        return app.conversation_read(**args,request_role=request_role)
     if action == "result":
         suffix, raw = app.result(**args)
         return dict(suffix=suffix,data=base64.b64encode(raw).decode())

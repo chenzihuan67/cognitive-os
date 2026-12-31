@@ -19,9 +19,9 @@ FAILURES = ("load", "workspace", "register", "handoff", "reopen", "cleanup")
 # never authenticity (the signed release still covers the original bytes).
 _STUDIO_SCRIPTS = {
     "performance.js": "795f704c593459d5b8a8f57e92fa33ce3453e6c06bd5fdaba220e1e842609276",
-    "remote_recovery.js": "22ae41ce57e1b5fd4daf5382b788efb9020640fdf043f352b65668926e984cec",
+    "remote_recovery.js": "278f66b339f4607383651487c4e47d4d2b3a1d4535c95e375af56fcd1e785146",
     "remote_tools.js": "30f8db3f3a99b79d48063a3a25efdad96a3a2cc81884ceeeaf7114629a980f7f",
-    "studio.js": "d2af385c2923467670c6a4641c6cb9d3fde016e3e66577ce608b26151062cce8",
+    "studio.js": "b6cd8026306f86efdec58af8321821e2dd93a41b8942c5fbd311a9989e985582",
     "remote_vault.js": "18a0f43e02d767602172e1a01baa3ca58557fefd279bbe41a086f288e12b2880",
 }
 
