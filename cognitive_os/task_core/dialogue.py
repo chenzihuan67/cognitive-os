@@ -1,0 +1,296 @@
+"""Unified AI Dialogue over task_core.Core (B3).
+
+Enforces:
+- Manual or rule-based auto model selection strictly from verified, owner-permitted models.
+- Every turn is a durable task in tasks.sqlite3 (gpu.text.v1) with explicit authorization,
+  parent-turn chaining for continuous threads, independent review, and cancellation.
+- Pluggable runner (real OllamaBridge on E3 hardware, or deterministic test runner in E1/E2);
+  never fabricates real LLM inference or bypasses model permission boundaries.
+"""
+import json
+import os
+import re
+import tempfile
+import time
+from uuid import uuid4
+
+from . import Core, Request, digest, fetch, identifier, installation, integer
+from .inspection import existing, readonly, selecting
+from ..vault_candidate import plain, syncdir
+
+OWNER = "owner"
+FLOW = "isolated_dialogue_v1"
+PROJECT = "dialogue_lab"
+GOAL = "local_dialogue"
+CAPABILITY = "gpu.text.v1"
+NODE = "local-dialogue-driver"
+MAX_PROMPT_BYTES = 16384
+
+
+def enabled(path):
+    if path is None:
+        return False
+    root = path.parent.parent
+    if root.name.casefold() in ("data", "unverified"):
+        return False
+    with readonly(path) as db:
+        return bool(db.execute("""SELECT 1 FROM authority, workflows WHERE owner=? AND id=?
+            AND project=? AND goal_ref=? AND graph_version=1 AND state='open'""",
+                               (OWNER, FLOW, PROJECT, GOAL)).fetchone())
+
+
+def _owner_core(path):
+    if not enabled(path):
+        raise PermissionError("isolated dialogue workflow not enabled")
+    with readonly(path) as db:
+        slots = db.execute("SELECT slots FROM authority").fetchone()[0]
+    config = path.parent.parent / "instance.toml"
+    if existing(config) != path:
+        raise ValueError("authority mismatch")
+    return Core(config, OWNER, slots)
+
+
+def _obj_path(path, kind, ref):
+    if not isinstance(ref, str) or not re.fullmatch(r"(?:[a-f0-9]{32}|[a-f0-9]{64})", ref):
+        raise ValueError("invalid dialogue object ref")
+    return path.parent / "dialogue-v1" / kind / ref
+
+
+def _store(path, target, data):
+    with selecting(path):
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        plain(target.parent)
+        if target.exists() or target.is_symlink():
+            if plain(target).read_bytes() != data:
+                raise ValueError("dialogue object conflict")
+            return
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(stream.name, target)
+        syncdir(target.parent)
+
+
+def _read(target, expected):
+    checked = plain(target)
+    info = checked.stat()
+    if not checked.is_file() or info.st_nlink != 1:
+        raise ValueError("invalid dialogue object")
+    data = checked.read_bytes()
+    if digest(data) != expected:
+        raise ValueError("dialogue object changed")
+    return data
+
+
+def permitted_models(path):
+    if not installation.enabled(path):
+        return {}
+    return {
+        model: rec for model, rec in installation.permissions(path).items()
+        if rec.get("allowed") is True
+    }
+
+
+def select_model(path, *, mode, model=None):
+    allowed = permitted_models(path)
+    if not allowed:
+        raise PermissionError("no permitted local model available")
+    if mode == "manual":
+        if not isinstance(model, str) or model not in allowed:
+            raise PermissionError("requested model is not permitted")
+        chosen = model
+    elif mode == "auto":
+        chosen = sorted(allowed)[0]
+    else:
+        raise ValueError("selection mode must be manual or auto")
+    return chosen, allowed[chosen]["receipt_digest"]
+
+
+def turn_pin(model, receipt_digest):
+    return digest(f"dialogue-turn-v1:{model}:{receipt_digest}".encode("utf-8"))
+
+
+def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent_task=None, deadline=None):
+    if not isinstance(core, Core) or core.owner != OWNER or not enabled(core.path):
+        raise PermissionError("isolated dialogue workflow not enabled")
+    if not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
+        raise ValueError("invalid request_id")
+    identifier(thread_id)
+    if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= MAX_PROMPT_BYTES:
+        raise ValueError("invalid prompt")
+    deadline = int(time.time()) + 1800 if deadline is None else deadline
+    integer(deadline)
+    if not time.time() < deadline <= time.time() + 86400:
+        raise ValueError("deadline must be within one day")
+    if parent_task is not None:
+        parent_info = inspect_turn(core.path, parent_task)
+        if parent_info["state"] != "accepted" or parent_info["thread_id"] != thread_id:
+            raise PermissionError("parent turn must be accepted in the same thread")
+    chosen_model, receipt_digest = select_model(core.path, mode=mode, model=model)
+    turn_spec = json.dumps({
+        "thread_id": thread_id,
+        "prompt": prompt,
+        "selection_mode": mode,
+        "model": chosen_model,
+        "model_receipt": receipt_digest,
+        "parent_task": parent_task,
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ref = digest(turn_spec)
+    _store(core.path, _obj_path(core.path, "prompts", ref), turn_spec)
+    deps = (parent_task,) if parent_task else ()
+    task = core.submit(OWNER, "dlg_" + request_id, Request(
+        FLOW, CAPABILITY, ref, ref, deadline, dependencies=deps, parent=parent_task,
+    ))
+    return inspect_turn(core.path, task)
+
+
+def inspect_turn(path, task):
+    if not enabled(path):
+        raise PermissionError("isolated dialogue workflow not enabled")
+    if not isinstance(task, str) or not re.fullmatch(r"[a-f0-9]{32}", task):
+        raise ValueError("invalid task")
+    with readonly(path) as db:
+        row, spec = fetch(db, task)
+        if row["workflow"] != FLOW or spec["capability"] != CAPABILITY:
+            raise PermissionError("outside dialogue workflow")
+        body = json.loads(_read(_obj_path(path, "prompts", spec["input_ref"]), spec["input_hash"]))
+        info = {
+            "task": task,
+            "state": row["state"],
+            "attempt": row["current_attempt"],
+            "revision": row["revision"],
+            "fingerprint": row["fingerprint"],
+            "deadline": spec["deadline"],
+            "thread_id": body["thread_id"],
+            "prompt": body["prompt"],
+            "model": body["model"],
+            "selection_mode": body["selection_mode"],
+            "model_receipt": body["model_receipt"],
+            "parent_task": body["parent_task"],
+            "pin": turn_pin(body["model"], body["model_receipt"]),
+        }
+        if row["state"] in ("review", "accepted"):
+            art = Core._artifact(db, task, row)
+            out_bytes = _read(_obj_path(path, "replies", art["artifact_ref"]), art["digest"])
+            out_obj = json.loads(out_bytes)
+            info.update(reply=out_obj["reply"], artifact_digest=art["digest"])
+        return info
+
+
+def authorize_turn(core, task, *, fingerprint, pin, until, confirmed):
+    info = inspect_turn(core.path, task)
+    if confirmed is not True or fingerprint != info["fingerprint"] or pin != info["pin"]:
+        raise PermissionError("approval mismatch")
+    # Re-check model permission before authorizing.
+    select_model(core.path, mode="manual", model=info["model"])
+    core.authorize(OWNER, task, NODE, info["pin"], until, initial_fingerprint=info["fingerprint"])
+    return inspect_turn(core.path, task)
+
+
+def execute_turn(core, task, *, runner):
+    """Execute an authorized dialogue turn under gpu.text.v1 leases using an explicit runner."""
+    if not callable(runner):
+        raise ValueError("runner callable required")
+    info = inspect_turn(core.path, task)
+    if info["revision"] < 1 or info["state"] not in ("queued", "waiting_resource"):
+        raise PermissionError("turn execution refused")
+    # Re-verify model permission right before claiming GPU.
+    select_model(core.path, mode="manual", model=info["model"])
+    with readonly(core.path) as db:
+        _, spec = fetch(db, task)
+    prompt_bytes = _read(_obj_path(core.path, "prompts", spec["input_ref"]), spec["input_hash"])
+    ticket = core.claim(task, NODE, info["pin"], capability=CAPABILITY)
+    if ticket is None:
+        return None
+    session = uuid4().hex
+    if not core.dispatch(ticket, NODE, info["pin"], prompt_bytes, session):
+        return None
+    try:
+        reply_text = runner(info)
+        if not isinstance(reply_text, str) or not reply_text.strip():
+            raise ValueError("runner returned empty reply")
+        output = json.dumps({
+            "thread_id": info["thread_id"],
+            "model": info["model"],
+            "model_receipt": info["model_receipt"],
+            "reply": reply_text,
+        }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        _store(core.path, _obj_path(core.path, "replies", ticket.attempt), output)
+        core.completed(ticket, NODE, info["pin"], session, ticket.attempt, output)
+        return inspect_turn(core.path, task)
+    except Exception:
+        core.lost(ticket)
+        raise
+
+
+def review_turn(core, task, *, attempt, artifact_digest, accept, confirmed):
+    info = inspect_turn(core.path, task)
+    if (info["state"] != "review" or confirmed is not True or type(accept) is not bool
+            or attempt != info["attempt"] or artifact_digest != info["artifact_digest"]):
+        raise PermissionError("review mismatch")
+    out_bytes = _read(_obj_path(core.path, "replies", attempt), artifact_digest)
+    evidence = digest(json.dumps({
+        "task": task, "attempt": attempt, "artifact_digest": artifact_digest, "accept": accept,
+    }, sort_keys=True).encode())
+    core.review(OWNER, task, attempt, out_bytes,
+                criteria_ref="dialogue_turn_v1", evidence_hash=evidence, accept=accept)
+    return inspect_turn(core.path, task)
+
+
+def history(path, thread_id=None):
+    if not enabled(path):
+        raise PermissionError("isolated dialogue workflow not enabled")
+    if thread_id is not None:
+        identifier(thread_id)
+    with readonly(path) as db:
+        ids = [r[0] for r in db.execute(
+            "SELECT id FROM tasks WHERE workflow=? ORDER BY rowid", (FLOW,),
+        ).fetchall()]
+    turns = [inspect_turn(path, tid) for tid in ids]
+    if thread_id is not None:
+        turns = [t for t in turns if t["thread_id"] == thread_id]
+    return turns
+
+
+def command(path, args):
+    if type(args) is not dict:
+        raise ValueError("invalid command")
+    core = _owner_core(path)
+    op = args.get("operation")
+    if op == "models":
+        return {"models": sorted(permitted_models(path))}
+    if op == "history":
+        return {"turns": history(path, args.get("thread_id"))}
+    if op == "submit":
+        return submit_turn(
+            core,
+            request_id=args["request"],
+            thread_id=args["thread_id"],
+            prompt=args["prompt"],
+            mode=args.get("mode", "auto"),
+            model=args.get("model"),
+            parent_task=args.get("parent_task"),
+            deadline=args.get("deadline"),
+        )
+    if op == "inspect":
+        return inspect_turn(path, args["task"])
+    if op == "authorize":
+        return authorize_turn(
+            core, args["task"],
+            fingerprint=args["fingerprint"], pin=args["pin"],
+            until=args["until"], confirmed=args["confirmed"],
+        )
+    if op == "review":
+        return review_turn(
+            core, args["task"],
+            attempt=args["attempt"], artifact_digest=args["artifact_digest"],
+            accept=args["accept"], confirmed=args["confirmed"],
+        )
+    if op == "cancel":
+        if args.get("confirmed") is not True:
+            raise PermissionError("confirmation required")
+        inspect_turn(path, args["task"])
+        core.cancel(OWNER, args["task"])
+        return inspect_turn(path, args["task"])
+    raise ValueError("unsupported dialogueTask operation")

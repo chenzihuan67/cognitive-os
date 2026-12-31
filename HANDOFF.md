@@ -400,6 +400,15 @@ PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome pyth
 ```
 实测：DOM 3/3（186.77 ms）、Python 13/13（7.031 s）、真实 Chromium 五模型连续登记通过（`B2_MODEL_CENTER_BROWSER_OK`），`git diff --check` 无输出。
 
+### B3 VERIFIED · 统一内核 AI 对话后端与可交互界面（E1/E2）
+
+新增 `cognitive_os/task_core/dialogue.py`（`isolated_dialogue_v1`、`gpu.text.v1`）：仅从 `installation.permissions` 核验的已许可本机模型中选择（支持手选 `manual` 与规则优先 `auto`，拒绝未许可模型），每轮对话作为 `tasks.sqlite3` 正式任务经 `parent_task` 串联连续会话，支持显式授权、可插拔执行器（实机接 `OllamaBridge`，E1/E2 用确定测试回调）、独立复核采纳、撤销保留历史与零旧库隔离；已接入 `CoreWorkspace`（`dialogueTask`）、`inspection.py`（`dialogue` 房间状态）与 `overview.js`（可输入与发送的对话面板）。
+```sh
+node --check cognitive_os/task_core/overview.js && node --test tests/test_task_overview.mjs
+python3 -B -m unittest -v tests.test_b3_dialogue
+```
+实测：DOM 3/3（182.33 ms）、B3 专项 1/1（0.978 s，0 失败/错误/跳过），`git diff --check` 无输出。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `bf0605cb6f8ea4090d6e0528b3e272e87dbc9f26`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 B/C 阶段。B1+B2 已完成，下一小步推进 `B3`（统一 AI 对话：手选/自动选模、许可核验、连续会话、历史、结果保留、取消及可输入发送界面，全部经由 `tasks.sqlite3`）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `aab388475ed106dc0cdd4ae190dc034a3ed9fdfd`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 B/C 阶段。下一小步推进 `B4`（资料与成果：文档导入、隔离解析、检索、来源与版本、复核/修订、长期资料/临时学习/纯委派三条留存路径与冷备恢复，接入 `CoreWorkspace` 与工作台界面）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。

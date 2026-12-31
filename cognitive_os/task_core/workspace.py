@@ -25,6 +25,9 @@ class CoreWorkspace:
         if action == "installTask":
             from .control import install_command
             return install_command(self.path, args)
+        if action == "dialogueTask":
+            from .dialogue import command
+            return command(self.path, args)
         if action == "remoteOwner" and type(args) is dict:
             return self.remote_access.owner(**args)
         raise MixedAuthority()

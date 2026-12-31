@@ -191,12 +191,99 @@ function workbenchPanel(list, wb, tasks) {
       btn.disabled = room.enabled !== true;
       roomRow.append(btn);
     }
-    const dialogBtn = el("button", "对话入口（未开放）");
-    dialogBtn.disabled = true;
-    roomRow.append(dialogBtn);
+    if (!wb.rooms.some(r => r.id === "dialogue")) {
+      const dialogBtn = el("button", "对话入口（未开放）");
+      dialogBtn.disabled = true;
+      roomRow.append(dialogBtn);
+    }
     panel.append(roomRow);
   }
   list.append(panel);
+}
+
+async function dialoguePanel(list) {
+  const card = el("article", "", "card");
+  card.id = "dialoguePanel";
+  card.append(
+    el("strong", "AI 对话 · 统一内核受控会话"),
+    el("small", "仅允许已获许可的本机模型；每轮对话经 tasks.sqlite3 登记、授权与复核。")
+  );
+  const mres = await request("dialogueTask", {operation: "models"});
+  const hres = await request("dialogueTask", {operation: "history"});
+  const models = mres.models || [];
+  if (!models.length) {
+    card.append(el("small", "当前无已许可模型，请先在模型中心完成安装验收并显式授予许可。"));
+  } else {
+    const wrap = el("div", "", "fields");
+    const select = el("select", "");
+    select.id = "dialogueModelSelect";
+    const autoOpt = el("option", "自动选模 (" + models[0] + ")");
+    autoOpt.value = "__auto__";
+    select.append(autoOpt);
+    for (const m of models) {
+      const opt = el("option", "手选：" + m);
+      opt.value = m;
+      select.append(opt);
+    }
+    const promptInput = el("input", "");
+    promptInput.id = "dialoguePromptInput";
+    promptInput.type = "text";
+    promptInput.placeholder = "输入本轮对话内容...";
+    wrap.append(select, promptInput);
+    card.append(wrap);
+    const accepted = (hres.turns || []).filter(t => t.state === "accepted");
+    const lastAccepted = accepted.length ? accepted[accepted.length - 1].task : null;
+    button(card, "登记对话轮次", async () => {
+      const text = promptInput.value.trim();
+      if (!text) throw Error();
+      const chosen = select.value;
+      const payload = {
+        operation: "submit",
+        request: crypto.randomUUID().replaceAll("-", ""),
+        thread_id: "main_thread",
+        prompt: text,
+        mode: chosen === "__auto__" ? "auto" : "manual",
+        deadline: Math.floor(Date.now() / 1000) + 1800,
+      };
+      if (chosen !== "__auto__") payload.model = chosen;
+      if (lastAccepted) payload.parent_task = lastAccepted;
+      await request("dialogueTask", payload);
+      await reload();
+    }, "primary");
+  }
+  for (const turn of hres.turns || []) {
+    const row = el("div", "", "row");
+    row.dataset.dialogueTask = turn.task;
+    row.dataset.dialogueState = turn.state;
+    const summary = turn.model + " (" + turn.selection_mode + ") · " + (labels[turn.state] || turn.state) + " · " + turn.prompt;
+    row.append(el("small", turn.reply ? summary + " → " + turn.reply : summary));
+    if (turn.state === "waiting_authorization") {
+      button(row, "确认授权轮次", async () => {
+        await request("dialogueTask", {
+          operation: "authorize", task: turn.task,
+          fingerprint: turn.fingerprint, pin: turn.pin, until: turn.deadline, confirmed: true,
+        });
+        await reload();
+      });
+    }
+    if (turn.state === "review") {
+      button(row, "确认采纳回复", async () => {
+        await request("dialogueTask", {
+          operation: "review", task: turn.task, attempt: turn.attempt,
+          artifact_digest: turn.artifact_digest, accept: true, confirmed: true,
+        });
+        await reload();
+      }, "primary");
+    }
+    if (["waiting_authorization", "queued", "waiting_resource"].includes(turn.state)) {
+      button(row, "撤销轮次", async () => {
+        await request("dialogueTask", {operation: "cancel", task: turn.task, confirmed: true});
+        await reload();
+      });
+    }
+    card.append(row);
+  }
+  list.append(card);
 }
 
 async function modelCenterPanel(list) {
@@ -290,6 +377,9 @@ async function reload() {
     const installRoom = data.workbench && Array.isArray(data.workbench.rooms)
       && data.workbench.rooms.find(r => r.id === "model_install" && r.enabled === true);
     if (installRoom) await modelCenterPanel(list);
+    const dialogueRoom = data.workbench && Array.isArray(data.workbench.rooms)
+      && data.workbench.rooms.find(r => r.id === "dialogue" && r.enabled === true);
+    if (dialogueRoom) await dialoguePanel(list);
     if (enabled) composer(list);
     if (!data.tasks.length && data.workbench) {
       const empty = el("article", "", "card");
