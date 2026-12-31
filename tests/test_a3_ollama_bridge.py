@@ -60,7 +60,9 @@ def _make_handler(state):
                     {"status": "pulling layer", "completed": 40, "total": 100},
                     {"status": "pulling layer", "completed": 100, "total": 100},
                 ]
-                if state.pull_mode == "stream_error":
+                if state.pull_mode == "layers":
+                    lines = state.lines
+                elif state.pull_mode == "stream_error":
                     lines.append({"error": "connection reset"})
                 elif state.pull_mode == "truncated":
                     pass
@@ -126,6 +128,48 @@ class A3OllamaBridgeTests(unittest.TestCase):
             "ollama_infer_v1", "gpu.text.v1", "inf_" + req_id, digest(prompt), self.until))
         self.core.authorize("owner", task, INFER_NODE, infer_pin(self.model, self.digest), self.until)
         return task, prompt
+
+    def test_layer_totals_are_pinned_not_per_layer_and_persist_after_disconnect(self):
+        small = {"digest": "sha256:" + "1"*64, "size": 20}
+        large = {"digest": "sha256:" + "2"*64, "size": 180,
+                 "mediaType": "application/vnd.ollama.image.model"}
+        raw = json.dumps({"config": small, "layers": [large, large]}).encode()
+        self.digest = digest(raw)
+        task, spec = self._ready_pull("layers")
+        self.state.pull_mode = "layers"
+
+        def chunk(item, n):
+            return dict(status="pulling layer", digest=item["digest"], total=item["size"], completed=n)
+
+        self.state.lines = [dict(status="pulling layer", total=900, completed=900),
+                            chunk(large, 180), chunk(large, 40), chunk(small, True),
+                            chunk(small, 20)]
+        with self.assertRaises(ValueError):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                  input_bytes=spec, manifest_bytes=b"changed", expected_size=200)
+        with self.assertRaisesRegex(ValueError, "wrong catalog size"):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                  input_bytes=spec, manifest_bytes=raw, expected_size=201)
+        self.assertFalse(engine_busy(self.core.path))
+        with self.assertRaisesRegex(ValueError, "without success"):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                  input_bytes=spec, manifest_bytes=raw, expected_size=200)
+        reopened = Core(self.config, "owner")
+        records = [json.loads(e[4]) for e in reopened.events("owner", task) if e[2] == "install_progress"]
+        self.assertEqual([r["completed"] for r in records if r["phase"] == "downloading"], [None, 180, 200])
+        snapshot = inspection.jobs(reopened.path, installs_only=True)[0]
+        self.assertEqual(snapshot["phase"], "unknown")
+        self.assertEqual(snapshot["progress"], dict(phase="downloading", completed=200, total=200))
+        self.assertTrue(engine_busy(reopened.path))
+        self.assertIsNone(self.bridge.pull_task(reopened, task, model=self.model, expected_digest=self.digest,
+                                                input_bytes=spec, manifest_bytes=raw, expected_size=200))
+
+    def test_unpinned_layer_bytes_are_not_a_model_percentage(self):
+        task, spec = self._ready_pull("phase_only")
+        self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest, input_bytes=spec)
+        records = [json.loads(e[4]) for e in self.core.events("owner", task) if e[2] == "install_progress"]
+        self.assertIn("engine_verifying", [r["phase"] for r in records])
+        self.assertTrue(all(r["total"] is None for r in records))
 
     def test_refuses_non_loopback_host(self):
         with self.assertRaises(ValueError):

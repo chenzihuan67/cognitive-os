@@ -549,6 +549,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 使用上列 Chromium，设置 STUDIO_CHROMIUM_EXECUTABLE 指向本机浏览器绝对路径，PYTHONDONTWRITEBYTECODE=1。 `for n in v4_projects task_core_workbench b8_eight_journeys; do python3 -m "tests_browser.$n" || exit 1; done` 3/3，02a Python 65/65（10.174 s），`node --test tests/*.mjs` 411/411（1838.59519 ms），0 失败、错误或跳过。git diff --check 通过。Chromium 390 宽度新建计算项目，显式授权执行 80−33、核算 47 并结项。新项目不显示另一项目计算，重载后由全局打开原项目，下载实际 JSON 并核对结果摘要和同一回执。仅本机计算项目，资料、模型与对话是独立空间，未把整个工作台宣称为项目隔离。
 
+### V4-04a VERIFIED · 安装多层流量
+
+`python3 -B -m unittest tests.test_a3_ollama_bridge tests.test_task_migration tests.test_v4_queue tests.test_task_install_writes` 45/45（5.007 s），0 失败、错误、跳过，git diff --check 通过。A3 本机协议夹具，复用 studio_install.descriptors，仅在清单摘要和宿主预期总大小核实后按层去重、保留已报告的最高完成字节。测试重复层、乱序、180 再 20 字节、无清单只能报告阶段、错大小和错摘要派发前拒绝。200/200 后在成功消息前断线，重开仍 unknown 且持租约，未重复请求。不表示实际 Ollama 下载或真实速率。
+
 ## 当前检查点
 
-上一笔已回读提交 `c0337cb957e88835f6d1836f1367146ab3323247`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 04 检查 OllamaBridge.pull_task 多层下载重置、未知字节与验证阶段，使用 tests/test_a3_ollama_bridge.py 的本机假服务，不得真实下载。
+上一笔已回读提交 `4fafe7cd017cb9e8618795c2abc9bc9c1dc7cf5e`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 23，复核 task_core/handoff.py 对遗漏、重复、错版、过期租约、审批变化和新任务的拒绝，运行 A5、B5、MCP 和新增测试。用户工程接力仍只看本文件，不启用新的工作账本。

@@ -8,6 +8,7 @@ Core resource leases on uncertain outcomes until explicit owner confirm_stopped.
 from http.client import HTTPConnection, HTTPException
 import json
 from uuid import uuid4
+from types import SimpleNamespace
 
 from . import Core, check_hash, digest, identifier, inspection, installation
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion
@@ -30,6 +31,32 @@ def infer_pin(model, expected_digest):
     if not isinstance(model, str) or not 1 <= len(model) <= 128:
         raise ValueError("invalid model tag")
     return digest(f"ollama-infer-v1:{model}:{expected_digest}".encode())
+
+
+def _layer_sizes(raw, expected_digest, expected_size):
+    """No aggregate byte estimate unless a verified complete manifest is present."""
+    if raw is None:
+        return {}
+    from . import integer
+    from ..studio_install import descriptors
+    integer(expected_size)
+    if type(raw) is not bytes or digest(raw) != expected_digest:
+        raise ValueError("unverified pull manifest")
+    data = json.loads(raw)
+    if not isinstance(data, dict) or type(data.get("layers")) is not list or "config" not in data:
+        raise ValueError("invalid manifest")
+    sizes = {}
+    try:
+        items = descriptors(raw, SimpleNamespace(digest=expected_digest, size=expected_size))
+        for item in items:
+            key, size = item["digest"], item["size"]
+            if sizes.setdefault(key, size) != size:
+                raise ValueError("inconsistent layer size")
+    except (KeyError, TypeError) as exc:
+        raise ValueError("invalid descriptor") from exc
+    if sum(sizes.values()) != expected_size:
+        raise ValueError("wrong catalog size")
+    return sizes
 
 
 def engine_busy(path):
@@ -80,11 +107,15 @@ class OllamaBridge:
             raise UnconfirmedVersion("model digest mismatch")
         return info
 
-    def pull_task(self, core, task, *, model, expected_digest, input_bytes, hook=None):
+    def pull_task(self, core, task, *, model, expected_digest, input_bytes, hook=None,
+                  manifest_bytes=None, expected_size=None):
         """Stream Ollama /api/pull under model.install.v1 leases, stopping at review."""
         if not isinstance(core, Core):
             raise ValueError("expected Core")
         pin = pull_pin(model, expected_digest)
+        if input_bytes != json.dumps({"model": model, "digest": expected_digest}, sort_keys=True).encode():
+            raise ValueError("pull input does not identify pinned model")
+        sizes = _layer_sizes(manifest_bytes, expected_digest, expected_size)
         ticket = core.claim(task, PULL_NODE, pin, capability="model.install.v1")
         if ticket is None:
             return None
@@ -96,7 +127,7 @@ class OllamaBridge:
             report("manifest_check")
             conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
             saw_success = False
-            last_completed = 0
+            counts = {}
             try:
                 body = json.dumps({"name": model, "stream": True}).encode("utf-8")
                 conn.request("POST", "/api/pull", body, {"Content-Type": "application/json"})
@@ -118,13 +149,18 @@ class OllamaBridge:
                     st = chunk.get("status", "")
                     total = chunk.get("total")
                     completed = chunk.get("completed")
-                    if (isinstance(st, str) and st.startswith("pulling")
-                            and type(total) is int and type(completed) is int
-                            and total > 0 and 0 <= completed <= total and completed >= last_completed):
-                        last_completed = completed
-                        report("downloading", completed, total)
-                    elif st == "verifying sha256 digest":
-                        report("verifying")
+                    layer = chunk.get("digest")
+                    if saw_success:
+                        raise ValueError("unexpected data after terminal status")
+                    if isinstance(st, str) and st.startswith("pulling") and st != "pulling manifest":
+                        if (isinstance(layer, str) and layer in sizes and type(total) is int
+                                and total == sizes[layer] and type(completed) is int and 0 <= completed <= total):
+                            counts[layer] = max(counts.get(layer, 0), completed)
+                            report("downloading", sum(counts.values()), sum(sizes.values()))
+                        elif not counts:
+                            report("downloading")
+                    elif st in ("verifying sha256 digest", "writing manifest"):
+                        report("engine_verifying")
                     elif st == "success":
                         saw_success = True
                         report("download_complete")
