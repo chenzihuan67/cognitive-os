@@ -724,6 +724,10 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 [前置条件与缺口](docs/research/V4-PREFLIGHT.md) 将 A–H 各路径对应到隔离证据和必须补验的实机结果。python3 -B -m tests.probe_v4_preflight 实测原始登记与 R1 编号和标题 47/47、任务 64、八路径与 A10 映射一致、所列模块存在。tests.test_v4_preflight 验证重复、漏项、改名、错链和模块缺失拒绝。只核索引，不代替运行证据。E3=UNVERIFIED，禁止据此切换。
 
+### V4-56a · 旧入口依赖按命令加载
+
+旧 cpu-task 在统一权威检查前导入 queue、worker、dashboard、demand_runtime、model_lab。按分支延迟加载后，python3 -B -S -m unittest tests.test_v4_cli_imports 真实子进程核对 cpu-task、jobs、task-control、install-task 和拒绝 work-once 均不再载入上述模块，不生成旧账本。单独导入 CLI 的项目子模块从 28 降为 6。与独立 8d4355d 对照顶层及 18 个子命令 --help 返回码、标准输出与错误逐字节相同。-S 迁移探针 7/7 含旧版子进程执行，CLI、旧队列、任务写入、生命周期、隔离验证、排队、恢复 32/32。未删旧依赖、实验包或发布文件，未证明全部命令行为等价。
+
 ## 当前检查点
 
-上一笔已回读提交 `2790c201282c951e4a48b5aac6cb499705afdfe0`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 56，核对开发分支日常运行与实验依赖边界，先等价性、后精简。
+上一笔已回读提交 `bb23e663f75375fbff9fa75a20d2a6562ee23e6f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 29/30，核对多格式原件与独立复算的缺口。

@@ -5,16 +5,6 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from check_instance import check_instance
-from .adapters import ADAPTERS
-from . import ollama_adapter
-from .model_provider import TextProvider
-from .hub_review import draft_review
-from .knowledge import knowledge
-from .registry import plan_project
-from .inventory import discover
-from .queue import JobQueue
-from .dashboard import serve
 from . import vault_cli
 
 
@@ -96,28 +86,36 @@ def main(argv=None):
             print(json.dumps(vault_cli.run(args), ensure_ascii=True, indent=2))
             return 0
         if args.action == "hub-review":
+            from .hub_review import draft_review
             print(json.dumps(draft_review(args.instance, args.source_id), ensure_ascii=True, indent=2))
             return 0
         if args.action == "task-review":
+            from .queue import JobQueue
             queue = JobQueue(args.instance)
             data = json.loads(args.input.read_text(encoding="utf-8-sig")) if args.input else None
             print(json.dumps(queue.review(args.job_id, data), ensure_ascii=True, indent=2))
             return 0
         if args.action == "model-info":
+            from . import ollama_adapter
+            from .model_provider import TextProvider
             provider: TextProvider = ollama_adapter
             print(json.dumps(provider.describe(args.model), ensure_ascii=True, indent=2))
             return 0
         if args.action == "knowledge":
             data = json.loads(args.input.read_text(encoding="utf-8-sig")) if args.input else {}
+            from .knowledge import knowledge
             print(json.dumps(knowledge(args.instance, args.operation, data), ensure_ascii=True, indent=2))
             return 0
         if args.action == "dashboard":
+            from .dashboard import serve
             serve(args.instance, args.root, args.disk, args.port, args.open, args.vault_research_copy)
             return 0
         if args.action == "inventory":
+            from .inventory import discover
             print(json.dumps(discover(args.root, args.disk), ensure_ascii=True, indent=2))
             return 0
         if args.action in ("enqueue", "jobs", "work-once", "cancel", "mark-interrupted"):
+            from .queue import JobQueue
             queue = JobQueue(args.instance)
             if args.action == "enqueue":
                 command = args.argv
@@ -136,9 +134,11 @@ def main(argv=None):
                 queue.confirm_stopped(args.job_id)
             return 0
         if args.action == "check":
+            from check_instance import check_instance
             check_instance(args.instance)
             print("Instance OK")
             return 0
+        from .registry import plan_project
         plan = plan_project(args.instance, args.project)
         if args.action == "plan":
             print(json.dumps(plan, ensure_ascii=False, indent=2))
@@ -146,6 +146,7 @@ def main(argv=None):
         command = args.argv
         if command and command[0] == "--":
             command = command[1:]
+        from .adapters import ADAPTERS
         adapter = ADAPTERS.get(plan["runtime"])
         if adapter is None:
             raise ValueError("no adapter for this runtime")
