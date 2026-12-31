@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-session-recovery",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T15:05:47.594Z",
@@ -10,10 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/task-first-workspace-20261231",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Actual 403 then launch fragment reopening and offline draft preservation reproduced; qualification negative check retained",
-  "next": "Complete whole repository test differential and package health, then continue user-facing journey research; no production switch or new Actions.",
+  "status": "Local session UX: actual invalid launcher 403, same-tab fresh launcher fragment renewal, no automatic credential creation, held task intake until fresh read; restored same-session draft. Browser regression passed at 390/1280. Previous supervisor fixtures corrected without runtime changes, 11 tests including negative qualification; 401 JS and 37 focused Python passed, local queue/unified and synthetic remote passed. Full immutable e41e992 regression running; earlier mutable run discarded as global acceptance.",
+  "next": "Complete immutable candidate verification, classify old optional research dependency failures, then assess remaining real-use gaps; Windows installation remains unverified and no signed candidate promotion.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "experimentHead": "df3de6bd23a3e535ab8d0bf3f53cba8b84ad4d2c",
-  "experimentTree": "d53da9d8ed52bd33d09910666d9f4fa5fa715891",
-  "releasedAt": "2026-12-31T15:02:34.485Z"
+  "experimentHead": "e41e99216283000d53267864cca64d3abef64d03",
+  "experimentTree": "08fdb00da8a54fed5a3aab081d1c7beae8926c34",
+  "releasedAt": "2026-12-31T15:06:45.120Z"
 }
