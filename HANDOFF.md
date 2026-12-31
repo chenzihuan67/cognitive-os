@@ -20,4 +20,14 @@
 PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio tests.test_worker tests.test_demand_routing tests.test_ship_studio_hold tests.test_studio_recovery tests.test_studio_personal_models tests.test_instance_archive
 ```
 
-上一已核验版本为上述基线。当前 T0b 隔离开发准备，基线复跑中。尚未实现内核或迁移。下一项先核实 246 项结果，审查 queue、Studio 和安装任务的实际资源与权限边界，提交 SQLite 事务化领取、持久幂等及并发测试。随后实现发送边界、停止证据和独立验收，再评估 T1。
+- 原封不动基线实际复跑 246/246，83.198 s，失败、错误、跳过各 0。Linux 隔离环境 E1。
+
+### 已核实的迁移反例
+
+- `cli.py` 的 enqueue 接受本机显式 argv，另有 run 直接路径；`worker.BrowserWorker.claim_next` 只继续本会话许可且匹配队首的 ID。不能把任意 argv 暴露成通用提交工具，也不能以队列持久化推定开机后有权自动执行。
+- `studio.check_queued` 检查原始事件、项目和输入；执行前回调会二次复核模型、引用与授权，`recover` 仅在独占锁下把 running 变成 unknown。`decide` 核对摘要及回执链。一次授权或仅检查输出哈希会弱化现有边界。
+- `model_install_queue._run` 在未真正预留安装时可进入 waiting_engine 并暂停，真正拉取后的未确认状态另核对。不能把两者当同一种可重试失败。`ship.workspaces` 仍同时启动旧入口并用 `studio_busy` 协调。T0b 只在全新独立实例调用，禁止在旧产品旁启动第三个调度器。
+
+## 当前检查点
+
+上一笔已回读提交 `4ca5bcb1ed14e8348f924c25747ab941e51d200d`。T0b 准备完成。未实现内核、未迁入生产。下一项实现新实例的 SQLite 事务化领取、任务幂等、资源并发与权限测试。
