@@ -8,6 +8,13 @@ from .studio_profiles import LOCAL_TEXT
 from .studio_install import reporting
 
 
+class QueueEngineNotReady(ValueError):
+    """No pull was requested: the owner-confirmed queue awaits a usable engine."""
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason=reason if reason in ('missing','external','unconfirmed','unknown','start_failed','stopping') else 'unknown'
+
+
 class ModelInstallQueue:
     def __init__(self, access):
         self.access = access
@@ -97,6 +104,56 @@ class ModelInstallQueue:
             self.paused = self.stopping = False
             self._start()
         return self.status()
+
+    def retry_clean(self,id,name,pin,confirmed):
+        """Register one new attempt after explicit closure and actual clean proof.
+
+        The original queue row and audit are kept. This operation deletes no
+        model files and cannot turn an unfinished or granted install into a retry.
+        """
+        from .remote_access import need, installation_records, installation_states
+        from .studio_install import clean_retry_target
+        need(confirmed is True and isinstance(name,str) and name in LOCAL_TEXT and pin==LOCAL_TEXT[name].digest)
+        need(self.access.control is not None)
+        if not self.access.management.acquire(blocking=False):
+            raise ValueError("有本机管理操作正在进行。本次未重新排队。")
+        try:
+            with self.access.gpu_guard(reconcile=True):
+                need(self.access.control.runtime.shared_hold() is None and not self.access.app.gpu_busy(),"还有结果待核对。")
+                need(self.access._install_engine_state()=='stopped',"先确认本机引擎已停止，再核对干净的安装位置。")
+                def check(db):
+                    history=installation_states(db,installation_records(db))
+                    need(history.get(name)=='closed_unapproved',"只允许已经明确结束、未授权的原安装。")
+                    need(not any(v in ('unconfirmed','incomplete_pending','incomplete') for v in history.values()))
+                    saved=json.loads(db.execute("SELECT models FROM settings WHERE id=1").fetchone()[0])
+                    need(all(name not in saved[r] for r in ('personal','test')),"型号仍有原许可，不删除或接管。")
+                    row=db.execute("SELECT name,pin,state,phase,recovery FROM personal_model_queue WHERE id=?",(id,)).fetchone()
+                    need(row is not None and row[:2]==(name,pin) and
+                         (row[2]=='needs_review' or row[2:4]==('failed','closed_unapproved') or
+                          (row[2]=='queued' and row[4]==1 and self.paused)),"原尝试已变化。")
+                    need(not db.execute("SELECT 1 FROM personal_model_queue WHERE state='running' OR (id<>? AND (state='needs_review' OR (state='queued' AND (name=? OR recovery=1))))",(id,name)).fetchone())
+                    return row
+                with self.guard,self.access.db() as db:
+                    db.execute('BEGIN');original=check(db)
+                verify=clean_retry_target(self.access,name,pin)
+                with self.guard,self.access.db() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    need(check(db)==original,"原尝试已变化。")
+                    verify(probe_engine=False)
+                    now=time.time();new=uuid4().hex
+                    db.execute("""CREATE TABLE IF NOT EXISTS personal_model_clean_retries(
+                        original_id TEXT PRIMARY KEY,new_id TEXT NOT NULL UNIQUE,name TEXT NOT NULL,
+                        pin TEXT NOT NULL,confirmed_at REAL NOT NULL)""")
+                    db.execute("INSERT INTO personal_model_clean_retries VALUES(?,?,?,?,?)",(id,new,name,pin,now))
+                    need(db.execute("DELETE FROM personal_model_install WHERE name=? AND state='closed_unapproved'",(name,)).rowcount==1)
+                    db.execute("UPDATE personal_model_queue SET state='failed',phase='clean_retry_replaced',updated=? WHERE id=?",(now,id))
+                    db.execute("INSERT INTO personal_model_queue(id,name,pin,state,phase,created,updated) VALUES(?,?,?,'queued','clean_retry_queued',?,?)",(new,name,pin,now,now))
+                    db.execute("INSERT INTO audit(stamp,actor,action,status) VALUES(?,?,?,?)",(int(now),'owner','personalModel:'+name,'clean_retry_queued'))
+                with self.guard:
+                    self.paused=self.stopping=False
+                    self._start()
+            return self.status()
+        finally:self.access.management.release()
 
     def resume(self, confirmed):
         from .remote_access import need, installation_records, installation_states
@@ -216,21 +273,34 @@ class ModelInstallQueue:
                             return
                         db.execute("UPDATE personal_model_queue SET state='running',phase=?,updated=? WHERE id=?",
                                    ('recovering' if recovery else 'preflight',time.time(),id))
-                    busy = failed = False
+                    busy = failed = engine_wait = False
+                    engine_reason=None
+                    prepared = False
                     try:
                         with reporting(self._progress(id)):
+                            self.access.prepare_queued_install_engine(id,name,pin,bool(recovery),stopping=lambda:self.stopping)
+                            prepared = True
                             if recovery:
                                 self.access.set_personal_model(name,pin,True,recover_queue_id=id)
                             else:
                                 self.access.set_personal_model(name,pin,True)
                     except LaneBusy:
                         busy = True
+                    except QueueEngineNotReady as error:
+                        engine_wait = True;engine_reason=error.reason
                     except Exception:
                         failed = True
                     with self.guard, self.access.db() as db:
                         db.execute('BEGIN IMMEDIATE')
                         history = installation_states(db,installation_records(db))
-                        if busy and (name not in history or recovery):
+                        if engine_wait:
+                            # No pull or install reservation was made by the
+                            # preflight. Keep the original queued intent and
+                            # wait for explicit owner recovery, not repeated starts.
+                            db.execute("UPDATE personal_model_queue SET state='queued',phase='waiting_engine',updated=?,progress=? WHERE id=?",
+                                       (time.time(),json.dumps({"reason":engine_reason}),id))
+                            self.paused=True
+                        elif busy and (name not in history or recovery):
                             # No reservation/pull was made; wait for the lane, rather than
                             # treating a temporary busy state as a failed download.
                             db.execute("UPDATE personal_model_queue SET state='queued',phase='waiting_lane',updated=? WHERE id=?",
@@ -241,6 +311,11 @@ class ModelInstallQueue:
                                 self.paused = True
                 finally:
                     self.access.management.release()
+                if prepared or engine_wait:
+                    # The same demand runtime owns the timer. Its idle check
+                    # independently preserves an unresolved install or workload.
+                    self.access.control.runtime.completed()
+                if engine_wait:return
                 if busy:
                     self.wake.wait(2);self.wake.clear()
         except Exception:

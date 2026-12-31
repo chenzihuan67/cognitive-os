@@ -1184,6 +1184,28 @@ test("reviewed original model has an explicit no-redownload recovery action",asy
   assert.equal(button("复核原文件并继续队列"),undefined);
   assert.equal(button("取消排队"),undefined);
 });
+test("clean retry is a distinct explicit owner action; old row does not become a fresh grant",async()=>{
+  const {app,button,record}=owner();
+  Object.assign(record,{queue_supported:true,installation:"closed_unapproved",engine_check:"stopped"});
+  const old={id:"old",name:record.name,pin:record.expected,state:"needs_review",phase:"review",progress:{}};
+  const calls=[];
+  app.api=async(action,args)=>{
+    assert.equal(action,"remoteOwner");
+    if(args.operation==="personalModelStatus")return [record];
+    if(args.operation==="personalModelQueueStatus")return {items:[old],paused:true};
+    if(args.operation==="personalModelQueueRetryClean"){
+      calls.push(args);
+      return {items:[{...old,state:"failed",phase:"clean_retry_replaced"},{...old,id:"new",state:"queued",phase:"clean_retry_queued"}],paused:false};
+    }
+    throw Error("unexpected "+args.operation);
+  };
+  await app.personalModels();
+  assert.ok(button("确认清理后重新排队"));
+  await button("确认清理后重新排队").click();
+  assert.equal(calls.length,1);assert.equal(calls[0].id,"old");assert.equal(calls[0].pin,record.expected);assert.equal(calls[0].confirmed,true);
+  assert.equal(button("确认清理后重新排队"),undefined);assert.ok(button("取消排队"));
+  assert.equal(record.current,null);assert.equal(record.installation,"closed_unapproved");
+});
 test("only a local fresh-install refusal explicitly certifies no pull",async()=>{
   const app=page({});
   app.key="fixture";

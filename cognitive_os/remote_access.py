@@ -476,6 +476,9 @@ class RemoteAccess:
         if operation == 'personalModelQueueRecover':
             fields(args, ('id','name','pin','confirmed'))
             return self.model_install_queue.recover(**args)
+        if operation == 'personalModelQueueRetryClean':
+            fields(args, ('id','name','pin','confirmed'))
+            return self.model_install_queue.retry_clean(**args)
         if operation == 'personalModelQueueResume':
             fields(args, ('confirmed',))
             return self.model_install_queue.resume(**args)
@@ -1108,6 +1111,62 @@ class RemoteAccess:
                         (queue_id,)).fetchone() == (name,pin,'running',1))
         # The worker's reservation is the only allowed source of recovery authority.
         return state
+
+    def prepare_queued_install_engine(self, queue_id, name, pin, recovery, *, stopping):
+        """Only a locally admitted running queue row may start the managed engine.
+
+        A fresh startup cannot cross an unconfirmed-transfer hold. Existing
+        owner/recovery guards still recheck the exact files and permit before pull.
+        """
+        from .model_install_queue import QueueEngineNotReady
+        from .studio_install import supported, report
+        from .demand_runtime import START_TIMEOUT
+        if self.control is None or not supported(self.control.services.root):
+            raise QueueEngineNotReady("missing")
+        with self.gpu_guard(reconcile=recovery):
+            if self.app.gpu_busy():raise LaneBusy('Studio GPU lane busy')
+            with self.db() as db:
+                db.execute('BEGIN')
+                need(db.execute("SELECT name,pin,state,recovery FROM personal_model_queue WHERE id=?",(queue_id,)).fetchone()==
+                     (name,pin,'running',int(recovery)))
+                history=installation_states(db,installation_records(db))
+                state=history.get(name)
+                need(state in ('unconfirmed','closed_unapproved') if recovery else state is None)
+                need(not any(n!=name and v in ('unconfirmed','incomplete_pending') for n,v in history.items()))
+            hold=self.control.runtime.shared_hold()
+            if hold not in (None,'model_install_pending' if recovery and state=='unconfirmed' else None):
+                raise LaneBusy('Shared GPU state unresolved')
+            services=self.control.services;runtime=self.control.runtime
+            try:before=services.status()
+            except (OSError,ValueError,RuntimeError):
+                raise QueueEngineNotReady("unknown") from None
+            owned=before.get('owned') is True and type(before.get('pid')) is int and before['pid']>0
+            if not owned and (hold or stopping() or before.get('owned') is not False or before.get('pid') is not None or
+                before.get('port_busy') is not False or before.get('state') not in ('stopped','exited') or
+                before.get('installed') is not True):
+                raise QueueEngineNotReady("unconfirmed" if hold else "stopping" if stopping() else "external" if before.get("port_busy") is True else "missing" if before.get("installed") is False else "unknown")
+            report('waiting_engine_ready' if owned else 'starting_engine')
+            runtime.cancel_timer()
+            try:
+                if not owned:
+                    services.start()
+                    runtime.automatic=not runtime.pinned
+                new_process=services.process
+                end=time.monotonic()+START_TIMEOUT
+                while not stopping() and time.monotonic()<end:
+                    current=services.status()
+                    if (current.get('owned') is not True or type(current.get('pid')) is not int or current['pid']<=0 or
+                        services.process is not new_process):break
+                    if ollama_adapter.status()['api']=='ready':
+                        after=services.status()
+                        if (after.get('owned') is True and after.get('pid')==current['pid'] and
+                            services.process is new_process):return
+                        break
+                    time.sleep(.5)
+            except (OSError,ValueError,RuntimeError):
+                pass
+            # Never terminate a process here, adopt PID, or retry the start.
+            raise QueueEngineNotReady("stopping" if stopping() else "start_failed")
 
     def set_personal_model(self, name, pin, approve, revision=None, *, restore=False, recover_queue_id=None):
         """Mutate one exact role pin, never the listener, sessions or other roles."""

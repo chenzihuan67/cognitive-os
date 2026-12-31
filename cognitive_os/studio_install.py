@@ -329,13 +329,51 @@ def _require_empty_target(root, name, items):
     require(manifest_path(plain(root), name) is None, "存在同名模型，本次不接管、不覆盖。")
     blobs = plain(root / "blobs")
     require(blobs.is_dir(), "模型目录尚未就绪。")
-    for item in items:
-        if item.get("mediaType") == "application/vnd.ollama.image.model":
-            try:
-                (blobs / item["digest"].replace(":", "-")).lstat()
-            except FileNotFoundError:
-                continue
-            raise ValueError("本机仍有相同权重，不接管试装文件。")
+    weights = {item["digest"].replace(":", "-") for item in items
+               if item.get("mediaType") == "application/vnd.ollama.image.model"}
+    for digest in weights:
+        try:(blobs / digest).lstat()
+        except FileNotFoundError:continue
+        raise ValueError("本机仍有相同权重，不接管试装文件。")
+    # A fresh admission is not permission to resume unknown trial fragments.
+    # Enumerate only names; config/template layers can legitimately be shared.
+    prefixes=tuple(digest+"-partial" for digest in weights)
+    with os.scandir(blobs) as entries:
+        require(not any(entry.name==prefix or entry.name.startswith(prefix+"-")
+                        for entry in entries for prefix in prefixes),
+                "本机仍有该型号的下载残留，未开始新的下载。")
+
+
+def clean_retry_target(access,name,pin):
+    """Read-only proof for an explicitly closed, externally cleaned attempt.
+
+    No file deletion, model adoption, grant, new pull, or fallback to a shared
+    path. Return a recheck callable for the same exact root and pinned manifest.
+    """
+    preset=LOCAL_TEXT.get(name)
+    require(preset is not None and pin==preset.digest and access.control is not None and
+            supported(access.control.services.root),"需要原 Windows 托管工作台和固定版本。")
+    services=access.control.services
+    root=plain(services.root/"Resources"/"Models"/"Ollama")
+    raw=registry(name);items=descriptors(raw,preset)
+    def verify(*, probe_engine=True):
+        require(access.control is not None and access.control.services is services and
+                plain(services.root/"Resources"/"Models"/"Ollama")==root,"原模型目录已变化。")
+        if probe_engine:
+            require(access._install_engine_state()=='stopped',"原引擎状态已变化。")
+        else:
+            # Caller holds the local action lock. Do not wait on a socket
+            # probe while holding the install ledger write transaction.
+            service=services.status(probe_port=False)
+            require(service.get('owned') is False and service.get('pid') is None,"原引擎状态已变化。")
+        _require_empty_target(root,name,items)
+        # v0.40 keeps the raw manifest as a content-addressed object as well.
+        # An orphan from the exact failed attempt is not proof of a clean reset.
+        try:(root/"blobs"/("sha256-"+pin)).lstat()
+        except FileNotFoundError:pass
+        else:raise ValueError("原清单摘要文件仍存在，未重新排队。")
+    verify()
+    return verify
 
 
 def fresh_install(access, name, for_grant=False):

@@ -2692,14 +2692,14 @@ async function personalModels(inline=false){
   };
   const queuePending=name=>queueItems.some(i=>i.name===name&&["queued","running","needs_review"].includes(i.state));
   const queueStatus={
-    queued:"排队等待",waiting_lane:"等待本机执行通道",preflight:"核对安装条件",
+    queued:"排队等待",waiting_lane:"等待本机执行通道",waiting_engine:"引擎未就绪，暂停等待",starting_engine:"启动已安装的本机引擎",waiting_engine_ready:"核对引擎是否就绪",preflight:"核对安装条件",
     downloading:"下载（含本地缓存）",engine_verifying:"引擎核验清单和摘要",
     download_complete:"下载完成，准备核验",manifest_check:"核对官方与兼容清单",model_check:"核对模型能力和摘要",
     recovery_queued:"等待复核原文件",recovering:"复核原文件，不重新下载",
     verifying:"工作台逐项核验文件",authorizing:"核对并登记私人许可",
     verified:"安装核验完成",review:"结果待核对，暂停队列",
     interrupted:"上次运行中断，待核对",interrupted_not_replayed:"中断记录已核对，不自动重发",
-    closed_unapproved:"已结束核对，未授权",grant_not_current:"原许可已变化",not_started:"安装未开始，核对条件后可重新排队",cancelled:"已取消"
+    closed_unapproved:"已结束核对，未授权",clean_retry_replaced:"原尝试已保留，新尝试已登记",clean_retry_queued:"已核对清理，等待新的下载",grant_not_current:"原许可已变化",not_started:"安装未开始，核对条件后可重新排队",cancelled:"已取消"
   };
   function renderQueue(data){
     queueItems=data.items;queuePaused=data.paused===true;
@@ -2757,6 +2757,10 @@ async function personalModels(inline=false){
         card.append(el("small","当前阶段未报告字节数；不会估算百分比。"));
         if(i.updated)card.append(el("small","最近状态更新 "+new Date(i.updated*1000).toLocaleTimeString()));
       }
+      if(i.phase==="waiting_engine"){
+        const reasons={missing:"未核实已安装的本机 Ollama。",external:"本机端口由外部引擎占用，工作台不会接管或终止。",unconfirmed:"原安装仍待核对，先确认结束原安装。",start_failed:"已安装的引擎启动或响应未确认。",stopping:"本机关闭中，保留原队列。",unknown:"本机引擎或端口状态未核实。"};
+        card.append(el("small",(reasons[p.reason]||reasons.unknown)+" 尚未请求下载；核对后再恢复队列。"));
+      }
       if(i.state==="needs_review"&&p.last_phase)card.append(el("small","暂停于："+(queueStatus[p.last_phase]||"结果核对")));
       if(queuePaused&&recoverable(i)){
         card.append(focusable(button("复核原文件并继续队列",async()=>{
@@ -2766,6 +2770,15 @@ async function personalModels(inline=false){
           catch(e){note.textContent=e.message}
           finally{saving=false}
         },"primary"),"recover:"+i.id));
+      }
+      if(queuePaused&&recoverable(i)&&currentQueueRecords.some(r=>r.name===i.name&&r.expected===i.pin&&r.installation==="closed_unapproved")){
+        card.append(focusable(button("确认清理后重新排队",async()=>{
+          if(saving||!confirm("仅核对原安装已结束、引擎已停止及目标文件无残留。不会删除任何文件。核验通过才登记一次新的下载并继续队列，原记录保留。确认？"))return;
+          ++queueEpoch;saving=true;note.textContent="正在核对清理状态，不会删除文件；验证后才登记新的下载。";
+          try{renderQueue(await queueAction("personalModelQueueRetryClean",{id:i.id,name:i.name,pin:i.pin,confirmed:true}));}
+          catch(e){note.textContent=e.message}
+          finally{saving=false}
+        }),"retry-clean:"+i.id));
       }
       if(i.state==="queued"&&!i.recovery)card.append(focusable(button("取消排队",async()=>{
         if(saving)return;

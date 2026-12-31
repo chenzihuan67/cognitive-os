@@ -82,6 +82,63 @@ class LocalModels(unittest.TestCase):
             time.sleep(.01)
         self.fail("queue state did not arrive: "+repr(current))
 
+    def test_queue_starts_only_the_configured_stopped_engine(self):
+        first,second=self.models[:2]
+        services=self.a.control.services
+        self.owned.return_value=dict(installed=True,state="stopped",owned=False,pid=None,port_busy=False)
+        def started():
+            self.owned.return_value=dict(installed=True,state="starting",owned=True,pid=32,port_busy=True)
+        with patch.object(services,"start",side_effect=started) as start,patch.object(services,"stop") as stop:
+            self.enqueue_model(first);self.enqueue_model(second)
+            result=self.wait_queue(lambda q:len(q["items"])==2 and all(i["state"]=="complete" for i in q["items"]))
+            start.assert_called_once_with();stop.assert_not_called();self.assertFalse(result["paused"])
+            self.assertEqual([a.args[0] for a in self.pull.call_args_list],[first,second])
+            self.assertTrue(self.a.control.runtime.automatic)
+
+    def test_stopped_unconfirmed_recovery_requires_closure_before_managed_restart(self):
+        name=self.model;services=self.a.control.services
+        def lost(n):self.download(n);raise TimeoutError('fixture lost response')
+        self.pull.side_effect=lost;self.enqueue_model(name)
+        row=self.wait_queue(lambda q:q['paused'] and q['items'][0]['state']=='needs_review')['items'][0]
+        args=dict(id=row['id'],name=name,pin=sha(self.pinData[name]),confirmed=True)
+        self.owned.return_value=dict(installed=True,state='stopped',owned=False,pid=None,port_busy=False)
+        with patch.object(services,'start') as start:
+            self.install('personalModelQueueRecover',**args)
+            self.wait_queue(lambda q:q['paused'] and q['items'][0]['phase']=='waiting_engine')
+            start.assert_not_called();self.assertEqual(self.pull.call_count,1)
+        self.install('personalModelClose',name=name,pin=args['pin'],confirmed=True)
+        def started():self.owned.return_value=dict(owned=True,pid=32)
+        with patch.object(services,'start',side_effect=started) as start:
+            self.install('personalModelQueueRecover',**args)
+            self.wait_queue(lambda q:q['items'][0]['state']=='complete')
+            start.assert_called_once_with();self.assertEqual(self.pull.call_count,1)
+
+    def test_failed_queue_engine_start_pauses_without_marking_failed_or_retrying(self):
+        first,second=self.models[:2];services=self.a.control.services
+        self.owned.return_value=dict(installed=True,state="exited",owned=False,pid=None,port_busy=False)
+        with patch.object(services,"start",side_effect=ValueError("fixture failed")) as start:
+            self.enqueue_model(first)
+            self.wait_queue(lambda q:q["paused"] and q["items"][0]["phase"]=="waiting_engine")
+            self.enqueue_model(second)
+            self.assertEqual([r["state"] for r in self.queue_status()["items"]],["queued","queued"])
+            self.assertEqual(self.queue_status()["items"][0]["progress"]["reason"],"start_failed")
+            start.assert_called_once_with();self.pull.assert_not_called()
+            self.assertTrue(all(r["installation"] is None for r in self.status()))
+        self.owned.return_value=dict(owned=True,pid=32)
+        self.install("personalModelQueueResume",confirmed=True)
+        self.wait_queue(lambda q:all(r["state"]=="complete" for r in q["items"]))
+        self.assertEqual([a.args[0] for a in self.pull.call_args_list],[first,second])
+
+    def test_queue_never_adopts_external_engine_even_if_catalog_responds(self):
+        self.owned.return_value=dict(installed=True,state="external",owned=False,pid=None,port_busy=True)
+        services=self.a.control.services
+        with patch.object(services,"start") as start,patch.object(services,"stop") as stop:
+            self.enqueue_model(self.model)
+            self.wait_queue(lambda q:q["paused"] and q["items"][0]["phase"]=="waiting_engine")
+            start.assert_not_called();stop.assert_not_called();self.pull.assert_not_called()
+            self.assertEqual(self.queue_status()["items"][0]["progress"]["reason"],"external")
+            self.assertIsNone(self.status()[0]["installation"])
+
     def test_model_queue_serial_download_and_waiting_cancel(self):
         first,second,third=self.models[:3]
         entered,release=Event(),Event()
@@ -153,6 +210,70 @@ class LocalModels(unittest.TestCase):
         result=self.wait_queue(lambda q:[i["state"] for i in q["items"]]==["failed","complete"])
         self.assertEqual(result["items"][0]["phase"],"interrupted_not_replayed")
         self.pull.assert_called_once_with(second)
+
+    def test_clean_retry_preserves_history_and_refuses_any_residue(self):
+        name=self.model;services=self.a.control.services
+        def lost(n):self.download(n);raise TimeoutError('fixture lost response')
+        self.pull.side_effect=lost
+        self.enqueue_model(name)
+        original=self.wait_queue(lambda q:q['paused'] and q['items'][0]['state']=='needs_review')['items'][0]
+        args=dict(id=original['id'],name=name,pin=sha(self.pinData[name]),confirmed=True)
+        self.owned.return_value=dict(installed=True,state='stopped',owned=False,pid=None,port_busy=False)
+        self.install('personalModelClose',name=name,pin=args['pin'],confirmed=True)
+        weight=self.blobs/('sha256-'+sha(name.encode()))
+        manifest=studio_install.manifest_path(self.base,name)
+        for invalid in (dict(confirmed=False),dict(id='wrong'),dict(pin='0'*64)):
+            with self.assertRaises(Denied):self.install('personalModelQueueRetryClean',**(args|invalid))
+        with self.assertRaisesRegex(ValueError,'同名模型'):self.install('personalModelQueueRetryClean',**args)
+        self.assertTrue(weight.is_file());self.assertTrue(manifest.is_file())
+        manifest.unlink();weight.unlink() # simulated owner cleanup, never done by the operation
+        self.catalog[:]=[row for row in self.catalog if row.get("name")!=name]
+        partial=weight.with_name(weight.name+'-partial-0');partial.write_bytes(b'fixture')
+        with self.assertRaisesRegex(ValueError,'下载残留'):self.install('personalModelQueueRetryClean',**args)
+        self.assertEqual(partial.read_bytes(),b'fixture');partial.unlink()
+        raw_manifest=self.blobs/('sha256-'+args['pin']);raw_manifest.write_bytes(self.pinData[name])
+        with self.assertRaisesRegex(ValueError,'清单摘要'):self.install('personalModelQueueRetryClean',**args)
+        self.assertTrue(raw_manifest.is_file());raw_manifest.unlink()
+        unrelated=self.blobs/('sha256-'+'f'*64);unrelated.write_bytes(b'unrelated fixture')
+        import sqlite3
+        # Failed insertion rolls the ledger retirement back; no new pull.
+        with patch('cognitive_os.model_install_queue.uuid4',return_value=SimpleNamespace(hex=original['id'])):
+            with self.assertRaises(sqlite3.IntegrityError):self.install('personalModelQueueRetryClean',**args)
+        self.assertEqual(self.status()[0]['installation'],'closed_unapproved')
+        self.assertEqual(self.queue_status()['items'][0]['state'],'needs_review')
+        self.assertEqual(self.pull.call_count,1)
+        before=self.owned.return_value
+        def raced(n):
+            self.owned.return_value=dict(installed=True,state='external',owned=False,pid=None,port_busy=True)
+            return self.pinData[n]
+        self.registry.side_effect=raced
+        with self.assertRaisesRegex(ValueError,'引擎状态已变化'):self.install('personalModelQueueRetryClean',**args)
+        self.owned.return_value=before;self.registry.side_effect=self.pinData.__getitem__
+        self.assertEqual(self.status()[0]['installation'],'closed_unapproved')
+        self.assertEqual(len(self.queue_status()['items']),1)
+        self.pull.side_effect=self.download
+        def started():self.owned.return_value=dict(owned=True,pid=32)
+        with patch.object(services,'start',side_effect=started) as start:
+            self.install('personalModelQueueRetryClean',**args)
+            q=self.wait_queue(lambda q:len(q['items'])==2 and q['items'][1]['state']=='complete')
+            start.assert_called_once_with()
+        self.assertEqual(q['items'][0]['id'],original['id'])
+        self.assertEqual(q['items'][0]['phase'],'clean_retry_replaced')
+        self.assertNotEqual(q['items'][1]['id'],original['id'])
+        self.assertEqual(self.pull.call_count,2)
+        self.assertEqual(unrelated.read_bytes(),b'unrelated fixture')
+        with self.a.db() as db:
+            self.assertEqual(db.execute('SELECT original_id,new_id,name,pin FROM personal_model_clean_retries').fetchone(),(original['id'],q['items'][1]['id'],name,args['pin']))
+        with self.assertRaises((Denied,ValueError)):self.install('personalModelQueueRetryClean',**args)
+        self.assertEqual(self.pull.call_count,2)
+
+    def test_fresh_install_does_not_adopt_unknown_partial_weight(self):
+        prefix='sha256-'+sha(self.model.encode())
+        partial=self.blobs/(prefix+'-partial-0');partial.write_bytes(b'fixture')
+        with self.assertRaisesRegex(ValueError,'下载残留'):self.change(self.model)
+        self.pull.assert_not_called();self.assertEqual(self.a.config(),self.start)
+        self.assertEqual(partial.read_bytes(),b'fixture')
+        self.assertIsNone(self.status()[0]['installation'])
 
     def test_pull_progress_accepts_only_pinned_manifest_layers(self):
         import io
@@ -1446,7 +1567,7 @@ class LocalModels(unittest.TestCase):
 
     def test_conflicts_and_scope_are_rejected_without_download(self):
         for role in ("personal","test"):
-            for operation in ("personalModelStatus","personalModel","personalModelClose","personalModelReapprove","personalModelEnqueue","personalModelQueueStatus","personalModelQueueCancel","personalModelQueueResume"):
+            for operation in ("personalModelStatus","personalModel","personalModelClose","personalModelReapprove","personalModelEnqueue","personalModelQueueStatus","personalModelQueueCancel","personalModelQueueResume","personalModelQueueRetryClean"):
                 with self.assertRaises(Denied):self.a.dispatch(role,"remoteOwner",dict(operation=operation))
         with self.assertRaises(Denied):
             self.install("personalModel",name=self.model,pin="a"*64,approve=True)
