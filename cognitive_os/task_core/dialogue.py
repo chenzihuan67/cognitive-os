@@ -88,7 +88,7 @@ def permitted_models(path):
         return {}
     return {
         model: rec for model, rec in installation.permissions(path).items()
-        if rec.get("allowed") is True
+        if rec.get("allowed") is True and rec.get("generation")
     }
 
 
@@ -104,7 +104,15 @@ def select_model(path, *, mode, model=None):
         chosen = sorted(allowed)[0]
     else:
         raise ValueError("selection mode must be manual or auto")
-    return chosen, allowed[chosen]["receipt_digest"]
+    return chosen, allowed[chosen]
+
+
+def require_permission(path, info):
+    record = permitted_models(path).get(info["model"])
+    if (not record or not info["generation"] or record.get("generation") != info["generation"]
+            or record["receipt_digest"] != info["model_receipt"]):
+        raise PermissionError("model permission changed")
+    return record
 
 
 def turn_pin(model, receipt_digest):
@@ -117,7 +125,7 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
     if not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
         raise ValueError("invalid request_id")
     identifier(thread_id)
-    if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= MAX_PROMPT_BYTES:
+    if not isinstance(prompt, str) or not 1 <= len(prompt.encode("utf-8")) <= MAX_PROMPT_BYTES or not prompt.strip():
         raise ValueError("invalid prompt")
     deadline = int(time.time()) + 1800 if deadline is None else deadline
     integer(deadline)
@@ -127,13 +135,14 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
         parent_info = inspect_turn(core.path, parent_task)
         if parent_info["state"] != "accepted" or parent_info["thread_id"] != thread_id:
             raise PermissionError("parent turn must be accepted in the same thread")
-    chosen_model, receipt_digest = select_model(core.path, mode=mode, model=model)
+    chosen_model, permission = select_model(core.path, mode=mode, model=model)
     turn_spec = json.dumps({
         "thread_id": thread_id,
         "prompt": prompt,
         "selection_mode": mode,
         "model": chosen_model,
-        "model_receipt": receipt_digest,
+        "model_receipt": permission["receipt_digest"],
+        "generation": permission.get("generation"),
         "parent_task": parent_task,
     }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     ref = digest(turn_spec)
@@ -167,6 +176,7 @@ def inspect_turn(path, task):
             "model": body["model"],
             "selection_mode": body["selection_mode"],
             "model_receipt": body["model_receipt"],
+            "generation": body.get("generation"),
             "parent_task": body["parent_task"],
             "pin": turn_pin(body["model"], body["model_receipt"]),
         }
@@ -183,8 +193,9 @@ def authorize_turn(core, task, *, fingerprint, pin, until, confirmed):
     if confirmed is not True or fingerprint != info["fingerprint"] or pin != info["pin"]:
         raise PermissionError("approval mismatch")
     # Re-check model permission before authorizing.
-    select_model(core.path, mode="manual", model=info["model"])
-    core.authorize(OWNER, task, NODE, info["pin"], until, initial_fingerprint=info["fingerprint"])
+    with selecting(core.path):
+        require_permission(core.path, info)
+        core.authorize(OWNER, task, NODE, info["pin"], until, initial_fingerprint=info["fingerprint"])
     return inspect_turn(core.path, task)
 
 
@@ -196,7 +207,7 @@ def execute_turn(core, task, *, runner):
     if info["revision"] < 1 or info["state"] not in ("queued", "waiting_resource"):
         raise PermissionError("turn execution refused")
     # Re-verify model permission right before claiming GPU.
-    select_model(core.path, mode="manual", model=info["model"])
+    require_permission(core.path, info)
     with readonly(core.path) as db:
         _, spec = fetch(db, task)
     prompt_bytes = _read(_obj_path(core.path, "prompts", spec["input_ref"]), spec["input_hash"])
@@ -204,12 +215,19 @@ def execute_turn(core, task, *, runner):
     if ticket is None:
         return None
     session = uuid4().hex
-    if not core.dispatch(ticket, NODE, info["pin"], prompt_bytes, session):
-        return None
+    with selecting(core.path):
+        try:
+            require_permission(core.path, info)
+        except (OSError, ValueError):
+            core.cancel(OWNER, task)
+            raise
+        if not core.dispatch(ticket, NODE, info["pin"], prompt_bytes, session):
+            return None
     try:
         reply_text = runner(info)
         if not isinstance(reply_text, str) or not reply_text.strip():
             raise ValueError("runner returned empty reply")
+        require_permission(core.path, info)
         output = json.dumps({
             "thread_id": info["thread_id"],
             "model": info["model"],
@@ -217,7 +235,9 @@ def execute_turn(core, task, *, runner):
             "reply": reply_text,
         }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         _store(core.path, _obj_path(core.path, "replies", ticket.attempt), output)
-        core.completed(ticket, NODE, info["pin"], session, ticket.attempt, output)
+        with selecting(core.path):
+            require_permission(core.path, info)
+            core.completed(ticket, NODE, info["pin"], session, ticket.attempt, output)
         return inspect_turn(core.path, task)
     except Exception:
         core.lost(ticket)
@@ -233,8 +253,11 @@ def review_turn(core, task, *, attempt, artifact_digest, accept, confirmed):
     evidence = digest(json.dumps({
         "task": task, "attempt": attempt, "artifact_digest": artifact_digest, "accept": accept,
     }, sort_keys=True).encode())
-    core.review(OWNER, task, attempt, out_bytes,
-                criteria_ref="dialogue_turn_v1", evidence_hash=evidence, accept=accept)
+    with selecting(core.path):
+        if accept:
+            require_permission(core.path, info)
+        core.review(OWNER, task, attempt, out_bytes,
+                    criteria_ref="dialogue_turn_v1", evidence_hash=evidence, accept=accept)
     return inspect_turn(core.path, task)
 
 

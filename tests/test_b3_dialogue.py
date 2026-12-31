@@ -110,5 +110,80 @@ class B3UnifiedDialogueTests(unittest.TestCase):
         self.assertTrue(dbs.isdisjoint(inspection.LEGACY))
 
 
+    def prepare_turn(self, approve=True):
+        model = "synthetic_qwen_tiny"
+        install = self._install_and_permit("41" * 16, model)
+        turn = dialogue.submit_turn(self.core, request_id="42" * 16, thread_id="one",
+                                    prompt="first", mode="manual", model=model, deadline=self.until)
+        if approve:
+            self.approve(turn)
+
+        def toggle(allowed):
+            installation.set_permission(self.core, install["task"], model=model,
+                                        receipt_digest=install["receipt_digest"], allowed=allowed, confirmed=True)
+        return turn, toggle
+
+    def approve(self, info):
+        return dialogue.authorize_turn(self.core, info["task"], fingerprint=info["fingerprint"],
+                                       pin=info["pin"], until=self.until, confirmed=True)
+
+    def test_regrant_does_not_revive_authorization_or_old_file(self):
+        info, toggle = self.prepare_turn()
+        path = installation.permission_path(self.core.path, info["model"])
+        old = path.read_bytes()
+        toggle(False)
+        toggle(True)
+        with self.assertRaises(PermissionError):
+            dialogue.execute_turn(self.core, info["task"], runner=lambda _: self.fail())
+        path.write_bytes(old)
+        with self.assertRaises(ValueError):
+            installation.permissions(self.core.path)
+        self.assertFalse(self.core.resources("owner"))
+
+    def test_interrupted_permission_replace_fails_closed(self):
+        from unittest.mock import patch
+        info, toggle = self.prepare_turn()
+        with patch.object(installation, "_write_plain_replace", side_effect=OSError("full")):
+            with self.assertRaises(OSError):
+                toggle(False)
+        with self.assertRaises(ValueError):
+            dialogue.execute_turn(self.core, info["task"], runner=lambda _: self.fail())
+        toggle(False)
+        self.assertFalse(dialogue.permitted_models(self.core.path))
+
+    def test_inflight_revocation_keeps_uncertain_lease(self):
+        info, toggle = self.prepare_turn()
+
+        def invalidate(_):
+            toggle(False)
+            toggle(True)
+            return "late reply"
+
+        with self.assertRaises(PermissionError):
+            dialogue.execute_turn(self.core, info["task"], runner=invalidate)
+        self.assertEqual(self.core.status("owner", info["task"])["state"], "unknown")
+        self.assertEqual(len(self.core.resources("owner")), 2)
+        self.assertNotIn("reply", dialogue.inspect_turn(self.core.path, info["task"]))
+
+    def test_stale_submit_and_stale_review(self):
+        info, toggle = self.prepare_turn(False)
+        toggle(False)
+        toggle(True)
+        with self.assertRaises(PermissionError):
+            self.approve(info)
+        with self.assertRaises(ValueError):
+            dialogue.submit_turn(self.core, request_id="43"*16, thread_id="one",
+                                 prompt="中"*6000, mode="auto", deadline=self.until)
+        fresh = dialogue.submit_turn(self.core, request_id="44"*16, thread_id="one",
+                                     prompt="second", mode="auto", deadline=self.until)
+        self.approve(fresh)
+        done = dialogue.execute_turn(self.core, fresh["task"], runner=lambda _: "reply")
+        toggle(False)
+        args = dict(attempt=done["attempt"], artifact_digest=done["artifact_digest"], confirmed=True)
+        with self.assertRaises(PermissionError):
+            dialogue.review_turn(self.core, done["task"], accept=True, **args)
+        self.assertEqual(dialogue.review_turn(self.core, done["task"], accept=False, **args)["state"], "failed")
+
+
 if __name__ == "__main__":
     unittest.main()

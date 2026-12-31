@@ -184,17 +184,16 @@ def _store_plain(path, target, data, limit=MAX_FILE_BYTES):
 def _write_plain_replace(path, target, data, limit=MAX_FILE_BYTES):
     if type(data) is not bytes or not 0 < len(data) <= limit:
         raise ValueError("invalid install object size")
-    with selecting(path):
-        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        plain(target.parent)
-        if target.is_symlink():
-            raise ValueError("unsafe install permission path")
-        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(stream.name, target)
-        syncdir(target.parent)
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    plain(target.parent)
+    if target.is_symlink():
+        raise ValueError("unsafe install permission path")
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(stream.name, target)
+    syncdir(target.parent)
 
 
 def verify_staged(path, attempt, manifest):
@@ -377,10 +376,20 @@ def set_permission(core, task, *, model, receipt_digest, allowed, confirmed):
         "manifest_hash": info["manifest_hash"],
         "receipt_digest": receipt_digest,
         "allowed": allowed,
+        "generation": uuid4().hex,
     }
     encoded = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
-    _write_plain_replace(core.path, permission_path(core.path, model), encoded)
+    # Serialize with dialogue dispatch/acceptance. A crash between the two
+    # writes leaves a mismatch, never an unrecorded grant.
+    with selecting(core.path):
+        with core._transaction() as db:
+            event(db, task, _permission_kind(model), receipt=digest(encoded))
+        _write_plain_replace(core.path, permission_path(core.path, model), encoded)
     return record
+
+
+def _permission_kind(model):
+    return "model_permission_" + digest(model.encode())
 
 
 def verify_permission_file(db, path, file_path):
@@ -390,12 +399,18 @@ def verify_permission_file(db, path, file_path):
         raise ValueError("invalid install permission file")
     data = target.read_bytes()
     record = json.loads(data)
-    if type(record) is not dict or set(record) != {
-            "model", "task", "attempt", "manifest_hash", "receipt_digest", "allowed"}:
+    keys = {"model", "task", "attempt", "manifest_hash", "receipt_digest", "allowed"}
+    if type(record) is not dict or set(record) not in (keys, keys | {"generation"}):
         raise ValueError("unexpected install permission fields")
     model = identifier(record["model"])
     if target.name != model + ".json" or type(record["allowed"]) is not bool:
         raise ValueError("invalid install permission identity")
+    latest = db.execute("SELECT task, receipt_ref FROM events WHERE kind=? ORDER BY seq DESC LIMIT 1",
+                        (_permission_kind(model),)).fetchone()
+    if latest or "generation" in record:
+        if (not latest or tuple(latest) != (record["task"], digest(data))
+                or not re.fullmatch("[a-f0-9]{32}", record.get("generation", ""))):
+            raise ValueError("stale permission record")
     row, spec = fetch(db, record["task"])
     if (row["workflow"] != FLOW or spec["capability"] != CAPABILITY
             or row["state"] != "accepted" or row["current_attempt"] != record["attempt"]

@@ -460,6 +460,10 @@ PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome bash
 
 V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安装，页面对话仅到授权撤销。dialogue.command 和 control.install_command 均无执行入口，不能切换生产。无真实 GPU、Ollama 或设备证据。
 
+### V4-06a VERIFIED · 合成模型许可与回复
+
+`python3 -B -m unittest tests.test_b3_dialogue tests.test_task_install_writes tests.test_t1b_isolated_verification` 20/20（2.416 s），失败、错误、跳过 0。git diff --check 通过。每次许可写入用独立代次与原事件摘要约束，防旧文件回放和撤销重授复活。登记、授权、派发、回执与采纳复查。运行中失效保留两项租约和未知结果，允许拒绝过时回复。tests/test_b3_dialogue.py 新增四例，含写盘中断及 UTF-8 长度。旧许可历史可读，未带代次须明确撤销再授并新建轮次，不能沿用未验旧授权。若写盘中断，许可读取拒绝，需核实原件后由可信宿主重新显式撤销。
+
 ## 当前检查点
 
-上一笔已回读提交 `6ba300720bdc8248bee6fcbec785806b7cb7e0b3`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 06，在 task_core/dialogue.py、workspace.py 及 tests 下验证本机受控会话，禁止客户端指定引擎、路径和角色。复跑 python3 -B -m unittest tests.test_b3_dialogue 和新增案例。
+上一笔已回读提交 `8b04a9d64a295bf914832538fcc5b1add73a30cc`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 06b 仅在 task_core、隔离测试接入严格本机对话执行和受理历史，复跑 06a 和新 HTTP 测试。不连接真实引擎或使用私有输入。
