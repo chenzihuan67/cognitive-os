@@ -136,13 +136,23 @@ class Core:
                 db.execute("INSERT INTO authority VALUES(?,?)", (owner, slots))
                 db.execute("PRAGMA user_version=1")
                 version = 1
-            if version not in (1, 2) or db.execute("SELECT * FROM authority").fetchall() != [(owner, slots)]:
+            if version not in (1, 2, 3) or db.execute("SELECT * FROM authority").fetchall() != [(owner, slots)]:
                 raise PermissionError("authority mismatch")
             if version == 1:
                 db.execute("""CREATE TABLE stops(
                     attempt TEXT PRIMARY KEY REFERENCES attempts, source TEXT NOT NULL,
                     evidence_hash TEXT NOT NULL, at INTEGER NOT NULL)""")
-                db.execute("PRAGMA user_version=2")
+                version = 2
+            if version == 2:
+                db.execute("""CREATE TABLE artifacts(
+                    attempt TEXT PRIMARY KEY REFERENCES attempts, task TEXT NOT NULL REFERENCES tasks,
+                    project TEXT NOT NULL, origin TEXT NOT NULL, digest TEXT NOT NULL,
+                    version INTEGER NOT NULL, artifact_ref TEXT UNIQUE NOT NULL, at INTEGER NOT NULL)""")
+                db.execute("""CREATE TABLE reviews(
+                    attempt TEXT PRIMARY KEY REFERENCES artifacts, reviewer TEXT NOT NULL,
+                    digest TEXT NOT NULL, criteria_ref TEXT NOT NULL, evidence_hash TEXT NOT NULL,
+                    verdict TEXT NOT NULL, at INTEGER NOT NULL)""")
+                db.execute("PRAGMA user_version=3")
 
     @contextmanager
     def _transaction(self, write=True):
@@ -399,3 +409,86 @@ class Core:
                 raise ValueError("wrong stop evidence")
             self._end(db, task, attempt, "cancelled" if row["revoked"] else "failed",
                       "owner_verified_stop", evidence_hash)
+
+    def completed(self, ticket, node, pin, session, artifact_ref, output):
+        """Trusted synchronous driver only, after observing actual completion.
+
+        Never map raw model responses or unauthenticated callbacks to this API.
+        Output remains in the caller's private store. Receipt identity is the
+        attempt, not a provider-controlled message ID.
+        """
+        identifier(artifact_ref)
+        if type(output) is not bytes:
+            raise ValueError("expected bytes")
+        fingerprint = digest(output)
+        with self._transaction() as db:
+            db.row_factory = sqlite3.Row
+            row, spec = fetch(db, ticket.task)
+            attempt = db.execute("SELECT * FROM attempts WHERE task=? AND id=?",
+                                 (ticket.task, ticket.attempt)).fetchone()
+            if (not attempt or not secrets.compare_digest(attempt["worker_hash"], digest(ticket.secret.encode()))
+                    or (node, pin, session) != (attempt["node"], attempt["pin"], attempt["session_ref"])):
+                raise PermissionError("unbound receipt")
+            previous = db.execute("SELECT artifact_ref,digest FROM artifacts WHERE attempt=?",
+                                  (ticket.attempt,)).fetchone()
+            if previous:
+                if tuple(previous) != (artifact_ref, fingerprint):
+                    raise ValueError("conflicting receipt")
+                return fingerprint
+            if row["state"] != "running":
+                raise ValueError("late receipt")
+            self._active(db, ticket.task, ticket.attempt)
+            self._grant(db, row, node, pin)
+            project = db.execute("SELECT project FROM workflows WHERE id=?", (spec["workflow"],)).fetchone()[0]
+            db.execute("INSERT INTO artifacts VALUES(?,?,?,?,?,?,?,?)",
+                       (ticket.attempt, ticket.task, project, node, fingerprint, row["revision"],
+                        artifact_ref, time.time_ns()))
+            self._end(db, ticket.task, ticket.attempt, "review", "driver_completed", fingerprint)
+            return fingerprint
+
+    @staticmethod
+    def _artifact(db, task, row):
+        if row["revoked"] or row["state"] not in ("review", "accepted"):
+            raise PermissionError("result unavailable")
+        artifact = db.execute("""SELECT a.* FROM artifacts a JOIN attempts x ON x.id=a.attempt
+            JOIN stops s ON s.attempt=x.id JOIN grants g ON g.task=x.task AND g.revision=x.revision
+            WHERE a.task=? AND x.task=a.task AND x.id=? AND x.phase='review' AND x.ended IS NOT NULL
+            AND x.node=a.origin AND g.node=x.node AND g.pin=x.pin AND g.fingerprint=?
+            AND s.source='driver_completed' AND a.digest=s.evidence_hash AND a.version=?""",
+                              (task, row["current_attempt"], row["fingerprint"], row["revision"])).fetchone()
+        trail = db.execute("SELECT kind,receipt_ref FROM events WHERE task=? AND attempt=? ORDER BY seq",
+                           (task, row["current_attempt"])).fetchall()
+        if not artifact or [tuple(e) for e in trail] != [
+                ("admitted", None), ("running", None), ("driver_completed", artifact["digest"]),
+                ("review", None)] + ([("accepted", artifact["digest"])] if row["state"] == "accepted" else []):
+            raise ValueError("incomplete receipt trail")
+        return dict(artifact)
+
+    def result(self, actor, task):
+        self._owner(actor)
+        with self._transaction(False) as db:
+            db.row_factory = sqlite3.Row
+            row, _ = fetch(db, task)
+            return self._artifact(db, task, row)
+
+    def review(self, actor, task, attempt, output, *, criteria_ref, evidence_hash, accept):
+        """Rehash the independently retrieved bytes before recording a verdict."""
+        self._owner(actor)
+        identifier(criteria_ref)
+        check_hash(evidence_hash)
+        if type(accept) is not bool or type(output) is not bytes:
+            raise ValueError("invalid decision")
+        fingerprint = digest(output)
+        with self._transaction() as db:
+            db.row_factory = sqlite3.Row
+            row, _ = fetch(db, task)
+            if row["state"] != "review" or row["current_attempt"] != attempt:
+                raise ValueError("not pending review")
+            artifact = self._artifact(db, task, row)
+            if actor == artifact["origin"] or fingerprint != artifact["digest"]:
+                raise PermissionError("independent matching review required")
+            state = "accepted" if accept else "failed"
+            db.execute("INSERT INTO reviews VALUES(?,?,?,?,?,?,?)",
+                       (attempt, actor, fingerprint, criteria_ref, evidence_hash, state, time.time_ns()))
+            db.execute("UPDATE tasks SET state=? WHERE id=?", (state, task))
+            event(db, task, state, attempt, fingerprint)

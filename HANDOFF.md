@@ -59,6 +59,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest -v tests.test_task_core
 
 T0b-01 命令 11/11 通过，0.182 s，失败、错误、跳过各 0。新增 tests/test_task_core.py Execution 5 项。发送前检查输入、身份、pin、有效期，四路同票只一次成功。未发送可结束，发送后超时或撤销保留租约；仅可信本机所有者经外部核实、明确确认，绑定当前任务、尝试和会话，留存证据摘要后释放。重试需新授权及剩余预算。身份由受信宿主传递，未提供网络认证或替人核实停止。
 
+### T0b-04 VERIFIED · E1 回执与审查
+
+T0b-01 命令 17/17 通过，0.354 s，失败、错误、跳过各 0。新增 Receipts 6 项涵盖 4 路相同回执、冲突、撤权前后、旧尝试迟到、错误身份与过期、损坏回执链、拒绝、独立复核和依赖解锁。可信同步驱动返回的摘要进入 review，独立所有者复核实际字节后才可 accepted。只保留摘要和不透明引用，原件由领域层保管。
+
 ## 当前检查点
 
-上一笔已回读提交 `bc164594f0c8654f6046e24083d27efd84b486d3`。T0b-03 VERIFIED；整体 WIP。T0b-04 在 cognitive_os/task_core/ 与 tests/test_task_core.py 完成回执幂等、晚到拒绝和独立审查，运行 T0b-01 命令。未实现驱动或产品迁入，禁止上线。
+上一笔已回读提交 `8b0bb9f8cc5020b234e56ca0ea0bce2d90d81936`。T0b-04 VERIFIED，整体 WIP。T0b-05 在 cognitive_os/task_core/ 和 tests/test_task_core.py 添加固定 CPU 驱动及真实多进程崩溃测试，运行 T0b-01 命令及基线。尚未迁入，不可发布。

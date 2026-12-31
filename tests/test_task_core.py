@@ -201,3 +201,90 @@ class Execution(Fixture):
 
         self.assertEqual(sum(self.race(range(4), dispatch)), 1)
         self.assertNotIn(ticket.secret, repr(ticket) + str(self.core.events(OWNER, task)))
+
+
+class Receipts(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.task = self.add(max_attempts=2)
+        self.ticket = self.core.claim(self.task, NODE, PIN)
+        self.assertTrue(self.core.dispatch(self.ticket, NODE, PIN, b"sample", "session"))
+
+    def complete(self, output=b"output", ticket=None):
+        return self.core.completed(ticket or self.ticket, NODE, PIN, "session", "artifact", output)
+
+    def review(self, actor=OWNER, output=b"output", accept=True):
+        self.core.review(actor, self.task, self.ticket.attempt, output, criteria_ref="checks",
+                         evidence_hash=digest(b"report"), accept=accept)
+
+    def test_duplicate_receipt_and_acceptance_gate(self):
+        def send(core, _):
+            return core.completed(self.ticket, NODE, PIN, "session", "artifact", b"output")
+
+        self.assertEqual(self.race(range(4), send), [digest(b"output")] * 4)
+        self.assertFalse(self.core.resources(OWNER))
+        self.assertEqual(self.core.status(OWNER, self.task)["state"], "review")
+        child = self.add("child", dependencies=(self.task,))
+        self.assertIsNone(self.core.claim(child, NODE, PIN))
+        with self.assertRaises(ValueError):
+            self.complete(b"conflict")
+        with self.assertRaises(PermissionError):
+            self.review(actor=NODE)
+        with self.assertRaises(PermissionError):
+            self.review(output=b"edited")
+        self.review()
+        self.assertTrue(self.core.claim(child, NODE, PIN))
+        self.assertEqual(self.complete(), self.reopen().result(OWNER, self.task)["digest"])
+        with self.assertRaises(ValueError):
+            self.core.cancel(OWNER, self.task)
+        with self.assertRaises(ValueError):
+            self.review(accept=False)
+        events = self.core.events(OWNER, self.task)
+        self.assertEqual([e[2] for e in events].count("driver_completed"), 1)
+        self.assertEqual(self.core.events(OWNER, self.task, events[-2][0]), events[-1:])
+
+    def test_stale_never_releases_new_attempt(self):
+        self.core.lost(self.ticket)
+        with self.assertRaises(ValueError):
+            self.complete()
+        self.core.confirm_stopped(OWNER, self.task, self.ticket.attempt, session="session",
+                                  evidence_hash=digest(b"checked"), verified_stopped=True)
+        self.core.authorize(OWNER, self.task, NODE, PIN, self.until)
+        new = self.core.claim(self.task, NODE, PIN)
+        self.core.dispatch(new, NODE, PIN, b"sample", "new")
+        with self.assertRaises(ValueError):
+            self.complete()
+        self.assertEqual(self.core.resources(OWNER)[0][2], new.attempt)
+
+    def test_late_after_revocation(self):
+        self.core.cancel(OWNER, self.task)
+        with self.assertRaises(ValueError):
+            self.complete()
+        self.assertTrue(self.reopen().resources(OWNER))
+
+    def test_revoke_before_review(self):
+        self.complete()
+        self.core.cancel(OWNER, self.task)
+        with self.assertRaises(ValueError):
+            self.review()
+        with self.assertRaises(PermissionError):
+            self.core.result(OWNER, self.task)
+
+    def test_reject_requires_new_grant(self):
+        self.complete()
+        self.review(accept=False)
+        self.assertIsNone(self.core.claim(self.task, NODE, PIN))
+        self.assertEqual(self.core.status(OWNER, self.task)["state"], "failed")
+
+    def test_bad_identity_expired_grant_and_incomplete_chain(self):
+        with self.assertRaises(PermissionError):
+            self.complete(ticket=replace(self.ticket, secret="other"))
+        with patch("time.time", return_value=self.until):
+            with self.assertRaises(PermissionError):
+                self.complete()
+        self.assertTrue(self.core.resources(OWNER))
+        self.complete()
+        with self.core._transaction() as db:
+            db.execute("DELETE FROM events WHERE kind='running'")
+        with self.assertRaises(ValueError):
+            self.review()
