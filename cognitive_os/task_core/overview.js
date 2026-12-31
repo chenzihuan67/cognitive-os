@@ -27,6 +27,7 @@ const labels = {waiting_authorization:"待授权", waiting_resource:"等待资�
   review:"待验收", accepted:"已验收", failed:"失败", cancelled:"已取消"};
 
 let draft;
+let chatDraft = {text:"", model:"__auto__", parent:null, pending:null};
 let busy = false;
 function el(tag, text, cls="") {
   const item = document.createElement(tag);
@@ -56,7 +57,12 @@ function button(parent, label, fn, cls="") {
     control.disabled = true;
     try { await fn(); }
     catch {
-      status.textContent = "未确认，请检查整数和任务状态。刷新只查询，不会重发。";
+      if (parent.closest?.("#dialoguePanel")) {
+        await reload();
+        if (rows.querySelector("#dialoguePanel")) status.textContent = "对话请求未确认，已重新核对。请查看轮次状态与许可，不会自动重发。";
+      } else {
+        status.textContent = "未确认，请检查整数和任务状态。刷新只查询，不会重发。";
+      }
     } finally {
       busy = false;
       control.disabled = false;
@@ -206,17 +212,19 @@ async function dialoguePanel(list) {
   card.id = "dialoguePanel";
   card.append(
     el("strong", "AI 对话 · 统一内核受控会话"),
-    el("small", "仅允许已获许可的本机模型；每轮对话经 tasks.sqlite3 登记、授权与复核。")
+    el("small", "此处使用隔离合成模型。每轮单独授权执行，采纳后才能引用追问。")
   );
   const mres = await request("dialogueTask", {operation: "models"});
   const hres = await request("dialogueTask", {operation: "history"});
   const models = mres.models || [];
+  if (!mres.executable) card.append(el("small", "尚未连接已核验的本机执行服务。可登记、授权或撤销，暂不能生成回复。"));
   if (!models.length) {
     card.append(el("small", "当前无已许可模型，请先在模型中心完成安装验收并显式授予许可。"));
   } else {
     const wrap = el("div", "", "fields");
     const select = el("select", "");
     select.id = "dialogueModelSelect";
+    select.setAttribute("aria-label", "选择许可模型");
     const autoOpt = el("option", "自动选模 (" + models[0] + ")");
     autoOpt.value = "__auto__";
     select.append(autoOpt);
@@ -227,27 +235,60 @@ async function dialoguePanel(list) {
     }
     const promptInput = el("input", "");
     promptInput.id = "dialoguePromptInput";
+    promptInput.setAttribute("aria-label", "对话内容");
     promptInput.type = "text";
     promptInput.placeholder = "输入本轮对话内容...";
     wrap.append(select, promptInput);
     card.append(wrap);
-    const accepted = (hres.turns || []).filter(t => t.state === "accepted");
-    const lastAccepted = accepted.length ? accepted[accepted.length - 1].task : null;
+    const hint = el("small", "");
+    card.append(hint);
+    if (chatDraft.model !== "__auto__" && !models.includes(chatDraft.model)) {
+      const unavailable = el("option", "原模型不可用，请重新选择");
+      unavailable.value = chatDraft.model;
+      unavailable.disabled = true;
+      select.append(unavailable);
+    }
+    select.value = chatDraft.model;
+    promptInput.value = chatDraft.text;
+    function updateHint() {
+      hint.textContent = chatDraft.parent ?
+        "将引用同一模型已采纳的问答（最多八轮） · " + chatDraft.parent.task.slice(0, 8) :
+        "新对话，不自动引用其他内容。";
+    }
+    updateHint();
+    promptInput.oninput = () => {
+      chatDraft.text = promptInput.value;
+      chatDraft.pending = null;
+    };
+    select.onchange = () => {
+      chatDraft.model = select.value;
+      chatDraft.parent = chatDraft.pending = null;
+      updateHint();
+    };
+    button(card, "新对话", async () => {
+      chatDraft.parent = chatDraft.pending = null;
+      updateHint();
+      promptInput.focus();
+    });
     button(card, "登记对话轮次", async () => {
       const text = promptInput.value.trim();
-      if (!text) throw Error();
       const chosen = select.value;
-      const payload = {
-        operation: "submit",
-        request: crypto.randomUUID().replaceAll("-", ""),
-        thread_id: "main_thread",
-        prompt: text,
-        mode: chosen === "__auto__" ? "auto" : "manual",
+      if (!text || (chosen !== "__auto__" && !models.includes(chosen))) {
+        status.textContent = "请填写对话内容并确认可用模型。";
+        return;
+      }
+      const parent = chatDraft.parent;
+      if (!chatDraft.pending) chatDraft.pending = {
+        operation: "submit", request: crypto.randomUUID().replaceAll("-", ""),
+        thread_id: parent ? parent.thread_id : crypto.randomUUID().replaceAll("-", ""),
+        prompt: text, mode: chosen === "__auto__" ? "auto" : "manual",
+        ...(chosen === "__auto__" ? {} : {model:chosen}),
+        ...(parent ? {parent_task:parent.task} : {}),
         deadline: Math.floor(Date.now() / 1000) + 1800,
       };
-      if (chosen !== "__auto__") payload.model = chosen;
-      if (lastAccepted) payload.parent_task = lastAccepted;
+      const payload = chatDraft.pending;
       await request("dialogueTask", payload);
+      if (chatDraft.pending === payload) chatDraft = {text:"", model:chosen, parent:null, pending:null};
       await reload();
     }, "primary");
   }
@@ -255,8 +296,30 @@ async function dialoguePanel(list) {
     const row = el("div", "", "row");
     row.dataset.dialogueTask = turn.task;
     row.dataset.dialogueState = turn.state;
-    const summary = turn.model + " (" + turn.selection_mode + ") · " + (labels[turn.state] || turn.state) + " · " + turn.prompt;
-    row.append(el("small", turn.reply ? summary + " → " + turn.reply : summary));
+    row.append(el("small", turn.model + " · " + (labels[turn.state] || turn.state) + " · " + turn.task.slice(0, 8)),
+               el("p", turn.prompt));
+    if (turn.reply) {
+      row.append(el("p", turn.reply), el("small", "回复摘要 " + turn.artifact_digest.slice(0, 16)));
+    }
+    if (turn.state === "accepted" && models.includes(turn.model)) {
+      button(row, "引用追问", async () => {
+        chatDraft.parent = {task:turn.task, thread_id:turn.thread_id};
+        chatDraft.model = turn.model;
+        chatDraft.pending = null;
+        await reload();
+        rows.querySelector("#dialoguePromptInput")?.focus();
+      });
+    }
+    if (turn.state === "unknown" || turn.state === "cancel_requested") {
+      row.append(el("small", "请核实本机引擎和当前尝试是否停止。资源仍受保护，请勿重复提交。"));
+    }
+    if (["queued", "waiting_resource"].includes(turn.state) && mres.executable && models.includes(turn.model)) {
+      button(row, "执行本轮", async () => {
+        await request("dialogueTask", {operation:"execute", task:turn.task,
+          fingerprint:turn.fingerprint, revision:turn.revision, confirmed:true});
+        await reload();
+      }, "primary");
+    }
     if (turn.state === "waiting_authorization") {
       button(row, "确认授权轮次", async () => {
         await request("dialogueTask", {
@@ -275,7 +338,14 @@ async function dialoguePanel(list) {
         await reload();
       }, "primary");
     }
-    if (["waiting_authorization", "queued", "waiting_resource"].includes(turn.state)) {
+    if (turn.state === "review") {
+      button(row, "拒绝回复", async () => {
+        await request("dialogueTask", {operation:"review", task:turn.task, attempt:turn.attempt,
+          artifact_digest:turn.artifact_digest, accept:false, confirmed:true});
+        await reload();
+      });
+    }
+    if (["waiting_authorization", "queued", "waiting_resource", "running", "admitted"].includes(turn.state)) {
       button(row, "撤销轮次", async () => {
         await request("dialogueTask", {operation: "cancel", task: turn.task, confirmed: true});
         await reload();
@@ -379,6 +449,10 @@ async function reload() {
     if (installRoom) await modelCenterPanel(list);
     const dialogueRoom = data.workbench && Array.isArray(data.workbench.rooms)
       && data.workbench.rooms.find(r => r.id === "dialogue" && r.enabled === true);
+    if (dialogueRoom || installRoom) {
+      byId("workspaceSummaryTitle").textContent = "统一工作台 · 本机隔离实例";
+      byId("workspaceSummaryHint").textContent = "仅使用已启用的本机能力。合成模型用于核对流程，不代表真实推理。";
+    }
     if (dialogueRoom) await dialoguePanel(list);
     if (enabled) composer(list);
     if (!data.tasks.length && data.workbench) {

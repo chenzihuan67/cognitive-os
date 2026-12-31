@@ -468,6 +468,12 @@ V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安
 
 `python3 -B -m unittest tests.test_b3_dialogue tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_v4_dialogue tests.test_a3_ollama_bridge` 27/27（2.744 s），失败、错误、跳过 0。git diff --check 通过。测试 tests/test_v4_dialogue.py 通过 ship.workspaces 与两个真实 HTTP 服务验证，第二次请求携带同线程、同模型、同许可、已接受的完整问答，最多八轮、64 KiB 内容。上下文摘要随回复保存。客户端不得指定引擎、角色、路径或消息列表。宿主默认关闭，显式挂接的环回桥在 /api/chat 前后核对 /api/tags，错版、途中换版或残缺返回均拒绝产物和重放，保守保留租约，需人工核实停止。测试用合成模型清单摘要和本地协议服务，非真实推理，不能把合成许可转用于真实模型。
 
+### V4-06c VERIFIED · 对话页面 E2
+
+使用上列 Chromium，设置 STUDIO_CHROMIUM_EXECUTABLE 指向本机浏览器绝对路径，PYTHONDONTWRITEBYTECODE=1。 `python3 -m tests_browser.v4_dialogue`、`python3 -m tests_browser.b8_eight_journeys` 均通过，2/2。Node 全组初跑 410/411，动态控件误用固定 HTML 查询，改为在已渲染的行中定位，原测试未改。`node --check cognitive_os/task_core/overview.js && node --test tests/*.mjs` 复验 411/411（2412.710167 ms）无失败或跳过。键盘测试改用 :focus 等待，保持 CSP，采纳后等状态入库再刷新。
+
+真实浏览器经本机协议夹具，授权、显式执行、显示摘要、重载后采纳、键盘引用追问、拒绝、新轮次不携带旧内容、异常返回保留租约，320/390/810/1280 宽度。草稿仅页面内刷新保留，关闭或整页重载未保存的草稿仍会丢失。未连接宿主时无执行操作。
+
 ## 当前检查点
 
-上一笔已回读提交 `8e5d79bc34680f7017d7bb90f0d10c69f4229154`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 06c，在 overview.js 和 tests_browser 实测授权、执行、显示、采纳、追问和恢复，重跑 B8，不访问真实模型。
+上一笔已回读提交 `2e93e526d91d67160af3761280027783233ff7a4`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 03，installation.py、control.py、overview.js 与隔离测试，修补并发重复登记，接通固定合成队列，复跑安装组和 B2。不得真实下载、切换实例、改生产。

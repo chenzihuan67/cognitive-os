@@ -1,0 +1,68 @@
+"""Real Studio browser flow with a local, synthetic protocol peer."""
+import os
+
+from playwright.sync_api import sync_playwright
+
+from tests.test_v4_dialogue import lab
+
+
+def main():
+    with lab() as env, sync_playwright() as pw:
+        env.app.dialogue_engine = env.engine
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.set_default_timeout(6000)
+            page.goto(env.url)
+            panel = page.locator("#dialoguePanel")
+            prompt = panel.locator("#dialoguePromptInput")
+
+            def click(label):
+                panel.get_by_role("button", name=label, exact=True).click()
+
+            def submit(text):
+                prompt.fill(text)
+                click("登记对话轮次")
+                click("确认授权轮次")
+                click("执行本轮")
+                panel.locator("[data-dialogue-state=review]").wait_for()
+
+            submit("第一轮")
+            page.reload()
+            panel.get_by_text("回执 第一轮", exact=True).wait_for()
+            click("确认采纳回复")
+            panel.locator("[data-dialogue-state=accepted]").wait_for()
+            page.reload()
+            follow = panel.get_by_role("button", name="引用追问")
+            follow.focus()
+            follow.press("Enter")
+            panel.locator("#dialoguePromptInput:focus").wait_for()
+            submit("第二轮")
+            panel.get_by_text("回执 第一轮 / 第二轮", exact=True).wait_for()
+            assert len(env.calls) == 2 and len(env.calls[-1]["messages"]) == 3
+            click("拒绝回复")
+            panel.locator("[data-dialogue-state=failed]").wait_for()
+            prompt.fill("未提交草稿")
+            page.locator("#overviewRefresh").click()
+            panel.locator("[data-dialogue-state=failed]").wait_for()
+            assert prompt.input_value() == "未提交草稿"
+            for width in (320, 390, 810, 1280):
+                page.set_viewport_size({"width": width, "height": 840})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            env.fault = "partial"
+            prompt.fill("异常")
+            click("登记对话轮次")
+            click("确认授权轮次")
+            click("执行本轮")
+            panel.locator("[data-dialogue-state=unknown]").wait_for()
+            page.reload()
+            panel.get_by_text("资源仍受保护", exact=False).wait_for()
+            assert len(env.calls) == 3 and len(env.calls[-1]["messages"]) == 1
+            assert len(env.core.resources("owner")) == 2
+        finally:
+            browser.close()
+    print("V4_DIALOGUE_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()
