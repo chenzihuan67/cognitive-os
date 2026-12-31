@@ -482,6 +482,10 @@ V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安
 
 `python3 -B -m unittest tests.test_v4_queue tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_b3_dialogue tests.test_v4_dialogue tests.test_a3_ollama_bridge` 31/31（2.784 s），失败、错误、跳过 0，git diff --check 通过。目录内新增旁档、同长替换末项时拒绝整批清理，首项保留。仅允许当前清单可核验的独立原件，删除前复查身份。原 A3 用停止证据即可删除任意名称的风险已收紧，默认禁止引擎删除，需受信宿主对本次尝试独占存储、核对原申请、节点、停止证据、版本与忙状态。仅在 A3 假服务验证正反例，无真实删除。缺真实独占存储证明与删除后复核，不提供此操作入口。
 
+### V4-03b VERIFIED · 五项完整合成 UI 验收
+
+使用上列 Chromium，设置 STUDIO_CHROMIUM_EXECUTABLE 指向本机浏览器绝对路径，PYTHONDONTWRITEBYTECODE=1。 `for n in v4_catalog b2_model_center_queue b8_eight_journeys v4_dialogue; do python3 -m "tests_browser.$n" || exit 1; done` 4/4 通过。06c 的 Node 命令 411/411（1770.922473 ms），0 失败或跳过。git diff --check 通过。v4_catalog 无后端预置申请，在页面逆序登记五个型号，反向逐一授权，重载后按登记顺序执行，逐项显示最近校验字节、验收与单独许可，重开后撤销一项。数据库核实五次尝试、五次审查、无残留租约及旧账本。仅本地合成文件，未验真实下载、引擎共享和后台长任务。
+
 ## 当前检查点
 
-上一笔已回读提交 `a4abf93aa809d8b6d5a0d601f3d32800f54c46a2`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 03b 以 overview.js、tests_browser 验收五模型仅本地合成排队，复跑 B2、B8、Node。
+上一笔已回读提交 `16368a1ca4509229321f37b9b7d00b9591929767`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 37/51，修复 document_domain.py 中临时原件清场后提取文本仍可检索、同原件引用和冷备校验，复跑 B4 与新故障案例，再推进 09。

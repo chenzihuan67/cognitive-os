@@ -1,0 +1,77 @@
+"""Five local catalog items through the owner's real UI, no direct execution shortcuts."""
+from contextlib import ExitStack
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from playwright.sync_api import sync_playwright, expect
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, inspection, installation as install
+from init_instance import initialize
+
+
+def main():
+    with TemporaryDirectory() as tmp, ExitStack() as stack, sync_playwright() as pw:
+        root = Path(tmp)
+        config = initialize(root / "queue")
+        core = Core(config, "owner")
+        core.workflow("owner", install.FLOW, install.PROJECT, install.GOAL)
+        http, url, _, _ = stack.enter_context(ship.workspaces(config.parent, root, remote_port=0,
+                                                              observe_performance=False))
+        thread = Thread(target=http.serve_forever, args=(0.02,))
+        thread.start()
+        stack.callback(thread.join)
+        stack.callback(http.shutdown)
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.set_default_timeout(6000)
+            page.goto(url)
+            panel = page.locator("#modelCenterPanel")
+            models = [m for m, _ in reversed(install.SYNTHETIC_CATALOG)]
+
+            def row(model):
+                return panel.locator(f"[data-model='{model}']")
+
+            def click(model, label, state):
+                row(model).get_by_role("button", name=label, exact=True).click()
+                expect(row(model)).to_have_attribute("data-model-state", state)
+
+            for model in models:
+                click(model, "登记排队", "waiting_authorization")
+            for model in models[::-1]:
+                click(model, "确认授权", "queued")
+            page.reload()
+            panel.get_by_role("button", name="执行已授权队列（5）").click()
+            expect(panel.locator("[data-model-state=review]")).to_have_count(5)
+            page.reload()
+            for model in models:
+                size = len(f"synthetic-catalog-v1:{model}".encode())
+                expect(row(model)).to_contain_text(f"文件校验 · {size} / {size} 字节")
+                expect(row(model)).to_contain_text("未许可")
+                click(model, "确认验收", "accepted")
+                expect(row(model)).to_contain_text("未许可")
+                row(model).get_by_role("button", name="授予许可").click()
+                expect(row(model)).to_contain_text("已许可")
+            page.reload()
+            expect(panel.locator("[data-model-state=accepted]")).to_have_count(5)
+            assert len(install.permissions(core.path)) == 5
+            assert not core.resources("owner")
+            with inspection.readonly(core.path) as db:
+                assert db.execute("SELECT count(*) FROM attempts").fetchone()[0] == 5
+                assert db.execute("SELECT count(*) FROM reviews").fetchone()[0] == 5
+                assert [x[0] for x in db.execute("SELECT task FROM attempts ORDER BY rowid")] == [
+                    x[0] for x in db.execute("SELECT id FROM tasks ORDER BY rowid")]
+            assert {f.name for f in core.path.parent.glob("*.sqlite3")}.isdisjoint(inspection.LEGACY)
+            row(models[0]).get_by_role("button", name="撤销许可").click()
+            expect(row(models[0])).to_contain_text("未许可")
+            assert not install.permissions(core.path)[models[0]]["allowed"]
+        finally:
+            browser.close()
+    print("V4_CATALOG_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()

@@ -60,6 +60,11 @@ function button(parent, label, fn, cls="") {
       if (parent.closest?.("#dialoguePanel")) {
         await reload();
         if (rows.querySelector("#dialoguePanel")) status.textContent = "对话请求未确认，已重新核对。请查看轮次状态与许可，不会自动重发。";
+      } else if (parent.closest?.("#modelCenterPanel")) {
+        await reload();
+        if (rows.querySelector("#modelCenterPanel")) {
+          status.textContent = "操作未确认，请核对队列、授权时限和原文件。不会自动重试。";
+        }
       } else {
         status.textContent = "未确认，请检查整数和任务状态。刷新只查询，不会重发。";
       }
@@ -364,6 +369,16 @@ async function modelCenterPanel(list) {
     el("small", "按序登记固定合成清单；禁止重复登记，不联网下载，验收与许可分离。")
   );
   const res = await request("installTask", {operation: "catalog"});
+  const queued = (res.items || []).filter(it => ["queued", "waiting_resource"].includes(it.state))
+    .sort((a,b) => a.position - b.position);
+  if (queued.length) {
+    card.append(el("small", "本次按登记顺序执行：" + queued.map(it => it.model).join(" → ")));
+    button(card, "执行已授权队列（" + queued.length + "）", async () => {
+      const tasks = queued.map(({task, revision, fingerprint}) => ({task, revision, fingerprint}));
+      await request("installTask", {operation:"run_catalog", tasks, confirmed:true});
+      await reload();
+    }, "primary");
+  }
   for (const item of res.items || []) {
     const row = el("div", "", "row");
     row.dataset.model = item.model;
@@ -371,6 +386,18 @@ async function modelCenterPanel(list) {
     const permText = item.permitted ? "已许可" : "未许可";
     const stText = item.state === "not_registered" ? "未登记" : (labels[item.state] || item.state);
     row.append(el("small", item.label + " (" + item.model + ") · " + stText + " · " + permText));
+    const progress = item.progress || {};
+    if (progress.phase) {
+      const phase = {manifest_check:"清单核对", downloading:"合成文件复制", download_complete:"复制完成",
+        verifying:"文件校验", engine_verifying:"引擎校验", model_check:"模型核对", authorizing:"许可核对"};
+      const bytes = Number.isSafeInteger(progress.total) && Number.isSafeInteger(progress.completed)
+        && progress.total > 0 && progress.completed >= 0 && progress.completed <= progress.total
+        ? " · " + progress.completed + " / " + progress.total + " 字节" : "";
+      row.append(el("small", "最近记录 · " + (phase[progress.phase] || "阶段未知") + bytes));
+    }
+    if (["unknown", "cancel_requested"].includes(item.state)) {
+      row.append(el("small", "需核实原尝试是否停止。禁止重复执行或清理。"));
+    }
     if (["not_registered", "failed", "cancelled"].includes(item.state)) {
       button(row, "登记排队", async () => {
         await request("installTask", {
@@ -401,6 +428,14 @@ async function modelCenterPanel(list) {
         });
         await reload();
       }, "primary");
+    }
+    if (item.task && item.state === "review") {
+      button(row, "拒绝验收", async () => {
+        const info = await request("installTask", {operation:"inspect", task:item.task});
+        await request("installTask", {operation:"review", task:item.task, attempt:info.attempt,
+          receipt_digest:info.receipt_digest, accept:false, confirmed:true});
+        await reload();
+      });
     }
     if (item.task && item.state === "accepted") {
       const nextAllow = !item.permitted;
@@ -459,7 +494,7 @@ async function reload() {
       const empty = el("article", "", "card");
       empty.append(
         el("strong", "当前无任务"),
-        el("small", enabled ? "下一步：可在上方输入被减数与减数并提交差值计算，或点击刷新核对。" : "当前为隔离只读视图，点击刷新核对最新状态。")
+        el("small", installRoom ? "在模型中心登记首项，再逐项授权执行。" : enabled ? "下一步：可在上方输入被减数与减数并提交差值计算，或点击刷新核对。" : "当前为隔离只读视图，点击刷新核对最新状态。")
       );
       list.append(empty);
     }
