@@ -1,17 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261231085218-finish",
-  "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-31 08:52:18 UTC",
-  "scope": "Close out only the verified Windows delivery compatibility fix on the existing Ship candidate. No further features, no CI, trust or channel configuration changes.",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-202612310908-release",
+  "collaborator": "Personal ChatGPT",
+  "claimedAt": "2026-12-31T09:08:32Z",
+  "scope": "Prepare owner-authorized original signer request for the exact released PR #6 candidate; no candidate code changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "3da86060d3b40072668f88d750c07bc5f833849c",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
   "experimentHead": "0f8a2fbc6308bae1f7a285dca2144394058bb2dd",
-  "releasedAt": "2026-12-31 08:53:21 UTC",
-  "status": "PR #6 draft candidate 3da86060d3b40072668f88d750c07bc5f833849c was fast-forwarded from 5c9a9d1c and read back. Tree 083bb4310d6ada99b8dabbde1b7efa2f14c49d55 matches the verified release-layout fix. Exactly four blobs from 0f8a2fbc. No new hosted checks, signing request, publication or deployment. Original Windows rejected the prior package.",
-  "next": "Preserve this candidate and prior recovery evidence. No repeat submission of 5c9a9d1c. New publishing job requires explicit authorization under the current no-new-jobs limit. Confirm the original version, auto-update and recovery conditions before release."
+  "status": "Release request preparation, no signing triggered yet.",
+  "next": "Release claim before the original isolated signing workflow starts."
 }
