@@ -9,18 +9,20 @@ from .contract import SCHEMAS
 from .transport import exchange
 
 
-async def main():
+async def main(schemas=SCHEMAS, server_name="cognitive-butler-lab"):
     port = int(os.environ.pop("BUTLER_PORT"))
     token = os.environ.pop("BUTLER_TOKEN")
-    app = Server("cognitive-butler-lab")
+    app = Server(server_name)
 
     @app.list_tools()
     async def listing():
         return [Tool(name=name, inputSchema=schema, description="Synthetic lab v1. Changes require owner review.")
-                for name,schema in SCHEMAS.items()]
+                for name,schema in schemas.items()]
 
     @app.call_tool(validate_input=False)
     async def call(name, arguments):
+        if name not in schemas:
+            raise ValueError("tool not exposed by this adapter")
         try:
             data = await asyncio.to_thread(exchange,port,token,name,arguments)
         except Exception:

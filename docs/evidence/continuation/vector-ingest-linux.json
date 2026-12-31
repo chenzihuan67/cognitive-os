@@ -1,0 +1,18 @@
+{
+  "schema": "durable-vector-ingest-crash:1",
+  "scope": "synthetic public actual CPU",
+  "hard_exit": 90,
+  "actual_model_vectors": 1024,
+  "committed_before_cursor": 512,
+  "cursor_after_crash": 0,
+  "replayed_existing_vectors": 512,
+  "replay_actual_model_encodes": 0,
+  "new_vectors_second_batch": 512,
+  "completed_units": 1024,
+  "duplicate_refs": 0,
+  "completed_replay_no_work": true,
+  "float_db_exists": false,
+  "vault_unchanged": true,
+  "integrity": true,
+  "elapsed_seconds": 23.251
+}

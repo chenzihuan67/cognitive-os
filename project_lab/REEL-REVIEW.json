@@ -1,0 +1,109 @@
+{
+  "revision": "96fc1cacbffa7a32688017871109ccb9971c81ae",
+  "base": "0fc8765ed8df3464da6e6fb76f9258f272b97bea",
+  "runtime": "isolated V8, in-memory CommonJS loader, fixed public JSON and synthetic inputs only",
+  "node_cli_run": false,
+  "python_studio_run": false,
+  "hosted_ci": false,
+  "windows": false,
+  "models_called": 0,
+  "production": false,
+  "sources": [
+    {
+      "name": "OWNER-CONTROLS.json",
+      "blob": "de05305abcad03b04b04ba8ddbf8d53b6ea839b7"
+    },
+    {
+      "name": "CUE-TRANSFER.json",
+      "blob": "f6d0fba98e3aae80390bd8ead9eba1f98235d75d"
+    }
+  ],
+  "agreement": {
+    "assertions": 31,
+    "totals": {
+      "before": {
+        "regular": {
+          "correct": 15,
+          "sameWrong": 13,
+          "held": 64,
+          "conflicts": 2
+        },
+        "strict": {
+          "correct": 9,
+          "sameWrong": 6,
+          "held": 77,
+          "conflicts": 0
+        }
+      },
+      "after": {
+        "regular": {
+          "correct": 21,
+          "sameWrong": 6,
+          "held": 65,
+          "conflicts": 13
+        },
+        "strict": {
+          "correct": 10,
+          "sameWrong": 6,
+          "held": 76,
+          "conflicts": 10
+        }
+      }
+    },
+    "possiblePersistent": {
+      "regular": {
+        "min": 0,
+        "max": 6
+      },
+      "strict": {
+        "min": 0,
+        "max": 4
+      }
+    },
+    "movement": {
+      "regular": {
+        "stillWrong": 5,
+        "corrected": 0,
+        "nowHeld": 8,
+        "fromHeld": 1,
+        "fromCorrect": 0
+      },
+      "strict": {
+        "stillWrong": 3,
+        "corrected": 0,
+        "nowHeld": 3,
+        "fromHeld": 3,
+        "fromCorrect": 0
+      }
+    }
+  },
+  "reference": {
+    "checks": 792,
+    "seamPairs": 16,
+    "placements": 256,
+    "interior": [
+      4,
+      3,
+      3,
+      2,
+      3,
+      3,
+      2,
+      2,
+      3,
+      2,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "compared_to_python": false
+  },
+  "pending": [
+    "Python reel and per-part comparison",
+    "live isolated Studio revocation and recovery",
+    "Node command line in development checkout"
+  ]
+}

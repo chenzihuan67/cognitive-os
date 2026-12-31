@@ -30,9 +30,38 @@ if ($LASTEXITCODE) { throw 'upgrade failed' }
 python @tool rollback D:\Lab\trial\data D:\Lab\before $h D:\Lab\rescue D:\Lab\previous
 ```
 
+若目标是恢复 Studio，在上面的 `verify`、`restore`、`upgrade`、`rollback` 后加 `--require-studio`。例如，用已有可信摘要检查离线合成副本。
+
+```powershell
+$check = python @tool verify --require-studio D:\Lab\before $h | ConvertFrom-Json
+if ($LASTEXITCODE -or $check.studio.status -ne 'verified') { throw 'Studio unavailable' }
+if ($check.studio.unresolved) { throw 'Check interrupted work before proceeding' }
+python @tool restore --require-studio D:\Lab\before D:\Lab\studio-copy $h
+if ($LASTEXITCODE) { throw 'Studio restore failed' }
+```
+
+备份仍可保留损坏的 Studio 文件。返回的 `sha256` 绑定文件清单，`studio.status=not_checked` 表示尚未检查工作室数据库。`verify` 只读复用启动校验，核对版本、表、运行互斥索引、任务摘要与回执。已有工作室数据库但校验失败时返回 `blocked` 和非零退出码。通用实例没有工作室时返回 `absent`，明确要求 Studio 时拒绝。对已损坏的数据库，恢复、升级和回退均不会创建回退目标或启动程序。普通回退还校验当前实例的救援副本，失败时保留该副本。
+
+`verified` 仅表示通过数据库与记录检查。另看 `pending_review` 待审核数量与 `unresolved` 正在运行或结果未知的数量。工具不会执行、批准或清除任务。未核实停止的任务应先查原执行结果，不能再次派发。这里不检查外部模型、运行程序签名或实机在线状态，也无法证明归档前没有丢失资料。
+
 升级只在副本调用现有储物间迁移，v1 使用可观察基线，v2 核对历史。旧包、试运行目录和救援包全部保留。输出 activated=false 表示工具没有切换运行实例。普通包中的 data 是可读目录，手动启动程序仍可能修改内容。不要直接打开唯一备份进行试运行。
 
 若失败实例已损坏，明确使用 rollback --damaged 并指定新的救援和恢复目录。此时只核对可读取文件的字节，保存在 unverified 下，允许保留 SQLite 日志。QUARANTINE.json 不能作为正常恢复包。副本不完整、读失败或空间不足时不继续。无法解读的数据库仍需单独修复。
+
+待验和已放行成果还要核对同一任务的状态变化。登记摘要、开始执行、待验成果摘要必须依次出现且各一次。放行后须另有唯一且一致的验收记录。已结项的成果还须保留结项回执，并已清除输入。引擎跟踪等附加记录不计为状态变化。回执异常时先保留原副本，不能以重新验收、再次执行或清除输入代替核实。此检查用于发现不一致，不证明历史未被整体替换。
+
+### 回退中断后先核对现场
+
+只用于已停写的隔离合成工作室。原实例、原备份、救援副本和目标目录必须彼此独立。旧备份必须使用当时另存的可信摘要。原实例仍须完整可读并与救援副本逐项一致。下列命令按指定目录核对，不搜索磁盘，不启动工作室。
+
+    python -E -B -S -X utf8 -m cognitive_os.instance_archive --offline-research-copy resume-rollback CURRENT OLD SHA256 RESCUE TARGET
+
+- 退出码为零且 `already_verified` 表示目标与原摘要相符，本次未复制。只证明当前可读。它不能证明中断前的同步已经完成。
+- `ready_to_copy` 表示救援核对通过、目标尚不存在。要建立旧版副本，明确加上 `--copy-previous`。成功时显示 `copied`。同一目标再次核对不重复写入。所有结果均为 `activated=false`。
+- `target_unconfirmed` 表示已有目标不能确认。保留整个目录和 `INCOMPLETE`，不要移除标记或覆盖原件。另选从未使用的新目标先只读核对。`copies_unconfirmed` 时需先核实停写状态、旧摘要和救援完整性，不要自动重发。
+- `data` 和 `unverified` 在同级有 `INCOMPLETE` 或 `QUARANTINE.json` 时，工作室会在创建运行数据库、版本目录和普通整实例备份前拒绝使用。不要改名或移动内部文件夹以忽略标记。缺少标记本身也不能证明副本有效。
+- 原操作使用 `--damaged` 时，续办也必须显式加上该选项。只比对隔离字节和清单，不能据此断言数据库完好。旧包有排队或待审任务且救援记录不可核实时，保留抢救内容并阻止生成回退目标。
+- 恢复或升级时，源包内有正在运行或结果未知的工作室任务会阻止建立目标。回退还会复核普通救援包，旧排队或待审任务的编号、登记摘要、状态、成果摘要和所有者配置都须对应。发现已执行、已撤销、已验收或权限变化，保留救援包，不复活旧许可。单独 `restore` 不掌握较新实例的变更，不能用它代替回退核对或证明旧权限仍有效。
 
 ## 架构复核
 

@@ -1,0 +1,286 @@
+{
+  "format": "scope-observed/1",
+  "platform": "Linux CPU",
+  "python": "3.12.14",
+  "node": "24.22.3",
+  "recovery": {
+    "head": "6b4c6b8a6eef5cbbaaf48b61fcdce999f0620b64",
+    "tree": "bfefd6838d1b1f64438c6a1ad4fb39fe87b4b0c8",
+    "sound_tests": [
+      "test_same_path_recovery_renews_only_indexed_speech",
+      "test_same_path_recovery_renews_only_whole_sound"
+    ],
+    "passed": 2,
+    "skipped": 0,
+    "seconds": 2.924,
+    "included_in": {
+      "batch": 17,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 94,
+        "skipped": 0,
+        "total": 94
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    "scope_counts": {
+      "native_matches_v8": true,
+      "checks": 32,
+      "layouts": 35960,
+      "margins": 14
+    }
+  },
+  "public_study": {
+    "head": "f6fa06df6e09cd66bf9f61f5d585b08e44c596f6",
+    "tree": "72962adb6e0702a481e78ff5364e9661ad53c059",
+    "scope_observed": {
+      "passed": 4,
+      "skipped": 0,
+      "included_in": {
+        "batch": 6,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 69,
+          "skipped": 0,
+          "total": 69
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      }
+    },
+    "timing": {
+      "observed": {
+        "clips": 33,
+        "corrected_but_still_wrong": 2,
+        "corrected_pair_present": 3,
+        "error_after": 16,
+        "error_before": 17,
+        "error_cleared": 1,
+        "held_after": 12,
+        "held_before": 15,
+        "hold_cleared": 3,
+        "witness_and_error": 12
+      },
+      "seal": "31d0579496f99d24975db7c4bd4f728f5701206ce768db875371c9d384eda824",
+      "independent_intersections_match": true,
+      "pairs": 354
+    },
+    "learning": {
+      "omissions": 8,
+      "return_histogram": {
+        "0": 3,
+        "1": 5
+      },
+      "seal": "950bfdd33259819633d25b2def9ea5b10c8af0c2b72f100a356668974867d0d5",
+      "questions": 118,
+      "withheld_wrong": 2,
+      "ever_wrong_after_omission": 2
+    },
+    "method": "public-scope/2",
+    "strengthened_seals_unchanged_counts": true
+  },
+  "model_calls": 0,
+  "private_inputs": false,
+  "windows_run": false,
+  "actions_artifacts": false,
+  "cut_boundary": {
+    "head": "bf15925028689e6930ee832cf63e27e886dd7f72",
+    "tree": "ad302d692f6bcc7a7e1e307713d76c0fdf589af9",
+    "test": "Sound.test_same_span_different_cuts_restore_at_owner_desk",
+    "fixture": "synthetic, indexed speech",
+    "whole_interval_cues": 4,
+    "split_cues": 3,
+    "host_markers": {
+      "accepted": 2,
+      "cancelled": 3
+    },
+    "asset_access": "blocked for review, owner recovery copies assets",
+    "passed": 1,
+    "skipped": 0
+  },
+  "learning_review": {
+    "head": "a0861f99fe039c2193cbce7fed1c445a529184c9",
+    "tree": "dff14bfdf51bbe30f04a2cac6f1c77c1971c8828",
+    "independent_options": [
+      "check_removals",
+      "check_withheld_errors"
+    ],
+    "focused_tests": [
+      "studio_lessons.Removals.test_withheld_errors_count_distinct_questions_and_omissions",
+      "studio_lessons.Removals.test_error_only_grant_does_not_measure_gains_or_grade_twice",
+      "studio_review.HostLessons.test_error_review_is_a_separate_owner_choice",
+      "studio_review.HostLessons.test_only_local_owner_sees_requested_error_summary",
+      "studio_review.DisplayLimits.test_wrong_again_counts_trials_separately_from_cases",
+      "studio_review.LessonDisplay.test_rebuilt_encoder_cannot_renew_error_audit_or_swap_it_for_gains"
+    ],
+    "focused_passed": 6,
+    "focused_skipped": 0,
+    "batches": [
+      {
+        "batch": 7,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 42,
+          "skipped": 0,
+          "total": 42
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      },
+      {
+        "batch": 15,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 38,
+          "skipped": 0,
+          "total": 38
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 99,
+          "skipped": 0,
+          "total": 99
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      }
+    ],
+    "owners_offline_cross_check": {
+      "seal": "05a2dd66162a8aa9dff4a44c7654db5f0e706709ab8a53f144131b2bde84ae71",
+      "cohort": "950bfdd33259819633d25b2def9ea5b10c8af0c2b72f100a356668974867d0d5",
+      "owner_method": "e01906acb89c4643d80def1edb797e4787e426d55fc8eb4cbb9ab6c28f9c7adb",
+      "counts": {
+        "returned_errors": 2,
+        "affected_omissions": 5
+      }
+    }
+  },
+  "lifecycle": {
+    "head": "394ffb88bf9d81aa2786b6b48400367604e76022",
+    "tree": "8eca84f119e4bf50decc37a703097e5749ab9bb7",
+    "test": "project_lab.test_studio_review.LessonDisplay.test_same_revision_recovery_while_wrong_answers_are_visible",
+    "passed": 1,
+    "skipped": 0,
+    "host_markers": {
+      "accepted": 1,
+      "cancelled": 2
+    },
+    "synthetic_pty": [
+      {
+        "width": 80,
+        "rows": 21,
+        "peak": 52,
+        "decision": "report_accepted",
+        "restored": true
+      },
+      {
+        "width": 90,
+        "rows": 21,
+        "peak": 52,
+        "decision": "cancelled",
+        "restored": true
+      }
+    ],
+    "height": 24
+  },
+  "edge_order": {
+    "head": "900ed5c91ca57c4a8d6069419fb28065a7a1856f",
+    "tree": "10ccc979b077e248aa583988e26c22078290e7e7",
+    "counts": {
+      "all": {
+        "abstained": 1,
+        "action_first": 115,
+        "hold": 1,
+        "no_positive": 0,
+        "ordered": 277,
+        "previous_correct_held": 1,
+        "previous_error_held": 0,
+        "sound_first": 162,
+        "witnessed": 76,
+        "wrong_order": 0
+      },
+      "marked": {
+        "abstained": 81,
+        "action_first": 92,
+        "hold": 32,
+        "no_positive": 49,
+        "ordered": 228,
+        "previous_correct_held": 7,
+        "previous_error_held": 21,
+        "sound_first": 136,
+        "witnessed": 45,
+        "wrong_order": 0
+      },
+      "periodic": {
+        "abstained": 101,
+        "action_first": 89,
+        "hold": 37,
+        "no_positive": 64,
+        "ordered": 213,
+        "previous_correct_held": 9,
+        "previous_error_held": 24,
+        "sound_first": 124,
+        "witnessed": 40,
+        "wrong_order": 0
+      }
+    },
+    "seal": "21b3cc85c0f3f29307d70444fc7a93288f4b13be0891885c37fc79b69baeeb89",
+    "conditions": "retrospective whole-frame labels from continuous event intervals with a shared clock",
+    "synthetic_grid": 20736,
+    "focused_passed": 3,
+    "skipped": 0,
+    "included_in": {
+      "batch": 4,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 50,
+        "skipped": 0,
+        "total": 50
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    }
+  },
+  "boundary_stress": {
+    "head": "6e54fb303a520db2ac2e189df4520603e7a6d253",
+    "tree": "e19d50a9509865abcc7a3b454654143bd4a4afdd",
+    "passed": 1,
+    "skipped": 0,
+    "missing_errors": 0,
+    "incorrect_action_first": 44,
+    "incorrect_errors": 20,
+    "incorrect_hold": 222,
+    "incorrect_runs": 936,
+    "incorrect_sound_first": 44,
+    "incorrect_witnessed": 626,
+    "missing_action_first": 12,
+    "missing_hold": 286,
+    "missing_runs": 936,
+    "missing_sound_first": 12,
+    "missing_witnessed": 626
+  }
+}

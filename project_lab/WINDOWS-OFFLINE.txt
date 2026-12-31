@@ -1,0 +1,27 @@
+Cognitive OS · Windows 本地项目实验
+==================================
+
+这是独立的公开样例验收包，解压到本机可写的新文件夹。仅有一个启动入口 Check-Windows.cmd。
+需已安装 Windows x64 版 CPython 3.14 和 pip。完整包不要求管理员权限，不会自动安装 Python。
+无需切换正在使用的 Cognitive OS、GitHub 或智能体。程序不会读取个人视频，不会往 GitHub 发送测试结果。
+只在本地临时目录展开固定依赖，不改系统 Python。正常退出后删除临时项目。强制中断可能留下临时文件。
+如解压内容不齐或被修改，校验会中止。SHA256SUMS 用于发现损坏，不能认证发布人。只用可信来源。
+本包未签名，未部署。用完可以删除解压文件夹。完整报告 media-result-*.json 保存在同一目录，旧报告保留。
+
+检查包含合成视频、同片不同项目的相反校对、撤回、恢复、三条草稿与对应画面的离线核对页及两点间的短程运动。
+另用合成色块逐次增减教学样例，检查陌生样本误答，并在临时项目内实际撤回一例对照。
+32 个连续画面用原始 MobileNetV2 分类图运行。产生的本地特征复用到图片检索，切换特征提取器后再切回。
+这是对同源输入的功能检查，不能证明开放场景准确率、身份识别或私人视频权限隔离。
+
+设备空闲时才尝试唯一一张 RTX 3090。不抢占游戏，不终止任何应用。繁忙时至多等 20 分钟。
+workbench.local 为 true 表示 CPU 项目流程通过。workbench.rtx3090_project 为 true 表示显卡实测通过。
+只有 workbench.complete 为 true 才是两条路径同时通过。未识别设备、仅 CPU 或空闲超时不能当作显卡通过。
+
+Unmodified third-party wheels retain their license files and notices. Pinned versions and SHA-256
+are in media_lab/requirements-{public,dml,camera}.txt. MobileNetV2 is unchanged (Apache 2.0).
+https://huggingface.co/onnxmodelzoo/mobilenetv2-7/tree/b055c14ebe95ca2df473547484e4d447867951ed
+https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html
+PyAV and opencv-python-headless bundle FFmpeg libraries under their respective upstream terms.
+https://github.com/PyAV-Org/PyAV/tree/v19.1.0
+https://github.com/opencv/opencv-python
+https://ffmpeg.org/legal.html

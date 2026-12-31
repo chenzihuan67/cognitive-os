@@ -216,6 +216,45 @@ with session(sys.argv[1]) as owner:
         r.move("finish",ticket)
         self.assertEqual(r.move("release",ticket,(6,True)),("free",""))
 
+    def test_resource_plan_never_grants_reservation(self):
+        from cognitive_os.resource_envelope import Capacity, Workload, MeasuredPeak, GIB
+        r = Reservation(self.o)
+        c = Capacity(32*GIB,26*GIB,24*GIB,22*GIB,100)
+        w = Workload("c"*64,8192,"gpu")
+        p = MeasuredPeak(w,(GIB,2*GIB,GIB),(5*GIB,6*GIB,5*GIB),True,True)
+        self.assertEqual(r.plan_capacity(c,w,p,now_ns=110)["decision"],"defer")
+        r.move("observe","",(1,True))
+        before = r.inspect()
+        result = r.plan_capacity(c,w,p,now_ns=110)
+        self.assertEqual(result["decision"],"fits_measured_envelope")
+        self.assertFalse(result["execution_authorized"])
+        self.assertEqual(r.inspect(),before)
+        _, ticket = r.move("reserve_text","",(2,True))
+        self.assertEqual(r.plan_capacity(c,w,p,now_ns=110)["decision"],"defer")
+        self.assertEqual(r.inspect()["ticket"],ticket)
+
+    def test_resource_recovery_is_bound_to_releasing_ticket_and_read_only(self):
+        from cognitive_os.resource_envelope import Capacity, GIB
+        from dataclasses import replace
+        r=Reservation(self.o)
+        prior=Capacity(32*GIB,12*GIB,24*GIB,8*GIB,100)
+        after=tuple(replace(prior,ram_available=16*GIB,gpu_available=18*GIB,
+                            sampled_ns=t) for t in (200,600_000_000,1_200_000_000))
+        args=dict(no_resident=True,expected_ram=3*GIB,expected_gpu=9*GIB,now_ns=1_300_000_000)
+        self.assertEqual(r.plan_recovery("",prior,after,**args)["decision"],"unknown")
+        r.move("observe","",(1,True))
+        _,ticket=r.move("reserve_text","",(2,True))
+        r.move("start",ticket)
+        self.assertEqual(r.plan_recovery(ticket,prior,after,**args)["decision"],"unknown")
+        r.move("finish",ticket)
+        self.assertEqual(r.plan_recovery("wrong",prior,after,**args)["decision"],"unknown")
+        state=r.inspect()
+        result=r.plan_recovery(ticket,prior,after,**args)
+        self.assertEqual(result["decision"],"observed_recovery")
+        self.assertFalse(result["release_authorized"])
+        self.assertEqual(r.inspect(),state)
+        r.move("release",ticket,(3,True))
+
     def test_archive(self):
         from cognitive_os.studio import Studio
         key = self.run_sample()

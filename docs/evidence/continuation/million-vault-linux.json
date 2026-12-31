@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "sources": 2000,
+  "units": 1000000,
+  "sqlite_version": "3.55.0",
+  "database_bytes": 437764096,
+  "build_seconds": 151.914,
+  "verified_search_median_ms": 64.43,
+  "fts_sql_median_ms": 1.333,
+  "full_fts_content_scan_median_ms": 234.6,
+  "exact_query_differentials": 12,
+  "withdrawn_filtered_before_prune": true,
+  "pruned_derived_sources": 10,
+  "complete_search_claimed": false,
+  "production_default": false
+}

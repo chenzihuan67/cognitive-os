@@ -1,0 +1,71 @@
+name: Offline source-bound raster OCR candidate
+on:
+  pull_request:
+    branches: [work/cognitive-butler]
+    paths:
+      - "cognitive_os/worker_transport.py"
+      - "cognitive_os/linux_worker_policy.py"
+      - "cognitive_os/worker_limits.py"
+      - "tests/test_worker_transport.py"
+      - "tests/test_linux_worker_policy.py"
+      - "cognitive_os/ocr_batch.py"
+      - "tests/test_ocr_batch.py"
+      - "cognitive_os/file_ocr.py"
+      - "cognitive_os/ocr_worker.py"
+      - "cognitive_os/file_cli.py"
+      - "cognitive_os/file_retrieval.py"
+      - "requirements-ocr-lab.txt"
+      - "requirements-ocr-independent-lab.txt"
+      - "cognitive_os/independent_ocr.py"
+      - "cognitive_os/independent_ocr_worker.py"
+      - "tests/test_independent_ocr.py"
+      - "tests/test_file_ocr.py"
+      - "docs/research/experiments/*ocr*"
+      - "docs/evidence/ocr/*synthetic-fixture.json"
+      - ".github/workflows/ocr-candidate.yml"
+permissions:
+  contents: read
+jobs:
+  native-ocr-qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Normal runtime does not import OCR
+        run: python -m unittest discover -s tests -p "test_file_ocr.py" -v
+      - run: python -m pip install -r requirements-ocr-lab.txt
+      - run: python -m pip check
+      - name: Inherited and native limit regressions
+        run: python -m unittest discover -s tests -v
+      - name: Download known public traineddata with exact verification
+        run: python -m docs.research.experiments.fetch_public_ocr "${{ runner.temp }}/cognitive-ocr-data"
+      - name: Actual English Japanese Chinese CPU OCR and invalid/withdrawn image gates
+        run: python -m docs.research.experiments.ocr_probe "${{ runner.temp }}/cognitive-ocr-data" --output ocr-synthetic.json
+      - name: Native multi-page OCR job crash / resume and 32-page stress
+        run: python -m docs.research.experiments.ocr_batch_probe "${{ runner.temp }}/cognitive-ocr-data" --output ocr-batch-synthetic.json
+      - name: Independent pinned native CPU recognizer (agreement is not truth)
+        run: python -m pip install -r requirements-ocr-independent-lab.txt
+      - run: python -m pip check
+      - name: Actual dual-engine holdout including shared letter-digit error
+        run: python -m docs.research.experiments.independent_ocr_probe "${{ runner.temp }}/cognitive-ocr-data" --output independent-ocr-synthetic.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-ocr-${{ matrix.os }}
+          path: |
+            ocr-synthetic.json
+            ocr-batch-synthetic.json
+            independent-ocr-synthetic.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -16,9 +16,14 @@ VERSION = "v0.48.0"
 REPO = "Comfy-Org/ComfyUI"
 ASSET = "ComfyUI_windows_portable_nvidia.7z"
 ARCHIVE = f"https://github.com/{REPO}/releases/download/{VERSION}/{ASSET}"
-HOME = comfy.ROOT / "Software" / ("ComfyUI-Studio-"+VERSION)
-ENGINE = HOME / "ComfyUI_windows_portable"
-CACHE = comfy.BASE / "downloads"
+HOME = comfy.ROOT / "Software" / ("ComfyUI-Studio-"+VERSION) if comfy.ROOT is not None else None
+ENGINE = HOME / "ComfyUI_windows_portable" if HOME is not None else None
+CACHE = comfy.BASE / "downloads" if comfy.BASE is not None else None
+
+
+def require_layout():
+    comfy.ensure(comfy.ROOT is not None and comfy.BASE is not None and HOME is not None
+                 and ENGINE is not None and CACHE is not None, comfy.NO_ROOT)
 
 
 def release():
@@ -72,6 +77,7 @@ def fetch(url,target,sha):
 
 
 def install(local_only=False):
+    require_layout()
     missing=[name for name in comfy.FILES if not (comfy.BASE/"models"/name).is_file()]
     if local_only:
         missing=[]
@@ -112,7 +118,8 @@ def install(local_only=False):
 
 
 def main():
-    comfy.ensure(os.name=="nt" and Path(__file__).resolve().parents[2].name.casefold()=="projects",
+    require_layout()
+    comfy.ensure(os.name=="nt" and Path(__file__).resolve().parent.parent.parent.name.casefold()=="projects",
                  "请在 Windows 的 Projects 下运行本程序")
     if port_open(comfy.PORT):
         print("8188 已在使用，不重复启动。请在工作台刷新设备。")

@@ -10,6 +10,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from cognitive_os import studio_comfy as comfy, studio_image_setup, studio_xl as xl
+from cognitive_os import instance_archive as archive
 from cognitive_os.model_assets import Assets
 from cognitive_os.studio_server import dispatch, Studio
 from init_instance import initialize
@@ -163,6 +164,35 @@ class XLTest(unittest.TestCase):
         self.assertFalse(self.path('xl').exists())
         self.assertTrue(self.a.blob(self.base['sha']).exists())
         self.assertEqual(self.app.result(task,preview=True)[0],'png')
+        # Historical receipts do not require a live deployment.
+        package=self.app.root.parent/"detached"
+        anchor=archive.build(self.app.root,package)
+        self.assertEqual(archive.preflight(package,anchor)[1]["model_assets"]["copies"],2)
+
+    def test_cold_backup_checks_queued_lora_without_contacting_engine(self):
+        with patch.object(comfy,'engine_version',return_value='0.48.0'),patch.object(xl,'supports'):
+            self.submit()
+        with patch.object(xl,'path_for',side_effect=AssertionError), \
+                patch.object(comfy,'request',side_effect=AssertionError):
+            package=self.app.root.parent/"cold"
+            anchor=archive.build(self.app.root,package)
+            self.assertFalse(archive.preflight(package,anchor)[1]["model_assets"]["execution_authority"])
+            with self.a.db() as db:db.execute("UPDATE image_bindings SET ready=0 WHERE role='lora'")
+            package=self.app.root.parent/"lost-binding"
+            anchor=archive.build(self.app.root,package)
+            with self.assertRaisesRegex(archive.StudioUnavailable,"model_reference_changed"):
+                archive.preflight(package,anchor)
+
+    def test_cold_backup_incomplete_image_binding_can_be_preserved_without_queued_task(self):
+        with self.a.db() as db:db.execute("UPDATE image_bindings SET ready=0 WHERE role='xl'")
+        package=self.app.root.parent/"incomplete"
+        anchor=archive.build(self.app.root,package)
+        self.assertEqual(archive.preflight(package,anchor)[1]["model_assets"]["references"],2)
+        with self.a.db() as db:db.execute("UPDATE image_bindings SET sha=? WHERE role='xl'",("1"*64,))
+        package=self.app.root.parent/"mismatched"
+        anchor=archive.build(self.app.root,package)
+        with self.assertRaisesRegex(archive.StudioUnavailable,"invalid_model_index"):
+            archive.preflight(package,anchor)
 
     def test_guard_and_reopen(self):
         self.job('trash','failed',ident=self.base['id'])
@@ -206,7 +236,10 @@ class XLTest(unittest.TestCase):
                 self.submit(strength=value)
 
     def test_local_install_without_z(self):
-        with patch.object(studio_image_setup,'HOME',comfy.BASE),patch.object(studio_image_setup,'fetch') as fetch:
+        with patch.object(comfy,'ROOT',comfy.BASE.parent),patch.object(studio_image_setup,'HOME',comfy.BASE), \
+                patch.object(studio_image_setup,'ENGINE',comfy.BASE/'ComfyUI_windows_portable'), \
+                patch.object(studio_image_setup,'CACHE',comfy.BASE/'downloads'), \
+                patch.object(studio_image_setup,'fetch') as fetch:
             studio_image_setup.install(True)
             fetch.assert_not_called()
 

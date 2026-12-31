@@ -1,0 +1,60 @@
+{
+  "synthetic": true,
+  "actual_native_ocr": true,
+  "scanned_text_layer_absent": true,
+  "precommit_crash_code": 77,
+  "cursor_after_precommit_crash": 0,
+  "postcommit_crash_code": 78,
+  "cursor_after_postcommit_crash": 1,
+  "resumed_commits": [
+    2,
+    3
+  ],
+  "completed_replay_idempotent": true,
+  "identical_plan_reused": true,
+  "pages": [
+    {
+      "page": 1,
+      "expected": "Cedar budget 1200",
+      "ocr": "Cedar budget 1200",
+      "normalized_equal": true,
+      "direct_equal": true
+    },
+    {
+      "page": 2,
+      "expected": "Willow deadline July",
+      "ocr": "Willow deadline July",
+      "normalized_equal": true,
+      "direct_equal": true
+    },
+    {
+      "page": 3,
+      "expected": "Maple amount 3400",
+      "ocr": "Maple amount 3400",
+      "normalized_equal": true,
+      "direct_equal": true
+    }
+  ],
+  "explicit_derived_discard_after_withdrawal": true,
+  "invalid_requested_page_rejected_without_partial_commit": true,
+  "vault_byte_unchanged_before_withdrawal": true,
+  "withdrawal_status_advance_page_denied": true,
+  "source_pdf_or_tessdata_path_in_checkpoint": false,
+  "checkpoint_bytes": 32768,
+  "32_page_native_stress": {
+    "completed": 32,
+    "distinct_receipts": 32,
+    "progress_updates": 32,
+    "spot_checked_pages": [
+      1,
+      16,
+      32
+    ],
+    "source_pdf_bytes": 362548,
+    "checkpoint_db_bytes": 65536,
+    "seconds": 7.283,
+    "vault_unchanged": true
+  },
+  "authority": "none",
+  "transcription_verified": false
+}

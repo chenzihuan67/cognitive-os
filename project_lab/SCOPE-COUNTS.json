@@ -1,0 +1,113 @@
+{
+  "format": "cos-public-scope-counts/1",
+  "source": "96ef5e74192d2bd4ea337fc8dda20d7194ebb674",
+  "code": "80035c8d3c0ced9095d1d8a8e0119fa3bf14ad03",
+  "execution": "isolated V8, in-memory CommonJS entry and tests",
+  "linux_native": false,
+  "studio_executed": false,
+  "model_calls": 0,
+  "private_material": false,
+  "production": false,
+  "hosted_jobs": false,
+  "windows": false,
+  "files": {
+    "agreement_review.cjs": "25b51acca56761277e5fd5b7f156181ff7fac29e",
+    "PROJECT-REVIEW.json": "fa43a99d1f0f19d7652e4c587b77e21b6a5e3f7a",
+    "OMISSION-REVIEW.json": "af5eb46303c11aaf1d2a81a875d2caf0852d907a",
+    "OWNER-CONTROLS.json": "de05305abcad03b04b04ba8ddbf8d53b6ea839b7",
+    "REVIEW-LIFECYCLE.json": "529bb862c5a061a3cde2fa083b4bb173b33c2e90",
+    "NATIVE-RESULTS.json": "fb8bdc185d072b53d7e3abb667e2ecc5152f93e7"
+  },
+  "data": {
+    "learning": {
+      "questions": 118,
+      "groups": {
+        "original": {
+          "withheldRight": 5,
+          "withheldWrong": 2,
+          "reappeared": 2,
+          "regularEverWrong": 3,
+          "strictEverWrong": 3
+        },
+        "pairs": {
+          "withheldRight": 2,
+          "withheldWrong": 0,
+          "reappeared": 0,
+          "regularEverWrong": 2,
+          "strictEverWrong": 2
+        },
+        "patterns": {
+          "withheldRight": 2,
+          "withheldWrong": 0,
+          "reappeared": 0,
+          "regularEverWrong": 0,
+          "strictEverWrong": 0
+        },
+        "single": {
+          "withheldRight": 3,
+          "withheldWrong": 0,
+          "reappeared": 0,
+          "regularEverWrong": 7,
+          "strictEverWrong": 6
+        },
+        "transfer": {
+          "withheldRight": 4,
+          "withheldWrong": 0,
+          "reappeared": 0,
+          "regularEverWrong": 0,
+          "strictEverWrong": 0
+        }
+      },
+      "total": {
+        "withheldRight": 16,
+        "withheldWrong": 2,
+        "reappeared": 2,
+        "regularEverWrong": 12,
+        "strictEverWrong": 11
+      }
+    },
+    "timing": {
+      "clips": {
+        "n": 33,
+        "emptyBothTimes": 1,
+        "completeBefore": 21,
+        "completeAfter": 24,
+        "gainedFirst": 1,
+        "gainedSecond": 2
+      },
+      "test": {
+        "n": 26,
+        "emptyBothTimes": 1,
+        "completeBefore": 17,
+        "completeAfter": 20,
+        "gainedFirst": 1,
+        "gainedSecond": 2
+      },
+      "uncommon": {
+        "n": 7,
+        "emptyBothTimes": 0,
+        "completeBefore": 4,
+        "completeAfter": 4,
+        "gainedFirst": 0,
+        "gainedSecond": 0
+      },
+      "missingResolved": 15,
+      "newlyComplete": 3,
+      "firstWitness": 1,
+      "clipsWithFalseOrder": [
+        10,
+        19
+      ],
+      "witnessAndFalseOrderAtLeast": 5,
+      "clipsLeavingHoldIncludingGaps": [
+        0,
+        3
+      ]
+    }
+  },
+  "tests": {
+    "checks": 32,
+    "layouts": 35960,
+    "margins": 14
+  }
+}

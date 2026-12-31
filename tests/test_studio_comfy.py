@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 import uuid
 
 from test_studio import png
@@ -22,6 +22,12 @@ class ImageTest(unittest.TestCase):
         self.root = Path(tmp.name)
         self.enterContext(patch.object(c, "BASE", self.root/"engine"))
         self.enterContext(patch.object(c, "ROOT", self.root))
+        # The portable runtime now requires an explicit layout even before
+        # showing the confirmation prompt. Keep all paths in this fixture.
+        home=self.root/"Software"/"ComfyUI-fixture"
+        self.enterContext(patch.object(setup,"HOME",home))
+        self.enterContext(patch.object(setup,"ENGINE",home/"ComfyUI_windows_portable"))
+        self.enterContext(patch.object(setup,"CACHE",self.root/"engine"/"downloads"))
 
     def test_decline(self):
         with patch("builtins.input", return_value="n"), patch.object(setup,"release") as api:
@@ -29,6 +35,12 @@ class ImageTest(unittest.TestCase):
                 setup.install()
             api.assert_not_called()
         self.assertFalse(c.BASE.exists())
+
+    def test_missing_software_root_refuses_before_download(self):
+        with patch.object(c,"ROOT",None),patch.object(setup,"release") as release,patch.object(setup,"fetch") as fetch:
+            with self.assertRaisesRegex(ValueError,"未指定图片环境"):
+                setup.install()
+            release.assert_not_called();fetch.assert_not_called()
 
     def test_resume_and_refuse_overwrite(self):
         path = self.root/"file"
@@ -50,9 +62,13 @@ class ImageTest(unittest.TestCase):
 
     def test_legacy_opt_in(self):
         with patch.object(tools,"catalog",return_value=[]) as cat, patch.object(tools,"resident"), patch.object(tools.inventory,"probe_nvidia"):
-            self.assertIsNone(tools.diagnostics()["images"])
-            cat.assert_called_once_with()
-            self.assertEqual(tools.diagnostics(True)["images"],[])
+            normal=tools.diagnostics()
+            self.assertIsNone(normal["images"])
+            cat.assert_called_once_with(report=normal, install_checks=normal["install_checks"])
+            cat.reset_mock()
+            legacy=tools.diagnostics(True)
+            self.assertEqual(legacy["images"],[])
+            self.assertEqual(cat.call_args_list,[call(report=legacy, install_checks=legacy["install_checks"]),call(True)])
 
     def test_wrong_service(self):
         with patch.object(c,"request",return_value={"system":{"argv":[]}}):

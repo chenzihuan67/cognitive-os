@@ -1,0 +1,3 @@
+# Disposable file memory + real Agents SDK qualification. Never install in the private instance.
+-r requirements-workflow-lab.txt
+-r requirements-file-agent-lab.txt

@@ -16,6 +16,17 @@ class TestLaunch(unittest.TestCase):
         (self.repo/"start-ollama.cmd").touch()
 
     @patch.object(launcher,"launch")
+    @patch.object(launcher.services,"port_open",side_effect=TimeoutError)
+    def test_port_unknown_never_relaunches(self,port,spawn):
+        self.assertIn("无法确认",launcher.prepare(self.repo))
+        spawn.assert_not_called()
+        port.side_effect=[False,PermissionError]
+        spawn.return_value.poll.return_value=None
+        with patch.object(launcher,"installed",return_value=True):
+            self.assertIn("状态未确认",launcher.prepare(self.repo))
+        spawn.assert_called_once_with(self.repo)
+
+    @patch.object(launcher,"launch")
     @patch.object(launcher.services,"port_open",return_value=True)
     def test_never_replace_running_service(self, port, spawn):
         for state in ["ready","unavailable"]:

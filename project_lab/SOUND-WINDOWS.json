@@ -1,0 +1,438 @@
+{
+  "plans": [
+    "Offline diagnostic. For the same 24 eligible public WAV and video pairs from the pinned final impact group, detect the original 16 kHz spectral flux peaks once. Compare internal frame cuts at or after 25%, 50%, 75% of picture duration with the same three cuts moved one displayed frame later. Do not look at peaks to choose a cut. Partition original events by whole-sample status first (outside, straddle). For a mapped sample count dependence on source edge padding or picture end, then a local 480-sample analysis footprint crossing one or more internal cuts, else local windows contained. Adjacent FFT windows are [p-280,p+120) and [p-200,p+200). The detector's global threshold and peak spacing still need the whole track. Do not assert segmented inference, continuity of recording, audio provenance, a better policy or new model accuracy. Compare against a separate exact two-window oracle. Keep only aggregate outcomes and a seal. Project-level Studio gets only fixed integer pairs with an explicit timed full-source grant tested on a synthetic movie.\n",
+    "Additional integration only. Choose first two lexicographic source hashes for each observed AAC rate 44100 and 48000 from the same pinned 56 public videos, without listening to any audio or using the measured outcomes. Do not replace a failure. Import original movie in a disposable project. Use quarter-duration cuts and +1 frame variant. Compare whole embedded audio peak classifications against the two adjacent window oracle, submit both plans in one temporary Studio session, reopen and reuse without a new request, revoke and check old result denied. No private inputs, no model calls. Count failures separately from comparisons, disclose caps and changed results.\n"
+  ],
+  "platform": "Linux CPU",
+  "regression_before_audio": {
+    "groups": [
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 43,
+        "skipped": 0,
+        "total": 43
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 22,
+        "skipped": 0,
+        "total": 22
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 39,
+        "skipped": 0,
+        "total": 39
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 37,
+        "skipped": 0,
+        "total": 37
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 28,
+        "skipped": 0,
+        "total": 28
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 30,
+        "skipped": 0,
+        "total": 30
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 34,
+        "skipped": 0,
+        "total": 34
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 0,
+        "total": 44
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 1,
+        "total": 45
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 36,
+        "skipped": 0,
+        "total": 36
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 48,
+        "skipped": 0,
+        "total": 48
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 48,
+        "skipped": 0,
+        "total": 48
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 39,
+        "skipped": 0,
+        "total": 39
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 33,
+        "skipped": 0,
+        "total": 33
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 0,
+        "total": 44
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 17,
+        "skipped": 0,
+        "total": 17
+      }
+    ],
+    "model_calls": 0,
+    "reran": 0,
+    "resumed": 16,
+    "survey": {
+      "count": 587,
+      "sha": "7a83f3abda7dba1c63c0048f49d02867fdb6fbf64ebde791dbb65ede1262e8b2",
+      "sizes": [
+        43,
+        22,
+        39,
+        37,
+        28,
+        30,
+        34,
+        44,
+        45,
+        36,
+        48,
+        48,
+        39,
+        33,
+        44,
+        17
+      ]
+    },
+    "totals": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "passed": 586,
+      "skipped": 1,
+      "total": 587
+    },
+    "tree": "4d6a6d169deb33778840c7914c4431decf9920e9"
+  },
+  "regression_including_audio": {
+    "groups": [
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 43,
+        "skipped": 0,
+        "total": 43
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 22,
+        "skipped": 0,
+        "total": 22
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 39,
+        "skipped": 0,
+        "total": 39
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 37,
+        "skipped": 0,
+        "total": 37
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 28,
+        "skipped": 0,
+        "total": 28
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 48,
+        "skipped": 0,
+        "total": 48
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 34,
+        "skipped": 0,
+        "total": 34
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 0,
+        "total": 44
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 1,
+        "total": 45
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 36,
+        "skipped": 0,
+        "total": 36
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 52,
+        "skipped": 0,
+        "total": 52
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 48,
+        "skipped": 0,
+        "total": 48
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 39,
+        "skipped": 0,
+        "total": 39
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 33,
+        "skipped": 0,
+        "total": 33
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 0,
+        "total": 44
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 17,
+        "skipped": 0,
+        "total": 17
+      }
+    ],
+    "model_calls": 0,
+    "reran": 0,
+    "resumed": 16,
+    "survey": {
+      "count": 609,
+      "sha": "5640d0f98a534da38234cbdb7f9ac925b1e6a0f331cb9d781122e3851bbc19c0",
+      "sizes": [
+        43,
+        22,
+        39,
+        37,
+        28,
+        48,
+        34,
+        44,
+        45,
+        36,
+        52,
+        48,
+        39,
+        33,
+        44,
+        17
+      ]
+    },
+    "totals": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "passed": 608,
+      "skipped": 1,
+      "total": 609
+    },
+    "tree": "2cd386b8fe9339f92c8f36176e20925fdc74c120"
+  },
+  "related_groups": [
+    {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 31,
+      "skipped": 0,
+      "total": 31
+    },
+    {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 39,
+      "skipped": 0,
+      "total": 39
+    },
+    {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 15,
+      "skipped": 0,
+      "total": 15
+    }
+  ],
+  "runner_tests": {
+    "batch_recovered": true,
+    "case_list": "f1f36983405e869a27dd9f6d1502d8ea664c243b168d1add9d4abaf9403fb17b",
+    "groups": [
+      16
+    ],
+    "model_calls": 0,
+    "modules": [
+      "test_origins",
+      "test_regression"
+    ],
+    "passed": 16
+  },
+  "sample_controls": {
+    "counts": {
+      "a_contained": 242,
+      "a_crossing": 3,
+      "a_edge": 0,
+      "a_outside": 0,
+      "a_straddle": 0,
+      "b_contained": 245,
+      "b_crossing": 0,
+      "b_edge": 0,
+      "b_outside": 0,
+      "b_straddle": 0,
+      "changed": 3,
+      "peaks": 245
+    },
+    "model_calls": 0,
+    "plan": "0305bed45e9b07a73c06c6abae246de8baa673a511e5e0632ac3a6f55b2c81b3",
+    "seal": "905be2078defacb3ed6a63ee2b1aaa6f4d091917ea8ccfb84f90028f77041753",
+    "sources": 24
+  },
+  "sound_tests": {
+    "batch_recovered": true,
+    "case_list": "ce3b8f32142174e2912301be9650e2b7c3634637463b202d19058a1fb9f51343",
+    "groups": [
+      36
+    ],
+    "model_calls": 0,
+    "modules": [
+      "test_derivative_trial",
+      "test_sample_projection",
+      "test_sound_windows"
+    ],
+    "passed": 36
+  },
+  "studio": {
+    "counts": {
+      "a_contained": 38,
+      "a_crossing": 1,
+      "a_edge": 0,
+      "a_outside": 0,
+      "a_straddle": 0,
+      "b_contained": 39,
+      "b_crossing": 0,
+      "b_edge": 0,
+      "b_outside": 0,
+      "b_straddle": 0,
+      "changed": 1,
+      "peaks": 39
+    },
+    "model_calls": 0,
+    "per_rate": 2,
+    "plan": "0d7bd3e8520597b847d00c4bfc0d566b257377be50af8ac01b401ed91be5a98f",
+    "replay_checked": true,
+    "revocation_checked": true,
+    "seal": "558756278aaad11bba0e7218503cd45506359ad7d6711f8cd2c35dfcb6c08753",
+    "sources": 4,
+    "stream_rates": {
+      "44100": 18,
+      "48000": 38
+    },
+    "temporary_removed": true
+  }
+}

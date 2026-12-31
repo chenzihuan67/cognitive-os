@@ -1,0 +1,121 @@
+{
+  "format": "cos-native-results/1",
+  "date_jst": "2026-12-28",
+  "platform": "Linux CPU",
+  "node": "24.22.3",
+  "python": "3.12.14",
+  "runtime": {
+    "av": "19.1.0",
+    "scipy": "1.18.1",
+    "numpy": "2.5.5",
+    "pillow": "13.0.0"
+  },
+  "model_calls": 0,
+  "hosted_jobs": false,
+  "windows": false,
+  "private_material": false,
+  "production": false,
+  "baseline": {
+    "commit": "0be00a0ce649979a1a951620c07d86693b7281ce",
+    "git_tree": "33ddbe05d295c747f81afcc4bca1bdd54017f88f",
+    "synthetic_protocol_checks": 40,
+    "native": {
+      "status": "pass",
+      "results": {
+        "sampling": {
+          "status": "pass",
+          "assertions": 8209
+        },
+        "agreement": {
+          "status": "pass",
+          "assertions": 51
+        },
+        "transition": {
+          "status": "pass"
+        },
+        "grants": {
+          "status": "pass"
+        },
+        "replay": {
+          "status": "pass",
+          "pairs": 354,
+          "observed": {
+            "falseOrderToWitness": 3,
+            "falseOrderToGap": 0,
+            "gapToWitness": 0,
+            "missingToFalseOrder": 0,
+            "persistentFalseOrder": 21
+          }
+        }
+      }
+    },
+    "source_seal": "257ea8920ddc7c7eef917c91baf65fafb542bd607f5867f890f483d0aba83a43",
+    "replay_seal": "1d4d2d95930f00df67877b00efde9b4752281cd1801af79fbb3d7bfb8e437c34",
+    "cpu_batches": [
+      {
+        "batch": 4,
+        "passed": 47,
+        "total": 47,
+        "ok": true
+      },
+      {
+        "batch": 17,
+        "passed": 90,
+        "total": 90,
+        "ok": true
+      }
+    ],
+    "skips": 0,
+    "full_suite": false
+  },
+  "clock_cross_check": {
+    "sources_total": 33,
+    "method": "Same bound windows and clocks. Independently count occupied sides of sound for every complete frame, without the replay observer.",
+    "pairs": {
+      "interior_gap->interior_gap": 4,
+      "looks_after->looks_after": 9,
+      "looks_after->witnessed": 2,
+      "looks_before->looks_before": 12,
+      "looks_before->witnessed": 1,
+      "missing_overlap->missing_overlap": 6,
+      "missing_overlap->witnessed": 2,
+      "missing_separate->missing_separate": 43,
+      "missing_separate->separate": 13,
+      "separate->separate": 222,
+      "witnessed->witnessed": 40
+    },
+    "sources": {
+      "interior_gap->interior_gap": 4,
+      "looks_after->looks_after": 9,
+      "looks_after->witnessed": 2,
+      "looks_before->looks_before": 10,
+      "looks_before->witnessed": 1,
+      "missing_overlap->missing_overlap": 5,
+      "missing_overlap->witnessed": 2,
+      "missing_separate->missing_separate": 9,
+      "missing_separate->separate": 3,
+      "separate->separate": 32,
+      "witnessed->witnessed": 26
+    }
+  },
+  "additional": {
+    "commit": "8ccb90867f32fc33c2f905a57b0d35ab2a2452d7",
+    "git_tree": "e47cd09514aeafd34a654929999d524de3f137db",
+    "targeted_only": true,
+    "passed": 2,
+    "skipped": 0,
+    "tests": [
+      "test_indexed_speech_at_touching_cuts_can_end_without_revoking_sound",
+      "test_switch_visible_speech_to_sound_then_expire_before_accepting"
+    ],
+    "speech": "synthetic timed segments, actual mux, PCM and index",
+    "sample_rate": 16000,
+    "indexed_input": 5,
+    "separate_windows": 3,
+    "independent_joined_window": 4,
+    "owner_panels": "scripted input, temporary Studio",
+    "closed_after_switch": true,
+    "expired_audio_unavailable": true,
+    "cancelled_tasks": 2
+  }
+}

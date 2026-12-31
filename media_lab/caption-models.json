@@ -1,0 +1,106 @@
+{
+  "florence": {
+    "source": "florence-community/Florence-2-base-ft",
+    "rev": "0b03b6f15a4a211370fb204aee4e7dd48887ea37",
+    "files": {
+      "added_tokens.json": [
+        22430,
+        "1d75deda84dfa81fb6c09301f3fed00f9695059568bbb1403a6bf299cd84fc37"
+      ],
+      "config.json": [
+        2387,
+        "2a4dfe9885d183da121f239ada734bd700ee6908b650a7a25ab32eb104fe1d7a"
+      ],
+      "generation_config.json": [
+        292,
+        "0251459c49cc358ac033b5d4b8569e61ac22bde5d76be404b97a44cfb33fb12e"
+      ],
+      "merges.txt": [
+        456318,
+        "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+      ],
+      "model.safetensors": [
+        463178864,
+        "ab06dea66b16d5e54513256d64854be2194443452fd0d84353b40a278bf87d42"
+      ],
+      "preprocessor_config.json": [
+        603,
+        "1396ec5a0a7adfe1c04fb777b09e8ba753be6dbb5868212ab3c3ef39d91fe031"
+      ],
+      "processor_config.json": [
+        2264,
+        "cd0e3bf41a39b1276503fbd273bc03b9afc70d7a15ea681a92a1b4b77f858ee6"
+      ],
+      "special_tokens_map.json": [
+        146627,
+        "72ff172dc769bc1551b1b4211628ce3271643bc60379e4da45d85a9be9332c39"
+      ],
+      "tokenizer.json": [
+        3748144,
+        "3ad7001f773409abe6bba33eac92662611a73d72f459bda2f00d2a221dd31ce4"
+      ],
+      "tokenizer_config.json": [
+        197922,
+        "cb5f80bd9afa767bb1bb798ee5f0a79eae45239b8e72506166b4218175a16723"
+      ],
+      "vocab.json": [
+        798293,
+        "ed19656ea1707df69134c4af35c8ceda2cc9860bf2c3495026153a133670ab5e"
+      ]
+    }
+  },
+  "smol": {
+    "source": "HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+    "rev": "9cda5c165b28c68a52e9bb542d2b89f0f6963709",
+    "files": {
+      "added_tokens.json": [
+        4739,
+        "74135b8664b56088c0006f1c8e848d79a8eba003411f72ebf1dc2ee96227be3a"
+      ],
+      "chat_template.json": [
+        517,
+        "9bc4f36b8d064f824368648472a4a09268c4bbf9bf930f04fae47f1f596dae92"
+      ],
+      "config.json": [
+        3812,
+        "756cb7d37d7659c9d5a71c563f9d2530f9dd674ab7e909d8d0dd5b1a2d3e8317"
+      ],
+      "generation_config.json": [
+        136,
+        "34835060c9f0f74d1acb456cc72ca32746d3843d9eb5f578f9cbffac1d2eb840"
+      ],
+      "merges.txt": [
+        466391,
+        "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510"
+      ],
+      "model.safetensors": [
+        1025998224,
+        "dcc8f4c00d30d70bb3028a1bfc373e1b1972e25919f8788183cae4ae72431ce2"
+      ],
+      "preprocessor_config.json": [
+        599,
+        "149e315d9410368e5491455bb06e0f763426e9e56cca731c13b24404a29b6374"
+      ],
+      "processor_config.json": [
+        67,
+        "f3ad45028447b3562b4752be0d5916d6806c1ef589091a469608dcf0faa1737c"
+      ],
+      "special_tokens_map.json": [
+        868,
+        "2dfea2a426162316ff1567c82bc6d36d9690cd9f90455f075c77daca78b45c60"
+      ],
+      "tokenizer.json": [
+        3548256,
+        "5ece781dc8d2b2f3e2f289ca0ae50b17cfc27dd27bfe7971bb8241e0b964331a"
+      ],
+      "tokenizer_config.json": [
+        28713,
+        "8b262ec2acb7773caac7b1e59edf921671cdb4c7c815a9c714242540d3fcb531"
+      ],
+      "vocab.json": [
+        800662,
+        "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79"
+      ]
+    }
+  }
+}

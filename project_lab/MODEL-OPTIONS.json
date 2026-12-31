@@ -1,0 +1,136 @@
+{
+  "research_only": true,
+  "verified_on_gpu": false,
+  "metadata": [
+    {
+      "model": "mistralai/Ministral-3-3B-Instruct-2512-GGUF",
+      "reference": "eb599d408350ea2bb60452cb86be7c7b2fc28227",
+      "files": [
+        {
+          "name": "Ministral-3-3B-Instruct-2512-BF16-mmproj.gguf",
+          "bytes": 841501856,
+          "upstream_lfs_sha256": "70ca26e41ecea9da997e2887462ad68b848fbf64da011ff4107bbe7353519ee0"
+        },
+        {
+          "name": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+          "bytes": 2147023008,
+          "upstream_lfs_sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8"
+        }
+      ],
+      "total_bytes": 2988524864,
+      "source_license_tag": "apache-2.0",
+      "role": "轻量文字与图片"
+    },
+    {
+      "model": "mistralai/Ministral-3-8B-Instruct-2512-GGUF",
+      "reference": "0102285ad796bd99af90f58de616092e5630e970",
+      "files": [
+        {
+          "name": "Ministral-3-8B-Instruct-2512-BF16-mmproj.gguf",
+          "bytes": 858283168,
+          "upstream_lfs_sha256": "e799380f596d152ff4026a72d409ecc89c96cd437676804bc3f2ab3bd6b486ec"
+        },
+        {
+          "name": "Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
+          "bytes": 5198911904,
+          "upstream_lfs_sha256": "33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761"
+        }
+      ],
+      "total_bytes": 6057195072,
+      "source_license_tag": "apache-2.0",
+      "role": "日常文字与图片"
+    },
+    {
+      "model": "ggml-org/gemma-4-12B-it-GGUF",
+      "reference": "501d13dba70e3c02b1b12c78fd9e6b08ad413960",
+      "files": [
+        {
+          "name": "gemma-4-12B-it-Q4_0.gguf",
+          "bytes": 7219673216,
+          "upstream_lfs_sha256": "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70"
+        },
+        {
+          "name": "mmproj-gemma-4-12B-it-Q8_0.gguf",
+          "bytes": 158987648,
+          "upstream_lfs_sha256": "6b1088334bda27d7f293dcf426c0efaf1f1f20b65415ea354b695dbed9a0d65d"
+        }
+      ],
+      "total_bytes": 7378660864,
+      "source_license_tag": "apache-2.0",
+      "role": "视听理解"
+    },
+    {
+      "model": "ggml-org/gemma-4-26B-A4B-it-GGUF",
+      "reference": "1ca99aae748b4b01f609fa51eb23682ee5f00b85",
+      "files": [
+        {
+          "name": "gemma-4-26B-A4B-it-Q4_0.gguf",
+          "bytes": 14618145824,
+          "upstream_lfs_sha256": "d208665ab1cd3a69f7a9a4bc59430e8448c8093d9b06334f566ac59d6d504a03"
+        },
+        {
+          "name": "mmproj-gemma-4-26B-A4B-it-Q8_0.gguf",
+          "bytes": 806408320,
+          "upstream_lfs_sha256": "cc4e855736da450bf1e162d8cccfe0ad685727d0c9e04ef7dd8d884f3121039b"
+        }
+      ],
+      "total_bytes": 15424554144,
+      "source_license_tag": "apache-2.0",
+      "role": "较大图文任务"
+    },
+    {
+      "model": "ggml-org/gemma-4-31B-it-GGUF",
+      "reference": "f39d380138390ea246513ff0f087352f3cfc3a1b",
+      "files": [
+        {
+          "name": "gemma-4-31B-it-Q4_0.gguf",
+          "bytes": 17992313088,
+          "upstream_lfs_sha256": "031dc1c5fa9c5a0abbf3c39c5173fb2af65f5ac2dc2a090268561d3c72dcd834"
+        },
+        {
+          "name": "mmproj-gemma-4-31B-it-Q8_0.gguf",
+          "bytes": 809541728,
+          "upstream_lfs_sha256": "8872f1dd7ba6a750a039c04b45812511f4ecf004e229420cea58c8049a970fb6"
+        }
+      ],
+      "total_bytes": 18801854816,
+      "source_license_tag": "apache-2.0",
+      "role": "单卡容量试验"
+    },
+    {
+      "model": "ggml-org/gemma-4-E2B-it-GGUF",
+      "reference": "2a8538c2e2d4687953a86c422c7c623cfd022880",
+      "files": [
+        {
+          "name": "gemma-4-E2B-it-Q4_0.gguf",
+          "bytes": 2841481184,
+          "upstream_lfs_sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52"
+        },
+        {
+          "name": "mmproj-gemma-4-E2B-it-Q8_0.gguf",
+          "bytes": 557368096,
+          "upstream_lfs_sha256": "042cc2561806cd3b5cb5efb25cab76911e3100c43cc09d854904f921924b1429"
+        }
+      ],
+      "total_bytes": 3398849280,
+      "source_license_tag": "apache-2.0",
+      "role": "轻量视听"
+    },
+    {
+      "model": "ggml-org/gpt-oss-20b-GGUF",
+      "reference": "41e8a94d15d62070b36cf4553a0250717ecf46b8",
+      "files": [
+        {
+          "name": "gpt-oss-20b-MXFP4.gguf",
+          "bytes": 12109566624,
+          "upstream_lfs_sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+        }
+      ],
+      "total_bytes": 12109566624,
+      "source_license_tag": "apache-2.0",
+      "role": "文本推理与工具对照"
+    }
+  ],
+  "bytes_total": 66159205664,
+  "weights_downloaded_in_study": false
+}

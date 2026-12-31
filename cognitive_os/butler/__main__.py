@@ -134,8 +134,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action",required=True)
     sub.add_parser("smoke")
+    sub.add_parser("qualify-file-agent",help="optional disposable Vault document / SDK differential")
     qualify = sub.add_parser("qualify-synthetic",help="run disposable deterministic broker capability checks")
     qualify.add_argument("--transport",choices=("loopback","mcp"),default="loopback")
+    framework = sub.add_parser("qualify-framework",help="compare optional PydanticAI candidate with direct synthetic broker")
+    framework.add_argument("--transport",choices=("loopback","mcp","both"),default="both")
+    agent_sdk = sub.add_parser("qualify-agents-sdk",help="compare separate OpenAI Agents SDK synthetic candidate")
+    agent_sdk.add_argument("--transport",choices=("loopback","mcp","both"),default="both")
     evidence = sub.add_parser("inspect-report", help="verify a synthetic evidence capsule without activating a lab")
     evidence.add_argument("filename",type=Path)
     evidence.add_argument("anchor")
@@ -155,9 +160,18 @@ def main():
     console.add_argument("root",type=Path)
     console.add_argument("--bridge",action="store_true")
     args = parser.parse_args()
+    if args.action=="qualify-file-agent":
+        from .file_agent_candidate import qualify
+        return print(json.dumps(qualify(),ensure_ascii=True))
     if args.action=="qualify-synthetic":
         from .qualification import qualify
         return print(json.dumps(qualify(args.transport),ensure_ascii=True))
+    if args.action=="qualify-framework":
+        from .framework_candidate import compare
+        return print(json.dumps(compare(args.transport),ensure_ascii=True))
+    if args.action=="qualify-agents-sdk":
+        from .agents_candidate import compare
+        return print(json.dumps(compare(args.transport),ensure_ascii=True))
     if args.action=="smoke":
         return smoke()
     if args.action=="inspect-report":

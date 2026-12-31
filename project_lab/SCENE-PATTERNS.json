@@ -1,0 +1,413 @@
+{
+  "audit": {
+    "completed": 2,
+    "model_calls": 0,
+    "reopened": true,
+    "suite": {
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 104,
+        "skipped": 0,
+        "total": 104
+      },
+      "log_bytes": 12878,
+      "status": "ok"
+    },
+    "temporary_removed": true
+  },
+  "base": "32b736f9a97fbe100c7541d22bc2adb06da44dcc",
+  "code": "9769b5fbfe811b67a583b3ae3374e2946b965f4d",
+  "date_utc": "2026-12-27",
+  "grants": {
+    "metadata_payload_reads": 0,
+    "plan": "35938ac00a13d67261b9704dab0484201a411948851578a2b087cb52578d38ed",
+    "removed": true,
+    "source": "9ab2717555309ffd8dcb75da0c176c52b7ec1051671e92e2aeea3371532d247f",
+    "stats": {
+      "accepted": 24,
+      "cancelled_duplicate": 48,
+      "clips": 12,
+      "closed": 24,
+      "contained": 234,
+      "frames": 5334,
+      "frames_over_if_joined": 24,
+      "index": 286,
+      "index_over_if_joined": 0,
+      "original_preserved": 24,
+      "read_refused": 24,
+      "replay_refused": 24,
+      "unaffected": 12,
+      "windows": 36
+    },
+    "studio": true
+  },
+  "license": "Perception Test validation, Copyright 2022 DeepMind Technologies Limited, CC BY 4.0. Derived selection, public labels, hashes and aggregate counts. https://github.com/google-deepmind/perception_test",
+  "oracle": {
+    "decisions": 240,
+    "matched_pair_counts": 72,
+    "method": "a39e3f3e2f359620a73038df23973099403f7cde7b2cddb362acb3a201517c94",
+    "studio": true
+  },
+  "platform": "isolated Linux CPU",
+  "restore": {
+    "calls": 112,
+    "dimensions": [
+      512,
+      768
+    ],
+    "empty_restore": true,
+    "fresh_totals_equal": true,
+    "isolated_retirement": true,
+    "partial_resume": 1,
+    "prior_grant_refused": true,
+    "rebuilt_both_equal": true,
+    "reused": 28,
+    "script": "a20907d7802edfbe507571b1dd855d021025008e9a42272c6171dc80dd6dcb7d",
+    "stale_retire_refused": true,
+    "temporary_removed": true,
+    "units": 28,
+    "withdrawn_refused": true
+  },
+  "scores": {
+    "regular": {
+      "all_agree": {
+        "correct": 1,
+        "held": 11,
+        "wrong": 0
+      },
+      "arms": {
+        "gray": {
+          "changed_from_original": 1,
+          "counts": {
+            "correct": 2,
+            "held": 10,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        },
+        "horizontal": {
+          "changed_from_original": 2,
+          "counts": {
+            "correct": 1,
+            "held": 11,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        },
+        "original": {
+          "changed_from_original": 0,
+          "counts": {
+            "correct": 2,
+            "held": 9,
+            "unavailable": 0,
+            "wrong": 1
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 5,
+            "other": 0,
+            "same_label": 1
+          }
+        },
+        "vertical": {
+          "changed_from_original": 3,
+          "counts": {
+            "correct": 2,
+            "held": 10,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        }
+      },
+      "vertical_to_horizontal": {
+        "added": 0,
+        "different_label": 0,
+        "withdrawn": 1
+      }
+    },
+    "strict": {
+      "all_agree": {
+        "correct": 0,
+        "held": 12,
+        "wrong": 0
+      },
+      "arms": {
+        "gray": {
+          "changed_from_original": 1,
+          "counts": {
+            "correct": 1,
+            "held": 11,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        },
+        "horizontal": {
+          "changed_from_original": 1,
+          "counts": {
+            "correct": 1,
+            "held": 11,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        },
+        "original": {
+          "changed_from_original": 0,
+          "counts": {
+            "correct": 0,
+            "held": 12,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        },
+        "vertical": {
+          "changed_from_original": 1,
+          "counts": {
+            "correct": 1,
+            "held": 11,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        }
+      },
+      "vertical_to_horizontal": {
+        "added": 0,
+        "different_label": 0,
+        "withdrawn": 0
+      }
+    },
+    "strict_control": {
+      "all_agree": {
+        "correct": 0,
+        "held": 12,
+        "wrong": 0
+      },
+      "arms": {
+        "gray": {
+          "changed_from_original": 1,
+          "counts": {
+            "correct": 1,
+            "held": 11,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        },
+        "horizontal": {
+          "changed_from_original": 1,
+          "counts": {
+            "correct": 1,
+            "held": 11,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        },
+        "original": {
+          "changed_from_original": 0,
+          "counts": {
+            "correct": 0,
+            "held": 12,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        },
+        "vertical": {
+          "changed_from_original": 1,
+          "counts": {
+            "correct": 1,
+            "held": 11,
+            "unavailable": 0,
+            "wrong": 0
+          },
+          "pairs": {
+            "both_correct": 0,
+            "incomplete": 6,
+            "other": 0,
+            "same_label": 0
+          }
+        }
+      },
+      "vertical_to_horizontal": {
+        "added": 0,
+        "different_label": 0,
+        "withdrawn": 0
+      }
+    }
+  },
+  "seal": {
+    "arms": 4,
+    "seal": "7f11f7ee1cac5b7ebe392a761f095c698904593d2fe66caef9656d7db870b8de"
+  },
+  "selection": {
+    "clips": 12,
+    "control_count": 10,
+    "excluded_digest": "7d92724805975f86929d7a505a4e7a1a875354686ef9d03049dfc6f0e796d587",
+    "frozen": "2149e04c9a230bd2d3f2661fa40873774d23432ee47c9c6c1129431184fb1ed0",
+    "manifest": "383fbac87cca3924210eba85014e636e502226897bc9458ee746c40fb51dd71e",
+    "pairs": 6,
+    "prior_ids": 272,
+    "protocol": "35938ac00a13d67261b9704dab0484201a411948851578a2b087cb52578d38ed",
+    "range_budget_bytes_including_padding": 50028651,
+    "target_image_calls": 480,
+    "teacher_count": 22
+  },
+  "sound": {
+    "source": "c6254ead86ce9a75770e541b70c8e7939c1f816731dfaeb663b11124c27574f6",
+    "studio": true,
+    "totals": {
+      "checked_marks": 380,
+      "clips": 12,
+      "complete_fractional": 2,
+      "complete_long": 36,
+      "display_spans": 6243,
+      "fractional_samples": 63984,
+      "held_fractional": 10,
+      "period_samples": 2890992,
+      "seams": 24,
+      "three_segments": 36,
+      "windows": 48
+    }
+  },
+  "susceptibility": {
+    "counts": {
+      "per_frame": {
+        "most_affected_by_one": 9,
+        "occurrences": 156,
+        "per_target": [
+          1,
+          3,
+          4,
+          6,
+          7,
+          15,
+          17,
+          17,
+          20,
+          22,
+          22,
+          22
+        ],
+        "sources_ever_affecting": 22
+      },
+      "pooled": {
+        "most_affected_by_one": 4,
+        "occurrences": 33,
+        "per_target": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          2,
+          2,
+          3,
+          4,
+          4,
+          5,
+          10
+        ],
+        "sources_ever_affecting": 19
+      }
+    },
+    "method": "782704be63e447b3068679266109487749b4cad895702fe809edba0b2a7313d8",
+    "paired": {
+      "any_pool_change": 9,
+      "only_frame_level": 3,
+      "same_omission_both_encoders": 1
+    },
+    "posthoc": true
+  },
+  "tests": {
+    "additional_pattern_and_holdout": 13,
+    "distinct": 117,
+    "failed": 0,
+    "skipped": 0,
+    "studio_queue_suite": 104
+  },
+  "why": {
+    "after_scoring": true,
+    "diagnostic": {
+      "regular": {
+        "source_sensitive": 8,
+        "source_sensitive+time_sensitive": 1,
+        "suggestion": 3
+      },
+      "strict": {
+        "frame_source_sensitive": 3,
+        "frame_source_sensitive+source_sensitive": 1,
+        "source_sensitive": 7,
+        "source_sensitive+time_sensitive": 1
+      }
+    },
+    "replay": {
+      "examples": {
+        "image_encodings": 0,
+        "new": 0,
+        "reused": 32
+      },
+      "new_target_arms": 0,
+      "target_image_calls": 0
+    },
+    "source": "559073a5ef0a7518fa309993797ef0137cc3de50ba65f4c95540269ef381f655"
+  }
+}

@@ -1,0 +1,504 @@
+{
+  "format": "cos-local-studio/1",
+  "system": "Linux CPU",
+  "python": "3.12.14",
+  "windows_test": false,
+  "private_media": false,
+  "core_deployed": false,
+  "code": "40a3ff23c067a670c759f3770ad5f683b16beafd",
+  "code_tree": "ec26b1d09b4e6dd209e52b96579714815298098c",
+  "cpu_affected": {
+    "batches": [
+      {
+        "batch": 11,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 60,
+          "skipped": 0,
+          "total": 60
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 23.83,
+        "temporary_removed": true
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 19,
+          "skipped": 0,
+          "total": 19
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 60.45,
+        "temporary_removed": true
+      }
+    ],
+    "case_digest": "65e1e68c47f3cdce67769a4c27b0b3bf378d71c37a1268bea687d3e67e40fc89",
+    "fingerprint": "2ee99a5c77bcc004465e241b45ed64a51ed0a4ce147083d68d2245a7804c9fd3",
+    "registered": 681
+  },
+  "rebuild": {
+    "committed": false,
+    "continuous_metadata": true,
+    "direct_equivalent": [
+      {
+        "indexed_positions": 2
+      },
+      {
+        "covered_ns_ceil": 2000000000,
+        "covered_ns_floor": 2000000000,
+        "unrepresented_ns_ceil": 1000000000,
+        "unrepresented_ns_floor": 1000000000
+      },
+      {
+        "frame_covered_cues": 0,
+        "indexed_cues": 0
+      }
+    ],
+    "encodings": [
+      90,
+      90,
+      90,
+      90,
+      90
+    ],
+    "equal_learning_reports": 3,
+    "lesson_seal": "a28307136c227d33f64e152f0d769dcf546444bb4cc0ffe2f7023e4cb906d9f9",
+    "restored_new_grants": true,
+    "retired_learning_invalid": true,
+    "roles": [
+      12,
+      2,
+      4
+    ],
+    "selection": "11c8a7f55cfb1c034884cb751c2b39233d4abfa3bea58407ded77dab631a2f30",
+    "stale_tickets_rejected": 2,
+    "strict_cost": {
+      "after": {
+        "correct": 0,
+        "wrong": 0
+      },
+      "before": {
+        "correct": 0,
+        "wrong": 0
+      }
+    },
+    "temporary_removed": true,
+    "verified_vectors": [
+      [
+        90,
+        90
+      ],
+      [
+        90,
+        90
+      ],
+      [
+        90,
+        90
+      ]
+    ]
+  },
+  "strict_prior_counts": {
+    "original": {
+      "after": {
+        "correct": 5,
+        "wrong": 2
+      },
+      "before": {
+        "correct": 2,
+        "wrong": 0
+      },
+      "cases": 26
+    },
+    "pairs": {
+      "after": {
+        "correct": 2,
+        "wrong": 0
+      },
+      "before": {
+        "correct": 3,
+        "wrong": 0
+      },
+      "cases": 32
+    },
+    "patterns": {
+      "after": {
+        "correct": 2,
+        "wrong": 0
+      },
+      "before": {
+        "correct": 2,
+        "wrong": 1
+      },
+      "cases": 12
+    },
+    "single": {
+      "after": {
+        "correct": 3,
+        "wrong": 0
+      },
+      "before": {
+        "correct": 0,
+        "wrong": 6
+      },
+      "cases": 32
+    },
+    "transfer": {
+      "after": {
+        "correct": 4,
+        "wrong": 0
+      },
+      "before": {
+        "correct": 1,
+        "wrong": 0
+      },
+      "cases": 16
+    }
+  },
+  "controls": {
+    "frozen_sha256": "5b5054d80c7a923b2f111ecb0f9eeeb380509f76b39e2dfa280e0fd2455cd2a0",
+    "reference": {
+      "video_2359": {
+        "base": "4ea93d975a2f15368a652a2dc87d774f5e3c51ebea8eb71b12c15edd223ab6b5",
+        "cases": [
+          {
+            "delta_tick": null,
+            "display": "d5a7ff712696012c56abce1165fd5d5cb8b1947ed6ce0cda3b062ae3e6ee81f2",
+            "holds": [],
+            "name": "clean",
+            "pcm": "f94abc1e54db1b26461f34f2af24f74c73ee97547d543e50d312f50c5c351b5a"
+          },
+          {
+            "delta_tick": -1,
+            "display": "fcf676eabf792fe390121ff3d8c1b3eef0c9dda524e2010c91d2707a9dbbb392",
+            "holds": [
+              {
+                "first": 20,
+                "joins": 1,
+                "seconds": [
+                  [
+                    12799,
+                    16000
+                  ],
+                  [
+                    6,
+                    5
+                  ]
+                ],
+                "stop": 30
+              }
+            ],
+            "name": "long",
+            "pcm": "f94abc1e54db1b26461f34f2af24f74c73ee97547d543e50d312f50c5c351b5a"
+          },
+          {
+            "delta_tick": 0,
+            "display": "449c5eda029928a7dcfee81e81c753f643b2c30995781ed4ca756c20f5158b38",
+            "holds": [
+              {
+                "first": 20,
+                "joins": 1,
+                "seconds": [
+                  [
+                    4,
+                    5
+                  ],
+                  [
+                    6,
+                    5
+                  ]
+                ],
+                "stop": 30
+              }
+            ],
+            "name": "edge",
+            "pcm": "f94abc1e54db1b26461f34f2af24f74c73ee97547d543e50d312f50c5c351b5a"
+          },
+          {
+            "delta_tick": 1,
+            "display": "4cf32ad5264b28e780b0bea1e8cdc11d63b89c406eecadaed7d802ad32ebf772",
+            "holds": [],
+            "name": "short",
+            "pcm": "f94abc1e54db1b26461f34f2af24f74c73ee97547d543e50d312f50c5c351b5a"
+          },
+          {
+            "delta_tick": 0,
+            "display": "449c5eda029928a7dcfee81e81c753f643b2c30995781ed4ca756c20f5158b38",
+            "holds": [
+              {
+                "first": 20,
+                "joins": 1,
+                "seconds": [
+                  [
+                    4,
+                    5
+                  ],
+                  [
+                    6,
+                    5
+                  ]
+                ],
+                "stop": 30
+              }
+            ],
+            "name": "sound",
+            "pcm": "48b1c93594fb2425a03e08dae6c46e3656e294b965e719e15cd7ae5dc3562d13"
+          }
+        ],
+        "samples": "590168f2e7c18608f22e3c8bb977132e8624d9af6e09d873859168e474e781cc",
+        "source": "11afdafb50b4afaca41ce6dc802bf17bcf09a6395328de411e4164342582f011"
+      },
+      "video_7884": {
+        "base": "92f6a710b5ca4398865d41b7c7f5620da67bad3e77f489f6cca0a295767cb810",
+        "cases": [
+          {
+            "delta_tick": null,
+            "display": "a4acaeeb9cec0fea764f264806c1b7dae302caaefa0f1ec5a38cbb1e9f9d7e45",
+            "holds": [],
+            "name": "clean",
+            "pcm": "bbb72f682c9f32f326791ac8fee50ef64121b87eb6d6da02abde3baa1f4d8e11"
+          },
+          {
+            "delta_tick": -1,
+            "display": "8d15acccd45186a07d881380c40d33ce492d40b5a87738bfb11f4d0f32c6be71",
+            "holds": [
+              {
+                "first": 20,
+                "joins": 1,
+                "seconds": [
+                  [
+                    12799,
+                    16000
+                  ],
+                  [
+                    6,
+                    5
+                  ]
+                ],
+                "stop": 30
+              }
+            ],
+            "name": "long",
+            "pcm": "bbb72f682c9f32f326791ac8fee50ef64121b87eb6d6da02abde3baa1f4d8e11"
+          },
+          {
+            "delta_tick": 0,
+            "display": "c85d425ef0127092b60c0dd1ad484e85fb1121132614baaf47043485f389772b",
+            "holds": [
+              {
+                "first": 20,
+                "joins": 1,
+                "seconds": [
+                  [
+                    4,
+                    5
+                  ],
+                  [
+                    6,
+                    5
+                  ]
+                ],
+                "stop": 30
+              }
+            ],
+            "name": "edge",
+            "pcm": "bbb72f682c9f32f326791ac8fee50ef64121b87eb6d6da02abde3baa1f4d8e11"
+          },
+          {
+            "delta_tick": 1,
+            "display": "d0936360230b913347349f19a1781f37e0a5a274ec47a571dad8fe9d8ed21797",
+            "holds": [],
+            "name": "short",
+            "pcm": "bbb72f682c9f32f326791ac8fee50ef64121b87eb6d6da02abde3baa1f4d8e11"
+          },
+          {
+            "delta_tick": 0,
+            "display": "c85d425ef0127092b60c0dd1ad484e85fb1121132614baaf47043485f389772b",
+            "holds": [
+              {
+                "first": 20,
+                "joins": 1,
+                "seconds": [
+                  [
+                    4,
+                    5
+                  ],
+                  [
+                    6,
+                    5
+                  ]
+                ],
+                "stop": 30
+              }
+            ],
+            "name": "sound",
+            "pcm": "158017172f7e3764552be99112869ae04dd0ade38a5b1a508d2a92d889c593bd"
+          }
+        ],
+        "samples": "6669775ac0748c4ba0a6a109b3f47811d6c4fde66c55177668c121d23234d2f9",
+        "source": "0b1305700699c0577a9f9d932541209a2b7a27886b6cb048dcaacf10a05d16cc"
+      }
+    },
+    "cases_checked": 10,
+    "all_expected_intervals_matched": true,
+    "picture_and_pcm_matches": 10,
+    "old_audio_rejected": 2,
+    "clock_ticks_per_second": 16000,
+    "failed_mux_excluded": true,
+    "subtitle_counts_each": {
+      "frame_covered_cues": 0,
+      "indexed_cues": 2
+    }
+  },
+  "profile_commit": "262c12cd20ec44e62f13522a763ecb7a44d29e27",
+  "profile": {
+    "tree": "15c2752697f7b55d70489f4aca8e8f5a4fbecd19",
+    "exit_codes": [
+      2,
+      0,
+      0
+    ],
+    "runs": [
+      [
+        1,
+        0
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        0,
+        4
+      ]
+    ],
+    "after_resume": {
+      "fingerprint": "1c0e3981c0b5f64744ebff4d770a63a280dd4fc9422b102900d327997b0fde26",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 45,
+          "skipped": 0,
+          "total": 45
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 65,
+          "skipped": 0,
+          "total": 65
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 32,
+          "skipped": 0,
+          "total": 32
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 19,
+          "skipped": 0,
+          "total": 19
+        }
+      ],
+      "profile": "studio",
+      "batches": [
+        3,
+        11,
+        15,
+        17
+      ],
+      "profile_complete": true,
+      "complete": false,
+      "ran": 3,
+      "reused": 1,
+      "totals": {
+        "passed": 161,
+        "failed": 0,
+        "skipped": 0,
+        "expected_or_todo": 0,
+        "total": 161
+      },
+      "model_calls": 0
+    },
+    "interrupted_profile_tests_in_suite": true,
+    "cli_limit_5_rejected": true
+  },
+  "synthetic_mixed_clocks": {
+    "cases": [
+      2,
+      1,
+      1,
+      2,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0
+    ],
+    "denied": [
+      "outside_speech",
+      "outside_speech",
+      "outside_subtitle",
+      "outside_subtitle",
+      "cancelled_subtitle_reversed",
+      "during_trash_preview",
+      "restored_ticket",
+      "restored_result",
+      "restored_accept",
+      "withdrawn_result",
+      "withdrawn_resubmit"
+    ],
+    "clocks": [
+      16384,
+      90000
+    ],
+    "intact_single": true,
+    "temporary_removed": true,
+    "code": "6b4070d040bec21426f81e37b30a048e2fca234d",
+    "fixture_table": "media_lab/CUES.json",
+    "fixtures": [
+      "cue2.mp4",
+      "cue3.mp4"
+    ],
+    "models": [
+      "tiny",
+      "small"
+    ],
+    "second_track_remux_sha256": "feb9d48513365260c7d0fe264fd989c41fd7a1d93faa8cec5b82aa32f9fb6bbd",
+    "channel_order": [
+      "speech",
+      "subtitle"
+    ],
+    "order_per_channel": [
+      "AB",
+      "BA"
+    ],
+    "cuts_per_order": [
+      "exact",
+      "advance_A_start_one_pcm_tick",
+      "split_A_at_9s"
+    ],
+    "frame_covered_all_zero": true,
+    "per_asset_text_exported": false,
+    "pcm_s16le_sha256": "d4bdb8752341bbdd87dd74a600849798a398aa439116eebbcb042fcefa749890"
+  }
+}

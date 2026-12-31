@@ -1,0 +1,1148 @@
+{
+  "format": "cos-public-cue-review/1",
+  "system": "Linux CPU",
+  "core_deployed": false,
+  "private_data": false,
+  "new_windows_result": false,
+  "baseline": "541f1293bb921645978e3d7bf7b66f73e359db0c",
+  "baseline_tree": "e5b1ac2a543041fafb691d9615668577bbdae231",
+  "suite": {
+    "fingerprint": "a7c63775e5a30667449ed34e837c7747c9c2798d99f01637a641289b326f892a",
+    "groups": [
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 43,
+        "skipped": 0,
+        "total": 43
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 22,
+        "skipped": 0,
+        "total": 22
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 0,
+        "total": 44
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 37,
+        "skipped": 0,
+        "total": 37
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 28,
+        "skipped": 0,
+        "total": 28
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 57,
+        "skipped": 0,
+        "total": 57
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 42,
+        "skipped": 0,
+        "total": 42
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 48,
+        "skipped": 0,
+        "total": 48
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 1,
+        "total": 45
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 36,
+        "skipped": 0,
+        "total": 36
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 60,
+        "skipped": 0,
+        "total": 60
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 48,
+        "skipped": 0,
+        "total": 48
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 39,
+        "skipped": 0,
+        "total": 39
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 33,
+        "skipped": 0,
+        "total": 33
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 32,
+        "skipped": 0,
+        "total": 32
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 47,
+        "skipped": 0,
+        "total": 47
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 14,
+        "skipped": 0,
+        "total": 14
+      }
+    ],
+    "complete": true,
+    "ran": 0,
+    "reused": 17,
+    "totals": {
+      "passed": 674,
+      "failed": 0,
+      "skipped": 1,
+      "expected_or_todo": 0,
+      "total": 675
+    },
+    "model_calls": 0
+  },
+  "tests": {
+    "count": 675,
+    "sha": "6e846ecfde4b710464d8e5c1539c5d59750f01ebefd248e845619a597592fe20",
+    "sizes": [
+      43,
+      22,
+      44,
+      37,
+      28,
+      57,
+      42,
+      48,
+      45,
+      36,
+      60,
+      48,
+      39,
+      33,
+      32,
+      47,
+      14
+    ]
+  },
+  "node_24_22_3_separate": {
+    "case": "project_lab.test_origins.Origins.test_portable_group_and_incomplete_transition",
+    "passed": true
+  },
+  "public_preview": {
+    "source": "Perception Test validation, CC BY 4.0, attached synthetic SRT",
+    "clock": "ffprobe 7.1.5",
+    "rows": [
+      {
+        "name": "video_10717",
+        "frames": 632,
+        "indexed": 23,
+        "clock": "1/29939",
+        "exact": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "name": "video_226",
+        "frames": 440,
+        "indexed": 16,
+        "clock": "1/29603",
+        "exact": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "name": "video_3775",
+        "frames": 374,
+        "indexed": 14,
+        "clock": "1/14576",
+        "exact": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "name": "video_800",
+        "frames": 628,
+        "indexed": 22,
+        "clock": "1/14967",
+        "exact": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "name": "video_8884",
+        "frames": 663,
+        "indexed": 24,
+        "clock": "1/15360",
+        "exact": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "name": "video_9375",
+        "frames": 353,
+        "indexed": 13,
+        "clock": "1/12006",
+        "exact": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "name": "video_9542",
+        "frames": 503,
+        "indexed": 18,
+        "clock": "1/30029",
+        "exact": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "name": "video_9770",
+        "frames": 603,
+        "indexed": 22,
+        "clock": "1/12002",
+        "exact": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      }
+    ],
+    "processes": 48
+  },
+  "synthetic_audio": {
+    "verified_local_imports": 6,
+    "same_track": true,
+    "previews": 24,
+    "rows": [
+      {
+        "clip": "cue0.mp4",
+        "model": "tiny",
+        "shift_ms": -1,
+        "counts": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "clip": "cue1.mp4",
+        "model": "small",
+        "shift_ms": -1,
+        "counts": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "clip": "cue2.mp4",
+        "model": "tiny",
+        "shift_ms": 0,
+        "counts": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "clip": "cue3.mp4",
+        "model": "small",
+        "shift_ms": 0,
+        "counts": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "clip": "cue4.mp4",
+        "model": "tiny",
+        "shift_ms": 1,
+        "counts": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "clip": "cue5.mp4",
+        "model": "small",
+        "shift_ms": 1,
+        "counts": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  "transfer": {
+    "original": "2b225e43009cb185cacfc331a8d0e23b019374e759287b83985e63921915f3dc",
+    "seals": {
+      "single": "4115eb2ddda78d09d37fbbc5d98c280b78cbabc7b10c59e5ea704380b9e24120",
+      "pairs": "0c8b71214ef7e570d0f4c9c966eafb3d2023c7c3f49c0b47db7e038179247134",
+      "patterns": "fc4062549fd874be48979cb57bdcb08eacc2e59ac8f9feae096c3745828a0071",
+      "transfer": "64505672784262af37be415aba9faa583c1db1921cf6cb3345007c12b5641d30"
+    },
+    "questions": {
+      "original": 26,
+      "single": 32,
+      "pairs": 32,
+      "patterns": 12,
+      "transfer": 16
+    },
+    "edges": {
+      "steps": 1024,
+      "extra_groups_safe": 40,
+      "all_safe": 16,
+      "lost_original_pass": 310,
+      "original_gain_still_safe": 0,
+      "shared_gain_repeated": 0
+    },
+    "groups": {
+      "original": {
+        "steps": 1024,
+        "regular_net_pass": 793,
+        "regular_per_case_pass": 718,
+        "regular_hidden": 75,
+        "regular_wrong_to_held": 211,
+        "strict_net_pass": 625,
+        "strict_per_case_pass": 486,
+        "strict_hidden": 139,
+        "strict_wrong_to_held": 256,
+        "net_pass": 469,
+        "per_case_pass": 326,
+        "hidden": 143,
+        "harmed_cases": 1031,
+        "shared_harm": 18,
+        "any_gain": 232,
+        "both_gain": 60,
+        "same_case_gain": 7
+      },
+      "single": {
+        "steps": 1024,
+        "regular_net_pass": 637,
+        "regular_per_case_pass": 456,
+        "regular_hidden": 181,
+        "regular_wrong_to_held": 910,
+        "strict_net_pass": 601,
+        "strict_per_case_pass": 514,
+        "strict_hidden": 87,
+        "strict_wrong_to_held": 629,
+        "net_pass": 443,
+        "per_case_pass": 283,
+        "hidden": 160,
+        "harmed_cases": 1559,
+        "shared_harm": 176,
+        "any_gain": 216,
+        "both_gain": 70,
+        "same_case_gain": 8
+      },
+      "pairs": {
+        "steps": 1024,
+        "regular_net_pass": 609,
+        "regular_per_case_pass": 468,
+        "regular_hidden": 141,
+        "regular_wrong_to_held": 385,
+        "strict_net_pass": 704,
+        "strict_per_case_pass": 581,
+        "strict_hidden": 123,
+        "strict_wrong_to_held": 328,
+        "net_pass": 478,
+        "per_case_pass": 319,
+        "hidden": 159,
+        "harmed_cases": 1194,
+        "shared_harm": 133,
+        "any_gain": 233,
+        "both_gain": 77,
+        "same_case_gain": 20
+      },
+      "patterns": {
+        "steps": 1024,
+        "regular_net_pass": 792,
+        "regular_per_case_pass": 777,
+        "regular_hidden": 15,
+        "regular_wrong_to_held": 136,
+        "strict_net_pass": 887,
+        "strict_per_case_pass": 885,
+        "strict_hidden": 2,
+        "strict_wrong_to_held": 22,
+        "net_pass": 691,
+        "per_case_pass": 676,
+        "hidden": 15,
+        "harmed_cases": 391,
+        "shared_harm": 4,
+        "any_gain": 145,
+        "both_gain": 8,
+        "same_case_gain": 2
+      },
+      "transfer": {
+        "steps": 1024,
+        "regular_net_pass": 809,
+        "regular_per_case_pass": 696,
+        "regular_hidden": 113,
+        "regular_wrong_to_held": 30,
+        "strict_net_pass": 960,
+        "strict_per_case_pass": 952,
+        "strict_hidden": 8,
+        "strict_wrong_to_held": 0,
+        "net_pass": 768,
+        "per_case_pass": 669,
+        "hidden": 99,
+        "harmed_cases": 431,
+        "shared_harm": 29,
+        "any_gain": 376,
+        "both_gain": 72,
+        "same_case_gain": 43
+      }
+    },
+    "committed": false,
+    "model_calls": 0
+  },
+  "decision_check": {
+    "any_gain_safe": 16,
+    "joint_gain_safe": 3,
+    "tables": {
+      "original": {
+        "base": {
+          "cases": 26,
+          "correct_to_held": 2,
+          "wrong_to_held": 0
+        },
+        "expanded": {
+          "cases": 26,
+          "correct_to_held": 5,
+          "wrong_to_held": 2
+        },
+        "regular": {
+          "correct_to_correct": 5,
+          "held_to_correct": 3,
+          "held_to_held": 15,
+          "wrong_to_wrong": 2,
+          "held_to_wrong": 1
+        },
+        "strict": {
+          "correct_to_correct": 2,
+          "held_to_held": 20,
+          "correct_to_held": 1,
+          "held_to_correct": 1,
+          "wrong_to_held": 1,
+          "wrong_to_wrong": 1
+        }
+      },
+      "single": {
+        "base": {
+          "cases": 32,
+          "correct_to_held": 0,
+          "wrong_to_held": 6
+        },
+        "expanded": {
+          "cases": 32,
+          "correct_to_held": 3,
+          "wrong_to_held": 0
+        },
+        "regular": {
+          "held_to_held": 18,
+          "wrong_to_held": 5,
+          "held_to_correct": 3,
+          "held_to_wrong": 1,
+          "wrong_to_wrong": 4,
+          "correct_to_correct": 1
+        },
+        "strict": {
+          "held_to_held": 24,
+          "wrong_to_held": 1,
+          "held_to_wrong": 3,
+          "wrong_to_wrong": 2,
+          "correct_to_held": 1,
+          "held_to_correct": 1
+        }
+      },
+      "pairs": {
+        "base": {
+          "cases": 32,
+          "correct_to_held": 3,
+          "wrong_to_held": 0
+        },
+        "expanded": {
+          "cases": 32,
+          "correct_to_held": 2,
+          "wrong_to_held": 0
+        },
+        "regular": {
+          "correct_to_correct": 7,
+          "held_to_held": 18,
+          "correct_to_held": 2,
+          "held_to_correct": 2,
+          "wrong_to_wrong": 1,
+          "wrong_to_held": 2
+        },
+        "strict": {
+          "correct_to_correct": 5,
+          "held_to_held": 21,
+          "held_to_correct": 2,
+          "wrong_to_wrong": 1,
+          "correct_to_held": 1,
+          "wrong_to_held": 2
+        }
+      },
+      "patterns": {
+        "base": {
+          "cases": 12,
+          "correct_to_held": 2,
+          "wrong_to_held": 1
+        },
+        "expanded": {
+          "cases": 12,
+          "correct_to_held": 2,
+          "wrong_to_held": 0
+        },
+        "regular": {
+          "held_to_held": 8,
+          "correct_to_correct": 1,
+          "wrong_to_held": 1,
+          "held_to_correct": 1,
+          "correct_to_held": 1
+        },
+        "strict": {
+          "held_to_held": 12
+        }
+      },
+      "transfer": {
+        "base": {
+          "cases": 16,
+          "correct_to_held": 1,
+          "wrong_to_held": 0
+        },
+        "expanded": {
+          "cases": 16,
+          "correct_to_held": 4,
+          "wrong_to_held": 0
+        },
+        "regular": {
+          "held_to_held": 10,
+          "held_to_correct": 3,
+          "correct_to_correct": 3
+        },
+        "strict": {
+          "held_to_held": 14,
+          "correct_to_correct": 2
+        }
+      }
+    },
+    "safe": 16,
+    "extra_safe": 40,
+    "original_shared": 7,
+    "also_safe": 0,
+    "cases": {
+      "original": [
+        [
+          [
+            5,
+            2,
+            19
+          ],
+          [
+            3,
+            2,
+            21
+          ]
+        ],
+        [
+          [
+            8,
+            3,
+            15
+          ],
+          [
+            3,
+            1,
+            22
+          ]
+        ]
+      ],
+      "single": [
+        [
+          [
+            1,
+            9,
+            22
+          ],
+          [
+            1,
+            3,
+            28
+          ]
+        ],
+        [
+          [
+            4,
+            5,
+            23
+          ],
+          [
+            1,
+            5,
+            26
+          ]
+        ]
+      ],
+      "pairs": [
+        [
+          [
+            9,
+            3,
+            20
+          ],
+          [
+            6,
+            3,
+            23
+          ]
+        ],
+        [
+          [
+            9,
+            1,
+            22
+          ],
+          [
+            7,
+            1,
+            24
+          ]
+        ]
+      ],
+      "patterns": [
+        [
+          [
+            2,
+            1,
+            9
+          ],
+          [
+            0,
+            0,
+            12
+          ]
+        ],
+        [
+          [
+            2,
+            0,
+            10
+          ],
+          [
+            0,
+            0,
+            12
+          ]
+        ]
+      ],
+      "transfer": [
+        [
+          [
+            3,
+            0,
+            13
+          ],
+          [
+            2,
+            0,
+            14
+          ]
+        ],
+        [
+          [
+            6,
+            0,
+            10
+          ],
+          [
+            2,
+            0,
+            14
+          ]
+        ]
+      ]
+    }
+  },
+  "extra_totals": {
+    "base": {
+      "cases": 92,
+      "correct_to_held": 6,
+      "wrong_to_held": 7
+    },
+    "expanded": {
+      "cases": 92,
+      "correct_to_held": 11,
+      "wrong_to_held": 0
+    },
+    "regular": {
+      "held_to_held": 54,
+      "wrong_to_held": 8,
+      "held_to_correct": 9,
+      "held_to_wrong": 1,
+      "wrong_to_wrong": 5,
+      "correct_to_correct": 12,
+      "correct_to_held": 3
+    },
+    "strict": {
+      "held_to_held": 71,
+      "wrong_to_held": 3,
+      "held_to_wrong": 3,
+      "wrong_to_wrong": 3,
+      "correct_to_held": 2,
+      "held_to_correct": 3,
+      "correct_to_correct": 7
+    }
+  },
+  "fix": "78f8bb2e5c18d2a5a74b8a6a33832c814c09f068",
+  "fix_tree": "5281997fca8cd61e726877d1284833cd9ba99f77",
+  "fix_affected_groups": {
+    "binding": "daf35fa4c01659efd23c412d5d1a6f7337e3b37362b7772e32e89d745833a0c7",
+    "total": 676,
+    "sha": "6d015bd8ab2841a7a877232ce2fab11d12d4f84973d586355b415186f623a8cc",
+    "checks": [
+      {
+        "batch": 3,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 45,
+          "skipped": 0,
+          "total": 45
+        },
+        "seconds": 26.75,
+        "model_calls": 0,
+        "temporary_removed": true,
+        "reopened": true
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 14,
+          "skipped": 0,
+          "total": 14
+        },
+        "seconds": 49.92,
+        "model_calls": 0,
+        "temporary_removed": true,
+        "reopened": true
+      },
+      {
+        "batch": 11,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 60,
+          "skipped": 0,
+          "total": 60
+        },
+        "seconds": 22.47,
+        "model_calls": 0,
+        "temporary_removed": true,
+        "reopened": true
+      },
+      {
+        "batch": 2,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 22,
+          "skipped": 0,
+          "total": 22
+        },
+        "seconds": 16.67,
+        "model_calls": 0,
+        "temporary_removed": true,
+        "reopened": true
+      }
+    ]
+  },
+  "frame_clock_reads_before": [
+    1024,
+    1024,
+    1024,
+    1024,
+    1024,
+    1024,
+    1024,
+    1024
+  ],
+  "frame_clock_reads_after": [
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64,
+    64
+  ],
+  "synthetic_lifecycle": {
+    "items": 3,
+    "epochs": 3,
+    "denied": [
+      "mixed_scope",
+      "unrelated_project",
+      "old_preview_after_trash",
+      "old_accept_after_trash",
+      "old_result_after_restore",
+      "old_ticket_after_restore",
+      "same_path_old_accepted",
+      "same_path_old_ticket",
+      "withdraw_during_measure",
+      "old_ticket_after_withdraw",
+      "old_accepted_after_withdraw",
+      "new_grant_after_withdraw"
+    ],
+    "cleaned": true,
+    "unrelated_still_readable": true,
+    "scratch_markers_absent": true,
+    "stale_submit_created_nothing": true
+  },
+  "synthetic_combination": {
+    "fixture_encoders": true,
+    "clips": 7,
+    "questions": 2,
+    "shared_scope": true,
+    "separate_grants": 3,
+    "teaching_committed": false,
+    "model_calls_in_review": 0,
+    "denied": [
+      "ended_cues",
+      "duration_after_withdraw",
+      "learning_after_withdraw",
+      "accept_after_withdraw",
+      "stale_duration",
+      "stale_cues",
+      "stale_paired",
+      "missing_test_case"
+    ],
+    "cleaned": true
+  }
+}

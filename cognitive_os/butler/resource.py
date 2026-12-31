@@ -10,6 +10,23 @@ class Reservation:
         with self.owner.lock, self.owner.app.transaction(False) as db:
             return dict(db.execute("SELECT * FROM resource").fetchone())
 
+    def plan_capacity(self, capacity, workload, measured, **options):
+        """Read-only advisory derived from existing reservation; not a grant."""
+        from ..resource_envelope import assess
+        with self.owner.lock, self.owner.app.transaction(False) as db:
+            state = db.execute("SELECT state FROM resource").fetchone()[0]
+            free = state == "free" and not self.owner.closed and not self.owner.stopped
+            return assess(capacity, workload, measured, reservation_free=free, **options)
+
+    def plan_recovery(self, ticket, before, observations, *, no_resident, **options):
+        """Advisory check of release evidence for the current releasing ticket."""
+        from ..resource_envelope import assess_recovery
+        with self.owner.lock, self.owner.app.transaction(False) as db:
+            state, current = db.execute("SELECT state,ticket FROM resource").fetchone()
+            eligible = (state == "releasing" and current == ticket and not self.owner.closed)
+            return assess_recovery(before, observations,
+                                   no_resident=eligible and no_resident is True, **options)
+
     def move(self, action, ticket, observation=None):
         with self.owner.lock, self.owner.app.transaction() as db:
             require(not self.owner.closed, "closed")

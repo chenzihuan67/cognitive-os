@@ -1,0 +1,198 @@
+{
+  "cancellation": {
+    "after_reads": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "before_reads": [
+      70,
+      70,
+      70,
+      70
+    ],
+    "fields": [
+      "preview",
+      "accept",
+      "result",
+      "reuse"
+    ],
+    "revoked_after": 1
+  },
+  "comparison": {
+    "changed": 0,
+    "compared": 13312,
+    "independent_fields_equal": 17,
+    "older_seal": "93350a8d9540a89420cd9640fa34f946f337c19640811a8606204697745ba72f"
+  },
+  "joint": {
+    "committed": false,
+    "questions": 26,
+    "seal": "2b225e43009cb185cacfc331a8d0e23b019374e759287b83985e63921915f3dc",
+    "sets": 256,
+    "totals": {
+      "any_gain": 232,
+      "both_gain": 60,
+      "harmed_cases": 1031,
+      "hidden": 143,
+      "net_pass": 469,
+      "per_case_pass": 326,
+      "regular_hidden": 75,
+      "regular_net_pass": 793,
+      "regular_per_case_pass": 718,
+      "regular_wrong_to_held": 211,
+      "same_case_gain": 7,
+      "shared_harm": 18,
+      "steps": 1024,
+      "strict_hidden": 139,
+      "strict_net_pass": 625,
+      "strict_per_case_pass": 486,
+      "strict_wrong_to_held": 256
+    }
+  },
+  "kit": {
+    "commit": "df9abf3",
+    "linux_graphs": [
+      {
+        "dimension": 512,
+        "frames": 8,
+        "nodes": 4232,
+        "tag": "openclip32"
+      },
+      {
+        "dimension": 768,
+        "frames": 8,
+        "nodes": 3408,
+        "tag": "siglip"
+      }
+    ],
+    "linux_synthetic_pass": 13,
+    "report_upload": false,
+    "sha256": "de189973a9c8eddbf807035b033ab9a82abe7eea460e4362175cc303c1c9407f",
+    "source": "2fb4bd1",
+    "windows_results_verified": false
+  },
+  "paired": {
+    "calls": 56,
+    "exact": [
+      280,
+      280
+    ],
+    "paired": {
+      "cases": 26,
+      "harmed_cases": 2,
+      "joint_gained": 0,
+      "one_mode_gained": 4,
+      "regression_detected": 1,
+      "regular_after_answered": 11,
+      "regular_after_correct": 8,
+      "regular_after_held": 15,
+      "regular_after_novel_held": 0,
+      "regular_after_novel_wrong": 0,
+      "regular_after_wrong": 3,
+      "regular_before_answered": 7,
+      "regular_before_correct": 5,
+      "regular_before_held": 19,
+      "regular_before_novel_held": 0,
+      "regular_before_novel_wrong": 0,
+      "regular_before_wrong": 2,
+      "regular_errors_no_longer_returned": 0,
+      "regular_gained": 3,
+      "regular_lost": 0,
+      "regular_new_errors": 1,
+      "regular_regression_detected": 1,
+      "regular_wrong_to_held": 0,
+      "strict_after_answered": 4,
+      "strict_after_correct": 3,
+      "strict_after_held": 22,
+      "strict_after_novel_held": 0,
+      "strict_after_novel_wrong": 0,
+      "strict_after_wrong": 1,
+      "strict_before_answered": 5,
+      "strict_before_correct": 3,
+      "strict_before_held": 21,
+      "strict_before_novel_held": 0,
+      "strict_before_novel_wrong": 0,
+      "strict_before_wrong": 2,
+      "strict_errors_no_longer_returned": 1,
+      "strict_gained": 1,
+      "strict_lost": 1,
+      "strict_new_errors": 0,
+      "strict_regression_detected": 1,
+      "strict_wrong_to_held": 1
+    },
+    "roles": [
+      22,
+      8,
+      26
+    ],
+    "seal": "be4b9f706d77c5fc9b197fce74e003156438db2b68d424dba6010558c0263a2e",
+    "separate_matched": true,
+    "temporary_removed": true,
+    "version_unchanged": true
+  },
+  "private_media_used": false,
+  "replay": {
+    "bound": "rejected",
+    "fresh": "preview_only",
+    "identical_inventory": true,
+    "legacy": "preview_only",
+    "retired_vectors": 35
+  },
+  "synthetic_commands": {
+    "code": "6433428",
+    "fields": [
+      "exit",
+      "status",
+      "active_items",
+      "finding"
+    ],
+    "rows": {
+      "duration": [
+        0,
+        "preview_only",
+        1,
+        "duration"
+      ],
+      "expiry": [
+        2,
+        "rejected",
+        null,
+        null
+      ],
+      "other_purpose": [
+        2,
+        "rejected",
+        null,
+        null
+      ],
+      "paired": [
+        0,
+        "preview_only",
+        7,
+        "no_gain"
+      ],
+      "rebuilt": [
+        0,
+        "preview_only",
+        7,
+        "no_gain"
+      ],
+      "retired": [
+        2,
+        "rejected",
+        null,
+        null
+      ],
+      "switched": [
+        2,
+        "rejected",
+        null,
+        null
+      ]
+    }
+  },
+  "tested": "Linux CPU",
+  "trial_before_final_hardening": "df9abf3"
+}

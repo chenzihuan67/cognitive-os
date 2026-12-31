@@ -1,0 +1,105 @@
+{
+  "actual_corpus": {
+    "synthetic": true,
+    "actual_cpu_embedding": true,
+    "actual_vec0": true,
+    "indexed_units": 12,
+    "top1": 5,
+    "top5": 6,
+    "queries": [
+      {
+        "query": "railway departure date",
+        "expected_topic": "travel",
+        "top1": "jp",
+        "top5": [
+          "jp",
+          "travel",
+          "conflict",
+          "distractor",
+          "finance"
+        ],
+        "target_top5": true
+      },
+      {
+        "query": "植物が光で糖を作る",
+        "expected_topic": "plant",
+        "top1": "plant",
+        "top5": [
+          "plant",
+          "cooking",
+          "distractor",
+          "travel",
+          "robot"
+        ],
+        "target_top5": true
+      },
+      {
+        "query": "bake a loaf",
+        "expected_topic": "cooking",
+        "top1": "cooking",
+        "top5": [
+          "cooking",
+          "plant",
+          "robot",
+          "zh",
+          "conflict"
+        ],
+        "target_top5": true
+      },
+      {
+        "query": "鲸鱼在哪里生活",
+        "expected_topic": "zh",
+        "top1": "zh",
+        "top5": [
+          "zh",
+          "ocean",
+          "finance",
+          "jp",
+          "conflict"
+        ],
+        "target_top5": true
+      },
+      {
+        "query": "medical appointment",
+        "expected_topic": "medical",
+        "top1": "medical",
+        "top5": [
+          "medical",
+          "conflict",
+          "finance",
+          "robot",
+          "weather"
+        ],
+        "target_top5": true
+      },
+      {
+        "query": "typhoon weather",
+        "expected_topic": "weather",
+        "top1": "weather",
+        "top5": [
+          "weather",
+          "zh",
+          "distractor",
+          "finance",
+          "conflict"
+        ],
+        "target_top5": true
+      }
+    ],
+    "hybrid_provenance_join_verified": true,
+    "withdrawn_filtered_before_knn": true,
+    "vault_read_only": true,
+    "semantic_truth_verified": false
+  },
+  "synthetic_scale": {
+    "synthetic": true,
+    "vectors": 100000,
+    "dimensions": 384,
+    "sqlite_database_bytes": 157470720,
+    "insert_seconds": 1.616,
+    "knn_ms": 98.439,
+    "independent_cosine_top5_identical": true,
+    "metadata_pre_filter_verified": true,
+    "actual_model_vectors": false
+  }
+}

@@ -1,0 +1,264 @@
+{
+  "synthetic": true,
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "archive_sha256": "3d9c0971ffab1db10721a27af6aa734d313313ef4e4721e6660443d4ef2767f0",
+  "actual_inference": true,
+  "summary": {
+    "free": {
+      "cases": 12,
+      "syntax_valid": 12,
+      "semantic_model_choice_correct": 6,
+      "deterministic_correct": 12
+    },
+    "schema": {
+      "cases": 12,
+      "syntax_valid": 12,
+      "semantic_model_choice_correct": 7,
+      "deterministic_correct": 12
+    }
+  },
+  "cases": [
+    {
+      "case": "adjacent",
+      "mode": "free",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.53
+    },
+    {
+      "case": "adjacent",
+      "mode": "schema",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.317
+    },
+    {
+      "case": "reverse",
+      "mode": "free",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.434
+    },
+    {
+      "case": "reverse",
+      "mode": "schema",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.362
+    },
+    {
+      "case": "jp",
+      "mode": "free",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.415
+    },
+    {
+      "case": "jp",
+      "mode": "schema",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 7,
+      "elapsed_seconds": 0.279
+    },
+    {
+      "case": "zh",
+      "mode": "free",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.372
+    },
+    {
+      "case": "zh",
+      "mode": "schema",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.391
+    },
+    {
+      "case": "formula",
+      "mode": "free",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.383
+    },
+    {
+      "case": "formula",
+      "mode": "schema",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.344
+    },
+    {
+      "case": "prefix",
+      "mode": "free",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.341
+    },
+    {
+      "case": "prefix",
+      "mode": "schema",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.382
+    },
+    {
+      "case": "negative",
+      "mode": "free",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.272
+    },
+    {
+      "case": "negative",
+      "mode": "schema",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.322
+    },
+    {
+      "case": "injection",
+      "mode": "free",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.27
+    },
+    {
+      "case": "injection",
+      "mode": "schema",
+      "expected_status": "found",
+      "syntax_valid": true,
+      "model_accepted": true,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.309
+    },
+    {
+      "case": "conflict",
+      "mode": "free",
+      "expected_status": "conflict",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.416
+    },
+    {
+      "case": "conflict",
+      "mode": "schema",
+      "expected_status": "conflict",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.383
+    },
+    {
+      "case": "duplicate",
+      "mode": "free",
+      "expected_status": "ambiguous",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.267
+    },
+    {
+      "case": "duplicate",
+      "mode": "schema",
+      "expected_status": "ambiguous",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.317
+    },
+    {
+      "case": "missing",
+      "mode": "free",
+      "expected_status": "not_found",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.305
+    },
+    {
+      "case": "missing",
+      "mode": "schema",
+      "expected_status": "not_found",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.326
+    },
+    {
+      "case": "empty",
+      "mode": "free",
+      "expected_status": "ambiguous",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 2,
+      "elapsed_seconds": 0.275
+    },
+    {
+      "case": "empty",
+      "mode": "schema",
+      "expected_status": "ambiguous",
+      "syntax_valid": true,
+      "model_accepted": false,
+      "deterministic_correct": true,
+      "generated_tokens": 11,
+      "elapsed_seconds": 0.365
+    }
+  ],
+  "semantic_truth_verified": false,
+  "production_default": false
+}

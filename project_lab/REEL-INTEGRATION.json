@@ -1,0 +1,101 @@
+{
+  "commit": "e9fdba730783a377f4f06a53df16be5df6c40786",
+  "tree": "803c3713c99aa3402236b11bc233f5b7e5511969",
+  "platform": "Linux",
+  "inputs": "synthetic video, synthetic clocks and previously fixed public counters",
+  "hosted": false,
+  "core": false,
+  "private": false,
+  "windows": false,
+  "model_calls": 0,
+  "local_node": {
+    "version": "v24.22.3",
+    "agreement_checks": 31,
+    "synthetic_reference_checks": 792,
+    "main_entries": 2
+  },
+  "python_reel_vs_node": {
+    "channels": {
+      "speech": {
+        "distribution": {
+          "0": 3,
+          "1": 84,
+          "2": 600,
+          "3": 84,
+          "4": 1
+        },
+        "unique": 772
+      },
+      "subtitle": {
+        "distribution": {
+          "0": 3,
+          "1": 84,
+          "2": 600,
+          "3": 84,
+          "4": 1
+        },
+        "unique": 772
+      }
+    },
+    "input_rows_before_deduplication": 784,
+    "ordered_inputs": "5279f4795daa7b93277a990d3bfd6457054f7c1da1bc569b90396beafa63727f"
+  },
+  "studio_synthetic": {
+    "interior_when_split": [
+      4,
+      3,
+      3,
+      2
+    ],
+    "old_preview_after_same_revision_restore": "unavailable",
+    "on_unselected_member_withdrawal": "unavailable",
+    "old_host_tasks_cancelled": 2,
+    "initial_fixture_rejected": "identical subtitle bytes in two sources",
+    "fixture_correction": "distinct placeholder text, same times"
+  },
+  "display": {
+    "platform": "Linux PTY",
+    "source": "OWNER-REVIEW.json",
+    "rows_only": true,
+    "shared_after": 1,
+    "held_correct_before": 2,
+    "temporary_removed": true
+  },
+  "affected_only": {
+    "batches": [
+      {
+        "batch": 11,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 68,
+          "skipped": 0,
+          "total": 68
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 15.36,
+        "temporary_removed": true
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 86,
+          "skipped": 0,
+          "total": 86
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "seconds": 81.07,
+        "temporary_removed": true
+      }
+    ],
+    "case_digest": "f0cd66a8683376f55ce0c1e9a11f2f31cdb1bf8c75118489b4eb080a54c4dbaa",
+    "fingerprint": "405f0fc4129bc0f50aeaac4d6b5597403dd6ad537e8223a7bcb3b73713118cd0",
+    "registered": 782
+  }
+}

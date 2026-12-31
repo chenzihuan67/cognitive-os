@@ -1,0 +1,272 @@
+{
+  "schema": "source-vector-scale:1",
+  "synthetic_documents": 64,
+  "units_per_document": 64,
+  "actual_model_vectors": 4096,
+  "dimensions": 384,
+  "actual_public_embedding_revision": "faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+  "build_seconds": 52.881,
+  "batch_units_limit": 512,
+  "source_vector_db_bytes": 6868992,
+  "detached_float_db_bytes": 6459392,
+  "detached_int8_db_bytes": 1732608,
+  "query_count": 24,
+  "float_oracle_top5_overlap": 120,
+  "float_tie_tolerance_all": true,
+  "int8_top5_overlap": 77,
+  "int8_shortlist20_float_oracle_overlap": 119,
+  "int8_ineligible_results": 0,
+  "withdrawn_units_pruned": 64,
+  "idempotent_batch": true,
+  "vault_unchanged_before_withdrawal": true,
+  "integrity": true,
+  "verified_float_median_ms": 281.154,
+  "detached_int8_sql_median_ms": 3.505,
+  "peak_process_rss_platform_units": 970380,
+  "authority": "none",
+  "semantic_truth_verified": false,
+  "quantization_is_detached_benchmark_not_default": true,
+  "elapsed_seconds": 68.994,
+  "queries": [
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 5,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 260.743,
+      "detached_int8_sql_ms": 3.649
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 3,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 264.026,
+      "detached_int8_sql_ms": 3.356
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 2,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 272.022,
+      "detached_int8_sql_ms": 3.151
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 4,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 203.102,
+      "detached_int8_sql_ms": 3.429
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 3,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 306.412,
+      "detached_int8_sql_ms": 3.414
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 4,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 322.272,
+      "detached_int8_sql_ms": 3.493
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 3,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 278.198,
+      "detached_int8_sql_ms": 3.686
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 3,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 332.373,
+      "detached_int8_sql_ms": 3.567
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 2,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 351.538,
+      "detached_int8_sql_ms": 3.192
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 2,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 351.179,
+      "detached_int8_sql_ms": 3.754
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 2,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 329.271,
+      "detached_int8_sql_ms": 3.516
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 4,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 284.11,
+      "detached_int8_sql_ms": 4.724
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 3,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 364.231,
+      "detached_int8_sql_ms": 3.493
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 1,
+      "int8_shortlist20_float_oracle_overlap": 4,
+      "int8_ineligible": 0,
+      "verified_float_ms": 391.338,
+      "detached_int8_sql_ms": 3.578
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 4,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 371.065,
+      "detached_int8_sql_ms": 3.417
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 2,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 237.897,
+      "detached_int8_sql_ms": 3.709
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 3,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 313.0,
+      "detached_int8_sql_ms": 3.663
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 4,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 251.651,
+      "detached_int8_sql_ms": 3.156
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 5,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 257.867,
+      "detached_int8_sql_ms": 3.959
+    },
+    {
+      "phase": "initial",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 4,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 250.4,
+      "detached_int8_sql_ms": 3.145
+    },
+    {
+      "phase": "withdrawn",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 5,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 304.874,
+      "detached_int8_sql_ms": 3.709
+    },
+    {
+      "phase": "withdrawn",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 3,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 268.275,
+      "detached_int8_sql_ms": 4.068
+    },
+    {
+      "phase": "withdrawn",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 2,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 255.25,
+      "detached_int8_sql_ms": 3.076
+    },
+    {
+      "phase": "withdrawn",
+      "float_oracle_overlap": 5,
+      "float_within_oracle_tie_tolerance": true,
+      "int8_top5_overlap": 4,
+      "int8_shortlist20_float_oracle_overlap": 5,
+      "int8_ineligible": 0,
+      "verified_float_ms": 209.769,
+      "detached_int8_sql_ms": 3.078
+    }
+  ]
+}

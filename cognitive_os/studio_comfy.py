@@ -11,8 +11,26 @@ from uuid import UUID
 
 from .vault_candidate import plain
 
-ROOT = Path(__file__).resolve().parents[3]
-BASE = ROOT / "Resources/ComfyUI-Studio"
+
+def default_root(checkout):
+    # A portable Ship can sit directly under a drive or share root. There
+    # is then no grandparent to use for its optional image installation.
+    if len(checkout.parents) < 2:
+        return None
+    root = checkout.parents[1]
+    if root == root.parent and checkout.parent.name.casefold() != "projects":
+        return None
+    return root
+
+
+def configure_root(root):
+    global ROOT, BASE
+    ROOT = root
+    BASE = root / "Resources/ComfyUI-Studio" if root is not None else None
+
+
+configure_root(default_root(Path(__file__).resolve().parent.parent))
+NO_ROOT = "未指定图片环境所在的软件目录，图片功能暂停。"
 PORT = 8188
 NAME = "Z-Image-Turbo · BF16"
 SOURCE = "https://huggingface.co/Comfy-Org/Z-Image-Turbo"
@@ -48,6 +66,7 @@ def verify(path,expected):
 
 
 def request(path, payload=None, *, png=False, timeout=8):
+    ensure(BASE is not None, NO_ROOT)
     conn=HTTPConnection("127.0.0.1",PORT,timeout=timeout)
     try:
         body=json.dumps(payload,ensure_ascii=False).encode() if payload is not None else None
@@ -98,6 +117,8 @@ def profile(verify_weights=True):
 
 
 def discover():
+    if BASE is None:
+        return [],NO_ROOT
     if not BASE.is_dir():
         return [],"首次使用请双击 start-image.cmd，独立安装 ComfyUI 与 Z-Image-Turbo。"
     try:

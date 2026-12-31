@@ -1,0 +1,38 @@
+{
+  "commit": "c366b1184b3104aaf4a6d705e582c1c4ea85f7d0",
+  "tree": "ef7d83d8d2bc8db2d64fdf33fe0c4e3c5c99c1e7",
+  "system": "Linux CPU",
+  "studio": "isolated",
+  "fixtures": "synthetic video, subtitle and deterministic encoders",
+  "private_material": false,
+  "windows": false,
+  "production": false,
+  "hosted": false,
+  "scope": "one added test, four subtests, other tests registered but not rerun",
+  "result": {
+    "case_digest": "a55471741a73ca187e2d23113af83df97dbdbca3425937f69fe628bf423574a5",
+    "cases_registered": 778,
+    "counts": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 1,
+      "skipped": 0,
+      "total": 1
+    },
+    "matrix": {
+      "cancelled_markers": 12,
+      "fresh_declined": 8,
+      "orders": 2,
+      "profiles": 2,
+      "unavailable_live": 4,
+      "unavailable_waiting": 4,
+      "closed_replays": 8
+    },
+    "model_calls": 0,
+    "previous_id_set_checked": true,
+    "reopened": true,
+    "temporary_removed": true,
+    "test": "project_lab.test_studio_review.LessonDisplay.test_rebuild_between_two_desks_cannot_reuse_or_cross_review_permissions"
+  }
+}

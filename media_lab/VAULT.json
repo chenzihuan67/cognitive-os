@@ -1,0 +1,418 @@
+{
+  "baseline": "2ba469352979535f663ca82d7db03c41286f85b5",
+  "code": "fc330cc95c6bf4df97c7ac52a5c08485d076373e",
+  "ci": {
+    "run": 52006683463,
+    "jobs": [
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160799190307,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160799190592,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160799935850,
+        "conclusion": "success"
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "home": {
+    "head": "3146f6f04095edb3ca5845b9b5a41e85cdf88d41",
+    "sha": "10a6f1e3f556865a3270524f281bfaf9ad051ba4",
+    "d": {
+      "catalog": "cos-media-1",
+      "checks": {
+        "cleanup": "pass",
+        "cpu": "pass",
+        "rtx3090": "pass",
+        "suite": "pass"
+      },
+      "state": "verified"
+    }
+  },
+  "clock_revision": "d889dcd2d3ac20b3a201db4a8496cb1a428a9cac",
+  "clock_ci": 52006076789,
+  "local_suite": {
+    "suite": {
+      "status": "ok",
+      "log_bytes": 11707,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 113,
+        "skipped": 0,
+        "total": 113
+      }
+    },
+    "completed": 2,
+    "reopened": true,
+    "model_calls": 0,
+    "temporary_removed": true
+  },
+  "parallel": {
+    "head": "fc330cc95c6bf4df97c7ac52a5c08485d076373e",
+    "lanes": {
+      "media": [
+        "media_lab.test_transient",
+        "media_lab.test_alignment",
+        "media_lab.test_learning",
+        "media_lab.test_cues"
+      ],
+      "records": [
+        "tests.test_vault_candidate",
+        "tests.test_vault_history",
+        "tests.test_knowledge_index",
+        "tests.test_knowledge_migration",
+        "tests.test_butler_lesson_evidence"
+      ],
+      "workspace": [
+        "tests.test_studio",
+        "tests.test_queue"
+      ]
+    },
+    "counts": {
+      "media": {
+        "tests": 38,
+        "failed": 0,
+        "skipped": 0,
+        "passed": 38,
+        "ids": "47db674e75ceafa4a2ca28ee0dd5babaf4db226650cc0eeab80dc1ac2059fbfc",
+        "ok": true
+      },
+      "records": {
+        "tests": 65,
+        "failed": 0,
+        "skipped": 0,
+        "passed": 65,
+        "ids": "907733ecf5fc8d2491edf80fb360ceac4a31cba6ed59f2c43dba164262f09afd",
+        "ok": true
+      },
+      "workspace": {
+        "tests": 23,
+        "failed": 0,
+        "skipped": 0,
+        "passed": 23,
+        "ids": "9fa50db4c87de2257e27f3373a5394f7008f5ac1064360a7945f58592d56bbd4",
+        "ok": true
+      }
+    },
+    "runs": [
+      {
+        "workers": 1,
+        "wall": 32.4557,
+        "seconds": {
+          "media": 7.9011,
+          "records": 19.7126,
+          "workspace": 4.8282
+        }
+      },
+      {
+        "workers": 3,
+        "wall": 28.8582,
+        "seconds": {
+          "media": 15.5708,
+          "records": 28.8511,
+          "workspace": 8.6875
+        }
+      },
+      {
+        "workers": 3,
+        "wall": 30.565,
+        "seconds": {
+          "media": 18.1758,
+          "records": 30.5617,
+          "workspace": 10.3236
+        }
+      },
+      {
+        "workers": 1,
+        "wall": 37.7875,
+        "seconds": {
+          "media": 9.9237,
+          "records": 22.2968,
+          "workspace": 5.563
+        }
+      }
+    ],
+    "serial": 35.1216,
+    "parallel": 29.7116,
+    "reduction_percent": 15.4
+  },
+  "alternate_engine": {
+    "source": "b4cac213d5c1498523e418ab88e233bf57fd6ceec6e5bb1accc16d3b95d2d642",
+    "review": "media-extract/2:a9ce292a6adf936471328a37b16f02267d3c7d25b3777cec806fb3c7bc66f0aa",
+    "words": 11,
+    "states": {
+      "same_text": 2,
+      "segmentation": 3,
+      "timing": 2
+    },
+    "edit_preserved": true,
+    "head_unchanged": true,
+    "stale_rejected": true,
+    "withdrawn": true,
+    "automatic_update": false,
+    "M01_heard": "出啊",
+    "M01_match": false,
+    "temporary_removed": true
+  },
+  "original": {
+    "encoder": "cf660885c83a622617150dbda9c8c5fc6b31e88b98df76e5d843cf195747e5a4",
+    "summary": {
+      "dev": {
+        "total": 24,
+        "positive": 12,
+        "negative": 12,
+        "localized": 11,
+        "unsupported": 0,
+        "decision": "insufficient",
+        "automatic_promotion": false,
+        "hits": 11,
+        "refused": 12,
+        "unsupported_intent": 12,
+        "missed": [
+          "M01"
+        ]
+      },
+      "reserved": {
+        "total": 36,
+        "positive": 18,
+        "negative": 18,
+        "localized": 18,
+        "unsupported": 0,
+        "decision": "review_only",
+        "automatic_promotion": false,
+        "hits": 18,
+        "refused": 18,
+        "unsupported_intent": 17,
+        "missed": []
+      }
+    },
+    "frozen": "4369ea729ab8dd5f9f8ed3d27d9ec41979ec53266d66b1060f488ba34bd4885b",
+    "revision": "d889dcd2d3ac20b3a201db4a8496cb1a428a9cac",
+    "window_refusals": 30,
+    "removed_evidence_refusals": 18
+  },
+  "variations": {
+    "encoder": "06aa887a1120e33e905e09e7755e18fac4986d2eff873d72a762d41dddf4a2ce",
+    "summary": {
+      "reserved": {
+        "total": 36,
+        "positive": 18,
+        "negative": 18,
+        "localized": 18,
+        "unsupported": 0,
+        "decision": "review_only",
+        "automatic_promotion": false,
+        "hits": 18,
+        "refused": 18,
+        "unsupported_intent": 17,
+        "missed": []
+      }
+    },
+    "frozen": "9eeda7b2abb62fc8c962a4ff407c52dc66ecf55dc036a32d2de34be303e70f79",
+    "revision": "d889dcd2d3ac20b3a201db4a8496cb1a428a9cac"
+  },
+  "scope": "Public synthetic regressions. Home summary precedes these changes. No private media, commercial inference, quota or product throughput measured.",
+  "concurrent_smoke": {
+    "head": "fc330cc95c6bf4df97c7ac52a5c08485d076373e",
+    "lanes": {
+      "media": [
+        "media_lab.test_reliability",
+        "media_lab.test_vosk_review"
+      ],
+      "storage": [
+        "tests.test_vault_incremental"
+      ],
+      "learning": [
+        "media_lab.test_swap"
+      ],
+      "workspace": [
+        "tests.test_studio_launch",
+        "tests.test_studio.TestStudio.test_idempotency_and_acceptance",
+        "tests.test_studio.TestStudio.test_revocation_race",
+        "tests.test_queue.QueueTests.test_single_claim_and_explicit_recovery"
+      ],
+      "recycle": [
+        "tests.test_model_assets.ModelAssets.test_shared_and_last_delete",
+        "tests.test_model_assets.ModelAssets.test_trash_duplicate",
+        "tests.test_model_assets.ModelAssets.test_cleanup_failure_retry"
+      ]
+    },
+    "counts": {
+      "media": {
+        "tests": 17,
+        "failed": 0,
+        "skipped": 0,
+        "passed": 17,
+        "ids": "dd443723c36a6cae3679011eaf985953a8ddbbdd9a96d3ad34962056f4a47607",
+        "ok": true,
+        "start_s": 0.0082,
+        "end_s": 8.1218
+      },
+      "storage": {
+        "tests": 15,
+        "failed": 0,
+        "skipped": 0,
+        "passed": 15,
+        "ids": "09324d89283368108a6a2059e23426ca8b2dc65c022325c5e19411e6d9f5bbbd",
+        "ok": true,
+        "start_s": 0.0083,
+        "end_s": 9.0181
+      },
+      "learning": {
+        "tests": 10,
+        "failed": 0,
+        "skipped": 0,
+        "passed": 10,
+        "ids": "7b9719255a9ec3f98b9a9d3359c7c6ba8fe539ce300044bf685c625cb60ca20f",
+        "ok": true,
+        "start_s": 0.0082,
+        "end_s": 6.4389
+      },
+      "workspace": {
+        "tests": 7,
+        "failed": 0,
+        "skipped": 1,
+        "passed": 6,
+        "ids": "c327427bd6f891fa12c8fd56dac77c5a8a563e6e6301dde4e17276cae0d9de8f",
+        "ok": true,
+        "start_s": 0.0084,
+        "end_s": 2.4141
+      },
+      "recycle": {
+        "tests": 3,
+        "failed": 0,
+        "skipped": 0,
+        "passed": 3,
+        "ids": "eb3da635040ad8c70f4651452de79595e3f36e3c997e6166c40e2dcc54e27278",
+        "ok": true,
+        "start_s": 0.0079,
+        "end_s": 3.4829
+      }
+    },
+    "wall": 9.0286,
+    "overlap_of_task_intervals_s": 2.4057,
+    "skipped_reason": "tests/test_studio_launch.py Windows console integration on Linux"
+  },
+  "audio_video_captions": [
+    {
+      "index": 0,
+      "hash": "b4cac213d5c1498523e418ab88e233bf57fd6ceec6e5bb1accc16d3b95d2d642",
+      "speech": true,
+      "subtitle": true,
+      "motion": true,
+      "refused": 2,
+      "withdrawn": true,
+      "removed": true
+    },
+    {
+      "index": 1,
+      "hash": "6ae5bf8969f9bd303f6d64ca538e961a1b6b92faf5a11a9dbc2e86cd0b39df1f",
+      "speech": true,
+      "subtitle": true,
+      "motion": true,
+      "refused": 2,
+      "withdrawn": true,
+      "removed": true
+    },
+    {
+      "index": 2,
+      "hash": "e69070f8251d78bed08206c74b21fee4030eb9524b38b3619e36b36998e62724",
+      "speech": true,
+      "subtitle": true,
+      "motion": true,
+      "refused": 2,
+      "withdrawn": true,
+      "removed": true
+    },
+    {
+      "index": 3,
+      "hash": "9f5b071445e71cab6fb6ac8e7744a8c1c5514dafc25bdd38df6007b9fe678b85",
+      "speech": true,
+      "subtitle": true,
+      "motion": true,
+      "refused": 2,
+      "withdrawn": true,
+      "removed": true
+    },
+    {
+      "index": 4,
+      "hash": "290529f6d939d2f491bf05775bc38c34e202dc73ab6bc92969723337503530c9",
+      "speech": true,
+      "subtitle": true,
+      "motion": true,
+      "refused": 2,
+      "withdrawn": true,
+      "removed": true
+    },
+    {
+      "index": 5,
+      "hash": "0dd0a16db9a5efa472f40ecc7ffd917228865b0bea132b6ceb990fda65275d32",
+      "speech": true,
+      "subtitle": true,
+      "motion": true,
+      "refused": 2,
+      "withdrawn": true,
+      "removed": true
+    }
+  ]
+}

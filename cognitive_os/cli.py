@@ -104,7 +104,7 @@ def main(argv=None):
             elif args.action == "cancel":
                 queue.cancel(args.job_id)
             else:
-                queue.finish(args.job_id, "interrupted")
+                queue.confirm_stopped(args.job_id)
             return 0
         if args.action == "check":
             check_instance(args.instance)

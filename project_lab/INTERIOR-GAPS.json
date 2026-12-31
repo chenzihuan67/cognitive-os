@@ -1,0 +1,128 @@
+{
+  "system": "Linux CPU",
+  "synthetic_video": true,
+  "public_timestamps": true,
+  "production": false,
+  "hosted": false,
+  "windows": false,
+  "private_material": false,
+  "initial": {
+    "tree": "ce9095e34c653607876da4269c93f357b6811be7",
+    "passed_batch": {
+      "batches": [
+        {
+          "batch": 3,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 47,
+            "skipped": 0,
+            "total": 47
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 19.84,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "e6cf43d42f915ee4a2d9e67160bc9058fb5bd80b500fd241a908be3630b15f5d",
+      "fingerprint": "36070695d4ee2b300a8451e813fb58332442701361f8fdacaac4686e9682be85",
+      "registered": 772
+    },
+    "unaccepted_batch": 17,
+    "diagnosis": "old exact row expectation for added owner warning",
+    "mixed": {
+      "dense": [
+        {
+          "accepted": 1,
+          "covered": 37,
+          "cues": 37,
+          "interior": 0,
+          "partial": 0,
+          "unobserved": 0
+        },
+        {
+          "accepted": 1,
+          "covered": 38,
+          "cues": 38,
+          "interior": 0,
+          "partial": 0,
+          "unobserved": 0
+        },
+        {
+          "accepted": 1,
+          "covered": 39,
+          "cues": 39,
+          "interior": 0,
+          "partial": 0,
+          "unobserved": 0
+        }
+      ],
+      "sparse": [
+        {
+          "accepted": 1,
+          "covered": 0,
+          "cues": 37,
+          "interior": 24,
+          "partial": 13,
+          "unobserved": 24
+        },
+        {
+          "accepted": 1,
+          "covered": 0,
+          "cues": 38,
+          "interior": 21,
+          "partial": 17,
+          "unobserved": 21
+        },
+        {
+          "accepted": 1,
+          "covered": 0,
+          "cues": 39,
+          "interior": 24,
+          "partial": 15,
+          "unobserved": 24
+        }
+      ]
+    },
+    "terminal": {
+      "terminal": "POSIX PTY",
+      "input": "synthetic",
+      "interior": 1,
+      "warning": true,
+      "outcome": "declined",
+      "replay_blocked": true,
+      "unchanged_source": true,
+      "temporary_removed": true
+    },
+    "staged_driver_and_tree_sha256": "aaed95b42605232180ea7e3d2ac2b5d5b5255b4843c04701599c71adf725f3e9"
+  },
+  "change": "Only the exact expected row in test_studio_review.py changed between trees.",
+  "final": {
+    "commit": "e43752eff70cfca78f89df613f78941905d34d6d",
+    "tree": "edb455b8d3c8b1d7c2dbcc43ea483f9321c5f1f2",
+    "affected": {
+      "batches": [
+        {
+          "batch": 17,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 78,
+            "skipped": 0,
+            "total": 78
+          },
+          "model_calls": 0,
+          "reopened": true,
+          "seconds": 79.51,
+          "temporary_removed": true
+        }
+      ],
+      "case_digest": "e6cf43d42f915ee4a2d9e67160bc9058fb5bd80b500fd241a908be3630b15f5d",
+      "fingerprint": "94ae05ec581350794526a18137e9665fc4a0aa71e939e19ddaa110197f013c20",
+      "registered": 772
+    }
+  }
+}

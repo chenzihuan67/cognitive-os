@@ -1,0 +1,415 @@
+{
+  "base": "ddef777d0030e2bf9c2bdf008e44e33fff378e70",
+  "plan": "3500072989d5e6660513af95e707386b1c833a99",
+  "synthetic": true,
+  "environment": "Linux CPU",
+  "timing": {
+    "commit": "744d414498f5f002d5346cf381e76fa2316a4985",
+    "order": "old/new then new/old alternating for ten pairs. Six reads per arm per pair. Microseconds per read, rounded block means.",
+    "series": [
+      {
+        "frames": 640,
+        "dense": true,
+        "units": 640,
+        "block_us": [
+          [
+            10699,
+            9370
+          ],
+          [
+            12204,
+            8999
+          ],
+          [
+            13103,
+            9323
+          ],
+          [
+            10107,
+            9667
+          ],
+          [
+            11026,
+            9239
+          ],
+          [
+            11826,
+            9641
+          ],
+          [
+            12052,
+            9051
+          ],
+          [
+            13221,
+            9149
+          ],
+          [
+            11385,
+            11239
+          ],
+          [
+            10694,
+            8622
+          ]
+        ],
+        "old_first": {
+          "old": 11385,
+          "new": 9323,
+          "faster": 5
+        },
+        "new_first": {
+          "old": 11826,
+          "new": 9149,
+          "faster": 5
+        },
+        "overall": {
+          "old": 11605.5,
+          "new": 9281,
+          "faster": 10
+        }
+      },
+      {
+        "frames": 1280,
+        "dense": true,
+        "units": 1280,
+        "block_us": [
+          [
+            19029,
+            15481
+          ],
+          [
+            17639,
+            13414
+          ],
+          [
+            18109,
+            17647
+          ],
+          [
+            19326,
+            14028
+          ],
+          [
+            18565,
+            17428
+          ],
+          [
+            20983,
+            15519
+          ],
+          [
+            18166,
+            13497
+          ],
+          [
+            20569,
+            14954
+          ],
+          [
+            18983,
+            14486
+          ],
+          [
+            24269,
+            16092
+          ]
+        ],
+        "old_first": {
+          "old": 18565,
+          "new": 15481,
+          "faster": 5
+        },
+        "new_first": {
+          "old": 20569,
+          "new": 14954,
+          "faster": 5
+        },
+        "overall": {
+          "old": 19006,
+          "new": 15217.5,
+          "faster": 10
+        }
+      },
+      {
+        "frames": 1280,
+        "dense": false,
+        "units": 81,
+        "block_us": [
+          [
+            4228,
+            4977
+          ],
+          [
+            4624,
+            4455
+          ],
+          [
+            4223,
+            4080
+          ],
+          [
+            4125,
+            3920
+          ],
+          [
+            4151,
+            4043
+          ],
+          [
+            6203,
+            4939
+          ],
+          [
+            5856,
+            5628
+          ],
+          [
+            4794,
+            4167
+          ],
+          [
+            4834,
+            4012
+          ],
+          [
+            4690,
+            3847
+          ]
+        ],
+        "old_first": {
+          "old": 4228,
+          "new": 4080,
+          "faster": 4
+        },
+        "new_first": {
+          "old": 4690,
+          "new": 4167,
+          "faster": 5
+        },
+        "overall": {
+          "old": 4657,
+          "new": 4123.5,
+          "faster": 9
+        }
+      }
+    ],
+    "event_reads_320": [
+      {
+        "arm": "old",
+        "ms": 2971,
+        "reads": 323
+      },
+      {
+        "arm": "new",
+        "ms": 2591,
+        "reads": 323
+      },
+      {
+        "arm": "new",
+        "ms": 2519,
+        "reads": 323
+      },
+      {
+        "arm": "old",
+        "ms": 2712,
+        "reads": 323
+      }
+    ],
+    "same_evidence_except_expiry_binding": true,
+    "short_grant": {
+      "frames": 1280,
+      "read": 186,
+      "available_ms": 3130,
+      "elapsed_ms": 3131,
+      "expired": true
+    }
+  },
+  "image_review": {
+    "commit": "f7e8624e401fdea5e6aa113ce6b6d466c84e37e1",
+    "control": "retire after first decoded image",
+    "before": {
+      "decodes": 7,
+      "prediction_batches": 2,
+      "delivered": false
+    },
+    "after": {
+      "decodes": 1,
+      "prediction_batches": 0,
+      "delivered": false
+    },
+    "transition": {
+      "control": "drop or withdraw after first decision, preview on",
+      "before": {
+        "decisions": 4,
+        "delivered": true
+      },
+      "after": {
+        "decisions": 1,
+        "delivered": false
+      }
+    }
+  },
+  "media": {
+    "commit": "3fdc774cd627603832579e5b6e3bb872ebf0731c",
+    "first_picture_pause": {
+      "paths": [
+        "action",
+        "points",
+        "brackets",
+        "regions",
+        "camera",
+        "changes"
+      ],
+      "before_withdrawal_yields": [
+        33,
+        24,
+        24,
+        24,
+        24,
+        24
+      ],
+      "after_pause_yields": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "after_withdrawal_yields": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "action_scores_after_constructor_withdrawal": [
+      3,
+      0
+    ],
+    "action_scores_including_first_withdrawal": [
+      3,
+      1
+    ],
+    "after_waveform_end": {
+      "paths": [
+        "action_audio",
+        "impacts"
+      ],
+      "prior_peak_calls_per_path": 1,
+      "now": 0
+    },
+    "studio_selected": {
+      "frames": 36,
+      "callback_at": 3,
+      "before": {
+        "read": 36,
+        "verify_audio": 1,
+        "queued": 0
+      },
+      "after": {
+        "read": 3,
+        "verify_audio": 0,
+        "queued": 0
+      }
+    },
+    "studio_combined": {
+      "frames": 112,
+      "stopped": 11,
+      "audio": 0,
+      "stale_preview_denied": 2,
+      "stale_accept_denied": true,
+      "old": "cancelled",
+      "fresh": "accepted",
+      "same_duration": true,
+      "fresh_asset_reads": 0
+    }
+  },
+  "cpu": [
+    {
+      "commit": "744d414498f5f002d5346cf381e76fa2316a4985",
+      "batch": 10,
+      "elapsed_ms": 10196,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 40,
+        "skipped": 0,
+        "total": 40
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "commit": "744d414498f5f002d5346cf381e76fa2316a4985",
+      "batch": 11,
+      "elapsed_ms": 12357,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 69,
+        "skipped": 0,
+        "total": 69
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "commit": "3fdc774cd627603832579e5b6e3bb872ebf0731c",
+      "batch": 1,
+      "elapsed_ms": 13915,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 48,
+        "skipped": 0,
+        "total": 48
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "commit": "3fdc774cd627603832579e5b6e3bb872ebf0731c",
+      "batch": 2,
+      "elapsed_ms": 8237,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 23,
+        "skipped": 0,
+        "total": 23
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    }
+  ],
+  "subsets": [
+    {
+      "commit": "f7e8624e401fdea5e6aa113ce6b6d466c84e37e1",
+      "modules": "rehearsal growth guard visual transitions indexes ephemeral",
+      "passed": 78,
+      "seconds": 42.703
+    },
+    {
+      "commit": "3fdc774cd627603832579e5b6e3bb872ebf0731c",
+      "modules": "points regions impacts, two sample projection and two coverage range cases, perception",
+      "passed": 20,
+      "seconds": 4.7
+    }
+  ],
+  "full_regression": false,
+  "new_blind_samples": 0,
+  "home_windows": false,
+  "production": false
+}

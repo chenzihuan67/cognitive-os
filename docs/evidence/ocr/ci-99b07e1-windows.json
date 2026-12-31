@@ -1,0 +1,87 @@
+{
+  "suite": "source-bound-ocr:1",
+  "synthetic": true,
+  "data_revision": "87416418657359cb625c412a48b6e1d6d41c29bd",
+  "cpu_only": true,
+  "authority": "none",
+  "exact_transcription_qualified": false,
+  "withdrawal_verified": true,
+  "read_only_verified": true,
+  "cli_differential": true,
+  "invalid_cases_rejected": 3,
+  "linux_child_peak_rss_kib": null,
+  "results": [
+    {
+      "language": "eng",
+      "expected": "Invoice total 73 dollars",
+      "raw_text": "Invoice total 73 dollars",
+      "exact_raw": true,
+      "whitespace_normalized_equal": true,
+      "ocr_lines": [
+        {
+          "text": "Invoice total 73 dollars",
+          "bbox": [
+            35,
+            62,
+            532,
+            102
+          ],
+          "engine_confidence": 96.48
+        }
+      ],
+      "milliseconds": 256.58,
+      "engine": "tesseract 5.5.4",
+      "degraded_raw_text": "",
+      "degraded_normalized_equal": false,
+      "jpeg_ocr_text": "Invoice total 73 dollars"
+    },
+    {
+      "language": "jpn",
+      "expected": "会議は水曜日の午後三時です。",
+      "raw_text": "会 議 は 水曜 日 の 午後 三 時 で す 。",
+      "exact_raw": false,
+      "whitespace_normalized_equal": true,
+      "ocr_lines": [
+        {
+          "text": "会 議 は 水曜 日 の 午後 三 時 で す 。",
+          "bbox": [
+            32,
+            60,
+            666,
+            106
+          ],
+          "engine_confidence": 93.97
+        }
+      ],
+      "milliseconds": 271.27,
+      "engine": "tesseract 5.5.4",
+      "degraded_raw_text": "",
+      "degraded_normalized_equal": false,
+      "jpeg_ocr_text": "会 議 は 水曜 日 の 午後 三 時 で す 。"
+    },
+    {
+      "language": "chi_sim",
+      "expected": "采购预算为四万日元。",
+      "raw_text": "采购 预算 为 四 万 日 元 。",
+      "exact_raw": false,
+      "whitespace_normalized_equal": true,
+      "ocr_lines": [
+        {
+          "text": "采购 预算 为 四 万 日 元 。",
+          "bbox": [
+            32,
+            60,
+            479,
+            106
+          ],
+          "engine_confidence": 95.77
+        }
+      ],
+      "milliseconds": 288.73,
+      "engine": "tesseract 5.5.4",
+      "degraded_raw_text": "",
+      "degraded_normalized_equal": false,
+      "jpeg_ocr_text": "采购 预算 为 四 万 日 元 。"
+    }
+  ]
+}

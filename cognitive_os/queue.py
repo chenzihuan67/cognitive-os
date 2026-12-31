@@ -64,6 +64,35 @@ class JobQueue:
                 "SELECT id, project, state, created_at, started_at, finished_at, exit_code, error "
                 "FROM jobs ORDER BY rowid")]
 
+    def receipt_page(self, project, direction, anchor, limit):
+        """Read one page in enqueue order, never the arguments or error log."""
+        if project not in ("llm_chat", "llm_sample") or direction not in ("latest", "older", "newer"):
+            raise ValueError("unknown receipt list")
+        if (direction == "latest") != (anchor is None) or not 1 <= limit <= 30:
+            raise ValueError("invalid receipt page")
+        with closing(self.connect()) as db:
+            # Resolve the full ID and its neighbours in one snapshot. A new
+            # arrival must not shift the next page, even for tied timestamps.
+            db.execute("BEGIN")
+            query = "SELECT id, state, created_at FROM jobs WHERE project=?"
+            args = [project]
+            newer = direction == "newer"
+            if anchor is not None:
+                row = db.execute("SELECT rowid FROM jobs WHERE project=? AND id=?", (project, anchor)).fetchone()
+                if row is None:
+                    raise ValueError("unknown receipt")
+                query += " AND rowid>?" if newer else " AND rowid<?"
+                args.append(row[0])
+            query += " ORDER BY rowid ASC LIMIT ?" if newer else " ORDER BY rowid DESC LIMIT ?"
+            rows = [dict(row) for row in db.execute(query, (*args, limit + 1))]
+        if anchor is not None and not rows:
+            raise ValueError("empty receipt page")
+        page = rows[:limit]
+        more = len(rows) > limit
+        if newer:
+            return page[::-1], more, True
+        return page, anchor is not None, more
+
     def review(self, identifier, data=None):
         """Keep operator assessments separate from process exit status."""
         with closing(self.connect()) as db, db:
@@ -118,6 +147,28 @@ class JobQueue:
                 (state, now(), exit_code, error, identifier))
             if result.rowcount != 1:
                 raise ValueError("job is not running")
+
+    def confirm_stopped(self, identifier):
+        """Only the local operator may attest that a worker and its children have stopped.
+
+        An old interrupted row alone does not attest to quiescence. Keep its
+        execution status and any operator reviews intact, including on repeat.
+        """
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("UPDATE jobs SET state='interrupted', finished_at=? WHERE id=? AND state='running'",
+                       (now(), identifier))
+            row = db.execute("SELECT started_at,finished_at FROM jobs WHERE id=? AND state='interrupted'",
+                             (identifier,)).fetchone()
+            if not row or not all(row):
+                raise ValueError("expected an interrupted or running job")
+            db.execute("""CREATE TABLE IF NOT EXISTS stopped_workers (
+                          job TEXT PRIMARY KEY, started TEXT NOT NULL, finished TEXT NOT NULL,
+                          confirmed TEXT NOT NULL)""")
+            db.execute("INSERT OR IGNORE INTO stopped_workers VALUES(?,?,?,?)", (identifier,*row,now()))
+            if not db.execute("SELECT 1 FROM stopped_workers WHERE job=? AND started=? AND finished=?",
+                              (identifier,*row)).fetchone():
+                raise ValueError("worker confirmation mismatch")
 
     def cancel(self, identifier):
         with closing(self.connect()) as db, db:

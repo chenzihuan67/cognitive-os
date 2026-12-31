@@ -1,0 +1,165 @@
+{
+  "annotations": {
+    "action": "1288bcd751fafcdc5fe399388fd507fa46431357aa492ea905644f5baee67c31",
+    "sound": "afaaffbba3d1ac1a812050f0ce0d53ecc67735f8adc5bd25d44d0ec60fad2c73"
+  },
+  "clips": {
+    "video_10108": {
+      "mp4": "1a210421c1a603e310391e560611efdb6226082ace4479de9e51f722530c8352",
+      "wav": "2ec388aff2c84698a2107621948791a9800f785c7f5d2b44232e3305309be3ff"
+    },
+    "video_11162": {
+      "mp4": "1ce4e5633b90eb173b24b98c4cbbdd4bc967e3fb88a96ff504f7cc30edd514b4",
+      "wav": "dddb9223ddd7b07688c1580503ef6199fc5550d85e2fef585d6c39a27a3c6dbb"
+    },
+    "video_11378": {
+      "mp4": "8d06c1c6d391b4e1f57839139be276ca2535812ecc6a2677b7e1f83d24575dd8",
+      "wav": "5bb1d93a257285aa42ae41e939de8cb484da07927db9caa9b948720510f179d4"
+    },
+    "video_11607": {
+      "mp4": "2dc1461691d73d41f3fb433ed09f27dcb36058cee3ed31ccf44df3c5cf676349",
+      "wav": "11786c4b84a50485453f97268c2b113b66bd85ae48074ee7a8d58c6d8aa9d02e"
+    },
+    "video_1219": {
+      "mp4": "750ecae689800ad9ed1d6ce284a5b8b824ad2e34e973cfb19ddd5b052fe2a8a0",
+      "wav": "fef260ee7349b77c1d5a8bd4574a664e3dcfd0dfe77e7f5571f62c12c4959cae"
+    },
+    "video_1598": {
+      "mp4": "8266706c610de47ac419b504549907c31a39bae279b184cadc0d2e28ea03613c",
+      "wav": "d60261cd9f7e70f6b6d9a997b6c478e4d6a1315ebd5533ccaa6710af03870015"
+    },
+    "video_2111": {
+      "mp4": "b06eb98a676b20c373f37cae2ac059a0576fdcb23205224e30d3f8a1e6e6d124",
+      "wav": "49db2dd235cf407d98566f7be0bb20620e5b5a71955c59d803b2fe00b7565916"
+    },
+    "video_2611": {
+      "mp4": "39a5bb905ac9d7be54c5b84eecd28d7cd3ac01d08c3823dabfee7a03b9a4744c",
+      "wav": "f15865bc7411446fa4cd47f852d83a3ee15a923c015d6365997fd07113660496"
+    },
+    "video_2776": {
+      "mp4": "42da509ea97247c2ada925c6d45a6bee4fc5725750860becb9bea76ac1cc835c",
+      "wav": "c8067d4e1228490ce51a54a7bf42909469048018a7843a164315c79dc6ebe782"
+    },
+    "video_2915": {
+      "mp4": "8fa7618e980cf5308a5bcb80c41c939d354cebfdc6bbcadf94bd3551f4b8303f",
+      "wav": "5c17344f93ebab595473be19bba2905e4ee0580d368368042b4a84e60400177b"
+    },
+    "video_3757": {
+      "mp4": "50ff6e97fc58ddedd42135aa084871764ae714303c8ee54eac6380c7b8e84aa7",
+      "wav": "831892fbb24c091ac313f894d03a898e5f8cace74ea8018cf9c5b7ac4b06dfcf"
+    },
+    "video_3939": {
+      "mp4": "1dc4840021779a2f3b56445593a748372ac615ff70f79a0ccd64d8e62b3bb2d2",
+      "wav": "402b3fd2e6815cd6f827723f930f9895bf84dce3d4eb66932b8b8f191f302f92"
+    },
+    "video_4071": {
+      "mp4": "1091bd8878bdb1d01b9ce7b9e25519aab9ed85cb8747b04d47e8631fa1079b2d",
+      "wav": "ba85dae06a203dbfff9e93175acbb00343b291f96a25d46821aa6ea807cbd939"
+    },
+    "video_4116": {
+      "mp4": "dac098a8314ac4b16f3f05e3a24c28896c565651ad2a7557f193a10068b613c9",
+      "wav": "0f8259782ffd49ea3e19ffb0cb6e0f30321224b000e27c68fd9bf092402c3b83"
+    },
+    "video_4237": {
+      "mp4": "cd4686e45cc60c08170538c7a26e8cb9ada7202027bf89bd08408219fcf89b04",
+      "wav": "fd663ad51f8f6046c01ce73403e6b85598cc366460a1c0f38f976d85e62b023b"
+    },
+    "video_4829": {
+      "mp4": "cd8d74b2123d171bec8b426a55da4889d61fdbbddb781eadb0be7489ca8b8243",
+      "wav": "02280646c30bb5d6025a52824e9042829c5bda7019f5861b88c874a6e57ebf99"
+    },
+    "video_4955": {
+      "mp4": "bca68ff7e4eca2b3c6ba9f14e8a96de246968f8fdf766ee69392747e6da4ade3",
+      "wav": "efe7731fc6a345e654eac47749e680c1e3bcafb91819f08bec34d8fe39f91db8"
+    },
+    "video_5357": {
+      "mp4": "4aec5417da46256722a49d667a204aaad62d147ae44fa303d5ef644367b01191",
+      "wav": "e67363ecd3840fe7bc606339e1af3276a30581ce27ae72548efa1e72848521ab"
+    },
+    "video_5517": {
+      "mp4": "a91a818d39b9cc8fb4585bf9dc343d01975df72c03ee354892120e14fef60132",
+      "wav": "06d6385eb81bfc4175e1fdbf5dc97b6ba0857b197f9ef0e038ca0bb6df5c8763"
+    },
+    "video_5991": {
+      "mp4": "0c9698fec5dfc3cdfac2b783b00e3e5dfe2facda02d7084ce288975165107cad",
+      "wav": "1bb13a334f20ea95b969ee97ed2ccb74d21fae74be90e23e588057a41ef77b5d"
+    },
+    "video_6359": {
+      "mp4": "cfe2d6e602498f255af9bdfc03894e6962f6b082e39a1ef773aaebd8fc15e0fd",
+      "wav": "7970995a04782a5eb8789a54dbb4edc3b2f9de56fc6b15f1274c8f121e29add6"
+    },
+    "video_6452": {
+      "mp4": "219162827142cca1aaeceb45c0828c09e0860c6ee8de2d5d8ac526d161276fd1",
+      "wav": "ed1657a6e3edb9236e1810f22b15d66865498b525b8106b0f529ff7f22408c2b"
+    },
+    "video_671": {
+      "mp4": "582c737013e26f6e85360337000ff059cdf2d01218594b64c599439aa9fbcca4",
+      "wav": "11216a5839703acf27b1aed1ddf6f4c79037f4b0c73639ad65da0cd4a5493727"
+    },
+    "video_8169": {
+      "mp4": "ffa55bd89b76369fad47149a484e008a435c583c184221b1a83c31cd5024403b",
+      "wav": "7f77b0daa84879954cb0f62043a5cf8d0e41f45a07cd92759260fdd78a424d19"
+    },
+    "video_819": {
+      "mp4": "9572e378bddcaa945a8efbe9bd6558d2b60b1011eacb9e6bc95d6075812c5e5d",
+      "wav": "cb8916c7ce907d234122e41e0209ea0b731be2fea6ecf51c40f82334fda79555"
+    },
+    "video_8727": {
+      "mp4": "0b119cb286137d7c8cd5139ab6b3c12823e5f6ba4033d23b186550e862df599a",
+      "wav": "5e079c1c6f7a01f3b2145c3478c157a3a596350a28422d10effa61fac80b1ede"
+    },
+    "video_8807": {
+      "mp4": "b19a69b4c47501c2bd03129726f4bfdbe0e09fcc1d967383138cc19dfe93b473",
+      "wav": "db84f2d7fd22ac818684860114b76763eb361501a814f89a279ccd8d4cdddcad"
+    },
+    "video_9477": {
+      "mp4": "30180143803cf23fb8100fe2abfb1686827ff1b39647e8b15002e77c7b9da466",
+      "wav": "fc31ce9372910b4ed552b3f295f840622cd033033b337cde43152e55dddbbd57"
+    },
+    "video_9806": {
+      "mp4": "27fca3b978f52cd8cab768ce45705004547f003c263e09a7174d2cb7c91a9f06",
+      "wav": "a0047305227e21a6abd02bf0150548c1ee3c237ca58ac3771b51b3429efc64b6"
+    },
+    "video_9848": {
+      "mp4": "b72d76c557e76dd7a78bf338200a66fb5112f8b0e5907945e8ee0bd973604716",
+      "wav": "7518d42bfe07c7df35b6fd1d71d1539a413989d908e2e606fbb14facac4805c6"
+    }
+  },
+  "groups": {
+    "development": [
+      "video_671",
+      "video_2776",
+      "video_5357",
+      "video_2915",
+      "video_4829",
+      "video_2111"
+    ],
+    "final": [
+      "video_3939",
+      "video_11162",
+      "video_5517",
+      "video_11378",
+      "video_5991",
+      "video_4071",
+      "video_10108",
+      "video_9806",
+      "video_9477",
+      "video_8169",
+      "video_3757",
+      "video_1219",
+      "video_11607",
+      "video_6452",
+      "video_8727",
+      "video_8807",
+      "video_1598",
+      "video_2611",
+      "video_4116",
+      "video_819",
+      "video_9848",
+      "video_4237",
+      "video_4955",
+      "video_6359"
+    ]
+  },
+  "source": "DeepMind Perception Test validation, CC BY 4.0, Copyright 2022 DeepMind Technologies Limited"
+}

@@ -1,0 +1,398 @@
+{
+  "format": "review-stops/1",
+  "platform": "Linux CPU",
+  "python": "3.12.14",
+  "inputs": "synthetic videos, synthetic flags, archived public clocks and annotations",
+  "external_models": 0,
+  "private_material": false,
+  "windows": false,
+  "core_changed": false,
+  "installed": false,
+  "base": "95d38721295f5d6a4045d45a70ac644da0ca0821",
+  "first_reproduction": {
+    "tests": {
+      "total": 4,
+      "passed": 1,
+      "failed": 3,
+      "skipped": 0,
+      "cases": [
+        "project_lab.test_studio_review.HostLessons.test_withdraw_omitted_example_stops_strict_grade",
+        "project_lab.test_studio_review.HostLessons.test_host_cancels_omission_before_next_grade",
+        "project_lab.test_studio_review.HostLessons.test_retirement_in_omission_stops_next_trial",
+        "project_lab.test_studio_review.HostLessons.test_expiry_during_last_omission_suppresses_aggregates"
+      ],
+      "failures": [
+        "project_lab.test_studio_review.HostLessons.test_withdraw_omitted_example_stops_strict_grade",
+        "project_lab.test_studio_review.HostLessons.test_retirement_in_omission_stops_next_trial",
+        "project_lab.test_studio_review.HostLessons.test_expiry_during_last_omission_suppresses_aggregates"
+      ]
+    },
+    "host_delivery": false,
+    "withdraw_after_grade": 5,
+    "withdraw_excess_grades": 3,
+    "retire_after_grade": 6,
+    "retire_excess_grades": 2,
+    "expiry_after_grade": 8,
+    "unwanted_summary_calls_per_failure": {
+      "withheld_errors": 1,
+      "lost_gains": 2
+    }
+  },
+  "first_fix": {
+    "head": "be7ea6123a15e9756adaa8b2515ce900a15cf880",
+    "tree": "039e4f3bceec2d1a224b7b9be305d02e1458da28",
+    "focused": {
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        "project_lab.test_studio_review.HostLessons.test_withdraw_omitted_example_stops_strict_grade",
+        "project_lab.test_studio_review.HostLessons.test_host_cancels_omission_before_next_grade",
+        "project_lab.test_studio_review.HostLessons.test_retirement_in_omission_stops_next_trial",
+        "project_lab.test_studio_review.HostLessons.test_expiry_during_last_omission_suppresses_aggregates",
+        "project_lab.test_studio_review.HostLessons.test_withdraw_before_full_grade_skips_other_modes",
+        "project_lab.test_studio_lessons.Removals.test_checkpoint_interrupts_before_rescoring",
+        "project_lab.test_studio_lessons.Removals.test_error_only_grant_does_not_measure_gains_or_grade_twice"
+      ],
+      "failures": []
+    },
+    "regression": [
+      {
+        "batch": 7,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 42,
+          "skipped": 0,
+          "total": 42
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      },
+      {
+        "batch": 15,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 38,
+          "skipped": 0,
+          "total": 38
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      },
+      {
+        "batch": 17,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 105,
+          "skipped": 0,
+          "total": 105
+        },
+        "model_calls": 0,
+        "reopened": true,
+        "temporary_removed": true
+      }
+    ]
+  },
+  "between_encoders_reproduction": {
+    "head": "6410b591184b549078f2457bbabd4040bf41276e",
+    "tests": {
+      "total": 2,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0,
+      "cases": [
+        "project_lab.test_studio_review.HostLessons.test_withdraw_between_encoders_drops_remaining_omission",
+        "project_lab.test_studio_review.HostLessons.test_host_revokes_before_merging_encoder_outputs"
+      ],
+      "failures": [
+        "project_lab.test_studio_review.HostLessons.test_withdraw_between_encoders_drops_remaining_omission",
+        "project_lab.test_studio_review.HostLessons.test_host_revokes_before_merging_encoder_outputs"
+      ]
+    },
+    "after_first_extra_encoder": 1,
+    "after_second_extra_merged_grade": 1,
+    "host_delivery": false
+  },
+  "between_encoders_fix": {
+    "head": "a3536c9880314ab6f75c85e552ce99b463221d7a",
+    "tree": "cc2aaf2c658b641b26a46b75981fe09e2d3f746b",
+    "focused": {
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        "project_lab.test_studio_review.HostLessons.test_withdraw_between_encoders_drops_remaining_omission",
+        "project_lab.test_studio_review.HostLessons.test_host_revokes_before_merging_encoder_outputs",
+        "project_lab.test_studio_lessons.Removals.test_checkpoint_interrupts_before_rescoring",
+        "project_lab.test_studio_lessons.Removals.test_distinct_questions_only_and_separate_wrong",
+        "project_lab.test_studio_lessons.Removals.test_error_only_grant_does_not_measure_gains_or_grade_twice",
+        "project_lab.test_studio_lessons.Removals.test_several_omissions_do_not_promote_unknown_answers",
+        "project_lab.test_studio_lessons.Removals.test_withheld_errors_count_distinct_questions_and_omissions",
+        "project_lab.test_studio_review.DisplayLimits.test_wrong_again_counts_trials_separately_from_cases"
+      ],
+      "failures": []
+    },
+    "regression": {
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        "project_lab.test_studio_review.HostLessons.test_withdraw_omitted_example_stops_strict_grade",
+        "project_lab.test_studio_review.HostLessons.test_host_cancels_omission_before_next_grade",
+        "project_lab.test_studio_review.HostLessons.test_retirement_in_omission_stops_next_trial",
+        "project_lab.test_studio_review.HostLessons.test_expiry_during_last_omission_suppresses_aggregates",
+        "project_lab.test_studio_review.HostLessons.test_withdraw_before_full_grade_skips_other_modes",
+        "project_lab.test_lesson_preview.Preview.test_rehearsal_does_not_change_state_or_disclose_answer",
+        "project_lab.test_studio_lessons.Studio.test_paired_preview_decodes_each_source_once",
+        "project_lab.test_studio_lessons.Studio.test_only_separate_review_can_try_removals",
+        "project_lab.test_studio_review.HostLessons.test_error_review_is_a_separate_owner_choice",
+        "project_lab.test_studio_review.HostLessons.test_only_local_owner_sees_requested_error_summary"
+      ],
+      "failures": []
+    }
+  },
+  "switch": {
+    "head": "7af99e27632d8f0970734f8830ad7370f6850cf7",
+    "tree": "1fa7f74fec86e2e7ff1a76dd0294a6d70a771445",
+    "focused": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        "project_lab.test_studio_review.HostLessons.test_switch_during_omission_before_second_encoder",
+        "project_lab.test_studio_review.HostLessons.test_withdraw_between_encoders_drops_remaining_omission"
+      ],
+      "failures": []
+    },
+    "scripted_panel": true,
+    "real_temporary_studio": true,
+    "checks_before_switch": 9,
+    "extra_checks_on_closed_task": 0,
+    "first": "cancelled",
+    "second": "accepted",
+    "regression": {
+      "batch": 17,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 108,
+        "skipped": 0,
+        "total": 108
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    "retention_check": {
+      "synthetic": true,
+      "operation": "_Pending constructor",
+      "order": [
+        "duration",
+        "paired_with_withheld_errors"
+      ],
+      "prepared_before": [
+        true,
+        true
+      ],
+      "head_same": false,
+      "paused": [
+        false,
+        false
+      ],
+      "restored": [
+        false,
+        false
+      ],
+      "rebuilt": [
+        false,
+        false
+      ]
+    }
+  },
+  "disjoint": {
+    "head": "f0a0ada4782e7e347ad6d1ba1b79c327b4dfdaaa",
+    "tree": "dd6c2d750ec48c3c1ecb46e0c4a334d469582a94",
+    "focused": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        "project_lab.test_event_paths.DisjointOrder.test_beyond_single_error_assumption_can_be_wrong",
+        "project_lab.test_event_paths.DisjointOrder.test_both_groups_must_support_the_same_claim",
+        "project_lab.test_event_paths.DisjointOrder.test_irregular_gaps_unknowns_and_time_reversal",
+        "project_lab.test_event_paths.DisjointOrder.test_unsealed_comparison_never_opens_previous_scoring"
+      ],
+      "failures": []
+    },
+    "regression": {
+      "batch": 4,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 55,
+        "skipped": 0,
+        "total": 55
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    "synthetic": {
+      "counts": {
+        "clean": {
+          "cases": 389376,
+          "conflicts": 0,
+          "correct_to_hold": 113800,
+          "disjoint_held": 348572,
+          "disjoint_order": 400,
+          "disjoint_overlap": 40404,
+          "disjoint_wrong": 0,
+          "single_held": 234772,
+          "single_order": 16112,
+          "single_overlap": 138492,
+          "single_wrong": 0
+        },
+        "false_negative": {
+          "cases": 364416,
+          "conflicts": 42432,
+          "correct_to_hold": 105366,
+          "disjoint_held": 337032,
+          "disjoint_order": 424,
+          "disjoint_overlap": 26960,
+          "disjoint_wrong": 0,
+          "single_held": 222262,
+          "single_order": 25596,
+          "single_overlap": 116558,
+          "single_wrong": 9404,
+          "wrong_to_hold": 9404
+        },
+        "false_positive": {
+          "cases": 803712,
+          "conflicts": 120432,
+          "correct_to_hold": 238708,
+          "disjoint_held": 710304,
+          "disjoint_order": 1104,
+          "disjoint_overlap": 92304,
+          "disjoint_wrong": 0,
+          "single_held": 331192,
+          "single_order": 84892,
+          "single_overlap": 387628,
+          "single_wrong": 140404,
+          "wrong_to_hold": 140404
+        }
+      },
+      "grid_ticks": 12,
+      "patterns": 715
+    },
+    "total": {
+      "cases": 1557504,
+      "conflicts": 162864,
+      "single_order": 126600,
+      "disjoint_order": 1928,
+      "single_overlap": 642678,
+      "disjoint_overlap": 159668,
+      "single_held": 788226,
+      "disjoint_held": 1395908,
+      "single_wrong": 149808,
+      "disjoint_wrong": 0,
+      "wrong_to_hold": 149808,
+      "correct_to_hold": 457874
+    },
+    "public": {
+      "counts": {
+        "all": {
+          "action_first": 114,
+          "hold": 7,
+          "order_to_hold": 1,
+          "overlap_to_hold": 5,
+          "sound_first": 162,
+          "witnessed": 71
+        },
+        "marked": {
+          "action_first": 52,
+          "hold": 210,
+          "order_to_hold": 101,
+          "overlap_to_hold": 28,
+          "sound_first": 75,
+          "witnessed": 17
+        },
+        "periodic": {
+          "action_first": 46,
+          "hold": 245,
+          "order_to_hold": 114,
+          "overlap_to_hold": 30,
+          "sound_first": 53,
+          "witnessed": 10
+        }
+      },
+      "seal": "303686cf698133e9b655d76e24491f148f74e528ffa4ae99bba71aedaaffcfd3"
+    }
+  },
+  "continuous": {
+    "head": "6410b591184b549078f2457bbabd4040bf41276e",
+    "tree": "b5a8575f70abf79802f5de9edf0ccc44ede1defa",
+    "focused": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        "project_lab.test_event_paths.ContinuousOrder.test_against_all_continuous_intervals_including_partial_edges",
+        "project_lab.test_event_paths.ContinuousOrder.test_inference_is_not_a_direct_witness"
+      ],
+      "failures": []
+    },
+    "grid_observations": 18954,
+    "public": {
+      "baseline": "303686cf698133e9b655d76e24491f148f74e528ffa4ae99bba71aedaaffcfd3",
+      "counts": {
+        "all": {
+          "action_first": 114,
+          "hold": 7,
+          "inferred_overlap": 0,
+          "recovered_order": 0,
+          "recovered_overlap": 0,
+          "sound_first": 162,
+          "witnessed": 71,
+          "wrong": 0
+        },
+        "marked": {
+          "action_first": 52,
+          "hold": 208,
+          "inferred_overlap": 2,
+          "recovered_order": 0,
+          "recovered_overlap": 2,
+          "sound_first": 75,
+          "witnessed": 17,
+          "wrong": 0
+        },
+        "periodic": {
+          "action_first": 46,
+          "hold": 244,
+          "inferred_overlap": 1,
+          "recovered_order": 0,
+          "recovered_overlap": 1,
+          "sound_first": 53,
+          "witnessed": 10,
+          "wrong": 0
+        }
+      },
+      "seal": "0a8061d7d00664a15264d2804de8173e2a6bd74ad2a89fd0a7211339ff10ff08"
+    }
+  }
+}

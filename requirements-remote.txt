@@ -1,0 +1,3 @@
+# Optional remote-origin authentication; the offline Ship runtime remains stdlib.
+PyJWT[crypto]==2.13.0
+cryptography>=50,<52

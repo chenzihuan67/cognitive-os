@@ -1,0 +1,408 @@
+{
+  "from": "fcfb4c003537ac8de874f604d3c61230b94e72f1",
+  "plans": [
+    "d0750e4",
+    "7db70a9"
+  ],
+  "linux_cpu_subset": [
+    {
+      "version": "f23adca",
+      "batch": 7,
+      "elapsed_ms": 28240,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 47,
+        "skipped": 0,
+        "total": 47
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "version": "before final worker-status change in 8ec3ddb",
+      "batch": 15,
+      "elapsed_ms": 80698,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 44,
+        "skipped": 0,
+        "total": 44
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "version": "8ec3ddb",
+      "batch": 3,
+      "elapsed_ms": 14988,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 50,
+        "skipped": 0,
+        "total": 50
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "version": "9901918",
+      "batch": 18,
+      "elapsed_ms": 152994,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 71,
+        "skipped": 0,
+        "total": 71
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    {
+      "version": "7bd2486",
+      "batch": 4,
+      "elapsed_ms": 7209,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 89,
+        "skipped": 0,
+        "total": 89
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    }
+  ],
+  "development_only": {
+    "before_worker_status_fix": {
+      "batch": 3,
+      "elapsed_ms": 18154,
+      "counts": {
+        "expected_or_todo": 0,
+        "failed": 1,
+        "format": "unittest",
+        "passed": 48,
+        "skipped": 0,
+        "total": 49
+      },
+      "model_calls": 0,
+      "reopened": true,
+      "temporary_removed": true
+    },
+    "initial_unsupported_paired_api_arguments": 2
+  },
+  "focused": [
+    {
+      "version": "9901918",
+      "passed": 9,
+      "selection": [
+        "project_lab.test_studio_review.HostLessons.test_cancelled_at_changes_does_not_start_answer_comparison",
+        "project_lab.test_studio_review.HostLessons.test_misplaced_change_never_reaches_confirmation",
+        "project_lab.test_studio_lessons.Studio.test_revoke_while_running_stops_before_cache_recheck",
+        "project_lab.test_studio_lessons.Studio.test_paired_preview_decodes_each_source_once",
+        "project_lab.test_studio_lessons.Removals"
+      ]
+    },
+    {
+      "version": "908a092",
+      "passed": 6,
+      "selection": [
+        "project_lab.test_coverage_ranges.Ranges.test_cancelled_at_dispatch_does_not_start_worker",
+        "project_lab.test_coverage_ranges.Ranges.test_worker_cancel_returns_state_without_late_owner_read",
+        "project_lab.test_coverage_ranges.Ranges.test_running_revocation_cannot_return_an_equivalent_request",
+        "project_lab.test_coverage_ranges.Ranges.test_no_owner_read_after_explicit_range_cancellation",
+        "project_lab.test_coverage_ranges.Ranges.test_expiry_during_acceptance_guard",
+        "project_lab.test_studio_lessons.Studio.test_revoke_while_running_stops_before_cache_recheck"
+      ]
+    }
+  ],
+  "archived_public_predictions": {
+    "version": "9901918",
+    "historical_scenes_blob": "0f6584e669a61e60b160c3e6a9e6495fe5201f40",
+    "altered": 1005,
+    "different_joint_totals": 136,
+    "errors_no_longer_returned": 322,
+    "gained": 382,
+    "groups": 5,
+    "identical_totals": 465,
+    "lost": 158,
+    "model_calls": 0,
+    "new_errors": 143,
+    "original_modes": 10,
+    "passed_feasibility": 601,
+    "questions": 118,
+    "rejected_by_answers": 1005,
+    "rejected_by_feasibility": 404,
+    "seal": "1f35c657c2af621b0e5846865206b320a645c07bbc79038a42b3eddfc4943de7"
+  },
+  "synthetic_clock": {
+    "centered": {
+      "endpoints": {
+        "dense": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 792,
+          "incomplete": 392,
+          "inferred_overlap": 158,
+          "promoted": 18,
+          "sound_first": 0,
+          "witnessed": 454,
+          "wrong": 0
+        },
+        "even": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1172,
+          "incomplete": 392,
+          "inferred_overlap": 20,
+          "promoted": 3,
+          "sound_first": 0,
+          "witnessed": 212,
+          "wrong": 0
+        },
+        "gap": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 841,
+          "incomplete": 392,
+          "inferred_overlap": 179,
+          "promoted": 12,
+          "sound_first": 0,
+          "witnessed": 384,
+          "wrong": 0
+        },
+        "long": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 975,
+          "incomplete": 392,
+          "inferred_overlap": 14,
+          "promoted": 130,
+          "sound_first": 0,
+          "witnessed": 415,
+          "wrong": 0
+        },
+        "odd": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1172,
+          "incomplete": 392,
+          "inferred_overlap": 20,
+          "promoted": 3,
+          "sound_first": 0,
+          "witnessed": 212,
+          "wrong": 0
+        }
+      },
+      "with_middle": {
+        "dense": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 682,
+          "incomplete": 392,
+          "inferred_overlap": 40,
+          "promoted": 18,
+          "sound_first": 0,
+          "witnessed": 682,
+          "wrong": 0
+        },
+        "even": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1022,
+          "incomplete": 392,
+          "inferred_overlap": 6,
+          "promoted": 3,
+          "sound_first": 0,
+          "witnessed": 376,
+          "wrong": 0
+        },
+        "gap": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 803,
+          "incomplete": 392,
+          "inferred_overlap": 85,
+          "promoted": 12,
+          "sound_first": 0,
+          "witnessed": 516,
+          "wrong": 0
+        },
+        "long": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 975,
+          "incomplete": 392,
+          "inferred_overlap": 14,
+          "promoted": 34,
+          "sound_first": 0,
+          "witnessed": 415,
+          "wrong": 0
+        },
+        "odd": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1022,
+          "incomplete": 392,
+          "inferred_overlap": 6,
+          "promoted": 3,
+          "sound_first": 0,
+          "witnessed": 376,
+          "wrong": 0
+        }
+      }
+    },
+    "edge": {
+      "endpoints": {
+        "dense": {
+          "action_first": 18,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1198,
+          "incomplete": 392,
+          "inferred_overlap": 4,
+          "promoted": 4,
+          "sound_first": 18,
+          "witnessed": 166,
+          "wrong": 0
+        },
+        "even": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1394,
+          "incomplete": 392,
+          "inferred_overlap": 0,
+          "promoted": 0,
+          "sound_first": 0,
+          "witnessed": 10,
+          "wrong": 0
+        },
+        "gap": {
+          "action_first": 4,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1260,
+          "incomplete": 392,
+          "inferred_overlap": 0,
+          "promoted": 2,
+          "sound_first": 4,
+          "witnessed": 136,
+          "wrong": 0
+        },
+        "long": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1404,
+          "incomplete": 392,
+          "inferred_overlap": 0,
+          "promoted": 0,
+          "sound_first": 0,
+          "witnessed": 0,
+          "wrong": 0
+        },
+        "odd": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1394,
+          "incomplete": 392,
+          "inferred_overlap": 0,
+          "promoted": 0,
+          "sound_first": 0,
+          "witnessed": 10,
+          "wrong": 0
+        }
+      },
+      "with_middle": {
+        "dense": {
+          "action_first": 42,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1082,
+          "incomplete": 392,
+          "inferred_overlap": 12,
+          "promoted": 4,
+          "sound_first": 42,
+          "witnessed": 226,
+          "wrong": 0
+        },
+        "even": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1392,
+          "incomplete": 392,
+          "inferred_overlap": 0,
+          "promoted": 0,
+          "sound_first": 0,
+          "witnessed": 12,
+          "wrong": 0
+        },
+        "gap": {
+          "action_first": 7,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1254,
+          "incomplete": 392,
+          "inferred_overlap": 0,
+          "promoted": 2,
+          "sound_first": 7,
+          "witnessed": 136,
+          "wrong": 0
+        },
+        "long": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1404,
+          "incomplete": 392,
+          "inferred_overlap": 0,
+          "promoted": 0,
+          "sound_first": 0,
+          "witnessed": 0,
+          "wrong": 0
+        },
+        "odd": {
+          "action_first": 0,
+          "cases": 1404,
+          "conflict": 0,
+          "hold": 1392,
+          "incomplete": 392,
+          "inferred_overlap": 0,
+          "promoted": 0,
+          "sound_first": 0,
+          "witnessed": 12,
+          "wrong": 0
+        }
+      }
+    }
+  },
+  "windows": false,
+  "full_regression": false,
+  "permanent_studio": false
+}

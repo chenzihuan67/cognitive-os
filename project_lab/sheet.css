@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light;
+  --paper: #f3f2ee;
+  --ink: #132626;
+  --quiet: #476264;
+  --green: #006558;
+  --line: #d9dfdb;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.55 system-ui, "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box }
+body, h1, h2, p, figure { margin: 0 }
+main { max-width: 1152px; margin: auto; padding: 36px 28px }
+.brand, header, figcaption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px }
+.brand {
+  border-bottom: 1px solid #899b94; padding-bottom: 14px;
+  justify-content: space-between; color: var(--quiet); font-size: .84rem;
+}
+.brand span:first-child { color: var(--green); font-weight: 750; letter-spacing: .15em }
+h1 { margin-top: 26px; font-size: clamp(2rem,4vw,3rem); letter-spacing: .015em }
+.intro { font-size: 1rem; margin-top: 3px; color: var(--quiet) }
+aside {
+  border-left: .25rem solid #987749; background: #f3e8d3;
+  padding: 10px 16px; margin: 20px 0 24px; color: #584121; font-size: .9rem;
+}
+article { background: #fff; border: 1px solid var(--line); margin: 18px 0; padding: 24px; border-radius: 14px }
+.id { color: var(--green); font-weight: 750; font-size: 1.18rem; font-variant-numeric: tabular-nums }
+h2 { font-size: 1.12rem; font-weight: 650 }
+.badge { margin-inline-start: auto; padding: 3px 10px; border-radius: 4px; color: #07574b; background: #e7f4f0; font-size: .84rem }
+.clock, footer, figcaption { font-size: .84rem; font-variant-numeric: tabular-nums; color: var(--quiet) }
+.clock { margin-top: 6px }
+.cue { margin-top: 10px; font-size: 1.25rem; font-weight: 550; overflow-wrap: anywhere; white-space: pre-wrap }
+.strip { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(170px,100%),1fr)); gap: 14px; margin-top: 16px }
+figure { min-width: 0; max-width: 440px }
+img { display: block; width: 100%; aspect-ratio: 16/10; background: #0d191b; object-fit: contain; border-radius: 6px }
+figcaption { justify-content: space-between; margin-top: 8px; color: #223e3e }
+figcaption span { color: var(--quiet); font-family: ui-monospace, monospace }
+footer { margin-block: 30px 10px }
+@media (max-width: 560px) {
+  main { padding: 16px 12px }
+  article { padding: 16px }
+  .badge { margin-inline-start: 0 }
+  .strip { grid-template-columns: 1fr }
+  figure { max-width: 100% }
+}
+@media print {
+  main { padding: 0 }
+  article { break-inside: avoid }
+  .strip { grid-template-columns: repeat(3,1fr) }
+}
+.note { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--line) }
+.note span { display: block; color: var(--green); font-size: .84rem; font-weight: 650 }
+.note bdi { display: block; margin-top: 4px; font-size: 1.35rem; font-weight: 650; overflow-wrap: anywhere; white-space: pre-wrap }

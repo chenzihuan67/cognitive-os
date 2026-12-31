@@ -1,0 +1,447 @@
+{
+  "commit": "16cef7991197d273c305065faa977e2c1157d6c5",
+  "local": {
+    "controls": {
+      "socket_filter_trial": {
+        "filter_loaded": true,
+        "blocked_before": true,
+        "blocked_after": true,
+        "public_speech": {
+          "citation_trial": "public/1",
+          "ocr": 0,
+          "speech": 1,
+          "items": 4,
+          "moved": true,
+          "withdraw_blocks": 2,
+          "unreviewed_bodies": 0
+        },
+        "temporary_removed": true
+      },
+      "unicode_check": {
+        "node": "v24.22.3",
+        "inputs": 24,
+        "locations": 560,
+        "ok": true
+      },
+      "rdf": {
+        "rdflib": "7.6.0",
+        "context": "c10fd886c5c726fbfd51747b8677eb8f7d02c039357269622de7382e5c20d410",
+        "pages": [
+          {
+            "body_count": 0,
+            "triples": 64,
+            "ordered_targets": [
+              "text",
+              "image",
+              "time",
+              "space",
+              "time-space",
+              "time"
+            ]
+          },
+          {
+            "body_count": 6,
+            "triples": 88,
+            "ordered_targets": [
+              "text",
+              "image",
+              "time",
+              "space",
+              "time-space",
+              "time"
+            ]
+          }
+        ]
+      },
+      "public_ocr_and_asr": {
+        "citation_trial": "public/1",
+        "ocr": 2,
+        "speech": 1,
+        "items": 6,
+        "moved": true,
+        "withdraw_blocks": 2,
+        "unreviewed_bodies": 0
+      }
+    },
+    "cpu_receipts": [
+      {
+        "fingerprint": "252a55668cc1405577e07f511efb157d1a2ee99324849556aa7126ee80becbdc",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 55,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 55
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "252a55668cc1405577e07f511efb157d1a2ee99324849556aa7126ee80becbdc",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 83,
+            "skipped": 1,
+            "total": 84
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 46,
+            "skipped": 0,
+            "total": 46
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 232,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 233
+        },
+        "model_calls": 0
+      },
+      {
+        "fingerprint": "252a55668cc1405577e07f511efb157d1a2ee99324849556aa7126ee80becbdc",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 55,
+            "skipped": 0,
+            "total": 55
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 48,
+            "skipped": 0,
+            "total": 48
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 83,
+            "skipped": 1,
+            "total": 84
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 46,
+            "skipped": 0,
+            "total": 46
+          }
+        ],
+        "complete": true,
+        "ran": 0,
+        "reused": 4,
+        "totals": {
+          "passed": 232,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 233
+        },
+        "model_calls": 0
+      }
+    ],
+    "media": {
+      "suite": {
+        "status": "ok",
+        "log_bytes": 11707,
+        "counts": {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 113,
+          "skipped": 0,
+          "total": 113
+        }
+      },
+      "completed": 2,
+      "reopened": true,
+      "model_calls": 0,
+      "temporary_removed": true
+    },
+    "node_separate": "test_portable_group_and_incomplete_transition ... ok"
+  },
+  "ci": {
+    "run": 52039267016,
+    "jobs": [
+      {
+        "name": "public (ubuntu-24.04, 3.12)",
+        "id": 160903924416,
+        "conclusion": "success"
+      },
+      {
+        "name": "public (windows-2022, 3.14)",
+        "id": 160903924568,
+        "conclusion": "success"
+      },
+      {
+        "name": "isolated-video",
+        "id": 160905730991,
+        "conclusion": "success"
+      }
+    ],
+    "camera": [
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      },
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "cases": {
+            "pan": true,
+            "rotated": true,
+            "brief": true,
+            "static": false,
+            "foreground": false,
+            "shake": false,
+            "cut": false,
+            "blank": null
+          },
+          "removed": true,
+          "opencv": "5.1.0"
+        }
+      }
+    ],
+    "transients": [
+      {
+        "runner": "public (ubuntu-24.04, 3.12)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      },
+      {
+        "runner": "public (windows-2022, 3.14)",
+        "proof": {
+          "hits": 4,
+          "scoped_audio_hits": 1,
+          "max_error_samples": 80,
+          "frames": 80,
+          "model_calls": 0,
+          "removed": true,
+          "scipy": "1.18.1"
+        }
+      }
+    ],
+    "hosted_windows": {
+      "sessions": [
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        },
+        {
+          "checks": {
+            "appcontainer_token": true,
+            "zero_capabilities": true,
+            "positive_read": true,
+            "job_membership": true,
+            "single_process": true,
+            "denied_read": true,
+            "denied_write": true,
+            "loopback_not_connected": true,
+            "extra_process_denied": true
+          },
+          "loopback": "bounded_timeout",
+          "matched": 7,
+          "change_frames": 10,
+          "change_orders": 2,
+          "change_withdrawal": true,
+          "change_calls_after_index": 0,
+          "cpu_verified": true,
+          "reviewed_frames": 48,
+          "correction_and_withdrawal": true,
+          "other_subtitles_denied": true,
+          "subtitles_read_only": true,
+          "post_inference_denied": true,
+          "source_read_only": true,
+          "in_memory_lessons": 5,
+          "lesson_read_only": true,
+          "cross_lesson_denied": true,
+          "lesson_withdrawal": true
+        }
+      ],
+      "matched": 14,
+      "distinct": true,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  },
+  "ci_tests": [
+    {
+      "job": 160903924416,
+      "suites": [
+        "Ran 113 tests in 4.880s",
+        "Ran 233 tests in 20.465s"
+      ],
+      "test": [
+        "test_positions_not_utf16_byte_offsets_or_first_occurrence (test_citations.References.test_positions_not_utf16_byte_offsets_or_first_occurrence) ... ok"
+      ]
+    },
+    {
+      "job": 160903924568,
+      "suites": [
+        "Ran 113 tests in 32.464s",
+        "Ran 233 tests in 168.109s"
+      ],
+      "test": [
+        "test_positions_not_utf16_byte_offsets_or_first_occurrence (test_citations.References.test_positions_not_utf16_byte_offsets_or_first_occurrence) ... ok"
+      ]
+    }
+  ],
+  "hosted": [
+    {
+      "runner": "public (ubuntu-24.04, 3.12)",
+      "proof": {
+        "citation_trial": "public/1",
+        "items": 3,
+        "moved": true,
+        "ocr": 0,
+        "speech": 0,
+        "unreviewed_bodies": 0,
+        "withdraw_blocks": 2
+      }
+    },
+    {
+      "runner": "public (windows-2022, 3.14)",
+      "proof": {
+        "citation_trial": "public/1",
+        "items": 3,
+        "moved": true,
+        "ocr": 0,
+        "speech": 0,
+        "unreviewed_bodies": 0,
+        "withdraw_blocks": 2
+      }
+    }
+  ],
+  "ubuntu": [
+    {
+      "reel_frames": 407,
+      "rate": 245760,
+      "seconds": [
+        713,
+        5
+      ],
+      "reopened_parts": 3,
+      "seams": 2,
+      "version": "0.18.1",
+      "temporary_removed": true,
+      "model_calls": 0
+    },
+    {
+      "abi": 8,
+      "overlapped": true,
+      "workers": 2,
+      "checks": [
+        "allowed",
+        "other_denied",
+        "input_read_only",
+        "creation_denied",
+        "thread_denied",
+        "socket_denied",
+        "filter_loaded",
+        "no_new_privileges"
+      ],
+      "opposite_conventions": true,
+      "images": 10,
+      "change_frames": 20,
+      "change_orders": 4,
+      "change_withdrawals": 2,
+      "withdrawals": 2,
+      "temporary_removed": true,
+      "private_approved": false
+    }
+  ],
+  "private_approved": false,
+  "new_home_gpu": false,
+  "summary": "Only trusted public fixtures. Synthetic corrections exercise revocation and position checks. No private sources, identity or semantic assertions."
+}

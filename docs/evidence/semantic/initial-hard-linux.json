@@ -1,0 +1,343 @@
+{
+  "suite": "source-bound-semantic-probe:1",
+  "synthetic": true,
+  "model_revision": "faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+  "corpus": "closely_related",
+  "load_ms": 2627.28,
+  "cli_differential": true,
+  "peak_rss_kib": 997008,
+  "cpu_threads": 2,
+  "gpu": false,
+  "positive_cases": 12,
+  "literal_related_hits": 0,
+  "semantic_top1": 9,
+  "semantic_top3": 10,
+  "negative_cases": 4,
+  "negatives_ranked": 4,
+  "withdrawal_denied": true,
+  "db_readonly": true,
+  "truth_qualified": false,
+  "production_approved": false,
+  "cases": [
+    {
+      "query": "大阪的普通列车何时发车",
+      "expected_related_entry": "local",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "local",
+          "cosine": 0.823493
+        },
+        {
+          "entry": "express",
+          "cosine": 0.766412
+        },
+        {
+          "entry": "charge",
+          "cosine": 0.766412
+        }
+      ],
+      "rank_ms": 217.17
+    },
+    {
+      "query": "大阪行きの急行は何時",
+      "expected_related_entry": "express",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "local",
+          "cosine": 0.697666
+        },
+        {
+          "entry": "express",
+          "cosine": 0.656792
+        },
+        {
+          "entry": "charge",
+          "cosine": 0.656792
+        }
+      ],
+      "rank_ms": 191.19
+    },
+    {
+      "query": "京都へ向かう急行の出発時間",
+      "expected_related_entry": "kyoto",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "kyoto",
+          "cosine": 0.655205
+        },
+        {
+          "entry": "local",
+          "cosine": 0.608849
+        },
+        {
+          "entry": "express",
+          "cosine": 0.555003
+        }
+      ],
+      "rank_ms": 190.88
+    },
+    {
+      "query": "周三财务审查几点开始",
+      "expected_related_entry": "wed_finance",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "wed_finance",
+          "cosine": 0.779974
+        },
+        {
+          "entry": "thu_finance",
+          "cosine": 0.74085
+        },
+        {
+          "entry": "wed_retro",
+          "cosine": 0.369872
+        }
+      ],
+      "rank_ms": 201.62
+    },
+    {
+      "query": "木曜日の財務レビューの時刻",
+      "expected_related_entry": "thu_finance",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "thu_finance",
+          "cosine": 0.612615
+        },
+        {
+          "entry": "wed_finance",
+          "cosine": 0.578407
+        },
+        {
+          "entry": "wed_retro",
+          "cosine": 0.248647
+        }
+      ],
+      "rank_ms": 203.98
+    },
+    {
+      "query": "Wednesday project retrospective schedule",
+      "expected_related_entry": "wed_retro",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "wed_retro",
+          "cosine": 0.640871
+        },
+        {
+          "entry": "wed_finance",
+          "cosine": 0.359306
+        },
+        {
+          "entry": "thu_finance",
+          "cosine": 0.304411
+        }
+      ],
+      "rank_ms": 202.12
+    },
+    {
+      "query": "电池的充电上限是多少",
+      "expected_related_entry": "charge",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "discharge",
+          "cosine": 0.567146
+        },
+        {
+          "entry": "kyoto",
+          "cosine": 0.103722
+        },
+        {
+          "entry": "wed_finance",
+          "cosine": 0.091811
+        }
+      ],
+      "rank_ms": 228.13
+    },
+    {
+      "query": "放電を止める残量は何パーセント",
+      "expected_related_entry": "discharge",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "discharge",
+          "cosine": 0.55091
+        },
+        {
+          "entry": "kyoto",
+          "cosine": 0.173265
+        },
+        {
+          "entry": "local",
+          "cosine": 0.131048
+        }
+      ],
+      "rank_ms": 200.66
+    },
+    {
+      "query": "Which express leaves at eleven thirty?",
+      "expected_related_entry": "express",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "express",
+          "cosine": 0.617296
+        },
+        {
+          "entry": "charge",
+          "cosine": 0.617296
+        },
+        {
+          "entry": "kyoto",
+          "cosine": 0.544601
+        }
+      ],
+      "rank_ms": 188.46
+    },
+    {
+      "query": "哪班去京都的列车是早上七点四十出发",
+      "expected_related_entry": "kyoto",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "kyoto",
+          "cosine": 0.826293
+        },
+        {
+          "entry": "local",
+          "cosine": 0.796062
+        },
+        {
+          "entry": "express",
+          "cosine": 0.726073
+        }
+      ],
+      "rank_ms": 196.66
+    },
+    {
+      "query": "Wednesday finance review, not the retrospective",
+      "expected_related_entry": "wed_finance",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "wed_finance",
+          "cosine": 0.682164
+        },
+        {
+          "entry": "thu_finance",
+          "cosine": 0.633564
+        },
+        {
+          "entry": "wed_retro",
+          "cosine": 0.296418
+        }
+      ],
+      "rank_ms": 191.33
+    },
+    {
+      "query": "Stop battery charging when eighty percent full",
+      "expected_related_entry": "charge",
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "discharge",
+          "cosine": 0.692097
+        },
+        {
+          "entry": "wed_finance",
+          "cosine": 0.112614
+        },
+        {
+          "entry": "thu_finance",
+          "cosine": 0.073591
+        }
+      ],
+      "rank_ms": 199.35
+    },
+    {
+      "query": "Osaka express train leaves at 07:40.",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "express",
+          "cosine": 0.955877
+        },
+        {
+          "entry": "charge",
+          "cosine": 0.955877
+        },
+        {
+          "entry": "local",
+          "cosine": 0.926429
+        }
+      ],
+      "rank_ms": 187.3
+    },
+    {
+      "query": "Thursday project retrospective begins at 15:00.",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "wed_retro",
+          "cosine": 0.6802
+        },
+        {
+          "entry": "wed_finance",
+          "cosine": 0.540921
+        },
+        {
+          "entry": "thu_finance",
+          "cosine": 0.503244
+        }
+      ],
+      "rank_ms": 208.32
+    },
+    {
+      "query": "Battery charging stops at 20 percent.",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "discharge",
+          "cosine": 0.890765
+        },
+        {
+          "entry": "local",
+          "cosine": 0.097841
+        },
+        {
+          "entry": "wed_finance",
+          "cosine": 0.096292
+        }
+      ],
+      "rank_ms": 244.15
+    },
+    {
+      "query": "Tell me the price of a coffee.",
+      "expected_related_entry": null,
+      "literal_hits": [],
+      "ranked": [
+        {
+          "entry": "thu_finance",
+          "cosine": 0.132857
+        },
+        {
+          "entry": "kyoto",
+          "cosine": 0.111409
+        },
+        {
+          "entry": "wed_finance",
+          "cosine": 0.098013
+        }
+      ],
+      "rank_ms": 212.09
+    }
+  ]
+}

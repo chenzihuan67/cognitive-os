@@ -1,0 +1,7 @@
+# Optional, disposable document retrieval candidate; not a normal runtime dependency.
+pypdf==6.21.4
+python-docx==1.2.0
+openpyxl==3.1.5
+defusedxml==0.7.1
+lxml==6.2.1
+et-xmlfile==2.0.0

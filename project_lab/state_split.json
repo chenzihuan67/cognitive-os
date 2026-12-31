@@ -1,0 +1,218 @@
+{
+  "video_1101": {
+    "group": "learn",
+    "task": "power"
+  },
+  "video_11153": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_11471": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_11601": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_1525": {
+    "group": "uncommon",
+    "task": "access"
+  },
+  "video_1609": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_1823": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_2096": {
+    "group": "uncommon",
+    "task": "access"
+  },
+  "video_217": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_2331": {
+    "group": "learn",
+    "task": "power"
+  },
+  "video_2344": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_2481": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_2535": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_2764": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_2921": {
+    "group": "learn",
+    "task": "power"
+  },
+  "video_2927": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_3078": {
+    "group": "learn",
+    "task": "power"
+  },
+  "video_3101": {
+    "group": "uncommon",
+    "task": "power"
+  },
+  "video_3316": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_3700": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_4247": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_4668": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_4696": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_4936": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_5370": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_5444": {
+    "group": "uncommon",
+    "task": "access"
+  },
+  "video_5690": {
+    "group": "uncommon",
+    "task": "power"
+  },
+  "video_5847": {
+    "group": "learn",
+    "task": "power"
+  },
+  "video_5937": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_6071": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_6114": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_6128": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_617": {
+    "group": "learn",
+    "task": "power"
+  },
+  "video_6548": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_656": {
+    "group": "learn",
+    "task": "power"
+  },
+  "video_6565": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_6576": {
+    "group": "uncommon",
+    "task": "access"
+  },
+  "video_7036": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_7583": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_7778": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_7994": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_8084": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_809": {
+    "group": "learn",
+    "task": "power"
+  },
+  "video_8280": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_8375": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_8939": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_9105": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_9117": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_9278": {
+    "group": "learn",
+    "task": "access"
+  },
+  "video_9288": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_9706": {
+    "group": "test",
+    "task": "power"
+  },
+  "video_981": {
+    "group": "test",
+    "task": "access"
+  },
+  "video_9869": {
+    "group": "uncommon",
+    "task": "power"
+  },
+  "video_9991": {
+    "group": "test",
+    "task": "access"
+  }
+}

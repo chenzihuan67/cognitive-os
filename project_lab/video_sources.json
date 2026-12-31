@@ -1,0 +1,312 @@
+{
+  "media": {
+    "video_2168": "7508f0f26c643dff5c93edfa3799a6712efc0c593279fcbacbbc08175dc8f25c",
+    "video_4048": "31ff7570678b8dceaf9e02261a0a947f6c96eb97e2bf9fae2f457040e331bd89",
+    "video_8164": "3b34d39f8f552e476e101fdb999e14fa9ce34efe9a537e4cce8302d7d5eaf148",
+    "video_8167": "9d0aba060c0d599f92db007a6b91c4c81a031da5ac7e6612c0d6669dd0d1e23c",
+    "video_10325": "545210decdcf4495c4b80479e9543efa802c86fd15f9dd20acf5d39226eddd35",
+    "video_2292": "2f23f831c416e719cb9c564dc98371131cd498744d5a590955d7d4037c583eaf",
+    "video_8527": "fed0f0f142186c374dfd78d4325324757eb07b4da39eccd056075319d428d689",
+    "video_881": "15cd0780a852f69a82131361e1420e57bba92ae26c3875e99142baf371336c60",
+    "video_6027": "20901b29d5ad0c941345e2d8e7a8f37e682fa738cfdc88abb93cf12fbbc78147",
+    "video_3373": "74bdaaea9064707555003227fc1d0e47235598161e2c72e98d43b907aa4ac242",
+    "video_4142": "b6b26958dead1c52c9f04c577462a11af07ee65c69f8c09752b724547cdf8c5d",
+    "video_284": "7e44ffdc71415f170ba252190f2976ed910b026b3ec5844e5613dd023a5a95eb",
+    "video_5559": "69601624522bc269aaf47f20004b8879bb135bd5832a56331e41284272f68767",
+    "video_8285": "df8693aef005373408e0a19a6fd8cdcd2613937a31d18c07550b46922e987944",
+    "video_10398": "a617db83e1b2515d84161e0ed7044aa02cb437952075f080ebeb51351f411122",
+    "video_4575": "7a7e8c7ccfbded820af5d64f93be5ae59ad4c151d93bfa21d8593a967efe8004",
+    "video_4630": "a2b538e220f9464aa7bc243bef726a4fa106a1fadd5e1576f5ccca984fcc40bd",
+    "video_5381": "84148f02cfbb658f6abe56d825fdef4ab5b56f68022db23fa1b97cd3a3fcdac9",
+    "video_7021": "64166b97930a303d89d16d74e9a22ea87617d3eaae4df1a703a53b5c394b897a",
+    "video_8746": "44efc1afbd4f6af70035fe6c178077aa8048fb522e2e0c0e251943f69a858e9c",
+    "video_10613": "5fe00d9caf1e25a926aa2e6c86d5f24f45e3280046c04c32abf2a1fc54ba3e34",
+    "video_6078": "ac0fd4098eed3bb6bbea2c51b66d83db79b83e248065876cc3126ea608348e51",
+    "video_6488": "9ad7b2ffd0e90b53973e437d41dd8ab5ae40bf48d30d33029eb44be6377225e8",
+    "video_8399": "53c40dfc0f1ac9db57b958c0341c44c8eef1ce499732b413491cd15181b23d32",
+    "video_2086": "83a28a715569babab59c5c6df9625e2d2ebe56a2a2bf444f5bd59420bfb36cc4",
+    "video_281": "87726f97251474dd20c94451cb2172a58df8ce1a60c43d79c5523f3148b184d6",
+    "video_373": "86a47e541213813dd75ae24475ecdf3b7e246ac0b4ebd991d8d632f0397a4466",
+    "video_5884": "ff1af8a9e5a7e8dcaf2b00ba18c61258a792ea44959d1e39354e4076dfb54e25",
+    "video_9063": "295c1f8abd6aabff7852fb2df04ad51260265f046051b70eda1e85396a73572e",
+    "video_7174": "0964f23861f985907ed1b780683cae36d40417727f5be0b55282a5517b02baa6",
+    "video_8861": "ee5a8b9273c4fd287c1aa981bede63a29b7838b932d5094cecbf31638e0b5052",
+    "video_8564": "99a8a3ed4bdc7ae5709cff997f3cd7a39238932fc81e7a33b1e4c4b8cbf572f5",
+    "video_394": "019e8d14e3194c3c3f0b76121ac212609b2ab86de462708ba89e9c5cabbccf5f",
+    "video_7688": "53f49cc68f57a75405806ceb301013db187f8f0de766139ff8c561031e9b3fd9",
+    "video_7262": "22d0096bb22bc46b5d178237dbb31fbaa38d7dd015f9901dd9211b641ae9f9fe",
+    "video_10277": "2551d7eec60e45a4c717fd2bfb2bd848fe4375eceb5bad8d4a550e6ec59e6885",
+    "video_7937": "653391efc77435ed77450b933de16c39a2dab1baf1152e7eb79528e7e1086cc4"
+  },
+  "teach": {
+    "video_2168": 1,
+    "video_4048": 1,
+    "video_8164": 1,
+    "video_8167": 1,
+    "video_10325": 1,
+    "video_2292": 1,
+    "video_8527": 1,
+    "video_881": 1,
+    "video_6027": 0,
+    "video_3373": 0,
+    "video_4142": 0,
+    "video_284": 0,
+    "video_5559": 0,
+    "video_8285": 0,
+    "video_10398": 0,
+    "video_4575": 0,
+    "video_4630": 2,
+    "video_5381": 2,
+    "video_7021": 2,
+    "video_8746": 2,
+    "video_7262": 3,
+    "video_10277": 3,
+    "video_7937": 3
+  },
+  "held": {
+    "video_10189": {
+      "sha256": "c9830a00fc0ab4f128575207fbdc079e58d0b5b21927d87aa62f145bbc1887d1",
+      "decoded": true,
+      "pts": [
+        24064,
+        73216,
+        121856,
+        170496,
+        219648
+      ]
+    },
+    "video_27": {
+      "sha256": "5ac57147d9e9f0dffe2a5609e00e5090d15e23639f2fb202a2314db95e9ed045",
+      "decoded": true,
+      "pts": [
+        17408,
+        52736,
+        88064,
+        123392,
+        158720
+      ]
+    },
+    "video_5818": {
+      "sha256": "50caac8ca48cc5e048ad27d9bde43339741a66a7fba8649f22c122c9391a0a5d",
+      "decoded": true,
+      "pts": [
+        69000,
+        207000,
+        346000,
+        484000,
+        622000
+      ]
+    },
+    "video_3925": {
+      "sha256": "4b698bb4b45ddc717eec9e1e3579af4abe40f8dff9e670bdc1ff52ed2abd659b",
+      "decoded": true,
+      "pts": [
+        64000,
+        194000,
+        323000,
+        452000,
+        582000
+      ]
+    },
+    "video_6069": {
+      "sha256": "a3390abc93e91ddb2b9700ee41558d0aa6e4420c201a800b25f0333682981909",
+      "decoded": true,
+      "pts": [
+        50000,
+        150000,
+        251000,
+        351000,
+        451000
+      ]
+    },
+    "video_3590": {
+      "sha256": "70ce13a5667a53568751d2e8c23b6cf7811e80b5dd691d9859239a58af6b631a",
+      "decoded": true,
+      "pts": [
+        22528,
+        67584,
+        113152,
+        158208,
+        203264
+      ]
+    },
+    "video_2829": {
+      "sha256": "e7350fdfa9f26f8ead953989438027c34a7b7f711ebf58af611d2947ddc5d3f4",
+      "decoded": true,
+      "pts": [
+        95000,
+        285000,
+        476000,
+        667000,
+        857000
+      ]
+    },
+    "video_897": {
+      "sha256": "42c0be822f3e59d42f1f5e9217f95e54d264348ccb91928d0171293576fbe071",
+      "decoded": true,
+      "pts": [
+        20992,
+        62976,
+        104960,
+        146944,
+        188928
+      ]
+    },
+    "video_6814": {
+      "sha256": "75912ecc49907d053388b73bc186678b81c88a785bb79963d475c13bb41de379",
+      "decoded": true,
+      "pts": [
+        39000,
+        118000,
+        197000,
+        276000,
+        355000
+      ]
+    },
+    "video_7305": {
+      "sha256": "33c2304272a82da3120c8b839f27108c6211b17cd096720bf826ed94ff8077ba",
+      "decoded": true,
+      "pts": [
+        43000,
+        130000,
+        218000,
+        305000,
+        392000
+      ]
+    },
+    "video_6883": {
+      "sha256": "2a4ac9920b03d36e93fc631703ff5e4dbe2473775a23d415c896585492189ea4",
+      "decoded": true,
+      "pts": [
+        48000,
+        145000,
+        242000,
+        338000,
+        435000
+      ]
+    },
+    "video_9628": {
+      "sha256": "1962d01733548a32c42cddb6ce8b635f75b891730e978cb9b4e8f2d00c479419",
+      "decoded": true,
+      "pts": [
+        27520,
+        82560,
+        137600,
+        192640,
+        247680
+      ]
+    },
+    "video_10426": {
+      "sha256": "9227ff954841f6468abeeae048e21fe6104a62a00ae77ec2c8336d3345c64c28",
+      "decoded": true,
+      "pts": [
+        44000,
+        132000,
+        221000,
+        309000,
+        397000
+      ]
+    },
+    "video_2141": {
+      "sha256": "6b1c9ac71bcc2f8014b0399e2425dc13e95e7315ea45b3c2f7f7c9110adbafaa",
+      "decoded": true,
+      "pts": [
+        49000,
+        149000,
+        249000,
+        349000,
+        449000
+      ]
+    },
+    "video_5498": {
+      "sha256": "0917a135df90e09384960f7f7edeb226fc3086b363826a9e1581ff20f31967bf",
+      "decoded": true,
+      "pts": [
+        22016,
+        66560,
+        111104,
+        155648,
+        200192
+      ]
+    },
+    "video_2751": {
+      "sha256": "f574dbd88f97283f516f7a9c989c69193d45d0ee8e6b3321f4e4ec7266393ea2",
+      "decoded": true,
+      "pts": [
+        24960,
+        75520,
+        126080,
+        176640,
+        227200
+      ]
+    },
+    "video_2757": {
+      "sha256": "12a6ff90c4ffbb10f2edc12ada50700ab6b58603810e2de0c9e3b8017b1867bd",
+      "decoded": true,
+      "pts": [
+        27200,
+        82000,
+        137200,
+        192000,
+        246800
+      ]
+    },
+    "video_3848": {
+      "sha256": "42cf7c75faa13ad5002e99475cbe5fb7612f7792ee85565f5b8d13215577d6b7",
+      "decoded": true,
+      "pts": [
+        37000,
+        112000,
+        187000,
+        261000,
+        336000
+      ]
+    },
+    "video_1370": {
+      "sha256": "bc96900c22a8238d59a42fd01b28d8a2a6a5fe035dadd78473602931f3ae8832",
+      "decoded": true,
+      "pts": [
+        14400,
+        43600,
+        72800,
+        101600,
+        130800
+      ]
+    },
+    "video_3324": {
+      "sha256": "fc61a444a937f39be2cb5af60913894f6953adcbb82aa7877824bf3028a68a4c",
+      "decoded": true,
+      "pts": [
+        45000,
+        135000,
+        225000,
+        315000,
+        405000
+      ]
+    },
+    "video_9057": {
+      "sha256": "b36b16115d11f6837e33e1ba42c39c782242b906149c8a1511e3aa9a4f8118c9",
+      "decoded": true,
+      "pts": [
+        18800,
+        56800,
+        94800,
+        132400,
+        170400
+      ]
+    },
+    "video_8902": {
+      "sha256": "37c9e64614deb03bb5234e94c8f6ad4ffc09c0435e34ec97ad82dfe11536fb03",
+      "decoded": true,
+      "pts": [
+        17600,
+        53200,
+        89200,
+        124800,
+        160400
+      ]
+    }
+  },
+  "origin": "Perception Test validation, CC BY 4.0, Copyright 2022 DeepMind Technologies Limited",
+  "protocol": "Fresh disjoint public video trial v1. Freeze before any target model execution. One source per clip, five presented frames per source (10, 30, 50, 70, 90 percent of display time). Two fixed encoders CLIP and SigLIP 2. Training 8 living and 8 kitchen from frozen transfer support, 4 outdoor transfer, 3 bathroom places. Test on all usable clips selected independently under scene-holdout-663. Retain all exclusions. Separately recheck the other 14 old usable places as a development diagnostic. Main closed evaluation all four classes. Baselines four existing text prompts (each three variants, unchanged five-frame mean), uncentered cosine means, centered single frame. New method normalize mean embedding per clip, normalize mean per class, subtract unweighted mean of the four class prototypes then renormalize prototypes and query for cosine nearest center. Single frame variant uses only middle in both references and queries. Each method evaluated per encoder and agreement. For optional review require both encoders agree on centered video class, same winner after each single training omission, at least 4 of 5 query frames vote for that class per encoder on intact references. No review on flat, duplicate, degenerate or tied data. No post-result tuning. Separately report indoor-only performance with other outputs withheld; outdoor/bathroom explicit alternatives, not unknown. No self-confirmation. No automatic writes.\n"
+}

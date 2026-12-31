@@ -1,0 +1,513 @@
+{
+  "base": "9607414270023de40770b99da9e8a1bb8a8cabc1",
+  "source": "0a450e17fc2328b56841a0533dd8236288d7d0fb",
+  "system": "Linux CPU",
+  "python": "3.12.14",
+  "python_dependencies": {
+    "av": "19.1.0",
+    "numpy": "2.5.5",
+    "Pillow": "13.0.0",
+    "pysubs2": "1.9.1"
+  },
+  "ffmpeg": "7.1.5-0+deb13u1",
+  "scope": {
+    "private_inputs": false,
+    "external_models": false,
+    "neural_inference": false,
+    "hosted_windows": false,
+    "home_gpu": false,
+    "permanent_studio": false
+  },
+  "public_source": "Perception Test, DeepMind Technologies Limited (2022), CC BY 4.0, existing active material",
+  "public_manifest": "b0406a6166281fc3679f6c2489a719d3fad6b39a2053b14845554cf697831732",
+  "public_windows_ms": [
+    [
+      1,
+      1001
+    ],
+    [
+      1001,
+      2001
+    ],
+    [
+      2501,
+      3334
+    ],
+    [
+      3334,
+      4501
+    ]
+  ],
+  "public_timing": {
+    "plan": "73ff818482b73f942001a633f2bca037a436f7785a28158db5b4833030a01c23",
+    "seal": "960e5471ea6e0b41aec4f72aaa00b1b03c1c40f5a19bd7dd9856e24892eaf408",
+    "stats": {
+      "actual_frames_over_if_enclosed": 394,
+      "actual_frames_over_if_joined": 44,
+      "audio_seams": 44,
+      "audio_segments": 88,
+      "clock_frames": 10779,
+      "contained": 87,
+      "index_reports": 44,
+      "indexed_positions": 498,
+      "integral_samples": 1408000,
+      "marks_over_if_enclosed": 35,
+      "marks_over_if_joined": 10,
+      "seams": 44,
+      "sources": 22,
+      "timestamp_matches": 440,
+      "windows": 88
+    },
+    "temporary_removed": true,
+    "studio_recount": true,
+    "metadata_payload_reads": 0,
+    "clock_or_pcm_mismatches": 0,
+    "model_calls": 0
+  },
+  "generated_rational": {
+    "plan": "39f0392137a05ca0b8534c944ae0c9807798dd302c792611844801b934a83b63",
+    "stats": {
+      "cases": 2048,
+      "rows": 132096,
+      "positions": 100559,
+      "matches": 44680,
+      "empty": 135,
+      "near_float_limit": 398
+    },
+    "studio_recount": true,
+    "disagreements": 0
+  },
+  "generated_variable": {
+    "synthetic": true,
+    "stats": {
+      "reports": 8,
+      "rotations": 4,
+      "indexed": 64,
+      "contained": 48,
+      "windows": 20
+    },
+    "ticks": [
+      0,
+      1,
+      4,
+      5,
+      6,
+      10,
+      13,
+      14,
+      15,
+      17,
+      22,
+      27,
+      31,
+      32,
+      35,
+      36
+    ],
+    "ticks_per_second": 16,
+    "windows": [
+      [
+        0,
+        2,
+        16
+      ],
+      [
+        2,
+        6,
+        16
+      ],
+      [
+        10,
+        15,
+        16
+      ],
+      [
+        16,
+        31,
+        16
+      ],
+      [
+        32,
+        37,
+        16
+      ]
+    ],
+    "studio_recount": true,
+    "temporary_removed": true,
+    "metadata_payload_reads": 0
+  },
+  "generated_lifecycle": {
+    "synthetic": true,
+    "stats": {
+      "denied": 4,
+      "payloads": 2,
+      "cancelled_in_flight": 1,
+      "accepted_after_cancellation": 1,
+      "scratch_files_checked": 2,
+      "canaries": 7
+    },
+    "temporary_removed": true,
+    "asset_calls": 0,
+    "plaintext_matches": 0
+  },
+  "generated_rebuild": {
+    "plan": "39f0392137a05ca0b8534c944ae0c9807798dd302c792611844801b934a83b63",
+    "generated": true,
+    "stats": {
+      "metadata_pairs": 6,
+      "stale_visual": 15,
+      "metadata_preserved": 12,
+      "recovered_metadata_denied": 6,
+      "withdrawn_metadata_denied": 6,
+      "withdrawn_visual_denied": 3,
+      "roles": 3
+    },
+    "studio_recount": true,
+    "neural_calls": 0,
+    "temporary_removed": true
+  },
+  "one_loss": {
+    "plan": "efd7c871efe5acd32cec36cf9e3837cd9ece4e200172591b7f4efce7499477eb",
+    "inputs": "ea74ecce71fb64b0535b0a7baf9d4857cd5f96d701d0cba72b51fc004002e075",
+    "decisions": "3f2251ab9a5f7145b615b323897be63a0f9011addba95530916e63c719ebec7b",
+    "blind": false,
+    "model_calls": 0,
+    "studio_recount": true,
+    "targets": 36,
+    "simulated_removals": 22,
+    "unsupported": 0,
+    "scores": {
+      "later": {
+        "regular": {
+          "held": 407,
+          "correct": 77,
+          "changed": 13,
+          "held_to_correct": 12,
+          "correct_to_held": 1,
+          "wrong_targets": 0,
+          "changed_targets": 3
+        },
+        "regular_control": {
+          "held": 407,
+          "correct": 77,
+          "changed": 13,
+          "held_to_correct": 12,
+          "correct_to_held": 1,
+          "wrong_targets": 0,
+          "changed_targets": 3
+        },
+        "strict": {
+          "held": 434,
+          "correct": 50,
+          "changed": 6,
+          "held_to_correct": 6,
+          "wrong_targets": 0,
+          "changed_targets": 3
+        },
+        "strict_control": {
+          "held": 434,
+          "correct": 50,
+          "changed": 6,
+          "held_to_correct": 6,
+          "wrong_targets": 0,
+          "changed_targets": 3
+        }
+      },
+      "old": {
+        "regular": {
+          "held": 231,
+          "changed": 11,
+          "correct_to_held": 11,
+          "correct": 77,
+          "wrong_targets": 0,
+          "changed_targets": 1
+        },
+        "regular_control": {
+          "held": 231,
+          "changed": 11,
+          "correct_to_held": 11,
+          "correct": 77,
+          "wrong_targets": 0,
+          "changed_targets": 1
+        },
+        "strict": {
+          "held": 242,
+          "correct": 66,
+          "wrong_targets": 0,
+          "changed_targets": 0
+        },
+        "strict_control": {
+          "held": 242,
+          "correct": 66,
+          "wrong_targets": 0,
+          "changed_targets": 0
+        }
+      },
+      "combined": {
+        "regular": {
+          "held": 638,
+          "correct": 154,
+          "changed": 24,
+          "correct_to_held": 12,
+          "held_to_correct": 12,
+          "wrong_targets": 0,
+          "changed_targets": 4
+        },
+        "regular_control": {
+          "held": 638,
+          "correct": 154,
+          "changed": 24,
+          "correct_to_held": 12,
+          "held_to_correct": 12,
+          "wrong_targets": 0,
+          "changed_targets": 4
+        },
+        "strict": {
+          "held": 676,
+          "correct": 116,
+          "changed": 6,
+          "held_to_correct": 6,
+          "wrong_targets": 0,
+          "changed_targets": 3
+        },
+        "strict_control": {
+          "held": 676,
+          "correct": 116,
+          "changed": 6,
+          "held_to_correct": 6,
+          "wrong_targets": 0,
+          "changed_targets": 3
+        }
+      }
+    },
+    "costs": {
+      "regular_vs_strict": {
+        "correct_withheld": 38
+      },
+      "strict_vs_strict_control": {},
+      "regular_control_vs_strict_control": {
+        "correct_withheld": 38
+      }
+    }
+  },
+  "two_loss": {
+    "plan": "39f0392137a05ca0b8534c944ae0c9807798dd302c792611844801b934a83b63",
+    "singles": "3f2251ab9a5f7145b615b323897be63a0f9011addba95530916e63c719ebec7b",
+    "one": {
+      "affected_targets": 4,
+      "losses_per_target": [
+        3,
+        7,
+        11,
+        17
+      ],
+      "affected_removals": 21,
+      "profiles": {
+        "second": 17,
+        "both": 13,
+        "first": 8
+      }
+    },
+    "two": {
+      "affected_targets": 14,
+      "losses_per_target": [
+        1,
+        1,
+        1,
+        1,
+        2,
+        3,
+        5,
+        5,
+        5,
+        6,
+        28,
+        65,
+        95,
+        150
+      ],
+      "affected_removals": 202,
+      "profiles": {
+        "second": 147,
+        "first": 95,
+        "both": 126
+      }
+    },
+    "score": {
+      "regular": {
+        "held": 6504,
+        "correct": 1582,
+        "wrong": 14,
+        "unsupported": 216,
+        "wrong_targets": 5
+      },
+      "strict": {
+        "held": 6872,
+        "correct": 1226,
+        "wrong": 2,
+        "unsupported": 216,
+        "wrong_targets": 2
+      },
+      "regular_control": {
+        "held": 6519,
+        "correct": 1581,
+        "unsupported": 216,
+        "wrong_targets": 0
+      },
+      "strict_control": {
+        "held": 6875,
+        "correct": 1225,
+        "unsupported": 216,
+        "wrong_targets": 0
+      }
+    },
+    "without_two": "f4028a89ee1329e7f9ec072b8fa8e0982fdc75902188f9a813f0cf8ca09dfe71",
+    "unsupported_pairs": 6,
+    "total_pairs": 231,
+    "total_targets": 36,
+    "studio_recount": true
+  },
+  "two_loss_recheck": {
+    "decisions": "fa9c2e91e99a854ddfceb598ab31b6f526ff6154dc31b4022cf6d5f372e20637",
+    "combined": {
+      "later": {
+        "regular": {
+          "held": 4153,
+          "correct": 785,
+          "unsupported": 132,
+          "wrong": 12
+        },
+        "strict": {
+          "held": 4408,
+          "correct": 541,
+          "unsupported": 132,
+          "wrong": 1
+        },
+        "regular_control": {
+          "held": 4165,
+          "correct": 785,
+          "unsupported": 132
+        },
+        "strict_control": {
+          "held": 4409,
+          "correct": 541,
+          "unsupported": 132
+        }
+      },
+      "old": {
+        "regular": {
+          "held": 2351,
+          "correct": 797,
+          "wrong": 2,
+          "unsupported": 84
+        },
+        "strict": {
+          "held": 2464,
+          "correct": 685,
+          "wrong": 1,
+          "unsupported": 84
+        },
+        "regular_control": {
+          "held": 2354,
+          "correct": 796,
+          "unsupported": 84
+        },
+        "strict_control": {
+          "held": 2466,
+          "correct": 684,
+          "unsupported": 84
+        }
+      }
+    },
+    "per_profile_mismatches": 0,
+    "aggregate_control_mismatches": 0,
+    "studio_recount": true
+  },
+  "control_availability": {
+    "plan": "6123b9cfda7d0360d85532dd24f811608ff1046d0672fbdece84bcc196ba16b0",
+    "counts": {
+      "correct_never": 1581,
+      "wrong_conditional": 14,
+      "correct_conditional": 1
+    },
+    "targets": {
+      "correct_never": 15,
+      "wrong_conditional": 5,
+      "correct_conditional": 1
+    },
+    "explanation": {
+      "correct_with_0_veto_sources": 1581,
+      "wrong_with_1_veto_sources": 2,
+      "correct_with_1_veto_sources": 1,
+      "wrong_with_2_veto_sources": 6,
+      "wrong_with_3_veto_sources": 6
+    },
+    "digest": "fa9c2e91e99a854ddfceb598ab31b6f526ff6154dc31b4022cf6d5f372e20637",
+    "studio_recount": true
+  },
+  "cpu_project_regression": {
+    "fingerprint": "7722cf21c8ca0e427edb8a4a601b675116b8f7018385da8c7944f5ce06912932",
+    "groups": [
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 94,
+        "skipped": 0,
+        "total": 94
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 109,
+        "skipped": 0,
+        "total": 109
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 126,
+        "skipped": 1,
+        "total": 127
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 94,
+        "skipped": 0,
+        "total": 94
+      }
+    ],
+    "complete": true,
+    "ran": 3,
+    "reused": 1,
+    "totals": {
+      "passed": 423,
+      "failed": 0,
+      "skipped": 1,
+      "expected_or_todo": 0,
+      "total": 424
+    },
+    "model_calls": 0
+  },
+  "checkpoint": [
+    {
+      "ran": 1,
+      "reused": 0
+    },
+    {
+      "ran": 3,
+      "reused": 1
+    },
+    {
+      "ran": 0,
+      "reused": 4
+    }
+  ],
+  "initial_timeout_group": 2,
+  "separate_host_node_check": "passed",
+  "overlapping_targeted_checks": 6
+}

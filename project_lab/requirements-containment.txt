@@ -1,0 +1,2 @@
+# Optional synthetic CI workers on Linux only. Never imported by live project commands.
+landlock==1.0.0.dev5 --hash=sha256:6d72357f5dc23d64b3b3d976672b61af736281b8d34a5825c1a61b602f2df815

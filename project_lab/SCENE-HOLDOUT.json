@@ -1,0 +1,540 @@
+{
+  "attribution": "Perception Test validation, Copyright 2022 DeepMind Technologies Limited, CC BY 4.0. Derived selection, public labels, hashes and aggregate counts. https://github.com/google-deepmind/perception_test",
+  "av": {
+    "clock_or_pcm_mismatches": 0,
+    "metadata_payload_reads": 0,
+    "model_calls": 0,
+    "plan": "5aa6580b878358e9b10038acc4e5c7874bf05713eb0bcf47bf9ea819f98939fc",
+    "seal": "b46e144fcf0d94a950fd77bcab4b8f97b028c3d7c2eb0c7d4ef6a74be44a128d",
+    "stats": {
+      "actual_frames_over_if_enclosed": 4023,
+      "actual_frames_over_if_joined": 64,
+      "audio_seams": 64,
+      "audio_segments": 128,
+      "clock_frames": 15698,
+      "contained": 478,
+      "index_reports": 64,
+      "indexed_positions": 727,
+      "integral_samples": 5623840,
+      "marks_over_if_enclosed": 162,
+      "marks_over_if_joined": 3,
+      "seams": 64,
+      "sources": 32,
+      "timestamp_matches": 640,
+      "windows": 128
+    },
+    "studio_recount": true,
+    "temporary_removed": true
+  },
+  "base": "763296bfc482976777213d6de56aa71fe8087f41",
+  "code": "4e8f7093ee0463e88f50077c087cf5ac1b55c6d7",
+  "complete_clock": {
+    "aligned_audio_clips": 32,
+    "audio_frame_boundaries": 24476,
+    "constant_period_clips": 32,
+    "contained_full_frames": 10390,
+    "exact_at_start": 1,
+    "exact_display_frames": 15698,
+    "expected_audio_samples": 5623840,
+    "sound_duration_within_125ms": 32,
+    "sources": 32,
+    "time_bases": 19
+  },
+  "coverage": {
+    "external_inference": false,
+    "household_gpu": false,
+    "private_inputs": false,
+    "resident_studio": false,
+    "weights_updated": false,
+    "windows": false
+  },
+  "deletions": {
+    "code": "16bfdb49566faeefe9264c323da8cfd0ed37e0c8ddcc8c8aef4f3aa49675292e",
+    "comparisons": 5120,
+    "counts": {
+      "controls": {
+        "centroid": {
+          "changed_targets": 0,
+          "correct": 70,
+          "held": 90,
+          "wrong": 160
+        },
+        "regular": {
+          "changed_targets": 0,
+          "correct": 10,
+          "held": 220,
+          "wrong": 90
+        },
+        "regular_control": {
+          "changed_targets": 1,
+          "correct": 10,
+          "held": 229,
+          "held_to_wrong": 1,
+          "wrong": 81
+        },
+        "strict": {
+          "changed_targets": 0,
+          "correct": 10,
+          "held": 280,
+          "wrong": 30
+        },
+        "strict_control": {
+          "changed_targets": 1,
+          "correct": 10,
+          "held": 289,
+          "held_to_wrong": 1,
+          "wrong": 21
+        }
+      },
+      "teachers": {
+        "centroid": {
+          "changed_targets": 17,
+          "correct": 140,
+          "correct_to_held": 17,
+          "held": 221,
+          "held_to_correct": 3,
+          "held_to_wrong": 4,
+          "wrong": 343,
+          "wrong_to_held": 13,
+          "wrong_to_wrong": 1
+        },
+        "regular": {
+          "changed_targets": 15,
+          "correct": 32,
+          "held": 501,
+          "held_to_correct": 10,
+          "held_to_wrong": 12,
+          "wrong": 171,
+          "wrong_to_held": 39
+        },
+        "regular_control": {
+          "changed_targets": 15,
+          "correct": 32,
+          "held": 528,
+          "held_to_correct": 10,
+          "held_to_wrong": 8,
+          "wrong": 144,
+          "wrong_to_held": 40
+        },
+        "strict": {
+          "changed_targets": 9,
+          "correct": 12,
+          "correct_to_held": 10,
+          "held": 606,
+          "held_to_wrong": 25,
+          "wrong": 86,
+          "wrong_to_held": 5
+        },
+        "strict_control": {
+          "changed_targets": 9,
+          "correct": 12,
+          "correct_to_held": 10,
+          "held": 626,
+          "held_to_wrong": 25,
+          "wrong": 66,
+          "wrong_to_held": 3
+        }
+      }
+    },
+    "decisions": "b7e0aeda95b085a3d21535bddd354993827f3adf2f30817579ed13733a5fac7e",
+    "plan": "835311a4e8300717f33702a402924538a1d5d2dbb1e668cb4bf4e875b5539fe1",
+    "seal": "67e1f4546f0925e4377b597f64780d5ea5bf632130406c8948f8efe82e5a4aae",
+    "studio_recount": true
+  },
+  "diagnostics": {
+    "comparisons": 160,
+    "crosscheck": true,
+    "flat": 0,
+    "helper_sha256": "26618ac4867f28bd8bc21a2ca8d1f23c5ac6ac73664b6171278cba85a3410209",
+    "near_threshold": 0.99995,
+    "order_reversal": true,
+    "partitions": 4,
+    "plan": "f34ee96d05bb22e06ae2d138537c8f39f83d480e63ff72085e1bc66ac2047747",
+    "profile_reversal": true,
+    "profiles": [
+      {
+        "max_cosine": 0.9699962960260293,
+        "near_pairs": 0
+      },
+      {
+        "max_cosine": 0.9818599372510306,
+        "near_pairs": 0
+      }
+    ],
+    "prompt_sha256": [
+      "5a65e224364952cbaf70007b66a1f0da2054cde0a08976e0d597934c26020f30",
+      "10fc77afeb3ed25414362bcff2f2b68178ab11ce387b58fb52894cf685b939bb"
+    ],
+    "reasons": {
+      "centroid": {
+        "disagree": 9,
+        "suggested": 23
+      },
+      "regular": {
+        "disagree": 1,
+        "suggested": 10,
+        "withheld_by_encoder": 21
+      },
+      "regular_control": {
+        "disagree": 1,
+        "suggested": 9,
+        "withheld_by_encoder": 22
+      },
+      "strict": {
+        "suggested": 4,
+        "withheld_by_encoder": 28
+      },
+      "strict_control": {
+        "suggested": 3,
+        "withheld_by_encoder": 29
+      }
+    },
+    "seal": "67e1f4546f0925e4377b597f64780d5ea5bf632130406c8948f8efe82e5a4aae",
+    "text_votes": "6bb5406c0068d3f7208f5a96cd63fa54021bc269d19d08e4495e178350e8f60b"
+  },
+  "eligible_by_size_range": {
+    "0_32": {
+      "0": 32
+    },
+    "0_767": {
+      "0": 567,
+      "1": 200
+    },
+    "128_767": {
+      "0": 460,
+      "1": 179
+    },
+    "32_128": {
+      "0": 75,
+      "1": 21
+    }
+  },
+  "features": {
+    "cache": [
+      "five-displays/1",
+      "39d006ad732d217620fbe370d4d9c0871c0c7f340354e1b466166060513dca9b",
+      [
+        "ed78d71d7cb220e6c3524c9af723a28a0093f3b8cbf819f41df2abba7580cf83",
+        "a062bce4a0c272cc8daa27ab2f07f0b6e10fa6bf3851a2b3ca16ab39c4646bad"
+      ]
+    ],
+    "clips": 64,
+    "encodings": 640,
+    "refused_old_method": true,
+    "reopen": {
+      "image_encodings": 0,
+      "new": 0,
+      "reused": 64
+    },
+    "target_clock_positions": 160
+  },
+  "first_code": "7a63bc5aea4e0f8d23557b9f0629c89657219215",
+  "outcomes": {
+    "methods": {
+      "centroid": {
+        "correct": 7,
+        "held": 9,
+        "unavailable": 0,
+        "wrong": 16
+      },
+      "regular": {
+        "correct": 1,
+        "held": 22,
+        "unavailable": 0,
+        "wrong": 9
+      },
+      "regular_control": {
+        "correct": 1,
+        "held": 23,
+        "unavailable": 0,
+        "wrong": 8
+      },
+      "strict": {
+        "correct": 1,
+        "held": 28,
+        "unavailable": 0,
+        "wrong": 3
+      },
+      "strict_control": {
+        "correct": 1,
+        "held": 29,
+        "unavailable": 0,
+        "wrong": 2
+      }
+    },
+    "represented_classes": 1,
+    "seal": "67e1f4546f0925e4377b597f64780d5ea5bf632130406c8948f8efe82e5a4aae",
+    "targets": 32
+  },
+  "platform": "Linux CPU",
+  "post_score_counts": {
+    "labels": [
+      "living_bedroom",
+      "kitchen",
+      "outdoors",
+      "bathroom"
+    ],
+    "regular_and_text_same_error": {
+      "0_as_1": 6
+    },
+    "text_choices": {
+      "0": 4,
+      "1": 17,
+      "None": 11
+    }
+  },
+  "python": "3.12.14",
+  "reference_checksums": {
+    "core_paths": "6ac9fa8ce132b4479ec8e18004be1c7776027dc36a243f44f2a31349602abbbd",
+    "implementation": "33f4ba1da73c574febb67f76a1d31fc11df8a4a2dd67a3d616309756e84c6d46",
+    "packets": "e980c415cbb448384a8ce774b845e75fb7fd94b113d0757cceda4284d4df711e",
+    "reference": "a4b36af302ce1db8b3fe68e6f7846be8a5ce55d15592508d0fe5939b83b20607",
+    "whole": "38e1530ceb4a7f55a3263613558b6310c62128a693fa29845ae426ec736f4df7",
+    "windows": "809c9f5be55a5aa6415db28965212c0f33d9f15a03a62991b545a808a79d096c"
+  },
+  "regression": {
+    "continued": {
+      "complete": true,
+      "fingerprint": "fdb854cdedba0703c1fd449133c5f01eb73ef5de44948779073bea7f627fe623",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 94,
+          "skipped": 0,
+          "total": 94
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 109,
+          "skipped": 0,
+          "total": 109
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 126,
+          "skipped": 1,
+          "total": 127
+        },
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 101,
+          "skipped": 0,
+          "total": 101
+        }
+      ],
+      "model_calls": 0,
+      "ran": 3,
+      "reused": 1,
+      "totals": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "passed": 430,
+        "skipped": 1,
+        "total": 431
+      }
+    },
+    "first": {
+      "complete": false,
+      "fingerprint": "fdb854cdedba0703c1fd449133c5f01eb73ef5de44948779073bea7f627fe623",
+      "groups": [
+        {
+          "expected_or_todo": 0,
+          "failed": 0,
+          "format": "unittest",
+          "passed": 94,
+          "skipped": 0,
+          "total": 94
+        }
+      ],
+      "model_calls": 0,
+      "ran": 1,
+      "reused": 0,
+      "totals": {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "passed": 94,
+        "skipped": 0,
+        "total": 94
+      }
+    },
+    "first_resume_incomplete_group": 2,
+    "reopened": 4,
+    "separate_node_pass": 1
+  },
+  "secondary": {
+    "annotation": "174d3fa7ffa0958ae1d61311f85747dd5d0a9ae3d1e21c504dd4a47e723f78c3",
+    "by_class": {
+      "centroid": {
+        "living_bedroom": {
+          "correct": 7,
+          "held": 9,
+          "unavailable": 0,
+          "wrong": 16
+        }
+      },
+      "regular": {
+        "living_bedroom": {
+          "correct": 1,
+          "held": 22,
+          "unavailable": 0,
+          "wrong": 9
+        }
+      },
+      "regular_control": {
+        "living_bedroom": {
+          "correct": 1,
+          "held": 23,
+          "unavailable": 0,
+          "wrong": 8
+        }
+      },
+      "strict": {
+        "living_bedroom": {
+          "correct": 1,
+          "held": 28,
+          "unavailable": 0,
+          "wrong": 3
+        }
+      },
+      "strict_control": {
+        "living_bedroom": {
+          "correct": 1,
+          "held": 29,
+          "unavailable": 0,
+          "wrong": 2
+        }
+      },
+      "text": {
+        "living_bedroom": {
+          "correct": 4,
+          "held": 11,
+          "unavailable": 0,
+          "wrong": 17
+        }
+      }
+    },
+    "no_examples": {
+      "correct": 4,
+      "held": 11,
+      "unavailable": 0,
+      "wrong": 17
+    },
+    "profiles": {
+      "openclip32": {
+        "centroid": {
+          "correct": 7,
+          "held": 0,
+          "unavailable": 0,
+          "wrong": 25
+        },
+        "regular": {
+          "correct": 4,
+          "held": 10,
+          "unavailable": 0,
+          "wrong": 18
+        },
+        "strict": {
+          "correct": 2,
+          "held": 18,
+          "unavailable": 0,
+          "wrong": 12
+        }
+      },
+      "siglip": {
+        "centroid": {
+          "correct": 15,
+          "held": 0,
+          "unavailable": 0,
+          "wrong": 17
+        },
+        "regular": {
+          "correct": 4,
+          "held": 17,
+          "unavailable": 0,
+          "wrong": 11
+        },
+        "strict": {
+          "correct": 2,
+          "held": 25,
+          "unavailable": 0,
+          "wrong": 5
+        }
+      }
+    },
+    "studio_recount": true,
+    "transitions": {
+      "centroid_vs_regular": {
+        "correct_to_correct": 1,
+        "correct_to_held": 6,
+        "held_to_held": 9,
+        "wrong_to_held": 7,
+        "wrong_to_wrong": 9
+      },
+      "regular_vs_regular_control": {
+        "correct_to_correct": 1,
+        "held_to_held": 22,
+        "wrong_to_held": 1,
+        "wrong_to_wrong": 8
+      },
+      "regular_vs_strict": {
+        "correct_to_correct": 1,
+        "held_to_held": 22,
+        "wrong_to_held": 6,
+        "wrong_to_wrong": 3
+      },
+      "strict_vs_strict_control": {
+        "correct_to_correct": 1,
+        "held_to_held": 28,
+        "wrong_to_held": 1,
+        "wrong_to_wrong": 2
+      },
+      "text_vs_centroid": {
+        "correct_to_held": 2,
+        "correct_to_wrong": 2,
+        "held_to_correct": 3,
+        "held_to_held": 3,
+        "held_to_wrong": 5,
+        "wrong_to_correct": 4,
+        "wrong_to_held": 4,
+        "wrong_to_wrong": 9
+      },
+      "text_vs_regular": {
+        "correct_to_held": 4,
+        "held_to_held": 8,
+        "held_to_wrong": 3,
+        "wrong_to_correct": 1,
+        "wrong_to_held": 10,
+        "wrong_to_wrong": 6
+      }
+    }
+  },
+  "selection": {
+    "controls": 10,
+    "eligible": 767,
+    "enrollment": "900bbc01b5d12378b5cd58264321245fd42ed57fa497d487188cf08860d624fb",
+    "excluded": 208,
+    "exclusion_digest": "aca5ba867c906ed9551f2c5b168bf8d6e3a8f1656cf75651cde36c3882449c9a",
+    "manifest": "a4584ca9079d13d6ad1f208c8b6f35ef77c7d29578c6b8382968919d7621b369",
+    "pin": "f3cd2b04d073812bb445b69ed4984c10e6ce5e812d3e1778a8a09018cb8a7229",
+    "protocol": "66756ca37919dbb1db3ee903391be8a875ba8b8c5efa614e23b19dc1d2d6f5ed",
+    "range_bytes": 91947612,
+    "replacements": 0,
+    "targets": 32,
+    "teachers": 22
+  },
+  "versions": {
+    "Pillow": "13.0.0",
+    "av": "19.1.0",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3"
+  }
+}

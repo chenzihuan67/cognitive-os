@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import json
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 from cognitive_os import studio_tools as tools
@@ -29,13 +29,40 @@ def test(page,app):
     page.set_default_timeout(8000)
     page.on("dialog",lambda dialog:dialog.accept())
     expect(page.locator("#connection")).to_contain_text("已连接")
+    expect(page.locator("#vaultLink")).to_have_attribute("href","http://127.0.0.1:8765/vault")
+    expect(page.locator("#labLink")).to_have_attribute("href","http://127.0.0.1:8765/model-lab")
     page.click('[data-view="models"]')
     source=app.root.parent/"候选.safetensors"
     source.write_bytes(b"invalid")
     with patch("cognitive_os.model_assets.pick",return_value=[source]):
         page.click("#assetFiles")
         expect(page.locator("#assetCommit")).to_be_visible()
-        page.click("#assetCommit")
+        page.fill("#assetSource","fixture")
+        page.fill("#assetLicense","demo")
+        with patch.object(app.assets,"require_space",side_effect=ValueError("fixture full")):
+            page.click("#assetCommit")
+            retry=page.get_by_role("button",name="重新核对未完成的 1 项")
+            expect(retry).to_be_visible()
+        retry.click()
+        expect(page.locator("#assetSource")).to_have_value("fixture")
+        expect(page.locator("#assetLicense")).to_have_value("demo")
+        assert not app.assets.page()["items"]
+        gate=Event()
+        check=app.assets.check
+        def slow_disk():
+            if app.assets.status().get("phase_bytes")==3:
+                gate.wait(15)
+            check()
+        with patch("cognitive_os.model_assets.CHUNK",3),patch.object(app.assets,"check",slow_disk):
+            try:
+                page.click("#assetCommit")
+                bar=page.get_by_role("progressbar",name="暂存新副本")
+                expect(bar).to_have_attribute("value","3")
+                expect(bar).to_have_attribute("max","7")
+                expect(page.locator("#assetJob")).to_contain_text("3 B / 7 B")
+                check_width(page)
+            finally:
+                gate.set()
         rows=page.locator("#assetRows")
         expect(rows).to_contain_text("结构异常")
         check_width(page)
@@ -54,6 +81,8 @@ def test(page,app):
         expect(rows).to_contain_text("回收站为空")
         assert source.read_bytes()==b"invalid"
     page.click('[data-view="studio"]')
+    if page.locator("#customProject").get_attribute("open") is None:
+        page.locator("#customProject > summary").click()
     page.fill("#title","创意笔记")
     page.click("#create")
     expect(page.locator("#editor")).to_be_visible()
@@ -75,6 +104,8 @@ def test(page,app):
     page.click('[data-kind="text"]')
     expect(page.locator("#input")).to_have_value("保留草稿")
     page.click("#newProject")
+    if page.locator("#customProject").get_attribute("open") is None:
+        page.locator("#customProject > summary").click()
     page.fill("#title","脚本工作室")
     page.click("#create")
     expect(page.locator("#projectName")).to_have_text("脚本工作室")
@@ -85,12 +116,14 @@ def test(page,app):
     expect(page.locator("#status")).to_contain_text("已结项")
     expect(page.locator("#compose")).to_be_hidden()
     page.reload()
+    # Reopen the archived project explicitly; normal startup resumes an active one.
+    page.get_by_role("button",name="创意笔记").click()
     page.get_by_text("下载成果").wait_for()
     page.get_by_role("button",name="脚本工作室").click()
     pid=app.snapshot()["projects"][0]["id"]
     model=dict(name="qwen3.5:9b",digest="a"*64,bytes=6550825550)
     devices=dict(models=[dict(name="other",digest="b"*64),model],
-                 gpu=dict(devices=[dict(name="NVIDIA GeForce RTX 3090",memory_total_mib=24576,memory_free_mib=16700)]),
+                 gpu=dict(status="ok",devices=[dict(name="NVIDIA GeForce RTX 3090",memory_total_mib=24576,memory_free_mib=16700)]),
                  loaded={model["name"]:dict(bytes=5800000000,digest=model["digest"])},images=None,ffmpeg=False)
     with patch.object(tools,"describe",return_value=model),patch.object(tools,"preflight"),patch.object(
             tools,"diagnostics",return_value=devices),patch.object(tools,"api",side_effect=TimeoutError):
@@ -112,7 +145,7 @@ def test(page,app):
         expect(page.locator("#source")).to_have_value("source")
         expect(page.locator("#minimum")).to_have_value("10240")
         assert app.snapshot()["tasks"][0]["state"]=="abandoned"
-        with patch.object(tools,"api",return_value=dict(done=True,model=model["name"],done_reason="stop",
+        with patch.object(tools,"resident",return_value=devices["loaded"]), patch.object(tools,"api",return_value=dict(done=True,model=model["name"],done_reason="stop",
                     response="### 分镜草稿\n**夜行** <script>alert(1)</script>")):
             page.click("#submit")
             expect(page.locator("#preview h3")).to_have_text("分镜草稿")
@@ -131,6 +164,7 @@ def test(page,app):
         screenshot(page,"mobile")
         page.click("#menu")
         page.click('[data-view="models"]')
+        page.click('[data-model-tab="runtime"]')
         expect(page.locator("#inventory .modelCard")).to_have_count(2)
         page.click('[data-kind="unload"]')
         expect(page.locator("#model")).to_have_value(model["name"])
@@ -218,6 +252,8 @@ def image_library(page,app,url):
         page.goto(url)
         expect(page.locator("#connection")).to_contain_text("已连接")
         page.click("#newProject")
+        if page.locator("#customProject").get_attribute("open") is None:
+            page.locator("#customProject > summary").click()
         page.fill("#title","图像工作流")
         page.click("#create")
         expect(page.locator("#projectName")).to_have_text("图像工作流")
@@ -242,9 +278,11 @@ def image_library(page,app,url):
         check_width(page)
         screenshot(page,"sdxl")
         page.click("#queue")
-        expect(page.locator("#status")).to_contain_text("已排队")
-        task=next(json.loads(t["spec"]) for t in app.snapshot()["tasks"] if
-                  json.loads(t["spec"]).get("model",{}).get("workflow")=="sdxl-v1")
+        expect(page.locator("#status")).to_contain_text("已登记")
+        row=next(t for t in app.snapshot()["tasks"] if
+                 json.loads(t["spec"]).get("model",{}).get("workflow")=="sdxl-v1")
+        assert row["state"]=="queued"
+        task=json.loads(row["spec"])
         assert task["strength"]==0.65 and task["model"]["lora"]["label"]=="style.safetensors"
         assert not errors,errors
         print("PASS: SDXL and LoRA selection, deployment, draft and authorized queue")
@@ -252,10 +290,11 @@ def image_library(page,app,url):
 
 with TemporaryDirectory() as tmp,sync_playwright() as pw:
     app=Studio(initialize(Path(tmp)/"demo"))
-    http,url=server(app)
+    http,url=server(app, companion_port=8765)
     Thread(target=http.serve_forever,daemon=True).start()
     try:
-        browser=pw.chromium.launch()
+        local_exe=os.getenv("STUDIO_CHROMIUM_EXECUTABLE")
+        browser=pw.chromium.launch(**({"executable_path":local_exe} if local_exe else {}))
         page=browser.new_page()
         page.goto(url)
         # No dependency on the runner's own local services or TCP refusal latency.

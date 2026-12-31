@@ -1,0 +1,1862 @@
+{
+  "scope": "Public or synthetic fixtures only. Whole-video presentation marks are not a recognition score. No personal GPU result or private media clearance.",
+  "frames": {
+    "commit": "6b0655613aa8a17fb4c3627daa2f7164cd7c5e06",
+    "default_commit": "f49af54a38f97744a0af907321e71ac8519649b9",
+    "default": {
+      "encodings": 196,
+      "old_binding_denied": true,
+      "original_mp4": true,
+      "profiles": [
+        "openclip32",
+        "siglip"
+      ],
+      "protocol": 3,
+      "replayed": true,
+      "review_model_calls": 0,
+      "summary": [
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "count": 14,
+          "name": "video_10277",
+          "positions": [
+            1,
+            4,
+            6,
+            8,
+            11
+          ]
+        },
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "count": 12,
+          "name": "video_5381",
+          "positions": [
+            1,
+            3,
+            5,
+            8,
+            10
+          ]
+        },
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "count": 18,
+          "name": "video_7262",
+          "positions": [
+            2,
+            5,
+            8,
+            11,
+            15
+          ]
+        },
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "center_agreement": false,
+          "count": 16,
+          "name": "video_7305",
+          "positions": [
+            1,
+            4,
+            7,
+            10,
+            13
+          ],
+          "status": "insufficient"
+        },
+        {
+          "at_mark": [
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "count": 22,
+          "name": "video_8746",
+          "positions": [
+            2,
+            6,
+            10,
+            14,
+            18
+          ]
+        },
+        {
+          "at_mark": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "center_agreement": true,
+          "count": 16,
+          "name": "video_8902",
+          "positions": [
+            1,
+            4,
+            7,
+            10,
+            13
+          ],
+          "status": "insufficient"
+        }
+      ],
+      "swapped_profiles_match": true,
+      "targets": [
+        "video_8902",
+        "video_7305"
+      ],
+      "teaching": [
+        "video_8746",
+        "video_5381",
+        "video_7262",
+        "video_10277"
+      ],
+      "withdrawal_blocked": true
+    },
+    "marked": {
+      "encodings": 254,
+      "old_binding_denied": true,
+      "original_mp4": true,
+      "profiles": [
+        "openclip32",
+        "siglip"
+      ],
+      "protocol": 3,
+      "replayed": true,
+      "review_model_calls": 0,
+      "summary": [
+        {
+          "at_mark": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "count": 19,
+          "name": "video_10277",
+          "positions": [
+            2,
+            5,
+            9,
+            12,
+            15
+          ]
+        },
+        {
+          "at_mark": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "count": 17,
+          "name": "video_5381",
+          "positions": [
+            2,
+            5,
+            8,
+            11,
+            14
+          ]
+        },
+        {
+          "at_mark": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "count": 23,
+          "name": "video_7262",
+          "positions": [
+            2,
+            6,
+            11,
+            15,
+            19
+          ]
+        },
+        {
+          "at_mark": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "center_agreement": false,
+          "checks": [
+            "source_sensitive",
+            "source_sensitive"
+          ],
+          "count": 21,
+          "name": "video_7305",
+          "positions": [
+            2,
+            6,
+            10,
+            14,
+            18
+          ],
+          "reason": "withheld",
+          "status": "insufficient"
+        },
+        {
+          "at_mark": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "count": 26,
+          "name": "video_8746",
+          "positions": [
+            2,
+            7,
+            12,
+            17,
+            22
+          ]
+        },
+        {
+          "at_mark": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "center_agreement": true,
+          "checks": [
+            "source_sensitive",
+            null
+          ],
+          "count": 21,
+          "name": "video_8902",
+          "positions": [
+            2,
+            6,
+            10,
+            14,
+            18
+          ],
+          "reason": "withheld",
+          "status": "insufficient"
+        }
+      ],
+      "swapped_profiles_match": true,
+      "targets": [
+        "video_8902",
+        "video_7305"
+      ],
+      "teaching": [
+        "video_8746",
+        "video_5381",
+        "video_7262",
+        "video_10277"
+      ],
+      "withdrawal_blocked": true
+    },
+    "counts": {
+      "video_10277": {
+        "previous": 14,
+        "current": 19,
+        "additional": 5,
+        "matched_clock": true,
+        "previous_units_read": true
+      },
+      "video_5381": {
+        "previous": 12,
+        "current": 17,
+        "additional": 5,
+        "matched_clock": true,
+        "previous_units_read": true
+      },
+      "video_7262": {
+        "previous": 18,
+        "current": 23,
+        "additional": 5,
+        "matched_clock": true,
+        "previous_units_read": true
+      },
+      "video_7305": {
+        "previous": 16,
+        "current": 21,
+        "additional": 5,
+        "matched_clock": true,
+        "previous_units_read": true
+      },
+      "video_8746": {
+        "previous": 22,
+        "current": 26,
+        "additional": 4,
+        "matched_clock": true,
+        "previous_units_read": false
+      },
+      "video_8902": {
+        "previous": 16,
+        "current": 21,
+        "additional": 5,
+        "matched_clock": true,
+        "previous_units_read": true
+      }
+    },
+    "vector_comparison": {
+      "exclude_withdrawn_old_source": true,
+      "full_display_clock": {
+        "openclip32": {
+          "byte_identical": 30,
+          "count": 30,
+          "max_abs": 0.0,
+          "min_cosine": 0.9999999999999998
+        },
+        "siglip": {
+          "byte_identical": 30,
+          "count": 30,
+          "max_abs": 0.0,
+          "min_cosine": 0.9999999999999998
+        }
+      },
+      "retained_before_withdrawal_check": {
+        "byte_identical": 152,
+        "count": 152,
+        "max_abs": 0.0,
+        "min_cosine": 0.9999999999999998
+      }
+    },
+    "clock": {
+      "av": "19.1.0",
+      "clips": 22,
+      "cpu": 0,
+      "elapsed_ms": 182632,
+      "expected_marks": 110,
+      "frames": 10779,
+      "manifest": "b0406a6166281fc3679f6c2489a719d3fad6b39a2053b14845554cf697831732",
+      "marks": 110,
+      "model_calls": 0,
+      "numpy": "2.5.5",
+      "passed": 22,
+      "revision": "6b0655613aa8a17fb4c3627daa2f7164cd7c5e06",
+      "selected": 498,
+      "unfinished": []
+    },
+    "clock_sha256": "8ccdaea4fd5ba4a9c591542f6a1832482a69b591a878d111b9ebe4bef3906eac",
+    "public_frame_checks": {
+      "video_10189": {
+        "time_base": [
+          1,
+          15360
+        ],
+        "duration": 244224,
+        "got": [
+          24064,
+          73216,
+          121856,
+          170496,
+          219648
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          15,
+          19
+        ],
+        "decoded_frames": 477,
+        "selected": 22
+      },
+      "video_10426": {
+        "time_base": [
+          1,
+          29987
+        ],
+        "duration": 442000,
+        "got": [
+          44000,
+          132000,
+          221000,
+          309000,
+          397000
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          14,
+          18
+        ],
+        "decoded_frames": 442,
+        "selected": 21
+      },
+      "video_1370": {
+        "time_base": [
+          1,
+          11842
+        ],
+        "duration": 145600,
+        "got": [
+          14400,
+          43600,
+          72800,
+          101600,
+          130800
+        ],
+        "positions": [
+          2,
+          5,
+          9,
+          12,
+          16
+        ],
+        "decoded_frames": 364,
+        "selected": 19
+      },
+      "video_2141": {
+        "time_base": [
+          1,
+          29561
+        ],
+        "duration": 499000,
+        "got": [
+          49000,
+          149000,
+          249000,
+          349000,
+          449000
+        ],
+        "positions": [
+          2,
+          7,
+          11,
+          15,
+          20
+        ],
+        "decoded_frames": 499,
+        "selected": 23
+      },
+      "video_27": {
+        "time_base": [
+          1,
+          15360
+        ],
+        "duration": 176640,
+        "got": [
+          17408,
+          52736,
+          88064,
+          123392,
+          158720
+        ],
+        "positions": [
+          2,
+          5,
+          8,
+          12,
+          15
+        ],
+        "decoded_frames": 345,
+        "selected": 18
+      },
+      "video_2751": {
+        "time_base": [
+          1,
+          19184
+        ],
+        "duration": 252800,
+        "got": [
+          24960,
+          75520,
+          126080,
+          176640,
+          227200
+        ],
+        "positions": [
+          2,
+          5,
+          9,
+          13,
+          16
+        ],
+        "decoded_frames": 395,
+        "selected": 20
+      },
+      "video_2757": {
+        "time_base": [
+          1,
+          12008
+        ],
+        "duration": 274400,
+        "got": [
+          27200,
+          82000,
+          137200,
+          192000,
+          246800
+        ],
+        "positions": [
+          3,
+          8,
+          14,
+          19,
+          25
+        ],
+        "decoded_frames": 686,
+        "selected": 29
+      },
+      "video_2829": {
+        "time_base": [
+          1,
+          29979
+        ],
+        "duration": 953000,
+        "got": [
+          95000,
+          285000,
+          476000,
+          667000,
+          857000
+        ],
+        "positions": [
+          4,
+          11,
+          18,
+          26,
+          33
+        ],
+        "decoded_frames": 953,
+        "selected": 38
+      },
+      "video_3324": {
+        "time_base": [
+          1,
+          30023
+        ],
+        "duration": 450000,
+        "got": [
+          45000,
+          135000,
+          225000,
+          315000,
+          405000
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          14,
+          18
+        ],
+        "decoded_frames": 450,
+        "selected": 21
+      },
+      "video_3590": {
+        "time_base": [
+          1,
+          15360
+        ],
+        "duration": 226304,
+        "got": [
+          22528,
+          67584,
+          113152,
+          158208,
+          203264
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          14,
+          18
+        ],
+        "decoded_frames": 442,
+        "selected": 21
+      },
+      "video_3848": {
+        "time_base": [
+          1,
+          29603
+        ],
+        "duration": 374000,
+        "got": [
+          37000,
+          112000,
+          187000,
+          261000,
+          336000
+        ],
+        "positions": [
+          2,
+          5,
+          9,
+          12,
+          16
+        ],
+        "decoded_frames": 374,
+        "selected": 19
+      },
+      "video_3925": {
+        "time_base": [
+          1,
+          30081
+        ],
+        "duration": 647000,
+        "got": [
+          64000,
+          194000,
+          323000,
+          452000,
+          582000
+        ],
+        "positions": [
+          3,
+          8,
+          13,
+          18,
+          23
+        ],
+        "decoded_frames": 647,
+        "selected": 27
+      },
+      "video_5498": {
+        "time_base": [
+          1,
+          15360
+        ],
+        "duration": 222720,
+        "got": [
+          22016,
+          66560,
+          111104,
+          155648,
+          200192
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          14,
+          18
+        ],
+        "decoded_frames": 435,
+        "selected": 21
+      },
+      "video_5818": {
+        "time_base": [
+          1,
+          30023
+        ],
+        "duration": 692000,
+        "got": [
+          69000,
+          207000,
+          346000,
+          484000,
+          622000
+        ],
+        "positions": [
+          3,
+          8,
+          14,
+          20,
+          25
+        ],
+        "decoded_frames": 692,
+        "selected": 29
+      },
+      "video_6069": {
+        "time_base": [
+          1,
+          30251
+        ],
+        "duration": 502000,
+        "got": [
+          50000,
+          150000,
+          251000,
+          351000,
+          451000
+        ],
+        "positions": [
+          2,
+          6,
+          11,
+          15,
+          19
+        ],
+        "decoded_frames": 502,
+        "selected": 23
+      },
+      "video_6814": {
+        "time_base": [
+          1,
+          29603
+        ],
+        "duration": 395000,
+        "got": [
+          39000,
+          118000,
+          197000,
+          276000,
+          355000
+        ],
+        "positions": [
+          2,
+          5,
+          9,
+          13,
+          16
+        ],
+        "decoded_frames": 395,
+        "selected": 20
+      },
+      "video_6883": {
+        "time_base": [
+          1,
+          30011
+        ],
+        "duration": 484000,
+        "got": [
+          48000,
+          145000,
+          242000,
+          338000,
+          435000
+        ],
+        "positions": [
+          2,
+          6,
+          11,
+          15,
+          19
+        ],
+        "decoded_frames": 484,
+        "selected": 23
+      },
+      "video_7305": {
+        "time_base": [
+          1,
+          30037
+        ],
+        "duration": 436000,
+        "got": [
+          43000,
+          130000,
+          218000,
+          305000,
+          392000
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          14,
+          18
+        ],
+        "decoded_frames": 436,
+        "selected": 21
+      },
+      "video_8902": {
+        "time_base": [
+          1,
+          11996
+        ],
+        "duration": 178400,
+        "got": [
+          17600,
+          53200,
+          89200,
+          124800,
+          160400
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          14,
+          18
+        ],
+        "decoded_frames": 446,
+        "selected": 21
+      },
+      "video_897": {
+        "time_base": [
+          1,
+          15360
+        ],
+        "duration": 210432,
+        "got": [
+          20992,
+          62976,
+          104960,
+          146944,
+          188928
+        ],
+        "positions": [
+          2,
+          6,
+          9,
+          13,
+          17
+        ],
+        "decoded_frames": 411,
+        "selected": 20
+      },
+      "video_9057": {
+        "time_base": [
+          1,
+          11996
+        ],
+        "duration": 189600,
+        "got": [
+          18800,
+          56800,
+          94800,
+          132400,
+          170400
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          15,
+          19
+        ],
+        "decoded_frames": 474,
+        "selected": 22
+      },
+      "video_9628": {
+        "time_base": [
+          1,
+          19216
+        ],
+        "duration": 275200,
+        "got": [
+          27520,
+          82560,
+          137600,
+          192640,
+          247680
+        ],
+        "positions": [
+          2,
+          6,
+          10,
+          13,
+          16
+        ],
+        "decoded_frames": 430,
+        "selected": 20
+      }
+    },
+    "synthetic": {
+      "changes": [
+        10,
+        12,
+        35,
+        60,
+        87,
+        90
+      ],
+      "codec": "mpeg4",
+      "extra": [
+        30,
+        70
+      ],
+      "format": "mp4",
+      "fps": 25,
+      "marks": [
+        10,
+        30,
+        50,
+        70,
+        90
+      ],
+      "model_calls": 0,
+      "new": [
+        0,
+        10,
+        12,
+        25,
+        30,
+        35,
+        50,
+        60,
+        70,
+        75,
+        87,
+        90,
+        99
+      ],
+      "old": [
+        0,
+        10,
+        12,
+        25,
+        35,
+        50,
+        60,
+        75,
+        87,
+        90,
+        99
+      ],
+      "original_pixels_and_spans_retained": 11,
+      "periodic": [
+        0,
+        25,
+        50,
+        75
+      ],
+      "revision": "6b0655613aa8a17fb4c3627daa2f7164cd7c5e06",
+      "synthetic": true,
+      "terminal": 99,
+      "total": 100
+    },
+    "compatibility": {
+      "base": "f49af54",
+      "new": "6b06556",
+      "synthetic_only": true,
+      "legacy_replay": {
+        "same_head": true,
+        "same_inventory": true,
+        "same_report": true,
+        "old_exact": 0
+      },
+      "legacy_duplicate": {
+        "same_item": true,
+        "recipe_conflict": "ValueError duplicate or revoked",
+        "scope_conflict": "ValueError duplicate or revoked",
+        "unchanged": true
+      },
+      "vfr_invalid": {
+        "result": "ValueError scene marks share a frame",
+        "same_head": true,
+        "same_inventory": true
+      },
+      "vfr_valid": {
+        "count": 9,
+        "marks": 5,
+        "equal_pts": true,
+        "stale_owner": "ValueError wrong project or stale revision"
+      },
+      "marked_duplicate": {
+        "same_item": true,
+        "recipe_conflict": "ValueError duplicate or revoked",
+        "scope_conflict": "ValueError duplicate or revoked",
+        "unchanged": true
+      },
+      "pre_resume": "ValueError incomplete index",
+      "post_resume": {
+        "counts": [
+          [
+            29,
+            9
+          ],
+          [
+            29,
+            9
+          ]
+        ],
+        "exact": 5,
+        "old_binding": "ValueError request changed",
+        "unchanged_original": true
+      },
+      "withdrawn": {
+        "old_owner": "ValueError wrong project or stale revision",
+        "same_mode": "ValueError duplicate or revoked",
+        "default_mode": "ValueError duplicate or revoked",
+        "old_binding": "KeyError"
+      },
+      "remaining_legacy_unchanged": true,
+      "cleaned": true
+    }
+  },
+  "split": {
+    "commit": "7fddb6151c1734360a05c231080f6163945e8f8c",
+    "synthetic_pcm_before": {
+      "acoustic_timing_confirmed": false,
+      "actual_model_calls": 0,
+      "all_millisecond_cues_verified": 8,
+      "all_synthetic_segment_times_verified": 8,
+      "different_profile_distinct": true,
+      "drift_same_model_revision": true,
+      "identical_caption_speech_units": true,
+      "linked_active_suggestions": 0,
+      "marked_frames": 13,
+      "original_frames": 8,
+      "playback_clock_checked": true,
+      "same_model_caption_dependency_only_distinct": true,
+      "same_pcm_different_video_model_scene_votes": 1,
+      "same_pcm_same_file": true,
+      "same_profile_distinct": false,
+      "stale_view_blocked": true,
+      "suggestions_after_bridge_pause": 1,
+      "suggestions_after_bridge_restore": 0,
+      "suggestions_after_bridge_withdraw": 1,
+      "suggestions_after_second_withdraw": 0,
+      "temporary_project_removed": true,
+      "withdrawn_reimport_blocked": true
+    },
+    "synthetic_pcm_after": {
+      "acoustic_timing_confirmed": false,
+      "actual_model_calls": 0,
+      "all_millisecond_cues_verified": 8,
+      "all_synthetic_segment_times_verified": 8,
+      "different_profile_distinct": true,
+      "drift_same_model_revision": true,
+      "identical_caption_speech_units": true,
+      "linked_active_suggestions": 0,
+      "marked_frames": 13,
+      "original_frames": 8,
+      "playback_clock_checked": true,
+      "post_pause_suspended_speech": 2,
+      "preview_suggestions_added": 0,
+      "preview_suspended_speech": 2,
+      "prior_corrections_preserved": true,
+      "same_model_caption_dependency_only_distinct": true,
+      "same_pcm_different_video_model_scene_votes": 1,
+      "same_pcm_same_file": true,
+      "same_profile_distinct": false,
+      "stale_view_blocked": true,
+      "suggestions_after_bridge_pause": 0,
+      "suggestions_after_bridge_restore": 0,
+      "suggestions_after_bridge_withdraw": 0,
+      "suggestions_after_second_withdraw": 0,
+      "temporary_project_removed": true,
+      "untaught_target_unchanged": true,
+      "withdrawn_reimport_blocked": true
+    },
+    "enumeration": {
+      "measured": {
+        "remove_active_calls": 83820,
+        "appended_non_teaching_speech_revisions": 24672,
+        "calls_pausing_0": 70260,
+        "eligible_before": 7380,
+        "eligible_naive_deletion": 11772,
+        "eligible_after": 7140,
+        "eligible_kept": 7140,
+        "new_after": 0,
+        "calls_pausing_2": 11112,
+        "calls_pausing_1": 2448
+      },
+      "comparison": {
+        "removals": 14420,
+        "component_splits": 2360,
+        "cases": 164940,
+        "new_support_pairs": 4392,
+        "new_after_suspending_split_speech": 0,
+        "lost_preexisting_support_if_suspended": 240,
+        "new_due_to_target_becoming_independent": 2928
+      },
+      "changed_pcm_results": {
+        "suggestions_after_bridge_pause": [
+          1,
+          0
+        ],
+        "suggestions_after_bridge_withdraw": [
+          1,
+          0
+        ]
+      },
+      "supports_prediction": true,
+      "note": "Synthetic source partition enumeration only. 83,820 calls cover 164,940 candidate target and two-teacher combinations. The two-teacher pairs have the same correction, no dissent and a single scope.",
+      "sources": {
+        "media_lab/library.py": "89a258b8655f33f82e688eae3dbaafdfba9792732f1d29b4640f249f96b86c71",
+        "project_lab/project.py": "765b9d9ae9daa799b0da531b5bd0836e11d5614e8407f2ac24e003850b06d793",
+        "project_lab/origins.py": "28fc1ec20f6456081d33be0d019b9e582fa8bc169a115810681b77e0df667dc0",
+        "project_lab/impact.py": "888cbd1776c8ab8966762d157f581c5f8edf01ec156287846cf32edc46852d0c",
+        "project_lab/impacts_trial.py": "1f88d5fbccee57d1650cdeec259558e86e18c2c752a018d95a047c92811ea502",
+        "media_lab/decode.py": "56973bc35c90d87ffc7f8c9ef6535b9e8de99c6f395f21471905b6b86c083c18",
+        "media_lab/speech_review.py": "f1f2ad5887365a574c2479e58fb86b3c5c8d51924d8396f012f1f204a0ae5d5e"
+      }
+    },
+    "sha256": "f8f44de12167769093d2edb3842258ea18e03aebb5af44594cfc0105dd4c5259",
+    "separate_traversal": {
+      "consecutive": {
+        "graphs": 2444,
+        "removals": 58656,
+        "sequences": 29328,
+        "suspensions": 2784
+      },
+      "paired": {
+        "calls": 83820,
+        "cases": 164940,
+        "eligible_after": 7140,
+        "eligible_before": 7380,
+        "new_after": 0,
+        "new_naive": 4392,
+        "withheld": 240
+      },
+      "synthetic": true
+    },
+    "portable_original_videos": {
+      "traces": {
+        "active": 5,
+        "withdrawn": 1,
+        "profiles_ready": 2,
+        "vectors_per_profile": 76,
+        "payload_bytes": 389120,
+        "source_unchanged": true,
+        "withdrawn_lesson_refused": true,
+        "denied_file_absent": true,
+        "node_active_match": true,
+        "node_withdrawn_refused": true,
+        "checked_recovery": true,
+        "transferred_project_authority": false,
+        "portable_library_equal": true,
+        "exported_vectors": 0,
+        "model_calls": 0,
+        "temp_removed": true
+      },
+      "exact": {
+        "active": 5,
+        "withdrawn": 1,
+        "profiles_ready": 2,
+        "vectors_per_profile": 101,
+        "payload_bytes": 517120,
+        "source_unchanged": true,
+        "withdrawn_lesson_refused": true,
+        "denied_file_absent": true,
+        "node_active_match": true,
+        "node_withdrawn_refused": true,
+        "checked_recovery": true,
+        "transferred_project_authority": false,
+        "portable_library_equal": true,
+        "exported_vectors": 0,
+        "model_calls": 0,
+        "temp_removed": true
+      }
+    },
+    "linux": {
+      "first": {
+        "fingerprint": "8df00d1c1279a8b6faeedb25b54b298108e7246a9272a5e8eda29612e9a79eeb",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 0,
+            "total": 61
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 61,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 61
+        },
+        "model_calls": 0
+      },
+      "continued": {
+        "fingerprint": "8df00d1c1279a8b6faeedb25b54b298108e7246a9272a5e8eda29612e9a79eeb",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 0,
+            "total": 61
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 79,
+            "skipped": 0,
+            "total": 79
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 112,
+            "skipped": 1,
+            "total": 113
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 85,
+            "skipped": 0,
+            "total": 85
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 337,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 338
+        },
+        "model_calls": 0
+      },
+      "reopened": {
+        "ran": 0,
+        "reused": 4,
+        "same_groups": true
+      },
+      "node_separate": {
+        "test": "project_lab.test_origins.Origins.test_portable_group_and_incomplete_transition",
+        "result": "ok"
+      },
+      "media": {
+        "suite": {
+          "status": "ok",
+          "log_bytes": 11707,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 113,
+            "skipped": 0,
+            "total": 113
+          }
+        },
+        "completed": 2,
+        "reopened": true,
+        "model_calls": 0,
+        "temporary_removed": true
+      }
+    }
+  },
+  "reserve": {
+    "commit": "cad8b88cd1ff8742c6f8557af9c66cdbf56b84d7",
+    "paired_withdrawal": {
+      "design": {
+        "baseline": "f9bd0513082120d26d5e1484cef19504397850e2c2b204bc54ac7ba792dfc3d2",
+        "config": "d3a2cb8b45b8c5665f401ec7e3ded1479efb62e9a43c458f6925f94b871ff742",
+        "protocol": "Re-evaluate the original source-and-frame guard from both frozen CPU caches for every pair of teaching video removals. Require at least two surviving references in each of the four original classes. Measure retained, held, changed and newly emitted decisions in each split. Do not tune a classifier or a decision boundary. Score only after sealing diagnostic predictions.",
+        "revision": "cad8b88"
+      },
+      "held": {
+        "distinct_affected": 7,
+        "distinct_affected_among_base": 1,
+        "distinct_errors": 4,
+        "original_accepted": 3,
+        "pairs_with_change": 94,
+        "pairs_with_error": 19,
+        "targets": 22,
+        "total": 5500,
+        "transitions": {
+          "new_correct": 64,
+          "new_wrong": 19,
+          "same": 730,
+          "still_held": 4667,
+          "turned_off": 20
+        }
+      },
+      "insufficient_per_class": 3,
+      "model_calls": 0,
+      "previous": {
+        "distinct_affected": 6,
+        "distinct_affected_among_base": 2,
+        "distinct_errors": 1,
+        "original_accepted": 5,
+        "pairs_with_change": 165,
+        "pairs_with_error": 2,
+        "targets": 14,
+        "total": 3500,
+        "transitions": {
+          "new_correct": 27,
+          "new_wrong": 2,
+          "same": 1061,
+          "still_held": 2221,
+          "turned_off": 189
+        }
+      },
+      "sealed": "ad874c8860841ca4585c227aaf80abe42d5388ddf8c1b1e36b580c3d2d018d33",
+      "studio": {
+        "counts": 10,
+        "hash": "033ae79ee1becc030349e09dbbfb20b1864213d9533598ac8bdc3f2390ecfbf8",
+        "matched": true,
+        "rows": 9000,
+        "temporary_removed": true
+      },
+      "tested_pairs": 250
+    },
+    "regression_cases_before": 2,
+    "failures_before": 2,
+    "related_cases_after": 8,
+    "failures_after": 0,
+    "public_voice": {
+      "actual_suspended": 2,
+      "actual_tiny_imports": 4,
+      "distinct_files": 4,
+      "history_after_suspend": [
+        64,
+        2,
+        1
+      ],
+      "inputs": {
+        "device": "cpu",
+        "engine": "asr",
+        "model": "tiny",
+        "public_slots": [
+          0,
+          2
+        ],
+        "silence_samples": 2560,
+        "source_manifest": "8e1a38057374d94161289329418b1dfa05ac556ace9b4260053d8b66e8514f44"
+      },
+      "last_grant_denied": true,
+      "lossless_pair_equal": true,
+      "matching_wav_flac_transcript_and_times": true,
+      "ordinary_edits_to_revision": 63,
+      "portable_withdraw_verified": true,
+      "preview_denied": true,
+      "preview_suspended": 2,
+      "restore_did_not_reteach": true,
+      "scope": "Temporary public speech plus deliberately synthetic teaching edits. No word or answer scoring.",
+      "subsequent_withdraw_verified": true,
+      "temporary_removed": true,
+      "timings_ms": [
+        12215,
+        8336,
+        5437,
+        6692
+      ],
+      "unchanged_on_denial": true,
+      "unit_counts": [
+        2,
+        2,
+        2,
+        1
+      ],
+      "unrelated_grant_preserved": true,
+      "verified_pcm_tracks": 3
+    },
+    "capacity": {
+      "atomic": true,
+      "limit_bytes": 4194304,
+      "model_calls": 0,
+      "operations": {
+        "preview": "blocked",
+        "standalone_withdraw": "blocked",
+        "trash": "blocked",
+        "withdraw": "blocked"
+      },
+      "project_bytes": 4194272,
+      "remaining_bytes": 32,
+      "roomy_fixture_control": true,
+      "synthetic": true,
+      "temporary_removed": true
+    },
+    "studio_cpu": {
+      "counts": {
+        "calls": 83820,
+        "cases": 164940,
+        "clips": 22,
+        "decoded": 10779,
+        "eligible_after": 7140,
+        "eligible_before": 7380,
+        "exactencodings": 254,
+        "exactheld": 2,
+        "exacthits": 30,
+        "hit": 110,
+        "new_after": 0,
+        "new_naive": 4392,
+        "selected": 498,
+        "slot0": 22,
+        "slot1": 22,
+        "slot2": 22,
+        "slot3": 22,
+        "slot4": 22,
+        "tracesencodings": 196,
+        "tracesheld": 2,
+        "traceshits": 1,
+        "withheld": 240
+      },
+      "matched": true,
+      "metrics": 22,
+      "model_calls": 0,
+      "payload": "cfe48df351e3c7f43c1ddcc007502e3f2f3a55093c74105392b4e632813a6d1c",
+      "rows": 388,
+      "temporary_removed": true
+    },
+    "linux": {
+      "first": {
+        "fingerprint": "82761d5e882719bbc844c6b41d26eab26f4314ac0665c273c0109c082a3e3a28",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 0,
+            "total": 61
+          }
+        ],
+        "complete": false,
+        "ran": 1,
+        "reused": 0,
+        "totals": {
+          "passed": 61,
+          "failed": 0,
+          "skipped": 0,
+          "expected_or_todo": 0,
+          "total": 61
+        },
+        "model_calls": 0
+      },
+      "continued": {
+        "fingerprint": "82761d5e882719bbc844c6b41d26eab26f4314ac0665c273c0109c082a3e3a28",
+        "groups": [
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 61,
+            "skipped": 0,
+            "total": 61
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 79,
+            "skipped": 0,
+            "total": 79
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 114,
+            "skipped": 1,
+            "total": 115
+          },
+          {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 85,
+            "skipped": 0,
+            "total": 85
+          }
+        ],
+        "complete": true,
+        "ran": 3,
+        "reused": 1,
+        "totals": {
+          "passed": 339,
+          "failed": 0,
+          "skipped": 1,
+          "expected_or_todo": 0,
+          "total": 340
+        },
+        "model_calls": 0
+      },
+      "reopened": {
+        "ran": 0,
+        "reused": 4,
+        "same_groups": true
+      },
+      "node_separate": {
+        "test": "project_lab.test_origins.Origins.test_portable_group_and_incomplete_transition",
+        "result": "ok"
+      },
+      "media": {
+        "suite": {
+          "status": "ok",
+          "log_bytes": 11707,
+          "counts": {
+            "expected_or_todo": 0,
+            "failed": 0,
+            "format": "unittest",
+            "passed": 113,
+            "skipped": 0,
+            "total": 113
+          }
+        },
+        "completed": 2,
+        "reopened": true,
+        "model_calls": 0,
+        "temporary_removed": true
+      }
+    }
+  },
+  "hosted": [
+    {
+      "run": 52070376497,
+      "commit": "6b0655613aa8a17fb4c3627daa2f7164cd7c5e06",
+      "jobs": [
+        {
+          "name": "public (ubuntu-24.04, 3.12)",
+          "job_id": 161003595723,
+          "conclusion": "success",
+          "tests": [
+            "Ran 113 tests in 5.317s",
+            "Ran 332 tests in 33.897s"
+          ],
+          "result": [
+            "OK",
+            "OK"
+          ]
+        },
+        {
+          "name": "public (windows-2022, 3.14)",
+          "job_id": 161003595944,
+          "conclusion": "success",
+          "tests": [
+            "Ran 113 tests in 41.232s",
+            "Ran 332 tests in 247.625s"
+          ],
+          "launcher": {
+            "manifest": "832dbd1be7a322300b5f5fd4a93e33c13da7b18523b1a7674bdac1e8d1090d88",
+            "cpu": {
+              "input_frames": 32,
+              "provider": "CPUExecutionProvider",
+              "query_inferences": 0,
+              "reference_images": 2,
+              "removed": true,
+              "resumed": 2,
+              "retrievals": 6,
+              "sampled_frames": 7,
+              "secondary_changes": 2,
+              "swapped_and_restored": true,
+              "unique_inputs": 26,
+              "withdrawal_blocked": 2
+            },
+            "groups": {
+              "learning": "pass",
+              "motion": "pass",
+              "recovery": "pass",
+              "review": "pass"
+            },
+            "gpu_confirmed": false
+          },
+          "result": [
+            "OK",
+            "OK"
+          ]
+        },
+        {
+          "name": "isolated-video",
+          "job_id": 161006046624,
+          "conclusion": "success",
+          "boundary": {
+            "distinct": true,
+            "matched": 14,
+            "temporary_removed": true,
+            "private_approved": false,
+            "sessions": [
+              {
+                "checks": {
+                  "appcontainer_token": true,
+                  "zero_capabilities": true,
+                  "positive_read": true,
+                  "job_membership": true,
+                  "single_process": true,
+                  "denied_read": true,
+                  "denied_write": true,
+                  "loopback_not_connected": true,
+                  "extra_process_denied": true
+                },
+                "cpu_verified": true,
+                "cross_lesson_denied": true,
+                "lesson_withdrawal": true
+              },
+              {
+                "checks": {
+                  "appcontainer_token": true,
+                  "zero_capabilities": true,
+                  "positive_read": true,
+                  "job_membership": true,
+                  "single_process": true,
+                  "denied_read": true,
+                  "denied_write": true,
+                  "loopback_not_connected": true,
+                  "extra_process_denied": true
+                },
+                "cpu_verified": true,
+                "cross_lesson_denied": true,
+                "lesson_withdrawal": true
+              }
+            ]
+          }
+        }
+      ],
+      "artifact_metadata": [
+        {
+          "name": "Cognitive-OS-Offline-Reader",
+          "bytes": 13688,
+          "digest": "sha256:2f0eec5bff41b6e42f5def34bbe90f4b505ac22deb258121598b033b32b3912d"
+        },
+        {
+          "name": "Cognitive-OS-Windows-Vision",
+          "bytes": 143679745,
+          "digest": "sha256:c72b9f1471e1e99ca583bf9962adc3faed2abdfa0dba7d9e14b9d83fcf344a3e"
+        }
+      ]
+    },
+    {
+      "run": 52070995129,
+      "commit": "7fddb6151c1734360a05c231080f6163945e8f8c",
+      "jobs": [
+        {
+          "name": "public (ubuntu-24.04, 3.12)",
+          "job_id": 161005560157,
+          "conclusion": "success",
+          "tests": [
+            "Ran 113 tests in 4.375s",
+            "Ran 338 tests in 31.217s"
+          ],
+          "result": [
+            "OK",
+            "OK"
+          ]
+        },
+        {
+          "name": "public (windows-2022, 3.14)",
+          "job_id": 161005560366,
+          "conclusion": "success",
+          "tests": [
+            "Ran 113 tests in 32.028s",
+            "Ran 338 tests in 256.067s"
+          ],
+          "launcher": {
+            "manifest": "07e67a820108b44ad29bd2a66269174b284319d2cad10208740cb86a6ea6cb9e",
+            "cpu": {
+              "input_frames": 32,
+              "provider": "CPUExecutionProvider",
+              "query_inferences": 0,
+              "reference_images": 2,
+              "removed": true,
+              "resumed": 2,
+              "retrievals": 6,
+              "sampled_frames": 7,
+              "secondary_changes": 2,
+              "swapped_and_restored": true,
+              "unique_inputs": 26,
+              "withdrawal_blocked": 2
+            },
+            "groups": {
+              "learning": "pass",
+              "motion": "pass",
+              "recovery": "pass",
+              "review": "pass"
+            },
+            "gpu_confirmed": false
+          },
+          "result": [
+            "OK",
+            "OK"
+          ]
+        },
+        {
+          "name": "isolated-video",
+          "job_id": 161007927670,
+          "conclusion": "success",
+          "boundary": {
+            "distinct": true,
+            "matched": 14,
+            "temporary_removed": true,
+            "private_approved": false,
+            "sessions": [
+              {
+                "checks": {
+                  "appcontainer_token": true,
+                  "zero_capabilities": true,
+                  "positive_read": true,
+                  "job_membership": true,
+                  "single_process": true,
+                  "denied_read": true,
+                  "denied_write": true,
+                  "loopback_not_connected": true,
+                  "extra_process_denied": true
+                },
+                "cpu_verified": true,
+                "cross_lesson_denied": true,
+                "lesson_withdrawal": true
+              },
+              {
+                "checks": {
+                  "appcontainer_token": true,
+                  "zero_capabilities": true,
+                  "positive_read": true,
+                  "job_membership": true,
+                  "single_process": true,
+                  "denied_read": true,
+                  "denied_write": true,
+                  "loopback_not_connected": true,
+                  "extra_process_denied": true
+                },
+                "cpu_verified": true,
+                "cross_lesson_denied": true,
+                "lesson_withdrawal": true
+              }
+            ]
+          }
+        }
+      ],
+      "artifact_metadata": [
+        {
+          "name": "Cognitive-OS-Offline-Reader",
+          "bytes": 13685,
+          "digest": "sha256:135d0e5a64f4db853eee73f264cf89a56f00b7df2114204c39d84ebb98c96283"
+        },
+        {
+          "name": "Cognitive-OS-Windows-Vision",
+          "bytes": 143680272,
+          "digest": "sha256:fb9f08fdd0511eacbfa23fb70e4da96261ed19ded44219d478801e7c0b54f205"
+        }
+      ]
+    },
+    {
+      "run": 52071939503,
+      "commit": "cad8b88cd1ff8742c6f8557af9c66cdbf56b84d7",
+      "jobs": [
+        {
+          "name": "public (ubuntu-24.04, 3.12)",
+          "job_id": 161008565968,
+          "conclusion": "success",
+          "tests": [
+            "Ran 113 tests in 5.023s",
+            "Ran 340 tests in 34.316s"
+          ],
+          "result": [
+            "OK",
+            "OK"
+          ]
+        },
+        {
+          "name": "public (windows-2022, 3.14)",
+          "job_id": 161008566192,
+          "conclusion": "success",
+          "tests": [
+            "Ran 113 tests in 37.053s",
+            "Ran 340 tests in 327.096s"
+          ],
+          "launcher": {
+            "manifest": "5f5f1914ed3746e538b3b736420f59f2bac67b03e8a4ddd0604b97fc0bc6b1dd",
+            "cpu": {
+              "input_frames": 32,
+              "provider": "CPUExecutionProvider",
+              "query_inferences": 0,
+              "reference_images": 2,
+              "removed": true,
+              "resumed": 2,
+              "retrievals": 6,
+              "sampled_frames": 7,
+              "secondary_changes": 2,
+              "swapped_and_restored": true,
+              "unique_inputs": 26,
+              "withdrawal_blocked": 2
+            },
+            "groups": {
+              "learning": "pass",
+              "motion": "pass",
+              "recovery": "pass",
+              "review": "pass"
+            },
+            "gpu_confirmed": false
+          },
+          "result": [
+            "OK",
+            "OK"
+          ]
+        },
+        {
+          "name": "isolated-video",
+          "job_id": 161011502179,
+          "conclusion": "success",
+          "boundary": {
+            "distinct": true,
+            "matched": 14,
+            "temporary_removed": true,
+            "private_approved": false,
+            "sessions": [
+              {
+                "checks": {
+                  "appcontainer_token": true,
+                  "zero_capabilities": true,
+                  "positive_read": true,
+                  "job_membership": true,
+                  "single_process": true,
+                  "denied_read": true,
+                  "denied_write": true,
+                  "loopback_not_connected": true,
+                  "extra_process_denied": true
+                },
+                "cpu_verified": true,
+                "cross_lesson_denied": true,
+                "lesson_withdrawal": true
+              },
+              {
+                "checks": {
+                  "appcontainer_token": true,
+                  "zero_capabilities": true,
+                  "positive_read": true,
+                  "job_membership": true,
+                  "single_process": true,
+                  "denied_read": true,
+                  "denied_write": true,
+                  "loopback_not_connected": true,
+                  "extra_process_denied": true
+                },
+                "cpu_verified": true,
+                "cross_lesson_denied": true,
+                "lesson_withdrawal": true
+              }
+            ]
+          }
+        }
+      ],
+      "artifact_metadata": [
+        {
+          "name": "Cognitive-OS-Windows-Vision",
+          "bytes": 143680367,
+          "digest": "sha256:f717fbb2827e3a1a903c83be4e6d71c0fb41779d4e852e1f9a626b0505d187a1"
+        },
+        {
+          "name": "Cognitive-OS-Offline-Reader",
+          "bytes": 13690,
+          "digest": "sha256:77f0da31af1793c8b5bf8694db14f22c6f4c88685d49eea9746562fd16a53720"
+        }
+      ]
+    }
+  ]
+}

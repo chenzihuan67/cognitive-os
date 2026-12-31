@@ -1,0 +1,295 @@
+{
+  "base": "b503eaf2e0259364afaa990fe098f8c8b58573c0",
+  "event_review": "d190bc743e2d9c6d7db5206f198da2f73c58aa03",
+  "audio": "ef6ee7d135e847d89b7f0fe5dce9239e7f5f5574",
+  "source": "Perception Test public validation and generated MP4 control",
+  "platform": "Linux CPU",
+  "windows_run": false,
+  "private_material": false,
+  "neural_model_calls": 0,
+  "packet_timing_control": "67d4cf4f3437ee7e53a10fccf0c899c91e4149665aaca39f50fa7a099f041cbf",
+  "public_frames": {
+    "plan": "0ef57bbb46a339a46d633a422fc280ba3ac40e42a4400ec1657719958b282535",
+    "method": "82cf2e9b4c139a1d6554b2eacd95274b837172417c24b9d7947f50b663fb7b7b",
+    "stats": {
+      "eligible": 160,
+      "positions": 800,
+      "projects": 19,
+      "source_frames": 8892,
+      "stale_after_withdrawal": 19,
+      "synthetic_colour_suggestion": 77,
+      "target_calls": 1532,
+      "unique_frame_times": 766,
+      "windows": 183,
+      "partial_frame": 20,
+      "excluded_no_events": 3,
+      "withheld": 67,
+      "disagreement": 16,
+      "repeated_frame": 3
+    },
+    "neural_model_calls": 0,
+    "temporary_removed": true,
+    "oracle_mismatches": 0,
+    "studio_recount": true
+  },
+  "ffmpeg_7_1_5": {
+    "plan": "4f4b54893b985fa05830ec6ab2c70fa1d35888157fa251b4193b63155c604803",
+    "audio_plan": "93a3af74656c0b4d2f99880c83cf335cce2747823cc733e05b095d1155e1ab8b",
+    "stats": {
+      "sources": 19,
+      "samples": 4749948,
+      "windows": 183,
+      "integral_samples_counted": 4400217
+    }
+  },
+  "pcm": {
+    "plan": "2db5a1e6ef480d406f5498064ab3f3528f7e7471b1e989dba083118041677917",
+    "reference": "4f4b54893b985fa05830ec6ab2c70fa1d35888157fa251b4193b63155c604803",
+    "stats": {
+      "decoded_audio_tracks": 19,
+      "integral_samples_counted": 4400217,
+      "matched_pcm": 183,
+      "sources": 19,
+      "windows": 183,
+      "with_sampled_picture": 160,
+      "with_insufficient_picture": 23
+    },
+    "av": "19.1.0",
+    "audio_codec": [
+      63,
+      24,
+      100
+    ],
+    "studio_recount": true
+  },
+  "synthetic_colour_before": {
+    "plan": "7ae76ef064099a27f8c730945b5a839a2291270b2afe366bf72c4d4124d0f498",
+    "program": "74932470c25373b8706b85a479007076b3d1a322dc6bff1f2a7d2c8d14d73abc",
+    "synthetic": true,
+    "ordered_windows": 32,
+    "neural_model_calls": 0,
+    "predictions_sha256": "05c9468d9612667b2d589048db1b9c55027fba36ee3fc75237cc112d233f0de7",
+    "scores": {
+      "midpoint": {
+        "steady": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "short_reversal": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        }
+      },
+      "both_corner": {
+        "steady": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "short_reversal": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 7,
+          "held": 1
+        }
+      },
+      "corner_and_mean": {
+        "steady": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "short_reversal": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        }
+      }
+    },
+    "stale_rejected": true,
+    "studio_recount": true,
+    "frames": 320
+  },
+  "synthetic_colour_after": {
+    "plan": "7ae76ef064099a27f8c730945b5a839a2291270b2afe366bf72c4d4124d0f498",
+    "program": "f80bde41c4c23a488b46152e5c46b1bd0e25982b5cb3abfb7ec82f75ffb6a62d",
+    "synthetic": true,
+    "ordered_windows": 32,
+    "neural_model_calls": 0,
+    "predictions_sha256": "4547309079bca988e3144653e9c2c15d85091fdcd0c29de7bde972ada932f96a",
+    "scores": {
+      "midpoint": {
+        "steady": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "short_reversal": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 8,
+          "held": 0
+        }
+      },
+      "both_corner": {
+        "steady": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "short_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        }
+      },
+      "corner_and_mean": {
+        "steady": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "short_reversal": {
+          "correct": 8,
+          "wrong": 0,
+          "held": 0
+        },
+        "long_reversal": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        },
+        "opposing_corner": {
+          "correct": 0,
+          "wrong": 0,
+          "held": 8
+        }
+      }
+    },
+    "stale_rejected": true,
+    "studio_recount": true,
+    "frames": 320
+  },
+  "duplicate_pair_policy": "batch rejected before payload access, counted as 32 held where both read the same corner",
+  "geometry_replay": {
+    "plan": "67e1ff9ba8cc3276fc491b5e890c6369a372573bca63b5a6f826a8a161c158d1",
+    "program": "ab98477aff1147cc52622aedec16cabaf5fe6bf02ca47c6d0f9aa9b145cbabe1",
+    "source_features": "ea74ecce71fb64b0535b0a7baf9d4857cd5f96d701d0cba72b51fc004002e075",
+    "unique_menus": 24,
+    "both_orders": 48,
+    "rejected_equivalent": 48,
+    "min_maximum_difference": 0.38149210293496333,
+    "neural_model_calls": 0
+  },
+  "geometry_change": "c53bf0d8ddb8b68824d69847ee841313932bb48b",
+  "regression": {
+    "full_suite_commit": "ef6ee7d135e847d89b7f0fe5dce9239e7f5f5574",
+    "fingerprint": "577e80a088ce605d2dfb8ef435ad51cd60b3238044a81540d5f985f8ce70f97c",
+    "project": {
+      "passed": 405,
+      "failed": 0,
+      "skipped": 1,
+      "expected_or_todo": 0,
+      "total": 406
+    },
+    "groups": [
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 89,
+        "skipped": 0,
+        "total": 89
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 98,
+        "skipped": 0,
+        "total": 98
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 125,
+        "skipped": 1,
+        "total": 126
+      },
+      {
+        "expected_or_todo": 0,
+        "failed": 0,
+        "format": "unittest",
+        "passed": 93,
+        "skipped": 0,
+        "total": 93
+      }
+    ],
+    "resumed": 3,
+    "reopened": 4,
+    "separate_node_passed": 1,
+    "media": {
+      "expected_or_todo": 0,
+      "failed": 0,
+      "format": "unittest",
+      "passed": 113,
+      "skipped": 0,
+      "total": 113
+    },
+    "model_calls": 0,
+    "geometry_targeted_passed": 9,
+    "geometry_targeted_commit": "c53bf0d8ddb8b68824d69847ee841313932bb48b",
+    "earlier_concurrent_run": "second CPU group did not complete within limit, superseded"
+  }
+}

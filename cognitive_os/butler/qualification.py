@@ -185,11 +185,11 @@ CASES = (("simple_contract",inventory_case),("successful_report",totals_case),
          ("scope_denial",scope_case),("experience_retraction",experience_case))
 
 
-async def case(root, mode, name, fn):
+async def case(root, mode, name, fn, client_factory=client):
     source=create(root, "Disposable synthetic protocol exercise")
     seeds=seed(source) if name=="simple_contract" else []
     with session(source) as owner, serve(owner) as (port,token):
-        async with client(mode,port,token) as invoke:
+        async with client_factory(mode,port,token) as invoke:
             exercise=Exercise(owner,invoke)
             await fn(exercise,seeds)
             require(owner.calls==len(exercise.calls)<=10,"unexpected call budget")
@@ -202,12 +202,12 @@ async def case(root, mode, name, fn):
     return dict(report,restart_checked=True)
 
 
-async def run(mode):
+async def run(mode, *, client_factory=client):
     require(mode in ("loopback","mcp"),"invalid transport")
     reports=[]
     with tempfile.TemporaryDirectory() as tmp:
         for name,fn in CASES:
-            reports.append(await asyncio.wait_for(case(Path(tmp)/("butler-lab-"+name),mode,name,fn),45))
+            reports.append(await asyncio.wait_for(case(Path(tmp)/("butler-lab-"+name),mode,name,fn,client_factory),45))
     covered={t for r in reports for t in r["tools"]}
     require(covered==set(SCHEMAS),"incomplete tool coverage")
     return dict(format=1,suite=SUITE,transport=mode,contract_sha256=sha(SCHEMAS),

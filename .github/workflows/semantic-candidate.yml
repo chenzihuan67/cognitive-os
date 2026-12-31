@@ -1,0 +1,79 @@
+name: Offline public CPU semantic candidate
+on:
+  pull_request:
+    branches: [work/cognitive-butler]
+    paths:
+      - "cognitive_os/worker_transport.py"
+      - "cognitive_os/linux_worker_policy.py"
+      - "cognitive_os/worker_limits.py"
+      - "tests/test_worker_transport.py"
+      - "tests/test_linux_worker_policy.py"
+      - "cognitive_os/file_semantic.py"
+      - "cognitive_os/file_memory.py"
+      - "requirements-semantic-lab.txt"
+      - "requirements-vector-lab.txt"
+      - "cognitive_os/knowledge_vector.py"
+      - "cognitive_os/knowledge_hybrid.py"
+      - "tests/test_knowledge_vector.py"
+      - "docs/research/experiments/vector_index_probe.py"
+      - "docs/research/experiments/vector_ingest_scale_probe.py"
+      - "cognitive_os/vector_ingest.py"
+      - "tests/test_file_semantic.py"
+      - "docs/research/experiments/*semantic*"
+      - ".github/workflows/semantic-candidate.yml"
+permissions:
+  contents: read
+jobs:
+  public-cpu-qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      HF_HUB_OFFLINE: '1'
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      TOKENIZERS_PARALLELISM: 'false'
+      LANGGRAPH_STRICT_MSGPACK: 'true'
+      LANGSMITH_TRACING: 'false'
+      LANGCHAIN_TRACING_V2: 'false'
+      OPENAI_AGENTS_DISABLE_TRACING: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Normal runtime has no embedding dependency
+        run: python -m unittest discover -s tests -p "test_file_semantic.py" -v
+      - run: python -m pip install -r requirements-vector-lab.txt
+      - run: python -m pip check
+      - name: Full inherited regression in actual optional environment
+        run: python -m unittest discover -s tests -v
+      - name: Explicit public artifact download and SHA256 verification
+        run: python -m docs.research.experiments.fetch_public_semantic "${{ runner.temp }}/cognitive-public-minilm"
+      - name: Actual CPU semantic ranking, distinct topics
+        run: python -m docs.research.experiments.semantic_memory_probe "${{ runner.temp }}/cognitive-public-minilm" --check-probe --output semantic-distinct.json
+      - name: Actual CPU semantic ranking, closely related holdout
+        run: python -m docs.research.experiments.semantic_memory_probe "${{ runner.temp }}/cognitive-public-minilm" --hard --check-probe --output semantic-hard.json
+      - name: Persistent vector and hybrid source-bound qualification, 100k synthetic cosine differential
+        run: python -m docs.research.experiments.vector_index_probe "${{ runner.temp }}/cognitive-public-minilm"
+      - name: Actual 4096 source-bound public model vectors and native int8 differential
+        run: python -m docs.research.experiments.source_vector_scale_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-source-vector-scale.json
+      - name: Actual compact persistent profile, independent CPU float oracle
+        run: python -m docs.research.experiments.compact_vector_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-compact-vector.json
+      - name: Actual hard exit after source-vector batch commit before durable cursor
+        run: python -m docs.research.experiments.vector_ingest_probe "${{ runner.temp }}/cognitive-public-minilm" --output semantic-vector-ingest.json
+      - name: Multi-batch actual durable vector scale, crash/restart and withdrawal
+        run: python -m docs.research.experiments.vector_ingest_scale_probe "${{ runner.temp }}/cognitive-public-minilm" --documents 48 --output semantic-vector-ingest-scale.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-semantic-${{ matrix.os }}
+          path: semantic-*.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -17,3 +17,4 @@ instance.toml
 .cognitive-os/
 *.log
 owner.toml
+PC-check-*.json
