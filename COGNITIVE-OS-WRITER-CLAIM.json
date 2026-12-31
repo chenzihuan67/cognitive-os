@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-202612310908-release",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-202612310957-queue-telemetry",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T09:08:32Z",
-  "scope": "Prepare owner-authorized original signer request for the exact released PR #6 candidate; no candidate code changes.",
+  "claimedAt": "2026-12-31T10:01:07.080Z",
+  "scope": "Stage tested next-version queue and private performance monitor on an isolated experiment branch only. No release, CI, candidate/main edits or live installation.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "3da86060d3b40072668f88d750c07bc5f833849c",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0f8a2fbc6308bae1f7a285dca2144394058bb2dd",
-  "status": "Owner approved exact 3da86060 signed prerelease. Request commit prepared; candidate and signer inputs checked. No candidate code changed or prior release retried.",
-  "next": "Original isolated signer may now read the RELEASED candidate; request ref update must use expected signer HEAD.",
-  "releasedAt": "2026-12-31T09:09:37.296Z"
+  "experimentBranch": "experiment/model-queue-performance-20261231",
+  "status": "Independent local development and combined focused regressions complete; fresh broad retest underway."
 }
