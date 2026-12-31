@@ -1,13 +1,32 @@
-"""Pinned, attempt-bound install observations. No download or permission grant."""
-import json
-import sqlite3
-import time
+"""Pinned, attempt-bound install observations and isolated synthetic install writes.
 
-from . import event, integer
+No real download, network access, legacy queue write, or active model permission grant.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import tempfile
+import time
+from uuid import uuid4
+
+from . import Core, Request, check_hash, digest, event, fetch, identifier, integer
+from .inspection import existing, readonly, selecting
+from ..vault_candidate import plain, syncdir
 
 CAPABILITY = "model.install.v1"
 PHASES = ("manifest_check", "downloading", "engine_verifying", "download_complete",
           "verifying", "model_check", "authorizing")
+
+OWNER = "owner"
+FLOW = "isolated_install_v1"
+PROJECT = "install_lab"
+GOAL = "stage_synthetic_model"
+NODE = "local-synthetic-installer"
+MAX_FILES = 8
+MAX_FILE_BYTES = 65536
+SAFE_FILE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 def observation(phase, completed, total):
@@ -58,3 +77,219 @@ def status(db, row):
     return {"id": row["id"], "state": state, "phase": phase, "progress": progress,
             "needs_review": state in ("unknown", "review", "cancel_requested"),
             "attempt": row["current_attempt"], "revision": row["revision"]}
+
+
+def manifest_pin(manifest_bytes):
+    if type(manifest_bytes) is not bytes:
+        raise ValueError("expected manifest bytes")
+    return digest(b"synthetic-installer-v1:" + manifest_bytes)
+
+
+def encode_manifest(manifest):
+    if type(manifest) is not dict or set(manifest) != {"model", "files"}:
+        raise ValueError("unexpected manifest fields")
+    model = identifier(manifest["model"])
+    files = manifest["files"]
+    if type(files) is not list or not 1 <= len(files) <= MAX_FILES:
+        raise ValueError("invalid manifest files")
+    seen = set()
+    normalized = []
+    for entry in files:
+        if type(entry) is not dict or set(entry) != {"name", "size", "digest"}:
+            raise ValueError("unexpected manifest file fields")
+        name = entry["name"]
+        if (not isinstance(name, str) or name in (".", "..")
+                or not SAFE_FILE.fullmatch(name) or name in seen):
+            raise ValueError("invalid manifest filename")
+        seen.add(name)
+        integer(entry["size"], 1, MAX_FILE_BYTES)
+        check_hash(entry["digest"])
+        normalized.append({"name": name, "size": entry["size"], "digest": entry["digest"]})
+    return json.dumps({"model": model, "files": normalized},
+                      sort_keys=True, separators=(",", ":")).encode()
+
+
+def enabled(path):
+    if path is None:
+        return False
+    root = path.parent.parent
+    if root.name.casefold() in ("data", "unverified"):
+        return False
+    with readonly(path) as db:
+        return bool(db.execute("""SELECT 1 FROM authority, workflows WHERE owner=? AND id=?
+            AND project=? AND goal_ref=? AND graph_version=1 AND state='open'""",
+                               (OWNER, FLOW, PROJECT, GOAL)).fetchone())
+
+
+def _check_enabled(core):
+    if not isinstance(core, Core) or core.owner != OWNER or not enabled(core.path):
+        raise PermissionError("isolated install workflow not enabled")
+    config = core.path.parent.parent / "instance.toml"
+    if existing(config) != core.path:
+        raise ValueError("authority mismatch")
+
+
+def _object_path(path, kind, ref):
+    if not isinstance(ref, str) or not re.fullmatch(r"(?:[a-f0-9]{32}|[a-f0-9]{64})", ref):
+        raise ValueError("invalid object reference")
+    return path.parent / "install-v1" / kind / ref
+
+
+def manifest_path(path, ref):
+    return _object_path(path, "manifests", ref)
+
+
+def receipt_path(path, attempt):
+    return _object_path(path, "receipts", attempt)
+
+
+def staged_dir(path, attempt):
+    if not isinstance(attempt, str) or not re.fullmatch(r"[a-f0-9]{32}", attempt):
+        raise ValueError("invalid attempt reference")
+    return path.parent / "install-v1" / "staged" / attempt
+
+
+def _read_plain(target, expected, limit=MAX_FILE_BYTES):
+    target = plain(target)
+    info = target.stat()
+    if not target.is_file() or info.st_nlink != 1 or not 0 < info.st_size <= limit:
+        raise ValueError("invalid install object")
+    data = target.read_bytes()
+    if digest(data) != expected:
+        raise ValueError("install object changed")
+    return data
+
+
+def _store_plain(path, target, data, limit=MAX_FILE_BYTES):
+    if type(data) is not bytes or not 0 < len(data) <= limit:
+        raise ValueError("invalid install object size")
+    with selecting(path):
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        plain(target.parent)
+        if target.exists() or target.is_symlink():
+            _read_plain(target, digest(data), limit=limit)
+            return
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(stream.name, target)
+        syncdir(target.parent)
+
+
+def inspect(path, task):
+    if not enabled(path):
+        raise PermissionError("isolated install workflow not enabled")
+    if not isinstance(task, str) or not re.fullmatch(r"[a-f0-9]{32}", task):
+        raise ValueError("invalid task")
+    with readonly(path) as db:
+        row, spec = fetch(db, task)
+        if (row["workflow"] != FLOW or spec["workflow"] != FLOW or spec["capability"] != CAPABILITY
+                or spec["input_ref"] != spec["input_hash"] or spec["max_attempts"] != 1):
+            raise PermissionError("outside fixed install workflow")
+        data = _read_plain(manifest_path(path, spec["input_ref"]), spec["input_hash"])
+        manifest = json.loads(data)
+        if encode_manifest(manifest) != data:
+            raise ValueError("invalid manifest")
+        info = dict(task=task, state=row["state"], attempt=row["current_attempt"],
+                    revision=row["revision"], fingerprint=row["fingerprint"],
+                    deadline=spec["deadline"], manifest=manifest,
+                    manifest_hash=spec["input_hash"], pin=manifest_pin(data))
+        if row["revision"]:
+            grant = db.execute("SELECT node,pin,valid_until FROM grants WHERE task=? AND revision=?",
+                               (task, row["revision"])).fetchone()
+            if not grant or grant["node"] != NODE:
+                raise ValueError("invalid grant")
+            info.update(approved_pin=grant["pin"], until=grant["valid_until"])
+        if row["state"] in ("review", "accepted"):
+            artifact = Core._artifact(db, task, row)
+            if artifact["artifact_ref"] != info["attempt"]:
+                raise ValueError("invalid install receipt")
+            _read_plain(receipt_path(path, info["attempt"]), artifact["digest"])
+            info.update(receipt_digest=artifact["digest"])
+        return info
+
+
+def submit(core, request_id, manifest, deadline):
+    _check_enabled(core)
+    if not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
+        raise ValueError("expected stable request identifier")
+    integer(deadline)
+    if not time.time() < deadline <= time.time() + 86400:
+        raise ValueError("deadline must be within one day")
+    data = encode_manifest(manifest)
+    ref = digest(data)
+    _store_plain(core.path, manifest_path(core.path, ref), data)
+    task = core.submit(OWNER, "install_" + request_id, Request(
+        FLOW, CAPABILITY, ref, ref, deadline))
+    return inspect(core.path, task)
+
+
+def authorize(core, task, *, fingerprint, pin, until, confirmed):
+    _check_enabled(core)
+    info = inspect(core.path, task)
+    if (confirmed is not True or fingerprint != info["fingerprint"] or pin != info["pin"]):
+        raise PermissionError("approval mismatch")
+    core.authorize(OWNER, task, NODE, info["pin"], until, initial_fingerprint=info["fingerprint"])
+    return inspect(core.path, task)
+
+
+def execute(core, task, source_dir, *, hook=None):
+    """Single-core synthetic staging from a local fixture directory.
+
+    Enforces explicit authorization and Core resource leases; never downloads or
+    grants active model permissions.
+    """
+    _check_enabled(core)
+    source = plain(Path(source_dir))
+    if not source.is_dir():
+        raise ValueError("missing synthetic source directory")
+    info = inspect(core.path, task)
+    if info["revision"] < 1 or info["state"] in (
+            "waiting_authorization", "cancelled", "cancel_requested", "unknown", "failed"):
+        raise PermissionError("execution refused")
+    manifest_bytes = encode_manifest(info["manifest"])
+    measured = manifest_pin(manifest_bytes)
+    ticket = core.claim(task, NODE, measured, capability=CAPABILITY)
+    if ticket is None:
+        return None
+    session = uuid4().hex
+    if not core.dispatch(ticket, NODE, measured, manifest_bytes, session):
+        return None
+    try:
+        report = reporter(core, ticket)
+        report("manifest_check")
+        files = info["manifest"]["files"]
+        total = sum(entry["size"] for entry in files)
+        done = 0
+        target_dir = staged_dir(core.path, ticket.attempt)
+        for entry in files:
+            src = plain(source / entry["name"])
+            if src.parent != source:
+                raise ValueError("invalid source file path")
+            data = _read_plain(src, entry["digest"], limit=entry["size"])
+            if len(data) != entry["size"]:
+                raise ValueError("source file size mismatch")
+            _store_plain(core.path, target_dir / entry["name"], data, limit=entry["size"])
+            done += len(data)
+            report("downloading", done, total)
+        if hook is not None:
+            hook(ticket, session)
+        report("download_complete", total, total)
+        for entry in files:
+            verified = _read_plain(target_dir / entry["name"], entry["digest"], limit=entry["size"])
+            if len(verified) != entry["size"]:
+                raise ValueError("staged file size mismatch")
+        report("verifying", total, total)
+        receipt = json.dumps({
+            "attempt": ticket.attempt,
+            "model": info["manifest"]["model"],
+            "manifest_hash": info["manifest_hash"],
+            "files": files,
+        }, sort_keys=True, separators=(",", ":")).encode()
+        _store_plain(core.path, receipt_path(core.path, ticket.attempt), receipt)
+        core.completed(ticket, NODE, measured, session, ticket.attempt, receipt)
+        return inspect(core.path, task)
+    except Exception:
+        core.lost(ticket)
+        raise

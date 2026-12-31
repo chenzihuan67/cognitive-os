@@ -228,6 +228,18 @@ Write-01a 命令 58/58（9.467 s），0 失败、错误、跳过。tests/test_ta
 
 Write-01a 至 d 各笔代码、测试和记录均已远端逐文件回读。最终代码的专项证据为上列 58/58。WIP 未执行项包括该版本的独立冷启动、完整旧回归及 Node 全组重跑、真实浏览器与设备实测。前文冷启动统计仅适用于 86a1959。安装与许可的合成写入尚未开始，T1b 未评估。禁止自动继续，等获授权的接手人依本文重新核验。
 
+### T1a-Install-Write-01 VERIFIED · 合成单核安装授权与资源互斥
+
+由 Antigravity（`chenzihuan67`）从远端 HEAD `4023faa74c8ec807a71e6b3cff45791e8b9e5057`（父 `01693098a440cae66340e1430d5a83ae3cdf832a`）干净检出，核对 `coordination/cognitive-os-writer/COGNITIVE-OS-WRITER-CLAIM.json` 状态为 `RELEASED`（blob SHA `ce3b1ab92f4c2fbbbfbf3d5c7fd27ae2ce46082a`，`experimentHead` 一致），候选 `work/oss-adoption-20261220` 与 PR #6 仍在 `1a31a274f983b6ca3d4efb1be235dd1a3f24e91a`。冷启动复验 `python3 -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes` 得 58/58（22.049 s），零失败、错误、跳过。随后按单写者 CAS 协议认领锁 `antigravity-t1a-t5-20261231-1850-62b64244`（协调提交 `bb364d623c01aec1f6d574cdfc0c88e853af2113`，新 blob SHA `9bc81bcbfd2639890ab15ea67f04317f27f024b6`），导入 `T1a-Install-Write-01.patch` 并复验。
+
+在 `cognitive_os/task_core/installation.py` 新增固定合成清单工作流（`owner / isolated_install_v1 / install_lab / stage_synthetic_model`、`NODE=local-synthetic-installer`），仅接受固定小文件清单并绑定 `manifest_pin` 与 `fingerprint` 显式授权，单核执行读取本地合成小文件、校验摘要与大小、上报绑定进度并在完成后进入 `review`（不自动 `accepted`，不授予模型许可，不联网、不真实下载、不建旧库）。新增 `tests/test_task_install_writes.py` 覆盖显式授权、拒绝未确认/篡改/过期/未登记、同任务并发单次执行、双安装串行互斥、安装与 `gpu.text.v1` / `gpu.image.v1` 双向互斥且不产生部分租约、安装期间独立 CPU 槽可用、损坏小文件转 `unknown` 保留三把租约及运行中撤权转 `cancel_requested` 拒绝迟到完成直至显式 `confirm_stopped`。
+```sh
+python3 -B -m unittest -v tests.test_task_install_writes
+python3 -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes tests.test_task_install_writes
+python3 -B -m tests.probe_task_migration
+```
+结果依次为 8/8（2.632 s）、66/66（24.381 s）、准入 7/7（退出 0），均零失败、错误、跳过；`git diff --check` 无输出。未改生产入口、主干、候选、Windows、签名、发布或 CI。
+
 ## 当前检查点
 
-上一笔已回读提交 `01693098a440cae66340e1430d5a83ae3cdf832a`。先确认前任停止、锁已释放，干净检出后运行 `python -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes`，核对 58 项并按本文 CAS 重新认领。下一小步仅 T1a-Install-Write-01，在 cognitive_os/task_core 和 tests/test_task_install_writes.py 用固定合成清单与小文件验证单核安装显式授权和资源互斥。新增验收 python -B -m unittest tests.test_task_install_writes。后续另验独立复核和许可。保留全部 47 项及原有功能，禁真实下载、真实授权、生产接入和发布。
+上一笔远端已回读提交 `4023faa74c8ec807a71e6b3cff45791e8b9e5057`；当前由 `antigravity-t1a-t5-20261231-1850-62b64244` 持锁推进。下一小步为 `T1a-Install-Write-02`（合成安装的独立复核、冷备核验、安全清理与许可边界隔离），随后推进 T1b 隔离验证及 T2–T5 可执行事项。保留全部 47 项及原有功能，禁真实下载、真实授权、生产接入和发布。
