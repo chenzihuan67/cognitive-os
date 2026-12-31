@@ -58,3 +58,36 @@ class CheckpointTests(unittest.TestCase):
         self.submit("second")
         with self.assertRaises(ValueError):
             self.call("verify", package=fresh)
+
+    def test_attempt_or_event_change_without_appending_invalidates_checkpoint(self):
+        pin = digest(b"node")
+        self.core.authorize("owner", self.task, "worker", pin, self.until)
+        ticket = self.core.claim(self.task, "worker", pin)
+        self.core.dispatch(ticket, "worker", pin, b"source", "private_session")
+        pkg = self.call("build", revision_ref="r1")
+        self.assertNotIn("private_session", str(pkg))
+        self.assertNotIn(ticket.secret, str(pkg))
+        with self.core._transaction() as db:
+            db.execute("UPDATE attempts SET session_ref='changed' WHERE id=?", (ticket.attempt,))
+        with self.assertRaises(ValueError):
+            self.call("verify", package=pkg)
+        with self.core._transaction() as db:
+            db.execute("UPDATE attempts SET session_ref='private_session' WHERE id=?", (ticket.attempt,))
+            db.execute("UPDATE events SET at=at+1 WHERE attempt=?", (ticket.attempt,))
+        with self.assertRaises(ValueError):
+            self.call("verify", package=pkg)
+
+    def test_invalid_budget_record_cannot_be_sealed_or_verified(self):
+        from .test_v4_budget import registry
+        from .test_v4_nodes import Echo
+        reg = registry(self.core)
+        self.core.authorize("owner", self.task, "a", reg.node("a").pin, self.until)
+        Echo(reg, "a").execute_task(self.core, self.task, input_bytes=b"source")
+        pkg = self.call("build", revision_ref="r1")
+        self.assertTrue(self.call("verify", package=pkg)["verified"])
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET receipt_ref='{}' WHERE kind GLOB 'host_budget_*'")
+        with self.assertRaises(ValueError):
+            self.call("verify", package=pkg)
+        with self.assertRaises(ValueError):
+            self.call("build", revision_ref="r1")

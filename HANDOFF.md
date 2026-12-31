@@ -659,6 +659,12 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 `python3 -B -m unittest tests.test_v4_budget tests.test_v4_continuation tests.test_v4_telemetry tests.test_t4_workbench tests.test_task_mcp` 15/15（8.158 s），`STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.task_core_workbench` 1/1。无失败、错误、跳过，JS 语法及 git diff --check 通过。11 笔取最后 10 条，缺记录或未来时间报不可用，320 宽度实际计算后重载核对。Git HTTPS 已恢复，已补抓 c2db3af 对照本地树。
 
+### V4-23b · 接力快照与派发历史
+
+新反例初跑 2/4 通过，尝试会话原地变化和预算事件改写均未使旧包失效。升级产品接力包到 cognitive-os-handoff:3，旧 :2 需从源账本重建，不改库。现于同一快照逐行计算有序摘要，覆盖任务、工作流、授权、尝试、回执、验收、停止、租约和事件，核验预算关联。包内不输出执行票或会话原文。工程 HANDOFF 协议未变，摘要不证明发送者身份。
+
+`python3 -B -m unittest tests.test_v4_handoff tests.test_a5_handoff tests.test_b5_b7_telemetry_collab tests.test_task_mcp tests.test_v4_mcp_client tests.test_v4_budget` 16/16（5.597 s），无失败、错误、跳过，git diff --check 通过。
+
 ## 当前检查点
 
-上一笔已回读提交 `c2db3afccef894f5cc74c29efaa250146bc8139f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 23/63，核查产品接力包是否覆盖新预算事件和尝试变更。
+上一笔已回读提交 `075a859d6034263b381d44c57ed75dfb5825549f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 23，区分接力后待人工审批、待验收、依赖未满足和可重新核对领取的任务。

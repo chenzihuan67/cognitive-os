@@ -6,12 +6,13 @@ session tokens, or private raw payloads. A successor account can recover safely
 solely from tasks.sqlite3 + this verified package without the previous account's
 final chat reply.
 """
+from hashlib import sha256
 import json
 import re
 
 from . import Core, check_hash, digest, inspection
 
-SCHEMA = "cognitive-os-handoff:2"
+SCHEMA = "cognitive-os-handoff:3"
 
 
 def _canonical(body):
@@ -31,19 +32,17 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
     with inspection.readonly(path) as db:
         owner, slots = db.execute("SELECT owner, slots FROM authority").fetchone()
         unresolved = inspection.unresolved_snapshot(path, db)
-        # Bind mutable authority metadata without exporting any grant pins,
-        # worker tickets, session identifiers or raw task payloads.
-        projection = [
-            [tuple(row) for row in db.execute(query)] for query in (
-                "SELECT * FROM workflows ORDER BY id",
-                "SELECT id,state,revision,revoked,current_attempt,fingerprint FROM tasks ORDER BY id",
-                "SELECT * FROM grants ORDER BY task,revision",
-                "SELECT * FROM reviews ORDER BY attempt",
-                "SELECT * FROM stops ORDER BY attempt",
-                "SELECT * FROM leases ORDER BY resource,generation",
-                "SELECT MAX(seq),COUNT(*) FROM events",
-            )
-        ]
+        from .nodes import budget_entries
+        budget_entries(db)
+        # Stream canonical rows with table boundaries. Only the aggregate digest
+        # leaves this process, never worker hashes, private input refs or sessions.
+        authority = sha256()
+        for table, order in (("workflows", "id"), ("tasks", "rowid"), ("grants", "task,revision"),
+                             ("attempts", "id"), ("artifacts", "attempt"), ("reviews", "attempt"),
+                             ("stops", "attempt"), ("leases", "resource,generation"), ("events", "seq")):
+            authority.update(_canonical(table) + b"\n")
+            for record in db.execute(f"SELECT * FROM {table} ORDER BY {order}"):
+                authority.update(_canonical(tuple(record)) + b"\n")
         rows = db.execute("SELECT * FROM tasks ORDER BY rowid").fetchall()
         for row in rows:
             spec = json.loads(row["spec"])
@@ -95,7 +94,7 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
         "owner": owner,
         "slots": slots,
         "unresolved": unresolved,
-        "authority_digest": digest(_canonical(projection)),
+        "authority_digest": authority.hexdigest(),
         "completed_evidence": completed_evidence,
         "pending_pool": pending_pool,
         "active_leases": active_leases,
