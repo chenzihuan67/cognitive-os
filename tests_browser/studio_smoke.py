@@ -112,12 +112,14 @@ def test(page,app):
     expect(page.locator("#status")).to_contain_text("已结项")
     expect(page.locator("#compose")).to_be_hidden()
     page.reload()
+    # Reopen the archived project explicitly; normal startup resumes an active one.
+    page.get_by_role("button",name="创意笔记").click()
     page.get_by_text("下载成果").wait_for()
     page.get_by_role("button",name="脚本工作室").click()
     pid=app.snapshot()["projects"][0]["id"]
     model=dict(name="qwen3.5:9b",digest="a"*64,bytes=6550825550)
     devices=dict(models=[dict(name="other",digest="b"*64),model],
-                 gpu=dict(devices=[dict(name="NVIDIA GeForce RTX 3090",memory_total_mib=24576,memory_free_mib=16700)]),
+                 gpu=dict(status="ok",devices=[dict(name="NVIDIA GeForce RTX 3090",memory_total_mib=24576,memory_free_mib=16700)]),
                  loaded={model["name"]:dict(bytes=5800000000,digest=model["digest"])},images=None,ffmpeg=False)
     with patch.object(tools,"describe",return_value=model),patch.object(tools,"preflight"),patch.object(
             tools,"diagnostics",return_value=devices),patch.object(tools,"api",side_effect=TimeoutError):
@@ -139,7 +141,7 @@ def test(page,app):
         expect(page.locator("#source")).to_have_value("source")
         expect(page.locator("#minimum")).to_have_value("10240")
         assert app.snapshot()["tasks"][0]["state"]=="abandoned"
-        with patch.object(tools,"api",return_value=dict(done=True,model=model["name"],done_reason="stop",
+        with patch.object(tools,"resident",return_value=devices["loaded"]), patch.object(tools,"api",return_value=dict(done=True,model=model["name"],done_reason="stop",
                     response="### 分镜草稿\n**夜行** <script>alert(1)</script>")):
             page.click("#submit")
             expect(page.locator("#preview h3")).to_have_text("分镜草稿")
@@ -158,6 +160,7 @@ def test(page,app):
         screenshot(page,"mobile")
         page.click("#menu")
         page.click('[data-view="models"]')
+        page.click('[data-model-tab="runtime"]')
         expect(page.locator("#inventory .modelCard")).to_have_count(2)
         page.click('[data-kind="unload"]')
         expect(page.locator("#model")).to_have_value(model["name"])
@@ -269,9 +272,11 @@ def image_library(page,app,url):
         check_width(page)
         screenshot(page,"sdxl")
         page.click("#queue")
-        expect(page.locator("#status")).to_contain_text("已排队")
-        task=next(json.loads(t["spec"]) for t in app.snapshot()["tasks"] if
-                  json.loads(t["spec"]).get("model",{}).get("workflow")=="sdxl-v1")
+        expect(page.locator("#status")).to_contain_text("已登记")
+        row=next(t for t in app.snapshot()["tasks"] if
+                 json.loads(t["spec"]).get("model",{}).get("workflow")=="sdxl-v1")
+        assert row["state"]=="queued"
+        task=json.loads(row["spec"])
         assert task["strength"]==0.65 and task["model"]["lora"]["label"]=="style.safetensors"
         assert not errors,errors
         print("PASS: SDXL and LoRA selection, deployment, draft and authorized queue")

@@ -141,7 +141,7 @@ def lost_task_replies(page):
     assert len(after['tasks'])==2 and after['tasks'][0]['id']==before[0]['id']
     assert after['tasks'][0]['state']=='review'
     assert sum(e['task']==before[0]['id'] and e['action']=='running' for e in after['events'])==1
-    page.locator('#recovery button').click()
+    page.locator('#recovery').get_by_role('button',name='已核对，清除此提示',exact=True).click()
     page.reload()
     expect(page.locator('#connection')).to_contain_text('远程测试已连接')
     expect(page.locator('#recovery')).to_be_hidden()
@@ -152,7 +152,7 @@ def lost_model_upload_reply(page):
     """Real browser + TLS origin: lost final chunk response, no duplicate upload."""
     payload=b'GGUF'+bytes([3])+bytes(30)
     name='resume-fixture.gguf'
-    page.get_by_role('button',name='模型管理',exact=True).click()
+    page.get_by_role('button',name='模型中心',exact=True).click()
     expect(page.locator('#remoteAssetPending')).to_contain_text('暂无未完成的上传')
     page.locator('#remoteAssetFile').set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':payload})
     page.locator('#remoteAssetSha').fill(hashlib.sha256(payload).hexdigest())
@@ -164,7 +164,7 @@ def lost_model_upload_reply(page):
     expect(page.locator('#remoteAssetPending')).to_contain_text('等待续传')
     page.reload()
     expect(page.locator('#connection')).to_contain_text('远程测试已连接')
-    page.get_by_role('button',name='模型管理',exact=True).click()
+    page.get_by_role('button',name='模型中心',exact=True).click()
     expect(page.locator('#remoteAssetPending')).to_contain_text(name)
     page.locator('#remoteAssetPending').get_by_role('button',name='校验并登记',exact=True).click()
     expect(page.locator('#remoteAssetPending')).to_contain_text('已校验并登记',timeout=20000)
@@ -217,7 +217,7 @@ def main():
                     for route,heading in [('remote-chat','本地 AI 对话'),('remote-lab','多模型实验室'),('remote-control','控制台与资源')]:
                         page.goto(f'https://127.0.0.1:{http.server_port}/{route}')
                         expect(page.locator('#heading')).to_have_text(heading)
-                        expect(page.locator('#status')).to_have_text('已更新')
+                        expect(page.locator('#status')).to_have_text('资源和任务列表已刷新' if route=='remote-control' else '已更新')
                         expect(page.locator('#enginePanel')).to_be_hidden()
                         expect(page.locator('#officialSetup')).to_be_hidden()
                     # A clean receiving browser must authenticate, never inherit the owner's cookie.

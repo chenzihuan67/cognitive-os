@@ -5,7 +5,7 @@
 <title>Cognitive OS · 本地工作台</title>
 <link rel="stylesheet" href="/studio.css">
 </head>
-<body>
+<body class="studio-workspace">
 <section id="returnGate" class="card" hidden>
   <h1>返回工作台</h1>
   <p id="returnState" role="status">正在核对本次访问和原任务。</p>
@@ -20,24 +20,24 @@
     </svg>
     Cognitive OS<button id="dismiss" class="mobile icon" aria-label="收起侧栏" data-icon="x"></button>
   </div>
-  <div class="navLabel">工作</div>
+  <div class="navLabel">你的空间</div>
   <nav aria-label="工作区">
-    <button data-view="studio" data-icon="studio">创作台</button>
+    <button data-view="studio" data-icon="studio">AI 工作台</button>
     <button data-view="tasks" data-icon="tasks">任务中心<span id="pending"></span></button>
     <button data-view="library" data-icon="folder">成果库</button>
-    <button data-view="models" data-icon="box">模型管理</button>
-    <a id="performanceLink" href="/performance" data-icon="chip">性能观测</a>
+    <button data-view="models" data-icon="box">模型中心</button>
+    <a id="performanceLink" href="/performance" data-icon="chip">性能驾驶舱</a>
   </nav>
   <nav id="companionNav" aria-label="资料与模型" hidden>
-    <div class="navLabel">资料与模型</div>
-    <a id="vaultLink" target="_blank" rel="noreferrer" data-icon="folder">私人储物间</a>
-    <a id="chatLink" target="_blank" rel="noreferrer" data-icon="type">本地 AI 对话</a>
-    <a id="labLink" target="_blank" rel="noreferrer" data-icon="chip">多模型实验室</a>
-    <a id="controlLink" target="_blank" rel="noreferrer" data-icon="tasks">控制台与资源</a>
+    <div class="navLabel">工具与资料</div>
+    <a id="vaultLink" data-icon="folder">私人储物间</a>
+    <details id="advancedLinks"><summary>高级与兼容工具</summary><a id="chatLink" data-icon="type">旧版对话记录（只读）</a>
+    <a id="controlLink" data-icon="tasks">设备控制与诊断</a></details>
+    <a id="labLink" data-icon="chip">模型实验室</a>
   </nav>
   <nav aria-label="远程访问">
-    <button id="personalModels" data-icon="lock" hidden>私人模型许可</button>
-    <button id="remoteSettings" data-icon="lock" hidden>远程访问设置</button>
+    <button id="personalModels" data-icon="lock" hidden>模型下载与许可</button>
+    <button id="remoteSettings" data-icon="lock" hidden>远程连接设置</button>
     <button id="remoteLogout" data-icon="power" hidden>退出远程会话</button>
   </nav>
   <div class="projectLabel row"><span>我的项目</span><button id="newProject" class="icon" aria-label="新建项目" title="新建项目" data-icon="plus"></button></div>
@@ -56,22 +56,28 @@
   <header>
     <button id="menu" class="mobile icon" aria-label="打开菜单" data-icon="menu"></button>
     <span data-icon="folder" class="desk"></span><strong id="projectName">未选择项目</strong>
-    <span class="divider">/</span><span id="breadcrumb">创作台</span>
+    <span class="divider">/</span><span id="breadcrumb">AI 工作台</span>
     <button id="localReview" hidden>本机复核</button>
     <button id="close" title="结项并移除本项目暂存输入">结项</button>
     <span id="connection"><i class="dot"></i>连接中</span>
   </header>
   <main>
-    <div class="row spread headline"><h1 id="heading">创作台</h1><button id="topDevice" data-icon="chip">设备详情</button></div>
+    <div class="row spread headline"><h1 id="heading">AI 工作台</h1><button id="topDevice" data-icon="chip">设备详情</button></div>
     <div id="status" role="status" aria-live="polite"></div>
     <section id="localRecovery" class="card" role="status" hidden></section>
     <p id="reviewNumber" role="status" hidden></p>
-    <section id="chatModels" class="card" hidden aria-labelledby="chatModelsTitle">
+    <nav id="modelSections" class="row model-tabs" aria-label="模型中心分类" hidden>
+      <button data-model-tab="catalog" aria-pressed="true">下载与许可</button>
+      <button data-model-tab="assets" aria-pressed="false">模型文件</button>
+      <button data-model-tab="runtime" aria-pressed="false">加载与卸载</button>
+    </nav>
+    <section id="chatModels" class="card model-hub" hidden aria-labelledby="chatModelsTitle">
       <div class="assetRow">
-        <h2 id="chatModelsTitle">本机对话模型</h2>
-        <button id="managePersonal" class="primary" hidden>安装与管理许可</button>
+        <h2 id="chatModelsTitle">语言模型</h2>
+        <button id="managePersonal" class="primary" hidden>刷新模型与队列</button>
       </div>
       <p id="chatModelHelp"></p>
+      <div id="modelCatalog" hidden aria-label="模型下载与许可"></div>
     </section>
     <section id="assetPane" class="card" hidden>
       <div class="assetRow"><h2>模型资产库</h2><small id="assetSize"></small></div>
@@ -103,17 +109,17 @@
         <small id="assetCount"></small></div>
       <div id="assetRows"></div><div id="assetPages" class="assetRow"></div><details id="assetHistory"></details>
     </section>
-    <div id="welcome" class="card" hidden><h2>创建工作项目</h2><p>每个项目独立保存任务与成果。你可以随时切换项目。</p>
-      <form id="projectForm" class="row"><input id="title" required maxlength="80" aria-label="新项目名称" placeholder="例如　短片创意"><button class="primary" id="create" data-icon="plus">新建项目</button><button type="button" id="cancelCreate">取消</button></form>
+    <div id="welcome" class="card welcome" hidden><div class="welcome-kicker">COGNITIVE OS / 个人 AI 空间</div><h2>今天想做什么？</h2><p>新建一个工作空间，就可以和本地 AI 对话、创作图片、制作短片或处理表格。模型、任务与成果都在同一个工作台。</p>
+      <form id="projectForm" class="row"><input id="title" required maxlength="80" aria-label="新项目名称" placeholder="例如：日常对话"><button class="primary" id="create" data-icon="plus">开始工作</button><button type="button" id="welcomeModels">先添加模型</button><button type="button" id="cancelCreate">取消</button></form>
     </div>
-    <p id="closedMessage" hidden>此项目已结项。可在成果库查看已保留的内容，或从侧栏新建项目。</p>
+    <p id="closedMessage" hidden>这是已结项的项目。下方仍可查看成果；开始新的工作请创建项目。</p>
     <div id="blocker" hidden></div>
     <section id="compose" hidden>
       <nav id="tools" class="row" aria-label="创作类型">
-        <button data-kind="text" data-icon="type">文本</button>
-        <button data-kind="comfy" data-icon="image">图片</button>
+        <button data-kind="text" data-icon="type">AI 对话</button>
+        <button data-kind="comfy" data-icon="image">图片创作</button>
         <button data-kind="video" data-icon="video">静帧短片</button>
-        <button data-kind="report" data-icon="grid">表格</button>
+        <button data-kind="report" data-icon="grid">表格处理</button>
       </nav>
       <nav id="manage" class="row" aria-label="模型操作" hidden>
         <button data-kind="load" data-icon="play">加载</button>
@@ -171,16 +177,17 @@
         </details>
         <div class="actions row">
           <span id="scope" data-icon="lock">仅授权本次操作</span>
-          <button id="queue" title="只登记，稍后手动执行">仅排队</button>
+          <button id="queue" title="只登记，稍后手动执行">稍后运行</button>
           <button id="submit" class="primary" data-icon="arrow"><span id="runLabel">授权并生成</span></button>
         </div>
       </div>
-      <div class="footnote">本人试用 · 只用非敏感副本。输入暂存至结项，已保留的成果不会随结项移除。无自动学习或对外交付。</div>
+      <div class="footnote">本地处理 · 内容暂存至项目结项，保留的成果不受影响。不会自动学习或对外发送。</div>
       <div id="inventory" hidden></div>
     </section>
+    <section id="noProject" class="card welcome" hidden><h2>还没有选择项目</h2><p>在侧栏打开一个项目，或者创建新的工作空间。模型下载不需要先创建项目。</p><button id="emptyNewProject" class="primary">新建工作空间</button><button id="emptyDownloads">查看模型下载</button></section>
     <section id="taskPanel">
       <div class="row spread"><h2 id="taskTitle">最近任务</h2><div class="row">
-        <button id="refresh" class="icon" title="刷新任务" aria-label="刷新任务" data-icon="refresh"></button>
+        <button id="taskDownloads" hidden>查看模型下载</button><button id="refresh" class="icon" title="刷新任务" aria-label="刷新任务" data-icon="refresh"></button>
         <button id="all" class="link" data-icon="chevron">全部任务</button></div>
       </div>
       <div id="filters" class="row" hidden>

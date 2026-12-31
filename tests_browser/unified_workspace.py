@@ -1,0 +1,96 @@
+"""One-tab UX acceptance on a disposable actual Ship instance (no model inference)."""
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+from cognitive_os.ship import workspaces
+
+
+def test(page, url):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(url)
+    expect(page.locator("#connection")).to_contain_text("本机已连接")
+    expect(page.locator("#welcome")).to_be_visible()
+    page.fill("#title", "合成验收")
+    page.click("#create")
+    expect(page.locator("#input")).to_be_visible()
+    page.fill("#input", "仅界面测试，不执行模型")
+    expect(page.locator("#submit")).to_be_disabled()
+    page.click('[data-view="models"]')
+    expect(page.locator("#modelCatalog")).to_contain_text("OpenAI")
+    expect(page.locator("#panel")).not_to_be_visible()
+    expect(page.locator("#assetPane")).to_be_hidden()
+    expect(page.locator("#compose")).to_be_hidden()
+    page.click('[data-model-tab="assets"]')
+    expect(page.locator("#assetPane")).to_be_visible()
+    expect(page.locator("#chatModels")).to_be_hidden()
+    page.click('[data-model-tab="runtime"]')
+    expect(page.locator("#compose")).to_be_visible()
+    expect(page.locator("#assetPane")).to_be_hidden()
+    page.click('[data-model-tab="catalog"]')
+    expect(page.locator("#modelCatalog")).to_contain_text("OpenAI")
+    page.click('[data-view="studio"]')
+    expect(page.locator("#input")).to_have_value("仅界面测试，不执行模型")
+    for width in (810, 390, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#menu")
+    page.click('[data-view="models"]')
+    expect(page.locator("#modelCatalog")).to_contain_text("OpenAI")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.click("#vaultLink")
+    page.get_by_role("link", name="返回 AI 工作台", exact=True).click()
+    expect(page.locator("#connection")).to_contain_text("本机已连接")
+    assert len(page.context.pages) == 1
+    page.click("#close")
+    expect(page.locator("#heading")).to_have_text("成果库")
+    page.reload()
+    expect(page.locator("#welcome")).to_be_visible()
+    expect(page.locator("#compose")).to_be_hidden()
+    page.fill("#title", "下载暂停场景")
+    page.click("#create")
+    expect(page.locator("#input")).to_be_visible()
+    # Deliberately inject the hold only into the disposable browser snapshot;
+    # no actual model installation, grant or execution is requested.
+    def hold(route):
+        if route.request.post_data_json.get("action") == "snapshot":
+            response = route.fetch()
+            data = response.json()
+            data["install_hold"] = "model_install_pending"
+            route.fulfill(response=response, json=data)
+        else:
+            route.continue_()
+    page.route("**/api", hold)
+    page.reload()
+    expect(page.locator("#blocker")).to_be_visible()
+    expect(page.locator("#input")).to_be_visible()
+    expect(page.locator("#submit")).to_be_disabled()
+    page.get_by_role("button", name="核对模型安装", exact=True).click()
+    expect(page.locator("#modelCatalog")).to_contain_text("OpenAI")
+    assert not errors, errors
+
+
+def main():
+    with TemporaryDirectory() as folder, sync_playwright() as pw:
+        with workspaces(Path(folder) / "private", observe_performance=False) as (server, url, _, _):
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                binary = os.getenv("STUDIO_CHROMIUM_EXECUTABLE")
+                browser = pw.chromium.launch(**({"executable_path": binary} if binary else {}))
+                try:
+                    test(browser.new_page(viewport={"width":1280,"height":900}), url)
+                finally:
+                    browser.close()
+            finally:
+                server.shutdown()
+                thread.join()
+    print("UNIFIED_WORKSPACE_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()

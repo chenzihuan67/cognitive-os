@@ -59,7 +59,7 @@ function projectSession(){
   Object.assign(ctx,{state:data(),pid:a,selected:model,kind:"text",revision:1,change:1,
     syncSeq:0,displayedSeq:0,installSeenAt:-1,receiptWatch:null,localPending:null,
     sessionStorage:{},memoryReturn:null,reselect:false,inspection:0,view:"studio",locked:false,
-    confirm:()=>true,modelAccess(){},stopReceipt(){},leaveReview(){},draw(){},laneBlock:()=>false,
+    confirm:()=>true,modelAccess(){},modelSections(){},stopReceipt(){},leaveReview(){},draw(){},laneBlock:()=>false,
     bind:(node,fn)=>{node.onclick=fn},tell:v=>ctx.message=v,problem:e=>{throw e},
     navigate:next=>{ctx.view=next;ctx.navigated=ctx.pid},updateCounter(){},el:()=>({}),
     fill(){for(const id of ["source","license","minimum"])nodes(id).value=""},
@@ -1866,4 +1866,20 @@ test("losing a previously chosen model to a revoked grant also holds on subseque
   ctx.device.models=[{...model,official_source:"approved again"}];
   ctx.populate();
   assert.equal(ctx.selected,null);
+});
+
+test("a fresh workspace never reopens a closed old project as the active composer",async()=>{
+  const {ctx,a,b,data}=projectSession();
+  ctx.pid="";
+  ctx.sessionStorage.project=a;
+  ctx.api=async()=>data(1);
+  await ctx.refresh();
+  assert.equal(ctx.pid,b);
+  assert.equal(ctx.view,"studio");
+  ctx.pid="";
+  ctx.syncSeq=0;
+  ctx.api=async()=>({projects:[{id:a,closed:1,title:"archived"}],tasks:[],events:[]});
+  await ctx.refresh();
+  assert.equal(ctx.pid,"");
+  assert.equal(ctx.view,"studio");
 });

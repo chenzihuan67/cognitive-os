@@ -414,6 +414,23 @@ def make_server(instance, root=None, disks=(), port=8765, vault_research_copy=Fa
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, content, content_type="text/plain; charset=utf-8"):
+            # Integrated tools keep their original isolated APIs. The normal return
+            # link is a server-selected loopback origin, never an arbitrary URL
+            # or a bearer token. Same-tab sessionStorage stays on its own origin.
+            studio_origin = getattr(self.server, "studio_origin", None)
+            if studio_origin and content_type.startswith("text/html") and "<body>" in content:
+                nav = ('<nav aria-label="工作空间" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;'
+                       'padding:12px 16px;margin-bottom:18px;border:1px solid #395564;border-radius:12px;'
+                       'background:#1c303b;color:#e6edf5">'
+                       '<strong>Cognitive OS</strong><a style="color:#a5efdb" href="' + escape(studio_origin, quote=True) +
+                       '">返回 AI 工作台</a><a style="color:#bdd8e8" href="/model-lab">模型实验室</a>'
+                       '<a style="color:#bdd8e8" href="/vault">私人储物间</a>'
+                       '<a style="color:#bdd8e8" href="/">设备与诊断</a></nav>')
+                content = content.replace("<body>", "<body>" + nav, 1)
+                # The old single-turn page is still accessible by its prior
+                # URL and history, but is no longer the normal chat entrance.
+                content = content.replace('<a href="/chat">AI 对话</a>', '')
+                content = content.replace('<a href="/chat">本地 AI 对话</a>', '')
             payload = content.encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", content_type)

@@ -90,3 +90,26 @@
 .performance-cockpit footer{font-size:12px;color:#5a716d;padding-bottom:15px}
 @media(max-width:780px){.performance-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.performance-charts,.performance-models{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:400px){.performance-cockpit main{width:calc(100% - 20px)}.performance-horizon{padding:12px;gap:12px}.performance-meter{padding:12px}.performance-horizon .row{gap:6px}.performance-horizon select{max-width:150px}}
+
+/* Same palette and navigation on the dedicated tools, including touch screens. */
+.remote-login{background:#131e2c;color:#e6edf5;color-scheme:dark}
+.remote-login main{background:#1a2839;border-color:#304156;box-shadow:0 18px 70px #09121d66}
+.remote-login input{background:#223246;color:#e6edf5;border-color:#3b4e65}
+.remote-login button{background:#75dac3;color:#102b32;font-weight:680}
+.remote-standalone header{background:#182a3b;border:1px solid #304156;border-radius:14px;color:#e6edf5}
+.remote-standalone header a{color:#a5efdb;text-decoration:none;border:1px solid #354b5c;border-radius:9px;padding:8px 12px}
+.remote-standalone header a:hover{background:#29454a}
+.remote-standalone article{border-color:#304156}
+.remote-standalone label{color:#b9c9dc}
+.remote-standalone textarea{border:1px solid #3b4e65;border-radius:10px;padding:12px;background:#152333}
+.vault mark{background:#f0c078;color:#132131}
+.performance-cockpit{background:radial-gradient(ellipse at 0 0,#254753,transparent 45%),var(--paper)}
+.performance-header h1,.performance-section h2{color:#e6edf5}
+.performance-header p,.performance-section p,.performance-cockpit footer,.performance-section>div>small,.performance-chart small,.performance-task small,.performance-model small{color:#a6b4c5}
+.performance-section{background:#1a2839;border-color:#304156}
+.performance-chart,.performance-model,.performance-task{background:#223246;border-color:#3b4e65;color:#e6edf5}
+.performance-chart svg{background:#172638}
+.performance-axis{fill:#a6b4c5}
+.performance-model strong{color:#75dac3}
+.performance-task-metrics span{background:#29454a;color:#b5e6dc}.performance-empty{color:#a6b4c5}
+@media(max-width:650px){.remote-standalone header a{min-height:44px;display:inline-flex;align-items:center}.remote-standalone main{padding:12px}.remote-standalone .card{padding:14px}}

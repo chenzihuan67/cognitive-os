@@ -116,6 +116,8 @@ def workspaces(directory, software_root=None, disks=(), remote_port=51191, *, ob
                                    vault_research_copy=True) as control:
             control.runtime.studio_busy = app.gpu_busy
             studio, url = studio_server.server(app, companion_port=control.server_port)
+            # Same-tab return from the local tools, without sharing the Studio token.
+            control.studio_origin = f"http://127.0.0.1:{studio.server_port}/"
             try:app.remote_access = RemoteAccess(config, app, remote_port,control=control)
             except BaseException:studio.server_close();raise
             # Graceful closure waits for HTTP operations before stopping the owned engine.
@@ -238,7 +240,7 @@ def main(argv=None):
                 return 0
             print("Cognitive OS — 已启动私人实例：", config.parent, flush=True)
             print("工作台（会话地址勿分享）：", url, flush=True)
-            print("资料与对话控制台：", f"http://127.0.0.1:{control.server_port}/", flush=True)
+            print("设备与兼容工具（通常从工作台打开）：", f"http://127.0.0.1:{control.server_port}/", flush=True)
             print("等待正在执行的任务和归档结束后，再按 Ctrl+C 关闭。", flush=True)
             if not args.no_browser:
                 webbrowser.open(url)

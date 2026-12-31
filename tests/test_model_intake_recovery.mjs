@@ -9,7 +9,7 @@ function setup(){
   const calls=[],nodes=new Map(),responses=[];
   const element=(tag="",text="")=>({tag,text,children:[],textContent:"",append(...args){this.children.push(...args)},replaceChildren(...args){this.children=args}});
   const $=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)};
-  const c=vm.createContext({remote:"personal",view:"models", $,el:element,assetBytes:n=>String(n),
+  const c=vm.createContext({remote:"personal",view:"models",modelTab:"assets", $,el:element,assetBytes:n=>String(n),
     api:async(action,args)=>{calls.push({action,args});const response=responses.shift();if(response instanceof Error)throw response;return response},
     button:(label,fn)=>({label,fn}),bind:(node,fn)=>node.fn=fn,
     clearTimeout:()=>{},setTimeout:()=>1,assetList:async()=>{},problem:()=>{},confirm:()=>true,

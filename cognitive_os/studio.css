@@ -250,3 +250,77 @@ aside nav button[aria-current="page"] svg{color:#b1e2d2}.projectLabel{border-top
 /* One same-origin read-only cockpit link, independent of the task views. */
 aside #performanceLink{display:flex;gap:13px;align-items:center;color:#cadbd3;text-decoration:none;padding:11px 14px;min-height:44px;margin:2px 0;border-radius:9px;font-size:14px;font-weight:550}
 aside #performanceLink:hover{background:#264847;color:white}
+
+/* Calm, single-workspace UI: distinct task, model and creation surfaces. */
+:root{--ink:#e6edf5;--muted:#a6b4c5;--line:#29394d;--accent:#75dac3;--tint:#233c42;--nav:#101b2a;--paper:#131e2c;--good:#77dfb6;--warn:#f0c078;color-scheme:dark;--side:244px}
+body{background:var(--paper)}
+aside{border-right:1px solid #29394d;padding:24px 15px 16px;color:#b9c9dc}
+.brand{font-size:21px;letter-spacing:-.6px;margin-bottom:28px}
+.navLabel{color:#879db5;font-size:11px;letter-spacing:.12em}
+aside nav button,#projects button,#companionNav a,aside #performanceLink{min-height:45px;border-radius:10px}
+aside nav button[aria-current="page"],#projects button[aria-current="true"]{background:#1e3c43;color:#c5f7e8}
+aside nav button:hover:not(:disabled),#companionNav a:hover,aside #performanceLink:hover{background:#213348}
+aside #performanceLink,#companionNav a{color:#b9c9dc}
+#companionNav{border-color:#29394d}#advancedLinks{margin:4px 0}#advancedLinks>summary{padding:10px 14px;color:#8fa4bd}
+#advancedLinks>a{margin-left:8px;color:#9db1c8}
+.machine{color:#a6b7cc}#system{background:#1c2939;border-color:#2e4055}#system:hover{background:#26394c}
+.workspace>header{background:#172434;border-bottom:1px solid #2b3a4e}
+header strong,#connection{color:#e3ebf4}
+main{max-width:1160px;padding-top:36px}
+.headline{margin-bottom:22px}h1{font-size:29px;font-weight:660}
+.card,.modelCard{background:#1a2839;border-color:#304156;box-shadow:0 4px 18px #090e1826;border-radius:16px}
+button,select,input{background:#223246;border-color:#3b4e65;color:var(--ink);border-radius:9px}
+button:hover:not(:disabled){background:#294651;border-color:#40756f;color:#bff9e8}
+button.primary{background:#75dac3;color:#102b32;font-weight:680;box-shadow:none}
+button.primary:hover:not(:disabled){background:#a3eddb;color:#102b32}
+button:disabled,select:disabled{opacity:.58}
+button.link,.link,#topDevice{color:#8cdbca}
+#close{color:#99acbd;background:transparent}
+#welcome.welcome,.welcome{padding:clamp(24px,4vw,42px);border:1px solid #3e5f68;background:linear-gradient(135deg,#203c47,#1a283a 75%);margin-bottom:24px}
+.welcome-kicker{color:#84d9c5;font-size:11px;letter-spacing:.16em;margin-bottom:14px}
+.welcome h2{font-size:clamp(23px,4vw,34px);font-weight:650;letter-spacing:-.04em}
+.welcome p{max-width:620px;font-size:15px;line-height:1.8;margin:12px 0 24px}
+#projectForm input{background:#152536;padding:13px 15px;max-width:380px}
+#projectForm button{min-height:45px}
+#tools,#manage{background:#192636;border:1px solid #29394d;border-radius:13px;padding:5px;gap:6px}
+nav.row button{color:#aebdd0;min-height:43px}
+nav.row button[aria-pressed=true]{background:#29454a;border-color:#426965;color:#a5efdb}
+#model{background:#223246;color:var(--ink);border-color:#3b4e65}
+#composer{padding:0 24px}#composer:focus-within{border-color:#568d87;box-shadow:0 5px 26px #0a172a50}
+textarea{color:#eff5ff;background:transparent;min-height:170px;font-size:16px;line-height:1.8}
+textarea::placeholder,input::placeholder{color:#8799ad}
+#editor{padding:22px 0 16px}
+#grant{color:#a6b4c5}summary{color:#a6b4c5}
+#status,#blocker,#availability{background:#263d48;color:#b5e6dc;border:1px solid #41646a}
+#status.error,#blocker,#availability,#localRecovery{background:#402f25;color:#f2cf9f;border-color:#785e44}
+#tasks article:focus{outline-color:#75dac3;background:#223e44}
+article+article{border-color:#304156}.kind,.tag,.blue{background:#2d465d;color:#abdcf8}
+.green{background:#244a3b;color:#a0eac5}.orange{background:#473822;color:#f2ca89}.red{background:#4d2d36;color:#ffc1c9}
+article pre,#history,dialog pre{background:#132131;color:#d4e2f3}
+dialog{background:#1a2839;color:var(--ink);border:1px solid #40536b;box-shadow:0 20px 80px #060c19b0}
+#preview{color:var(--ink)}
+#assetPane,#chatModels{padding:24px}
+#modelCatalog{margin-top:22px;border-top:1px solid #304156;padding-top:18px}
+#modelCatalog>h3{font-size:17px;margin:24px 0 12px}
+.catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:0 0 14px}
+.catalog-grid .modelCard{background:#202f40;box-shadow:none;gap:9px;border-top:1px solid #34495e}
+.catalog-grid .modelCard button{white-space:normal;min-height:43px;margin-top:4px}
+.catalog-grid .modelCard summary{padding:6px 0}
+.download-queue{display:grid;gap:8px;padding:15px;border:1px solid #354b5c;border-radius:12px;background:#162536}
+.download-queue h3{font-size:16px}
+.download-queue .modelCard{background:#203446;border-top:1px solid #3a5164;box-shadow:none;padding:12px 15px}
+.download-queue .modelCard>button{justify-self:start;align-self:flex-start;white-space:normal}
+.download-queue progress{height:9px;accent-color:#75dac3}
+.download-queue summary{padding:9px 0}
+#assetRows article{border-color:#304156}
+#assetRows .destroy{color:#ffb5bc}
+@media(max-width:1030px){:root{--side:218px}main{padding:25px 20px}}
+@media(max-width:850px){:root{--side:0px}aside{width:min(304px,90vw)}main{padding:22px 16px 45px}.workspace>header{height:60px}button,select{min-height:42px}}
+@media(max-width:590px){main{padding:18px 12px 40px}h1{font-size:24px}#composer,#chatModels,#assetPane{padding-inline:14px}#tools,#manage{display:grid;grid-template-columns:1fr 1fr}nav.row button{justify-content:center}#projectForm input{min-width:100%;max-width:100%}.catalog-grid{grid-template-columns:1fr}.actions button{min-height:44px}textarea{min-height:145px}}
+a{color:#8cdbca;text-underline-offset:3px}
+.drop{background:#192c3e;border-color:#49667b;color:#a5efdb}
+#system .row:first-child{color:#e6edf5}
+#assetPane input[type=file],#files input[type=file]{color:#a6b4c5}
+.model-tabs{gap:8px;border-bottom:1px solid #304156;margin:0 0 22px;padding:0 0 10px}
+.model-tabs button{flex:1 1 150px;text-align:center;justify-content:center}
+@media(max-width:590px){.model-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.model-tabs button{white-space:normal;padding:8px 4px;font-size:13px}}

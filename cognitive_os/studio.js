@@ -38,9 +38,9 @@ const labels={comfy:"图片生成",text:"文本生成",image:"图片生成",vide
 const icons={comfy:"image",text:"type",image:"image",report:"grid",video:"video",load:"box",unload:"box",import:"box"};
 const names={queued:"已排队",running:"运行中",unknown:"待核实",review:"待验收",accepted:"已保留",abandoned:"已核实停止",failed:"失败",cancelled:"已撤销"};
 const colors={queued:"blue",running:"blue",review:"orange",accepted:"green",failed:"red",unknown:"red"};
-const views={studio:"创作台",tasks:"任务中心",library:"成果库",models:"模型管理"};
+const views={studio:"AI 工作台",tasks:"任务中心",library:"成果库",models:"模型中心"};
 const calls={comfy:"生成图片",text:"生成文本",image:"生成图片",report:"计算合计",video:"制作短片",load:"加载",unload:"卸载",import:"导入"};
-let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text";
+let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text", modelTab="catalog";
 let limit=30, currentURL, toast, scanning, sending=false, showing="", lastScan="", selected=null;
 let showingReply=null,updateFollowUp=null;
 let reselect=false;
@@ -796,11 +796,11 @@ function controls(){
     $("availability").append(button("启动已安装引擎",startEngine));
   if(remote==="personal"&&!state.install_hold&&!block&&!stale&&!incomplete&&!engine?.unconfirmed&&lastScan&&engine&&
       (device.engine.state==="missing"||device.engine.available===0)&&["text","load","import"].includes(kind)){
-    const link=el("a","初始化 Qwen3 4B");link.href="/remote-control";link.target="_blank";link.rel="noreferrer";
+    const link=el("a","初始化 Qwen3 4B");link.href="/remote-control";link.rel="noreferrer";
     $("availability").append(link);
   }
-  if(remote&&missing&&lastScan&&["text","load"].includes(kind)&&view!=="models")
-    $("availability").append(button("打开模型资产库",()=>navigate("models")));
+  if(missing&&lastScan&&["text","load"].includes(kind)&&view!=="models")
+    $("availability").append(button("前往模型中心",()=>navigate("models")));
   const language=engineChoice(kind)&&selected&&!stale&&selected.studio_origin!=="unverified";
   const unsupported=language&&kind!=="unload"&&!supports(selected,"completion");
   const abilities=$("modelAbilities");
@@ -1145,25 +1145,39 @@ function modelAccess(){
   $("chatModels").hidden=view!=="models"||(!owner&&remote!=="personal");
   $("managePersonal").hidden=!owner;
   $("chatModelHelp").textContent=owner?
-    "先查看可选模型、下载大小与许可，再确认安装。安装后可在创作台选择模型。这里的对话模型用于文字，图片和短片使用各自的工具。":
-    remote==="personal"?"只有本机工作台能安装对话模型和管理私人许可。授权后，在创作台或本地 AI 对话点「刷新模型列表」。":"";
+    "选择所需模型加入后台下载队列。核验完成后，从 AI 工作台选择模型并发送问题。图片和短片使用独立工具。":
+    remote==="personal"?"模型下载与许可由 Windows 本机所有者管理。安装并授权后，在 AI 工作台点「刷新模型列表」。":"";
 }
-function navigate(next,k,switching=false,taskId=""){
+function modelSections(){
+  const models=view==="models";
+  $("modelSections").hidden=!models;
+  document.querySelectorAll("[data-model-tab]").forEach(b=>{
+    b.setAttribute("aria-pressed",String(b.dataset.modelTab===modelTab));
+    if(b.dataset.modelTab==="catalog")b.hidden=remote==="test"||(!remote&&!state.remote_configurable);
+  });
+  $("assetPane").hidden=!models||modelTab!=="assets";
+  if(models&&modelTab!=="catalog")$("chatModels").hidden=true;
+  return models&&modelTab==="runtime";
+}
+function navigate(next,k,switching=false,taskId="",tab=null){
   memoryReturn=null;
   miniEpoch++;
   leaveReview();
   menu(false);if(!switching)remember();view=next;limit=30;tell();
+  if(view==="models")modelTab=tab||(k?"runtime":remote==="test"||(!remote&&!state.remote_configurable)?"assets":"catalog");
   $("heading").textContent=$("breadcrumb").textContent=views[view];
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
   locatedId=taskId;
   $("filter").value="";$("search").value=taskId;
-  $("assetPane").hidden=view!=="models";
-  modelAccess();
-  if(view==="models"){assetList().catch(problem);if(remote)remotePending().catch(problem);}
+  modelAccess();modelSections();
+  if(view==="models"&&modelTab==="assets"){assetList().catch(problem);if(remote)remotePending().catch(problem);}
   else clearTimeout(remoteUploadTimer);
-  $("welcome").hidden=Boolean(project())||view==="models";
+  if(view==="models"&&modelTab==="catalog"){
+    if(!remote&&state.remote_configurable===true&&$("modelCatalog").hidden)personalModels(true).catch(problem);
+  }else {$("modelCatalog").hidden=true;$("modelCatalog").replaceChildren()}
+  $("welcome").hidden=view!=="studio"||Boolean(project()&&!project().closed);
   $("cancelCreate").hidden=!project();
-  $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
+  $("compose").hidden=!project()||project().closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
   if(!$("compose").hidden)form(k||(view==="models"?"load":"text"));
   else {revision++;change++}
   $("filters").hidden=!["tasks","library"].includes(view);
@@ -1181,7 +1195,7 @@ function switchTo(id,next){
 }
 function projectList(){
   $("projects").replaceChildren();
-  for(const p of state.projects){
+  for(const p of [...state.projects].sort((a,b)=>Number(Boolean(a.closed))-Number(Boolean(b.closed)))){
     const b=button("",()=>switchTo(p.id));
     b.append(el("span",p.title));b.title=p.title+" · "+p.id.slice(0,6);
     b.setAttribute("aria-current",String(p.id===pid));
@@ -1192,12 +1206,17 @@ function projectList(){
   }
 }
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>navigate(b.dataset.view));
+document.querySelectorAll("[data-model-tab]").forEach(b=>b.onclick=()=>navigate("models",undefined,false,"",b.dataset.modelTab));
 document.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{
   if(kind!==b.dataset.kind){remember();tell();form(b.dataset.kind)}
 });
 $("all").onclick=()=>navigate("tasks");
+$("taskDownloads").onclick=()=>navigate("models");
+$("emptyNewProject").onclick=()=>$("newProject").click();
+$("emptyDownloads").onclick=()=>navigate("models");
+$("welcomeModels").onclick=()=>navigate("models");
 $("newProject").onclick=()=>{
-  leaveReview();menu(false);$("welcome").hidden=false;$("cancelCreate").hidden=!project();$("title").focus();
+  leaveReview();menu(false);if(view!=="studio")navigate("studio");$("welcome").hidden=false;$("cancelCreate").hidden=!project();$("title").focus();
 };
 $("cancelCreate").onclick=()=>$("welcome").hidden=true;
 $("projectForm").onsubmit=async e=>{
@@ -1275,13 +1294,14 @@ function applySnapshot(data,seq,go){
   const links=Boolean(remote)||Number.isInteger(port)&&port>=1&&port<=65535;
   $("companionNav").hidden=!links;
   if(links){
-    for(const [id,path] of Object.entries({vaultLink:"/vault",chatLink:"/chat",labLink:"/model-lab",controlLink:"/"})){
+    for(const [id,path] of Object.entries({vaultLink:"/vault",chatLink:"/chat?history",labLink:"/model-lab",controlLink:"/"})){
       $(id).href=remote ? ({vaultLink:"/remote-vault",chatLink:"/remote-chat",labLink:"/remote-lab",controlLink:"/remote-control"}[id]) : `http://127.0.0.1:${port}${path}`;
     }
   }
+  $("chatLink").hidden=Boolean(remote);
   $("remoteSettings").hidden=Boolean(remote)||!data.remote_configurable;
-  $("personalModels").hidden=$("remoteSettings").hidden;
-  modelAccess();
+  $("personalModels").hidden=true;
+  modelAccess();modelSections();
   $("remoteLogout").hidden=!remote;
   $("assetFiles").hidden=$("assetFolder").hidden=Boolean(remote);
   $("remoteAssetUpload").hidden=!remote;
@@ -1302,11 +1322,11 @@ function applySnapshot(data,seq,go){
   displayedSeq=seq;
   localPending?.observe(seq,state.tasks);
   $("connection").replaceChildren(el("i","","dot on"),remote==="test"?"远程测试已连接":remote?"私人远程已连接":"本机已连接");
-  if(go||!project()){
+  if(go||(!project()&&pid)||(!pid&&seq===1)){
     let prev;
     try{prev=sessionStorage.project}catch{}
     const latest=state.tasks.find(t=>state.projects.some(p=>p.id===t.project&&!p.closed));
-    const target=go||state.projects.find(p=>p.id===prev)?.id||latest?.project||state.projects[0]?.id||"";
+    const target=go||state.projects.find(p=>p.id===prev&&!p.closed)?.id||latest?.project||state.projects.find(p=>!p.closed)?.id||"";
     switchTo(target);
   }else{draw()}
 }
@@ -2102,10 +2122,12 @@ function draw(){
   projectList();controls();
   $("projectName").textContent=project()?.title||"未选择项目";
   $("close").hidden=!project()||project().closed;
-  $("compose").hidden=!project()||project().closed||!["studio","models"].includes(view);
+  $("compose").hidden=!project()||project().closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
   $("version").textContent=state.build?"Git · "+state.build:"Studio 02";
-  $("taskPanel").hidden=!project();
-  $("closedMessage").hidden=!project()?.closed||!["studio","models"].includes(view);
+  $("taskPanel").hidden=!project()||view==="models"&&modelTab!=="runtime";
+  $("noProject").hidden=!(["tasks","library"].includes(view)&&!project()||view==="models"&&modelTab==="runtime"&&(!project()||project().closed));
+  $("taskDownloads").hidden=view!=="tasks";
+  $("closedMessage").hidden=!project()?.closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
   const list=own(), filter=$("filter").value,term=$("search").value.toLowerCase().trim();
   const exact=view==="tasks"&&locatedId&&term===locatedId;
   const pending=list.filter(t=>["unknown","review","running","queued"].includes(t.state)).length;
@@ -2439,9 +2461,12 @@ function remoteInput(label,value="",type="text"){
   row.append(input);return [row,input];
 }
 // Always use the original local owner session. Never resubmit network settings.
-async function personalModels(){
+async function personalModels(inline=false){
   if(remote||!state.remote_configurable)return;
   menu(false);
+  const host=inline?$("modelCatalog"):null;
+  const marker=host?el("p","正在读取模型和下载队列…"):null;
+  if(host){host.hidden=false;host.replaceChildren(marker)}
   const pendingRecord=r=>r.other_pending||r.installation!==null&&
     !["verified","closed_unapproved","incomplete"].includes(r.installation);
   const list=async()=>{
@@ -2474,16 +2499,19 @@ async function personalModels(){
     }
     return records;
   };
-  const rows=await list();
-  const intro=el("p","新装从官方模型库下载。恢复许可仅复核工作台原先安装的文件。核验后向全部私人账号和现有会话开放，不接管试装副本，不自动发起对话或更改连接。");
+  let rows;
+  try{rows=await list()}catch(e){if(host&&marker.isConnected)marker.textContent="无法读取模型目录，请点上方按钮重新核对。";throw e}
+  if(host&&(!marker.isConnected||view!=="models"||modelTab!=="catalog"||locked))return;
+  const intro=el("p","可连续选择多个官方模型，后台依次下载、核验并授权。失败时只复核原安装，不会自动重试或调用模型。");
   const note=el("p","");note.setAttribute("role","status");
   // A download or grant refusal describes this attempt. A later read describes
   // the current record, which may have changed in another window.
   const outcome=el("p","");outcome.hidden=true;outcome.setAttribute("role","status");
-  const items=el("div");
+  const items=el("div","","catalog-grid");
   let saving=false;
   const queueEnabled=rows.length>0&&rows.every(r=>r.queue_supported===true);
-  const queueBox=el("div");
+  const queueBox=el("div","","download-queue");
+  const livePanel=()=>host?view==="models"&&modelTab==="catalog"&&queueBox.isConnected&&!host.hidden&&!locked:$("panel").open;
   let queueItems=[],queuePaused=false,queueFingerprint="",queueRefreshing=false, currentQueueRecords=rows;
   const queueAction=async(operation,args={})=>{
     const data=await api("remoteOwner",{operation,...args});
@@ -2503,7 +2531,9 @@ async function personalModels(){
   };
   function renderQueue(data){
     queueItems=data.items;queuePaused=data.paused===true;
-    queueBox.replaceChildren(el("h3","本机模型下载队列"));
+    queueBox.replaceChildren(el("h3","下载队列"));
+    const past=el("details");past.append(el("summary","已结束的下载记录"));
+    let pastCount=0;
     if(queuePaused){
       queueBox.append(el("p","队列暂停；已提交项目保留。请先核对中断安装，再明确恢复。"),
         button("核对后恢复队列",async()=>{
@@ -2546,16 +2576,18 @@ async function personalModels(){
         try{renderQueue(await queueAction("personalModelQueueCancel",{id:i.id}));}
         catch(e){note.textContent=e.message}
       }));
-      queueBox.append(card);
+      if(inline&&["failed","cancelled","complete"].includes(i.state)&&!card.querySelector?.("button")){past.append(card);pastCount++}
+      else queueBox.append(card);
     }
+    if(pastCount)queueBox.append(past);
   }
   async function pollQueue(){
-    if(!queueBox.isConnected||!$("panel").open)return;
+    if(!queueBox.isConnected||!livePanel())return;
     if(queueRefreshing||saving){setTimeout(pollQueue,1500);return}
     queueRefreshing=true;
     try{
       const data=await queueAction("personalModelQueueStatus");
-      if(!queueBox.isConnected||!$("panel").open)return;
+      if(!queueBox.isConnected||!livePanel())return;
       const fingerprint=JSON.stringify(data.items.map(i=>[i.id,i.state]));
       const prior=queueFingerprint;
       queueFingerprint=fingerprint;
@@ -2569,7 +2601,7 @@ async function personalModels(){
     }catch{if(queueBox.isConnected)note.textContent="下载队列状态未确认，请刷新核对；不会自动重发。"}
     finally{
       queueRefreshing=false;
-      if(queueBox.isConnected&&$("panel").open)setTimeout(pollQueue,1500)
+      if(queueBox.isConnected&&livePanel())setTimeout(pollQueue,1500)
     }
   }
   // A failed device refresh keeps the editor's selection and draft. It cannot
@@ -2598,7 +2630,7 @@ async function personalModels(){
   async function pickText(row,record,original){
     if(saving)return;
     const {name}=record, start=visit, id=pid, epoch=revision, before=probeSeq;
-    const live=()=>!locked&&visit===start&&$("panel").open&&row.isConnected;
+    const live=()=>!locked&&visit===start&&livePanel()&&row.isConnected;
     const ready=()=>canCompose()&&pid===id&&revision===epoch&&!localChoice&&!sending&&
       !catalogBusy&&grantReads.get(name)!==Infinity;
     if(!live())return;
@@ -2632,7 +2664,7 @@ async function personalModels(){
         note.textContent="该版本没有文字生成能力，未切换。";
         return;
       }
-      $("panel").close();
+      if(!inline)$("panel").close();
       selectCatalogModel(model);
       tell("已选入 "+record.label+"，未发送内容。");
     }catch{
@@ -2698,8 +2730,9 @@ async function personalModels(){
       if(confirmed){
         const hold=selectionHold(record,installed);
         selectionNotes.set(name,hold||"可在创作台选择此模型。");
-        if(hold)row.append(el("small",hold));
-        else row.append(button("选入创作台",()=>pickText(row,record,installed),"primary"));
+        if(hold){row.append(el("small",hold));
+          if(inline&&!project()?.closed&&!project())row.append(button("新建对话项目",()=>$("newProject").click(),"primary"));
+        }else row.append(button("选入创作台",()=>pickText(row,record,installed),"primary"));
       }
       if(close){
         const reason={
@@ -2817,7 +2850,7 @@ async function personalModels(){
     catch{queueBox.append(el("p","队列状态未确认，请刷新核对。"))}
   }
   drawModels(rows);
-  modal("私人模型许可",intro,note,outcome,...(queueEnabled?[queueBox]:[]),items,button("刷新本机目录",async()=>{
+  const refreshButton=button("刷新本机目录",async()=>{
     if(saving)return;
     saving=true;
     try{
@@ -2827,16 +2860,24 @@ async function personalModels(){
     }
     catch{items.replaceChildren();note.textContent="许可记录未确认，请重新打开私人模型许可。"}
     finally{saving=false}
-  }));
+  });
+  if(host){
+    if(!marker.isConnected||view!=="models"||modelTab!=="catalog"||locked)return;
+    refreshButton.classList.add("catalog-refresh");
+    host.replaceChildren(intro,note,outcome,...(queueEnabled?[queueBox]:[]),el("h3","可安装与已安装的模型"),items,refreshButton);
+  }else modal("私人模型许可",intro,note,outcome,...(queueEnabled?[queueBox]:[]),items,refreshButton);
   if(queueEnabled)pollQueue();
 }
-bind($("personalModels"),personalModels);
+bind($("personalModels"),()=>{if(view==="models"&&modelTab==="catalog")return personalModels(true);navigate("models");});
 $("reviewChoices").onclick=()=>{
   if(!remote&&state.remote_configurable===true&&canReviewChoices())$("personalModels").click();
 };
 // Share the owner dialog and its busy guard with the original sidebar entry.
 $("managePersonal").onclick=()=>{
-  if(!remote&&state.remote_configurable===true&&view==="models")$("personalModels").click();
+  if(!remote&&state.remote_configurable===true&&view==="models"){
+    const live=$("modelCatalog").querySelector?.(".catalog-refresh");
+    if(live)live.click();else $("personalModels").click();
+  }
 };
 async function remoteSettings(){
   const status=await api("remoteOwner",{operation:"status"});
@@ -3123,7 +3164,7 @@ async function assetList(poll=false){
   if(assetOffset+40<d.total)pages.append(button("下一页",()=>{assetOffset+=40;return assetList()}));
 }
 function scheduleAsset(){
-  if(view==="models")assetTimer=setTimeout(()=>assetList(true).catch(problem),450);
+  if(view==="models"&&modelTab==="assets")assetTimer=setTimeout(()=>assetList(true).catch(problem),450);
 }
 async function assetStart(args){
   await api("assetStart",args);
@@ -3185,7 +3226,7 @@ async function remotePending(){
     }
     box.append(line);
   }
-  if(!remoteUploadBusy&&view==="models"&&pending.some(r=>r.state==="importing")){
+  if(!remoteUploadBusy&&view==="models"&&modelTab==="assets"&&pending.some(r=>r.state==="importing")){
     remoteUploadTimer=setTimeout(()=>remotePending().then(()=>assetList()).catch(problem),2500);
   }
   return rows;
