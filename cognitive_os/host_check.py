@@ -18,7 +18,7 @@ FAILURES = ("load", "workspace", "register", "handoff", "reopen", "cleanup")
 # using LF line endings so a Windows checkout works too. This checks pairing,
 # never authenticity (the signed release still covers the original bytes).
 _STUDIO_SCRIPTS = {
-    "performance.js": "1178af8b149da807590ba52e4f37917661f83cc603a5e495684f14912a73e038",
+    "performance.js": "795f704c593459d5b8a8f57e92fa33ce3453e6c06bd5fdaba220e1e842609276",
     "remote_recovery.js": "ea8200c56816da26453b087dd59f7291e40a560ec9d131fbda46b7aae9455beb",
     "remote_tools.js": "30f8db3f3a99b79d48063a3a25efdad96a3a2cc81884ceeeaf7114629a980f7f",
     "studio.js": "c2a7e88f4bb87a8700e1609c21887e5810a422144d722f4e52c636cfbfb65808",
@@ -293,7 +293,7 @@ def studio_web_ready(core):
             contextNotice="p", follow="input", forget="button",
             historyQuery="input", historyNewer="button", historyOlder="button", historyCount="small")),
         "remote_vault.html": ("/remote-vault.js", dict(upload="input", search="button")),
-        "performance.html": ("/performance.js", dict(performanceRange="select", performanceStatus="p",
+        "performance.html": ("/performance.js", dict(performanceRange="select", performanceStatus="p", performanceEnergy="div",
             performanceCurrent="div", performanceCharts="div", performanceTasks="div", performanceActive="div")),
     }
     try:

@@ -131,6 +131,25 @@ function chart(series,data,i){
       " · 线为分段均值，细竖线为范围"));
   return card;
 }
+function energy(data){
+  const root=$("performanceEnergy");root.replaceChildren();
+  const rows=data.estimated_gpu_energy;
+  if(!Array.isArray(rows)||!rows.length){empty(root,"此时间段没有可用的整卡功率样本。");return}
+  for(const row of rows){
+    const card=e("article","","performance-meter");
+    card.append(e("small",row.label+" · 整卡电量（估算）"));
+    const known=valid(row.estimated_wh)&&row.estimated_wh>=0&&valid(row.observed_seconds)&&row.observed_seconds>0
+      &&valid(row.coverage_fraction)&&row.coverage_fraction>=0&&row.coverage_fraction<=1;
+    card.append(e("strong",known?(row.estimated_wh>=1000?(row.estimated_wh/1000).toFixed(3)+" kWh":row.estimated_wh.toFixed(2)+" Wh"):"未知"));
+    if(known){
+      const seconds=row.observed_seconds, duration=seconds>=3600?(seconds/3600).toFixed(2)+" 小时":seconds>=60?(seconds/60).toFixed(1)+" 分钟":seconds+" 秒";
+      const coverage=100*row.coverage_fraction;
+      card.append(e("small","已覆盖 "+duration+" · "+(coverage>0&&coverage<.1?"<0.1%":coverage.toFixed(1)+"%")));
+      const bar=e("progress");bar.max=1;bar.value=row.coverage_fraction;bar.setAttribute("aria-label","功率采样覆盖比例");card.append(bar);
+    }else card.append(e("small","没有两次连续有效功率观测，无法估算。"));
+    card.append(e("small","未观测部分未计入；不是整机或模型电量。"));root.append(card);
+  }
+}
 function charts(data){
   const root=$("performanceCharts");root.replaceChildren();
   const rows=data.series.filter(s=>labels[s.metric]);
@@ -205,7 +224,7 @@ async function refresh(full=true){
       " · "+stamp(latest?.stamp)+" · 采样间隔约 "+data.sample_interval_seconds+" 秒";
     current(data);active(data);work(data);
     if(data.series!==null){
-      charts(data);lastChartRead=Date.now();
+      charts(data);energy(data);lastChartRead=Date.now();
       $("performanceHistoryStatus").textContent="历史范围更新 · "+stamp(data.end)+" · 空白表示未观测";
     }
   }catch{
@@ -213,7 +232,7 @@ async function refresh(full=true){
     $("performanceStatus").textContent="监控暂不可用或会话已失效；不以旧数据冒充当前状态。";
     $("performanceTitle").textContent="设备尚未确认";lastChartRead=0;
     $("performanceHistoryStatus").textContent="历史轨迹等待有效读取";
-    for(const id of ["performanceCurrent","performanceActive","performanceCharts","performanceModels","performanceTasks"])
+    for(const id of ["performanceCurrent","performanceActive","performanceCharts","performanceEnergy","performanceModels","performanceTasks"])
       empty($(id),"等待有效观测。");
   }finally{
     if(request===sequence){

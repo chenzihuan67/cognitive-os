@@ -244,6 +244,48 @@ class Performance:
             # Metrics cannot change the outcome or presence of an existing task.
             pass
 
+    def _observed_energy(self, db, start, end):
+        """Integrate adjacent observed power pairs, never bridge a missing probe.
+
+        No new storage or sampling. Only pairs wholly inside the requested
+        window, of the same slot/model and source, with both probes successful.
+        A long or invalid interval is excluded rather than filled or extrapolated.
+        """
+        max_gap = 2 * self.interval
+        rows = db.execute("""WITH timeline AS (
+            SELECT stamp,status,
+                LAG(stamp) OVER (ORDER BY stamp) AS prior_stamp,
+                LAG(status) OVER (ORDER BY stamp) AS prior_status
+            FROM probes WHERE stamp>=? AND stamp<=?
+        ), pairs AS (
+            SELECT o.resource,o.label,o.source,o.stamp,
+                CASE WHEN p.stamp IS NOT NULL THEN o.stamp-p.stamp END AS seconds,
+                CASE WHEN p.stamp IS NOT NULL
+                    THEN (o.value+p.value)*0.5*(o.stamp-p.stamp)/3600.0 END AS wh
+            FROM timeline t
+            JOIN observations o ON o.stamp=t.stamp AND o.metric='gpu.power'
+                AND o.unit='W' AND o.value BETWEEN 0 AND 100000
+            LEFT JOIN observations p ON p.stamp=t.prior_stamp
+                AND p.resource=o.resource AND p.label=o.label AND p.source=o.source
+                AND p.metric='gpu.power' AND p.unit='W' AND p.value BETWEEN 0 AND 100000
+                AND t.prior_status='ok' AND t.stamp-t.prior_stamp BETWEEN 1 AND ?
+            WHERE t.status='ok'
+        )
+        SELECT resource,label,source,COUNT(*) AS samples,COUNT(seconds) AS intervals,
+            COALESCE(SUM(seconds),0) AS observed_seconds,SUM(wh) AS estimated_wh
+        FROM pairs GROUP BY resource,label,source ORDER BY resource,source""",
+        (start,end,max_gap))
+        result=[]
+        for row in rows:
+            item=dict(row)
+            item.update(window_seconds=end-start,
+                        coverage_fraction=item["observed_seconds"]/(end-start),
+                        max_pair_gap_seconds=max_gap,
+                        unit="Wh",method="trapezoid_valid_sample_pairs",
+                        scope="whole_gpu_slot_model_not_physical_uuid")
+            result.append(item)
+        return result
+
     def query(self, *, start=None, end=None, window_seconds=None, buckets=180, task_limit=80,
               include_series=True):
         """Versioned read-only range query, for both charts and future AI adapters.
@@ -289,6 +331,7 @@ class Performance:
                 item = dict(row)
                 key = tuple(item.pop(field) for field in ("resource","label","metric","unit","source"))
                 series.setdefault(key, []).append(item)
+            energy = self._observed_energy(db,start,end) if include_series else None
             work = [dict(r) for r in db.execute("""SELECT * FROM work WHERE stamp>=? AND stamp<=?
                  ORDER BY stamp DESC,task DESC LIMIT ?""", (start,end,task_limit+1))]
             more = len(work) > task_limit
@@ -303,6 +346,7 @@ class Performance:
                 "current":current,
                 "series":[dict(zip(("resource","label","metric","unit","source"),key),points=points)
                           for key,points in series.items()] if include_series else None,
+                "estimated_gpu_energy":energy,
                 "tasks":work,"tasks_truncated":more,
                 "task_model_identity":"requested model and pin; review outcome alone completed Studio verification",
                 "scope":"whole_device; task timings are separate, not GPU attribution"}

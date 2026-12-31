@@ -18,6 +18,8 @@
 </section>
 <section class="performance-section"><div class="row spread"><h2>设备运行轨迹</h2><small id="performanceHistoryStatus">按真实采样画图 · 空白表示没有观测</small></div>
 <p>显卡利用率、显存、温度、功率均为整卡指标。任务同时发生不等于其独占消耗。</p>
+<h3>时段用电概况</h3><p>只根据相邻有效功率样本估算整卡电量，不补齐未观测时段，不计算单个模型电费。</p>
+<div id="performanceEnergy" class="performance-cards"></div>
 <div id="performanceCharts" class="performance-charts"></div>
 </section>
 <section class="performance-section"><div class="row spread"><h2>模型实测</h2><small>仅汇总完整核验的文本执行样本</small></div>

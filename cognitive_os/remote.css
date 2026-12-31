@@ -113,3 +113,17 @@
 .performance-model strong{color:#75dac3}
 .performance-task-metrics span{background:#29454a;color:#b5e6dc}.performance-empty{color:#a6b4c5}
 @media(max-width:650px){.remote-standalone header a{min-height:44px;display:inline-flex;align-items:center}.remote-standalone main{padding:12px}.remote-standalone .card{padding:14px}}
+
+/* The cockpit remains usable on narrow touch displays; grid auto minimums
+   must never force a horizontal scroll when labels or controls are long. */
+.performance-cockpit main,.performance-horizon,.performance-section{grid-template-columns:minmax(0,1fr);min-width:0}
+.performance-cockpit main>*,.performance-header>div,.performance-horizon>*,.performance-section>*{min-width:0;max-width:100%}
+.performance-meter small,.performance-header p,.performance-section p{overflow-wrap:anywhere}
+#performanceEnergy{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+#performanceEnergy .performance-meter{color:#e6edf5;background:#223246;border-color:#3b4e65}
+#performanceEnergy .performance-meter strong{color:#a3eadb}
+#performanceEnergy .performance-meter small{color:#a6b4c5}
+.performance-cockpit .performance-header{white-space:normal}
+
+.performance-meter strong{font-family:inherit;font-size:clamp(20px,3vw,33px);font-weight:700;line-height:1.25;min-height:1.25em;color:#e6edf5;overflow-wrap:anywhere}
+.performance-axis{font-family:inherit}

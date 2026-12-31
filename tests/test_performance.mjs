@@ -87,3 +87,17 @@ test("uncertain or failed execution retains attempt metrics but never counts as 
   assert.doesNotMatch(get("performanceModels").textContent,/25.0 token\/s/);
   assert.match(get("performanceModels").textContent,/没有完整核验/);
 });
+
+
+test("window energy reports estimate and coverage, never invents missing energy",async()=>{
+  const data={...fixture,estimated_gpu_energy:[
+    {label:"GPU-TEST",estimated_wh:0.75,observed_seconds:20,coverage_fraction:0.4},
+    {label:"GPU-OTHER",estimated_wh:null,observed_seconds:0,coverage_fraction:0}]};
+  const {get}=setup([data,new Error("offline")]);await tick();
+  assert.match(get("performanceEnergy").textContent,/0.75 Wh.*40.0%/);
+  assert.match(get("performanceEnergy").textContent,/GPU-OTHER.*未知/);
+  assert.match(get("performanceEnergy").textContent,/估算/);
+  assert.match(get("performanceEnergy").textContent,/未观测部分未计入/);
+  get("performanceRefresh").onclick();await tick();
+  assert.doesNotMatch(get("performanceEnergy").textContent,/0.75 Wh/);
+});

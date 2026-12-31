@@ -57,6 +57,46 @@ class PerformanceTests(unittest.TestCase):
             with self.subTest(args=args),self.assertRaises(ValueError):
                 self.meter.query(**args)
 
+    def test_energy_only_integrates_adjacent_valid_power_samples(self):
+        # Pair 0-10s: 100 to 300 W -> 2000 W*s. A failed probe at
+        # 20s and missing power at 40s must prevent bridging.
+        origin=self.clock
+        def sample(offset, watts, *, index=0, label="GPU-TEST", status="ok"):
+            self.clock=origin+offset
+            self.probe.return_value={"status":status,"devices":[{**SAMPLE["devices"][0],
+                "index":index,"name":label,"power_w":watts}]}
+            self.meter.collect_once()
+        sample(0,100);sample(10,300);sample(20,None,status="probe_failed")
+        sample(30,300);sample(40,None);sample(50,300);sample(60,300)
+        # Long disconnected interval and different GPU identity.
+        sample(100,300);sample(110,200,label="GPU-OTHER")
+        sample(120,200,label="GPU-OTHER")
+        result=self.meter.query(start=origin,end=origin+120)
+        rows={r["label"]:r for r in result["estimated_gpu_energy"]}
+        r=rows["GPU-TEST"];self.assertEqual(r["intervals"],2)
+        self.assertEqual(r["observed_seconds"],20)
+        self.assertAlmostEqual(r["estimated_wh"],5000/3600)
+        self.assertAlmostEqual(r["coverage_fraction"],20/120)
+        self.assertEqual(r["method"],"trapezoid_valid_sample_pairs")
+        self.assertEqual(rows["GPU-OTHER"]["observed_seconds"],10)
+        self.assertAlmostEqual(rows["GPU-OTHER"]["estimated_wh"],2000/3600)
+        # No extrapolation across window boundaries, no estimate for one sample.
+        single=self.meter.query(start=origin+101,end=origin+111)["estimated_gpu_energy"][0]
+        self.assertIsNone(single["estimated_wh"]);self.assertEqual(single["observed_seconds"],0)
+        self.assertIsNone(self.meter.query(start=origin,end=origin+120,include_series=False)["estimated_gpu_energy"])
+
+    def test_zero_power_is_not_missing_and_invalid_power_is_excluded(self):
+        origin=self.clock
+        def sample(offset, value):
+            self.clock=origin+offset
+            self.probe.return_value={"status":"ok","devices":[{**SAMPLE["devices"][0],"power_w":value}]}
+            self.meter.collect_once()
+        sample(0,0);sample(10,0);sample(20,1e308);sample(30,100)
+        r=self.meter.query(start=origin,end=origin+30)["estimated_gpu_energy"][0]
+        self.assertEqual(r["estimated_wh"],0)
+        self.assertEqual(r["observed_seconds"],10)
+        self.assertEqual(r["samples"],3)
+
     def test_task_metrics_are_measured_only_scoped_and_durable(self):
         stats={}
         p.engine_response({"eval_count":500})  # outside an observed task ignored
