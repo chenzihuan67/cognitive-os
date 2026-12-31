@@ -435,6 +435,25 @@ PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome pyth
 ```
 实测通过（`B8_EIGHT_JOURNEYS_BROWSER_OK`），`git diff --check` 无输出。仅 Linux Chromium 视口闭环，不替代真实 Windows/Mac/iPad E3。
 
+### Phase C（C2 + C7/C9）与 V3 终态全量验收 VERIFIED（E1/E2 完结，E3 待实机）
+
+- **C2 持久化工作流 DAG**：新增 `cognitive_os/task_core/workflow_dag.py`（`dag_snapshot`、`runnable_queue`、`cancel_cascade`），复用唯一 `tasks.sqlite3` 实现依赖门控、优先级/截止时间排序与取消向下游传递（保留已 `accepted` 成果，不另建调度器）。
+- **C7/C9 认知资产核心与可验证学习边界**：新增 `cognitive_os/task_core/cognition.py`（`cognition-v1/` 独立持久化，可跨模型/冷备迁移），严格区分 `raw_evidence`、`fact`、`interpretation`、`opinion`、`abstract_experience` 五层（晋升 `fact`/`abstract_experience` 须显式 `confirmed=True`），支持已验收任务回执溯源校验、显式冲突标记（`conflicting`）、版本修订（`supersedes`）与不删历史的撤回/退出（`retracted`/`retired`）。
+- **终态全量复验**：
+```sh
+python3 -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_task_mcp tests.test_t4_workbench tests.test_a2_unified_lifecycle tests.test_a3_ollama_bridge tests.test_a4_nodes_acp tests.test_a5_handoff tests.test_a8_update_recovery_faults tests.test_a9_research_domain tests.test_b3_dialogue tests.test_b4_documents_assets tests.test_b5_b7_telemetry_collab tests.test_c2_c7_c9_workflow_cognition
+python3 -B -m tests.probe_task_migration
+node --check cognitive_os/task_core/overview.js && node --test tests/*.mjs
+PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome bash -c 'for n in unified_workspace connection_recovery download_queue_interaction unified_chat task_core_workbench b2_model_center_queue b8_eight_journeys; do python3 -m "tests_browser.$n" || exit 1; done'
+```
+实测结果：
+- 统一内核及 A/B/C 全专项：**96/96** 通过（53.044 s，0 失败/错误/跳过）
+- 迁入准入探针：**7/7** 通过（退出 0）
+- Node JS 全组：**411/411** 通过（2882.62 ms，0 失败/取消/跳过）
+- Linux 本机真实 Chromium 浏览器套件：**7/7** 通过（`unified_workspace`、`connection_recovery`、`download_queue_interaction`、`unified_chat`、`task_core_workbench`、`b2_model_center_queue`、`b8_eight_journeys`）
+
+未改生产入口、`main`、候选分支 `work/oss-adoption-20261220`、签名发布、Windows 实例或新增 CI。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `8d38b1254cc7ae6497fcdd63571d3616229dcaa1`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 阶段。B1–B8 已全部完成并实测；下一小步推进 `C 阶段`（C2 持久化工作流依赖图/优先级/取消传递 + C7/C9 认知资产核心：原证据/事实/解释/冲突/未知/修订/撤回与可验证抽象经验边界）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `f0f536df371202564287614b62686be93f4d52b3`。本提交完成后立即按单写者 CAS 协议释放锁 `antigravity-v3-bc-20261231-1936-62b64244` 并回读确认。后续接手人请对照 `docs/research/E3-WINDOWS-3090-HANDOFF-A10.md` 在真实 Windows + RTX 3090 + 本机 Ollama + 已授权外部账号/Mac/iPad 环境按四档推进 E3 实机验收与剩余 C 阶段实机深化。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
