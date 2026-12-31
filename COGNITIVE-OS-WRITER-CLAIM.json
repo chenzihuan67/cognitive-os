@@ -1,19 +1,18 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-20270101-model-clean-recovery",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-20270101-model-discard",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T15:23:35.929Z",
-  "scope": "Separate recovery prototype derived from verified b085dfc; managed engine start, pause and clean retry without physical deletion; no signed publication",
+  "claimedAt": "2026-12-31T15:37:37.830Z",
+  "scope": "Model exact cleanup and recovery on existing experiment branch only; no main or signed release",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "97adf570ea7c03b0aa285e318ebfdd138d3c1c6c",
   "pr": 6,
   "experimentBranch": "experiment/model-clean-recovery-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Separate model recovery f134a3a derived from fully tested b085dfc (UI branch unchanged). Managed engine startup and pause without replay; clean target proof, durable old/new attempt mapping and exact residual refusal, no file deletion; real browser mock receipts and targeted tests passed, immutable full-suite currently running. 403 JS verified. Physical cleanup/Windows acceptance explicitly not implemented or asserted.",
-  "next": "Verify exact frozen recovery candidate. Continue research of explicit named model deletion using upstream 0.40.18, partial/orphan isolation, no arbitrary directory cleanup; signed PR still unchanged, no live update without user direction.",
+  "status": "f134a3a fully verified: 1310 Python (1232 passed,78 skipped),403 JS,7 browser suites, extracted health probe. Next cumulative candidate has targeted named and empty-library cleanup tests and browser recovery checked.",
+  "next": "Commit exact incremental code, freeze and run full verification; no device deletion or signed publication.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
   "experimentHead": "f134a3a7e07fc77d1a1512ab4ba1a7c9e5855e41",
-  "experimentTree": "94f98af98a6ea54414dc740d77605846672d13f0",
-  "releasedAt": "2026-12-31T15:24:58.962Z"
+  "experimentTree": "94f98af98a6ea54414dc740d77605846672d13f0"
 }
