@@ -115,6 +115,8 @@ test("T4 workbench panel shows active nodes, pause reasons, unknown metrics, and
         rooms: [
           {id: "tasks", label: "任务中心", enabled: true},
           {id: "external_agents", label: "外部代理与算力", enabled: false, reason: "待接入"},
+          {id: "multimodal_domains", label: "预留范围", enabled: true},
+          {id: "constructor", label: "未知范围", enabled: true},
         ],
       },
     }),
@@ -134,4 +136,9 @@ test("T4 workbench panel shows active nodes, pause reasons, unknown metrics, and
   const disabledBtn = buttons.find(b => b.textContent === "外部代理与算力（未开放）");
   assert.equal(enabledBtn.disabled, false);
   assert.equal(disabledBtn.disabled, true);
+  for (const name of ["预留范围", "未知范围"]) {
+    const button = buttons.find(b => b.textContent === name + "（未开放）");
+    assert.equal(button.disabled, true);
+    assert.equal(button.click, undefined);
+  }
 });

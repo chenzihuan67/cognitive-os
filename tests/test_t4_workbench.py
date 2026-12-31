@@ -48,6 +48,21 @@ class T4UnifiedWorkbenchTests(unittest.TestCase):
             self.assertEqual(resp.status, 200)
             return json.loads(resp.read())
 
+    def test_room_names_and_generic_tasks_never_enable_future_actions(self):
+        from cognitive_os.task_core import Request
+        from cognitive_os.task_core.workspace import CoreWorkspace
+        app = CoreWorkspace(self.core.path)
+        for name in ("multimodal_domains", "external_agents"):
+            self.core.workflow("owner", name, "sample", "reserved")
+            self.core.submit("owner", name, Request(name, "gpu.image.v1", "sample", digest(b"x"), self.until))
+            with self.assertRaises(ValueError):
+                app.local_request(name, {"operation": "execute"})
+        rooms = self.snapshot()["workbench"]["rooms"]
+        self.assertTrue(all(room.get("reason") for room in rooms if not room["enabled"]))
+        self.assertFalse(any(room["enabled"] for room in rooms if room["id"] in
+                             ("multimodal_domains", "external_agents")))
+        self.assertFalse(self.core.resources("owner"))
+
     def test_workbench_projects_nodes_pause_reasons_unknown_metrics_handoff_and_rooms(self):
         # Empty instance starts clean with unknown GPU/cost metrics and disabled future rooms.
         snap0 = self.snapshot()

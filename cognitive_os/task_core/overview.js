@@ -280,13 +280,18 @@ function workbenchPanel(list, wb, tasks) {
   }
   if (Array.isArray(wb.rooms) && wb.rooms.length) {
     const roomRow = el("div", "", "row");
+    const targets = new Map([["tasks", "taskList"], ["cpu_difference", "cpuPanel"],
+      ["model_install", "modelCenterPanel"], ["dialogue", "dialoguePanel"], ["documents", "documentPanel"]]);
+    const reasons = [];
     for (const room of wb.rooms) {
-      const btn = el("button", room.label + (room.enabled ? "" : "（未开放）"));
-      btn.disabled = room.enabled !== true;
-      const target = {tasks:"taskList", cpu_difference:"cpuPanel", model_install:"modelCenterPanel",
-        dialogue:"dialoguePanel", documents:"documentPanel"}[room.id];
+      const target = targets.get(room.id);
+      const available = room.enabled === true && !!target;
+      const btn = el("button", room.label + (available ? "" : "（未开放）"));
+      btn.disabled = !available;
+      if (!available) reasons.push(room.label + " · " + (room.reason || "尚无可用的本机操作"));
       if (target && !btn.disabled) btn.addEventListener("click", () => {
-        const section = rows.querySelector("#" + target);
+        const section = rows.querySelector("#" + target) ||
+          (room.id === "cpu_difference" && rows.querySelector("#projectPicker"));
         if (!section) return;
         section.tabIndex = -1;
         section.focus();
@@ -300,6 +305,28 @@ function workbenchPanel(list, wb, tasks) {
       roomRow.append(dialogBtn);
     }
     panel.append(roomRow);
+    if (reasons.length) {
+      const limits = el("details", "");
+      limits.append(el("summary", "查看未开放原因与预留能力"));
+      for (const reason of reasons) limits.append(el("p", reason));
+      // Descriptions only. There is no handler or command derived from these names.
+      for (const [name, need] of [
+        ["高级图像工作室", "需验证图像引擎、画布与多 LoRA 组合"],
+        ["生成式视频工作室", "需真实视频生成与时序验收，静帧短片单独核对"],
+        ["音频工作室", "需核对音频来源、处理引擎与输出"],
+        ["资料理解与检索", "需独立核验 OCR、图像和视频引用"],
+        ["经验与学习空间", "需跨模型迁移、反例与长期验证"],
+        ["常驻管家", "需验证持续授权、预算与重启恢复"],
+        ["算力协作中心", "需真实设备、身份和回执验收"],
+      ]) {
+        const item = el("div", "", "row");
+        const reserved = el("button", name + "（预留）");
+        reserved.disabled = true;
+        item.append(reserved, el("small", need));
+        limits.append(item);
+      }
+      panel.append(limits);
+    }
   }
   list.append(panel);
 }

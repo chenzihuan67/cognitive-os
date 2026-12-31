@@ -191,6 +191,7 @@ def workbench_summary(path):
     cpu_enabled = cpu.enabled(path)
     install_enabled = installation.enabled(path)
     dialogue_enabled = dialogue.enabled(path)
+    documents_enabled = document_domain.enabled(path)
     with readonly(path) as db:
         slots = db.execute("SELECT slots FROM authority").fetchone()[0]
         budget = nodes.budget_history(db)
@@ -240,12 +241,14 @@ def workbench_summary(path):
         },
         "rooms": [
             {"id": "tasks", "label": "任务中心", "enabled": True},
-            {"id": "cpu_difference", "label": "固定差值计算", "enabled": cpu_enabled},
+            {"id": "cpu_difference", "label": "固定差值计算", "enabled": cpu_enabled,
+             "reason": "" if cpu_enabled else "未启用本机计算工作流"},
             {"id": "model_install", "label": "模型中心", "enabled": install_enabled,
              "reason": "" if install_enabled else "未启用隔离安装工作流"},
             {"id": "dialogue", "label": "对话入口", "enabled": dialogue_enabled,
              "reason": "" if dialogue_enabled else "未启用隔离对话工作流"},
-            {"id": "documents", "label": "资料与引用", "enabled": document_domain.enabled(path)},
+            {"id": "documents", "label": "资料与引用", "enabled": documents_enabled,
+             "reason": "" if documents_enabled else "未启用本机资料解析工作流"},
             {"id": "external_agents", "label": "外部代理与算力", "enabled": False, "reason": "待接入真实授权节点"},
             {"id": "multimodal_domains", "label": "视听与学习领域", "enabled": False, "reason": "待独立样本验收后启用"},
         ],

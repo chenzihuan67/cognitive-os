@@ -688,6 +688,12 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 `python3 -B -m unittest tests.test_v4_csv tests.test_v4_sources tests.test_b4_documents_assets tests.test_v4_clearance tests.test_v4_notes` 14/14（9.853 s），`node --test tests/*.mjs` 411/411（5211.587 ms），同 60b Chromium 运行 v4_csv、v4_documents 2/2。无失败、错误、跳过，JS 语法及 diff --check 通过。320 宽度实际上传、授权、解析、收录、重载和下载，复核 9007199254740995、缺失与零、文件和来源摘要。不支持任意表头、小数或跨项目归档。
 
+### V4-49a · 预留房间和能力门控
+
+保留原七个预留方向，本机工作台显示禁用原因和缺少条件，只有明确支持且已启用的房间可跳转。结项项目无计算输入时跳转项目选择。登记同名工作流或通用图像任务不会启用未实现入口。预留名称只作展示，不转成操作。
+
+`python3 -B -m unittest tests.test_t4_workbench tests.test_task_migration tests.test_v4_projects` 29/29（7.097 s），`node --test tests/*.mjs` 411/411（4157.397 ms），同 60b Chromium 运行 b8_eight_journeys、task_core_workbench、v4_projects 3/3，0 失败、错误、跳过，JS 语法与 diff --check 通过。键盘展开后七项按钮禁用，无请求，三种宽度未溢出。没有启用真实多模态或外部账号。
+
 ## 当前检查点
 
-上一笔已回读提交 `2c474846d87057d8ad116f7c801ff2c0cf149216`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 49，核对预留房间、能力门控和禁用原因，未获资格不得启用。
+上一笔已回读提交 `40ea18ea3467e7b2ecb1c8399a9cdc2bd0c0581c`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 05，检查隔离安装清理是否对缺损停机证据和不匹配的尝试一律拒绝。

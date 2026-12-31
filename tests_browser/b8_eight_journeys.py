@@ -52,6 +52,17 @@ def main():
                         assert page.locator("text=当前无已许可模型").is_visible(), f"{name}: missing unpermitted hint"
                         assert page.get_by_role("button", name="外部代理与算力（未开放）").is_disabled()
                         assert page.get_by_role("button", name="视听与学习领域（未开放）").is_disabled()
+                        sent = []
+                        page.on("request", lambda request: sent.append(request.url))
+                        details = page.get_by_text("查看未开放原因与预留能力", exact=True)
+                        details.focus()
+                        details.press("Enter")
+                        page.get_by_text("资料与引用 · 未启用本机资料解析工作流", exact=True).wait_for()
+                        for label in ("高级图像工作室", "生成式视频工作室", "音频工作室", "资料理解与检索",
+                                      "经验与学习空间", "常驻管家", "算力协作中心"):
+                            reserved = page.get_by_role("button", name=label + "（预留）", exact=True)
+                            assert reserved.is_visible() and reserved.is_disabled()
+                        assert not sent
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{name}: overflow"
                         ctx.close()
 
