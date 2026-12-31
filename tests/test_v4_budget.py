@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from cognitive_os import instance_archive
-from cognitive_os.task_core import Core, Request, digest
+from cognitive_os.task_core import Core, Request, digest, inspection
 from cognitive_os.task_core.nodes import NodeRegistration, NodeRegistry, Principal, QuotaExhaustedError
 from init_instance import initialize
 from tests.test_v4_nodes import Echo
@@ -81,8 +81,14 @@ class Budget(unittest.TestCase):
         with self.assertRaises(QuotaExhaustedError):
             Echo(reg, "b").execute_task(self.core, self.ready("b"), input_bytes=b"x")
         self.assertEqual(len(self.core.resources("owner")), 1)
+        metrics = inspection.workbench_summary(self.core.path)["metrics"]
+        row, = metrics["host_budget"]["recent"]
+        self.assertEqual((row["task"], row["units"]), (task, 2))
+        self.assertEqual(metrics["cost"]["status"], "unknown")
         with self.core._transaction() as db:
             db.execute("DELETE FROM events WHERE kind GLOB 'host_budget_*'")
+        snapshot = inspection.workbench_summary(self.core.path)["metrics"]["host_budget"]
+        self.assertEqual(snapshot, {"status": "unavailable", "recent": [], "total": None})
         with self.assertRaises(ValueError):
             reg.quota_status("shared")
         with self.assertRaises(ValueError):
@@ -98,3 +104,27 @@ class Budget(unittest.TestCase):
         self.assertEqual(registry(self.core).quota_status("shared")["used"], 1)
         with patch("time.time_ns", return_value=1), self.assertRaises(PermissionError):
             driver.registry.quota_status("shared")
+
+    def test_history_bounded_newest_first_no_principal_or_prompt(self):
+        reg = NodeRegistry(budget_core=self.core)
+        reg.register_principal(Principal("private_subject", "local", max_budget_units=100))
+        reg.register_node(NodeRegistration("a", "private_subject", ("cpu.digest.v1",), "local", PIN))
+        driver = Echo(reg, "a")
+        tasks = []
+        for i in range(11):
+            key = "charge" + str(i)
+            task = self.core.submit("owner", key, Request("flow", "cpu.digest.v1", key, digest(b"x"),
+                                                         int(time.time()) + 300))
+            self.core.authorize("owner", task, "a", PIN, int(time.time()) + 120)
+            driver.execute_task(self.core, task, input_bytes=b"x", cost_units=i+1)
+            tasks.append(task)
+        report = inspection.workbench_summary(self.core.path)["metrics"]["host_budget"]
+        self.assertEqual(report["total"], 11)
+        self.assertEqual([r["task"] for r in report["recent"]], tasks[:0:-1])
+        self.assertEqual([r["units"] for r in report["recent"]], list(range(11, 1, -1)))
+        for entry in report["recent"]:
+            self.assertEqual(set(entry), {"at_ns", "units", "task", "attempt"})
+            self.assertTrue(entry["at_ns"].isdecimal())
+        with patch("time.time_ns", return_value=1):
+            self.assertEqual(inspection.workbench_summary(self.core.path)["metrics"]["host_budget"]["status"],
+                             "unavailable")

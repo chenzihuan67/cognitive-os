@@ -187,12 +187,13 @@ def unresolved_snapshot(path, db):
 
 def workbench_summary(path):
     """Read-only T4 unified workbench summary: nodes, pause reasons, unknown metrics, rooms, handoff."""
-    from . import cpu, dialogue, document_domain, installation, telemetry
+    from . import cpu, dialogue, document_domain, installation, nodes, telemetry
     cpu_enabled = cpu.enabled(path)
     install_enabled = installation.enabled(path)
     dialogue_enabled = dialogue.enabled(path)
     with readonly(path) as db:
         slots = db.execute("SELECT slots FROM authority").fetchone()[0]
+        budget = nodes.budget_history(db)
         rows = db.execute("SELECT id, state FROM tasks ORDER BY rowid").fetchall()
         by_state = {}
         pending_review_ids = []
@@ -227,6 +228,7 @@ def workbench_summary(path):
         "pause_reasons": pause_reasons,
         "metrics": {
             "gpu": telemetry.gpu_snapshot(path),
+            "host_budget": budget,
             "cost": {"status": "unknown", "budget_unit": "local_attempts"},
         },
         "handoff": {

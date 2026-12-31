@@ -262,6 +262,22 @@ function workbenchPanel(list, wb, tasks) {
       (device?.stale && device.latest ? "（已过期）" : "") + " · 单任务 GPU 消耗未知"),
     el("small", "成果库：已验收 " + acceptedCount + " 项 · 待验收 " + reviewCount + " 项")
   );
+  const budget = wb.metrics?.host_budget;
+  if (budget?.status === "recorded") {
+    const details = el("details", "");
+    details.append(el("summary", "宿主预算记录 · 最近 " + budget.recent.length + " / " + budget.total + " 次派发"),
+      el("small", "仅含启用持久预算的任务。按派发登记，结果待核实也计入。实际费用和可用额度未知。"));
+    for (const rec of budget.recent) {
+      const stamp = new Date(Number(BigInt(rec.at_ns) / 1000000n)).toLocaleString();
+      details.append(el("p", stamp + " · " + rec.units + " 个宿主预算单位"),
+        el("small", "任务 " + rec.task + " · 尝试 " + rec.attempt));
+    }
+    panel.append(details);
+  } else if (budget?.status === "unavailable") {
+    panel.append(el("small", "宿主预算记录无法核对，请检查时钟和派发记录。"));
+  } else {
+    panel.append(el("small", "暂无持久宿主预算记录，实际费用未知。"));
+  }
   if (Array.isArray(wb.rooms) && wb.rooms.length) {
     const roomRow = el("div", "", "row");
     for (const room of wb.rooms) {

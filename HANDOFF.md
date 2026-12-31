@@ -653,6 +653,12 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 `python3 -B -m unittest tests.test_v4_notes tests.test_v4_retrieval tests.test_v4_sources tests.test_task_install_writes tests.test_b3_dialogue` 26/26（7.924 s），无失败、错误、跳过，git diff --cached --check 通过。Git HTTPS 回读提示无法读取用户名，改用同一 GitHub 连接核对 refs、CAS 和回读文件。
 
+### V4-44a · 工作台预算历史
+
+仅显示绑定主机预算的派发，最近十项按登记倒序，每项含任务、尝试、时间和宿主单位，不投影主体、许可、正文或余额。核对失败与没有记录分开，真实费用始终未知。结果不明也计入已派发。
+
+`python3 -B -m unittest tests.test_v4_budget tests.test_v4_continuation tests.test_v4_telemetry tests.test_t4_workbench tests.test_task_mcp` 15/15（8.158 s），`STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.task_core_workbench` 1/1。无失败、错误、跳过，JS 语法及 git diff --check 通过。11 笔取最后 10 条，缺记录或未来时间报不可用，320 宽度实际计算后重载核对。Git HTTPS 已恢复，已补抓 c2db3af 对照本地树。
+
 ## 当前检查点
 
-上一笔已回读提交 `18a7532ca3f0c35226b6831043618dd621b5ae5d`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 44，在工作台只读展示持久宿主预算的实际派发记录，保持真实费用未知。
+上一笔已回读提交 `c2db3afccef894f5cc74c29efaa250146bc8139f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 23/63，核查产品接力包是否覆盖新预算事件和尝试变更。

@@ -7,6 +7,7 @@ Explicitly Linux Chromium E2 evidence; does not claim real Windows/Mac/iPad E3 a
 """
 from contextlib import ExitStack
 import os
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -14,7 +15,8 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 
 from cognitive_os import performance, ship
-from cognitive_os.task_core import Core, cpu
+from cognitive_os.task_core import Core, cpu, cpu_batch
+from cognitive_os.task_core.nodes import Principal
 from init_instance import initialize
 
 
@@ -90,6 +92,22 @@ def main():
                     page.get_by_role("button", name="确认验收").click()
                     page.wait_for_selector("[data-state='accepted']", timeout=10000)
                     assert page.locator("text=成果库：已验收 1 项 · 待验收 0 项").is_visible()
+
+                    assert page.get_by_text("暂无持久宿主预算记录", exact=False).is_visible()
+                    until = int(time.time()) + 600
+                    t = cpu.command(core.path, dict(operation="submit", request="c"*32, values=[9, 2], deadline=until))
+                    auth = cpu.command(core.path, dict(operation="authorize", task=t["task"], pin=t["pin"],
+                                                        fingerprint=t["fingerprint"], until=until, confirmed=True))
+                    selected = [{k: auth[k] for k in ("task", "fingerprint", "revision")}]
+                    cpu_batch.run(core.path, selected, principal=Principal("fixture", "local"),
+                                  confirmed=True, stop=lambda: False)
+                    page.set_viewport_size({"width": 320, "height": 840})
+                    page.reload()
+                    page.get_by_text("宿主预算记录 · 最近 1 / 1 次派发", exact=True).click()
+                    assert page.get_by_text("1 个宿主预算单位", exact=False).is_visible()
+                    assert page.get_by_text("实际费用和可用额度未知", exact=False).is_visible()
+                    assert page.get_by_text("任务 " + t["task"] + " · 尝试", exact=False).is_visible()
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
                     # 3) Verify reconnect guidance when session is cleared.
                     page.evaluate("sessionStorage.session = 'bad-session'")

@@ -82,12 +82,12 @@ def budget_entries(db):
     """Require exactly one charge adjacent to every budgeted dispatch."""
     expected = {r[0] for r in db.execute("""SELECT id FROM attempts WHERE length(session_ref)=68
         AND session_ref GLOB 'hb1_*' AND substr(session_ref,5) NOT GLOB '*[^0-9a-f]*'""")}
-    rows = db.execute("""SELECT e.kind,e.at,e.receipt_ref,r.attempt,a.session_ref
+    rows = db.execute("""SELECT e.kind,e.at,e.receipt_ref,r.attempt,a.session_ref,e.task
         FROM events e LEFT JOIN events r ON r.seq=e.seq-1 AND r.task=e.task AND r.kind='running'
         LEFT JOIN attempts a ON a.id=r.attempt AND a.task=e.task
         WHERE e.kind GLOB 'host_budget_*' ORDER BY e.seq""")
     result = []
-    for key, at, receipt, attempt, session in rows:
+    for key, at, receipt, attempt, session, task in rows:
         check_hash(key.removeprefix("host_budget_"))
         integer(at)
         data = json.loads(receipt) if type(receipt) is str else None
@@ -99,10 +99,24 @@ def budget_entries(db):
                 or _budget_session(attempt, key, units) != session):
             raise ValueError("unbound budget receipt")
         expected.remove(attempt)
-        result.append((key, at, units))
+        result.append((key, at, units, task, attempt))
     if expected:
         raise ValueError("missing budget receipt")
     return result
+
+
+def budget_history(db):
+    """Local workbench projection. Do not infer limits, costs, or principal identities."""
+    try:
+        entries = budget_entries(db)
+        now = time.time_ns()
+        if any(at > now for _, at, *_ in entries):
+            raise ValueError("clock mismatch")
+    except ValueError:
+        return {"status": "unavailable", "recent": [], "total": None}
+    return {"status": "recorded" if entries else "empty", "total": len(entries),
+            "recent": [{"at_ns": str(at), "units": units, "task": task, "attempt": attempt}
+                       for _, at, units, task, attempt in reversed(entries[-10:])]}
 
 
 class NodeRegistry:
@@ -171,7 +185,7 @@ class NodeRegistry:
         cutoff = now - principal.window_seconds * 10**9
         used = 0
         target = self._budget_key(principal)
-        for key, at, units in budget_entries(db):
+        for key, at, units, _, _ in budget_entries(db):
             if at > now:
                 raise PermissionError("budget clock moved backwards")
             if key == target and at > cutoff:
