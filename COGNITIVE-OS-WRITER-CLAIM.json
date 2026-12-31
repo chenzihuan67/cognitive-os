@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20261231-creativity-slots",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T14:31:59.864Z",
@@ -10,9 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/task-first-workspace-20261231",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Public sanitized 46-requirement capability register and task-first UX source committed and README entry linked. 401 Node, 50 Python, actual disposable local browser task-first + Studio/SDXL + synthetic TLS remote smoke pass. Browser reproduction caught and repaired draft loss when creating; no real inference or live Windows acceptance. PR #6 remains 97adf57.",
-  "next": "Implement registry-based UI and verify disabled planned controls; no live update.",
+  "status": "Preserved cumulative requirement IDs 1–46; appended 47 future room blueprint requirement. Seven declarative room panels with disabled controls, no execution binding, links only to existing capability; test account hidden. Task-first UI and previous draft fix retained. 401 JS, 50 Python, actual disposable local room/UI test and Studio/SDXL plus synthetic TLS remote smoke passed; exact candidate ZIP health probe passed, 6,422,045 bytes. PR #6 / signed version remain 97adf57.",
+  "next": "User asks investigation before development: official Blender/InvokeAI/ComfyUI/VS Code/Unity/Apple documentation compared and linked. Actual Windows model and remote acceptance remains unresolved. Candidate ready for review of bounded real workflows; pending explicit live update direction.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "experimentHead": "369968b48a3f5f4a78fd07dbbd51d0c7705422a0",
-  "experimentTree": "264c61533748da8495842ece9d701b2d771079cd"
+  "experimentHead": "0f351fb103c45cdd3e1433f129b24307ad6040ba",
+  "experimentTree": "bb8148873716c24bb4d21aec25d343f1630c3849",
+  "releasedAt": "2026-12-31T14:36:54.858Z"
 }
