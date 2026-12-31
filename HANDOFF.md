@@ -186,6 +186,10 @@ python -B -m unittest tests.test_task_core tests.test_task_migration tests.test_
 ```
 51/51 通过，5.943 s，0 失败、错误、跳过。新增 Submission 4 项，含 CLI 子进程与 HTTP 并发同请求、不同输入拒绝、重开旧会话失效、过期或错 pin、未登记实例和其他所有者拒绝。
 
+### T1a-Write-01b VERIFIED · 固定 CPU 单次执行与复核
+
+`python -B -m unittest -v tests.test_task_writes` 9/9（4.024 s），Write-01a 命令 56/56（9.234 s），原迁入探针 7/7。失败、错误、跳过均 0。CLI 与本机 Studio HTTP 同时执行同一申请，实际差值 84−37=47；只有一份 task、attempt、artifact 和 review。重开后按原件摘要回读，所有者独立输入预期值、尝试 ID、产物摘要并明确确认才接受。反方向执行与拒绝、损坏原件、错角色、失效许可、运行中撤权和迟到输出均测试。撤权后的在途任务仍保持租约直到正式核实。阶段证据限 API 与真实 CPU，尚未证明浏览器交互及设备。
+
 ## 当前检查点
 
-上一笔已回读提交 `86a1959d2248c3f9a6bdd737d57b505f1619240b`。T1a-Write-01a VERIFIED，执行与验收 WIP。下一 01b 在 task_core/cpu.py、local.py、tests/test_task_writes.py 实现单次运行与独立回读复核，双端并发、迟到、撤权、重开及错误输入故障测试，运行 01a 命令。仍禁止任何真实模型、下载、签名、发布。
+上一笔已回读提交 `4875384f575d306f96156d5e27cfd81b10882698`。T1a-Write-01b VERIFIED。下一 01c 在 task_core/overview.js、workspace.py、tests/test_task_overview.mjs 加入原工作台可操作的固定 CPU 区，默认只读不自动执行。记录可复制的临时实例启动方法，验证 UI 交互脚本及原 HTTP 回归，禁止放开其他任务能力。

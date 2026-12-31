@@ -113,3 +113,99 @@ class Submission(OwnerFixture):
                 core.workflow(owner, cpu.FLOW, cpu.PROJECT, cpu.GOAL)
             with self.assertRaises(PermissionError):
                 cpu.command(core.path, self.submit)
+
+
+class Execution(OwnerFixture):
+    def ready(self, until=None):
+        info = self.web(self.submit)
+        grant = self.approval(info)
+        if until is not None:
+            grant["until"] = until
+        queued = self.cli(grant)
+        return dict(operation="execute", task=info["task"], revision=queued["revision"],
+                    fingerprint=queued["fingerprint"])
+
+    @staticmethod
+    def review(info):
+        return dict(operation="review", task=info["task"], attempt=info["attempt"],
+                    artifact_digest=info["artifact_digest"], expected=47, accept=True, confirmed=True)
+
+    def test_simultaneous_execution_and_reopen_then_independent_review(self):
+        execute = self.ready()
+        cli, web = self.race(lambda: self.cli(execute), lambda: self.web(execute))
+        self.assertEqual(sum(r["executed"] for r in (cli, web)), 1)
+        task = execute["task"]
+        inspect = dict(operation="inspect", task=task)
+        self.scope.close()
+        self.start()
+        pending = self.web(inspect)
+        self.assertEqual((pending["state"], pending["result"]), ("review", 47))
+        self.assertFalse(self.web(execute)["executed"])
+        for patch in (dict(expected=48), dict(attempt="other"), dict(artifact_digest="f"*64),
+                      dict(confirmed=1), dict(role="owner")):
+            self.web({**self.review(pending), **patch}, 400)
+        actual = self.cli(self.review(pending))
+        self.assertEqual(actual, self.web(inspect))
+        self.assertEqual((actual["state"], actual["result"]), ("accepted", 47))
+        self.web(self.review(pending), 400)
+        self.assertEqual([e[2] for e in self.core.events("owner", task)], [
+            "submitted", "authorized", "admitted", "running", "driver_completed", "review", "accepted"])
+        with self.core._transaction(False) as db:
+            for table in ("tasks", "attempts", "artifacts", "reviews"):
+                self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 1)
+        self.assertFalse(self.core.resources("owner"))
+
+    def test_reverse_origins_and_rejected_result(self):
+        info = self.cli(self.submit)
+        self.web(self.approval(info))
+        pending = self.cli(dict(operation="execute", task=info["task"], revision=1,
+                                fingerprint=info["fingerprint"]))
+        rejected = self.web({**self.review(pending), "accept": False})
+        self.assertEqual(rejected["state"], "failed")
+        self.assertNotIn("result", rejected)
+        self.cli(self.approval(info), ok=False)
+
+    def test_no_implicit_run_expiry_or_changed_command(self):
+        from unittest.mock import patch
+        execute = self.ready()
+        for patch_args in (dict(argv=[]), dict(revision=True), dict(fingerprint="0"*64)):
+            self.web({**execute, **patch_args}, 400)
+        with patch("cognitive_os.task_core.time.time", return_value=self.until):
+            self.web(execute, 400)
+        self.assertFalse(self.core.resources("owner"))
+        self.web(dict(operation="cancel", task=execute["task"], confirmed=True))
+        self.cli(execute, ok=False)
+
+    def test_revocation_during_execution_preserves_lease_and_discards_late_output(self):
+        from threading import Event
+        from unittest.mock import patch
+        from cognitive_os.task_core import local
+        execute = self.ready()
+        started, finish = Event(), Event()
+
+        def delayed(*args):
+            started.set()
+            if not finish.wait(10):
+                raise TimeoutError()
+            return 47
+
+        with patch.object(local.local, "compute", side_effect=delayed), ThreadPoolExecutor(1) as pool:
+            running = pool.submit(self.web, execute, 400)
+            try:
+                self.assertTrue(started.wait(5))
+                result = self.cli(dict(operation="cancel", task=execute["task"], confirmed=True))
+                self.assertEqual(result["state"], "cancel_requested")
+            finally:
+                finish.set()
+            running.result()
+        self.assertTrue(self.core.resources(cpu.OWNER))
+        with self.assertRaises(PermissionError):
+            self.core.result(cpu.OWNER, execute["task"])
+        self.cli(execute, ok=False)
+
+    def test_changed_output_cannot_pass_and_cancellation_remains_available(self):
+        info = self.web(self.ready())
+        cpu.object_path(self.core.path, info["attempt"]).write_bytes(b"42")
+        self.web(self.review(info), 400)
+        result = self.web(dict(operation="cancel", task=info["task"], confirmed=True))
+        self.assertEqual(result["state"], "cancelled")

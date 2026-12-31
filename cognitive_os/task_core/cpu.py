@@ -81,7 +81,7 @@ def store_object(path, ref, data):
         syncdir(target.parent)
 
 
-def inspect(path, task):
+def inspect(path, task, *, identity_only=False):
     from . import local
     if not isinstance(task, str) or not re.fullmatch("[a-f0-9]{32}", task):
         raise ValueError("invalid task")
@@ -90,13 +90,28 @@ def inspect(path, task):
         if (row["workflow"] != FLOW or spec["workflow"] != FLOW or spec["capability"] != local.CAPABILITY
                 or spec["input_ref"] != spec["input_hash"] or spec["max_attempts"] != 1):
             raise PermissionError("outside fixed CPU workflow")
+        if identity_only:
+            return {"task": task, "state": row["state"]}
         data = read_object(path, spec["input_ref"], spec["input_hash"])
         values = json.loads(data)
         if local.encode(values) != data:
             raise ValueError("invalid input")
-        return dict(task=task, state=row["state"], attempt=row["current_attempt"],
+        info = dict(task=task, state=row["state"], attempt=row["current_attempt"],
                     revision=row["revision"], fingerprint=row["fingerprint"],
                     deadline=spec["deadline"], values=values, pin=local.pin())
+        if row["revision"]:
+            grant = db.execute("SELECT node,pin,valid_until FROM grants WHERE task=? AND revision=?",
+                               (task, row["revision"])).fetchone()
+            if not grant or grant["node"] != local.NODE:
+                raise ValueError("invalid grant")
+            info.update(approved_pin=grant["pin"], until=grant["valid_until"])
+        if row["state"] in ("review", "accepted"):
+            artifact = Core._artifact(db, task, row)
+            if artifact["artifact_ref"] != info["attempt"]:
+                raise ValueError("invalid calculation receipt")
+            output = read_object(path, info["attempt"], artifact["digest"])
+            info.update(result=int(output), artifact_digest=artifact["digest"])
+        return info
 
 
 def command(path, args):
@@ -121,6 +136,14 @@ def command(path, args):
         return inspect(path, task)
 
     task = args.get("task")
+    if operation == "cancel":
+        fields(args, "task", "confirmed")
+        if args["confirmed"] is not True:
+            raise PermissionError("confirmation required")
+        # Withdrawal must work even when input or output bytes are damaged.
+        inspect(path, task, identity_only=True)
+        core.cancel(OWNER, task)
+        return inspect(path, task, identity_only=True)
     info = inspect(path, task)
     if operation == "inspect":
         fields(args, "task")
@@ -132,11 +155,29 @@ def command(path, args):
             raise PermissionError("approval mismatch")
         core.authorize(OWNER, task, local.NODE, info["pin"], args["until"],
                        initial_fingerprint=info["fingerprint"])
-    elif operation == "cancel":
-        fields(args, "task", "confirmed")
-        if args["confirmed"] is not True:
-            raise PermissionError("confirmation required")
-        core.cancel(OWNER, task)
+    elif operation == "execute":
+        fields(args, "task", "revision", "fingerprint")
+        integer(args["revision"])
+        if (args["fingerprint"] != info["fingerprint"] or args["revision"] != info["revision"]
+                or info["state"] in ("cancelled", "cancel_requested", "unknown", "failed")):
+            raise PermissionError("execution refused")
+        result = local.execute(core, task, info["values"],
+                               lambda ref, data: store_object(path, ref, data))
+        return {**inspect(path, task), "executed": result is not None}
+    elif operation == "review":
+        fields(args, "task", "attempt", "artifact_digest", "expected", "accept", "confirmed")
+        integer(args["expected"], -2 * 10**15, 2 * 10**15)
+        if (info["state"] != "review" or args["confirmed"] is not True
+                or type(args["accept"]) is not bool or args["attempt"] != info["attempt"]
+                or args["artifact_digest"] != info["artifact_digest"]):
+            raise PermissionError("review mismatch")
+        output = read_object(path, info["attempt"], info["artifact_digest"])
+        left, right = info["values"]
+        if args["accept"] and (output != str(args["expected"]).encode() or args["expected"] != left - right):
+            raise ValueError("independent check failed")
+        evidence = digest(json.dumps(args, sort_keys=True).encode())
+        core.review(OWNER, task, info["attempt"], output, criteria_ref="difference_v1",
+                    evidence_hash=evidence, accept=args["accept"])
     else:
         raise ValueError("unsupported CPU operation")
     return inspect(path, task)
