@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261231075811-delivery",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261231085218-finish",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-31 07:58:11 UTC",
-  "scope": "Record isolated, tested Windows compatibility fix for the 5c9a9d1c Studio self-check in the personal experiment only. Keep PR candidate, signed release, original workflow, channel and trust unchanged.",
+  "claimedAt": "2026-12-31 08:52:18 UTC",
+  "scope": "Close out only the verified Windows delivery compatibility fix on the existing Ship candidate. No further features, no CI, trust or channel configuration changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5c9a9d1c5dac3a473bd767161dfe69a26465a554",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "0f8a2fbc6308bae1f7a285dca2144394058bb2dd",
-  "releasedAt": "2026-12-31 08:05:48 UTC",
-  "status": "Experiment 0f8a2fbc6308bae1f7a285dca2144394058bb2dd records Windows timestamp fix and bounded self-check timing. Reproduced false rejection of the same synthetic ZIP across lstat and fstat on Windows CPython via Wine. Linux 3.14 targeted 85 passed. Under Wine, 8 Windows checks and fresh release-layout Ship health probe passed with Windows Python 3.14.4. Not a native upgrade. The original 5c9a9d1c was rejected with DELIVERY-UNVERIFIED. No change to signed code, trust or release request.",
-  "next": "A corrected release requires separate owner approval for a new signing run. Expected patched candidate tree 083bb4310d6ada99b8dabbde1b7efa2f14c49d55. Preserve existing recovery evidence and verify original status before release. Never resubmit the rejected archive."
+  "experimentHead": "0f8a2fbc6308bae1f7a285dca2144394058bb2dd"
 }
