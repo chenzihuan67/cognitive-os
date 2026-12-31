@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-t0b-20270101-1725-fc6b0819",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T17:27:11.402Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Claiming isolated development and E1 verification",
-  "next": "Verify regression and task authority, report scope and release.",
+  "status": "T0b isolated E1 verified. Core 23/23 (final clean 0.685 s), baseline 246/246, Node 408/408. Cross-session clean recovery verified. T1a gate 2/7; 5 failures remain, browser launch unavailable (missing executable, official CDN 403). No product entry, candidate, workflow, signing, main or device changes.",
+  "next": "Read dev/unified-task-core-20270101-t0b/HANDOFF.md at 69d29a7b91700451cca9020c614e68a4eabdb292; verify refs and authorization then claim via CAS for T1a-CLI-01 isolated migration. No deployment.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
-  "experimentTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "verifiedAt": "2026-12-31T17:09:14.433Z",
+  "experimentHead": "69d29a7b91700451cca9020c614e68a4eabdb292",
+  "experimentTree": "e39999d4807d75e9a5779b2065dc2a0b5de80b9f",
+  "verifiedAt": "2026-12-31T17:42:56.698Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -23,5 +23,6 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
+  "releasedAt": "2026-12-31T17:42:56.698Z"
 }
