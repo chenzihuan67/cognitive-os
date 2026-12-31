@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-model-discard",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T15:37:37.830Z",
@@ -10,9 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/model-clean-recovery-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "f134a3a fully verified: 1310 Python (1232 passed,78 skipped),403 JS,7 browser suites, extracted health probe. Next cumulative candidate has targeted named and empty-library cleanup tests and browser recovery checked.",
-  "next": "Commit exact incremental code, freeze and run full verification; no device deletion or signed publication.",
+  "status": "0339ea9 exact tree: targeted named/empty-library cleanup, lost receipt, shared-residue refusal and real browser tests passed; full immutable regression pending. Prior f134a3a verified 1310 Python/403 JS/7 browsers. No physical device changes or publication.",
+  "next": "Run immutable regression and archive health check, then report Windows E3 and signed release limits.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "experimentHead": "f134a3a7e07fc77d1a1512ab4ba1a7c9e5855e41",
-  "experimentTree": "94f98af98a6ea54414dc740d77605846672d13f0"
+  "experimentHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
+  "experimentTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
+  "releasedAt": "2026-12-31T15:38:34.445Z"
 }
