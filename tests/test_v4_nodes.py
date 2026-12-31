@@ -1,0 +1,91 @@
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Barrier
+import time
+import unittest
+
+from cognitive_os.task_core import Core, Request, digest
+from cognitive_os.task_core.nodes import (
+    ACPStdioDriver, NodeDriver, NodeRegistration, NodeRegistry, Principal, QuotaExhaustedError,
+)
+from init_instance import initialize
+
+
+class Echo(NodeDriver):
+    def _invoke(self, ticket, session, input_bytes):
+        return input_bytes
+
+
+class NodeAdmissionTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.config = initialize(root / "instance")
+        self.core = Core(self.config, "owner", slots=3)
+        self.core.workflow("owner", "flow", "p", "goal")
+        self.pin = digest(b"offline")
+        self.until = int(time.time()) + 120
+        self.reg = self.registry()
+        self.driver = Echo(self.reg, "a")
+
+    def registry(self, limit=4):
+        reg = NodeRegistry()
+        reg.register_principal(Principal("p", "local", max_budget_units=limit))
+        for name in ("a", "b"):
+            reg.register_node(NodeRegistration(name, "p", ("cpu.digest.v1",), "local", self.pin))
+        return reg
+
+    def ready(self, key, node="a", capability="cpu.digest.v1"):
+        task = self.core.submit("owner", key, Request(
+            "flow", capability, key, digest(b"x"), self.until))
+        self.core.authorize("owner", task, node, self.pin, self.until)
+        return task
+
+    def test_implicit_capability_no_budget_on_rejection_or_replay(self):
+        bad = self.ready("image", capability="gpu.image.v1")
+        with self.assertRaises(PermissionError):
+            self.driver.execute_task(self.core, bad, input_bytes=b"x")
+        self.assertEqual(self.core.status("owner", bad)["state"], "queued")
+        self.assertFalse(self.core.resources("owner"))
+        self.assertIsNone(self.driver.execute_task(self.core, self.ready("wrong"), input_bytes=b"z"))
+        self.assertEqual(self.reg.quota_status("p")["used"], 0)
+        task = self.ready("good")
+        self.driver.execute_task(self.core, task, input_bytes=b"x")
+        self.assertIsNone(self.driver.execute_task(self.core, task, input_bytes=b"x"))
+        self.assertEqual(self.reg.quota_status("p")["used"], 1)
+        self.assertIsNone(self.reg.quota_status("p")["actual_cost"])
+
+    def test_unknown_holds_node_capacity_even_across_registries(self):
+        first = self.ready("one")
+        ticket = self.core.claim(first, "a", self.pin)
+        self.assertTrue(self.core.dispatch(ticket, "a", self.pin, b"x", "session"))
+        self.core.lost(ticket)
+        other = self.ready("two")
+        reopened = Core(self.config, "owner", slots=3)
+        self.assertIsNone(Echo(self.registry(), "a").execute_task(reopened, other, input_bytes=b"x"))
+        self.assertEqual(self.core.status("owner", other)["state"], "queued")
+        self.assertEqual(len(self.core.resources("owner")), 1)
+        self.core.confirm_stopped("owner", first, ticket.attempt, session="session",
+                                  evidence_hash=digest(b"stopped"), verified_stopped=True)
+        self.assertEqual(self.driver.execute_task(reopened, other, input_bytes=b"x")[0]["state"], "review")
+
+    def test_two_nodes_one_principal_last_unit_race(self):
+        reg = self.registry(limit=1)
+        gate = Barrier(2, timeout=5)
+
+        def run(node):
+            task = self.ready(node, node)
+            gate.wait()
+            try:
+                return Echo(reg, node).execute_task(self.core, task, input_bytes=b"x")[0]["state"]
+            except QuotaExhaustedError:
+                return self.core.status("owner", task)["state"]
+
+        with ThreadPoolExecutor(2) as pool:
+            self.assertCountEqual(pool.map(run, ["a", "b"]), ["queued", "review"])
+        self.assertEqual(reg.quota_status("p")["remaining"], 0)
+
+    def test_codex_registration_does_not_speak_acp(self):
+        self.reg.register_node(NodeRegistration("c", "p", ("cpu.digest.v1",), "codex_stdio", self.pin))
+        with self.assertRaises(ValueError):
+            ACPStdioDriver(self.reg, "c", ["unused"])

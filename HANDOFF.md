@@ -557,6 +557,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 `python3 -B -m unittest tests.test_v4_handoff tests.test_a5_handoff tests.test_b5_b7_telemetry_collab tests.test_task_mcp tests.test_v4_mcp_client` 10/10（1.756 s），0 失败、错误、跳过，git diff --check 通过。Studio 工作区从同一只读事务重建完整投影，拒绝重算摘要后漏项、重复、隐藏租约、错版、授权或任务池变化。产品包 :2，旧 :1 必须从原 tasks.sqlite3 重建，不改库。expected_revision 需要调用方独立取得，缺省 revision_verified=false，未核验远端 Git；自由文本不可信，校验不授执行权。与本 Markdown 工程接力分离。
 
+### V4-17a VERIFIED · 节点准入与预算
+
+`python3 -B -m unittest tests.test_v4_nodes tests.test_a4_nodes_acp tests.test_a5_handoff tests.test_task_core tests.test_v4_workflow tests.test_v4_handoff` 35/35（1.343 s），0 失败、错误、跳过，git diff --check 通过。注册能力和每节点并发上限在 Core.claim 事务内核验，重启后未确认停止仍占容量。单个注册表内两节点竞争最后一个预算单位仅一次派发，重放、错输入和未领取不扣，跨协议误用拒绝。主机预算单位仅注册表生命周期内有效，实际费用未知，不能据此开启真实计费或跨进程预算续跑。
+
 ## 当前检查点
 
-上一笔已回读提交 `ae5c33f8e9e1bb56df8c280df2e334c70a16da19`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 17、22，核对 nodes.py 未指定能力和预算竞争，运行 A4、A5 与新增离线测试。
+上一笔已回读提交 `2edcd18e3e98c92ce9b3e348713c535abe10dd38`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 19，离线 stdio 分步握手、流式输出、取消异常与会话隔离，运行 A4/A5 和 V4 节点测试。

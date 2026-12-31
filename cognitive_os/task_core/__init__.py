@@ -249,7 +249,8 @@ class Core:
                 or grant["valid_until"] <= time.time() or grant["fingerprint"] != row["fingerprint"]):
             raise PermissionError("grant invalid")
 
-    def claim(self, task, node, pin, *, capability=None, expected_revision=None):
+    def claim(self, task, node, pin, *, capability=None, expected_revision=None,
+              node_capabilities=None, node_limit=None):
         """Trusted host supplies the measured worker and software/model pin."""
         with self._transaction() as db:
             db.row_factory = sqlite3.Row
@@ -263,6 +264,14 @@ class Core:
             self._grant(db, row, node, pin)
             if capability is not None and capability != spec["capability"]:
                 raise PermissionError("capability mismatch")
+            if node_capabilities is not None and spec["capability"] not in node_capabilities:
+                raise PermissionError("capability not registered for this node")
+            if node_limit is not None:
+                integer(node_limit, 1, 64)
+                active = db.execute("SELECT COUNT(*) FROM attempts WHERE node=? AND ended IS NULL",
+                                    (node,)).fetchone()[0]
+                if active >= node_limit:
+                    return None
             dependencies = list(spec["dependencies"])
             if spec["parent"] and spec["parent"] not in dependencies:
                 dependencies.append(spec["parent"])

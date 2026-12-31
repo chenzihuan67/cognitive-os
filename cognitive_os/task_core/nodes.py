@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import time
+from threading import RLock
 from uuid import uuid4
 
 from . import Core, RESOURCES, check_hash, digest, identifier, integer
@@ -75,6 +76,7 @@ class NodeRegistry:
     """Tracks principals, nodes, capabilities, and rolling per-principal quota windows."""
 
     def __init__(self, *, clock=time.monotonic):
+        self._lock = RLock()
         self._clock = clock
         self._principals = {}
         self._nodes = {}
@@ -115,6 +117,10 @@ class NodeRegistry:
         return result
 
     def quota_status(self, principal_id):
+        with self._lock:
+            return self._status(principal_id)
+
+    def _status(self, principal_id):
         principal = self._principals[principal_id]
         now = self._clock()
         cutoff = now - principal.window_seconds
@@ -125,12 +131,19 @@ class NodeRegistry:
             "principal_id": principal_id,
             "billing_scope": principal.billing_scope,
             "used": used,
+            "unit": "host_budget_units",
+            "actual_cost": None,
+            "scope": "registry_lifetime",
             "limit": principal.max_budget_units,
             "remaining": max(0, principal.max_budget_units - used),
             "window_seconds": principal.window_seconds,
         }
 
     def check_and_consume(self, node_id, cost_units=1, *, explicit_cost_approved=False):
+        with self._lock:
+            return self._consume(node_id, cost_units, explicit_cost_approved)
+
+    def _consume(self, node_id, cost_units, explicit_cost_approved, start=None):
         integer(cost_units, 1, 10**6)
         principal = self.principal_of(node_id)
         if principal.billing_scope == "api_metered":
@@ -141,7 +154,15 @@ class NodeRegistry:
             raise QuotaExhaustedError(
                 f"principal {principal.principal_id} quota exhausted ({status['used']}/{status['limit']})"
             )
-        self._usage[principal.principal_id].append((self._clock(), cost_units))
+        # Serialize the decision through dispatch, never across driver I/O.
+        stamp = self._clock()
+        if start is not None:
+            ticket = start()
+            if ticket is None:
+                return None
+        self._usage[principal.principal_id].append((stamp, cost_units))
+        if start is not None:
+            return ticket
         return self.quota_status(principal.principal_id)
 
 
@@ -162,16 +183,20 @@ class NodeDriver:
             raise ValueError("invalid execution arguments")
         if capability is not None and capability not in self.registration.capabilities:
             raise PermissionError("node does not support capability")
-        # Enforce principal budget/billing before claiming any Core lease.
-        self.registry.check_and_consume(
-            self.node_id, cost_units=cost_units, explicit_cost_approved=explicit_cost_approved,
-        )
         pin = self.registration.pin
-        ticket = core.claim(task, self.node_id, pin, capability=capability)
-        if ticket is None:
-            return None
         session = uuid4().hex
-        if not core.dispatch(ticket, self.node_id, pin, input_bytes, session):
+
+        def start():
+            ticket = core.claim(task, self.node_id, pin, capability=capability,
+                                node_capabilities=self.registration.capabilities,
+                                node_limit=self.registration.max_concurrent)
+            if ticket and core.dispatch(ticket, self.node_id, pin, input_bytes, session):
+                return ticket
+            return None
+
+        with self.registry._lock:
+            ticket = self.registry._consume(self.node_id, cost_units, explicit_cost_approved, start)
+        if ticket is None:
             return None
         try:
             output = self._invoke(ticket, session, input_bytes)
@@ -189,7 +214,7 @@ class ACPStdioDriver(NodeDriver):
 
     def __init__(self, registry, node_id, argv, *, timeout=10.0):
         super().__init__(registry, node_id)
-        if self.registration.protocol not in ("acp_stdio", "codex_stdio"):
+        if self.registration.protocol != "acp_stdio":
             raise ValueError("node registration protocol mismatch")
         if not isinstance(argv, (list, tuple)) or not argv or not all(isinstance(a, str) for a in argv):
             raise ValueError("invalid driver argv")
