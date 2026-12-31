@@ -1,6 +1,7 @@
 """Mode selection and read-only projections for trusted local owner entry points."""
 from contextlib import closing, contextmanager
 from functools import lru_cache
+import json
 import os
 import sqlite3
 
@@ -103,7 +104,7 @@ def readonly(path):
         yield db
 
 
-def jobs(path):
+def jobs(path, *, details=False, installs_only=False):
     """Expose states exactly. Unknown is not failed, and review is not success."""
     with readonly(path) as db:
         rows = db.execute("""SELECT t.id,w.project,t.state,t.revoked,t.spec,t.fingerprint,
@@ -114,6 +115,18 @@ def jobs(path):
             if (row["state"] not in STATES or not row["project"] or not isinstance(row["spec"], str)
                     or digest(row["spec"].encode()) != row["fingerprint"]):
                 raise ValueError("invalid task record")
-            results.append({key: row[key] for key in ("id", "project", "state", "revoked",
-                                                       "current_attempt", "revision")})
+            item = {key: row[key] for key in ("id", "project", "state", "revoked",
+                                                "current_attempt", "revision")}
+            if details or installs_only:
+                from . import installation
+                capability = json.loads(row["spec"])["capability"]
+                if capability == installation.CAPABILITY:
+                    observed = installation.status(db, row)
+                    if installs_only:
+                        results.append(observed)
+                        continue
+                    item["installation"] = observed
+                elif installs_only:
+                    continue
+            results.append(item)
         return results

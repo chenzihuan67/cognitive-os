@@ -133,3 +133,77 @@ class StudioSession(Instance):
                 response = conn.getresponse()
                 self.assertEqual(response.status, 200)
                 self.assertIn(marker, response.read())
+
+
+class Installation(Instance):
+    def setUp(self):
+        super().setUp()
+        from cognitive_os.task_core import Request
+        from cognitive_os import ship
+        import time
+        self.until = int(time.time()) + 300
+        self.pin = digest(b"manifest")
+        self.tasks = []
+        for i in range(5):
+            spec = Request("work", "model.install.v1", "model" + str(i), digest(b"input"), self.until)
+            task = self.core.submit("owner", "install" + str(i), spec)
+            self.core.authorize("owner", task, "installer", self.pin, self.until)
+            self.tasks.append(task)
+        http, _, _, _ = self.enterContext(ship.workspaces(self.config.parent, self.root, remote_port=0))
+        self.owner = http.remote_access
+
+    def items(self):
+        return self.owner.owner("personalModelQueueStatus")["items"]
+
+    def start(self):
+        ticket = self.core.claim(self.tasks[0], "installer", self.pin)
+        self.assertTrue(self.core.dispatch(ticket, "installer", self.pin, b"input", "pull"))
+        return ticket
+
+    def test_five_intents_same_ids_no_legacy_queue(self):
+        from cognitive_os.remote_access import RemoteAccess
+        self.assertEqual([item["id"] for item in self.items()], self.tasks)
+        self.assertEqual([item["state"] for item in self.items()], ["queued"] * 5)
+        for operation in ("personalModelEnqueue", "personalModelQueueResume",
+                          "personalModelQueueRetryClean", "personalModelQueueCancel"):
+            with self.assertRaises(MixedAuthority):
+                self.owner.owner(operation, confirmed=True)
+        with self.assertRaises(MixedAuthority):
+            RemoteAccess(self.config, self.owner.app)
+        self.assert_single()
+
+    def test_real_observer_no_inferred_progress_or_resume(self):
+        from cognitive_os.task_core.installation import reporter
+        from cognitive_os import studio_install
+        ticket = self.start()
+        report = reporter(self.core, ticket)
+        with studio_install.reporting(report):
+            studio_install.report("downloading", 20, 100)
+            self.assertEqual(self.items()[0]["progress"]["completed"], 20)
+            studio_install.report("engine_verifying")
+            self.assertIsNone(self.items()[0]["progress"]["total"])
+            studio_install.report("verifying", 50, 100)
+        self.assertEqual(self.owner.app.snapshot()["tasks"][1]["installation"], self.items()[0])
+        self.core.lost(ticket)
+        self.assertTrue(self.items()[0]["needs_review"])
+        self.assertEqual(self.items()[0]["phase"], "unknown")
+        self.assertIsNone(self.core.claim(self.tasks[1], "installer", self.pin))
+        with self.assertRaises(PermissionError):
+            report("downloading", 100, 100)
+        self.assert_single()
+
+    def test_bound_progress_does_not_substitute_for_review(self):
+        from dataclasses import replace
+        from cognitive_os.task_core.installation import reporter
+        ticket = self.start()
+        with self.assertRaises(PermissionError):
+            reporter(self.core, replace(ticket, secret="other"))("verifying", 1, 5)
+        for args in (("downloading", 6, 5), ("private", None, None), ("verifying", True, 5)):
+            with self.assertRaises(ValueError):
+                reporter(self.core, ticket)(*args)
+        reporter(self.core, ticket)("download_complete", 100, 100)
+        self.assertEqual(self.items()[0]["state"], "running")
+        self.core.completed(ticket, "installer", self.pin, "pull", "receipt", b"checked")
+        self.assertEqual(self.items()[0]["state"], "review")
+        self.assertEqual(self.core.result("owner", self.tasks[0])["digest"], digest(b"checked"))
+        self.assert_single()

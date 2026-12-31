@@ -130,6 +130,14 @@ python -B -m unittest tests.test_studio.TestStudio.test_session tests.test_studi
 ```
 语法通过；旧专项 15 项，14 通过、1 跳过（Windows console integration）、0 失败或错误，1.177 s。CLI-01 前两条命令实测 30/30、3.344 s，零失败、错误、跳过；探针 4/7，3 阻塞，退出 1。实际 HTTP GET 页面和脚本，POST 验证同一任务状态、拒绝错误会话与来源及未迁写入。未验浏览器渲染。
 
+### T1a-Install-01 VERIFIED · 安装意图与进度读取
+
+复用本机 personalModelQueueStatus、原 studio_install.reporting 观测回调和内核事件；五份合成意图按原登记顺序查询，对应同一任务编号。回调限当前安装尝试、已发送、授权有效且持票，未知字节留空，下载完毕不代表授权。未知或撤销待停止保留租约。旧 RemoteAccess 不得在内核实例创建另一条队列。未开放真实下载、权限授予、重试、取消、清理或恢复写入。
+```sh
+python -B -m unittest tests.test_studio_personal_models.LocalModels.test_pull_progress_accepts_only_pinned_manifest_layers tests.test_studio_personal_models.LocalModels.test_model_queue_serial_download_and_waiting_cancel tests.test_studio_personal_models.LocalModels.test_model_queue_uncertain_install_blocks_later_jobs tests.test_studio_personal_models.LocalModels.test_model_queue_restart_is_explicit_and_never_replays_old_running tests.test_studio_personal_models.LocalModels.test_clean_retry_preserves_history_and_refuses_any_residue tests.test_studio_personal_models.LocalModels.test_model_queue_requires_exact_owner_confirmation
+```
+原专项 6/6 通过，3.117 s。CLI-01 前两条命令 33/33 通过，3.157 s，零失败、错误、跳过。准入 5/7，2 阻塞，退出 1。node --check cognitive_os/task_core/overview.js 通过。原有模型校验、许可与恢复代码保留。
+
 ## 当前检查点
 
-上一笔已回读提交 `044d796579d1824a4a1ceeff1c24e4d228ce132c`。T1a-Studio-01 VERIFIED，写入迁入 WIP。下一 T1a-Install-01 在 task_core/、remote_access.py 和专项测试中映射真实安装意图与状态，拒绝混用和自动重试。复跑 CLI-01 前两条及原安装专项，不碰真实模型、网络、签名、设备。
+上一笔已回读提交 `268d172b2cf79b95c375f81ed5c6b779f1c22637`。T1a-Install-01 读取 VERIFIED，真实写入 WIP。下一 T1a-Archive-01 在 instance_archive.py、task_core/inspection.py 与迁入测试中验证 schema、冷热状态和关联一致性。按 CLI-01 前两条和 tests.test_instance_archive 复验，仅合成副本，禁止实际还原、升级或发布。

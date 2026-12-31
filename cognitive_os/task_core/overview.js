@@ -43,6 +43,18 @@ async function reload() {
       const item = document.createElement("article");
       item.className = "card";
       item.textContent = [task.project, labels[task.state] || task.state, task.id].join(" · ");
+      if (task.installation) {
+        const {phase, progress} = task.installation;
+        const stages = {downloading:"下载中", verifying:"校验中", manifest_check:"检查清单",
+          engine_verifying:"引擎核验中", download_complete:"下载结束，等待核验",
+          model_check:"检查模型", authorizing:"核对授权"};
+        item.textContent += " · 模型安装";
+        if (stages[phase]) item.textContent += " · " + stages[phase];
+        if (phase === progress.phase && Number.isSafeInteger(progress.completed)
+            && Number.isSafeInteger(progress.total)) {
+          item.textContent += " · " + progress.completed + " / " + progress.total + " 字节";
+        }
+      }
       list.append(item);
     }
     rows.replaceChildren(list);

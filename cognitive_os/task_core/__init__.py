@@ -466,7 +466,14 @@ class Core:
                               (task, row["current_attempt"], row["fingerprint"], row["revision"])).fetchone()
         trail = db.execute("SELECT kind,receipt_ref FROM events WHERE task=? AND attempt=? ORDER BY seq",
                            (task, row["current_attempt"])).fetchall()
-        if not artifact or [tuple(e) for e in trail] != [
+        actions = [tuple(e) for e in trail]
+        if json.loads(row["spec"])["capability"] == "model.install.v1":
+            # Progress can only sit between dispatch and the completion receipt.
+            stop = 2
+            while stop < len(actions) and actions[stop][0] == "install_progress":
+                stop += 1
+            del actions[2:stop]
+        if not artifact or actions != [
                 ("admitted", None), ("running", None), ("driver_completed", artifact["digest"]),
                 ("review", None)] + ([("accepted", artifact["digest"])] if row["state"] == "accepted" else []):
             raise ValueError("incomplete receipt trail")

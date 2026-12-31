@@ -342,7 +342,8 @@ class RemoteAccess:
         self.http = self.thread = None
         self.listener_error = False
         self.verifier = None
-        with self.db() as db:
+        from .task_core.inspection import selecting
+        with selecting(self.path), self.db() as db:
             db.executescript('''CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),
                 host TEXT NOT NULL, expires INTEGER NOT NULL, models TEXT NOT NULL,
                 resume INTEGER NOT NULL CHECK(resume IN (0,1)), team TEXT NOT NULL, audience TEXT NOT NULL);

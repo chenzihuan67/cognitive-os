@@ -7,7 +7,7 @@ class CoreWorkspace:
         self.path = path
 
     def snapshot(self):
-        rows = jobs(self.path)
+        rows = jobs(self.path, details=True)
         return {"tasks": rows, "read_only": True, "remote_configurable": False}
 
     def local_request(self, action, args):
@@ -24,4 +24,6 @@ class LocalOwner:
         self.app = app
 
     def owner(self, operation, **args):
+        if operation == "personalModelQueueStatus" and not args:
+            return {"read_only": True, "items": jobs(self.app.path, installs_only=True)}
         raise MixedAuthority()
