@@ -1,20 +1,43 @@
 """Local stdio MCP server for an isolated Cognitive OS task_core instance.
 
-The local host selects the instance at startup. No tool accepts paths, roles,
-shell commands, URLs, or execution/approval overrides. Read-only by default;
-fixed CPU submission requires explicit --allow-cpu-submit from the host and
-still enters waiting_authorization without auto-grant or execution.
+Implements MCP JSON-RPC 2.0 (2024-11-05 / 2025-03-26) over stdio with zero
+external dependencies, plus an optional bind_fastmcp() adapter for hosts that
+have the official mcp Python SDK installed.
+
+Strict boundaries:
+- The local host selects the instance at startup; no tool accepts paths, roles,
+  shell commands, URLs, or execution/approval overrides.
+- Read-only by default; fixed CPU submission requires explicit --allow-cpu-submit
+  and only enters waiting_authorization.
+- Remote tunnel readiness check enforces loopback-only binding and zero raw secrets.
 """
 import argparse
 import json
 from pathlib import Path
 import sys
 
-from . import cpu, inspection, installation
+from . import control, cpu, handoff, inspection, installation, integer
 from .. import ship_update
 
+SUPPORTED_VERSIONS = ("2024-11-05", "2025-03-26")
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "cognitive-os-task-core", "version": "1"}
+SERVER_INFO = {"name": "cognitive-os-task-core", "version": "2"}
+
+
+def tunnel_readiness_check(*, bind_host, allow_cpu_submit=False, credential_in_config=False):
+    """Fail-closed validation for future private Secure MCP Tunnel wiring."""
+    if bind_host not in ("127.0.0.1", "localhost"):
+        raise PermissionError("MCP tunnel backend must bind loopback only")
+    if allow_cpu_submit:
+        raise PermissionError("remote MCP tunnel must remain read-only by default")
+    if credential_in_config:
+        raise PermissionError("raw credentials are forbidden in MCP config")
+    return {
+        "ready": True,
+        "bind_host": bind_host,
+        "read_only": True,
+        "public_exposure": False,
+    }
 
 
 def _active_leases(path):
@@ -29,10 +52,13 @@ def _tool_specs(allow_cpu_submit):
     tools = [
         {
             "name": "task_core_list_jobs",
-            "description": "Read-only list of tasks in the host-selected isolated task_core instance.",
+            "description": "Bounded read-only list of tasks in the host-selected isolated task_core instance.",
             "inputSchema": {
                 "type": "object",
-                "properties": {"installs_only": {"type": "boolean"}},
+                "properties": {
+                    "installs_only": {"type": "boolean"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+                },
                 "additionalProperties": False,
             },
         },
@@ -42,6 +68,39 @@ def _tool_specs(allow_cpu_submit):
             "inputSchema": {
                 "type": "object",
                 "properties": {},
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "task_core_events",
+            "description": "Bounded read-only event trail for a task (including unknown and cancel_requested).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "task": {"type": "string"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 200},
+                },
+                "required": ["task"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "task_core_receipt",
+            "description": "Read-only verified artifact receipt for a review/accepted task; refuses revoked/unknown.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"task": {"type": "string"}},
+                "required": ["task"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "task_core_handoff",
+            "description": "Read-only neutral cross-account handoff package (digests & metadata only, zero secrets).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"revision_ref": {"type": "string"}},
+                "required": ["revision_ref"],
                 "additionalProperties": False,
             },
         },
@@ -87,13 +146,20 @@ class TaskCoreMCPServer:
         if type(arguments) is not dict:
             raise ValueError("invalid tool arguments")
         if name == "task_core_list_jobs":
-            if not set(arguments) <= {"installs_only"}:
+            if not set(arguments) <= {"installs_only", "limit"}:
                 raise ValueError("unexpected arguments")
             installs_only = arguments.get("installs_only", False)
             if type(installs_only) is not bool:
                 raise ValueError("installs_only must be boolean")
+            limit = arguments.get("limit", 100)
+            integer(limit, 1, 100)
             items = inspection.jobs(self.path, details=not installs_only, installs_only=installs_only)
-            return {"tasks": items, "count": len(items), "read_only": not self.allow_cpu_submit}
+            return {
+                "tasks": items[:limit],
+                "count": len(items),
+                "truncated": len(items) > limit,
+                "read_only": not self.allow_cpu_submit,
+            }
         if name == "task_core_status":
             if arguments:
                 raise ValueError("unexpected arguments")
@@ -111,6 +177,18 @@ class TaskCoreMCPServer:
                 "install_workflow_enabled": installation.enabled(self.path),
                 "install_permissions": perms,
             }
+        if name == "task_core_events":
+            if not {"task"} <= set(arguments) <= {"task", "limit"}:
+                raise ValueError("unexpected arguments")
+            return control.command(self.path, {"operation": "events", **arguments})
+        if name == "task_core_receipt":
+            if set(arguments) != {"task"}:
+                raise ValueError("unexpected arguments")
+            return control.command(self.path, {"operation": "result", "task": arguments["task"]})
+        if name == "task_core_handoff":
+            if set(arguments) != {"revision_ref"}:
+                raise ValueError("unexpected arguments")
+            return handoff.build_package(self.path, revision_ref=arguments["revision_ref"])
         if name == "task_core_cpu_inspect":
             if set(arguments) != {"task"}:
                 raise ValueError("unexpected arguments")
@@ -130,6 +208,30 @@ class TaskCoreMCPServer:
             })
         raise KeyError("unknown tool")
 
+    def bind_fastmcp(self, fastmcp_app):
+        """Attach allowlisted tools to an official mcp.server.fastmcp.FastMCP instance."""
+        @fastmcp_app.tool()
+        def task_core_list_jobs(installs_only: bool = False, limit: int = 100) -> dict:
+            return self.call_tool("task_core_list_jobs", {"installs_only": installs_only, "limit": limit})
+
+        @fastmcp_app.tool()
+        def task_core_status() -> dict:
+            return self.call_tool("task_core_status", {})
+
+        @fastmcp_app.tool()
+        def task_core_events(task: str, limit: int = 50) -> dict:
+            return self.call_tool("task_core_events", {"task": task, "limit": limit})
+
+        @fastmcp_app.tool()
+        def task_core_receipt(task: str) -> dict:
+            return self.call_tool("task_core_receipt", {"task": task})
+
+        @fastmcp_app.tool()
+        def task_core_handoff(revision_ref: str) -> dict:
+            return self.call_tool("task_core_handoff", {"revision_ref": revision_ref})
+
+        return fastmcp_app
+
     def handle_message(self, message):
         if type(message) is not dict or message.get("jsonrpc") != "2.0":
             return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
@@ -141,17 +243,23 @@ class TaskCoreMCPServer:
         if method.startswith("notifications/"):
             return None
         if method == "initialize":
+            requested = params.get("protocolVersion") if isinstance(params, dict) else None
+            version = requested if requested in SUPPORTED_VERSIONS else PROTOCOL_VERSION
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "result": {
-                    "protocolVersion": PROTOCOL_VERSION,
-                    "capabilities": {"tools": {}},
+                    "protocolVersion": version,
+                    "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
                     "serverInfo": SERVER_INFO,
                 },
             }
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
+        if method == "resources/list":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"resources": []}}
+        if method == "prompts/list":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": []}}
         if method == "tools/list":
             return {
                 "jsonrpc": "2.0",
@@ -170,6 +278,7 @@ class TaskCoreMCPServer:
                     "id": req_id,
                     "result": {
                         "content": [{"type": "text", "text": json.dumps(result, sort_keys=True, ensure_ascii=False)}],
+                        "structuredContent": result,
                         "isError": False,
                     },
                 }

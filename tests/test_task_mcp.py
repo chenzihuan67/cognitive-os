@@ -91,7 +91,10 @@ class TaskCoreMCPTests(unittest.TestCase):
         self.assertEqual(by_id[1]["result"]["serverInfo"]["name"], "cognitive-os-task-core")
         self.assertEqual(by_id[2]["result"], {})
         tool_names = [t["name"] for t in by_id[3]["result"]["tools"]]
-        self.assertEqual(tool_names, ["task_core_list_jobs", "task_core_status", "task_core_cpu_inspect"])
+        self.assertEqual(tool_names, [
+            "task_core_list_jobs", "task_core_status", "task_core_events",
+            "task_core_receipt", "task_core_handoff", "task_core_cpu_inspect",
+        ])
 
         jobs_out = json.loads(by_id[4]["result"]["content"][0]["text"])
         self.assertTrue(jobs_out["read_only"])
@@ -112,6 +115,65 @@ class TaskCoreMCPTests(unittest.TestCase):
         self.assertTrue(by_id[8]["result"]["isError"])
         self.assertEqual(by_id[9]["error"]["code"], -32602)
         self.assertEqual(by_id[10]["error"]["code"], -32601)
+
+    def test_a6_bounded_events_receipt_handoff_unknown_cancel_and_tunnel_guard(self):
+        from cognitive_os.task_core.mcp_server import tunnel_readiness_check
+        # Tunnel guard refuses non-loopback, write mode, and raw credentials.
+        self.assertTrue(tunnel_readiness_check(bind_host="127.0.0.1")["ready"])
+        with self.assertRaises(PermissionError):
+            tunnel_readiness_check(bind_host="0.0.0.0")
+        with self.assertRaises(PermissionError):
+            tunnel_readiness_check(bind_host="127.0.0.1", allow_cpu_submit=True)
+        with self.assertRaises(PermissionError):
+            tunnel_readiness_check(bind_host="127.0.0.1", credential_in_config=True)
+
+        # Create one accepted install and one cancelled task.
+        src = self.root / "src2"
+        src.mkdir()
+        raw = b"a6-mcp-bytes"
+        (src / "a.bin").write_bytes(raw)
+        manifest = {"model": "a6_tiny_v1", "files": [{"name": "a.bin", "size": len(raw), "digest": digest(raw)}]}
+        inst = installation.submit(self.core, "e1" * 16, manifest, self.until)
+        inst = installation.authorize(self.core, inst["task"], fingerprint=inst["fingerprint"],
+                                      pin=inst["pin"], until=self.until, confirmed=True)
+        inst = installation.execute(self.core, inst["task"], src)
+        inst = installation.review(self.core, inst["task"], attempt=inst["attempt"],
+                                   receipt_digest=inst["receipt_digest"], accept=True, confirmed=True)
+
+        cancelled = cpu.command(self.core.path, {
+            "operation": "submit", "request": "e2" * 16, "values": [9, 4], "deadline": self.until,
+        })
+        self.core.cancel(cpu.OWNER, cancelled["task"])
+
+        responses = self.run_mcp([
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
+            {"jsonrpc": "2.0", "id": 2, "method": "resources/list"},
+            {"jsonrpc": "2.0", "id": 3, "method": "prompts/list"},
+            {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+             "params": {"name": "task_core_list_jobs", "arguments": {"limit": 1}}},
+            {"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+             "params": {"name": "task_core_events", "arguments": {"task": cancelled["task"], "limit": 10}}},
+            {"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+             "params": {"name": "task_core_receipt", "arguments": {"task": inst["task"]}}},
+            {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+             "params": {"name": "task_core_receipt", "arguments": {"task": cancelled["task"]}}},
+            {"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+             "params": {"name": "task_core_handoff", "arguments": {"revision_ref": "e32d5b7"}}},
+        ])
+        by_id = {r["id"]: r for r in responses}
+        self.assertEqual(by_id[1]["result"]["protocolVersion"], "2025-03-26")
+        self.assertEqual(by_id[2]["result"]["resources"], [])
+        self.assertEqual(by_id[3]["result"]["prompts"], [])
+        listed = by_id[4]["result"]["structuredContent"]
+        self.assertEqual(len(listed["tasks"]), 1)
+        self.assertTrue(listed["truncated"])
+        ev = by_id[5]["result"]["structuredContent"]
+        self.assertIn("cancelled", [e["kind"] for e in ev["events"]])
+        self.assertEqual(by_id[6]["result"]["structuredContent"]["digest"], inst["receipt_digest"])
+        self.assertTrue(by_id[7]["result"]["isError"])
+        ho = by_id[8]["result"]["structuredContent"]
+        self.assertEqual(len(ho["completed_evidence"]), 1)
+        self.assertEqual(ho["completed_evidence"][0]["task"], inst["task"])
 
     def test_opt_in_cpu_submit_stays_waiting_authorization_and_idempotent(self):
         req_id = "d1" * 16

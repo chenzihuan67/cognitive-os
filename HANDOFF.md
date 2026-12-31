@@ -334,6 +334,14 @@ python3 -B -m unittest -v tests.test_a5_handoff
 ```
 实测 1/1 通过（0.595 s，0 失败/错误/跳过），`git diff --check` 无输出。
 
+### A6 VERIFIED · MCP 协议兼容升级、有界事件/回执/接力与隧道安全契约（E1/E2）
+
+升级 `cognitive_os/task_core/mcp_server.py`（v2）：支持官方 MCP 协议版本协商（`2024-11-05` / `2025-03-26`）、`resources/list`、`prompts/list`、`structuredContent` 及可选 `bind_fastmcp()`（宿主安装官方 `mcp` SDK 时可直接挂载）；新增有界只读工具 `task_core_events`（含 `unknown`/`cancel_requested`）、`task_core_receipt`（拒绝已撤销/未知态）、`task_core_handoff`（零凭据接力包）与 `task_core_list_jobs(limit)` 截断标记；新增 `tunnel_readiness_check` 强制环回绑定、默认只读与禁明文凭据。扩充 `tests/test_task_mcp.py` 经真实 CLI 子进程 stdio 实测。
+```sh
+python3 -B -m unittest -v tests.test_task_mcp
+```
+实测 4/4 通过（1.881 s，0 失败/错误/跳过），`git diff --check` 无输出。未对公网开放、未绕过授权。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `5419119fad07adce02a533eed105cd8525f62645`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A6`（复核 stdio MCP 协议兼容性，补齐有界事件/回执/尝试查询、取消/未知态核查、权限隔离与远端隧道准备契约）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `e32d5b7759c1c01051a99dbf153e608cbdd966f4`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A7`（产品级统一工作台信息架构与多状态明确下一步交互升级，保留置灰未来房间，并用真实 Chromium 实测桌面/窄屏/平板尺寸）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
