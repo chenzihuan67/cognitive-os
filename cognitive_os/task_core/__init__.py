@@ -249,13 +249,17 @@ class Core:
                 or grant["valid_until"] <= time.time() or grant["fingerprint"] != row["fingerprint"]):
             raise PermissionError("grant invalid")
 
-    def claim(self, task, node, pin, *, capability=None):
+    def claim(self, task, node, pin, *, capability=None, expected_revision=None):
         """Trusted host supplies the measured worker and software/model pin."""
         with self._transaction() as db:
             db.row_factory = sqlite3.Row
             row, spec = fetch(db, task)
             if row["state"] not in ("queued", "waiting_resource"):
                 return None
+            if expected_revision is not None:
+                integer(expected_revision)
+                if expected_revision != row["revision"]:
+                    raise PermissionError("stale grant revision")
             self._grant(db, row, node, pin)
             if capability is not None and capability != spec["capability"]:
                 raise PermissionError("capability mismatch")

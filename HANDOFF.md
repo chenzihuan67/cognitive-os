@@ -474,6 +474,10 @@ V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安
 
 真实浏览器经本机协议夹具，授权、显式执行、显示摘要、重载后采纳、键盘引用追问、拒绝、新轮次不携带旧内容、异常返回保留租约，320/390/810/1280 宽度。草稿仅页面内刷新保留，关闭或整页重载未保存的草稿仍会丢失。未连接宿主时无执行操作。
 
+### V4-03a VERIFIED · 合成队列与并发
+
+`python3 -B -m unittest tests.test_v4_queue tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_b3_dialogue tests.test_v4_dialogue tests.test_task_core` 50/50，4.004 s，0 失败、错误、跳过。git diff --check 通过。tests/test_v4_queue.py 六方同时登记同型号，相同请求只返回一个编号，不同请求仅一个成功。CLI 子进程 install-task 的 run_catalog 只收已明确授权且顺序一致的最多五项快照，每次领取在同一写事务核对授权代次。按登记顺序串行执行固定微小合成文件复制和校验，重开验证每项字节及待验收状态。无自动许可，取消、重复、额外主机参数均拒绝。无网络、真实模型或常驻后台执行。
+
 ## 当前检查点
 
-上一笔已回读提交 `2e93e526d91d67160af3761280027783233ff7a4`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 03，installation.py、control.py、overview.js 与隔离测试，修补并发重复登记，接通固定合成队列，复跑安装组和 B2。不得真实下载、切换实例、改生产。
+上一笔已回读提交 `be70584bdb23adeea7aceca600b0003a20253e70`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 03b，在 overview.js 与 tests_browser 走完五项合成队列，复跑 B2/B8/Node。后续 05 优先核对清理目录中未登记文件和引擎共享目标。

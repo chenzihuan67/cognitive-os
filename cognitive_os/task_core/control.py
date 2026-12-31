@@ -124,6 +124,9 @@ def install_command(path, args):
     if op == "catalog":
         _fields(args)
         return {"items": installation.catalog_status(path)}
+    if op == "run_catalog":
+        _fields(args, "tasks", "confirmed")
+        return installation.run_catalog(core, args["tasks"], confirmed=args["confirmed"])
     if op == "submit_catalog":
         _fields(args, "request", "model", "deadline")
         return installation.submit_catalog(core, args["request"], args["model"], args["deadline"])

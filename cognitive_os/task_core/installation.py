@@ -256,8 +256,20 @@ def submit(core, request_id, manifest, deadline):
     data = encode_manifest(manifest)
     ref = digest(data)
     _store_plain(core.path, manifest_path(core.path, ref), data)
-    task = core.submit(OWNER, "install_" + request_id, Request(
-        FLOW, CAPABILITY, ref, ref, deadline))
+    # Serialize catalog registration after staging the content-addressed
+    # manifest. No lock is held over any installation or engine operation.
+    with selecting(core.path):
+        if manifest["model"] in dict(SYNTHETIC_CATALOG):
+            if manifest != catalog_manifest(manifest["model"]):
+                raise ValueError("catalog manifest mismatch")
+            with readonly(core.path) as db:
+                for row in db.execute("""SELECT request,spec FROM tasks WHERE workflow=?
+                        AND state NOT IN ('failed','cancelled') AND request!=?""",
+                                      (FLOW, "install_" + request_id)):
+                    if json.loads(row["spec"])["input_hash"] == ref:
+                        raise ValueError("model already registered")
+        task = core.submit(OWNER, "install_" + request_id, Request(
+            FLOW, CAPABILITY, ref, ref, deadline))
     return inspect(core.path, task)
 
 
@@ -270,7 +282,7 @@ def authorize(core, task, *, fingerprint, pin, until, confirmed):
     return inspect(core.path, task)
 
 
-def execute(core, task, source_dir, *, hook=None):
+def execute(core, task, source_dir, *, hook=None, expected_revision=None):
     """Single-core synthetic staging from a local fixture directory.
 
     Enforces explicit authorization and Core resource leases; never downloads or
@@ -286,7 +298,7 @@ def execute(core, task, source_dir, *, hook=None):
         raise PermissionError("execution refused")
     manifest_bytes = encode_manifest(info["manifest"])
     measured = manifest_pin(manifest_bytes)
-    ticket = core.claim(task, NODE, measured, capability=CAPABILITY)
+    ticket = core.claim(task, NODE, measured, capability=CAPABILITY, expected_revision=expected_revision)
     if ticket is None:
         return None
     session = uuid4().hex
@@ -514,7 +526,7 @@ def catalog_status(path):
     by_model = {}
     with readonly(path) as db:
         rows = db.execute(
-            "SELECT id, state, spec, current_attempt, revision FROM tasks WHERE workflow=? ORDER BY rowid",
+            "SELECT *,rowid AS position FROM tasks WHERE workflow=? ORDER BY rowid",
             (FLOW,),
         ).fetchall()
         for row in rows:
@@ -522,6 +534,9 @@ def catalog_status(path):
             mdata = json.loads(_read_plain(manifest_path(path, spec["input_ref"]), spec["input_hash"]))
             model_id = mdata["model"]
             by_model[model_id] = {
+                "position": row["position"],
+                "fingerprint": row["fingerprint"],
+                "progress": status(db, row)["progress"],
                 "task": row["id"],
                 "state": row["state"],
                 "attempt": row["current_attempt"],
@@ -541,16 +556,41 @@ def submit_catalog(core, request_id, model_id, deadline):
     """Register one allowlisted synthetic catalog model; refuse duplicate active/accepted registration."""
     _check_enabled(core)
     manifest = catalog_manifest(model_id)
-    req_key = "install_" + request_id
-    with readonly(core.path) as db:
-        same_req = db.execute("SELECT id FROM tasks WHERE request=?", (req_key,)).fetchone()
-        if not same_req:
-            for row in db.execute(
-                "SELECT id, state, spec FROM tasks WHERE workflow=? AND state NOT IN ('failed','cancelled')",
-                (FLOW,),
-            ).fetchall():
-                spec = json.loads(row["spec"])
-                mdata = json.loads(_read_plain(manifest_path(core.path, spec["input_ref"]), spec["input_hash"]))
-                if mdata["model"] == model_id:
-                    raise ValueError("model already registered")
     return submit(core, request_id, manifest, deadline)
+
+
+def run_catalog(core, tasks, *, confirmed):
+    """Run one explicitly selected snapshot in registration order. Never replay
+    interrupted work, grant permission or accept an artifact on behalf of the owner.
+    """
+    _check_enabled(core)
+    if confirmed is not True or type(tasks) is not list or not 1 <= len(tasks) <= len(SYNTHETIC_CATALOG):
+        raise PermissionError("explicit bounded queue required")
+    entries = []
+    for item in tasks:
+        if type(item) is not dict or set(item) != {"task", "revision", "fingerprint"}:
+            raise ValueError("unexpected catalog entry")
+        integer(item["revision"])
+        info = inspect(core.path, item["task"])
+        model = info["manifest"]["model"]
+        if (info["manifest"] != catalog_manifest(model) or info["state"] not in ("queued", "waiting_resource")
+                or info["revision"] != item["revision"] or info["fingerprint"] != item["fingerprint"]):
+            raise PermissionError("not an authorized catalog entry")
+        entries.append((item["task"], model))
+    with readonly(core.path) as db:
+        ordered = [r[0] for r in db.execute("""SELECT id FROM tasks WHERE workflow=?
+            AND state IN ('queued','waiting_resource') ORDER BY rowid""", (FLOW,))
+                   if r[0] in {task for task, _ in entries}]
+    if ordered != [task for task, _ in entries]:
+        raise ValueError("stale, duplicate or reordered queue")
+    completed = []
+    for (task, model), item in zip(entries, tasks):
+        # A disposable source, derived entirely from the pinned synthetic catalog.
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp).resolve()
+            (source / "manifest.bin").write_bytes(f"synthetic-catalog-v1:{model}".encode())
+            result = execute(core, task, source, expected_revision=item["revision"])
+        if result is None:
+            break
+        completed.append(result["task"])
+    return {"review": completed}
