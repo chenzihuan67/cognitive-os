@@ -71,6 +71,10 @@ T0b-01 命令 21/21 通过，0.730 s，失败、错误、跳过各 0。新增 Dr
 
 发现重启后所有者缺少读取旧会话编号的公开方法；新增仅所有者可见的 attempt_record，排除执行票和私有原文。T0b-01 命令 23/23 通过，0.731 s，失败、错误、跳过各 0。实际子进程退出后，通过 wait 返回、当前尝试与恢复出的会话编号核对，保存停止凭据摘要；另测发送与撤销竞争、写回执时抛异常后原子回滚和重放。
 
+### T0b-07 VERIFIED · 隔离内核门槛
+
+开发工作区 T0b-05 后启动原基线回归 246/246，86.187 s。独立克隆 `git fetch --depth=15 origin dev/unified-task-core-20270101-t0b` 后 `git checkout --detach ef16f544e185209b399f07160dcf85c2310d2437`，status 干净，`git diff --check 1a31a274f983b6ca3d4efb1be235dd1a3f24e91a HEAD` 无输出。执行 `PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_task_core` 得 23/23、0.718 s，另跑上方基线命令 246/246、83.170 s，均零失败、错误、跳过。差异仅内核、固定 CPU 驱动、专项测试和本文件。与基线相比没有改动原入口。此为 E1 的最小协议闭环，节点注册和外部身份、长期执行器、跨产品迁移、安全认证及备份升级均未验收。
+
 ## 当前检查点
 
-上一笔已回读提交 `b405a63a7cfb238e59c95e0ba1d2f0b6313e475e`。T0b-06 VERIFIED；下一项在干净分支复核基线及用户 CLI 路径，审查 T1a 三域迁入条件。只写测试及本文件，尚不改生产、签名、备份或部署。
+上一笔已回读提交 `ef16f544e185209b399f07160dcf85c2310d2437`。T0b E1 VERIFIED，T1a 迁入前评估 WIP。下一项仅在 tests/ 中隔离检查原 python -m cognitive_os.cli、Studio、安装、更新和备份能否正确看到单一内核，添加可独立运行的准入测试。禁止改动生产入口、升级与发布。
