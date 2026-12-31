@@ -50,23 +50,33 @@ def command(path, args):
     """Unified owner lifecycle commands: events, attempt_record, result, recover, confirm_stopped, cancel."""
     if type(args) is not dict:
         raise ValueError("invalid command")
-    core, owner = _open_core(path)
     op = args.get("operation")
     if op == "events":
-        _fields(args, "task", optional=("limit",))
+        _fields(args, "task", optional=("limit", "cursor"))
         task = _task_id(args["task"])
         limit = args.get("limit", 50)
         integer(limit, 1, 200)
-        rows = core.events(owner, task)
-        tail = rows[-limit:]
+        cursor = args.get("cursor", 0)
+        integer(cursor, 0)
+        _check_live_root(path)
+        with readonly(path) as db:
+            total = db.execute("SELECT count(*) FROM events WHERE task=?", (task,)).fetchone()[0]
+            # Preserve tail-by-default. Explicit cursor=0 starts at the first event.
+            direction = "ASC" if "cursor" in args else "DESC"
+            rows = db.execute("""SELECT seq,at,kind,attempt,receipt_ref FROM events
+                WHERE task=? AND seq>? ORDER BY seq """ + direction + " LIMIT ?",
+                              (task, cursor, limit + 1)).fetchall()
+        page = rows[:limit]
+        if direction == "DESC":
+            page.reverse()
         return {
-            "task": task,
-            "total": len(rows),
-            "events": [
-                {"seq": r[0], "attempt": r[1], "kind": r[2], "receipt_ref": r[3]}
-                for r in tail
-            ],
+            "task": task, "total": total, "truncated": len(rows) > limit,
+            "next_cursor": page[-1]["seq"] if page else cursor,
+            "has_more": direction == "ASC" and len(rows) > limit,
+            "events": [dict(seq=r["seq"], at_ns=str(r["at"]), kind=r["kind"],
+                            attempt=r["attempt"], receipt_ref=r["receipt_ref"]) for r in page],
         }
+    core, owner = _open_core(path)
     if op == "attempt_record":
         _fields(args, "task", "attempt")
         task = _task_id(args["task"])

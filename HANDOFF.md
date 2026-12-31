@@ -537,6 +537,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 `python3 -B -m unittest tests.test_v4_workflow tests.test_task_core tests.test_c2_c7_c9_workflow_cognition tests.test_task_writes tests.test_v4_dialogue` 44/44（6.200 s），0 失败、错误、跳过，git diff --check 通过。仅指定 parent 的子任务也必须等待原件验收，失败原因可查，明确重授权成功后才放行。队列排除授权比任务早过期的情形。菱形依赖在同一写事务撤销，半途注入异常无部分撤销，拒绝错误角色及撤销后的新子项。排序是就绪建议，未保证任意负载下无饥饿。
 
+### V4-26a VERIFIED · 官方 Python MCP 客户端离线互操作
+
+已安装 requirements-oss-lab.txt 对应 mcp 1.29.0。`python3 -B -m unittest tests.test_v4_mcp_client tests.test_task_mcp tests.test_a2_unified_lifecycle tests.test_b5_b7_telemetry_collab` 初跑 7 通过、2 错误，发现协议已声明 cursor 但调用端仍拒绝，修复后 9/9（3.381 s），无失败、错误、跳过，git diff --check 通过。官方 ClientSession 启动真实 stdio 子进程，默认只读及显式允许 CPU 提交两种模式，提交仍待所有者授权。与工作台同一任务比对全部 66 个事件、尝试、回执及结果摘要，纠正旧接口误把纳秒时间当尝试号并截断至前 50 条的问题。默认读最近记录，显式 cursor=0 从头分页，纳秒字符串保精度。未验证实际账号、隧道、桌面应用或所有 SDK 实现。
+
 ## 当前检查点
 
-上一笔已回读提交 `b0f0d3cb066db0281f970b8324fcd46bdd128798`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 26a 检查 control.py、mcp_server.py 事件序号、游标和边界，用已安装的官方 MCP Python SDK 通过本机 stdio 验证，禁止隧道、账号、费用和远程操作。
+上一笔已回读提交 `92567a2077012e6bf063a3b6f8d8cdb8960a2623`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 02/10 复核工作流项目边界和结项条件，限定独立新实例。仅可在所有任务结束且无未知租约时显式关闭，验证并发、错误角色、成果只读回查及旧入口兼容。

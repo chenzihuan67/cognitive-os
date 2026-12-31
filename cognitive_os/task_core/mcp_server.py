@@ -73,11 +73,12 @@ def _tool_specs(allow_cpu_submit):
         },
         {
             "name": "task_core_events",
-            "description": "Bounded read-only event trail for a task (including unknown and cancel_requested).",
+            "description": "Read latest events by default. Pass cursor 0 for oldest, then next_cursor while has_more.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "task": {"type": "string"},
+                    "cursor": {"type": "integer", "minimum": 0},
                     "limit": {"type": "integer", "minimum": 1, "maximum": 200},
                 },
                 "required": ["task"],
@@ -187,7 +188,7 @@ class TaskCoreMCPServer:
                 "install_permissions": perms,
             }
         if name == "task_core_events":
-            if not {"task"} <= set(arguments) <= {"task", "limit"}:
+            if not {"task"} <= set(arguments) <= {"task", "limit", "cursor"}:
                 raise ValueError("unexpected arguments")
             return control.command(self.path, {"operation": "events", **arguments})
         if name == "task_core_receipt":
@@ -232,8 +233,11 @@ class TaskCoreMCPServer:
             return self.call_tool("task_core_status", {})
 
         @fastmcp_app.tool()
-        def task_core_events(task: str, limit: int = 50) -> dict:
-            return self.call_tool("task_core_events", {"task": task, "limit": limit})
+        def task_core_events(task: str, limit: int = 50, cursor: int | None = None) -> dict:
+            args = {"task": task, "limit": limit}
+            if cursor is not None:
+                args["cursor"] = cursor
+            return self.call_tool("task_core_events", args)
 
         @fastmcp_app.tool()
         def task_core_receipt(task: str) -> dict:
@@ -242,6 +246,14 @@ class TaskCoreMCPServer:
         @fastmcp_app.tool()
         def task_core_handoff(revision_ref: str) -> dict:
             return self.call_tool("task_core_handoff", {"revision_ref": revision_ref})
+
+        @fastmcp_app.tool()
+        def task_core_performance(limit: int = 50) -> dict:
+            return self.call_tool("task_core_performance", {"limit": limit})
+
+        @fastmcp_app.tool()
+        def task_core_cpu_inspect(task: str) -> dict:
+            return self.call_tool("task_core_cpu_inspect", {"task": task})
 
         return fastmcp_app
 

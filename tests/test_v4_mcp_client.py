@@ -1,0 +1,77 @@
+"""Official Python MCP client over local stdio, no credential or remote endpoint."""
+import asyncio
+import importlib.util
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+
+from cognitive_os.task_core import Core, cpu
+from cognitive_os.task_core.workspace import CoreWorkspace
+from init_instance import initialize
+
+
+@unittest.skipUnless(importlib.util.find_spec("mcp"), "requires requirements-oss-lab.txt MCP client")
+class OfficialClient(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.config = initialize(root / "sdk")
+        self.core = Core(self.config, "owner")
+        self.core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        self.app = CoreWorkspace(self.core.path)
+        self.args = dict(request="8"*32, deadline=int(time.time())+1200, values=[55, 8])
+
+    def test_official_session_readonly_events_and_receipt(self):
+        asyncio.run(self.exercise(False))
+
+    def test_official_session_explicit_cpu_submission(self):
+        asyncio.run(self.exercise(True))
+
+    async def exercise(self, submit):
+        from mcp import ClientSession, StdioServerParameters
+        from mcp.client.stdio import stdio_client
+
+        params = StdioServerParameters(command=sys.executable, args=[
+            "-B", "-m", "cognitive_os.task_core.mcp_server", "--instance", str(self.config),
+            *(["--allow-cpu-submit"] if submit else [])])
+        async with stdio_client(params) as (read, write), ClientSession(read, write) as client:
+            await client.initialize()
+            available = {t.name: t for t in (await client.list_tools()).tools}
+            self.assertEqual("task_core_cpu_submit" in available, submit)
+            self.assertIn("cursor", available["task_core_events"].inputSchema["properties"])
+            submitted = await client.call_tool("task_core_cpu_submit", self.args)
+            self.assertEqual(submitted.isError, not submit)
+            owner = self.app.local_request("cpuTask", dict(operation="submit", **self.args))
+            task = owner["task"]
+            if submit:
+                self.assertEqual(submitted.structuredContent, owner)
+            self.assertEqual(owner["state"], "waiting_authorization")
+            self.assertFalse(self.core.resources("owner"))
+            for _ in range(61):
+                self.core.authorize("owner", task, "local-difference", owner["pin"], self.args["deadline"])
+            result = self.app.local_request("cpuTask", dict(operation="execute", task=task, revision=61,
+                                                            fingerprint=owner["fingerprint"]))
+            self.assertEqual(result["result"], 47)
+            receipt = await client.call_tool("task_core_receipt", {"task": task})
+            self.assertEqual(receipt.structuredContent["digest"], result["artifact_digest"])
+            events = []
+            cursor = 0
+            while True:
+                args = dict(task=task, cursor=cursor, limit=19)
+                actual = (await client.call_tool("task_core_events", args)).structuredContent
+                self.assertEqual(actual, self.app.local_request("taskControl", dict(operation="events", **args)))
+                events.extend(actual["events"])
+                if not actual["has_more"]:
+                    break
+                self.assertGreater(actual["next_cursor"], cursor)
+                cursor = actual["next_cursor"]
+            expected = self.core.events("owner", task, limit=100)
+            self.assertEqual([(e["seq"], int(e["at_ns"]), e["kind"], e["attempt"], e["receipt_ref"])
+                              for e in events], expected)
+            tail = (await client.call_tool("task_core_events", dict(task=task, limit=1))).structuredContent
+            self.assertEqual(tail["total"], len(expected))
+            self.assertEqual(tail["events"], events[-1:])
+            self.assertEqual(tail["events"][0]["attempt"], result["attempt"])
+            for bad in (dict(actor="owner"), dict(cursor=True), dict(cursor=-1), dict(limit=201)):
+                self.assertTrue((await client.call_tool("task_core_events", dict(task=task, **bad))).isError)
