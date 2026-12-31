@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-202612310957-queue-telemetry",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T10:01:07.080Z",
@@ -10,5 +10,9 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/model-queue-performance-20261231",
-  "status": "Independent local development and combined focused regressions complete; fresh broad retest underway."
+  "status": "Isolated source experiment staged; 24 Git blob SHAs matched and exact local tree SHA verified. 135 queue Python tests, final 55 focused Python tests, 118 combined JS passed; broad unchanged-tree repeat pending. No release, CI workflow edits, PR or live Windows changes.",
+  "experimentHead": "7c121cb257880cecf7ffb0719c9f8cda6b3a9398",
+  "experimentTree": "31e2012feb6b73d10861ebe8181640b3d7ad9561",
+  "next": "Finish broad regression; retain isolated experiment until owner chooses release and Windows visual/GPU acceptance can be verified. Preserve cumulative requirements.",
+  "releasedAt": "2026-12-31T10:02:30.139Z"
 }
