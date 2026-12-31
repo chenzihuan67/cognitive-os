@@ -665,6 +665,12 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 `python3 -B -m unittest tests.test_v4_handoff tests.test_a5_handoff tests.test_b5_b7_telemetry_collab tests.test_task_mcp tests.test_v4_mcp_client tests.test_v4_budget` 16/16（5.597 s），无失败、错误、跳过，git diff --check 通过。
 
+### V4-23c · 接力后续领边界
+
+修复未授权、待验收和上游未采纳也列为 resumable_tasks 的问题。在校验包的同一账本快照内按核对时刻分开列出待核停、待审、截止、待授权、依赖阻塞和可重新尝试领取。授权提前过期进入待授权。不会重发或写库，实际领取仍需实时核验领域许可、节点、预算和资源。
+
+23b 同命令附加 tests.test_v4_workflow，20/20（6.001 s），无失败、错误、跳过，git diff --check 通过。同一包在授权到期和任务截止两时点分别复核，原件待验收仍保留。
+
 ## 当前检查点
 
-上一笔已回读提交 `075a859d6034263b381d44c57ed75dfb5825549f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 23，区分接力后待人工审批、待验收、依赖未满足和可重新核对领取的任务。
+上一笔已回读提交 `b1f050450afe0f8826f3f0258b265b393829ea64`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 60，远端独立复验含修正夹具、预算、对照、草稿与接力包的最新树。

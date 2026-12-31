@@ -91,3 +91,30 @@ class CheckpointTests(unittest.TestCase):
             self.call("verify", package=pkg)
         with self.assertRaises(ValueError):
             self.call("build", revision_ref="r1")
+
+    def test_resume_projection_is_read_only_and_expiry_is_live(self):
+        from unittest.mock import patch
+        pin = digest(b"node")
+        ready = self.submit("ready")
+        review = self.submit("review")
+        short = self.submit("short")
+        blocked = self.core.submit("owner", "child", Request(
+            "flow", "cpu.digest.v1", "child", digest(b"source"), self.until, parent=review))
+        for task in (ready, review, short, blocked):
+            self.core.authorize("owner", task, "worker", pin, self.until - 60 if task == short else self.until)
+        ticket = self.core.claim(review, "worker", pin)
+        self.core.dispatch(ticket, "worker", pin, b"source", "session")
+        self.core.completed(ticket, "worker", pin, "session", ticket.attempt, b"result")
+        package = self.call("build", revision_ref="current")
+        with patch("time.time", return_value=self.until - 60):
+            result = self.call("verify", package=package)
+        self.assertEqual(result["needs_review"], [review])
+        self.assertEqual(result["needs_authorization"], [self.task, short])
+        self.assertEqual(result["blocked_dependencies"], [blocked])
+        self.assertEqual(result["resumable_tasks"], [ready])
+        with patch("time.time", return_value=self.until):
+            later = self.call("verify", package=package)
+        self.assertEqual(later["resumable_tasks"], [])
+        self.assertCountEqual(later["expired_tasks"], [self.task, ready, short, blocked])
+        self.assertEqual(later["needs_review"], [review])
+        self.assertEqual(self.call("build", revision_ref="current"), package)

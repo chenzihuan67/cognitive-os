@@ -9,6 +9,7 @@ final chat reply.
 from hashlib import sha256
 import json
 import re
+import time
 
 from . import Core, check_hash, digest, inspection
 
@@ -20,6 +21,36 @@ def _canonical(body):
 
 
 def build_package(path, *, revision_ref, blockers=(), next_step=""):
+    package, _ = _snapshot(path, revision_ref=revision_ref, blockers=blockers, next_step=next_step)
+    return package
+
+
+def _next_action(db, row, spec, now):
+    state = row["state"]
+    if state in inspection.ACTIVE:
+        return "needs_stop_verification"
+    if state == "review":
+        return "needs_review"
+    if spec["deadline"] <= now:
+        return "expired_tasks"
+    if state == "waiting_authorization":
+        return "needs_authorization"
+    grant = db.execute("SELECT valid_until,fingerprint FROM grants WHERE task=? AND revision=?",
+                       (row["id"], row["revision"])).fetchone()
+    if (state not in ("queued", "waiting_resource") or row["revoked"] or not grant
+            or grant["fingerprint"] != row["fingerprint"] or grant["valid_until"] <= now):
+        return "needs_authorization"
+    deps = set(spec["dependencies"])
+    if spec["parent"]:
+        deps.add(spec["parent"])
+    for dep in deps:
+        prior = db.execute("SELECT state,workflow FROM tasks WHERE id=?", (dep,)).fetchone()
+        if not prior or prior["state"] != "accepted" or prior["workflow"] != row["workflow"]:
+            return "blocked_dependencies"
+    return "resumable_tasks"
+
+
+def _snapshot(path, *, revision_ref, blockers, next_step):
     if not isinstance(revision_ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,80}", revision_ref):
         raise ValueError("invalid revision_ref")
     if not isinstance(blockers, (list, tuple)) or not all(isinstance(b, str) and b.strip() for b in blockers):
@@ -29,6 +60,8 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
 
     completed_evidence = []
     pending_pool = []
+    actions = {k: [] for k in ("needs_stop_verification", "needs_review", "expired_tasks",
+                                "needs_authorization", "blocked_dependencies", "resumable_tasks")}
     with inspection.readonly(path) as db:
         owner, slots = db.execute("SELECT owner, slots FROM authority").fetchone()
         unresolved = inspection.unresolved_snapshot(path, db)
@@ -43,6 +76,7 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
             authority.update(_canonical(table) + b"\n")
             for record in db.execute(f"SELECT * FROM {table} ORDER BY {order}"):
                 authority.update(_canonical(tuple(record)) + b"\n")
+        now = time.time()
         rows = db.execute("SELECT * FROM tasks ORDER BY rowid").fetchall()
         for row in rows:
             spec = json.loads(row["spec"])
@@ -71,6 +105,7 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
                     "reviewer": rev["reviewer"],
                 })
             elif state not in ("failed", "cancelled"):
+                actions[_next_action(db, row, spec, now)].append(row["id"])
                 pending_pool.append({
                     "task": row["id"],
                     "workflow": row["workflow"],
@@ -101,7 +136,7 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
         "blockers": list(blockers),
         "next_step": next_step,
     }
-    return {**body, "package_digest": digest(_canonical(body))}
+    return {**body, "package_digest": digest(_canonical(body))}, actions
 
 
 def verify_package(path, package, *, expected_revision=None):
@@ -118,18 +153,17 @@ def verify_package(path, package, *, expected_revision=None):
 
     if expected_revision is not None and body.get("revision_ref") != expected_revision:
         raise ValueError("handoff revision conflict")
-    current = build_package(path, revision_ref=body.get("revision_ref"),
-                            blockers=body.get("blockers"), next_step=body.get("next_step"))
+    current, actions = _snapshot(path, revision_ref=body.get("revision_ref"),
+                                 blockers=body.get("blockers"), next_step=body.get("next_step"))
     if _canonical(current) != _canonical(package):
         raise ValueError("stale or incomplete handoff")
     # Caller-supplied prose is advisory only. Verification is neither an
     # execution grant nor proof of authorship or a check of a Git server.
-    pending = current["pending_pool"]
+    # Candidates still require live driver, domain, budget, and resource checks.
     return {
         "verified": True,
         "revision_verified": expected_revision is not None,
         "unresolved": current["unresolved"],
-        "needs_stop_verification": [x["task"] for x in pending if x["state"] in inspection.ACTIVE],
-        "resumable_tasks": [x["task"] for x in pending if x["state"] not in inspection.ACTIVE],
+        **actions,
         "completed_count": len(current["completed_evidence"]),
     }
