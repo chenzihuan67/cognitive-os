@@ -324,3 +324,17 @@ a{color:#8cdbca;text-underline-offset:3px}
 .model-tabs{gap:8px;border-bottom:1px solid #304156;margin:0 0 22px;padding:0 0 10px}
 .model-tabs button{flex:1 1 150px;text-align:center;justify-content:center}
 @media(max-width:590px){.model-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.model-tabs button{white-space:normal;padding:8px 4px;font-size:13px}}
+
+/* Task-first onboarding: one clear purpose per action, independent model and vault entry. */
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0}
+.quick-grid button{display:grid;text-align:left;justify-items:start;align-content:start;gap:7px;white-space:normal;padding:19px;min-height:114px;background:#203446;border:1px solid #39566a;border-radius:13px}
+.quick-grid button svg{color:#92e5d3;width:22px;height:22px}
+.quick-grid button strong{font-size:17px;line-height:1.3}
+.quick-grid button small{font-size:13px;color:var(--muted);line-height:1.45}
+.quick-grid button:hover:not(:disabled){background:#294b53;border-color:#76cbbb}
+.quick-utilities{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+.quick-utilities a,.quick-utilities button{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:9px;min-height:42px}
+.custom-project{border-top:1px solid #3d5264;margin-top:12px;padding-top:12px}
+.custom-project summary{cursor:pointer;padding:8px 0;color:#b6c7d9}
+#projectForm{margin:10px 0 4px}
+@media(max-width:590px){.quick-grid{gap:7px}.quick-grid button{padding:13px;min-height:115px}.quick-grid button strong{font-size:15px}.quick-grid button small{font-size:12px}.welcome{padding:18px!important}}

@@ -121,6 +121,8 @@ def drop_reply(page,action):
 def lost_task_replies(page):
     page.set_viewport_size(dict(width=1280,height=900))
     page.click("#newProject")
+    if page.locator("#customProject").get_attribute("open") is None:
+        page.locator("#customProject > summary").click()
     page.fill('#title','断线测试')
     page.click('#create')
     page.click('[data-kind="report"]')

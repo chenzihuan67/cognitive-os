@@ -41,6 +41,7 @@ const colors={queued:"blue",running:"blue",review:"orange",accepted:"green",fail
 const views={studio:"AI 工作台",tasks:"任务中心",library:"成果库",models:"模型中心"};
 const calls={comfy:"生成图片",text:"生成文本",image:"生成图片",report:"计算合计",video:"制作短片",load:"加载",unload:"卸载",import:"导入"};
 let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text", modelTab="catalog";
+let creating=false,creatingRequest=false;
 let limit=30, currentURL, toast, scanning, sending=false, showing="", lastScan="", selected=null;
 let showingReply=null,updateFollowUp=null;
 let reselect=false;
@@ -1163,7 +1164,7 @@ function navigate(next,k,switching=false,taskId="",tab=null){
   memoryReturn=null;
   miniEpoch++;
   leaveReview();
-  menu(false);if(!switching)remember();view=next;limit=30;tell();
+  menu(false);if(!switching)remember();creating=false;view=next;limit=30;tell();
   if(view==="models")modelTab=tab||(k?"runtime":remote==="test"||(!remote&&!state.remote_configurable)?"assets":"catalog");
   $("heading").textContent=$("breadcrumb").textContent=views[view];
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
@@ -1215,26 +1216,41 @@ $("taskDownloads").onclick=()=>navigate("models");
 $("emptyNewProject").onclick=()=>$("newProject").click();
 $("emptyDownloads").onclick=()=>navigate("models");
 $("welcomeModels").onclick=()=>navigate("models");
-$("newProject").onclick=()=>{
-  leaveReview();menu(false);if(view!=="studio")navigate("studio");$("welcome").hidden=false;$("cancelCreate").hidden=!project();$("title").focus();
-};
-$("cancelCreate").onclick=()=>$("welcome").hidden=true;
-$("projectForm").onsubmit=async e=>{
-  e.preventDefault();if($("create").disabled)return;
-  $("create").disabled=true;
-  const title=$("title").value,epoch=revision,edit=change;
-  const current=()=>epoch===revision&&edit===change&&!$("welcome").hidden&&$("title").value===title;
+$("newProject").onclick=()=>openNewWork();
+function openNewWork(){
+  leaveReview();menu(false);if(view!=="studio")navigate("studio");remember();
+  creating=true;revision++;change++;draw();
+  $("quickStarts").querySelector("button")?.focus();
+}
+$("startWork").onclick=openNewWork;
+$("cancelCreate").onclick=()=>{creating=false;revision++;change++;draw()};
+async function createWork(title,targetKind){
+  if(creatingRequest||!displayedSeq||locked)return;
+  creatingRequest=true;draw();
+  const epoch=revision,edit=change,savedTitle=$("title").value;
+  const current=()=>epoch===revision&&edit===change&&!$("welcome").hidden&&$("title").value===savedTitle;
+  let chosen=false;
   try{
     const id=await api("project",{title});
     try{
-      await refresh(()=>current()?id:null);
+      await refresh(()=>{chosen=current();return chosen?id:null});
     }catch(e){
       if(!locked)tell("项目已创建，列表未刷新。请刷新项目列表，勿重复创建。",true);
       return;
     }
-    if(pid===id&&$("title").value===title)$("title").value="";
-    tell(pid===id?"项目已创建":"项目已创建，请在项目列表核对，勿重复创建。");
-  }catch(e){problem(e)}finally{$("create").disabled=false}
+    if(chosen&&pid===id&&view==="studio"&&project()&&!project().closed){
+      if(targetKind!=="text")form(targetKind);
+      $("title").value="";
+      if(targetKind==="video")$("file").focus();else $("input").focus();
+    }
+    tell(pid===id?"工作区已准备好，请填写内容；不会自动运行模型":"项目已创建，请在项目列表核对，勿重复创建。");
+  }catch(e){problem(e)}finally{creatingRequest=false;draw()}
+}
+const quickTitles={text:"日常对话",comfy:"图片创作",video:"静帧短片",report:"表格处理"};
+document.querySelectorAll("[data-start-kind]").forEach(b=>b.onclick=()=>createWork(quickTitles[b.dataset.startKind],b.dataset.startKind));
+$("projectForm").onsubmit=async e=>{
+  e.preventDefault();if(!$("title").reportValidity())return;
+  await createWork($("title").value,"text");
 };
 function clearComposer(){
   revision++;change++;inspection++;
@@ -1298,6 +1314,8 @@ function applySnapshot(data,seq,go){
       $(id).href=remote ? ({vaultLink:"/remote-vault",chatLink:"/remote-chat",labLink:"/remote-lab",controlLink:"/remote-control"}[id]) : `http://127.0.0.1:${port}${path}`;
     }
   }
+  $("welcomeVault").hidden=!links;
+  if(links)$("welcomeVault").href=$("vaultLink").href;
   $("chatLink").hidden=Boolean(remote);
   $("remoteSettings").hidden=Boolean(remote)||!data.remote_configurable;
   $("personalModels").hidden=true;
@@ -2120,14 +2138,19 @@ function draw(){
   if(!project()||project().closed)leaveReview();
   drawReview();
   projectList();controls();
-  $("projectName").textContent=project()?.title||"未选择项目";
-  $("close").hidden=!project()||project().closed;
-  $("compose").hidden=!project()||project().closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
+  const choosing=view==="studio"&&(creating||!project()||project().closed);
+  $("welcome").hidden=!choosing;
+  $("cancelCreate").hidden=!creating||!project();
+  $("projectName").textContent=choosing?"开始工作":project()?.title||"私人空间";
+  $("close").hidden=choosing||!project()||project().closed;
+  $("compose").hidden=choosing||!project()||project().closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
+  $("create").disabled=creatingRequest||!displayedSeq||locked;
+  document.querySelectorAll("[data-start-kind]").forEach(b=>b.disabled=creatingRequest||!displayedSeq||locked);
   $("version").textContent=state.build?"Git · "+state.build:"Studio 02";
-  $("taskPanel").hidden=!project()||view==="models"&&modelTab!=="runtime";
+  $("taskPanel").hidden=choosing||!project()||view==="models"&&modelTab!=="runtime";
   $("noProject").hidden=!(["tasks","library"].includes(view)&&!project()||view==="models"&&modelTab==="runtime"&&(!project()||project().closed));
   $("taskDownloads").hidden=view!=="tasks";
-  $("closedMessage").hidden=!project()?.closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
+  $("closedMessage").hidden=choosing||!project()?.closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
   const list=own(), filter=$("filter").value,term=$("search").value.toLowerCase().trim();
   const exact=view==="tasks"&&locatedId&&term===locatedId;
   const pending=list.filter(t=>["unknown","review","running","queued"].includes(t.state)).length;

@@ -81,6 +81,8 @@ def test(page,app):
         expect(rows).to_contain_text("回收站为空")
         assert source.read_bytes()==b"invalid"
     page.click('[data-view="studio"]')
+    if page.locator("#customProject").get_attribute("open") is None:
+        page.locator("#customProject > summary").click()
     page.fill("#title","创意笔记")
     page.click("#create")
     expect(page.locator("#editor")).to_be_visible()
@@ -102,6 +104,8 @@ def test(page,app):
     page.click('[data-kind="text"]')
     expect(page.locator("#input")).to_have_value("保留草稿")
     page.click("#newProject")
+    if page.locator("#customProject").get_attribute("open") is None:
+        page.locator("#customProject > summary").click()
     page.fill("#title","脚本工作室")
     page.click("#create")
     expect(page.locator("#projectName")).to_have_text("脚本工作室")
@@ -248,6 +252,8 @@ def image_library(page,app,url):
         page.goto(url)
         expect(page.locator("#connection")).to_contain_text("已连接")
         page.click("#newProject")
+        if page.locator("#customProject").get_attribute("open") is None:
+            page.locator("#customProject > summary").click()
         page.fill("#title","图像工作流")
         page.click("#create")
         expect(page.locator("#projectName")).to_have_text("图像工作流")

@@ -1,6 +1,10 @@
 # cognitive-os
 An extensible local platform for independent AI applications and private data.
 
+## 需求与实际交付
+
+[累计需求与能力交付台账](docs/PRODUCT-CAPABILITY-REGISTER.zh-CN.md) · [任务优先的工作台设计及使用验收](docs/TASK-FIRST-UX.zh-CN.md)。接手、迭代与验收时先读台账；既有要求按并集继承，实验不等于产品交付。
+
 ## Ship 实装入口（Windows）
 
 [当前实装指南与历史需求对应表](docs/SHIP-RELEASE.zh-CN.md) · 双击 `start-ship.cmd`，同一私人实例统一入口访问工作台、资料、模型资产、对话和多模型实验室。不需要先下载模型，不会自动清理旧目录。实际版本及 CI 以 PR #6 验收记录为准。

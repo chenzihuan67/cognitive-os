@@ -57,7 +57,7 @@ function projectSession(){
   const data=(closed=0)=>({projects:[{id:a,closed,title:"one"},{id:b,closed:0,title:"two"}],tasks:[],events:[]});
   const ctx=page({},false),nodes=ctx.$;
   Object.assign(ctx,{state:data(),pid:a,selected:model,kind:"text",revision:1,change:1,
-    syncSeq:0,displayedSeq:0,installSeenAt:-1,receiptWatch:null,localPending:null,
+    syncSeq:0,displayedSeq:1,creating:false,creatingRequest:false,installSeenAt:-1,receiptWatch:null,localPending:null,
     sessionStorage:{},memoryReturn:null,reselect:false,inspection:0,view:"studio",locked:false,
     confirm:()=>true,modelAccess(){},modelSections(){},stopReceipt(){},leaveReview(){},draw(){},laneBlock:()=>false,
     bind:(node,fn)=>{node.onclick=fn},tell:v=>ctx.message=v,problem:e=>{throw e},
@@ -71,7 +71,7 @@ function projectSession(){
   nodes("connection").replaceChildren=()=>{};
   nodes("managedName").dataset={asset:"file-id"};
   nodes("xlLora").replaceChildren=()=>{};
-  nodes("title").value="new";
+  nodes("title").value="new";nodes("title").reportValidity=()=>true;nodes("input").focus=()=>{};
   nodes("welcome").hidden=false;
   ctx.drafts.set(a+"text",{text:"draft",kind:"text",selected:model});
   ctx.drafts.set(b+"text",{text:"keep",kind:"text",selected:model});

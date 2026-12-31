@@ -21,7 +21,7 @@ _STUDIO_SCRIPTS = {
     "performance.js": "1178af8b149da807590ba52e4f37917661f83cc603a5e495684f14912a73e038",
     "remote_recovery.js": "ea8200c56816da26453b087dd59f7291e40a560ec9d131fbda46b7aae9455beb",
     "remote_tools.js": "30f8db3f3a99b79d48063a3a25efdad96a3a2cc81884ceeeaf7114629a980f7f",
-    "studio.js": "9c78ac75d457f3789bf50395f2324484851938343e73ebdcbde15b0da2899836",
+    "studio.js": "0131ee32835ae09cd834063a880fcf311ff0f4b05cb794009df7fd35be40a556",
     "remote_vault.js": "18a0f43e02d767602172e1a01baa3ca58557fefd279bbe41a086f288e12b2880",
 }
 
