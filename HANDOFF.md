@@ -409,6 +409,14 @@ python3 -B -m unittest -v tests.test_b3_dialogue
 ```
 实测：DOM 3/3（182.33 ms）、B3 专项 1/1（0.978 s，0 失败/错误/跳过），`git diff --check` 无输出。
 
+### B4 VERIFIED · 资料与成果三条留存路径、检索、获准清场与冷备（E1/E2）
+
+升级 `cognitive_os/task_core/document_domain.py` 并经 `documentTask` 接入 `CoreWorkspace`：显式区分三条留存路径（`long_term` 长期资料、`temporary_study` 临时学习、`pure_delegation` 纯委派），保留来源标签与版本；新增仅检索已验收单元的 `search` 与仅允许 `temporary_study` 已验收任务显式执行的 `clear_originals`（删除原始输入并固化抽象经验记录，拒绝清除 `long_term` 原件）。新增 `tests/test_b4_documents_assets.py` 经真实 Studio 环回 HTTP 与 `instance_archive.build` 冷备/还原验证。
+```sh
+python3 -B -m unittest -v tests.test_b4_documents_assets tests.test_a9_research_domain
+```
+实测 3/3 通过（2.319 s，0 失败/错误/跳过），`git diff --check` 无输出。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `aab388475ed106dc0cdd4ae190dc034a3ed9fdfd`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 B/C 阶段。下一小步推进 `B4`（资料与成果：文档导入、隔离解析、检索、来源与版本、复核/修订、长期资料/临时学习/纯委派三条留存路径与冷备恢复，接入 `CoreWorkspace` 与工作台界面）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `c0f02abc17950862e457b116dd1a64df99598ee3`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 B/C 阶段。下一小步推进 `B5+B6+B7`（多节点协作与接力 API、本机引擎实况核查、工作台与 MCP 共用的版本化性能驾驶舱查询接口 `telemetry.py`）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
