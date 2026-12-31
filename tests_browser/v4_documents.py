@@ -77,6 +77,7 @@ def main():
             assert path.read_bytes() == original
             assert panel.get_by_label("记录类型").count() == 0
 
+            expect(panel.get_by_role("button", name="下载已收录原件")).to_have_count(0)
             # Independent long-term evidence. No automatic fact or private note.
             page.set_viewport_size({"width": 390, "height": 844})
             panel.get_by_label("来源代号").fill("long_lived")
@@ -88,6 +89,12 @@ def main():
             panel.get_by_label("独立核对条数").fill("2")
             click("确认收录")
             expect(panel.locator("[data-doc-state=accepted]")).to_have_count(2)
+            with page.expect_download() as download:
+                click("下载已收录原件")
+            assert download.value.path().read_bytes() == original
+            assert download.value.suggested_filename.endswith(".md")
+            assert path.name not in download.value.suggested_filename
+            expect(panel).to_contain_text("已核对原件 " + str(len(original)) + " 字节")
             panel.get_by_label("检索已验收资料").fill("公开样本")
             click("检索原文")
             click("核对原件")

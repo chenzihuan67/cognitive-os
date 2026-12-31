@@ -452,6 +452,20 @@ def command(path, args):
     core = _owner_core(path)
     op = args.get("operation")
     from .control import _fields
+    if op == "original":
+        _fields(args, "task", "input_hash", "artifact_digest", "confirmed")
+        if args["confirmed"] is not True:
+            raise PermissionError("explicit original export required")
+        with selecting(path):
+            doc = inspect(path, args["task"])
+            if (doc["state"] != "accepted" or doc["retention"] != "long_term"
+                    or doc["kind"] not in QUALIFIED_FORMATS or "units" not in doc
+                    or doc["input_hash"] != args["input_hash"]
+                    or doc["artifact_digest"] != args["artifact_digest"]):
+                raise PermissionError("original not available for export")
+            raw = _read(_obj_path(path, "inputs", doc["input_hash"]), doc["input_hash"])
+            content = json.loads(raw)["text"].encode("utf-8")
+            return dict(envelope=raw.decode("utf-8"), content_digest=digest(content), size=len(content))
     if op == "csv_totals":
         _fields(args, "task", "input_hash", "artifact_digest")
         return csv_totals(path, args["task"], input_hash=args["input_hash"], artifact_digest=args["artifact_digest"])

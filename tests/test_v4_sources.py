@@ -1,6 +1,7 @@
 """Independent citation fixtures. No private input or remote connections."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
 import time
 import unittest
 
@@ -19,9 +20,9 @@ class Sources(unittest.TestCase):
     def post(self, operation, **args):
         return docs.command(self.path, dict(operation=operation, **args))
 
-    def accepted(self, kind, text, version, count):
+    def accepted(self, kind, text, version, count, retention="temporary_study"):
         item = self.post("submit", request=version*32, text=text, source_label="public_sample",
-                         version=version, retention="temporary_study", kind=kind, deadline=self.until)
+                         version=version, retention=retention, kind=kind, deadline=self.until)
         task = item["task"]
         self.post("authorize", task=task, fingerprint=item["fingerprint"], pin=item["pin"],
                   confirmed=True, until=self.until)
@@ -67,3 +68,24 @@ class Sources(unittest.TestCase):
         docs._obj_path(self.path, "inputs", ref["input_hash"]).write_bytes(b"changed")
         with self.assertRaises(ValueError):
             self.post("cite", **ref)
+
+    def test_original_export_only_for_matching_accepted_long_term_receipt(self):
+        bodies = [("txt", "test  \r\n", 1), ("md", "\ufeff# 标题\r\n\r\n", 1),
+                  ("csv", 'a,b\r\n1,"two\nlines"\r\n', 2)]
+        for index, (kind, text, count) in enumerate(bodies, 1):
+            task = self.accepted(kind, text, str(index), count, "long_term")
+            doc = docs.inspect(self.path, task)
+            args = dict(task=task, input_hash=doc["input_hash"], artifact_digest=doc["artifact_digest"], confirmed=True)
+            result = self.post("original", **args)
+            self.assertEqual(digest(result["envelope"].encode()), args["input_hash"])
+            self.assertEqual(json.loads(result["envelope"])["text"].encode(), text.encode())
+            self.assertEqual(result["content_digest"], digest(text.encode()))
+            for bad in (dict(confirmed=1), dict(input_hash="0"*64), dict(artifact_digest="0"*64), dict(path="x")):
+                with self.assertRaises((ValueError, PermissionError)):
+                    self.post("original", **{**args, **bad})
+        for mode, version in (("pure_delegation", "4"), ("temporary_study", "5")):
+            task = self.accepted("txt", "private", version, 1, mode)
+            doc = docs.inspect(self.path, task)
+            with self.assertRaises(PermissionError):
+                self.post("original", task=task, input_hash=doc["input_hash"],
+                          artifact_digest=doc["artifact_digest"], confirmed=True)

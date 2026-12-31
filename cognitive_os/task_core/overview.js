@@ -1046,6 +1046,33 @@ async function documentsPanel(list) {
       });
       row.append(preview);
     }
+    if (doc.state === "accepted" && doc.retention === "long_term" && !doc.clearance_pending) {
+      const output = el("small", "");
+      output.setAttribute("aria-live", "polite");
+      button(row, "下载已收录原件", async () => {
+        output.textContent = "";
+        const result = await post({operation:"original", task, input_hash:doc.input_hash,
+          artifact_digest:doc.artifact_digest, confirmed:true});
+        const encode = text => new TextEncoder().encode(text);
+        async function sha(bytes) {
+          const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+          return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
+        }
+        if (await sha(encode(result.envelope)) !== doc.input_hash) throw Error();
+        const original = JSON.parse(result.envelope);
+        const bytes = encode(original.text);
+        if (original.kind !== doc.kind || !["txt", "md", "csv"].includes(doc.kind) ||
+            bytes.length !== result.size || await sha(bytes) !== result.content_digest) throw Error();
+        const url = URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"}));
+        const link = el("a", "");
+        link.href = url;
+        link.download = "original-" + task + "." + doc.kind;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        output.textContent = "已核对原件 " + bytes.length + " 字节 · SHA-256 " + result.content_digest;
+      });
+      row.append(output);
+    }
     if (doc.state === "accepted" && doc.kind === "csv" && doc.retention === "long_term") {
       const totals = el("div", "");
       totals.setAttribute("aria-live", "polite");

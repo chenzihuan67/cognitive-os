@@ -728,6 +728,10 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 旧 cpu-task 在统一权威检查前导入 queue、worker、dashboard、demand_runtime、model_lab。按分支延迟加载后，python3 -B -S -m unittest tests.test_v4_cli_imports 真实子进程核对 cpu-task、jobs、task-control、install-task 和拒绝 work-once 均不再载入上述模块，不生成旧账本。单独导入 CLI 的项目子模块从 28 降为 6。与独立 8d4355d 对照顶层及 18 个子命令 --help 返回码、标准输出与错误逐字节相同。-S 迁移探针 7/7 含旧版子进程执行，CLI、旧队列、任务写入、生命周期、隔离验证、排队、恢复 32/32。未删旧依赖、实验包或发布文件，未证明全部命令行为等价。
 
+### V4-29a · 从长期收录取回原件
+
+资料与引用页仅对已验收长期资料提供本机下载。逐次核对任务、输入封装和验收摘要，浏览器独立计算封装及原文字节 SHA-256，下载使用任务号和固定扩展名，不复用原路径。TXT、带 BOM/CRLF 的 Markdown、跨行 CSV 逐字节核对，临时、纯代办、版本不符及额外路径拒绝。tests.test_v4_sources、tests.test_v4_clearance、tests.test_v4_csv、tests.test_b4_documents_assets 共10/10；Chromium v4_documents 下载与原始文件相同，JS 411/411，R2_TO_V4_OK。限已获准可信 UTF-8 样本，未开放任意格式。
+
 ## 当前检查点
 
-上一笔已回读提交 `bb23e663f75375fbff9fa75a20d2a6562ee23e6f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 29/30，核对多格式原件与独立复算的缺口。
+上一笔已回读提交 `0c1ff037d721e0663a90c1ec5348eedcb1b345f6`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 30，核查解析器资格与原件回读的一致性。
