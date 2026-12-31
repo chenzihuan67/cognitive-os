@@ -326,6 +326,14 @@ python3 -B -m unittest -v tests.test_a4_nodes_acp
 ```
 实测 2/2 通过（1.197 s，0 警告/失败/错误/跳过），`git diff --check` 无输出。未调用任何真实付费或外部账号接口。
 
+### A5 VERIFIED · 跨账号中立断点接力包与双模拟节点恢复（E1/E2）
+
+新增 `cognitive_os/task_core/handoff.py`（`build_package`、`verify_package`，Schema `cognitive-os-handoff:1`）：只读汇总版本引用、输入与规范指纹、已完成验收证据、未完成任务池、活动租约、阻塞项、下一步与整包 SHA-256 摘要，不含任何凭据、执行票或私有原文；`verify_package` 对整包摘要及实时 `tasks.sqlite3` 双重 fail-closed 校核。新增 `tests/test_a5_handoff.py` 验证双模拟节点（`acct_a`/`node_a` 与 `acct_b`/`node_b`）先后接续、中途中止无末条回复、额度耗尽绝不自动切号、证据篡改（含重算整包摘要伪造）拒绝、显式核实停止后重授权与并发竞态单胜者恢复。
+```sh
+python3 -B -m unittest -v tests.test_a5_handoff
+```
+实测 1/1 通过（0.595 s，0 失败/错误/跳过），`git diff --check` 无输出。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `fcc98e7285e0c6d3af813bf80811fdecd26552bf`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A5`（跨账号中立断点接力包与双模拟执行节点接续、断线、额度耗尽、迟到回执、并发冲突与证据篡改验证）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `5419119fad07adce02a533eed105cd8525f62645`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A6`（复核 stdio MCP 协议兼容性，补齐有界事件/回执/尝试查询、取消/未知态核查、权限隔离与远端隧道准备契约）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
