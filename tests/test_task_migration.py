@@ -207,3 +207,63 @@ class Installation(Instance):
         self.assertEqual(self.items()[0]["state"], "review")
         self.assertEqual(self.core.result("owner", self.tasks[0])["digest"], digest(b"checked"))
         self.assert_single()
+
+
+class Archive(Instance):
+    def validate(self):
+        from cognitive_os import instance_archive
+        source = self.config.parent
+        instance_archive.validate(source, instance_archive.inventory(source))
+
+    def running(self):
+        pin = digest(b"fixture")
+        ticket = self.core.claim(self.task, "fixture", pin)
+        self.core.dispatch(ticket, "fixture", pin, b"in", "session")
+        return ticket
+
+    def test_unknown_survives_cold_restore(self):
+        from cognitive_os import instance_archive
+        ticket = self.running()
+        self.core.lost(ticket)
+        original = self.core.path.read_bytes()
+        anchor = instance_archive.build(self.config.parent, self.root / "copy")
+        instance_archive.build(self.root / "copy", self.root / "restore", anchor)
+        restored = Core(self.root / "restore/data/instance.toml", "owner")
+        self.assertEqual(restored.resources("owner"), self.core.resources("owner"))
+        self.assertEqual(restored.status("owner", self.task)["state"], "unknown")
+        self.assertEqual(self.core.path.read_bytes(), original)
+
+    def test_partial_lease_set_fails_preflight(self):
+        self.running()
+        with self.core._transaction() as db:
+            db.execute("DELETE FROM leases WHERE resource='gpu:0'")
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_missing_index_or_unknown_version_not_upgraded(self):
+        for i, sql in enumerate(("PRAGMA user_version=999", "DROP INDEX one_holder")):
+            config, core, _ = fixture(self.root / str(i), "cpu.digest.v1")
+            with core._transaction() as db:
+                db.execute(sql)
+            from cognitive_os import instance_archive
+            destination = self.root / ("copy" + str(i))
+            with self.assertRaises(ValueError):
+                instance_archive.build(config.parent, destination)
+            self.assertFalse(destination.exists())
+
+    def test_accepted_requires_bound_independent_review(self):
+        ticket = self.running()
+        self.core.completed(ticket, "fixture", digest(b"fixture"), "session", "out", b"result")
+        self.validate()
+        self.core.review("owner", self.task, ticket.attempt, b"result", criteria_ref="check",
+                         evidence_hash=digest(b"proof"), accept=True)
+        self.validate()
+        with self.core._transaction() as db:
+            db.execute("DELETE FROM reviews")
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_mixed_archives_are_not_promoted(self):
+        self.core.path.with_name("jobs.sqlite3").touch()
+        with self.assertRaises(MixedAuthority):
+            self.validate()

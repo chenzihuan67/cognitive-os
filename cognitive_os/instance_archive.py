@@ -19,11 +19,13 @@ from . import vault_history
 CHECKOUT = Path(__file__).resolve().parents[1]
 STATE = '.cognitive-os/'
 STUDIO = STATE + 'studio.sqlite3'
+TASK_CORE = STATE + 'tasks.sqlite3'
 MODEL_DIR = STATE + 'model-assets'
 MODEL_INDEX = MODEL_DIR + '/index.sqlite3'
 VAULT = STATE + 'vault-candidate/vault.db'
 PAIR = 'ROLLBACK.v1'
 TABLES = {
+    TASK_CORE: {'authority', 'tasks', 'attempts', 'leases', 'events', 'reviews'},
     STATE + 'jobs.sqlite3': {'jobs'},
     STATE + 'knowledge.sqlite3': {'sources', 'revisions'},
     VAULT: {'requests', 'occurrences', 'staged', 'withdrawn', 'notes'},
@@ -94,6 +96,10 @@ def validate(root, files):
         if not p.is_file() or not p.stat().st_size:
             raise ValueError('empty database')
         with closing(sqlite3.connect(p.as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
+            if rel == TASK_CORE:
+                from .task_core.inspection import check_mode
+                check_mode(p)
+                db.execute('PRAGMA trusted_schema=OFF')
             if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)] or db.execute(
                     'PRAGMA foreign_key_check').fetchone():
                 raise ValueError('database integrity failure')
@@ -101,7 +107,10 @@ def validate(root, files):
             if not tables <= names:
                 raise ValueError('incomplete schema')
             version = db.execute('PRAGMA user_version').fetchone()[0]
-            if rel == VAULT:
+            if rel == TASK_CORE:
+                from .task_core.archive import validate as validate_tasks
+                validate_tasks(db)
+            elif rel == VAULT:
                 if version not in (1, 2):
                     raise ValueError('unsupported vault version')
                 if version == 2:

@@ -138,6 +138,10 @@ python -B -m unittest tests.test_studio_personal_models.LocalModels.test_pull_pr
 ```
 原专项 6/6 通过，3.117 s。CLI-01 前两条命令 33/33 通过，3.157 s，零失败、错误、跳过。准入 5/7，2 阻塞，退出 1。node --check cognitive_os/task_core/overview.js 通过。原有模型校验、许可与恢复代码保留。
 
+### T1a-Archive-01 VERIFIED · 冷备验证
+
+instance_archive.validate 对固定 tasks.sqlite3 使用原只读冷备路径、SQLite 完整性和外键检查，核对版本 3、实际表与索引、单一权威、任务与尝试、精确租约、停止证据、验收回执。实际临时副本恢复后 unknown 与租约不变，原库字节未变。版本 999、丢失独占索引、部分资源、缺审核、混库均拒绝。CLI-01 前两条命令分别 38/38（2.595 s）与准入 6/7（1 项阻塞，退出 1）；`python -B -m unittest tests.test_instance_archive` 10/10（0.275 s），单测均零错误、失败、跳过。仅隔离冷备，不改旧实例。
+
 ## 当前检查点
 
-上一笔已回读提交 `268d172b2cf79b95c375f81ed5c6b779f1c22637`。T1a-Install-01 读取 VERIFIED，真实写入 WIP。下一 T1a-Archive-01 在 instance_archive.py、task_core/inspection.py 与迁入测试中验证 schema、冷热状态和关联一致性。按 CLI-01 前两条和 tests.test_instance_archive 复验，仅合成副本，禁止实际还原、升级或发布。
+上一笔已回读提交 `784c20950d77157ab40bac5f1c0c3487a98379bd`。T1a-Archive-01 VERIFIED。下一 T1a-Hold-01 限 ship_update.py 原 unresolved 入口、task_core/inspection.py 和合成测试，保护活动、未知、取消待核对及异常状态，原签名与选择逻辑不得动。重跑 CLI-01 命令及升级保护专项。

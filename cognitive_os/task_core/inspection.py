@@ -71,7 +71,7 @@ def existing(instance):
 
 def schema(db):
     return sorted(tuple(row) for row in db.execute(
-        "SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"))
+        "SELECT type,name,sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*'"))
 
 
 @lru_cache(maxsize=1)
