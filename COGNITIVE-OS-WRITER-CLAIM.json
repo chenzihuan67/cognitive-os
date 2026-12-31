@@ -1,20 +1,20 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-20270101-unified-core-research",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-t0b-20270101-1725-fc6b0819",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T17:08:14.802Z",
-  "scope": "Owner-directed architecture research and verified synthetic evidence only. Independent research branch; no candidate, main, workflow, signer, production code or device changes.",
+  "claimedAt": "2026-12-31T17:27:11.402Z",
+  "scope": "Isolated T0b core and tests, then gated T1 migration assessment. No change to candidate, main, workflows, release or Windows.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
   "pr": 6,
-  "experimentBranch": "research/unified-task-core-20270101",
+  "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Architecture research handoff COMPLETE. Frozen baseline source scan 649 Python files, 17 lexical production matches (including independent OCR), 33 directly related tests. Frozen 246 tests passed, nine standalone synthetic authority checks passed; 47/47 cumulative requirements mapped. Research branch adds 8 reviewable files exactly read back, candidate remains identical 1a31a27. No modification of production code, device, signing workflow or main.",
-  "next": "Review research/unified-task-core-20270101 docs/research/unified-task-core-20270101/START.md. Actual unified core implementation and Windows/Dot qualification remain pending; start T0b only with owner direction and exclusive writer claim; do not deploy research branch.",
+  "status": "Claiming isolated development and E1 verification",
+  "next": "Verify regression and task authority, report scope and release.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "912afec1728c262d11d875e6127d957103fffc4e",
-  "experimentTree": "f9a00fe86dd26c341de6533d5fbeb11ff8d31abe",
+  "experimentHead": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
+  "experimentTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
   "verifiedAt": "2026-12-31T17:09:14.433Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
@@ -23,5 +23,5 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "releasedAt": "2026-12-31T17:09:14.433Z"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
 }
