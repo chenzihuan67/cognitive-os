@@ -1,0 +1,26 @@
+import unittest
+
+from tests.probe_v4_preflight import ROOT, check
+
+
+class Preflight(unittest.TestCase):
+    def test_real_registers_and_invalid_links(self):
+        def read(name):
+            return (ROOT / "docs" / name).read_text(encoding="utf-8")
+
+        def exists(name):
+            return (ROOT / name).is_file()
+
+        self.assertIn("E3=UNVERIFIED", check(read, exists))
+        with self.assertRaisesRegex(ValueError, "missing evidence"):
+            check(read, lambda name: exists(name) and name != "tests_browser/v4_goals.py")
+        for file, original, replacement in (
+                ("V4-R1-47.md", "|47|", "|46|"),
+                ("V4-R1-47.md", "|01|", "|01|改名"),
+                ("V4-64.md", "|64|", "|65|"),
+                ("V4-PREFLIGHT.md", "|A 首次", "|Z 首次"),
+                ("V4-PREFLIGHT.md", "|01,02,", "|99,02,"),
+                ("E3-WINDOWS-3090-HANDOFF-A10.md", "32–34", "32–33")):
+            with self.subTest(file=file, mutation=replacement), self.assertRaises(ValueError):
+                check(lambda name: read(name).replace(original, replacement, 1)
+                      if name.endswith(file) else read(name), exists)

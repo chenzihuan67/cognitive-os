@@ -720,6 +720,10 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 反例：持续新高优先级任务使旧任务无限后移。隔离策略初值为同工作流、同能力 8 次 admitted 后，按最后授权和全部依赖验收中的最晚事件排在未达阈值者之前。未到阈值沿用优先级、期限与登记顺序。重开保持，重新授权重算，未领取撤销不计，过期及依赖未完成排除，事件缺失拒绝。tests.test_v4_workflow、tests.test_c2_c7_c9_workflow_cognition、tests.test_v4_continuation、tests.test_v4_handoff、tests.test_task_core 共 38/38。只排序，不能扩大本人选集或预算，不证明跨能力、跨工作流或真实长期调度公平。
 
+### V4-61a · 实装前逐路径核对
+
+[前置条件与缺口](docs/research/V4-PREFLIGHT.md) 将 A–H 各路径对应到隔离证据和必须补验的实机结果。python3 -B -m tests.probe_v4_preflight 实测原始登记与 R1 编号和标题 47/47、任务 64、八路径与 A10 映射一致、所列模块存在。tests.test_v4_preflight 验证重复、漏项、改名、错链和模块缺失拒绝。只核索引，不代替运行证据。E3=UNVERIFIED，禁止据此切换。
+
 ## 当前检查点
 
-上一笔已回读提交 `e7da9b1077ff7067be34454b041fbd10b99d5fcb`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 61，按架构和八路径核对实装前证据缺口。
+上一笔已回读提交 `2790c201282c951e4a48b5aac6cb499705afdfe0`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 56，核对开发分支日常运行与实验依赖边界，先等价性、后精简。
