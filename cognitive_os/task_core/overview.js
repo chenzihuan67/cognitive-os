@@ -27,6 +27,7 @@ const labels = {waiting_authorization:"待授权", waiting_resource:"等待资�
   review:"待验收", accepted:"已验收", failed:"失败", cancelled:"已取消"};
 
 let draft;
+let selectedProject = null;
 let chatDraft = {text:"", model:"__auto__", parent:null, pending:null};
 let busy = false;
 function el(tag, text, cls="") {
@@ -90,6 +91,50 @@ async function change(args) {
   await reload();
   if (answer.task && rows.children.length) status.textContent = labels[answer.state] || answer.state;
 }
+function projectPicker(list, projects) {
+  const card = el("article", "", "card");
+  card.id = "projectPicker";
+  const selected = projects.find(p => p.project === selectedProject);
+  if (selectedProject && !selected) throw Error();
+  card.append(el("strong", "计算项目"), el("small", "项目只管理本机差值任务。资料、对话和模型仍属各自工作区。"));
+  const choose = async id => {
+    if (draft) {
+      status.textContent = "请先核对或清空待确认的计算请求。";
+      return;
+    }
+    selectedProject = id;
+    await reload();
+  };
+  button(card, "新建计算项目", async () => {
+    if (draft) throw Error();
+    const project = crypto.randomUUID().replaceAll("-", "");
+    await request("cpuTask", {operation:"create_project", project, confirmed:true});
+    await choose(project);
+  });
+  if (selected) {
+    button(card, "返回全部任务", () => choose(null));
+    card.dataset.project = selected.project;
+    card.dataset.projectState = selected.state;
+    card.append(el("strong", "当前项目 " + selected.project.slice(0,8) +
+      (selected.state === "closed" ? " · 已结项，只读" : " · 进行中")),
+      el("small", selected.accepted + " 项已验收，共 " + selected.tasks + " 项"));
+    if (selected.blocked.length) card.append(el("small", "还有 " + selected.blocked.length + " 项需要处理，暂不能结项。"));
+    else if (selected.state === "open") {
+      button(card, "核对并结项", async () => {
+        if (draft || !window.confirm("结项后该项目只读，仍可找回已验收成果。确认结项？")) return;
+        await request("cpuTask", {operation:"close_project", project:selected.project, seal:selected.seal, confirmed:true});
+        await reload();
+      });
+    }
+  } else {
+    for (const p of projects) {
+      button(card, (p.state === "closed" ? "查看已结项 " : "进入项目 ") + p.project.slice(0,8),
+        () => choose(p.project));
+    }
+  }
+  list.append(card);
+  return selected;
+}
 function composer(list) {
   const form = el("article", "", "card");
   form.id = "cpuPanel";
@@ -107,7 +152,7 @@ function composer(list) {
     if (values.some(n => Math.abs(n) > 1e15)) throw Error();
     if (draft && values.some((n,i) => n !== draft.values[i])) throw Error();
     draft ??= {operation:"submit", request:crypto.randomUUID().replaceAll("-", ""),
-      values, deadline:Math.floor(Date.now()/1000)+1800};
+      values, ...(selectedProject ? {project:selectedProject} : {}), deadline:Math.floor(Date.now()/1000)+1800};
     hint.textContent = "请求 " + draft.request;
     await change(draft);
   }, "primary");
@@ -118,15 +163,30 @@ function composer(list) {
   });
   list.append(form);
 }
-function detail(item, id) {
+function detail(item, id, project) {
+  const scope = project ? {project} : {};
   const area = el("div", "", "row");
   button(item, "核对计算", async () => {
     area.replaceChildren();
-    const info = await request("cpuTask", {operation:"inspect", task:id});
+    const info = await request("cpuTask", {operation:"inspect", task:id, ...scope});
     if (info.task !== id) throw Error();
     const expression = info.values.join(" − ");
     area.append(el("strong", expression + (info.result === undefined ? "" : " = " + info.result)));
-    const send = (operation, args) => change({operation, task:id, ...args});
+    const send = (operation, args) => change({operation, task:id, ...scope, ...args});
+    if (info.state === "accepted" && project) {
+      button(area, "下载已验收结果", async () => {
+        const fresh = await request("cpuTask", {operation:"inspect", task:id, ...scope});
+        if (fresh.state !== "accepted" || fresh.artifact_digest !== info.artifact_digest) throw Error();
+        const output = {project, task:id, attempt:fresh.attempt, values:fresh.values,
+          result:fresh.result, result_sha256:fresh.artifact_digest};
+        const link = el("a", "");
+        const url = URL.createObjectURL(new Blob([JSON.stringify(output,null,2)], {type:"application/json"}));
+        link.href = url;
+        link.download = "difference-" + id + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    }
     if (info.state === "waiting_authorization") {
       area.append(el("small", "程序 " + info.pin + " · 截止 " + new Date(info.deadline*1000).toLocaleString()));
       button(area, "确认授权一次", () => send("authorize", {pin:info.pin,
@@ -147,7 +207,7 @@ function detail(item, id) {
   if (!["cancelled","accepted","cancel_requested"].includes(item.dataset.state)) {
     button(item, "撤销此任务", () => {
       if (window.confirm("确认撤销？已开始的操作仍须核实停止。"))
-        return change({operation:"cancel", task:id, confirmed:true});
+        return change({operation:"cancel", task:id, ...scope, confirmed:true});
     });
   }
   item.append(area);
@@ -691,7 +751,9 @@ async function reload() {
     }
     if (dialogueRoom) await dialoguePanel(list);
     if (documentRoom) await documentsPanel(list);
-    if (enabled) composer(list);
+    const selected = enabled && Array.isArray(data.projects) ? projectPicker(list, data.projects) : null;
+    if (enabled && selected?.state !== "closed") composer(list);
+    const visible = selected ? data.tasks.filter(t => t.owner_project === selected.project) : data.tasks;
     if (data.workbench) {
       const title = el("strong", "任务记录");
       title.id = "taskList";
@@ -705,7 +767,7 @@ async function reload() {
       );
       list.append(empty);
     }
-    for (const task of data.tasks) {
+    for (const task of visible) {
       const item = document.createElement("article");
       item.className = "card";
       item.textContent = [task.project, labels[task.state] || task.state, task.id].join(" · ");
@@ -726,12 +788,18 @@ async function reload() {
       }
       if (enabled && task.cpu_difference === true) {
         item.dataset.state = task.state;
-        detail(item, task.id);
+        if (task.owner_project && !selected) {
+          button(item, "打开所属项目", async () => {
+            if (draft) throw Error();
+            selectedProject = task.owner_project;
+            await reload();
+          });
+        } else detail(item, task.id, task.owner_project);
       }
       list.append(item);
     }
     rows.replaceChildren(list);
-    total.textContent = data.tasks.length + " 项任务";
+    total.textContent = visible.length + " 项任务";
     status.textContent = "本机已连接";
   } catch {
     status.textContent = "状态不可用，请刷新重连或从本机重新打开";

@@ -1,0 +1,77 @@
+"""Isolated project lifecycle from browser through verified file export."""
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, cpu, digest
+from init_instance import initialize
+
+
+def main():
+    with TemporaryDirectory() as tmp, ExitStack() as stack, sync_playwright() as pw:
+        root = Path(tmp)
+        config = initialize(root / "projects")
+        core = Core(config, "owner")
+        core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        http, url, _, _ = stack.enter_context(ship.workspaces(config.parent, root, remote_port=0,
+                                                              observe_performance=False))
+        thread = Thread(target=http.serve_forever, args=(0.02,))
+        thread.start()
+        stack.callback(thread.join)
+        stack.callback(http.shutdown)
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.set_default_timeout(6000)
+            page.goto(url)
+            picker = page.locator("#projectPicker")
+
+            def click(label):
+                page.get_by_role("button", name=label, exact=True).click()
+
+            click("新建计算项目")
+            expect(picker).to_have_attribute("data-project-state", "open")
+            original = picker.get_attribute("data-project")
+            page.get_by_label("被减数").fill("80")
+            page.get_by_label("减数", exact=True).fill("33")
+            click("提交差值计算")
+            for state, action in (("waiting_authorization", "确认授权一次"), ("queued", "执行已授权计算"),
+                                  ("review", "确认验收")):
+                page.locator(f"[data-state={state}]").wait_for()
+                assert picker.get_by_text("核对并结项").count() == 0
+                click("核对计算")
+                if state == "review":
+                    page.get_by_label("独立核算的预期值").fill("47")
+                click(action)
+            page.locator("[data-state=accepted]").wait_for()
+            page.once("dialog", lambda dialog: dialog.accept())
+            click("核对并结项")
+            expect(picker).to_have_attribute("data-project-state", "closed")
+            assert not page.locator("#cpuPanel").count()
+            click("新建计算项目")
+            expect(picker).to_have_attribute("data-project-state", "open")
+            assert picker.get_attribute("data-project") != original
+            assert not page.locator("[data-state=accepted]").count()
+            page.reload()
+            click("打开所属项目")
+            expect(picker).to_have_attribute("data-project-state", "closed")
+            click("核对计算")
+            with page.expect_download() as download:
+                click("下载已验收结果")
+            data = json.loads(download.value.path().read_bytes())
+            assert data["project"] == original and data["values"] == [80, 33]
+            assert data["result"] == 47 and data["result_sha256"] == digest(b"47")
+            assert core.result("owner", data["task"])["digest"] == data["result_sha256"]
+        finally:
+            browser.close()
+    print("V4_PROJECTS_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()

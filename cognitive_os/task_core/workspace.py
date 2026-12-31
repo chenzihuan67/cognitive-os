@@ -10,10 +10,12 @@ class CoreWorkspace:
     def snapshot(self):
         rows = jobs(self.path, details=True)
         from .cpu import enabled
+        from . import projects
         writes = enabled(self.path)
         summary = workbench_summary(self.path)
         editable = any(room["enabled"] and room["id"] != "tasks" for room in summary["rooms"])
         return {"tasks": rows, "read_only": not editable, "cpu_difference": writes,
+                "projects": projects.listing(self.path) if writes else [],
                 "remote_configurable": False, "workbench": summary}
 
     def local_request(self, action, args):

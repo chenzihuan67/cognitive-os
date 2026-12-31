@@ -545,6 +545,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 `python3 -B -m unittest tests.test_v4_projects tests.test_task_writes tests.test_task_core tests.test_task_migration tests.test_task_mcp` 65/65（10.503 s），0 失败、错误、跳过。git diff --check 通过。复用 workflows、tasks、events 和现有产物。仅本机已启用差值能力。项目编号明确绑定任务，默认范围、错误项目、远程分发不得读项目原件。结项与新增提交竞争时只能一项生效；过期项目快照、未完成、未验收、未知、待停止、原件篡改均拒绝。验收后保持只读回查，冷备验证关闭记录。仅验证此领域和单一所有者，未实现多角色项目协作。
 
+### V4-02b VERIFIED · 页面项目与结果下载
+
+使用上列 Chromium，设置 STUDIO_CHROMIUM_EXECUTABLE 指向本机浏览器绝对路径，PYTHONDONTWRITEBYTECODE=1。 `for n in v4_projects task_core_workbench b8_eight_journeys; do python3 -m "tests_browser.$n" || exit 1; done` 3/3，02a Python 65/65（10.174 s），`node --test tests/*.mjs` 411/411（1838.59519 ms），0 失败、错误或跳过。git diff --check 通过。Chromium 390 宽度新建计算项目，显式授权执行 80−33、核算 47 并结项。新项目不显示另一项目计算，重载后由全局打开原项目，下载实际 JSON 并核对结果摘要和同一回执。仅本机计算项目，资料、模型与对话是独立空间，未把整个工作台宣称为项目隔离。
+
 ## 当前检查点
 
-上一笔已回读提交 `1e12cea76cbf3be682233e0cb1a05780d970eccf`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 02b 在原工作台 overview.js 和 tests_browser 验证新建、选择、执行、验收、结项和从全局找回，复跑 Node、工作台浏览器组及 02a。
+上一笔已回读提交 `c0337cb957e88835f6d1836f1367146ab3323247`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 04 检查 OllamaBridge.pull_task 多层下载重置、未知字节与验证阶段，使用 tests/test_a3_ollama_bridge.py 的本机假服务，不得真实下载。
