@@ -698,6 +698,10 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 清理前核对当前尝试、授权与输入、停机事件和摘要、租约释放时间、完成产物及拒验或撤回。未派发只允许无目录幂等。原合成反例篡改摘要仍删除文件，修正后七组不一致记录均保留原件，回环模拟篡改亦不发 DELETE。python3 -B -m unittest tests.test_v4_queue tests.test_task_install_writes tests.test_a3_ollama_bridge tests.test_task_migration tests.test_a8_update_recovery_faults 53/53，Chromium v4_catalog 通过。真实共享仓库无删除授权，未使用真实模型。
 
+### V4-05c · 重登后找回旧尝试
+
+模型中心分列失败、撤销后仍有目录的合成尝试，删除前确认模型、任务和尝试，回读后显示实际文件数。Chromium v4_catalog 390px 下拒验、重登、验收和授予新许可，取消旧清理保留文件，确认仅移除旧文件，刷新后新许可保留。tests.test_v4_queue 与 tests.test_task_install_writes 18/18、JS 411/411。无真实下载、目录清理或实机结论。
+
 ## 当前检查点
 
-上一笔已回读提交 `aaf8c618c2073d5e437607b435c6d0a3c271c35c`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 05c，保留重登前的合成残留入口，清理前明确确认。
+上一笔已回读提交 `9eb9f06ed0f1f15837e41da211b1f0f36db59fd0`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 43，隔离工作台进程空闲成本实测。

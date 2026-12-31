@@ -569,6 +569,7 @@ def catalog_status(path):
         raise PermissionError("isolated install workflow not enabled")
     perms = permissions(path)
     by_model = {}
+    residues = {}
     with readonly(path) as db:
         rows = db.execute(
             "SELECT *,rowid AS position FROM tasks WHERE workflow=? ORDER BY rowid",
@@ -587,6 +588,12 @@ def catalog_status(path):
                         Core._grant(db, row, NODE, manifest_pin(encode_manifest(mdata)))
                     except PermissionError:
                         blocked = "grant"
+            if row["state"] in ("failed", "cancelled") and row["current_attempt"]:
+                folder = staged_dir(path, row["current_attempt"])
+                if folder.exists() or folder.is_symlink():
+                    residues.setdefault(model_id, []).append({
+                        "task": row["id"], "attempt": row["current_attempt"], "state": row["state"],
+                    })
             by_model[model_id] = {
                 "blocked": blocked,
                 "position": row["position"],
@@ -601,6 +608,7 @@ def catalog_status(path):
     for model_id, label in SYNTHETIC_CATALOG:
         entry = {"model": model_id, "label": label, "task": None, "state": "not_registered",
                  "permitted": bool(perms.get(model_id, {}).get("allowed", False))}
+        entry["residues"] = residues.get(model_id, [])
         if model_id in by_model:
             entry.update(by_model[model_id])
         items.append(entry)

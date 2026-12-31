@@ -676,11 +676,21 @@ async function modelCenterPanel(list) {
         await reload();
       });
     }
-    if (item.task && item.attempt && ["failed", "cancelled"].includes(item.state)) {
-      button(row, "清理残留", async () => {
-        await request("installTask", {operation: "cleanup", task: item.task, attempt: item.attempt, confirmed: true});
+    for (const {task, attempt, state} of item.residues || []) {
+      const residue = el("div", "", "row");
+      residue.append(el("small", (labels[state] || state) + " · 合成暂存目录 · 尝试 " + attempt.slice(0, 12)));
+      button(residue, "清理残留", async () => {
+        if (!window.confirm([item.model, "任务 " + task, "尝试 " + attempt,
+          "仅删除这次尝试中核验通过的合成暂存文件。删除后无法恢复，确认清理？"].join("\n"))) return;
+        const result = await request("installTask", {operation: "cleanup", task, attempt, confirmed: true});
         await reload();
+        if (rows.querySelector("#modelCenterPanel") && result.cleaned &&
+            result.task === task && result.attempt === attempt) {
+          status.textContent = item.model + " · 尝试 " + attempt.slice(0, 12) +
+            " 已核对，移除 " + result.removed_files.length + " 个合成暂存文件。";
+        }
       });
+      row.append(residue);
     }
     card.append(row);
   }

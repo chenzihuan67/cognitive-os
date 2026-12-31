@@ -58,6 +58,14 @@ def main():
             panel.get_by_role("button", name="执行已授权队列（5）").click()
             expect(panel.locator("[data-model-state=review]")).to_have_count(5)
             page.reload()
+            retry = models[0]
+            previous = next(i for i in install.catalog_status(core.path) if i["model"] == retry)
+            folder = install.staged_dir(core.path, previous["attempt"])
+            click(retry, "拒绝验收", "failed")
+            click(retry, "登记排队", "waiting_authorization")
+            click(retry, "确认授权", "queued")
+            panel.get_by_role("button", name="执行已授权队列（1）").click()
+            expect(row(retry)).to_have_attribute("data-model-state", "review")
             for model in models:
                 size = len(f"synthetic-catalog-v1:{model}".encode())
                 expect(row(model)).to_contain_text(f"文件校验 · {size} / {size} 字节")
@@ -69,11 +77,28 @@ def main():
             page.reload()
             expect(panel.locator("[data-model-state=accepted]")).to_have_count(5)
             assert len(install.permissions(core.path)) == 5
+            cleanup = row(retry).get_by_role("button", name="清理残留")
+            dialogs = []
+            def answer(dialog):
+                dialogs.append(dialog.message)
+                dialog.dismiss() if len(dialogs) == 1 else dialog.accept()
+            page.on("dialog", answer)
+            cleanup.click()
+            assert previous["task"] in dialogs[0] and previous["attempt"] in dialogs[0]
+            assert (folder / "manifest.bin").is_file()
+            cleanup.click()
+            expect(page.get_by_text("移除 1 个合成暂存文件", exact=False)).to_be_visible()
+            expect(cleanup).to_have_count(0)
+            assert not folder.exists() and dialogs == [dialogs[0]] * 2
+            page.reload()
+            expect(row(retry)).to_contain_text("已许可")
+            expect(cleanup).to_have_count(0)
             assert not core.resources("owner")
             with inspection.readonly(core.path) as db:
-                assert db.execute("SELECT count(*) FROM attempts").fetchone()[0] == 5
-                assert db.execute("SELECT count(*) FROM reviews").fetchone()[0] == 5
-                assert [x[0] for x in db.execute("SELECT task FROM attempts ORDER BY rowid")] == [
+                assert db.execute("SELECT count(*) FROM attempts").fetchone()[0] == 6
+                assert db.execute("SELECT count(*) FROM reviews").fetchone()[0] == 6
+                assert [x[0] for x in db.execute("SELECT task FROM attempts WHERE task != ? ORDER BY rowid",
+                    (previous["task"],))] == [
                     x[0] for x in db.execute("SELECT id FROM tasks WHERE state='accepted' ORDER BY rowid")]
             assert {f.name for f in core.path.parent.glob("*.sqlite3")}.isdisjoint(inspection.LEGACY)
             row(models[0]).get_by_role("button", name="撤销许可").click()
