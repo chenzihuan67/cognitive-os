@@ -38,7 +38,7 @@ const labels={comfy:"图片生成",text:"文本生成",image:"图片生成",vide
 const icons={comfy:"image",text:"type",image:"image",report:"grid",video:"video",load:"box",unload:"box",import:"box"};
 const names={queued:"已排队",running:"运行中",unknown:"待核实",review:"待验收",accepted:"已保留",abandoned:"已核实停止",failed:"失败",cancelled:"已撤销"};
 const colors={queued:"blue",running:"blue",review:"orange",accepted:"green",failed:"red",unknown:"red"};
-const views={studio:"AI 工作台",tasks:"任务中心",library:"成果库",models:"模型中心"};
+const views={studio:"AI 工作台",tasks:"任务中心",library:"成果库",models:"模型中心",rooms:"扩展空间"};
 const calls={comfy:"生成图片",text:"生成文本",image:"生成图片",report:"计算合计",video:"制作短片",load:"加载",unload:"卸载",import:"导入"};
 let state={projects:[],tasks:[],events:[]}, device={}, pid="", view="studio", kind="text", modelTab="catalog";
 let creating=false,creatingRequest=false;
@@ -1160,13 +1160,62 @@ function modelSections(){
   if(models&&modelTab!=="catalog")$("chatModels").hidden=true;
   return models&&modelTab==="runtime";
 }
+// Schema version 1: UI blueprints only. These records never map to API actions,
+// grants, model identifiers or provider URLs. Backend-qualified working capabilities
+// remain in the existing Studio, asset and owner contracts.
+const roomBlueprints=Object.freeze([
+  {id:"image",label:"高级图像工作室",icon:"image",needs:"模型和适配器须通过实际图像流程验收",desc:"预留多模型组合、多个 LoRA、画布和输出控制。现有 SDXL 单 LoRA 仍在图片创作中使用，是否可运行取决于本机安装和授权。",canvas:"图片预览与画布",fields:[["图像引擎","select"],["基础模型 / Checkpoint","select"],["LoRA 组合","select"],["模型侧强度","range"],["文字编码侧强度（适用时）","range"],["参考图与遮罩","select"],["画面要求","text"],["工作流与输出规格","select"]],existing:"新建已有图片任务",target:"comfy"},
+  {id:"video",label:"生成式视频工作室",icon:"video",needs:"真实生成式视频引擎与时序验收",desc:"预留文本到视频、参考图、模型及运动控制。当前单图静帧短片入口继续保留，但不是生成式视频。",canvas:"视频预览与时间线",fields:[["视频生成模型","select"],["LoRA / 控制模型（适用时）","select"],["参考素材","select"],["画面与运动要求","text"],["时长、帧率与分辨率","select"],["输出格式","select"]],existing:"新建已有静帧短片任务",target:"video"},
+  {id:"audio",label:"音频工作室",icon:"type",needs:"可信音频引擎、来源与成果验收",desc:"预留转写、声音处理和其他音频制作，与图像和文本引擎分开登记。",canvas:"波形与音频预览",fields:[["处理方式","select"],["音频模型","select"],["输入素材","select"],["语言与输出要求","text"],["输出格式","select"]]},
+  {id:"knowledge",label:"资料理解与检索",icon:"folder",needs:"已核验的文件与索引能力接入正式工作流",desc:"预留在获准资料范围内进行文档解析、图片或视频分析、原文定位和检索。独立实验不是可执行产品入口。",canvas:"来源原文与引用结果",fields:[["已授权资料范围","select"],["解析、OCR 或索引能力","select"],["查询","text"],["结果类型及引用","select"]],existing:"前往现有私人储物间",target:"vault"},
+  {id:"learning",label:"经验与学习空间",icon:"grid",needs:"独立经验复核、迁移与反例验收",desc:"预留经验候选、验证、修订和跨模型继承；不会自动写入长期认知。",canvas:"经验候选与证据对照",fields:[["任务与证据来源","select"],["学习模式","select"],["候选方法","text"],["独立验证样本与评估","select"],["保留范围与撤回","select"]]},
+  {id:"butler",label:"常驻管家",icon:"tasks",needs:"真实代理能力与授权、恢复边界验收",desc:"预留观察、计划、委派和任务回执。当前实验管家还不是可长期运行的个人代理。",canvas:"任务与授权审查",fields:[["管家适配器及能力","select"],["任务与目标","text"],["可用权限范围","select"],["资源预算及停止条件","select"],["回执与恢复","select"]]},
+  {id:"compute",label:"算力协作中心",icon:"chip",needs:"真实设备和可信外部适配器接入验收",desc:"预留本地与外部获准算力的任务分配和预算控制；现有性能驾驶舱仍只读运行。",canvas:"资源、预算与执行状态",fields:[["执行设备或提供方","select"],["任务及模型能力","select"],["预算与资源上限","select"],["任务队列与回执","select"]],existing:"打开已有性能驾驶舱",target:"performance"}
+]);
+let activeRoom="image";
+function paintRooms(){
+  if(view!=="rooms"||remote==="test")return;
+  const selected=roomBlueprints.find(r=>r.id===activeRoom)||roomBlueprints[0];
+  $("roomCatalog").replaceChildren(...roomBlueprints.map(room=>{
+    const b=el("button","","room-card");b.type="button";
+    b.setAttribute("aria-pressed",String(room===selected));
+    b.append(icon(room.icon,22),el("strong",room.label),el("small","暂未开发 · 查看预留"));
+    b.onclick=()=>{activeRoom=room.id;paintRooms();$("roomCatalog").querySelector("[aria-pressed=true]")?.focus()};
+    return b;
+  }));
+  $("roomTitle").textContent=selected.label;$("roomDescription").textContent=selected.desc;
+  $("roomCanvasTitle").textContent=selected.canvas;
+  $("roomRequirement").textContent="启用前还需要："+selected.needs+"。当前控件不读写任何资料或任务。";
+  const fieldset=$("roomFields");fieldset.disabled=true;fieldset.replaceChildren();
+  for(const [label,type] of selected.fields){
+    const row=el("label",label),field=el(type==="select"?"select":type==="text"?"textarea":"input");
+    if(type==="select"){const opt=el("option","待接入");opt.value="";field.append(opt)}
+    else if(type==="range"){field.type="range";field.setAttribute("aria-label",label+"（范围由实际适配器确定）")}
+    else field.placeholder="待开发";
+    field.disabled=true;row.append(field);fieldset.append(row);
+  }
+  $("roomExecute").disabled=true;
+  const existing=$("roomExisting");existing.hidden=!selected.existing||selected.target==="vault"&&!$("vaultLink").hasAttribute("href");
+  existing.textContent=selected.existing||"";
+  existing.onclick=()=>{
+    if(["comfy","video"].includes(selected.target)){openNewWork();createWork(quickTitles[selected.target],selected.target)}
+    else if(selected.target==="vault"&&$("vaultLink").hasAttribute("href"))$("vaultLink").click();
+    else if(selected.target==="performance")$("performanceLink").click();
+  };
+  $("roomPreview").hidden=false;
+}
+$("welcomeRooms").onclick=()=>navigate("rooms");
+$("roomBack").onclick=()=>navigate("studio");
 function navigate(next,k,switching=false,taskId="",tab=null){
+  if(next==="rooms"&&remote==="test")return;
   memoryReturn=null;
   miniEpoch++;
   leaveReview();
   menu(false);if(!switching)remember();creating=false;view=next;limit=30;tell();
   if(view==="models")modelTab=tab||(k?"runtime":remote==="test"||(!remote&&!state.remote_configurable)?"assets":"catalog");
   $("heading").textContent=$("breadcrumb").textContent=views[view];
+  $("roomsPane").hidden=view!=="rooms";
+  if(view==="rooms")paintRooms();
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
   locatedId=taskId;
   $("filter").value="";$("search").value=taskId;
@@ -1314,6 +1363,7 @@ function applySnapshot(data,seq,go){
       $(id).href=remote ? ({vaultLink:"/remote-vault",chatLink:"/remote-chat",labLink:"/remote-lab",controlLink:"/remote-control"}[id]) : `http://127.0.0.1:${port}${path}`;
     }
   }
+  $("roomsButton").hidden=$("welcomeRooms").hidden=remote==="test";
   $("welcomeVault").hidden=!links;
   if(links)$("welcomeVault").href=$("vaultLink").href;
   $("chatLink").hidden=Boolean(remote);
@@ -2147,7 +2197,7 @@ function draw(){
   $("create").disabled=creatingRequest||!displayedSeq||locked;
   document.querySelectorAll("[data-start-kind]").forEach(b=>b.disabled=creatingRequest||!displayedSeq||locked);
   $("version").textContent=state.build?"Git · "+state.build:"Studio 02";
-  $("taskPanel").hidden=choosing||!project()||view==="models"&&modelTab!=="runtime";
+  $("taskPanel").hidden=choosing||!project()||view==="rooms"||view==="models"&&modelTab!=="runtime";
   $("noProject").hidden=!(["tasks","library"].includes(view)&&!project()||view==="models"&&modelTab==="runtime"&&(!project()||project().closed));
   $("taskDownloads").hidden=view!=="tasks";
   $("closedMessage").hidden=choosing||!project()?.closed||!(view==="studio"||view==="models"&&modelTab==="runtime");

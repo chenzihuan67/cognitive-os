@@ -23,3 +23,10 @@
 - 下载独立状态入口，等待/下载/核验/完成、失败恢复、速度可得才展示。不能因此更改原权重来源和信任。
 - 私人资料从文件入口直接进入 Vault，经验证的文件处理按授权范围加入正式工作流；实验性的多模态/学习/CLI 算力不伪装为按钮可用。
 - 本机、远程、320/390/810/1280 宽度；初始为空、已有项目、已结项、无模型、下载暂停、远程会话过期；现有功能回归与真实 Windows 用户检验。所有项目均对照 [累计需求台账](PRODUCT-CAPABILITY-REGISTER.zh-CN.md)。
+
+## 追加需求 47：可装修的扩展空间，不取消需求 1–46
+对照 [Blender Workspaces](https://docs.blender.org/manual/en/5.2/interface/window_system/workspaces.html)、[InvokeAI Canvas](https://invoke-ai.github.io/InvokeAI-7/users-guide/canvas/introduction/)、[ComfyUI LoRA](https://docs.comfy.org/zh/tutorials/basic/lora) 与 [工作流](https://docs.comfy.org/basic-concepts/workflow)、[VS Code 贡献点](https://code.visualstudio.com/api/references/contribution-points)、[Unity 依赖状态](https://docs.unity3d.com/cn/2023.2/Manual/upm-ui-list.html)、[Apple 渐进展开](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls)：
+- 房间是用途和布局；具体模型、前端、推理引擎、资产和任务权限彼此独立。日常入口不被尚未完工的房间抢占。从首页或侧栏“扩展空间”独立看规划。
+- 本轮有高级图像、生成式视频、音频、资料理解、学习、常驻管家、算力协作七个读得懂的**预留页面**。各有用途、预期画布/结果、灰色参数和启用前证据。图像预留基础模型、LoRA 组合、模型/编码侧强度、参考素材和工作流；当前已支持的 SDXL 单 LoRA 仍从原图片工具进入，不被未来页面遮蔽。
+- `roomBlueprints` 是版本 1 的 UI 描述：稳定 room ID、标签、图标、说明、画布、字段类型、验收前提、可选既有入口。它没有执行命令、提供方 URL、真实模型 ID、许可或任务编号。所有预留控件 disabled，只能浏览，点击房间不创建项目、不请求模型、不读取资料、不写经验。仅明确的既有入口沿用原导航/授权。测试账号不展示扩展空间。
+- 下一代模块资格验收后应由独立可信能力登记提供 **能力 ID + 契约版本 + 支持的输入、输出、资产角色与参数范围 + 资源测量 + 运行适配器 + 许可和实际状态**。UI 只使用这些经过核实的描述来表示可用性，不能仅把 disabled 改成 false 当作接入；未安装、待验证、不可用、待开发应分开。现有任务、资产和许可合同继续作为权威，不提前自研通用推理引擎或动态执行第三方前端代码。

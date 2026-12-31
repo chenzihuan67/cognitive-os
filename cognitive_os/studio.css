@@ -338,3 +338,19 @@ a{color:#8cdbca;text-underline-offset:3px}
 .custom-project summary{cursor:pointer;padding:8px 0;color:#b6c7d9}
 #projectForm{margin:10px 0 4px}
 @media(max-width:590px){.quick-grid{gap:7px}.quick-grid button{padding:13px;min-height:115px}.quick-grid button strong{font-size:15px}.quick-grid button small{font-size:12px}.welcome{padding:18px!important}}
+
+/* Future room blueprints are read-only previews, visibly separate from execution. */
+.room-intro{padding:22px;margin-bottom:16px}.room-intro p{line-height:1.65;color:var(--muted);margin:12px 0}
+.room-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-bottom:18px}
+.room-card{display:grid;gap:7px;align-content:start;min-height:97px;padding:14px;text-align:left;background:#202b38;color:#b8c2cd;border:1px solid #425165;white-space:normal}
+.room-card svg{color:#a6b4c1}.room-card small{font-size:12px;color:#b0bbc7}
+.room-card[aria-pressed=true]{border-color:#92c3ba;background:#293d47}
+#roomPreview{padding:23px;margin:0 0 22px}#roomDescription{line-height:1.65;color:var(--muted);margin:13px 0}
+.room-state{background:#394653;color:#e2e7eb}.room-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+.room-canvas{border:1px dashed #526173;border-radius:12px;min-height:265px;display:grid;text-align:center;align-content:center;gap:10px;background:#162332;color:#9daebf;padding:20px}
+.room-canvas span{font-size:13px}#roomFields{border:1px solid #3a485a;padding:16px;border-radius:12px;display:grid;gap:12px;min-width:0}
+#roomFields label{display:grid;gap:4px;font-size:13px;color:#b7c2cd}
+#roomFields select,#roomFields textarea,#roomFields input{width:100%;min-width:0;color:#9aa7b6}
+#roomFields textarea{min-height:70px;resize:none;background:#1d2a38;border:1px solid #495767;padding:8px}
+.room-actions{gap:9px;margin:14px 0}.room-actions button{white-space:normal}#roomRequirement{display:block;line-height:1.6;color:var(--muted)}
+@media(max-width:650px){.room-layout{grid-template-columns:1fr}.room-canvas{min-height:170px}.room-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.room-card strong{font-size:14px}#roomPreview{padding:15px}}

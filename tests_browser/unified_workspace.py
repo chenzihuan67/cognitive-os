@@ -14,6 +14,31 @@ def test(page, url):
     page.goto(url)
     expect(page.locator("#connection")).to_contain_text("本机已连接")
     expect(page.locator("#welcome")).to_be_visible()
+    # Preview all future rooms without any task, model or grant mutation.
+    mutations=[]
+    def capture(request):
+        if request.method=="POST" and request.url.endswith("/api"):
+            body=request.post_data_json
+            if body.get("action") in ("project","submit","run","close","remoteOwner"):
+                mutations.append(body["action"])
+    page.on("request", capture)
+    page.click("#welcomeRooms")
+    expect(page.locator("#roomsPane")).to_be_visible()
+    expect(page.locator("#roomCatalog > button")).to_have_count(7)
+    for room in ("高级图像工作室","生成式视频工作室","音频工作室","资料理解与检索","经验与学习空间","常驻管家","算力协作中心"):
+        page.locator("#roomCatalog").get_by_role("button", name=room+" 暂未开发 · 查看预留").click()
+        expect(page.locator("#roomTitle")).to_have_text(room)
+        expect(page.locator("#roomExecute")).to_be_disabled()
+        for control in page.locator("#roomFields input, #roomFields select, #roomFields textarea").all():
+            expect(control).to_be_disabled()
+        expect(page.locator("#roomPreview")).to_contain_text("暂未开发")
+    page.set_viewport_size({"width":390,"height":900})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.set_viewport_size({"width":1280,"height":900})
+    assert mutations==[],mutations
+    page.click("#roomBack")
+    expect(page.locator("#welcome")).to_be_visible()
+    expect(page.locator("#roomsPane")).to_be_hidden()
     if page.locator("#customProject").get_attribute("open") is None:
         page.locator("#customProject > summary").click()
     page.fill("#title", "合成验收")

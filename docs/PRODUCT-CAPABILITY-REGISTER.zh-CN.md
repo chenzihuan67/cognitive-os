@@ -16,7 +16,7 @@
 重要研究资产：[阶段交接](research/HANDOFF-cognitive-os-2026-12-20.zh-CN.md)、[高级公共能力](research/advanced-public-capabilities-2026-12-21.md)、[Butler](butler-lab.zh-CN.md)、[储物间](storage-rc.md)、[模型资产](model-assets.md)、[性能监控](performance-monitor.zh-CN.md)、[模型安装热修复](MODEL-DOWNLOAD-HOTFIX-20261231.zh-CN.md)。
 独立分支的 [算力实验](https://github.com/chenzihuan67/cognitive-os/tree/experiment/personal-compute-20261226/compute_lab) 与 [媒体实验](https://github.com/chenzihuan67/cognitive-os/tree/experiment/video-understanding-20261227/media_lab) **保留，不并入本轮生产**；不能为显示功能而假接入。
 
-## 46 项累计基线
+## 47 项累计基线
 S=窄范围有实际证据；P=部分；R=研究/独立候选；N=未满足。
 | ID | 需求 | 当前 |
 |---|---|---|
@@ -66,5 +66,6 @@ S=窄范围有实际证据；P=部分；R=研究/独立候选；N=未满足。
 |44|完整累计验收、不得遗忘|N|
 |45|整体可用交付优先于无效局部迭代|N|
 |46|明确区分合成、隔离实机、真实用途的验收|P|
+|47|未来工作空间预留：按能力分房间，设计未完成控件置灰，未来接入真实模型和适配器后才启用；既有 46 项不变|P|
 
 本表三项 S 是窄范围事实，不是产品完成率；未完成的行不得因后续添加新需求而消失。所有新增功能都关联原 ID 或新增 ID，发布验收逐项复核受影响的旧能力。

@@ -27,6 +27,7 @@
     <button data-view="tasks" data-icon="tasks">任务中心<span id="pending"></span></button>
     <button data-view="library" data-icon="folder">成果库</button>
     <button data-view="models" data-icon="box">模型中心</button>
+    <button id="roomsButton" data-view="rooms" data-icon="grid" hidden>扩展空间</button>
     <a id="performanceLink" href="/performance" data-icon="chip">性能驾驶舱</a>
   </nav>
   <nav id="companionNav" aria-label="资料与模型" hidden>
@@ -110,6 +111,24 @@
         <small id="assetCount"></small></div>
       <div id="assetRows"></div><div id="assetPages" class="assetRow"></div><details id="assetHistory"></details>
     </section>
+    <section id="roomsPane" hidden aria-labelledby="roomsTitle">
+      <div class="card room-intro">
+        <div class="row spread"><h2 id="roomsTitle">扩展空间</h2><span class="tag">规划 · 接入 · 验收</span></div>
+        <p>这里展示未来工作室的房间。已接入的工具从正常工作台使用；灰色控件是尚未开放的界面预留，不会运行任何模型。</p>
+        <button id="roomBack" type="button" class="primary" data-icon="arrow">返回 AI 工作台</button>
+      </div>
+      <div id="roomCatalog" class="room-grid" aria-label="预留空间"></div>
+      <article id="roomPreview" class="card" aria-labelledby="roomTitle" hidden>
+        <div class="row spread"><h2 id="roomTitle"></h2><span class="tag room-state">暂未开发</span></div>
+        <p id="roomDescription"></p>
+        <div class="room-layout">
+          <div class="room-canvas"><b id="roomCanvasTitle"></b><span>界面预留 · 暂无实际结果</span></div>
+          <fieldset id="roomFields" disabled aria-label="待开发的模块设置"></fieldset>
+        </div>
+        <div class="row room-actions"><button id="roomExecute" type="button" disabled>暂未开发 · 不可执行</button><button id="roomExisting" type="button" hidden></button></div>
+        <small id="roomRequirement"></small>
+      </article>
+    </section>
     <div id="welcome" class="card welcome" hidden>
       <div class="welcome-kicker">COGNITIVE OS · 个人 AI 空间</div>
       <h2>你现在想做什么？</h2>
@@ -123,6 +142,7 @@
       <div class="quick-utilities">
         <button type="button" id="welcomeModels" data-icon="box">下载 / 管理模型</button>
         <a id="welcomeVault" hidden data-icon="folder">打开私人储物间</a>
+        <button id="welcomeRooms" type="button" data-icon="grid" hidden>查看扩展空间</button>
       </div>
       <details class="custom-project" id="customProject"><summary>自定义项目名称</summary>
         <form id="projectForm" class="row"><input id="title" required maxlength="80" aria-label="新项目名称" placeholder="例如：日常对话"><button class="primary" id="create" data-icon="plus">开始工作</button></form>
