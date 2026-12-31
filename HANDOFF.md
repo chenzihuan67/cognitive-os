@@ -514,6 +514,20 @@ tests/test_v4_clearance.py 实测原始输入及提取全文均移除，新冷�
 
 `python3 -B -m unittest tests.test_b3_dialogue tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_v4_dialogue tests.test_a3_ollama_bridge tests.test_task_migration` 52/52（7.037 s），0 失败、错误、跳过。git diff --check 通过。停服后从两轮对话构建冷备并还原，第二轮问题损坏或已采纳首轮回复缺失均阻止备份，未生成残缺副本。冷备复算已有上下文摘要，拒绝身份和父依赖不一致。明确引用的上一轮超出预算时拒绝静默省略。
 
+### V4-R1 VERIFIED · 远端独立检出，全量指本节命令
+
+`git clone --depth 16 --single-branch -b dev/unified-task-core-20270101-t0b https://github.com/chenzihuan67/cognitive-os.git v4-r1` 后在新目录确认 HEAD 2639ac153f878743a0a4ff1b62aa17c091536eff，父 d56d86755a8ed1d8ee36543e55e6a2d3f60bbae0，树 1770c31d85e3317dbbd6464c2e1d5808e3f717c7。git status --porcelain 测前和测后为空。相对 6ba300720bdc8248bee6fcbec785806b7cb7e0b3，git diff --check 通过，git diff --stat 为 24 文件、+1970/-174，含接力文件。Linux Chromium 133 同 V4-00，按环境替换下列可执行文件路径。
+
+```sh
+python3 -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_task_mcp tests.test_t4_workbench tests.test_a2_unified_lifecycle tests.test_a3_ollama_bridge tests.test_a4_nodes_acp tests.test_a5_handoff tests.test_a8_update_recovery_faults tests.test_a9_research_domain tests.test_b3_dialogue tests.test_b4_documents_assets tests.test_b5_b7_telemetry_collab tests.test_c2_c7_c9_workflow_cognition tests.test_v4_dialogue tests.test_v4_queue tests.test_v4_clearance tests.test_v4_sources tests.test_v4_notes
+python3 -B -m tests.probe_task_migration
+node --check cognitive_os/task_core/overview.js && node --test tests/*.mjs
+for n in unified_workspace connection_recovery download_queue_interaction unified_chat task_core_workbench b2_model_center_queue b8_eight_journeys v4_catalog v4_dialogue v4_documents; do PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE="$(realpath ../v4-browser/chrome)" python3 -m tests_browser.$n || exit 1; done
+PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio tests.test_worker tests.test_demand_routing tests.test_ship_studio_hold tests.test_studio_recovery tests.test_studio_personal_models tests.test_instance_archive
+```
+
+按序通过 Python 118/118（18.888 s）、探针 7/7、Node 411/411（1888.28374 ms）、真实 Chromium 10/10、冻结 Python 246/246（82.851 s）。失败、错误、跳过均为零。与单项复验有重叠，不累计。见 [R1 逐项证据和仍缺条件](docs/research/V4-R1-47.md)，已核 47 个 ID 唯一连续、8 条路径和引用测试文件存在，不等于全部需求通过。无实机 E3、真实账号、下载、发布、签名或生产切换。
+
 ## 当前检查点
 
-上一笔已回读提交 `d56d86755a8ed1d8ee36543e55e6a2d3f60bbae0`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 V4-R1 在本提交全新独立检出执行末次 V3 四组命令，追加 tests.test_v4_* 和 tests_browser.v4_*，另跑冻结 246 项并核对 Git 差异。禁真实账号、部署、签名和 CI。
+上一笔已回读提交 `2639ac153f878743a0a4ff1b62aa17c091536eff`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 41/42 复用 performance.py 的采样契约，检查新内核 telemetry.py 的最新探针失败、缺值与时间戳，验证 Studio 与 MCP 查询一致，复跑 tests.test_performance 和 tests.test_b5_b7_telemetry_collab。
