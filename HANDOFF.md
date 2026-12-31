@@ -647,6 +647,12 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 `python3 -B -m unittest tests.test_v4_drafts tests.test_v4_compare tests.test_v4_dialogue tests.test_task_migration tests.test_t4_workbench` 33/33（13.425 s）。同 08a 的 Chromium 命令运行 v4_drafts、v4_compare、v4_dialogue、task_core_workbench 4/4。增加响应延迟后 v4_drafts 再过，输入保留且零任务、零引擎调用。无失败、错误、跳过，语法与 git diff --check 通过。
 
+### V4-38a · 跨版本与更换许可的资产连续性
+
+本地需有 b13702239f67785b52839e1fdc36ff0c25d14bd1 对象。运行 `python3 -B -m tests.probe_v4_continuity` 退出 0，R2_TO_V4_OK sources=2 revisions=1 retracted=1 counterexamples=1 inference=0。只从固定提交 git archive 取历史代码，隔离子进程确认导入路径，在新临时实例用旧实现生成原件、两个资料版本、解释与撤回和冷备。新实现恢复后核对全部来源与搜索身份，撤旧合成模型许可并换另一合成模型，复核无变化。修订后第二次冷备恢复，前版摘要可追溯，撤回仍生效，IR 红外误中仍可复现。没有模型学习或跨真实设备证明。
+
+`python3 -B -m unittest tests.test_v4_notes tests.test_v4_retrieval tests.test_v4_sources tests.test_task_install_writes tests.test_b3_dialogue` 26/26（7.924 s），无失败、错误、跳过，git diff --cached --check 通过。Git HTTPS 回读提示无法读取用户名，改用同一 GitHub 连接核对 refs、CAS 和回读文件。
+
 ## 当前检查点
 
-上一笔已回读提交 `894004dd9e306b07c85bd98196c139804a051a6f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 38/36，独立恢复后重读资料、修订与撤回，核对更换模型许可不改变资产身份。
+上一笔已回读提交 `18a7532ca3f0c35226b6831043618dd621b5ae5d`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 44，在工作台只读展示持久宿主预算的实际派发记录，保持真实费用未知。
