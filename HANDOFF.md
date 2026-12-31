@@ -553,6 +553,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 `python3 -B -m unittest tests.test_a3_ollama_bridge tests.test_task_migration tests.test_v4_queue tests.test_task_install_writes` 45/45（5.007 s），0 失败、错误、跳过，git diff --check 通过。A3 本机协议夹具，复用 studio_install.descriptors，仅在清单摘要和宿主预期总大小核实后按层去重、保留已报告的最高完成字节。测试重复层、乱序、180 再 20 字节、无清单只能报告阶段、错大小和错摘要派发前拒绝。200/200 后在成功消息前断线，重开仍 unknown 且持租约，未重复请求。不表示实际 Ollama 下载或真实速率。
 
+### V4-23a VERIFIED · 产品接力包快照
+
+`python3 -B -m unittest tests.test_v4_handoff tests.test_a5_handoff tests.test_b5_b7_telemetry_collab tests.test_task_mcp tests.test_v4_mcp_client` 10/10（1.756 s），0 失败、错误、跳过，git diff --check 通过。Studio 工作区从同一只读事务重建完整投影，拒绝重算摘要后漏项、重复、隐藏租约、错版、授权或任务池变化。产品包 :2，旧 :1 必须从原 tasks.sqlite3 重建，不改库。expected_revision 需要调用方独立取得，缺省 revision_verified=false，未核验远端 Git；自由文本不可信，校验不授执行权。与本 Markdown 工程接力分离。
+
 ## 当前检查点
 
-上一笔已回读提交 `4fafe7cd017cb9e8618795c2abc9bc9c1dc7cf5e`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 23，复核 task_core/handoff.py 对遗漏、重复、错版、过期租约、审批变化和新任务的拒绝，运行 A5、B5、MCP 和新增测试。用户工程接力仍只看本文件，不启用新的工作账本。
+上一笔已回读提交 `ae5c33f8e9e1bb56df8c280df2e334c70a16da19`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 17、22，核对 nodes.py 未指定能力和预算竞争，运行 A4、A5 与新增离线测试。

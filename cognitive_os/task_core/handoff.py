@@ -11,7 +11,7 @@ import re
 
 from . import Core, check_hash, digest, inspection
 
-SCHEMA = "cognitive-os-handoff:1"
+SCHEMA = "cognitive-os-handoff:2"
 
 
 def _canonical(body):
@@ -30,12 +30,30 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
     pending_pool = []
     with inspection.readonly(path) as db:
         owner, slots = db.execute("SELECT owner, slots FROM authority").fetchone()
+        unresolved = inspection.unresolved_snapshot(path, db)
+        # Bind mutable authority metadata without exporting any grant pins,
+        # worker tickets, session identifiers or raw task payloads.
+        projection = [
+            [tuple(row) for row in db.execute(query)] for query in (
+                "SELECT * FROM workflows ORDER BY id",
+                "SELECT id,state,revision,revoked,current_attempt,fingerprint FROM tasks ORDER BY id",
+                "SELECT * FROM grants ORDER BY task,revision",
+                "SELECT * FROM reviews ORDER BY attempt",
+                "SELECT * FROM stops ORDER BY attempt",
+                "SELECT * FROM leases ORDER BY resource,generation",
+                "SELECT MAX(seq),COUNT(*) FROM events",
+            )
+        ]
         rows = db.execute("SELECT * FROM tasks ORDER BY rowid").fetchall()
         for row in rows:
             spec = json.loads(row["spec"])
             if digest(row["spec"].encode()) != row["fingerprint"]:
                 raise ValueError("damaged task fingerprint")
             state = row["state"]
+            if state not in inspection.STATES:
+                raise ValueError("invalid authority state")
+            if state == "review":
+                Core._artifact(db, row["id"], row)
             if state == "accepted":
                 art = Core._artifact(db, row["id"], row)
                 rev = db.execute(
@@ -76,7 +94,8 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
         "revision_ref": revision_ref,
         "owner": owner,
         "slots": slots,
-        "unresolved": inspection.unresolved(path),
+        "unresolved": unresolved,
+        "authority_digest": digest(_canonical(projection)),
         "completed_evidence": completed_evidence,
         "pending_pool": pending_pool,
         "active_leases": active_leases,
@@ -86,7 +105,7 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
     return {**body, "package_digest": digest(_canonical(body))}
 
 
-def verify_package(path, package):
+def verify_package(path, package, *, expected_revision=None):
     """Fail-closed verification of a neutral handoff package against live tasks.sqlite3."""
     if type(package) is not dict or "package_digest" not in package:
         raise ValueError("missing package_digest")
@@ -98,39 +117,20 @@ def verify_package(path, package):
     if digest(_canonical(body)) != claimed:
         raise ValueError("handoff package tampered")
 
-    with inspection.readonly(path) as db:
-        owner, slots = db.execute("SELECT owner, slots FROM authority").fetchone()
-        if body.get("owner") != owner or body.get("slots") != slots:
-            raise ValueError("handoff authority mismatch")
-        for item in body["completed_evidence"]:
-            row = db.execute("SELECT * FROM tasks WHERE id=?", (item["task"],)).fetchone()
-            if not row or row["state"] != "accepted":
-                raise ValueError("claimed completed task not accepted in authority")
-            spec = json.loads(row["spec"])
-            art = Core._artifact(db, row["id"], row)
-            if (row["fingerprint"] != item["fingerprint"]
-                    or spec["input_hash"] != item["input_hash"]
-                    or row["current_attempt"] != item["attempt"]
-                    or art["digest"] != item["artifact_digest"]):
-                raise ValueError("completed evidence mismatch")
-
-        needs_stop = []
-        resumable = []
-        for item in body["pending_pool"]:
-            row = db.execute("SELECT * FROM tasks WHERE id=?", (item["task"],)).fetchone()
-            if not row:
-                raise ValueError("pending task missing in authority")
-            if row["fingerprint"] != item["fingerprint"]:
-                raise ValueError("pending task fingerprint mismatch")
-            if row["state"] in ("unknown", "cancel_requested", "running", "admitted"):
-                needs_stop.append(row["id"])
-            elif row["state"] in ("waiting_authorization", "queued", "waiting_resource", "review"):
-                resumable.append(row["id"])
-
+    if expected_revision is not None and body.get("revision_ref") != expected_revision:
+        raise ValueError("handoff revision conflict")
+    current = build_package(path, revision_ref=body.get("revision_ref"),
+                            blockers=body.get("blockers"), next_step=body.get("next_step"))
+    if _canonical(current) != _canonical(package):
+        raise ValueError("stale or incomplete handoff")
+    # Caller-supplied prose is advisory only. Verification is neither an
+    # execution grant nor proof of authorship or a check of a Git server.
+    pending = current["pending_pool"]
     return {
         "verified": True,
-        "unresolved": inspection.unresolved(path),
-        "needs_stop_verification": needs_stop,
-        "resumable_tasks": resumable,
-        "completed_count": len(body["completed_evidence"]),
+        "revision_verified": expected_revision is not None,
+        "unresolved": current["unresolved"],
+        "needs_stop_verification": [x["task"] for x in pending if x["state"] in inspection.ACTIVE],
+        "resumable_tasks": [x["task"] for x in pending if x["state"] not in inspection.ACTIVE],
+        "completed_count": len(current["completed_evidence"]),
     }

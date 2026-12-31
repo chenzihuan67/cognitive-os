@@ -49,15 +49,18 @@ class CoreWorkspace:
             if type(args) is not dict:
                 raise ValueError("invalid handoffAction")
             op = args.get("operation")
-            if op == "build":
+            if (op == "build" and "revision_ref" in args
+                    and set(args) <= {"operation", "revision_ref", "blockers", "next_step"}):
                 return handoff.build_package(
                     self.path,
                     revision_ref=args["revision_ref"],
                     blockers=args.get("blockers", ()),
                     next_step=args.get("next_step", ""),
                 )
-            if op == "verify":
-                return handoff.verify_package(self.path, args["package"])
+            if (op == "verify" and "package" in args
+                    and set(args) <= {"operation", "package", "expected_revision"}):
+                return handoff.verify_package(self.path, args["package"],
+                                              expected_revision=args.get("expected_revision"))
             raise ValueError("unsupported handoffAction")
         if action == "remoteOwner" and type(args) is dict:
             return self.remote_access.owner(**args)

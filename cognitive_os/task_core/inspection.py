@@ -147,37 +147,42 @@ def jobs(path, *, details=False, installs_only=False):
 def unresolved(path):
     """Read only execution metadata, never task inputs, model tags or workspace data."""
     with readonly(path) as db:
-        for state, in db.execute("SELECT DISTINCT state FROM tasks"):
-            if state not in STATES:
-                raise ValueError("unknown task state")
-            if state in ACTIVE:
-                return True
-        # Metadata only. Both current and older partial clearances leave
-        # the extracted output alongside the abstract until the final unlink.
-        from . import document_domain as docs
-        for task, attempt in db.execute(
-                "SELECT id,current_attempt FROM tasks WHERE workflow=?", (docs.FLOW,)):
-            marker = docs._obj_path(path, "abstracts", task)
-            if marker.is_symlink():
-                return True
-            if marker.exists():
-                if not attempt or not marker.is_file():
-                    return True
-                output = docs._obj_path(path, "outputs", attempt)
-                if output.exists() or output.is_symlink():
-                    return True
-        # Redundant checks are intentional: a damaged task projection must not
-        # permit restart over a live worker or a lease missing a stop record.
-        if db.execute("SELECT 1 FROM leases WHERE released IS NULL LIMIT 1").fetchone():
+        return unresolved_snapshot(path, db)
+
+
+def unresolved_snapshot(path, db):
+    """Share the caller's read transaction with package projections."""
+    for state, in db.execute("SELECT DISTINCT state FROM tasks"):
+        if state not in STATES:
+            raise ValueError("unknown task state")
+        if state in ACTIVE:
             return True
-        if db.execute("SELECT 1 FROM attempts WHERE ended IS NULL LIMIT 1").fetchone():
+    # Metadata only. Both current and older partial clearances leave
+    # the extracted output alongside the abstract until the final unlink.
+    from . import document_domain as docs
+    for task, attempt in db.execute(
+            "SELECT id,current_attempt FROM tasks WHERE workflow=?", (docs.FLOW,)):
+        marker = docs._obj_path(path, "abstracts", task)
+        if marker.is_symlink():
             return True
-        if db.execute("""SELECT 1 FROM attempts a LEFT JOIN stops s ON s.attempt=a.id
-            WHERE s.attempt IS NULL OR s.at!=a.ended OR a.phase NOT IN ('review','failed','cancelled')
-            OR s.source NOT IN ('driver_completed','not_sent','owner_verified_stop')
-            OR length(s.evidence_hash)!=64 OR s.evidence_hash GLOB '*[^0-9a-f]*' LIMIT 1""").fetchone():
-            raise ValueError("missing stop evidence")
-        return False
+        if marker.exists():
+            if not attempt or not marker.is_file():
+                return True
+            output = docs._obj_path(path, "outputs", attempt)
+            if output.exists() or output.is_symlink():
+                return True
+    # Redundant checks are intentional: a damaged task projection must not
+    # permit restart over a live worker or a lease missing a stop record.
+    if db.execute("SELECT 1 FROM leases WHERE released IS NULL LIMIT 1").fetchone():
+        return True
+    if db.execute("SELECT 1 FROM attempts WHERE ended IS NULL LIMIT 1").fetchone():
+        return True
+    if db.execute("""SELECT 1 FROM attempts a LEFT JOIN stops s ON s.attempt=a.id
+        WHERE s.attempt IS NULL OR s.at!=a.ended OR a.phase NOT IN ('review','failed','cancelled')
+        OR s.source NOT IN ('driver_completed','not_sent','owner_verified_stop')
+        OR length(s.evidence_hash)!=64 OR s.evidence_hash GLOB '*[^0-9a-f]*' LIMIT 1""").fetchone():
+        raise ValueError("missing stop evidence")
+    return False
 
 
 def workbench_summary(path):
