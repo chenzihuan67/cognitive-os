@@ -1,18 +1,13 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-202612311015-exact-update",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-20261231-ollama-manifest-hotfix",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T10:12:45.361Z",
-  "scope": "Owner explicitly requested update of cumulative queue+progress+performance candidate. Promote exact tested tree and request original isolated signer only; no main merge, no other workflow, no live data reset.",
+  "claimedAt": "2026-12-31T12:18:28.257Z",
+  "scope": "Small owner-requested model installation fix only: v0.40.18 Windows downgrade anchor, exact original queue recovery, stage reporting. No UI redesign, main merge, or added workflow.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "7c121cb257880cecf7ffb0719c9f8cda6b3a9398",
   "pr": 6,
-  "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "experimentBranch": "experiment/model-queue-performance-20261231",
-  "status": "Exact authorized candidate promoted by CAS (PR #6 open/unmerged); 24 blob hashes and tree 31e2012f matched, 314 scoped Python 312 passed/2 skipped, 399 JS all passed, full 1296 Python 15 predecessor-matched errors and 82 skipped; package/health/old-new-old-new data continuity passed. Original Windows 3090/actual browser and model-install hold require live confirmation.",
-  "experimentHead": "7c121cb257880cecf7ffb0719c9f8cda6b3a9398",
-  "experimentTree": "31e2012feb6b73d10861ebe8181640b3d7ad9561",
-  "next": "Original isolated signer may sign exact approved 7c121cb candidate; request ref update with expected signer HEAD only. No main merge.",
-  "releasedAt": "2026-12-31T10:14:13.790Z"
+  "experimentBranch": "experiment/ollama-manifest-hotfix-20261231",
+  "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff."
 }
