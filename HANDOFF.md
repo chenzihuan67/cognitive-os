@@ -250,6 +250,22 @@ python3 -B -m tests.probe_task_migration
 ```
 结果依次为 12/12（5.256 s）、80/80（33.220 s，含冷备 10 项）、准入 7/7（退出 0），均零失败、错误、跳过；`git diff --check` 无输出。未改生产入口、主干、候选、Windows、签名、发布或 CI。
 
+### T1b VERIFIED · 新空合成实例隔离联合验收与完整回归（E1/E2）
+
+新增 `tests/test_t1b_isolated_verification.py` 在全新空合成实例上验证：
+1. 同一所有者经 CLI `cpu-task` 与本机 Studio 环回 HTTP 并发提交及并发执行同一申请，仅产生唯一权威任务、单次尝试、单份产物与单次独立复核，无旧库（`jobs.sqlite3` / `studio.sqlite3` / `remote-access.sqlite3`）。
+2. 合成安装运行期间持有 `engine:ollama` / `gpu:0` / `installer:0` 租约，阻止 `gpu.text.v1` 领取并触发 `ship_update.update_hold == "unresolved_tasks"`，同时独立 CPU 槽经 CLI/Studio 正常完成；安装中途失败进入 `unknown` 保持租约与升级阻止、冷备可保留未知态与租约、显式 `confirm_stopped` 后释放租约并清除升级阻止、安全清理仅删除失败尝试残留、完整冷备与还原保留已验证许可。
+3. 错误会话/来源（HTTP 403）、未迁入写操作（HTTP 400）、旧 `JobQueue` 混用（`MixedAuthority`）及非所有者角色（`PermissionError`）均拒绝；五模型合成意图按登记顺序经 `personalModelQueueStatus` 只读可见，且未自动授予许可。
+
+```sh
+python3 -B -m unittest -v tests.test_t1b_isolated_verification
+python3 -B -m tests.probe_task_migration
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_queue tests.test_studio tests.test_worker tests.test_demand_routing tests.test_ship_studio_hold tests.test_studio_recovery tests.test_studio_personal_models tests.test_instance_archive
+node --check cognitive_os/task_core/overview.js && node --test tests/*.mjs
+PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome bash -c 'for n in unified_workspace connection_recovery download_queue_interaction unified_chat; do python3 -m "tests_browser.$n"; done'
+```
+实测结果：T1b 专项 3/3（4.103 s）、准入 7/7、冻结旧回归 246 项（245 通过、1 跳过即 Windows 专属控制台用例，200.747 s，0 失败/错误）、Node 语法通过且 410/410（2986.42 ms）、Linux 本机 Chromium 浏览器套件 4/4 通过（`UNIFIED_WORKSPACE_BROWSER_OK` / `CONNECTION_RECOVERY_BROWSER_OK` / `DOWNLOAD_QUEUE_INTERACTION_BROWSER_OK` / `UNIFIED_CHAT_BROWSER_OK`）。以上属 Linux 隔离 E1/E2 证据，不替代真实 Windows、Mac/iPad、真实 3090 GPU 或旧实例实装验收。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `f2e080a894fd020b36bb34b6b3d52fde8185a8f9`；当前由 `antigravity-t1a-t5-20261231-1850-62b64244` 持锁推进。T1a 合成安装与许可领域（单核授权、互斥、复核、许可隔离、清理、冷备）已补齐；下一小步推进 `T1b`（新空合成实例跨 CLI/GUI 并发、资源保护、安装恢复、权限隔离、冷备与升级回退联合验收及完整旧回归）。保留全部 47 项及原有功能，禁真实下载、真实授权、生产接入和发布。
+上一笔远端已回读提交 `7a234aac1b4fe845b1202134ec56fa68d117ad92`；当前由 `antigravity-t1a-t5-20261231-1850-62b64244` 持锁推进。T1a 与 T1b 隔离验证已完成；经核查当前 Linux VM 无 `nvidia-smi`（3090 GPU）、`ollama`、`codex`、`claude`、`agy` 外部原生客户端与真实账号凭据，故 T2 真实外部代理与 3090 GPU 实测按真实环境阻塞登记，转而推进无外部依赖的 T3 本机 Cognitive OS MCP 服务（CLI stdio 验证）与 T4 统一工作台只读聚合/节点/暂停原因/性能指标/接力检查点。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
