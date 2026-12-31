@@ -547,7 +547,17 @@ def catalog_status(path):
             spec = json.loads(row["spec"])
             mdata = json.loads(_read_plain(manifest_path(path, spec["input_ref"]), spec["input_hash"]))
             model_id = mdata["model"]
+            blocked = None
+            if row["state"] in ("waiting_authorization", "queued", "waiting_resource"):
+                if spec["deadline"] <= time.time():
+                    blocked = "deadline"
+                elif row["state"] != "waiting_authorization":
+                    try:
+                        Core._grant(db, row, NODE, manifest_pin(encode_manifest(mdata)))
+                    except PermissionError:
+                        blocked = "grant"
             by_model[model_id] = {
+                "blocked": blocked,
                 "position": row["position"],
                 "fingerprint": row["fingerprint"],
                 "progress": status(db, row)["progress"],
@@ -592,11 +602,19 @@ def run_catalog(core, tasks, *, confirmed):
             raise PermissionError("not an authorized catalog entry")
         entries.append((item["task"], model))
     with readonly(core.path) as db:
-        ordered = [r[0] for r in db.execute("""SELECT id FROM tasks WHERE workflow=?
-            AND state IN ('queued','waiting_resource') ORDER BY rowid""", (FLOW,))
-                   if r[0] in {task for task, _ in entries}]
-    if ordered != [task for task, _ in entries]:
-        raise ValueError("stale, duplicate or reordered queue")
+        # Validate the full batch in one snapshot before the first side effect.
+        # Each claim still independently checks its revision and expiry.
+        previous = 0
+        for (task, model), item in zip(entries, tasks):
+            row = db.execute("SELECT *, rowid AS position FROM tasks WHERE id=? AND workflow=?",
+                             (task, FLOW)).fetchone()
+            if not row or row["position"] <= previous:
+                raise ValueError("stale, duplicate or reordered queue")
+            if (row["state"] not in ("queued", "waiting_resource") or row["revision"] != item["revision"]
+                    or row["fingerprint"] != item["fingerprint"]):
+                raise PermissionError("catalog changed")
+            Core._grant(db, row, NODE, manifest_pin(encode_manifest(catalog_manifest(model))))
+            previous = row["position"]
     completed = []
     for (task, model), item in zip(entries, tasks):
         # A disposable source, derived entirely from the pinned synthetic catalog.

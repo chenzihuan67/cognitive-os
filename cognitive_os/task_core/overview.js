@@ -458,7 +458,7 @@ async function modelCenterPanel(list) {
     el("small", "按序登记固定合成清单；禁止重复登记，不联网下载，验收与许可分离。")
   );
   const res = await request("installTask", {operation: "catalog"});
-  const queued = (res.items || []).filter(it => ["queued", "waiting_resource"].includes(it.state))
+  const queued = (res.items || []).filter(it => !it.blocked && ["queued", "waiting_resource"].includes(it.state))
     .sort((a,b) => a.position - b.position);
   if (queued.length) {
     card.append(el("small", "本次按登记顺序执行：" + queued.map(it => it.model).join(" → ")));
@@ -498,7 +498,11 @@ async function modelCenterPanel(list) {
         await reload();
       }, "primary");
     }
-    if (item.task && item.state === "waiting_authorization") {
+    if (item.blocked) {
+      const why = item.blocked === "deadline" ? "登记已过期" : "授权已失效";
+      row.append(el("small", why + "，未列入本次执行。请撤销排队后重新登记并授权。"));
+    }
+    if (item.task && !item.blocked && item.state === "waiting_authorization") {
       button(row, "确认授权", async () => {
         const info = await request("installTask", {operation: "inspect", task: item.task});
         await request("installTask", {

@@ -599,6 +599,12 @@ E3 全部未获实机证据，隔离分支不能替换正式版。真实 Windows
 
 `python3 -B -m unittest tests.test_b3_dialogue tests.test_v4_dialogue tests.test_task_install_writes` 23/23（9.242 s），`node --test tests/*.mjs` 411/411（4446.599 ms），`STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_dialogue` 1/1。无失败、错误、跳过，JS 语法及 git diff --check 通过。仅合成模型和临时实例。
 
+### V4-03c · 过期队列恢复
+
+复现末项授权过期时整批报错但首项已有尝试。修复后派发前在同一只读事务核对所选队列顺序、版本和内核授权。每次实际领取继续复核。执行期间才过期仍可能部分完成，须按任务核对，不能重放。页面明确排除已过期项，撤销后可重登并单独授权，保留旧任务。无新增调度器。
+
+`python3 -B -m unittest tests.test_v4_queue tests.test_task_install_writes tests.test_a3_ollama_bridge tests.test_task_migration` 49/49（13.574 s）。`STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_catalog` 1/1，过期项零尝试，重登后五项按序逐一验收。无失败、错误、跳过，JS 语法和 git diff --check 通过。仅固定合成文件，不含真实网络恢复。
+
 ## 当前检查点
 
-上一笔已回读提交 `3468734c78c4d61f4532d9af78ae536887bada97`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 03/04，核对模型队列中断后的恢复与授权时限。
+上一笔已回读提交 `8e93132a0edbc23bdce4e3c14ce5482d577f8fa0`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 33，处理长期资料的来源记录修订、并发冲突与撤回。

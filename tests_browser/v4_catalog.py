@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+import time
+from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright, expect
 
@@ -18,6 +20,11 @@ def main():
         config = initialize(root / "queue")
         core = Core(config, "owner")
         core.workflow("owner", install.FLOW, install.PROJECT, install.GOAL)
+        now = int(time.time())
+        with patch("time.time", return_value=now - 60):
+            old = install.submit_catalog(core, "a"*32, install.SYNTHETIC_CATALOG[-1][0], now - 5)
+            install.authorize(core, old["task"], fingerprint=old["fingerprint"], pin=old["pin"],
+                              until=now - 5, confirmed=True)
         http, url, _, _ = stack.enter_context(ship.workspaces(config.parent, root, remote_port=0,
                                                               observe_performance=False))
         thread = Thread(target=http.serve_forever, args=(0.02,))
@@ -39,6 +46,10 @@ def main():
                 row(model).get_by_role("button", name=label, exact=True).click()
                 expect(row(model)).to_have_attribute("data-model-state", state)
 
+            expect(row(models[0])).to_contain_text("登记已过期")
+            expect(panel.get_by_role("button", name="执行已授权队列", exact=False)).to_have_count(0)
+            click(models[0], "撤销排队", "cancelled")
+            assert core.status("owner", old["task"])["current_attempt"] is None
             for model in models:
                 click(model, "登记排队", "waiting_authorization")
             for model in models[::-1]:
@@ -63,7 +74,7 @@ def main():
                 assert db.execute("SELECT count(*) FROM attempts").fetchone()[0] == 5
                 assert db.execute("SELECT count(*) FROM reviews").fetchone()[0] == 5
                 assert [x[0] for x in db.execute("SELECT task FROM attempts ORDER BY rowid")] == [
-                    x[0] for x in db.execute("SELECT id FROM tasks ORDER BY rowid")]
+                    x[0] for x in db.execute("SELECT id FROM tasks WHERE state='accepted' ORDER BY rowid")]
             assert {f.name for f in core.path.parent.glob("*.sqlite3")}.isdisjoint(inspection.LEGACY)
             row(models[0]).get_by_role("button", name="撤销许可").click()
             expect(row(models[0])).to_contain_text("未许可")

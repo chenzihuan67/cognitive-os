@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 from threading import Barrier
+from unittest.mock import patch
 
 from cognitive_os.task_core import Core, control, installation as install
 from tests.test_task_install_writes import SyntheticInstallFixture
@@ -71,6 +72,24 @@ class Catalog(SyntheticInstallFixture):
             self.run_queue(entries)
         self.assert_single_authority()
         self.assertFalse(reopened.resources("owner"))
+
+    def test_expired_tail_blocks_stale_batch_before_any_dispatch(self):
+        entries = self.ready()
+        last = entries[-1]
+        info = install.inspect(self.core.path, last["task"])
+        self.core.authorize("owner", last["task"], install.NODE, info["pin"], self.until - 300)
+        last["revision"] += 1
+        with patch("time.time", return_value=self.until - 300):
+            with self.assertRaises(PermissionError):
+                self.run_queue(entries)
+            self.assertIsNone(self.core.status("owner", entries[0]["task"])["current_attempt"])
+            reopened = Core(self.config, "owner")
+            items = sorted(install.catalog_status(reopened.path), key=lambda it: it["position"])
+            self.assertEqual([it["blocked"] for it in items], [None]*4 + ["grant"])
+            self.assertEqual(self.run_queue(entries[:-1])["review"], [it["task"] for it in entries[:-1]])
+            self.assertIsNone(self.core.status("owner", last["task"])["current_attempt"])
+        with patch("time.time", return_value=self.until):
+            self.assertEqual(install.catalog_status(self.core.path)[0]["blocked"], "deadline")
 
     def test_snapshot_rejected_before_any_dispatch_if_cancelled(self):
         entries = self.ready()
