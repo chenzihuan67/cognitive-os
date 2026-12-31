@@ -1,10 +1,10 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-20261231-unified-workspace",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-20261231-unified-release",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T13:25:35.639Z",
-  "scope": "User-requested unified everyday UI and clear model/download/chat flows, no model execution architecture rewrite or live release without verification.",
+  "claimedAt": "2026-12-31T14:00:18.507Z",
+  "scope": "Owner explicitly authorizes signing publication and actual acceptance of verified unified workspace candidate; no main merge or new workflow.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5c46de953ef41c09000f9d0ab0e7bb0451b8b53c",
   "pr": 6,
@@ -13,6 +13,5 @@
   "experimentHead": "97adf570ea7c03b0aa285e318ebfdd138d3c1c6c",
   "experimentTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
   "status": "Implemented unified daily workspace and model center tabs, same-tab return from isolated tools, no default closed project, accessible desktop/tablet/mobile layouts. 401 Node tests, 26 exact host/unified Python tests, real browser Studio+SDXL smoke, synthetic TLS remote browser smoke, unified browser smoke and exact 6.2 MiB archive SHIP_HEALTH_OK. Earlier combined 220 Python checks passed; remote API tests passed aside from four host checks run while source changed, final host rerun passed. Independent candidate only; PR #6 and live running release unchanged.",
-  "next": "If explicitly releasing, use original signer, assess Windows installation hold and actual remote access. Do not restore discarded test account database or replace the live installation from this branch automatically.",
-  "releasedAt": "2026-12-31T13:38:01.845Z"
+  "next": "Promote exact verified candidate with CAS, release lock, then original signer."
 }
