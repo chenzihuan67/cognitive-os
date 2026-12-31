@@ -487,14 +487,28 @@ def cleanup_attempt(core, task, attempt, *, confirmed):
         checked_dir = plain(target_dir)
         if not checked_dir.is_dir():
             raise ValueError("invalid staged attempt directory")
+        manifest = inspect(core.path, task)["manifest"]
+        expected = {f["name"]: f for f in manifest["files"]}
+        verified = []
+        # Never delete an earlier entry before validating every later one.
         for item in sorted(checked_dir.iterdir()):
-            checked_item = plain(item)
-            info = checked_item.lstat()
-            if checked_item.parent != checked_dir or not checked_item.is_file() or info.st_nlink != 1:
-                raise ValueError("unsafe staged residue entry")
-            checked_item.unlink()
-            removed.append(checked_item.name)
+            entry = expected.get(item.name)
+            if not entry or item.parent != checked_dir:
+                raise ValueError("unregistered staged residue")
+            data = _read_plain(item, entry["digest"], entry["size"])
+            if len(data) != entry["size"]:
+                raise ValueError("unexpected residue size")
+            verified.append((item, item.lstat()))
+        for item, stamp in verified:
+            current = plain(item).lstat()
+            if (not os.path.samestat(stamp, current) or current.st_nlink != 1
+                    or current.st_ctime_ns != stamp.st_ctime_ns or current.st_mtime_ns != stamp.st_mtime_ns):
+                raise ValueError("staged file changed during cleanup")
+            item.unlink()
+            removed.append(item.name)
         checked_dir.rmdir()
+        if checked_dir.exists() or checked_dir.is_symlink():
+            raise ValueError("staged directory reappeared")
         syncdir(checked_dir.parent)
     return {"cleaned": True, "removed_files": removed, "attempt": attempt, "task": task}
 

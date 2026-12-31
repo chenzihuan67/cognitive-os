@@ -478,6 +478,10 @@ V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安
 
 `python3 -B -m unittest tests.test_v4_queue tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_b3_dialogue tests.test_v4_dialogue tests.test_task_core` 50/50，4.004 s，0 失败、错误、跳过。git diff --check 通过。tests/test_v4_queue.py 六方同时登记同型号，相同请求只返回一个编号，不同请求仅一个成功。CLI 子进程 install-task 的 run_catalog 只收已明确授权且顺序一致的最多五项快照，每次领取在同一写事务核对授权代次。按登记顺序串行执行固定微小合成文件复制和校验，重开验证每项字节及待验收状态。无自动许可，取消、重复、额外主机参数均拒绝。无网络、真实模型或常驻后台执行。
 
+### V4-05a VERIFIED · 先验证整批再清理
+
+`python3 -B -m unittest tests.test_v4_queue tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_b3_dialogue tests.test_v4_dialogue tests.test_a3_ollama_bridge` 31/31（2.784 s），失败、错误、跳过 0，git diff --check 通过。目录内新增旁档、同长替换末项时拒绝整批清理，首项保留。仅允许当前清单可核验的独立原件，删除前复查身份。原 A3 用停止证据即可删除任意名称的风险已收紧，默认禁止引擎删除，需受信宿主对本次尝试独占存储、核对原申请、节点、停止证据、版本与忙状态。仅在 A3 假服务验证正反例，无真实删除。缺真实独占存储证明与删除后复核，不提供此操作入口。
+
 ## 当前检查点
 
-上一笔已回读提交 `be70584bdb23adeea7aceca600b0003a20253e70`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 03b，在 overview.js 与 tests_browser 走完五项合成队列，复跑 B2/B8/Node。后续 05 优先核对清理目录中未登记文件和引擎共享目标。
+上一笔已回读提交 `a4abf93aa809d8b6d5a0d601f3d32800f54c46a2`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 03b 以 overview.js、tests_browser 验收五模型仅本地合成排队，复跑 B2、B8、Node。

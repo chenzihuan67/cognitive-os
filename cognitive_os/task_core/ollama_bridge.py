@@ -182,19 +182,33 @@ class OllamaBridge:
             core.lost(ticket)
             raise
 
-    def delete_stopped_model(self, core, task, attempt, *, model, confirmed):
-        """Delete model on loopback Ollama only after failed/cancelled install is confirmed stopped."""
-        if not isinstance(core, Core) or confirmed is not True:
-            raise PermissionError("explicit cleanup confirmation required")
+    def delete_stopped_model(self, core, task, attempt, *, model, confirmed, exclusive_store=None):
+        """A stopped pull alone never proves exclusive ownership of an engine tag.
+
+        The trusted host must hold an exclusive, attempt-owned store throughout
+        deletion, including checks for shared or pre-existing assets. No such
+        provider is installed by default or exposed via Studio or MCP.
+        """
+        if not isinstance(core, Core) or confirmed is not True or not callable(exclusive_store):
+            raise PermissionError("explicit confirmation and isolated store required")
         identifier(task)
         identifier(attempt)
-        status = core.status(core.owner, task)
-        if status["state"] not in ("failed", "cancelled"):
-            raise PermissionError("can only delete model for failed or cancelled install")
         rec = core.attempt_record(core.owner, task, attempt)
-        if rec["ended"] is None or not rec["stop_source"]:
-            raise PermissionError("attempt stop not verified")
-        self._request_json("DELETE", "/api/delete", {"name": model})
+        if rec["node"] != PULL_NODE or rec["ended"] is None or not rec["stop_source"]:
+            raise PermissionError("no stopped pull evidence")
+        with exclusive_store(self.host, self.port, task, attempt, model) as expected_digest:
+            spec = json.dumps({"model": model, "digest": expected_digest}, sort_keys=True).encode()
+            if rec["pin"] != pull_pin(model, expected_digest) or rec["input_hash"] != digest(spec):
+                raise PermissionError("wrong cleanup target")
+            with core._transaction(False) as db:
+                status = db.execute("SELECT state,current_attempt,spec FROM tasks WHERE id=?", (task,)).fetchone()
+                if (status[0] not in ("failed", "cancelled") or status[1] != attempt
+                        or json.loads(status[2])["capability"] != "model.install.v1" or engine_busy(core.path)):
+                    raise PermissionError("cleanup refused")
+            self._verify_model_digest(model, expected_digest)
+            result = self._request_json("DELETE", "/api/delete", {"name": model})
+            if result:
+                raise ValueError("unexpected cleanup response")
         return {"deleted": True, "model": model, "task": task, "attempt": attempt}
 
     def chat(self, model, expected_digest, messages, *, before_send):

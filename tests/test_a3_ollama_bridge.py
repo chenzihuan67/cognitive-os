@@ -188,7 +188,27 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.core.confirm_stopped("owner", t1, st1["current_attempt"], session=rec1["session_ref"],
                                   evidence_hash=digest(b"stopped-pull"), verified_stopped=True)
         self.assertFalse(engine_busy(self.core.path))
-        self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model, confirmed=True)
+        from contextlib import contextmanager
+
+        @contextmanager
+        def isolated(host, port, task, attempt, model):
+            self.assertEqual((host, port), self.server.server_address)
+            self.assertEqual((task, attempt), (t1, st1["current_attempt"]))
+            yield self.digest
+
+        with self.assertRaises(PermissionError):
+            self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model, confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model="other:1b",
+                                             confirmed=True, exclusive_store=isolated)
+        self.state.show_digest = "0"*64
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model,
+                                             confirmed=True, exclusive_store=isolated)
+        self.assertFalse(self.state.deleted)
+        self.state.show_digest = self.digest
+        self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model,
+                                         confirmed=True, exclusive_store=isolated)
         self.assertEqual(self.state.deleted, [self.model])
 
         # Wrong digest on /api/show -> UnconfirmedVersion -> unknown & leases held.

@@ -78,3 +78,27 @@ class Catalog(SyntheticInstallFixture):
         with self.assertRaises(PermissionError):
             self.run_queue(entries)
         self.assertIsNone(self.core.status("owner", entries[0]["task"])["current_attempt"])
+
+    def test_cleanup_validates_entire_manifest_before_first_removal(self):
+        info = self.ready_install("21"*16)
+        done = install.execute(self.core, info["task"], self.source)
+        task, attempt = info["task"], done["attempt"]
+        install.review(self.core, task, attempt=attempt, receipt_digest=done["receipt_digest"],
+                       accept=False, confirmed=True)
+        folder = install.staged_dir(self.core.path, attempt)
+        extra = folder / "z-unrelated"
+        extra.write_bytes(b"unrelated")
+        with self.assertRaises(ValueError):
+            install.cleanup_attempt(self.core, task, attempt, confirmed=True)
+        self.assertEqual(extra.read_bytes(), b"unrelated")
+        extra.unlink()
+        weights = folder / "weights.bin"
+        weights.write_bytes(b"!"*len(self.files["weights.bin"]))
+        with self.assertRaises(ValueError):
+            install.cleanup_attempt(self.core, task, attempt, confirmed=True)
+        self.assertEqual((folder / "config.json").read_bytes(), self.files["config.json"])
+        self.assertTrue(weights.exists())
+        weights.write_bytes(self.files["weights.bin"])
+        result = install.cleanup_attempt(self.core, task, attempt, confirmed=True)
+        self.assertEqual(result["removed_files"], sorted(self.files))
+        self.assertFalse(folder.exists())
