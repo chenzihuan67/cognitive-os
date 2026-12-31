@@ -530,6 +530,34 @@ async function documentsPanel(list) {
       deadline:Math.floor(Date.now()/1000)+1800};
     await changeDoc(pending);
   }, "primary");
+  const noteKinds = {interpretation:"解释", opinion:"意见", fact:"本人核实的事实"};
+  const noteStates = {active:"有效", conflicting:"存在矛盾", unknown:"尚不确定", retracted:"已撤回", retired:"已退出"};
+  function options(parent, name, values) {
+    const field = el("select", "");
+    field.setAttribute("aria-label", name);
+    for (const [id, label] of Object.entries(values)) {
+      const option = el("option", label);
+      option.value = id;
+      field.append(option);
+    }
+    parent.append(field);
+    return field;
+  }
+  function ownerNote(parent, hit) {
+    const kind = options(parent, "记录类型", noteKinds);
+    const content = input(parent, "我的记录");
+    const confirmed = input(parent, "已核实来源、类型与内容并同意长期保存", "checkbox");
+    button(parent, "保存我的记录", async () => {
+      if (!confirmed.checked || !content.value.trim()) {
+        status.textContent = "请先填写自己的记录，并确认来源和记录类型。";
+        return;
+      }
+      await request("sourceNote", {operation:"record", task:hit.task, index:hit.index,
+        input_hash:hit.input_hash, artifact_digest:hit.artifact_digest, kind:kind.value,
+        content:content.value.trim(), confirmed:true});
+      await reload();
+    });
+  }
   const query = input(card, "检索已验收资料", "search");
   const results = el("div", "");
   results.id = "citationResults";
@@ -541,19 +569,53 @@ async function documentsPanel(list) {
       const result = el("div", "", "row");
       result.append(el("strong", m.source_label + " · " + m.version + " · " + locationName(m.location)),
         el("p", m.text));
-      const evidence = el("small", "");
+      const evidence = el("div", "");
       button(result, "核对原件", async () => {
         evidence.textContent = "";
         const citation = await post({operation:"cite", task:m.task, index:m.index,
           input_hash:m.input_hash, artifact_digest:m.artifact_digest});
         evidence.textContent = "原件 SHA-256 " + citation.content_digest + " · " +
           (Array.isArray(citation.original) ? JSON.stringify(citation.original) : citation.original);
+        if (m.retention === "long_term") ownerNote(evidence, m);
       });
       result.append(evidence);
       results.append(result);
     }
   });
   card.append(results);
+  const {notes} = await request("sourceNote", {operation:"list"});
+  if (notes.length) card.append(el("strong", "我的记录与来源"));
+  for (const note of notes) {
+    const row = el("div", "", "row");
+    row.dataset.noteStatus = note.status;
+    row.append(el("strong", noteKinds[note.kind] + " · " + noteStates[note.status]),
+      el("small", note.source_ref + " · " + note.citation.version + " · " + locationName(note.citation.location)),
+      el("p", note.content));
+    if (note.status_reason) row.append(el("small", "原因 · " + note.status_reason));
+    const ref = {id:note.id, expected:note.entry_digest};
+    const original = el("p", "");
+    button(row, "回查记录来源", async () => {
+      original.textContent = "";
+      const citation = await request("sourceNote", {operation:"source", ...ref});
+      original.textContent = "来源 " + citation.content_digest + " · " + JSON.stringify(citation.original);
+    });
+    row.append(original);
+    if (!["retracted","retired"].includes(note.status)) {
+      const next = options(row, "新状态", {unknown:"尚不确定", conflicting:"存在矛盾", retracted:"撤回", retired:"退出"});
+      const reason = input(row, "变更理由");
+      const ok = input(row, "确认变更，撤回或退出后不可恢复为有效", "checkbox");
+      button(row, "更新记录状态", async () => {
+        if (!reason.value.trim() || !ok.checked) {
+          status.textContent = "请填写变更理由并明确确认。";
+          return;
+        }
+        await request("sourceNote", {operation:"status", ...ref, new_status:next.value,
+          reason:reason.value.trim(), confirmed:true});
+        await reload();
+      });
+    }
+    card.append(row);
+  }
   const {documents} = await post({operation:"list", summary:true});
   for (const doc of documents) {
     const task = doc.task;

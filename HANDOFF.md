@@ -506,6 +506,10 @@ tests/test_v4_clearance.py 实测原始输入及提取全文均移除，新冷�
 
 `python3 -B -m unittest tests.test_v4_clearance tests.test_a9_research_domain tests.test_b4_documents_assets tests.test_task_migration tests.test_a8_update_recovery_faults tests.test_v4_sources tests.test_v4_notes tests.test_c2_c7_c9_workflow_cognition` 41/41（7.260 s），0 失败、错误、跳过。git diff --check 通过。仅本机 sourceNote 受理长期资料真实命中，要求明确确认类型与内容，绑定原文摘要、版本、位置和任务回执。拒绝远程角色、临时资料和未确认晋升。并发状态修改按旧摘要核对，仅一次成功。保留变更理由与旧摘要，撤回后拒绝恢复为有效。冷备核对记录身份、版本、来源及引用，篡改时停止。语义判断仍归所有者，未证明知识本身为真。
 
+### V4-40a VERIFIED · 来源到解释再到撤回
+
+使用上列 Chromium，设置 STUDIO_CHROMIUM_EXECUTABLE 指向本机浏览器绝对路径，PYTHONDONTWRITEBYTECODE=1。 `python3 -m tests_browser.v4_documents` 1/1 通过，06c 的 Node 命令 411/411（2672.195634 ms），无失败、错误或跳过。git diff --check 通过。从长期原件命中并回查后才出现记录选项，默认解释，未勾选不写入。实际在 390 宽度保存解释、重载核对原件、说明理由并撤回、再次重载核对不可重新激活。原文与个人解释分开显示，未自动把提取结果当事实。临时路径不显示长期记录按钮。
+
 ## 当前检查点
 
-上一笔已回读提交 `d88bb582f068c9b413a28fd0ba4174ab96d24497`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 40 在 overview.js 和 tests_browser 从原件回查显式写入解释、再次核实与撤回，复跑资料 E2 和 Node。
+上一笔已回读提交 `8a740896903de3f87c810eef50dd104f4c59e71a`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 51，在 task_core/archive.py 和测试核对对话冷备原件与回执损坏，随后新检出全量复验。仅隔离实例，保留 E3 门槛。

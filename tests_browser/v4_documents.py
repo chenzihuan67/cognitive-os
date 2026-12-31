@@ -75,6 +75,42 @@ def main():
             click("检索原文")
             expect(panel).to_contain_text("没有匹配的已验收资料")
             assert path.read_bytes() == original
+            assert panel.get_by_label("记录类型").count() == 0
+
+            # Independent long-term evidence. No automatic fact or private note.
+            page.set_viewport_size({"width": 390, "height": 844})
+            panel.get_by_label("来源代号").fill("long_lived")
+            panel.get_by_label("选择文件").set_input_files(path)
+            click("登记资料")
+            click("授权本机解析")
+            click("执行解析")
+            click("预览解析结果")
+            panel.get_by_label("独立核对条数").fill("2")
+            click("确认收录")
+            expect(panel.locator("[data-doc-state=accepted]")).to_have_count(2)
+            panel.get_by_label("检索已验收资料").fill("公开样本")
+            click("检索原文")
+            click("核对原件")
+            expect(panel.get_by_label("记录类型")).to_have_value("interpretation")
+            panel.get_by_label("我的记录", exact=True).fill("一种暂定解释")
+            click("保存我的记录")
+            expect(page.locator("#connection")).to_contain_text("请先填写")
+            assert panel.locator("[data-note-status]").count() == 0
+            panel.get_by_label("已核实来源、类型与内容并同意长期保存").check()
+            click("保存我的记录")
+            panel.locator("[data-note-status=active]").wait_for()
+            page.reload()
+            click("回查记录来源")
+            expect(panel.locator("[data-note-status=active]")).to_contain_text(digest(original))
+            panel.get_by_label("新状态").select_option("retracted")
+            panel.get_by_label("变更理由").fill("待更多样本验证")
+            panel.get_by_label("确认变更，撤回或退出后不可恢复为有效").check()
+            click("更新记录状态")
+            expect(panel.locator("[data-note-status=retracted]")).to_contain_text("待更多样本验证")
+            page.reload()
+            expect(panel.locator("[data-note-status=retracted]")).to_contain_text("一种暂定解释")
+            assert panel.get_by_label("新状态").count() == 0
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()
     print("V4_DOCUMENTS_BROWSER_OK")
