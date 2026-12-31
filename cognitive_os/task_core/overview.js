@@ -909,6 +909,41 @@ async function documentsPanel(list) {
       });
       row.append(preview);
     }
+    if (doc.state === "accepted" && doc.kind === "csv" && doc.retention === "long_term") {
+      const totals = el("div", "");
+      totals.setAttribute("aria-live", "polite");
+      const query = {operation:"csv_totals", task, input_hash:doc.input_hash, artifact_digest:doc.artifact_digest};
+      button(row, "按 ID 汇总金额", async () => {
+        totals.replaceChildren();
+        let result;
+        try { result = await post(query); }
+        catch {
+          totals.append(el("p", "无法核对。请确认原件与回执一致，表头为 id,amount，金额为整数或空白。"));
+          return;
+        }
+        const view = JSON.parse(result.payload);
+        totals.append(el("small", "已核对 " + view.rows.length + " 组 · 仅汇总已知金额，全部缺失显示未知。"));
+        for (const group of view.rows) {
+          const detail = el("details", "");
+          detail.append(el("summary", group.id + " · 已知合计 " + (group.known_sum ?? "未知") +
+            " · 缺失 " + group.missing + " / " + group.rows),
+            el("small", "原件逻辑记录 " + group.records.join("、")));
+          totals.append(detail);
+        }
+        totals.append(el("small", "汇总文件摘要 " + result.digest));
+        button(totals, "下载汇总 JSON", async () => {
+          const checked = await post(query);
+          if (checked.digest !== result.digest || checked.payload !== result.payload) throw Error();
+          const url = URL.createObjectURL(new Blob([checked.payload], {type:"application/json"}));
+          const link = el("a", "");
+          link.href = url;
+          link.download = "totals-" + task + ".json";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+      });
+      row.append(totals);
+    }
     if (doc.originals_cleared) row.append(el("small", "已清场，仅保留抽象记录及核验摘要。"));
     else if (doc.retention === "temporary_study" && doc.state === "accepted") {
       const note = input(row, "保留的抽象经验");

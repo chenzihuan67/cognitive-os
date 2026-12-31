@@ -396,12 +396,65 @@ def cite(path, task, *, index, input_hash, artifact_digest):
                     input_hash=input_hash, artifact_digest=artifact_digest)
 
 
+def csv_totals(path, task, *, input_hash, artifact_digest):
+    """Read-only grouped view of verified long-term CSV records, not a new approval."""
+    from ..studio_tools import report
+    with selecting(path):
+        doc = inspect(path, task)
+        if (doc["state"] != "accepted" or doc["kind"] != "csv" or doc["retention"] != "long_term"
+                or doc["input_hash"] != input_hash or doc["artifact_digest"] != artifact_digest
+                or not doc.get("units")):
+            raise PermissionError("accepted long-term CSV required")
+        raw = _read(_obj_path(path, "inputs", input_hash), input_hash)
+    content = json.loads(raw)["text"].encode()
+    # The original Studio calculator reads raw bytes. Independently group the
+    # accepted parser's logical records, including missing values and signed sums.
+    calculated = json.loads(report(content))
+    grouped = {}
+    for number, unit in enumerate(doc["units"], 1):
+        cells = json.loads(unit["text"])
+        if unit["location"] != {"record": number} or type(cells) is not list or len(cells) != 2:
+            raise ValueError("invalid record location or shape")
+        if number == 1:
+            if cells != ["id", "amount"]:
+                raise ValueError("expected id,amount")
+            continue
+        name, value = cells
+        if (type(name) is not str or not name.strip() or type(value) is not str
+                or (value and not re.fullmatch("-?[0-9]{1,18}", value))):
+            raise ValueError("invalid accepted amount")
+        amounts, records = grouped.setdefault(name, ([], []))
+        records.append(number)
+        if value:
+            amounts.append(int(value))
+    rows = []
+    for name, (amounts, records) in sorted(grouped.items()):
+        total = sum(amounts) if amounts else None
+        counts = dict(rows=len(records), missing=len(records) - len(amounts))
+        expected = dict(known_sum=total, **counts)
+        if json.dumps(calculated.get(name), sort_keys=True) != json.dumps(expected, sort_keys=True):
+            raise ValueError("calculation disagrees with accepted records")
+        # Decimal text preserves full precision in browsers and downstream JSON readers.
+        rows.append(dict(id=name, known_sum=str(total) if total is not None else None,
+                         records=records, **counts))
+    if not rows or len(rows) != len(calculated):
+        raise ValueError("mismatched report groups")
+    view = dict(schema="csv-totals:1", task=task, input_hash=input_hash, artifact_digest=artifact_digest,
+                source_label=doc["source_label"], version=doc["version"], content_digest=digest(content),
+                rows=rows)
+    payload = json.dumps(view, ensure_ascii=False, sort_keys=True, indent=2)
+    return dict(payload=payload, digest=digest(payload.encode()))
+
+
 def command(path, args):
     if type(args) is not dict:
         raise ValueError("invalid command")
     core = _owner_core(path)
     op = args.get("operation")
     from .control import _fields
+    if op == "csv_totals":
+        _fields(args, "task", "input_hash", "artifact_digest")
+        return csv_totals(path, args["task"], input_hash=args["input_hash"], artifact_digest=args["artifact_digest"])
     if op == "cite":
         _fields(args, "task", "index", "input_hash", "artifact_digest")
         return cite(path, args["task"], index=args["index"], input_hash=args["input_hash"],

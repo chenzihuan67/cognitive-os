@@ -1,0 +1,65 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import time
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+from cognitive_os.task_core import Core, digest, document_domain as docs
+from init_instance import initialize
+
+DATA = '\ufeffid,amount\r\n"x,y",9007199254740993\r\n"x,y",2\r\nz,-5\r\nz,5\r\nz,\r\nmissing,\r\n'
+
+
+class Totals(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.core = Core(initialize(root / "lab"), "owner")
+        self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+
+    def prepare(self, data=DATA, retention="long_term"):
+        until = int(time.time()) + 600
+        item = docs.submit(self.core, uuid4().hex, kind="csv", content_bytes=data.encode(),
+                           retention=retention, deadline=until)
+        task = item["task"]
+        docs.authorize(self.core, task, fingerprint=item["fingerprint"], pin=item["pin"],
+                       until=until, confirmed=True)
+        ready = docs.execute(self.core, task)
+        ref = dict(operation="csv_totals", task=task, input_hash=item["input_hash"],
+                   artifact_digest=ready["artifact_digest"])
+        with self.assertRaises(PermissionError):
+            docs.command(self.core.path, ref)
+        docs.review(self.core, task, attempt=ready["attempt"], artifact_digest=ready["artifact_digest"],
+                    expected_units=ready["unit_count"], accept=True, confirmed=True)
+        return ref
+
+    def test_exact_totals_and_receipt_recheck(self):
+        ref = self.prepare()
+        before = self.core.events("owner", ref["task"])
+        result = docs.command(self.core.path, ref)
+        self.assertEqual(result["digest"], digest(result["payload"].encode()))
+        view = json.loads(result["payload"])
+        self.assertEqual(view["content_digest"], digest(DATA.encode()))
+        self.assertEqual(view["rows"], [
+            dict(id="missing", known_sum=None, missing=1, rows=1, records=[7]),
+            dict(id="x,y", known_sum="9007199254740995", missing=0, rows=2, records=[2, 3]),
+            dict(id="z", known_sum="0", missing=1, rows=3, records=[4, 5, 6])])
+        self.assertEqual(self.core.events("owner", ref["task"]), before)
+        with patch("cognitive_os.studio_tools.report", return_value=b'{}'), self.assertRaises(ValueError):
+            docs.command(self.core.path, ref)
+        for field in ("input_hash", "artifact_digest"):
+            with self.assertRaises(PermissionError):
+                docs.command(self.core.path, dict(ref, **{field: "0"*64}))
+        docs._obj_path(self.core.path, "inputs", ref["input_hash"]).write_bytes(b"bad")
+        with self.assertRaises(ValueError):
+            docs.command(self.core.path, ref)
+
+    def test_retention_and_invalid_amount(self):
+        for mode in ("temporary_study", "pure_delegation"):
+            ref = self.prepare(retention=mode)
+            with self.assertRaises(PermissionError):
+                docs.command(self.core.path, ref)
+        invalid = self.prepare("id,amount\na,1.5\n")
+        with self.assertRaises(ValueError):
+            docs.command(self.core.path, invalid)

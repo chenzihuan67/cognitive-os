@@ -671,6 +671,23 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 23b 同命令附加 tests.test_v4_workflow，20/20（6.001 s），无失败、错误、跳过，git diff --check 通过。同一包在授权到期和任务截止两时点分别复核，原件待验收仍保留。
 
+### V4-60b · R4 独立远端复验
+
+新目录 git clone --depth 30 --single-branch -b dev/unified-task-core-20270101-t0b，干净 HEAD 2c474846d87057d8ad116f7c801ff2c0cf149216，父 b1f0504，树 6be7b02dcfe5dd22c1d1fd34575de6c597ed8747。相对 b137022 共 35 文件 +1727/−205，git diff --check 通过，结束后 status --porcelain 空。Linux Python 3.12.14、Node 24.22.3、Chromium 156.0.8078.79。以下四组并行运行，不包含下一节的 CSV 新增功能。
+
+- R2 Python 专项命令末尾增加 tests.test_v4_budget tests.test_v4_continuation tests.test_v4_portability tests.test_v4_compare tests.test_v4_drafts，186/186（86.964 s）。
+- R2 旧八模块（python3，含 60a 测试同步修正）246/246（159.614 s）。
+- 迁移探针 7/7，tests.probe_v4_continuity 通过，R2 JS 语法和 411/411（6037.363 ms）。
+- STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium，R2 原 11 套尾部追加 v4_compare v4_drafts，13/13。
+
+各组 0 失败、错误、跳过。Windows 专项单独见 57a，不属于此组。
+
+### V4-10a · 从已收录 CSV 生成可复核的汇总
+
+仅本机已验收长期资料。复用旧 Studio report 的 id,amount 计算，独立从已验收逻辑记录核对每组行数、空值、带符号整数合计和原记录号。页面显式选择后生成只读视图，下载前重读原件，导出 JSON 附源版本和回执标识，合计用十进制字符串或 null。没有新执行账本、独立报告验收或自动晋升。
+
+`python3 -B -m unittest tests.test_v4_csv tests.test_v4_sources tests.test_b4_documents_assets tests.test_v4_clearance tests.test_v4_notes` 14/14（9.853 s），`node --test tests/*.mjs` 411/411（5211.587 ms），同 60b Chromium 运行 v4_csv、v4_documents 2/2。无失败、错误、跳过，JS 语法及 diff --check 通过。320 宽度实际上传、授权、解析、收录、重载和下载，复核 9007199254740995、缺失与零、文件和来源摘要。不支持任意表头、小数或跨项目归档。
+
 ## 当前检查点
 
-上一笔已回读提交 `b1f050450afe0f8826f3f0258b265b393829ea64`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 60，远端独立复验含修正夹具、预算、对照、草稿与接力包的最新树。
+上一笔已回读提交 `2c474846d87057d8ad116f7c801ff2c0cf149216`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 49，核对预留房间、能力门控和禁用原因，未获资格不得启用。

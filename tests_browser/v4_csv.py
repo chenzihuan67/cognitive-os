@@ -1,0 +1,68 @@
+"""Real file input and download, no persistent user instance."""
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, digest, document_domain as docs
+from init_instance import initialize
+from tests.test_v4_csv import DATA
+
+
+def main():
+    with TemporaryDirectory() as tmp, ExitStack() as stack, sync_playwright() as pw:
+        root = Path(tmp)
+        config = initialize(root / "lab")
+        core = Core(config, "owner")
+        core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        http, url, _, _ = stack.enter_context(ship.workspaces(config.parent, root, remote_port=0,
+                                                               observe_performance=False))
+        thread = Thread(target=http.serve_forever, args=(0.02,))
+        thread.start()
+        stack.callback(thread.join)
+        stack.callback(http.shutdown)
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            page = browser.new_page(viewport={"width": 320, "height": 820})
+            page.goto(url)
+            panel = page.locator("#documentPanel")
+
+            def click(label):
+                panel.get_by_role("button", name=label, exact=True).click()
+
+            source = root / "sample.csv"
+            source.write_bytes(DATA.encode())
+            panel.get_by_label("选择文件").set_input_files(source)
+            panel.get_by_label("来源代号").fill("totals")
+            for label in ("登记资料", "授权本机解析", "执行解析", "预览解析结果"):
+                click(label)
+            panel.get_by_label("独立核对条数").fill("7")
+            click("确认收录")
+            panel.locator("[data-doc-state=accepted]").wait_for()
+            page.reload()
+            click("按 ID 汇总金额")
+            expect(panel).to_contain_text("missing · 已知合计 未知")
+            expect(panel).to_contain_text("z · 已知合计 0 · 缺失 1 / 3")
+            panel.get_by_text("x,y · 已知合计 9007199254740995", exact=False).click()
+            expect(panel.get_by_text("原件逻辑记录 2、3")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            with page.expect_download() as download:
+                click("下载汇总 JSON")
+            raw = download.value.path().read_bytes()
+            expect(panel).to_contain_text(digest(raw))
+            result = json.loads(raw)
+            assert result["rows"][1]["known_sum"] == "9007199254740995"
+            assert result["content_digest"] == digest(DATA.encode()) == digest(source.read_bytes())
+            assert result["task"] == panel.locator("[data-doc-state=accepted]").get_attribute("data-document")
+        finally:
+            browser.close()
+    print("V4_CSV_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()
