@@ -10,11 +10,18 @@
   "pr": 6,
   "experimentBranch": "experiment/model-clean-recovery-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Owner authorized publication. Designated PR #6 fast-forwarded and exact remote head verified. Frozen 1316 Python (1238 passed,78 skipped),403 JS,8 browser suites, archive probe. Independently recreated exact archive SHA256 e72537ea3a6cf18adb472ef55d8caa059e3c83bc15538162c57558c7ec5a134b size 6459535. Signer/workflow unchanged; no main merge.",
-  "next": "Submit request.json via existing isolated signer. Verify immutable release assets and live device separately; do not claim Windows installed.",
+  "status": "Signed publication COMPLETE (workflow 52995367446 all steps success), release ship-signed-0339ea93b26be42d75e66506c4179a9a56abb064, actual signed manifest ZIP 6459535 bytes SHA256 4cee797d810fd431cb8c953fa101fc92080f3bfd51329a8e83fedaf74dea67ca; 1212 ZIP entries content and file permissions identical to local frozen source (ZIP timestamps differ UTC/JST); ZIP integrity and extracted SHIP_HEALTH_OK. Signature 64 bytes and actual owner verification remains device-side. Feed request verified exact. No main merge, no Windows install assertion.",
+  "next": "Observe Windows actual verification/activation when connected. Owner requests continued development; next improvements only isolated branch, no next auto-publish without distinct verified candidate.",
   "candidateTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
   "experimentHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
   "experimentTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
   "verifiedAt": "2026-12-31T15:41:25.973Z",
-  "releasedAt": "2026-12-31T15:59:59.061Z"
+  "releasedAt": "2026-12-31T15:59:59.061Z",
+  "publication": {
+    "commit": "0339ea93b26be42d75e66506c4179a9a56abb064",
+    "run": 52995367446,
+    "tag": "ship-signed-0339ea93b26be42d75e66506c4179a9a56abb064",
+    "archiveSHA256": "4cee797d810fd431cb8c953fa101fc92080f3bfd51329a8e83fedaf74dea67ca",
+    "archiveSize": 6459535
+  }
 }
