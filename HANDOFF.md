@@ -142,6 +142,14 @@ python -B -m unittest tests.test_studio_personal_models.LocalModels.test_pull_pr
 
 instance_archive.validate 对固定 tasks.sqlite3 使用原只读冷备路径、SQLite 完整性和外键检查，核对版本 3、实际表与索引、单一权威、任务与尝试、精确租约、停止证据、验收回执。实际临时副本恢复后 unknown 与租约不变，原库字节未变。版本 999、丢失独占索引、部分资源、缺审核、混库均拒绝。CLI-01 前两条命令分别 38/38（2.595 s）与准入 6/7（1 项阻塞，退出 1）；`python -B -m unittest tests.test_instance_archive` 10/10（0.275 s），单测均零错误、失败、跳过。仅隔离冷备，不改旧实例。
 
+### T1a-Hold-01 VERIFIED · 升级阻止条件
+
+原 unresolved 入口使用只读快照，发现 admitted、running、unknown、cancel_requested、未结束尝试或未释放资源即阻止切换；混库、结构异常或缺少停止记录按不可用处理。未改签名、信任、发布或版本选择逻辑。
+```sh
+python -B -m unittest tests.test_ship_studio_hold tests.test_remote_update tests.test_demand_routing
+```
+旧升级、保护和调度测试 45/45，70.903 s。旧更新套件仅临时目录及内存生成的一次性测试密钥和合成包，无正式签名或部署。CLI-01 三条命令依次为专项 42/42（3.228 s），准入 7/7（退出 0），冻结回归 246/246（82.972 s），各组失败、错误、跳过均为 0，存在重叠不相加。7 项限状态投影和保护，不代表完整迁入。
+
 ## 当前检查点
 
-上一笔已回读提交 `784c20950d77157ab40bac5f1c0c3487a98379bd`。T1a-Archive-01 VERIFIED。下一 T1a-Hold-01 限 ship_update.py 原 unresolved 入口、task_core/inspection.py 和合成测试，保护活动、未知、取消待核对及异常状态，原签名与选择逻辑不得动。重跑 CLI-01 命令及升级保护专项。
+上一笔已回读提交 `a472af4cea38903c4afb5ff067cc182e7e73c0bb`。T1a 五项读取与保护增量 VERIFIED，完整生产迁入 WIP。下一 T1a-Integration-01 在 tests/test_task_migration.py 做独立工作台与 CLI 并发、跨进程重开、备份恢复和真实 CPU 驱动同一任务的联合验收。按 CLI-01 命令核查，不接真实模型和远程，不发布。

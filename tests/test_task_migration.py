@@ -267,3 +267,74 @@ class Archive(Instance):
         self.core.path.with_name("jobs.sqlite3").touch()
         with self.assertRaises(MixedAuthority):
             self.validate()
+
+
+class UpdateHold(Instance):
+    def hold(self):
+        from cognitive_os.ship_update import update_hold
+        return update_hold(self.config)
+
+    def test_reopen_unknown_and_cancel_hold_until_exact_owner_stop(self):
+        from cognitive_os.ship_update import unresolved
+        self.assertIsNone(self.hold())
+        self.assertTrue(unresolved(self.config, control_gpu_only=True))
+        pin = digest(b"fixture")
+        ticket = self.core.claim(self.task, "fixture", pin)
+        self.assertEqual(self.hold(), "unresolved_tasks")
+        self.core.dispatch(ticket, "fixture", pin, b"in", "session")
+        self.assertEqual(self.hold(), "unresolved_tasks")
+        self.core.lost(ticket)
+        reopened = Core(self.config, "owner")
+        self.assertEqual(self.hold(), "unresolved_tasks")
+        reopened.cancel("owner", self.task)
+        self.assertEqual(self.hold(), "unresolved_tasks")
+        reopened.confirm_stopped("owner", self.task, ticket.attempt, session="session",
+                                 evidence_hash=digest(b"checked"), verified_stopped=True)
+        self.assertIsNone(self.hold())
+        with reopened._transaction() as db:
+            db.execute("DELETE FROM stops")
+        self.assertEqual(self.hold(), "state_unavailable")
+        self.assert_single()
+
+    def test_mixed_authority_and_unsupported_version_are_unavailable(self):
+        with self.core._transaction() as db:
+            db.execute("PRAGMA user_version=999")
+        self.assertEqual(self.hold(), "state_unavailable")
+        self.core.path.with_name("studio.sqlite3").touch()
+        self.assertEqual(self.hold(), "state_unavailable")
+
+    def test_task_projection_cannot_hide_live_attempt_or_lease(self):
+        self.core.claim(self.task, "fixture", digest(b"fixture"))
+        with self.core._transaction() as db:
+            db.execute("UPDATE tasks SET state='failed'")
+        self.assertEqual(self.hold(), "unresolved_tasks")
+        with self.core._transaction() as db:
+            db.execute("UPDATE leases SET released=1")
+        self.assertEqual(self.hold(), "unresolved_tasks")
+
+    def test_no_engine_payload_access_or_writes(self):
+        import sqlite3
+        from unittest.mock import patch
+        connect = sqlite3.connect
+        blocked = []
+
+        def guard(operation, table, column, *rest):
+            if operation == sqlite3.SQLITE_READ and (
+                    table in ("events", "artifacts", "workflows", "grants", "reviews")
+                    or column in ("spec", "input_hash", "session_ref", "worker_hash", "node", "pin")):
+                blocked.append((table, column))
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        def observe(target, *args, **kwargs):
+            db = connect(target, *args, **kwargs)
+            if target != ":memory:":
+                db.set_authorizer(guard)
+            return db
+
+        original = self.core.path.read_bytes()
+        with patch.object(sqlite3, "connect", side_effect=observe):
+            self.assertIsNone(self.hold())
+        self.assertFalse(blocked)
+        self.assertEqual(self.core.path.read_bytes(), original)
+        self.assert_single()

@@ -585,6 +585,11 @@ class ReleaseStore:
 
 def unresolved(instance, *, control_gpu_only=False):
     # Read the durable ledgers, never inspect arbitrary host paths.
+    from .task_core import inspection
+    path = inspection.existing(instance)
+    if path is not None:
+        # No legacy companion may start engine work in a core instance.
+        return control_gpu_only or inspection.unresolved(path)
     for filename,query in (('studio.sqlite3',"SELECT 1 FROM tasks WHERE state IN ('running','unknown') LIMIT 1"),
                            ('jobs.sqlite3',None)):
         if control_gpu_only and filename != 'jobs.sqlite3':

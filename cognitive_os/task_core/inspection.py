@@ -130,3 +130,25 @@ def jobs(path, *, details=False, installs_only=False):
                     continue
             results.append(item)
         return results
+
+
+def unresolved(path):
+    """Read only execution metadata, never task inputs, model tags or workspace data."""
+    with readonly(path) as db:
+        for state, in db.execute("SELECT DISTINCT state FROM tasks"):
+            if state not in STATES:
+                raise ValueError("unknown task state")
+            if state in ACTIVE:
+                return True
+        # Redundant checks are intentional: a damaged task projection must not
+        # permit restart over a live worker or a lease missing a stop record.
+        if db.execute("SELECT 1 FROM leases WHERE released IS NULL LIMIT 1").fetchone():
+            return True
+        if db.execute("SELECT 1 FROM attempts WHERE ended IS NULL LIMIT 1").fetchone():
+            return True
+        if db.execute("""SELECT 1 FROM attempts a LEFT JOIN stops s ON s.attempt=a.id
+            WHERE s.attempt IS NULL OR s.at!=a.ended OR a.phase NOT IN ('review','failed','cancelled')
+            OR s.source NOT IN ('driver_completed','not_sent','owner_verified_stop')
+            OR length(s.evidence_hash)!=64 OR s.evidence_hash GLOB '*[^0-9a-f]*' LIMIT 1""").fetchone():
+            raise ValueError("missing stop evidence")
+        return False
