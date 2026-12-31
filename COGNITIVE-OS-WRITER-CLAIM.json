@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-model-clean-recovery",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T15:23:35.929Z",
@@ -10,10 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/model-clean-recovery-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Targeted engine, queue, retry, permission, rollback and real browser scenario pass; frozen original UI branch remains at b085dfc. Creating independent candidate.",
-  "next": "Windows actual workbench/session, model install and generation and real remote acceptance remain E3 gates. Failed download clean restart needs explicit recovery attempt identity and owner proof, not a retry of ambiguous effect; exact upstream 0.40.18 named removal/mark-and-sweep can preserve shared blobs; partial orphan and history need distinct cleanup proof. Do not bypass install_hold or delete other assets. Signed version unchanged.",
+  "status": "Separate model recovery f134a3a derived from fully tested b085dfc (UI branch unchanged). Managed engine startup and pause without replay; clean target proof, durable old/new attempt mapping and exact residual refusal, no file deletion; real browser mock receipts and targeted tests passed, immutable full-suite currently running. 403 JS verified. Physical cleanup/Windows acceptance explicitly not implemented or asserted.",
+  "next": "Verify exact frozen recovery candidate. Continue research of explicit named model deletion using upstream 0.40.18, partial/orphan isolation, no arbitrary directory cleanup; signed PR still unchanged, no live update without user direction.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "experimentHead": "b085dfc84f0aa3816abc64505b7efaf6c53520fa",
-  "experimentTree": "ed5e74fb28d8d00951bdb4ef8b5d0204a5142724",
-  "releasedAt": "2026-12-31T15:11:24.914Z"
+  "experimentHead": "f134a3a7e07fc77d1a1512ab4ba1a7c9e5855e41",
+  "experimentTree": "94f98af98a6ea54414dc740d77605846672d13f0",
+  "releasedAt": "2026-12-31T15:24:58.962Z"
 }
