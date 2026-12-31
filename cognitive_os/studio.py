@@ -4,9 +4,10 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import time
 import uuid
 
-from . import studio_tools as tools, studio_import, studio_xl as xl
+from . import studio_tools as tools, studio_import, studio_xl as xl, performance
 from .owner_control import read_policy
 from .studio_profiles import managed, profile
 from .private_state import state_database
@@ -630,6 +631,11 @@ class Studio:
             db.execute("UPDATE tasks SET state='running' WHERE id=?",(ident,))
             record(db,ident,"running")
         sent = False
+        # Optional observer, separate from task and asset authority. Start only
+        # after the real task was claimed; never alter execution on a metrics error.
+        meter = getattr(self, "performance", None)
+        started, tick = time.time(), time.monotonic()
+        measurements, outcome = {}, "unknown"
         try:
             def authorized():
                 nonlocal sent
@@ -672,10 +678,12 @@ class Studio:
             elif spec["kind"] == "embedding":
                 # Status and capability reads can outlast a grant. Mark the
                 # request sent only at the boundary of the actual embed call.
-                output = tools.execute(_engine_spec(spec), raw, before_embed=authorized)
+                with performance.capture(measurements):
+                    output = tools.execute(_engine_spec(spec), raw, before_embed=authorized)
             else:
                 authorized()
-                output = tools.execute(_engine_spec(spec),raw)
+                with performance.capture(measurements):
+                    output = tools.execute(_engine_spec(spec),raw)
             require(isinstance(output,bytes) and 0 < len(output) <= tools.LIMIT, "成果为空或超限")
             checksum = digest(output)
             grant_ok = self._grant_at_return(spec)
@@ -689,10 +697,13 @@ class Studio:
                 if current["revoked"] or not grant_ok or not self._policy_at_return(spec):
                     db.execute("UPDATE tasks SET state='cancelled',revoked=1 WHERE id=?",(ident,))
                     record(db,ident,"discarded")
+                    end_state = "cancelled"
                 else:
                     db.execute("UPDATE tasks SET state='review',output=?,hash=? WHERE id=?",
                                (output,checksum,ident))
                     record(db,ident,"review",checksum)
+                    end_state = "review"
+            outcome = end_state
         except Exception as exc:
             ended = spec["kind"] == "text" and isinstance(exc,tools.FinishedTextError)
             ended = ended or (spec["kind"]=="comfy" and isinstance(exc,tools.comfy.EngineFailed))
@@ -703,7 +714,18 @@ class Studio:
                 if spec["kind"] == "text" and not sent:
                     note = "发送前复核未通过，未发送问题。请核对模型版本、资源与许可。"
                 record(db,ident,state,note)
+            outcome = state
             raise
+        finally:
+            if meter is not None:
+                # Even an unavailable observer cannot make a completed task
+                # appear to fail, cause a retry or move its original ledger.
+                try:
+                    meter.record_task(task=ident,spec=spec,started=started,ended=time.time(),
+                                      elapsed=time.monotonic()-tick,outcome=outcome,
+                                      measurements=measurements)
+                except Exception:
+                    pass
 
     def recover(self):
         # Called only after acquiring the exclusive server lock.

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cognitive OS · 性能观测</title><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/remote.css"></head>
+<body class="performance-cockpit"><main>
+<header class="performance-header">
+  <div><small>COGNITIVE OS / 私人运行空间</small><h1>性能观测</h1><p>看看本机正在做什么，以及这段时间的运行表现。</p></div>
+  <a href="/">返回工作台 ↗</a>
+</header>
+<section class="performance-horizon">
+  <div class="row spread"><div><small class="performance-eyebrow">DEVICE / 当前设备</small><h2 id="performanceTitle">等待实测数据</h2></div>
+  <div class="row"><label for="performanceRange">时间回看</label><select id="performanceRange">
+    <option value="3600">最近 1 小时</option><option value="21600">最近 6 小时</option>
+    <option value="86400">最近 24 小时</option><option value="604800">最近 7 天</option></select>
+    <button id="performanceRefresh">刷新</button></div></div>
+  <p id="performanceStatus" role="status">正在读取已有观测，不启动任何模型。</p>
+  <div id="performanceCurrent" class="performance-cards"></div>
+  <div class="performance-active"><h3>此刻的 Studio 任务</h3><p>只显示本工作台账本中的在途任务，不推断其他程序或引擎。</p><div id="performanceActive"></div></div>
+</section>
+<section class="performance-section"><div class="row spread"><h2>设备运行轨迹</h2><small id="performanceHistoryStatus">按真实采样画图 · 空白表示没有观测</small></div>
+<p>显卡利用率、显存、温度、功率均为整卡指标。任务同时发生不等于其独占消耗。</p>
+<div id="performanceCharts" class="performance-charts"></div>
+</section>
+<section class="performance-section"><div class="row spread"><h2>模型实测</h2><small>仅汇总完整核验的文本执行样本</small></div>
+<p>比较模型时仍应考虑任务长度、设置和驻留差别；生成速度来自 Ollama 实际返回值。</p><div id="performanceModels" class="performance-models"></div>
+<h3>运行记录</h3><div id="performanceTasks" class="performance-tasks"></div></section>
+<footer>本地独立观测库 · 最近 7 天 · 不记录提示词、回答、文档或密钥 · 不上传监控数据，不触发模型、权限变更或自动学习。</footer>
+</main><script src="/performance.js"></script></body></html>

@@ -20,6 +20,8 @@ from cognitive_os.studio import Studio
 from init_instance import initialize
 
 
+ORIGINAL_PULL = studio_install.pull
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -63,6 +65,131 @@ class LocalModels(unittest.TestCase):
         self.enterContext(patch.object(studio_tools.inventory,"probe_nvidia",return_value=self.gpu))
         self.enterContext(patch.object(studio_tools.comfy,"discover",return_value=([], "")))
         self.enterContext(patch.object(studio_install.shutil,"disk_usage",return_value=SimpleNamespace(free=1<<36)))
+
+    def queue_status(self):
+        return self.install("personalModelQueueStatus")
+
+    def enqueue_model(self,name):
+        return self.install("personalModelEnqueue",name=name,pin=sha(self.pinData[name]),confirmed=True)
+
+    def wait_queue(self,predicate):
+        import time
+        end=time.monotonic()+10
+        while time.monotonic()<end:
+            current=self.queue_status()
+            if predicate(current):
+                return current
+            time.sleep(.01)
+        self.fail("queue state did not arrive: "+repr(current))
+
+    def test_model_queue_serial_download_and_waiting_cancel(self):
+        first,second,third=self.models[:3]
+        entered,release=Event(),Event()
+        requests=[]
+        def blocked(name):
+            requests.append(name)
+            if name==first:
+                studio_install.report("downloading",3,10)
+                entered.set()
+                self.assertTrue(release.wait(5))
+            self.download(name)
+        self.pull.side_effect=blocked
+        try:
+            self.enqueue_model(first)
+            self.assertTrue(entered.wait(4))
+            second_id=self.enqueue_model(second)["items"][-1]["id"]
+            self.enqueue_model(third)
+            with self.assertRaises(Denied):
+                self.enqueue_model(third)
+            rows=self.queue_status()["items"]
+            self.assertEqual([i["state"] for i in rows],["running","queued","queued"])
+            self.assertEqual(rows[0]["phase"],"downloading")
+            self.assertEqual(rows[0]["progress"]["completed"],3)
+            self.assertEqual(rows[0]["progress"]["total"],10)
+            self.install("personalModelQueueCancel",id=second_id)
+            self.assertEqual(requests,[first])
+        finally:
+            release.set()
+        result=self.wait_queue(lambda q:[i["state"] for i in q["items"]]==["complete","cancelled","complete"])
+        self.assertEqual(requests,[first,third])
+        self.assertEqual(set(self.a.pins("personal"))-set(self.original["personal"]),{first,third})
+        self.assertFalse(result["paused"])
+
+    def test_model_queue_uncertain_install_blocks_later_jobs(self):
+        first,second=self.models[:2]
+        entered,release=Event(),Event()
+        def fail(name):
+            entered.set()
+            release.wait(5)
+            raise ValueError("unknown transfer result")
+        self.pull.side_effect=fail
+        try:
+            self.enqueue_model(first)
+            self.assertTrue(entered.wait(4))
+            self.enqueue_model(second)
+        finally:
+            release.set()
+        result=self.wait_queue(lambda q:q["paused"] and q["items"][0]["state"]=="needs_review")
+        self.assertEqual(result["items"][1]["state"],"queued")
+        self.assertEqual(self.pull.call_count,1)
+        with self.assertRaises(Denied):
+            self.install("personalModelQueueResume",confirmed=True)
+        self.assertNotIn(first,self.a.pins("personal"))
+
+    def test_model_queue_restart_is_explicit_and_never_replays_old_running(self):
+        from cognitive_os.model_install_queue import ModelInstallQueue
+        first,second=self.models[:2]
+        now=1.0
+        with self.a.db() as db:
+            for n,state in [(first,"running"),(second,"queued")]:
+                db.execute("INSERT INTO personal_model_queue(id,name,pin,state,phase,created,updated) VALUES(?,?,?,?,?,?,?)",
+                           (uuid4().hex,n,sha(self.pinData[n]),state,"downloading",now,now))
+        self.a.model_install_queue=ModelInstallQueue(self.a)
+        result=self.queue_status()
+        self.assertTrue(result["paused"])
+        self.assertEqual([i["state"] for i in result["items"]],["needs_review","queued"])
+        self.assertEqual(self.pull.call_count,0)
+        self.install("personalModelQueueResume",confirmed=True)
+        result=self.wait_queue(lambda q:[i["state"] for i in q["items"]]==["failed","complete"])
+        self.assertEqual(result["items"][0]["phase"],"interrupted_not_replayed")
+        self.pull.assert_called_once_with(second)
+
+    def test_pull_progress_accepts_only_pinned_manifest_layers(self):
+        import io
+        from unittest.mock import MagicMock
+        sizes={"sha256:"+"a"*64:100,"sha256:"+"b"*64:10}
+        a,b=sizes
+        rows=[
+            dict(status="pulling",digest=a,total=100,completed=10),
+            dict(status="pulling",digest=a,total=100,completed=8),
+            dict(status="pulling",digest=a,total=101,completed=101),
+            dict(status="pulling",digest="sha256:"+"c"*64,total=1000,completed=999),
+            dict(status="pulling",digest=b,total=10,completed=True),
+            dict(status="pulling",digest=b,total=10,completed=10),
+            dict(status="verifying sha256 digest"),
+            dict(status="success")]
+        stream=io.BytesIO(b"".join(json.dumps(r).encode()+b"\n" for r in rows))
+        stream.status=200
+        connection=MagicMock()
+        connection.getresponse.return_value=stream
+        events=[]
+        token=studio_install._sizes.set(sizes)
+        try:
+            with patch.object(studio_install,"HTTPConnection",return_value=connection), \
+                 studio_install.reporting(lambda *v:events.append(v)):
+                ORIGINAL_PULL(self.model)
+        finally:
+            studio_install._sizes.reset(token)
+        self.assertEqual(events,[("downloading",10,110),("downloading",10,110),
+                                 ("downloading",20,110),("engine_verifying",None,None)])
+
+    def test_model_queue_requires_exact_owner_confirmation(self):
+        with self.assertRaises(Denied):
+            self.install("personalModelEnqueue",name=self.model,pin=sha(self.pinData[self.model]),confirmed=False)
+        with self.assertRaises(Denied):
+            self.install("personalModelEnqueue",name=self.model,pin="a"*64,confirmed=True)
+        self.assertEqual(self.queue_status()["items"],[])
+        self.assertEqual(self.pull.call_count,0)
 
     def tags(self,path):
         self.assertEqual(path,"/api/tags")
@@ -1222,7 +1349,7 @@ class LocalModels(unittest.TestCase):
 
     def test_conflicts_and_scope_are_rejected_without_download(self):
         for role in ("personal","test"):
-            for operation in ("personalModelStatus","personalModel","personalModelClose","personalModelReapprove"):
+            for operation in ("personalModelStatus","personalModel","personalModelClose","personalModelReapprove","personalModelEnqueue","personalModelQueueStatus","personalModelQueueCancel","personalModelQueueResume"):
                 with self.assertRaises(Denied):self.a.dispatch(role,"remoteOwner",dict(operation=operation))
         with self.assertRaises(Denied):
             self.install("personalModel",name=self.model,pin="a"*64,approve=True)

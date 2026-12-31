@@ -246,3 +246,7 @@ aside nav button[aria-current="page"] svg{color:#b1e2d2}.projectLabel{border-top
 .mini-demo .workspace{margin-left:0}
 .mini-demo main{max-width:720px}
 .mini-demo aside,.mini-demo header,.mini-demo main>:not(#miniCenter):not(#status){display:none}
+
+/* One same-origin read-only cockpit link, independent of the task views. */
+aside #performanceLink{display:flex;gap:13px;align-items:center;color:#cadbd3;text-decoration:none;padding:11px 14px;min-height:44px;margin:2px 0;border-radius:9px;font-size:14px;font-weight:550}
+aside #performanceLink:hover{background:#264847;color:white}

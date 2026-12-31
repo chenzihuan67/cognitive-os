@@ -100,7 +100,7 @@ def _entry_start(record, release, feed):
 
 
 @contextmanager
-def workspaces(directory, software_root=None, disks=(), remote_port=51191):
+def workspaces(directory, software_root=None, disks=(), remote_port=51191, *, observe_performance=True):
     config = instance_config(directory)
     lock = state_database(config, "studio-session.sqlite3")
     if lock.exists():
@@ -120,6 +120,10 @@ def workspaces(directory, software_root=None, disks=(), remote_port=51191):
             except BaseException:studio.server_close();raise
             # Graceful closure waits for HTTP operations before stopping the owned engine.
             studio.remote_access = app.remote_access
+            # Never probe devices for the updater's disposable health test.
+            if observe_performance:
+                from .performance import initialize as start_performance
+                app.performance = start_performance(config)
             studio.daemon_threads = False
             control.daemon_threads = False
             thread = Thread(target=control.serve_forever, name="cognitive-control-plane")
@@ -129,6 +133,8 @@ def workspaces(directory, software_root=None, disks=(), remote_port=51191):
                     yield studio, url, control, config
             finally:
                 app.remote_access.stop()
+                if getattr(app,"performance",None) is not None:
+                    app.performance.stop()
                 if thread.is_alive():
                     control.shutdown()
                 thread.join()
@@ -205,7 +211,8 @@ def main(argv=None):
                     return _probe_timeout("HOST")
                 if state != "verified":
                     return 1
-        with workspaces(args.instance, root, args.disk, args.remote_port) as (studio, url, control, config):
+        with workspaces(args.instance, root, args.disk, args.remote_port,
+                        observe_performance=not args.health_probe) as (studio, url, control, config):
             if args.health_probe:
                 # Only the approved updater's disposable instance is supplied.
                 addr=urlsplit(url)

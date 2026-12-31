@@ -12,15 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 FAILURES = ("load", "workspace", "register", "handoff", "reopen", "cleanup")
 
 
-# These four scripts are reviewed together with the pages below. A prior
+# These scripts are reviewed together with the pages below. A prior
 # recovery script can export most of the same API yet lack a grant check.
 # Each candidate carries its own list. Refresh after browser verification,
 # using LF line endings so a Windows checkout works too. This checks pairing,
 # never authenticity (the signed release still covers the original bytes).
 _STUDIO_SCRIPTS = {
+    "performance.js": "1178af8b149da807590ba52e4f37917661f83cc603a5e495684f14912a73e038",
     "remote_recovery.js": "ea8200c56816da26453b087dd59f7291e40a560ec9d131fbda46b7aae9455beb",
     "remote_tools.js": "30f8db3f3a99b79d48063a3a25efdad96a3a2cc81884ceeeaf7114629a980f7f",
-    "studio.js": "fc5d85544adf3a960ec5d2ac016412cdb0cd634adf41200fe20135703bca1ed2",
+    "studio.js": "5fa060b7f1133cb781cdb8abe7435ed819bdceba0e6787a0caeb537fca1af3df",
     "remote_vault.js": "18a0f43e02d767602172e1a01baa3ca58557fefd279bbe41a086f288e12b2880",
 }
 
@@ -292,6 +293,8 @@ def studio_web_ready(core):
             contextNotice="p", follow="input", forget="button",
             historyQuery="input", historyNewer="button", historyOlder="button", historyCount="small")),
         "remote_vault.html": ("/remote-vault.js", dict(upload="input", search="button")),
+        "performance.html": ("/performance.js", dict(performanceRange="select", performanceStatus="p",
+            performanceCurrent="div", performanceCharts="div", performanceTasks="div", performanceActive="div")),
     }
     try:
         from .remote_access import _page_html
@@ -319,7 +322,7 @@ def studio_web_ready(core):
             if (raw.count("<head>") != 1 or "<script " not in raw or
                     not _page_ready(raw, [script], [], controls, required)):
                 return False
-            scripts = [script] if name == "remote_vault.html" else ["/remote-recovery.js", script]
+            scripts = [script] if name in ("remote_vault.html", "performance.html") else ["/remote-recovery.js", script]
             remote = _page_html(name, raw.encode(), "probe", "personal").decode()
             if not _page_ready(remote, scripts, metadata, controls, required):
                 return False

@@ -70,6 +70,8 @@ def _page_html(file, body, csrf, role):
     """Expand an authenticated page. Delivery checks use synthetic values only."""
     if file in ("studio.html", "remote_tools.html"):
         body = body.replace(b'<script ', b'<script src="/remote-recovery.js"></script><script ', 1)
+        if role == "test":
+            body = body.replace(b'id="performanceLink"', b'id="performanceLink" hidden', 1)
     metadata = ('<head><meta name="remote-csrf" content="' + escape(csrf, quote=True) +
                 '"><meta name="remote-role" content="' + escape(role, quote=True) + '">')
     return body.replace(b'<head>', metadata.encode(), 1)
@@ -393,6 +395,8 @@ class RemoteAccess:
         self.tunnel=Tunnel(self.path.parent)
         self.releases=ReleaseStore(instance)
         self.setup=OfficialSetup(self)
+        from .model_install_queue import ModelInstallQueue
+        self.model_install_queue=ModelInstallQueue(self)
         # Reboot restoration is opt-in and time-limited; no session survives.
         host, expiry, _, resume, team, audience = self.config()
         if host and resume and expiry > time.time():
@@ -459,7 +463,19 @@ class RemoteAccess:
         """Called exclusively by the existing local owner session."""
         if operation == 'personalModelStatus':
             fields(args)
-            return self.personal_models()
+            return [dict(row,queue_supported=True) for row in self.personal_models()]
+        if operation == 'personalModelQueueStatus':
+            fields(args)
+            return self.model_install_queue.status()
+        if operation == 'personalModelEnqueue':
+            fields(args, ('name','pin','confirmed'))
+            return self.model_install_queue.enqueue(**args)
+        if operation == 'personalModelQueueCancel':
+            fields(args, ('id',))
+            return self.model_install_queue.cancel(**args)
+        if operation == 'personalModelQueueResume':
+            fields(args, ('confirmed',))
+            return self.model_install_queue.resume(**args)
         if operation in ('personalModel', 'personalModelClose', 'personalModelReapprove', 'enable', 'firstTest'):
             if not self.management.acquire(blocking=False):
                 raise ValueError("有本机管理操作正在进行。本次未排队，请刷新核对。")
@@ -685,6 +701,7 @@ class RemoteAccess:
             server.shutdown()
             server.server_close()
             thread.join()
+        self.model_install_queue.stop()
         self.tunnel.stop()
         self.transfers.join()
         self.setup.join()
@@ -1342,6 +1359,11 @@ class RemoteAccess:
         """Strict application capability boundary; never forwards arbitrary URLs."""
         need(role in ('test','personal') and isinstance(action,str) and type(args) is dict)
         app = self.app
+        if action == 'performanceRead':
+            need(role=='personal','Private performance history')
+            fields(args,(),('start','end','window_seconds','buckets','task_limit','include_series'))
+            from .performance import read
+            return read(app,**args)
         if action == 'snapshot':
             fields(args)
             projects, tasks = self.scoped_ids('project'), self.scoped_ids('task')
@@ -1764,14 +1786,18 @@ def make_server(access, port):
             if self.path=='/' and not session:
                 return self.reply(200,LOGIN.encode(),'text/html; charset=utf-8')
             if not session:
-                if self.path in ('/remote-control','/remote-chat','/remote-lab','/remote-vault'):
+                if self.path in ('/remote-control','/remote-chat','/remote-lab','/remote-vault','/performance'):
                     return self.reply(401,REAUTH.encode(),'text/html; charset=utf-8')
                 return self.reply(401)
             content=re.fullmatch(r'/vault-content/([A-Za-z0-9_-]{1,80})/([0-9]{1,16})',self.path)
             if content:
                 if self.headers.get('Sec-Fetch-Site') not in (None,'same-origin','none'):return self.reply(403)
                 return self.send_vault(session,identity,content)
-            assets={'/remote-recovery.js':('remote_recovery.js','application/javascript'),
+            if self.path in ('/performance','/performance.js') and session[3]!='personal':
+                return self.reply(403)
+            assets={'/performance':('performance.html','text/html'),
+                    '/performance.js':('performance.js','application/javascript'),
+                    '/remote-recovery.js':('remote_recovery.js','application/javascript'),
                     '/':('studio.html','text/html'),'/studio.js':('studio.js','application/javascript'),
                     '/studio.css':('studio.css','text/css'),'/remote-vault':('remote_vault.html','text/html'),
                     '/remote-vault.js':('remote_vault.js','application/javascript'),

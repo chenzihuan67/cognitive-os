@@ -361,6 +361,10 @@ def model_test_data(model, kind, *, studio_pin=None, catalog_pin=None, before_em
         vectors = raw.get("embeddings")
         if not isinstance(vectors, list) or len(vectors) != 3 or not all(isinstance(v, list) for v in vectors):
             raise ValueError("unexpected embedding response")
+        # Only an explicitly observed Studio task records these numerical
+        # metrics; ordinary adapter calls keep their existing behavior.
+        from .performance import engine_response
+        engine_response(raw)
         data = {"inputs": EMBED_INPUTS, "reported_model": reported, "dimensions": len(vectors[0]),
                 "related_similarity": cosine(vectors[0], vectors[1]),
                 "unrelated_similarity": cosine(vectors[0], vectors[2])}

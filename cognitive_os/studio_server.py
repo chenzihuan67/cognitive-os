@@ -91,6 +91,9 @@ def dispatch(app, action, args, *, request_role=None):
         manager = app.assets
         return {"assetPage":manager.page, "assetStart":manager.start,
                 "assetPreview":manager.preview,"assetCancel":manager.cancel, "assetStatus":manager.status}[action](**args)
+    if action == "performanceRead":
+        from .performance import read
+        return read(app,**args)
     if action == "snapshot":
         data = app.snapshot()
         access = getattr(app, "remote_access", None)
@@ -228,7 +231,9 @@ def server(app, companion_port=None):
 
         def do_GET(self):
             assets = {"/":("studio.html","text/html"), "/studio.js":("studio.js","application/javascript"),
-                      "/studio.css":("studio.css","text/css")}
+                      "/studio.css":("studio.css","text/css"), "/remote.css":("remote.css","text/css"),
+                      "/performance":("performance.html","text/html"),
+                      "/performance.js":("performance.js","application/javascript")}
             if not self.valid() or self.path not in assets:
                 return self.send(404,b"{}")
             name,mime = assets[self.path]
@@ -303,14 +308,20 @@ def main():
             except (OSError, ValueError) as exc:
                 print("无法自动启动 Ollama，仅打开工作台。",type(exc).__name__,flush=True)
         http,url = server(app)
-        with http:
-            print("仅限本人和可信副本。关闭窗口会中断服务。请勿分享会话链接。",root,flush=True)
-            print(url,flush=True)
-            webbrowser.open(url)
-            try:
-                http.serve_forever()
-            except KeyboardInterrupt:
-                pass
+        from .performance import initialize as start_performance
+        app.performance = start_performance(config)
+        try:
+            with http:
+                print("仅限本人和可信副本。关闭窗口会中断服务。请勿分享会话链接。",root,flush=True)
+                print(url,flush=True)
+                webbrowser.open(url)
+                try:
+                    http.serve_forever()
+                except KeyboardInterrupt:
+                    pass
+        finally:
+            if app.performance is not None:
+                app.performance.stop()
 
 
 if __name__ == "__main__":

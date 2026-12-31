@@ -52,6 +52,7 @@ STUDIO_WEB = frozenset({
     "studio.html", "studio.js", "studio.css", "studio.py", "studio_server.py",
     "studio_tools.py", "remote_access.py", "remote_tools.html", "remote_tools.js",
     "remote.css", "remote_recovery.js", "remote_vault.html", "remote_vault.js",
+    "performance.py", "performance.html", "performance.js", "model_install_queue.py",
     "studio_profiles.py", "studio_install.py", "ollama_adapter.py", "official_model_setup.py",
     "services.py", "studio_launch.py", "studio_import.py", "model_assets.py",
     "remote_assets.py", "instance_archive.py",

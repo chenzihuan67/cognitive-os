@@ -3,7 +3,8 @@
 Only accept a previously absent tag and absent model weights. A leftover trial,
 a lost transfer acknowledgement or a changed registry never grants a role pin.
 """
-from contextlib import closing
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPSConnection
 import json
@@ -62,6 +63,30 @@ def descriptors(raw, preset):
     return items
 
 
+# Reporting never changes the installation's authority, manifest checks or outcome.
+_reporter = ContextVar("personal_model_reporter", default=None)
+_sizes = ContextVar("personal_model_layers", default=None)
+
+
+@contextmanager
+def reporting(callback):
+    t = _reporter.set(callback)
+    try:
+        yield
+    finally:
+        _reporter.reset(t)
+
+
+def report(phase, completed=None, total=None):
+    callback = _reporter.get()
+    if callback:
+        try:
+            callback(phase, completed, total)
+        except Exception:
+            # A monitoring failure must not interrupt or replay an installation.
+            pass
+
+
 def pull(name):
     # No URL, endpoint, filename or arbitrary tag can come from a browser.
     require(name in LOCAL_TEXT, "型号未列入许可。")
@@ -70,6 +95,8 @@ def pull(name):
                      {"Content-Type": "application/json"})
         response = conn.getresponse()
         deadline = time.monotonic() + 7200
+        sizes = _sizes.get() or {}
+        counts = {}
         while response.status == 200 and time.monotonic() < deadline:
             line = response.readline(65537)
             if not 0 < len(line) <= 65536:
@@ -79,6 +106,14 @@ def pull(name):
                 break
             if row.get("status") == "success":
                 return
+            digest, total, completed = row.get("digest"), row.get("total"), row.get("completed")
+            if (isinstance(digest,str) and digest in sizes and type(total) is int
+                    and total == sizes[digest] and type(completed) is int
+                    and 0 <= completed <= total):
+                counts[digest] = max(completed,counts.get(digest,0))
+                report("downloading",sum(counts.values()),sum(sizes.values()))
+            elif row.get("status") in ("verifying sha256 digest","writing manifest","removing any unused layers"):
+                report("engine_verifying")
         raise ValueError("下载情况未确认，未重发。")
 
 
@@ -105,6 +140,9 @@ def verify_files(base, name, raw, items, original=None, *, checkpoint=None):
     require(original is None or identity == original, "文件身份已变化，不接管替换件。")
     manifest = manifest_path(base, name)
     require(manifest and manifest.read_bytes() == raw, "本机清单未通过核验。")
+    total = sum(item["size"] for item in items)
+    verified = 0
+    report("verifying",0,total)
     for item in items:
         path = plain(base / "blobs" / item["digest"].replace(":", "-"))
         require(path.is_file() and path.stat().st_nlink == 1 and path.stat().st_size == item["size"],
@@ -120,8 +158,12 @@ def verify_files(base, name, raw, items, original=None, *, checkpoint=None):
                 require(chunk, "文件内容不足。")
                 digest.update(chunk)
                 remaining -= len(chunk)
+                # Avoid a database write per chunk; queue reporter coalesces updates.
+                if remaining == 0 or (item["size"] - remaining) % (16 << 20) == 0:
+                    report("verifying",verified + item["size"] - remaining,total)
             require(not src.read(1), "文件长度已变化。")
         require("sha256:" + digest.hexdigest() == item["digest"], "文件内容未通过核验。")
+        verified += item["size"]
     require(_identity(base, name, raw, items) == identity, "核验过程中文件已变化。")
     return identity
 
@@ -306,9 +348,16 @@ def fresh_install(access, name, for_grant=False):
     except Exception:
         raise studio_tools.InstallNotStarted("登记后" + reason + "。本次未请求下载，未授权。请核对安装记录。") from None
     try:
-        pull(name)
+        sizes = {item["digest"]:item["size"] for item in items}
+        report("downloading",0,sum(sizes.values()))
+        token = _sizes.set(sizes)
+        try:
+            pull(name)
+        finally:
+            _sizes.reset(token)
         check()
         result = _verified_install(name, root, raw, items, check)
+        report("authorizing")
         return (*result, confirm_grant) if for_grant else result
     except Exception:
         raise ValueError("下载或核对结果未确认。未批准、未重发，已保留下载记录。") from None

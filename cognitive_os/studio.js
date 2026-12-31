@@ -2482,6 +2482,82 @@ async function personalModels(){
   const outcome=el("p","");outcome.hidden=true;outcome.setAttribute("role","status");
   const items=el("div");
   let saving=false;
+  const queueEnabled=rows.length>0&&rows.every(r=>r.queue_supported===true);
+  const queueBox=el("div");
+  let queueItems=[],queuePaused=false,queueFingerprint="",queueRefreshing=false;
+  const queueAction=async(operation,args={})=>{
+    const data=await api("remoteOwner",{operation,...args});
+    if(!data||!Array.isArray(data.items))throw Error("下载队列未确认，请刷新核对；不要重复提交。");
+    return data;
+  };
+  const queuePending=name=>queueItems.some(i=>i.name===name&&["queued","running","needs_review"].includes(i.state));
+  const queueStatus={
+    queued:"排队等待",waiting_lane:"等待本机执行通道",preflight:"核对安装条件",
+    downloading:"下载（含本地缓存）",engine_verifying:"引擎核验清单和摘要",
+    verifying:"工作台逐项核验文件",authorizing:"核对并登记私人许可",
+    verified:"安装核验完成",review:"结果待核对，暂停队列",
+    interrupted:"上次运行中断，待核对",interrupted_not_replayed:"中断记录已核对，不自动重发",
+    closed_unapproved:"已结束核对，未授权",grant_not_current:"原许可已变化",not_started:"安装未开始，核对条件后可重新排队",cancelled:"已取消"
+  };
+  function renderQueue(data){
+    queueItems=data.items;queuePaused=data.paused===true;
+    queueBox.replaceChildren(el("h3","本机模型下载队列"));
+    if(queuePaused){
+      queueBox.append(el("p","队列暂停；已提交项目保留。请先核对中断安装，再明确恢复。"),
+        button("核对后恢复队列",async()=>{
+          if(!confirm("确认恢复等待中的下载？不会重新发送中断项目。"))return;
+          try{renderQueue(await queueAction("personalModelQueueResume",{confirmed:true}));}
+          catch(e){note.textContent=e.message}
+        }));
+    }
+    if(!queueItems.length)queueBox.append(el("p","尚无排队项目。可以连续添加多个型号，由后台依次处理。"));
+    for(const i of queueItems){
+      const card=el("article","","modelCard"),p=i.progress||{};
+      card.append(el("strong",i.name),el("small",queueStatus[i.phase]||queueStatus[i.state]||"状态待核对"));
+      const known=Number.isFinite(p.completed)&&Number.isFinite(p.total)&&p.total>0;
+      if(i.state==="running"&&known){
+        const bar=el("progress");bar.max=p.total;bar.value=p.completed;
+        const bytes=n=>n>=1e9?(n/1e9).toFixed(2)+" GB":(n/1e6).toFixed(1)+" MB";
+        let info=bytes(p.completed)+" / "+bytes(p.total)+" · "+(100*p.completed/p.total).toFixed(1)+"%";
+        if(i.phase==="downloading"&&Number.isFinite(p.observed_bytes_per_second))info+=" · 观测进度 "+bytes(p.observed_bytes_per_second)+"/s";
+        if(Number.isFinite(p.last_progress))info+=" · 最近进度 "+new Date(p.last_progress*1000).toLocaleTimeString();
+        card.append(bar,el("small",info));
+        const lastObserved=p.last_progress||i.updated;
+        if(lastObserved&&Date.now()/1000-lastObserved>30)card.append(el("small","超过 30 秒未观察到字节进展，不代表下载失败。"));
+      }else if(i.state==="running"){
+        card.append(el("small","当前阶段未报告字节数；不会估算百分比。"));
+        if(i.updated)card.append(el("small","最近状态更新 "+new Date(i.updated*1000).toLocaleTimeString()));
+      }
+      if(i.state==="queued")card.append(button("取消排队",async()=>{
+        try{renderQueue(await queueAction("personalModelQueueCancel",{id:i.id}));}
+        catch(e){note.textContent=e.message}
+      }));
+      queueBox.append(card);
+    }
+  }
+  async function pollQueue(){
+    if(!queueBox.isConnected||!$("panel").open)return;
+    if(queueRefreshing||saving){setTimeout(pollQueue,1500);return}
+    queueRefreshing=true;
+    try{
+      const data=await queueAction("personalModelQueueStatus");
+      if(!queueBox.isConnected||!$("panel").open)return;
+      const fingerprint=JSON.stringify(data.items.map(i=>[i.id,i.state]));
+      const prior=queueFingerprint;
+      queueFingerprint=fingerprint;
+      renderQueue(data);
+      // Only re-read full original records on state transitions, not every
+      // telemetry poll. A finished job is rechecked against the real ledger.
+      if(prior!==fingerprint&&!saving){
+        if(data.items.some(i=>i.state==="complete"))await scan().catch(()=>{});
+        if(!saving&&queueBox.isConnected)drawModels(await list());
+      }
+    }catch{if(queueBox.isConnected)note.textContent="下载队列状态未确认，请刷新核对；不会自动重发。"}
+    finally{
+      queueRefreshing=false;
+      if(queueBox.isConnected&&$("panel").open)setTimeout(pollQueue,1500)
+    }
+  }
   // A failed device refresh keeps the editor's selection and draft. It cannot
   // establish presence or absence for the owner's installation controls.
   const catalog=()=>!device.catalogStale&&Array.isArray(device.models)?device.models:null;
@@ -2572,7 +2648,9 @@ async function personalModels(){
       // It does not prove the origin of the copy or give it a new grant.
       const alias=!matches.length&&models?.some(m=>typeof m.digest==="string"&&
         m.digest.trim().toLowerCase().replace(/^sha256:/,"")===expected);
-      const freshInstall=installation===null&&!pending&&check==="absent"&&!matches.length&&!alias;
+      const freshInstall=installation===null&&!current&&
+        (queueEnabled?!queuePending(name)&&check!=="name"&&check!=="alias":!pending&&check==="absent")&&
+        !matches.length&&!alias;
       const held=installation==="verified"&&(file_hold||matches.some(m=>m.file_hold));
       const installed=installedModel(record,matches);
       const pin=current||expected,approve=!current;
@@ -2595,6 +2673,8 @@ async function personalModels(){
         installation==="verified"?"许可已撤销，安装凭据或目录尚未核实，不会重新下载":installation!==null?"安装状态未知，暂停操作":
         matches.length||check==="name"?"已有同名模型，不接管或覆盖":
         alias||check==="alias"?"本机目录有同一版本的其他名称，不重复下载或接管":
+        queueEnabled&&queuePending(name)?"已登记下载队列，等待后台处理":
+        queueEnabled&&freshInstall?"可排队 · "+(size/1e9).toFixed(1)+" GB，执行前再核对本机目录":
         unresolved?"任务状态未核实，暂缓下载":
         pending?"另一项安装尚未核实，暂缓下载":
         !models?"请先刷新本机目录":!freshInstall?"目录未完整核实，暂缓下载。请刷新本机目录。":
@@ -2618,21 +2698,33 @@ async function personalModels(){
       if(pin&&!conflict&&(!approve||(close&&engine_check==="stopped")||restore||freshInstall)){
         const terms=record.license_name||"该版本的官方";
         row.append(details("核对模型来源和摘要",{来源:"https://ollama.com/library/"+name,许可:terms,摘要:pin}));
-        const op=close?"结束核对并保持未授权":restore?"复核原文件并重新授权":approve?"下载并允许私人使用":"撤销私人许可";
+        const op=close?"结束核对并保持未授权":restore?"复核原文件并重新授权":approve?(queueEnabled?"排队下载并允许私人使用":"下载并允许私人使用"):"撤销私人许可";
         const explanation=close?"仅在确认原引擎已停止且下载已结束时继续。这会解除本次安装对更新的暂缓，保留文件与记录，不重发、不授权，也不代表安装成功。":
           restore?"仅在本机核对原清单、文件及文本能力。确认已核对 "+terms+" 许可，允许所有私人账号和现有会话发起新任务。不会下载或恢复旧任务。":
           "适用于所有私人账号及已登录会话。"+(approve?"从 Ollama 官方库下载约 "+(size/1e9).toFixed(1)+" GB，确认已核对 "+terms+" 许可。":"不会删除模型或已有成果。");
         row.append(button(op,async()=>{
           if(saving||!row.isConnected||grantReads.get(name)===Infinity)return;
-          if(approve&&!close&&state.install_hold){
+          if(approve&&!close&&state.install_hold&&!(queueEnabled&&freshInstall)){
             note.textContent="安装状态有变，未下载或重新授权。请刷新本机目录并核对原记录。";
             return;
           }
-          if(approve&&!close&&!restore&&(catalogBusy||scanning||catalog()!==models||device.install_checks?.[name]!=="absent")){
+          if(approve&&!close&&!restore&&!queueEnabled&&(catalogBusy||scanning||catalog()!==models||device.install_checks?.[name]!=="absent")){
             note.textContent="目录状态有变，未下载。请刷新本机目录后重新核对。";
             return;
           }
           if(!confirm(op+" · "+label+"？\n"+explanation))return;
+          if(queueEnabled&&freshInstall){
+            if(queuePending(name))return;
+            saving=true;note.textContent="正在登记排队，不占用下载通道…";
+            try{
+              renderQueue(await queueAction("personalModelEnqueue",{name,pin,confirmed:true}));
+              drawModels(records);
+              note.textContent=label+" · 已排队，执行前会重新核对全部安装条件。";
+            }catch(e){
+              note.textContent="排队结果未确认，请查看队列后核对。"+e.message;
+            }finally{saving=false}
+            return;
+          }
           saving=true;
           outcome.hidden=true;outcome.textContent="";
           note.textContent=close?"正在核对原引擎状态。":restore?"正在逐项读取并核对原安装文件，不会下载。请勿重复提交。":
@@ -2705,8 +2797,12 @@ async function personalModels(){
     }));
     return selectionNotes;
   }
+  if(queueEnabled){
+    try{renderQueue(await queueAction("personalModelQueueStatus"));}
+    catch{queueBox.append(el("p","队列状态未确认，请刷新核对。"))}
+  }
   drawModels(rows);
-  modal("私人模型许可",intro,note,outcome,items,button("刷新本机目录",async()=>{
+  modal("私人模型许可",intro,note,outcome,...(queueEnabled?[queueBox]:[]),items,button("刷新本机目录",async()=>{
     if(saving)return;
     saving=true;
     try{
@@ -2717,6 +2813,7 @@ async function personalModels(){
     catch{items.replaceChildren();note.textContent="许可记录未确认，请重新打开私人模型许可。"}
     finally{saving=false}
   }));
+  if(queueEnabled)pollQueue();
 }
 bind($("personalModels"),personalModels);
 $("reviewChoices").onclick=()=>{

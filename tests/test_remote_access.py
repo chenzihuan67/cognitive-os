@@ -131,6 +131,20 @@ class RemoteTests(unittest.TestCase):
                         self.assertEqual(body.count(b'id="reloadModels"'), 1)
                     self.assertEqual(re.findall(rb'<script src="([^"]+)"', body), expected)
 
+    def test_private_performance_page_and_query_never_open_to_test_role(self):
+        for role, session in (("personal",self.personal),("test",self.test)):
+            cookie, csrf, identity = session
+            headers={"Host":HOST,"Cookie":cookie,"Cf-Access-Jwt-Assertion":identity}
+            for path in ("/performance","/performance.js"):
+                status, _, body=self.request(self.remote_port,"GET",path,headers=headers)
+                self.assertEqual(status,200 if role=="personal" else 403)
+                if role=="test":
+                    self.assertNotIn(b"performanceRead",body)
+                elif path=="/performance":
+                    self.assertIn(b'name="remote-role" content="personal"',body)
+            self.api(session,"performanceRead",want=200 if role=="personal" else 403)
+        self.api(self.personal,"performanceRead",{"sql":"SELECT input"},want=403)
+
     def test_pinned_gateway_keeps_role_isolation_and_existing_accounts(self):
         from cognitive_os.remote_identity import GATEWAY_TEAM,GATEWAY_ISSUER
         from cognitive_os.remote_access import Denied

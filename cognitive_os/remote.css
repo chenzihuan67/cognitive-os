@@ -48,3 +48,45 @@
 .vault .row input[type=search],.vault #contentQuery{flex:1;min-width:120px}
 .vault #status{margin-top:10px;color:var(--muted)}
 .vault mark{background:#ffedac;color:inherit}
+
+/* Personal cockpit: calm instrument cards rather than an administration table. */
+.performance-cockpit{min-height:100vh;overflow:auto;background:radial-gradient(ellipse at 0 0,#dbece5,transparent 45%),var(--paper)}
+.performance-cockpit main{width:min(100% - 28px,1160px);margin:0 auto;padding:24px 0;display:grid;gap:20px}
+.performance-cockpit .performance-header{position:static;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:transparent;border:0;height:auto;padding:8px 4px}
+.performance-header h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.04em;color:#193c35}
+.performance-header small,.performance-eyebrow{letter-spacing:.12em;font-weight:650;font-size:11px}
+.performance-header p,.performance-section p{color:#5a716d;font-size:14px}
+.performance-header a{color:var(--accent);font-weight:600;text-underline-offset:4px}
+.performance-horizon{border-radius:20px;background:linear-gradient(125deg,#173d3a,#203741 68%,#233e4a);color:#ecf8f4;padding:clamp(18px,3vw,30px);box-shadow:0 12px 32px #233a301d;display:grid;gap:18px}
+.performance-horizon h2{font-size:clamp(22px,3vw,28px);letter-spacing:-.025em;overflow-wrap:anywhere}
+.performance-horizon small,.performance-horizon p,.performance-horizon label{color:#b7d3cd;font-size:13px}
+.performance-horizon select,.performance-horizon button{background:#294b4b;color:#edf8f5;border-color:#476968}
+.performance-horizon button:hover:not(:disabled){background:#3c6460;color:white}
+.performance-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.performance-meter{display:flex;flex-direction:column;gap:9px;min-width:0;padding:17px;background:#ffffff0a;border:1px solid #87bfb12c;border-radius:14px}
+.performance-meter strong{font:650 clamp(20px,3vw,33px)/1.25 "Segoe UI",system-ui,sans-serif;letter-spacing:-.04em}
+.performance-meter progress{display:block;width:100%;height:8px;accent-color:#83dec2}
+.performance-meter-1{accent-color:#91b9ff!important}.performance-meter-2{accent-color:#f5d090!important}
+.performance-active{border-top:1px solid #87bfb12c;padding-top:14px}
+.performance-active h3{font-size:16px}
+.performance-active .performance-task{background:#ffffff0a;border-color:#87bfb12c;color:#ecf8f4}
+.performance-active .performance-empty{color:#b7d3cd}
+.performance-section{border:1px solid var(--line);border-radius:17px;background:#ffffffb8;padding:clamp(15px,3vw,24px);display:grid;gap:12px}
+.performance-section h2{font-size:21px;color:#21483d}
+.performance-section>div>small,.performance-chart small,.performance-task small,.performance-model small{font-size:12px;color:#627a70;overflow-wrap:anywhere}
+.performance-charts,.performance-models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.performance-chart,.performance-model{border:1px solid #e0e9e4;border-radius:14px;background:#f9fbfa;min-width:0;padding:14px;display:grid;gap:5px}
+.performance-chart h3,.performance-model h3{font-size:16px;overflow-wrap:anywhere}
+.performance-chart svg{display:block;max-width:100%;height:auto;width:100%;margin:8px 0;background:#eaf2ee;border-radius:10px;overflow:hidden}
+.performance-axis{font:10px "Segoe UI",system-ui,sans-serif;fill:#536a65}
+.performance-model strong{font-size:24px;color:#17584b}
+.performance-task{border:1px solid #dbe8e1;border-radius:11px;padding:12px;margin:8px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;overflow-wrap:anywhere}
+.performance-task strong{font-size:15px;max-width:100%}
+.performance-task span{font-size:12px}
+.performance-task small{flex-basis:100%}
+.performance-task-metrics{display:flex;flex-basis:100%;gap:5px;flex-wrap:wrap}
+.performance-task-metrics span{padding:3px 8px;border-radius:6px;background:#e8f2ed;color:#346052}
+.performance-empty{color:#637c72;grid-column:1/-1}
+.performance-cockpit footer{font-size:12px;color:#5a716d;padding-bottom:15px}
+@media(max-width:780px){.performance-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.performance-charts,.performance-models{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:400px){.performance-cockpit main{width:calc(100% - 20px)}.performance-horizon{padding:12px;gap:12px}.performance-meter{padding:12px}.performance-horizon .row{gap:6px}.performance-horizon select{max-width:150px}}

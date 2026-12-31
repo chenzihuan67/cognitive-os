@@ -397,6 +397,8 @@ def execute(spec, raw, *, before_embed=None):
         result = api("/api/generate", payload)
         require(result["done"] is True and result["model"] == name, "模型不符或响应不完整")
         if kind == "text":
+            from .performance import engine_response
+            engine_response(result)
             output = text_result(result)
             # A name is not a version. A catalog can still list the pinned
             # manifest while the runner reports another one under that tag.

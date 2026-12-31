@@ -1111,6 +1111,34 @@ function owner(){
     outcome:()=>panel.children[2].hidden?"":panel.children[2].textContent,
     label:()=>find(panel,"small","").textContent,note:()=>panel.children[1].textContent};
 }
+test("new intake queue admits more fixed models during an unresolved running install",async()=>{
+  const {app,button,record,note}=owner();
+  Object.assign(record,{queue_supported:true,installation:"unconfirmed",engine_check:"busy"});
+  const second={...record,name:"second",label:"Second",expected:"b".repeat(64),installation:null};
+  const third={...record,name:"third",label:"Third",expected:"c".repeat(64),installation:null};
+  const rows=[record,second,third],requests=[];
+  app.state.install_hold="model_install_pending";
+  const items=[{id:"1",name:record.name,state:"running",phase:"downloading",progress:{completed:5,total:10}}];
+  app.api=async(action,args)=>{
+    assert.equal(action,"remoteOwner");
+    if(args.operation==="personalModelStatus")return rows;
+    if(args.operation==="personalModelQueueStatus")return {items,paused:false};
+    if(args.operation==="personalModelEnqueue"){
+      requests.push(args.name);
+      assert.equal(args.confirmed,true);
+      items.push({id:String(items.length+1),name:args.name,state:"queued",phase:"queued",progress:{}});
+      return {items,paused:false};
+    }
+    throw Error("unexpected "+args.operation);
+  };
+  await app.personalModels();
+  await button("排队下载并允许私人使用").click();
+  assert.match(note(),/已排队/);
+  await button("排队下载并允许私人使用").click();
+  assert.deepEqual(requests,["second","third"]);
+  assert.equal(button("排队下载并允许私人使用"),undefined);
+  assert.ok(button("取消排队"));
+});
 test("only a local fresh-install refusal explicitly certifies no pull",async()=>{
   const app=page({});
   app.key="fixture";
