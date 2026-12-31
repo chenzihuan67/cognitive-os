@@ -236,7 +236,10 @@ class XLTest(unittest.TestCase):
                 self.submit(strength=value)
 
     def test_local_install_without_z(self):
-        with patch.object(studio_image_setup,'HOME',comfy.BASE),patch.object(studio_image_setup,'fetch') as fetch:
+        with patch.object(comfy,'ROOT',comfy.BASE.parent),patch.object(studio_image_setup,'HOME',comfy.BASE), \
+                patch.object(studio_image_setup,'ENGINE',comfy.BASE/'ComfyUI_windows_portable'), \
+                patch.object(studio_image_setup,'CACHE',comfy.BASE/'downloads'), \
+                patch.object(studio_image_setup,'fetch') as fetch:
             studio_image_setup.install(True)
             fetch.assert_not_called()
 
