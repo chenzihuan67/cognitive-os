@@ -1,0 +1,14 @@
+test_bad_proof_denied_then_valid_releases (__main__.Checks.test_bad_proof_denied_then_valid_releases) ... ok
+test_concurrent_three_origins_share_gpu (__main__.Checks.test_concurrent_three_origins_share_gpu) ... ok
+test_cpu_independent (__main__.Checks.test_cpu_independent) ... ok
+test_duplicate_claim_cannot_spawn_second_attempt (__main__.Checks.test_duplicate_claim_cannot_spawn_second_attempt) ... ok
+test_execution_and_acceptance_separate (__main__.Checks.test_execution_and_acceptance_separate) ... ok
+test_idempotence_and_conflict (__main__.Checks.test_idempotence_and_conflict) ... ok
+test_late_completion_cannot_change_new_task (__main__.Checks.test_late_completion_cannot_change_new_task) ... ok
+test_multi_resource_atomic (__main__.Checks.test_multi_resource_atomic) ... ok
+test_unknown_survives_reopen_and_blocks (__main__.Checks.test_unknown_survives_reopen_and_blocks) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.039s
+
+OK
