@@ -4,7 +4,7 @@
   "claimId": "personal-codex-studio-20261231075811-delivery",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-31 07:58:11 UTC",
-  "scope": "Investigate signed Studio delivery self-check under isolated Python 3.14. Local compatibility work only. No signed content, workflow, channel or trust changes.",
+  "scope": "Record isolated, tested Windows compatibility fix for the 5c9a9d1c Studio self-check in the personal experiment only. Keep PR candidate, signed release, original workflow, channel and trust unchanged.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5c9a9d1c5dac3a473bd767161dfe69a26465a554",
   "pr": 6,
