@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-energy-query",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T16:07:03.111Z",
@@ -10,11 +10,11 @@
   "pr": 6,
   "experimentBranch": "experiment/performance-energy-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "0339 signed release and artifact verified; next isolated energy candidate targeted Python/Node/real-browser checks and 7-day synthetic capacity passed. Windows not attached.",
-  "next": "Create and verify isolated code tree, run frozen full regression; no automatic promotion or release of this next development candidate.",
+  "status": "Published 0339 remains PR #6 and signer target; independent 5dfb8d6 adds gap-aware range energy estimate, coverage, mobile width and metric visibility fixes. Targeted 31 Python,5 JS and real browser passed; 7-day synthetic load validated. Full frozen regression pending.",
+  "next": "Run exact frozen regression including archive health; Windows live deployment/energy counter and hardware still unverified. No automatic promotion.",
   "candidateTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
-  "experimentHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
-  "experimentTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
+  "experimentHead": "5dfb8d6b8fdcb732569ecc58022dedd2f49eb50b",
+  "experimentTree": "623e26fdee9020a6170930674bd795680911606c",
   "verifiedAt": "2026-12-31T15:41:25.973Z",
   "publication": {
     "commit": "0339ea93b26be42d75e66506c4179a9a56abb064",
@@ -22,5 +22,6 @@
     "tag": "ship-signed-0339ea93b26be42d75e66506c4179a9a56abb064",
     "archiveSHA256": "4cee797d810fd431cb8c953fa101fc92080f3bfd51329a8e83fedaf74dea67ca",
     "archiveSize": 6459535
-  }
+  },
+  "releasedAt": "2026-12-31T16:07:35.434Z"
 }
