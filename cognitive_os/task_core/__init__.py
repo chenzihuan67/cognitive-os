@@ -18,6 +18,7 @@ from ..private_state import state_database
 # The requester cannot choose resource names or omit inconvenient locks.
 RESOURCES = {
     "cpu.digest.v1": (),
+    "cpu.difference.v1": (),
     "gpu.text.v1": ("gpu:0", "engine:ollama"),
     "model.install.v1": ("gpu:0", "engine:ollama", "installer:0"),
     "gpu.image.v1": ("gpu:0", "engine:comfy"),
@@ -228,7 +229,7 @@ class Core:
                 or grant["valid_until"] <= time.time() or grant["fingerprint"] != row["fingerprint"]):
             raise PermissionError("grant invalid")
 
-    def claim(self, task, node, pin):
+    def claim(self, task, node, pin, *, capability=None):
         """Trusted host supplies the measured worker and software/model pin."""
         with self._transaction() as db:
             db.row_factory = sqlite3.Row
@@ -236,6 +237,8 @@ class Core:
             if row["state"] not in ("queued", "waiting_resource"):
                 return None
             self._grant(db, row, node, pin)
+            if capability is not None and capability != spec["capability"]:
+                raise PermissionError("capability mismatch")
             if any(fetch(db, dep)[0]["state"] != "accepted" for dep in spec["dependencies"]):
                 return None
             resources = RESOURCES[spec["capability"]]

@@ -63,6 +63,10 @@ T0b-01 命令 11/11 通过，0.182 s，失败、错误、跳过各 0。新增 te
 
 T0b-01 命令 17/17 通过，0.354 s，失败、错误、跳过各 0。新增 Receipts 6 项涵盖 4 路相同回执、冲突、撤权前后、旧尝试迟到、错误身份与过期、损坏回执链、拒绝、独立复核和依赖解锁。可信同步驱动返回的摘要进入 review，独立所有者复核实际字节后才可 accepted。只保留摘要和不透明引用，原件由领域层保管。
 
+### T0b-05 VERIFIED · 驱动与多进程 E1
+
+T0b-01 命令 21/21 通过，0.730 s，失败、错误、跳过各 0。新增 Driver 4 项。复用 compute_lab/local.py 固定差值工具，37−9 得 28，原件由独立临时文件独占创建、重开读回并复核，实例中仅 tasks.sqlite3。4 个真实 Python 子进程竞争同一合成 GPU 只一方获得资源。实际子进程在发送后、存回执前 os._exit(73)，重开后由 running 转 unknown，保留租约。未接入真实 GPU、远端服务或账号。
+
 ## 当前检查点
 
-上一笔已回读提交 `8b0bb9f8cc5020b234e56ca0ea0bce2d90d81936`。T0b-04 VERIFIED，整体 WIP。T0b-05 在 cognitive_os/task_core/ 和 tests/test_task_core.py 添加固定 CPU 驱动及真实多进程崩溃测试，运行 T0b-01 命令及基线。尚未迁入，不可发布。
+上一笔已回读提交 `4a45c3acfff647ce4f688ef54e75312f8183eb96`。T0b-05 VERIFIED；T0b 迁入门槛仍待原基线回归。在本检查点按上文基线命令重跑并审查恢复边界。范围 tests/test_task_core.py、cognitive_os/task_core/ 与 HANDOFF.md，禁止生产或发布。

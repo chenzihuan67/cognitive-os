@@ -288,3 +288,96 @@ class Receipts(Fixture):
             db.execute("DELETE FROM events WHERE kind='running'")
         with self.assertRaises(ValueError):
             self.review()
+
+
+class Driver(Fixture):
+    def schedule(self):
+        from cognitive_os.task_core import local
+        spec = replace(self.spec, capability=local.CAPABILITY, input_hash=digest(local.encode([37, 9])))
+        task = self.core.submit(OWNER, "work", spec)
+        self.core.authorize(OWNER, task, local.NODE, local.pin(), self.until)
+        return task
+
+    def test_actual_local_work_with_reopen_and_readback(self):
+        from cognitive_os.task_core import local
+        task = self.schedule()
+
+        def save(ref, data):
+            self.assertEqual(self.reopen().status(OWNER, task)["state"], "running")
+            with (self.instance.parent / ref).open("xb") as f:
+                f.write(data)
+
+        self.assertEqual(local.execute(self.core, task, [37, 9], save), digest(b"28"))
+        self.assertIsNone(local.execute(self.core, task, [37, 9], save))
+        reopened = self.reopen()
+        artifact = reopened.result(OWNER, task)
+        actual = (self.instance.parent / artifact["artifact_ref"]).read_bytes()
+        self.assertEqual(actual, b"28")
+        reopened.review(OWNER, task, artifact["attempt"], actual, criteria_ref="stock",
+                        evidence_hash=digest(b"independent check 28"), accept=True)
+        self.assertEqual(self.reopen().status(OWNER, task)["state"], "accepted")
+        self.assertEqual(list(self.core.path.parent.glob("*.sqlite3")), [self.core.path])
+
+    def test_driver_fail_closed(self):
+        from cognitive_os.task_core import local
+        task = self.schedule()
+        with self.assertRaises(ValueError):
+            local.execute(self.core, task, ["command", 2], print)
+        with self.assertRaises(PermissionError):
+            self.core.claim(task, local.NODE, local.pin(), capability=TEXT)
+
+        def broken(ref, data):
+            raise OSError("disk unavailable")
+
+        with self.assertRaises(OSError):
+            local.execute(self.core, task, [37, 9], broken)
+        self.assertEqual(self.reopen().status(OWNER, task)["state"], "unknown")
+        self.assertTrue(self.core.resources(OWNER))
+
+    def test_real_worker_exit_after_send(self):
+        import subprocess
+        import sys
+        task = self.schedule()
+        script = """
+import os, sys
+from cognitive_os.task_core import Core, local
+core = Core(sys.argv[1], 'local', slots=2)
+local.execute(core, sys.argv[2], [37, 9], lambda ref, data: os._exit(73))
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", script, str(self.instance), task],
+                                check=False, timeout=20)
+        self.assertEqual(result.returncode, 73)
+        core = self.reopen()
+        self.assertEqual(core.status(OWNER, task)["state"], "running")
+        self.assertEqual(core.recover(OWNER, time.time_ns()), 1)
+        self.assertEqual(core.status(OWNER, task)["state"], "unknown")
+        self.assertEqual(len(core.resources(OWNER)), 1)
+
+    def test_process_race_same_gpu(self):
+        import subprocess
+        import sys
+        tasks = [self.add(str(i), TEXT) for i in range(4)]
+        script = """
+import sys
+from cognitive_os.task_core import Core
+core = Core(sys.argv[1], 'local', slots=2)
+print('ready', flush=True)
+input()
+print(int(core.claim(sys.argv[2], 'worker', sys.argv[3]) is not None))
+"""
+        procs = [subprocess.Popen([sys.executable, "-B", "-c", script, str(self.instance), task, PIN],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for task in tasks]
+        try:
+            for process in procs:
+                self.assertEqual(process.stdout.readline().strip(), "ready")
+            for process in procs:
+                process.stdin.write("go\n")
+                process.stdin.flush()
+            results = [int(process.communicate(timeout=20)[0]) for process in procs]
+            self.assertEqual(sum(results), 1)
+            self.assertEqual(len(self.reopen().resources(OWNER)), 2)
+        finally:
+            for process in procs:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate()

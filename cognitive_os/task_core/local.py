@@ -1,0 +1,40 @@
+"""Bounded synchronous CPU driver. No service startup, paths or commands in input."""
+import json
+from pathlib import Path
+from uuid import uuid4
+
+from compute_lab import local
+
+from . import digest
+
+NODE = "local-difference"
+CAPABILITY = "cpu.difference.v1"
+
+
+def pin():
+    return digest(Path(local.__file__).read_bytes())
+
+
+def encode(values):
+    local.validate("difference", {"values": values})
+    return json.dumps(values, separators=(",", ":")).encode()
+
+
+def execute(core, task, values, store):
+    """The trusted domain store persists bytes at an immutable opaque reference."""
+    data = encode(values)
+    ticket = core.claim(task, NODE, pin(), capability=CAPABILITY)
+    if ticket is None:
+        return None
+    session = uuid4().hex
+    measured = pin()
+    if not core.dispatch(ticket, NODE, measured, data, session):
+        return None
+    try:
+        answer = local.compute("difference", {"values": json.loads(data)})
+        output = str(answer).encode("ascii")
+        store(ticket.attempt, output)
+        return core.completed(ticket, NODE, measured, session, ticket.attempt, output)
+    except Exception:
+        core.lost(ticket)
+        raise
