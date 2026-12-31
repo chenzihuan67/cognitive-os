@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-download-interaction",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T15:01:32.104Z",
@@ -10,10 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/task-first-workspace-20261231",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Timed focus/history/late-response and status recovery test in disposable local app; full suite continues",
-  "next": "Further verified UX and real end-to-end release gates; no signed production promotion. Owner Windows remains unavailable.",
+  "status": "Background download stability: exact existing action focus/history across changed progress, duplicate/invalid rows rejected, stale poll after cancel rejected, invalid byte range never rendered percent, failed read states distinct. 401 JS and 26 focused Python passed, browser queue interaction, unified workspace, remote TLS and local vault 1440/768/390 all passed. Full repository suite running; known inherited optional PDF layout pinned dependency mismatch reproduced at fb74688 baseline.",
+  "next": "Complete whole repository test differential and package health, then continue user-facing journey research; no production switch or new Actions.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "experimentHead": "fb7468884b2dbb40a0cbd501339dd075deb7b96b",
-  "experimentTree": "dc64d11455fa402525843008aedde1e8a61a6bcd",
-  "releasedAt": "2026-12-31T14:58:08.060Z"
+  "experimentHead": "df3de6bd23a3e535ab8d0bf3f53cba8b84ad4d2c",
+  "experimentTree": "d53da9d8ed52bd33d09910666d9f4fa5fa715891",
+  "releasedAt": "2026-12-31T15:02:34.485Z"
 }
