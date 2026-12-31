@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-unified-core-research",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T17:08:14.802Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "research/unified-task-core-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Claimed for source dependency audit, independent task authority prototype and 47-item design traceability handoff.",
-  "next": "Publish only reviewable research documents and synthetic probe on isolated branch; release after exact readback.",
+  "status": "Architecture research handoff COMPLETE. Frozen baseline source scan 649 Python files, 17 lexical production matches (including independent OCR), 33 directly related tests. Frozen 246 tests passed, nine standalone synthetic authority checks passed; 47/47 cumulative requirements mapped. Research branch adds 8 reviewable files exactly read back, candidate remains identical 1a31a27. No modification of production code, device, signing workflow or main.",
+  "next": "Review research/unified-task-core-20270101 docs/research/unified-task-core-20270101/START.md. Actual unified core implementation and Windows/Dot qualification remain pending; start T0b only with owner direction and exclusive writer claim; do not deploy research branch.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
-  "experimentTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "verifiedAt": "2026-12-31T16:32:00.265Z",
+  "experimentHead": "912afec1728c262d11d875e6127d957103fffc4e",
+  "experimentTree": "f9a00fe86dd26c341de6533d5fbeb11ff8d31abe",
+  "verifiedAt": "2026-12-31T17:09:14.433Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -23,5 +23,5 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "releasedAt": "2026-12-31T16:28:39.345Z"
+  "releasedAt": "2026-12-31T17:09:14.433Z"
 }
