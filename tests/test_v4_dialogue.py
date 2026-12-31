@@ -91,6 +91,7 @@ def lab():
                 return body
 
         env.post = post
+        env.close_http = stack.close
         yield env
 
 
@@ -146,3 +147,29 @@ class DialogueHTTP(unittest.TestCase):
 
     def test_incomplete(self):
         self.check_fault("partial")
+
+    def test_cold_round_trip_then_missing_reply_or_changed_prompt(self):
+        from cognitive_os import instance_archive
+        self.env.app.dialogue_engine = self.env.engine
+        first = self.post("execute", **self.ready())
+        self.post("review", task=first["task"], attempt=first["attempt"], artifact_digest=first["artifact_digest"],
+                  confirmed=True, accept=True)
+        second = self.post("execute", **self.ready(2, first["task"]))
+        self.env.close_http()
+        root = self.env.root
+        source = self.env.config.parent
+        anchor = instance_archive.build(source, root / "backup")
+        instance_archive.build(root / "backup", root / "restored", anchor)
+        path = self.env.core.path
+        with self.env.core._transaction(False) as db:
+            spec = json.loads(db.execute("SELECT spec FROM tasks WHERE id=?", (second["task"],)).fetchone()[0])
+        prompt = dialogue._obj_path(path, "prompts", spec["input_ref"])
+        original = prompt.read_bytes()
+        prompt.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            instance_archive.build(source, root / "bad")
+        prompt.write_bytes(original)
+        dialogue._obj_path(path, "replies", first["attempt"]).unlink()
+        with self.assertRaises(ValueError):
+            instance_archive.build(source, root / "bad")
+        self.assertFalse((root / "bad").exists())

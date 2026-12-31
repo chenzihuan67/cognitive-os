@@ -160,40 +160,52 @@ def inspect_turn(path, task):
     if not isinstance(task, str) or not re.fullmatch(r"[a-f0-9]{32}", task):
         raise ValueError("invalid task")
     with readonly(path) as db:
-        row, spec = fetch(db, task)
-        if row["workflow"] != FLOW or spec["capability"] != CAPABILITY:
-            raise PermissionError("outside dialogue workflow")
-        body = json.loads(_read(_obj_path(path, "prompts", spec["input_ref"]), spec["input_hash"]))
-        info = {
-            "task": task,
-            "state": row["state"],
-            "attempt": row["current_attempt"],
-            "revision": row["revision"],
-            "fingerprint": row["fingerprint"],
-            "deadline": spec["deadline"],
-            "thread_id": body["thread_id"],
-            "prompt": body["prompt"],
-            "model": body["model"],
-            "selection_mode": body["selection_mode"],
-            "model_receipt": body["model_receipt"],
-            "generation": body.get("generation"),
-            "parent_task": body["parent_task"],
-            "pin": turn_pin(body["model"], body["model_receipt"]),
-        }
-        if row["revision"]:
-            grant = db.execute("SELECT valid_until FROM grants WHERE task=? AND revision=?",
-                               (task, row["revision"])).fetchone()
-            info["until"] = grant[0]
-        if row["state"] in ("review", "accepted"):
-            art = Core._artifact(db, task, row)
-            out_bytes = _read(_obj_path(path, "replies", art["artifact_ref"]), art["digest"])
-            out_obj = json.loads(out_bytes)
-            if (art["artifact_ref"] != info["attempt"] or any(
-                    out_obj[k] != info[k] for k in ("thread_id", "model", "model_receipt"))):
-                raise ValueError("unbound dialogue reply")
-            info.update(reply=out_obj["reply"], artifact_digest=art["digest"],
-                        context_digest=out_obj.get("context_digest"))
-        return info
+        return read_turn(db, path, task)
+
+
+def read_turn(db, path, task):
+    """Read one authenticated receipt using the caller's live or cold snapshot."""
+    row, spec = fetch(db, task)
+    if row["workflow"] != FLOW or spec["capability"] != CAPABILITY:
+        raise PermissionError("outside dialogue workflow")
+    body = json.loads(_read(_obj_path(path, "prompts", spec["input_ref"]), spec["input_hash"]))
+    if (spec["workflow"] != FLOW or spec["input_ref"] != spec["input_hash"]
+            or body["parent_task"] != spec["parent"]
+            or spec["dependencies"] != ([spec["parent"]] if spec["parent"] else [])
+            or body["selection_mode"] not in ("manual", "auto")):
+        raise ValueError("unbound turn specification")
+    identifier(body["thread_id"])
+    identifier(body["model"])
+    info = {
+        "task": task,
+        "state": row["state"],
+        "attempt": row["current_attempt"],
+        "revision": row["revision"],
+        "fingerprint": row["fingerprint"],
+        "deadline": spec["deadline"],
+        "thread_id": body["thread_id"],
+        "prompt": body["prompt"],
+        "model": body["model"],
+        "selection_mode": body["selection_mode"],
+        "model_receipt": body["model_receipt"],
+        "generation": body.get("generation"),
+        "parent_task": body["parent_task"],
+        "pin": turn_pin(body["model"], body["model_receipt"]),
+    }
+    if row["revision"]:
+        grant = db.execute("SELECT valid_until FROM grants WHERE task=? AND revision=?",
+                           (task, row["revision"])).fetchone()
+        info["until"] = grant[0]
+    if row["state"] in ("review", "accepted"):
+        art = Core._artifact(db, task, row)
+        out_bytes = _read(_obj_path(path, "replies", art["artifact_ref"]), art["digest"])
+        out_obj = json.loads(out_bytes)
+        if (art["artifact_ref"] != info["attempt"] or any(
+                out_obj[k] != info[k] for k in ("thread_id", "model", "model_receipt"))):
+            raise ValueError("unbound dialogue reply")
+        info.update(reply=out_obj["reply"], artifact_digest=art["digest"],
+                    context_digest=out_obj.get("context_digest"))
+    return info
 
 
 def authorize_turn(core, task, *, fingerprint, pin, until, confirmed):
@@ -285,7 +297,7 @@ def history(path, thread_id=None):
     return turns
 
 
-def context_messages(path, info):
+def context_messages(path, info, *, db=None):
     """Only accepted ancestors in the same thread, with a bounded byte budget."""
     messages = [{"role": "user", "content": info["prompt"]}]
     remaining = 65536 - len(info["prompt"].encode())
@@ -294,12 +306,14 @@ def context_messages(path, info):
     for _ in range(8):
         if parent is None:
             break
-        prior = inspect_turn(path, parent)
+        prior = read_turn(db, path, parent) if db is not None else inspect_turn(path, parent)
         if (parent in seen or prior["thread_id"] != info["thread_id"] or prior["state"] != "accepted"
                 or prior["model"] != info["model"] or prior["generation"] != info["generation"]):
             raise PermissionError("history requires same accepted thread and permission")
         remaining -= len(prior["prompt"].encode()) + len(prior["reply"].encode())
         if remaining < 0:
+            if len(messages) == 1:
+                raise ValueError("chosen reference exceeds context limit")
             break
         messages[:0] = [{"role": "user", "content": prior["prompt"]},
                         {"role": "assistant", "content": prior["reply"]}]

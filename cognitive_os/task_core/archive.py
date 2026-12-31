@@ -20,11 +20,21 @@ def validate(db, path):
         owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
-            from . import cpu, installation, document_domain
+            from . import cpu, dialogue, installation, document_domain
             if row["workflow"] == cpu.FLOW:
                 validate_difference(db, row, path)
             elif row["workflow"] == installation.FLOW:
                 validate_install(db, row, path)
+            elif row["workflow"] == dialogue.FLOW:
+                turn = dialogue.read_turn(db, path, row["id"])
+                if turn.get("context_digest") is not None:
+                    history = dialogue.context_messages(path, turn, db=db)
+                    require(digest(json.dumps(history, sort_keys=True).encode()) == turn["context_digest"])
+                # Refusals are not visible as accepted replies, but any original
+                # still tracked by an artifact must match its recorded digest.
+                for art in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
+                    require(art["artifact_ref"] == art["attempt"])
+                    dialogue._read(dialogue._obj_path(path, "replies", art["attempt"]), art["digest"])
             elif row["workflow"] == document_domain.FLOW:
                 record = document_domain.read_record(db, path, row, json.loads(row["spec"]))
                 require(not record["clearance_pending"])

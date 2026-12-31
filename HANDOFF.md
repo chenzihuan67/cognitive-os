@@ -510,6 +510,10 @@ tests/test_v4_clearance.py 实测原始输入及提取全文均移除，新冷�
 
 使用上列 Chromium，设置 STUDIO_CHROMIUM_EXECUTABLE 指向本机浏览器绝对路径，PYTHONDONTWRITEBYTECODE=1。 `python3 -m tests_browser.v4_documents` 1/1 通过，06c 的 Node 命令 411/411（2672.195634 ms），无失败、错误或跳过。git diff --check 通过。从长期原件命中并回查后才出现记录选项，默认解释，未勾选不写入。实际在 390 宽度保存解释、重载核对原件、说明理由并撤回、再次重载核对不可重新激活。原文与个人解释分开显示，未自动把提取结果当事实。临时路径不显示长期记录按钮。
 
+### V4-51a VERIFIED · 对话冷备核验
+
+`python3 -B -m unittest tests.test_b3_dialogue tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_v4_dialogue tests.test_a3_ollama_bridge tests.test_task_migration` 52/52（7.037 s），0 失败、错误、跳过。git diff --check 通过。停服后从两轮对话构建冷备并还原，第二轮问题损坏或已采纳首轮回复缺失均阻止备份，未生成残缺副本。冷备复算已有上下文摘要，拒绝身份和父依赖不一致。明确引用的上一轮超出预算时拒绝静默省略。
+
 ## 当前检查点
 
-上一笔已回读提交 `8a740896903de3f87c810eef50dd104f4c59e71a`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 51，在 task_core/archive.py 和测试核对对话冷备原件与回执损坏，随后新检出全量复验。仅隔离实例，保留 E3 门槛。
+上一笔已回读提交 `d56d86755a8ed1d8ee36543e55e6a2d3f60bbae0`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 V4-R1 在本提交全新独立检出执行末次 V3 四组命令，追加 tests.test_v4_* 和 tests_browser.v4_*，另跑冻结 246 项并核对 Git 差异。禁真实账号、部署、签名和 CI。
