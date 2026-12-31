@@ -240,6 +240,16 @@ python3 -B -m tests.probe_task_migration
 ```
 结果依次为 8/8（2.632 s）、66/66（24.381 s）、准入 7/7（退出 0），均零失败、错误、跳过；`git diff --check` 无输出。未改生产入口、主干、候选、Windows、签名、发布或 CI。
 
+### T1a-Install-Write-02 VERIFIED · 合成安装独立复核、许可边界、安全清理与冷备核验
+
+在 `cognitive_os/task_core/installation.py` 新增 `verify_staged`、独立复核 `review`（复验回执字节与暂存文件精确集合/大小/摘要，接受后仍不自动授予模型许可）、显式许可开关 `set_permission` / `permissions` / `verify_permission_file`（仅针对已 `accepted` 安装并绑定 `model` 与 `receipt_digest`，支持撤权与暂存篡改 fail-closed）以及安全失败清理 `cleanup_attempt`（仅允许已停止且无活动租约的 `failed` / `cancelled` 尝试，只删本尝试暂存文件，保留历史、清单、其他已接受模型与受保护同级文件）。在 `cognitive_os/task_core/archive.py` 新增 `validate_install` 与 `validate_install_permissions`，冷备核验覆盖清单、回执、已接受暂存文件及许可文件；篡改任一原件均拒绝生成坏副本。在 `tests/test_task_install_writes.py` 新增 `ReviewPermissionsArchiveAndCleanup` 4 项测试。
+```sh
+python3 -B -m unittest -v tests.test_task_install_writes
+python3 -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes tests.test_task_install_writes tests.test_instance_archive
+python3 -B -m tests.probe_task_migration
+```
+结果依次为 12/12（5.256 s）、80/80（33.220 s，含冷备 10 项）、准入 7/7（退出 0），均零失败、错误、跳过；`git diff --check` 无输出。未改生产入口、主干、候选、Windows、签名、发布或 CI。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `4023faa74c8ec807a71e6b3cff45791e8b9e5057`；当前由 `antigravity-t1a-t5-20261231-1850-62b64244` 持锁推进。下一小步为 `T1a-Install-Write-02`（合成安装的独立复核、冷备核验、安全清理与许可边界隔离），随后推进 T1b 隔离验证及 T2–T5 可执行事项。保留全部 47 项及原有功能，禁真实下载、真实授权、生产接入和发布。
+上一笔远端已回读提交 `f2e080a894fd020b36bb34b6b3d52fde8185a8f9`；当前由 `antigravity-t1a-t5-20261231-1850-62b64244` 持锁推进。T1a 合成安装与许可领域（单核授权、互斥、复核、许可隔离、清理、冷备）已补齐；下一小步推进 `T1b`（新空合成实例跨 CLI/GUI 并发、资源保护、安装恢复、权限隔离、冷备与升级回退联合验收及完整旧回归）。保留全部 47 项及原有功能，禁真实下载、真实授权、生产接入和发布。

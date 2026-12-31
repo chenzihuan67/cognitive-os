@@ -20,9 +20,12 @@ def validate(db, path):
         owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
-            from . import cpu
+            from . import cpu, installation
             if row["workflow"] == cpu.FLOW:
                 validate_difference(db, row, path)
+            elif row["workflow"] == installation.FLOW:
+                validate_install(db, row, path)
+        validate_install_permissions(db, path)
         require(not db.execute("""SELECT 1 FROM leases l JOIN attempts a ON a.id=l.attempt
                     WHERE (l.released IS NULL) != (a.ended IS NULL) OR l.generation<1 LIMIT 1""").fetchone())
         require(not db.execute("""SELECT 1 FROM events e JOIN attempts a ON e.attempt=a.id
@@ -100,3 +103,39 @@ def validate_difference(db, row, path):
         output = cpu.read_object(path, artifact["artifact_ref"], artifact["digest"])
         if row["state"] == "accepted":
             require(output == str(values[0] - values[1]).encode())
+
+
+def validate_install(db, row, path):
+    from . import installation
+    spec = json.loads(row["spec"])
+    require(spec["capability"] == installation.CAPABILITY
+            and spec["input_ref"] == spec["input_hash"] and spec["max_attempts"] == 1)
+    data = installation._read_plain(installation.manifest_path(path, spec["input_ref"]), spec["input_hash"])
+    manifest = json.loads(data)
+    require(installation.encode_manifest(manifest) == data)
+    if row["state"] in ("review", "accepted"):
+        artifact = Core._artifact(db, row["id"], row)
+        require(artifact["artifact_ref"] == row["current_attempt"])
+        receipt_bytes = installation._read_plain(
+            installation.receipt_path(path, artifact["artifact_ref"]), artifact["digest"])
+        receipt = json.loads(receipt_bytes)
+        require(receipt == {
+            "attempt": row["current_attempt"],
+            "model": manifest["model"],
+            "manifest_hash": spec["input_hash"],
+            "files": manifest["files"],
+        })
+        if row["state"] == "accepted":
+            installation.verify_staged(path, row["current_attempt"], manifest)
+
+
+def validate_install_permissions(db, path):
+    from . import installation
+    from ..vault_candidate import plain
+    perm_dir = path.parent / "install-v1" / "permissions"
+    if not perm_dir.exists() and not perm_dir.is_symlink():
+        return
+    checked_dir = plain(perm_dir)
+    require(checked_dir.is_dir())
+    for entry in sorted(checked_dir.iterdir()):
+        installation.verify_permission_file(db, path, entry)

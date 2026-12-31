@@ -149,6 +149,10 @@ def staged_dir(path, attempt):
     return path.parent / "install-v1" / "staged" / attempt
 
 
+def permission_path(path, model):
+    return path.parent / "install-v1" / "permissions" / (identifier(model) + ".json")
+
+
 def _read_plain(target, expected, limit=MAX_FILE_BYTES):
     target = plain(target)
     info = target.stat()
@@ -175,6 +179,39 @@ def _store_plain(path, target, data, limit=MAX_FILE_BYTES):
             os.fsync(stream.fileno())
         os.replace(stream.name, target)
         syncdir(target.parent)
+
+
+def _write_plain_replace(path, target, data, limit=MAX_FILE_BYTES):
+    if type(data) is not bytes or not 0 < len(data) <= limit:
+        raise ValueError("invalid install object size")
+    with selecting(path):
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        plain(target.parent)
+        if target.is_symlink():
+            raise ValueError("unsafe install permission path")
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(stream.name, target)
+        syncdir(target.parent)
+
+
+def verify_staged(path, attempt, manifest):
+    target_dir = plain(staged_dir(path, attempt))
+    if not target_dir.is_dir():
+        raise ValueError("missing staged directory")
+    expected_names = {entry["name"] for entry in manifest["files"]}
+    actual_names = {p.name for p in target_dir.iterdir()}
+    if actual_names != expected_names:
+        raise ValueError("staged files mismatch manifest")
+    for entry in manifest["files"]:
+        staged_file = plain(target_dir / entry["name"])
+        if staged_file.parent != target_dir:
+            raise ValueError("invalid staged file path")
+        data = _read_plain(staged_file, entry["digest"], limit=entry["size"])
+        if len(data) != entry["size"]:
+            raise ValueError("staged file size mismatch")
 
 
 def inspect(path, task):
@@ -276,10 +313,7 @@ def execute(core, task, source_dir, *, hook=None):
         if hook is not None:
             hook(ticket, session)
         report("download_complete", total, total)
-        for entry in files:
-            verified = _read_plain(target_dir / entry["name"], entry["digest"], limit=entry["size"])
-            if len(verified) != entry["size"]:
-                raise ValueError("staged file size mismatch")
+        verify_staged(core.path, ticket.attempt, info["manifest"])
         report("verifying", total, total)
         receipt = json.dumps({
             "attempt": ticket.attempt,
@@ -293,3 +327,146 @@ def execute(core, task, source_dir, *, hook=None):
     except Exception:
         core.lost(ticket)
         raise
+
+
+def review(core, task, *, attempt, receipt_digest, accept, confirmed):
+    """Independent owner review of staged synthetic install. Never grants model permission."""
+    _check_enabled(core)
+    info = inspect(core.path, task)
+    if (info["state"] != "review" or confirmed is not True or type(accept) is not bool
+            or attempt != info["attempt"] or receipt_digest != info["receipt_digest"]):
+        raise PermissionError("review mismatch")
+    receipt_bytes = _read_plain(receipt_path(core.path, attempt), receipt_digest)
+    receipt = json.loads(receipt_bytes)
+    expected_receipt = {
+        "attempt": attempt,
+        "model": info["manifest"]["model"],
+        "manifest_hash": info["manifest_hash"],
+        "files": info["manifest"]["files"],
+    }
+    if receipt != expected_receipt:
+        raise ValueError("receipt content mismatch")
+    if accept:
+        verify_staged(core.path, attempt, info["manifest"])
+    evidence = digest(json.dumps({
+        "task": task, "attempt": attempt, "receipt_digest": receipt_digest, "accept": accept,
+    }, sort_keys=True, separators=(",", ":")).encode())
+    core.review(OWNER, task, attempt, receipt_bytes,
+                criteria_ref="synthetic_install_v1", evidence_hash=evidence, accept=accept)
+    return inspect(core.path, task)
+
+
+def set_permission(core, task, *, model, receipt_digest, allowed, confirmed):
+    """Explicit owner permission toggle for an accepted synthetic model.
+
+    Separate from task acceptance: acceptance alone never grants model permission.
+    """
+    _check_enabled(core)
+    if confirmed is not True or type(allowed) is not bool:
+        raise PermissionError("explicit permission confirmation required")
+    info = inspect(core.path, task)
+    if (info["state"] != "accepted" or model != info["manifest"]["model"]
+            or receipt_digest != info["receipt_digest"]):
+        raise PermissionError("permission requires matching accepted install")
+    if allowed:
+        verify_staged(core.path, info["attempt"], info["manifest"])
+    record = {
+        "model": model,
+        "task": task,
+        "attempt": info["attempt"],
+        "manifest_hash": info["manifest_hash"],
+        "receipt_digest": receipt_digest,
+        "allowed": allowed,
+    }
+    encoded = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    _write_plain_replace(core.path, permission_path(core.path, model), encoded)
+    return record
+
+
+def verify_permission_file(db, path, file_path):
+    target = plain(file_path)
+    info = target.stat()
+    if not target.is_file() or info.st_nlink != 1 or not 0 < info.st_size <= MAX_FILE_BYTES:
+        raise ValueError("invalid install permission file")
+    data = target.read_bytes()
+    record = json.loads(data)
+    if type(record) is not dict or set(record) != {
+            "model", "task", "attempt", "manifest_hash", "receipt_digest", "allowed"}:
+        raise ValueError("unexpected install permission fields")
+    model = identifier(record["model"])
+    if target.name != model + ".json" or type(record["allowed"]) is not bool:
+        raise ValueError("invalid install permission identity")
+    row, spec = fetch(db, record["task"])
+    if (row["workflow"] != FLOW or spec["capability"] != CAPABILITY
+            or row["state"] != "accepted" or row["current_attempt"] != record["attempt"]
+            or spec["input_hash"] != record["manifest_hash"]):
+        raise ValueError("install permission unbound to accepted task")
+    artifact = Core._artifact(db, row["id"], row)
+    if artifact["digest"] != record["receipt_digest"]:
+        raise ValueError("install permission receipt mismatch")
+    manifest_data = _read_plain(manifest_path(path, spec["input_ref"]), spec["input_hash"])
+    manifest = json.loads(manifest_data)
+    if manifest["model"] != model:
+        raise ValueError("install permission model mismatch")
+    if record["allowed"]:
+        verify_staged(path, record["attempt"], manifest)
+    return record
+
+
+def permissions(path):
+    if not enabled(path):
+        raise PermissionError("isolated install workflow not enabled")
+    perm_dir = path.parent / "install-v1" / "permissions"
+    if not perm_dir.exists() and not perm_dir.is_symlink():
+        return {}
+    perm_dir = plain(perm_dir)
+    if not perm_dir.is_dir():
+        raise ValueError("invalid permissions directory")
+    result = {}
+    with readonly(path) as db:
+        for entry in sorted(perm_dir.iterdir()):
+            record = verify_permission_file(db, path, entry)
+            result[record["model"]] = record
+    return result
+
+
+def cleanup_attempt(core, task, attempt, *, confirmed):
+    """Remove staged residue for a stopped failed/cancelled attempt without touching other files."""
+    _check_enabled(core)
+    if confirmed is not True:
+        raise PermissionError("cleanup confirmation required")
+    if not isinstance(task, str) or not re.fullmatch(r"[a-f0-9]{32}", task):
+        raise ValueError("invalid task")
+    target_dir = staged_dir(core.path, attempt)
+    with readonly(core.path) as db:
+        row, spec = fetch(db, task)
+        if row["workflow"] != FLOW or spec["capability"] != CAPABILITY:
+            raise PermissionError("outside fixed install workflow")
+        if row["state"] not in ("failed", "cancelled"):
+            raise PermissionError("cleanup only allowed for failed or cancelled installs")
+        att = db.execute("SELECT ended FROM attempts WHERE id=? AND task=?",
+                         (attempt, task)).fetchone()
+        if not att or att["ended"] is None:
+            raise PermissionError("attempt is not stopped")
+        if db.execute("SELECT 1 FROM leases WHERE attempt=? AND released IS NULL",
+                      (attempt,)).fetchone():
+            raise PermissionError("attempt still holds leases")
+        if not db.execute("SELECT 1 FROM stops WHERE attempt=?", (attempt,)).fetchone():
+            raise ValueError("missing stop evidence")
+    removed = []
+    with selecting(core.path):
+        if not target_dir.exists() and not target_dir.is_symlink():
+            return {"cleaned": True, "removed_files": [], "attempt": attempt, "task": task}
+        checked_dir = plain(target_dir)
+        if not checked_dir.is_dir():
+            raise ValueError("invalid staged attempt directory")
+        for item in sorted(checked_dir.iterdir()):
+            checked_item = plain(item)
+            info = checked_item.lstat()
+            if checked_item.parent != checked_dir or not checked_item.is_file() or info.st_nlink != 1:
+                raise ValueError("unsafe staged residue entry")
+            checked_item.unlink()
+            removed.append(checked_item.name)
+        checked_dir.rmdir()
+        syncdir(checked_dir.parent)
+    return {"cleaned": True, "removed_files": removed, "attempt": attempt, "task": task}

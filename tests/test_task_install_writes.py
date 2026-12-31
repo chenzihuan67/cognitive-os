@@ -355,5 +355,210 @@ class ResourceMutualExclusion(SyntheticInstallFixture):
         self.assertEqual(installation.execute(self.core, waiting["task"], self.source)["state"], "review")
 
 
+class ReviewPermissionsArchiveAndCleanup(SyntheticInstallFixture):
+    def test_independent_review_accept_and_reject_never_auto_grant_permission(self):
+        queued = self.ready_install("10" * 16)
+        reviewed = installation.execute(self.core, queued["task"], self.source)
+        self.assertEqual(reviewed["state"], "review")
+        self.assertEqual(installation.permissions(self.core.path), {})
+
+        # Unconfirmed, wrong attempt, or wrong receipt digest are refused.
+        for bad in (
+            dict(attempt=reviewed["attempt"], receipt_digest=reviewed["receipt_digest"], accept=True, confirmed=False),
+            dict(attempt="0" * 32, receipt_digest=reviewed["receipt_digest"], accept=True, confirmed=True),
+            dict(attempt=reviewed["attempt"], receipt_digest="0" * 64, accept=True, confirmed=True),
+        ):
+            with self.assertRaises(PermissionError):
+                installation.review(self.core, queued["task"], **bad)
+
+        # Tampered staged file prevents acceptance; restoring allows independent acceptance.
+        staged_weights = installation.staged_dir(self.core.path, reviewed["attempt"]) / "weights.bin"
+        original_weights = staged_weights.read_bytes()
+        staged_weights.write_bytes(b"tampered" + original_weights[8:])
+        with self.assertRaises(ValueError):
+            installation.review(
+                self.core, queued["task"],
+                attempt=reviewed["attempt"], receipt_digest=reviewed["receipt_digest"],
+                accept=True, confirmed=True,
+            )
+        staged_weights.write_bytes(original_weights)
+
+        accepted = installation.review(
+            self.core, queued["task"],
+            attempt=reviewed["attempt"], receipt_digest=reviewed["receipt_digest"],
+            accept=True, confirmed=True,
+        )
+        self.assertEqual(accepted["state"], "accepted")
+        # Accepting the staging task still never auto-grants model permission.
+        self.assertEqual(installation.permissions(self.core.path), {})
+
+        # Rejection transitions to failed and forbids permission grant.
+        second = installation.execute(self.core, self.ready_install("11" * 16)["task"], self.source)
+        rejected = installation.review(
+            self.core, second["task"],
+            attempt=second["attempt"], receipt_digest=second["receipt_digest"],
+            accept=False, confirmed=True,
+        )
+        self.assertEqual(rejected["state"], "failed")
+        with self.assertRaises(PermissionError):
+            installation.set_permission(
+                self.core, second["task"],
+                model=self.manifest["model"], receipt_digest=second["receipt_digest"],
+                allowed=True, confirmed=True,
+            )
+        self.assert_single_authority()
+
+    def test_explicit_permission_grant_revoke_and_tamper_detection(self):
+        reviewed = installation.execute(self.core, self.ready_install("12" * 16)["task"], self.source)
+        # Cannot grant permission before independent acceptance.
+        with self.assertRaises(PermissionError):
+            installation.set_permission(
+                self.core, reviewed["task"],
+                model=self.manifest["model"], receipt_digest=reviewed["receipt_digest"],
+                allowed=True, confirmed=True,
+            )
+        accepted = installation.review(
+            self.core, reviewed["task"],
+            attempt=reviewed["attempt"], receipt_digest=reviewed["receipt_digest"],
+            accept=True, confirmed=True,
+        )
+        # Unconfirmed or mismatched grants fail.
+        for bad in (
+            dict(model=self.manifest["model"], receipt_digest=accepted["receipt_digest"], allowed=True, confirmed=False),
+            dict(model="other_model", receipt_digest=accepted["receipt_digest"], allowed=True, confirmed=True),
+            dict(model=self.manifest["model"], receipt_digest="0" * 64, allowed=True, confirmed=True),
+        ):
+            with self.assertRaises(PermissionError):
+                installation.set_permission(self.core, accepted["task"], **bad)
+
+        granted = installation.set_permission(
+            self.core, accepted["task"],
+            model=self.manifest["model"], receipt_digest=accepted["receipt_digest"],
+            allowed=True, confirmed=True,
+        )
+        self.assertTrue(granted["allowed"])
+        self.assertEqual(installation.permissions(self.core.path)[self.manifest["model"]], granted)
+
+        # Explicit revocation preserves task history and staged files.
+        revoked = installation.set_permission(
+            self.core, accepted["task"],
+            model=self.manifest["model"], receipt_digest=accepted["receipt_digest"],
+            allowed=False, confirmed=True,
+        )
+        self.assertFalse(revoked["allowed"])
+        self.assertFalse(installation.permissions(self.core.path)[self.manifest["model"]]["allowed"])
+
+        # Re-grant, then tamper with staged file -> permissions() fails closed.
+        installation.set_permission(
+            self.core, accepted["task"],
+            model=self.manifest["model"], receipt_digest=accepted["receipt_digest"],
+            allowed=True, confirmed=True,
+        )
+        staged_cfg = installation.staged_dir(self.core.path, accepted["attempt"]) / "config.json"
+        staged_cfg.write_bytes(b'{"layers":9,"synthetic":false}\n')
+        with self.assertRaises(ValueError):
+            installation.permissions(self.core.path)
+
+    def test_clean_failure_cleanup_preserves_history_and_protected_files(self):
+        # Establish an accepted install and an unrelated protected sibling file.
+        good = installation.execute(self.core, self.ready_install("13" * 16)["task"], self.source)
+        good = installation.review(
+            self.core, good["task"],
+            attempt=good["attempt"], receipt_digest=good["receipt_digest"],
+            accept=True, confirmed=True,
+        )
+        installation.set_permission(
+            self.core, good["task"],
+            model=self.manifest["model"], receipt_digest=good["receipt_digest"],
+            allowed=True, confirmed=True,
+        )
+        protected = self.core.path.parent / "install-v1" / "staged" / "protected-note.txt"
+        protected.write_bytes(b"keep-me-intact")
+
+        # Second install stages config.json then fails on corrupted weights.bin -> residue exists.
+        broken = self.ready_install("14" * 16)
+        (self.source / "weights.bin").write_bytes(b"bad-bytes" + b"x" * (len(self.files["weights.bin"]) - 9))
+        with self.assertRaises(ValueError):
+            installation.execute(self.core, broken["task"], self.source)
+        status = self.core.status(installation.OWNER, broken["task"])
+        broken_attempt = status["current_attempt"]
+        self.assertTrue((installation.staged_dir(self.core.path, broken_attempt) / "config.json").exists())
+
+        # Cleanup refused while active/unknown, on accepted install, or without confirmation.
+        with self.assertRaises(PermissionError):
+            installation.cleanup_attempt(self.core, broken["task"], broken_attempt, confirmed=True)
+        with self.assertRaises(PermissionError):
+            installation.cleanup_attempt(self.core, good["task"], good["attempt"], confirmed=True)
+        with self.assertRaises(PermissionError):
+            installation.cleanup_attempt(self.core, broken["task"], broken_attempt, confirmed=False)
+
+        # Confirm stop -> failed -> cleanup removes ONLY broken_attempt's residue.
+        record = self.core.attempt_record(installation.OWNER, broken["task"], broken_attempt)
+        self.core.confirm_stopped(
+            installation.OWNER, broken["task"], broken_attempt,
+            session=record["session_ref"],
+            evidence_hash=digest(b"verified broken install stopped"),
+            verified_stopped=True,
+        )
+        cleaned = installation.cleanup_attempt(self.core, broken["task"], broken_attempt, confirmed=True)
+        self.assertEqual(cleaned["removed_files"], ["config.json"])
+        self.assertFalse(installation.staged_dir(self.core.path, broken_attempt).exists())
+
+        # History, manifest, accepted install, permission, and protected sibling remain intact.
+        self.assertEqual(self.core.status(installation.OWNER, broken["task"])["state"], "failed")
+        self.assertTrue(installation.manifest_path(self.core.path, broken["manifest_hash"]).exists())
+        self.assertEqual(protected.read_bytes(), b"keep-me-intact")
+        self.assertTrue(installation.permissions(self.core.path)[self.manifest["model"]]["allowed"])
+
+        # Clean retry under a fresh request succeeds.
+        (self.source / "weights.bin").write_bytes(self.files["weights.bin"])
+        retry = installation.execute(self.core, self.ready_install("15" * 16)["task"], self.source)
+        self.assertEqual(retry["state"], "review")
+
+    def test_cold_backup_and_restore_validates_install_receipts_staged_and_permissions(self):
+        from cognitive_os import instance_archive
+        reviewed = installation.execute(self.core, self.ready_install("16" * 16)["task"], self.source)
+        accepted = installation.review(
+            self.core, reviewed["task"],
+            attempt=reviewed["attempt"], receipt_digest=reviewed["receipt_digest"],
+            accept=True, confirmed=True,
+        )
+        installation.set_permission(
+            self.core, accepted["task"],
+            model=self.manifest["model"], receipt_digest=accepted["receipt_digest"],
+            allowed=True, confirmed=True,
+        )
+
+        # Clean cold backup and restore succeed and preserve verified permissions.
+        import shutil
+        package = self.root / "install_pkg"
+        anchor = instance_archive.build(self.config.parent, package)
+        restored = self.root / "install_restored"
+        instance_archive.build(package, restored, anchor)
+        # Archive data/ itself cannot be used as an active install workflow root.
+        with self.assertRaises(PermissionError):
+            installation.permissions(restored / "data" / ".cognitive-os" / "tasks.sqlite3")
+        live_restored = self.root / "live_restored"
+        shutil.copytree(restored / "data", live_restored)
+        restored_core = Core(live_restored / "instance.toml", installation.OWNER)
+        self.assertTrue(installation.permissions(restored_core.path)[self.manifest["model"]]["allowed"])
+
+        # Tampering with manifest, receipt, staged file, or permission file rejects archive build.
+        targets = (
+            installation.manifest_path(self.core.path, accepted["manifest_hash"]),
+            installation.receipt_path(self.core.path, accepted["attempt"]),
+            installation.staged_dir(self.core.path, accepted["attempt"]) / "weights.bin",
+            installation.permission_path(self.core.path, self.manifest["model"]),
+        )
+        for idx, target in enumerate(targets):
+            original = target.read_bytes()
+            target.write_bytes(b"corrupt-install-artifact")
+            bad_pkg = self.root / f"bad_pkg_{idx}"
+            with self.assertRaises(ValueError):
+                instance_archive.build(self.config.parent, bad_pkg)
+            self.assertFalse(bad_pkg.exists())
+            target.write_bytes(original)
+
+
 if __name__ == "__main__":
     unittest.main()
