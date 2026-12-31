@@ -383,6 +383,60 @@ async function dialoguePanel(list) {
       await reload();
     }, "primary");
   }
+  const accepted = (hres.turns || []).filter(t => t.state === "accepted" && t.context_digest);
+  const byContext = new Map();
+  for (const turn of accepted) {
+    if (!byContext.has(turn.context_digest)) byContext.set(turn.context_digest, new Set());
+    byContext.get(turn.context_digest).add(turn.model);
+  }
+  const comparable = accepted.filter(t => byContext.get(t.context_digest).size > 1);
+  if (comparable.length) {
+    const box = el("details", "");
+    box.append(el("summary", "同题对照 · 已采纳回复"),
+      el("small", "仅回查已有回复，按完整上下文匹配。不会再次发送问题或自动评优。"));
+    const left = el("select", "");
+    const right = el("select", "");
+    left.setAttribute("aria-label", "对照原轮次");
+    right.setAttribute("aria-label", "对照另一模型");
+    function option(t) {
+      const opt = el("option", t.model + " · " + t.task.slice(0,8) + " · " + t.prompt.slice(0,24));
+      opt.value = t.task;
+      return opt;
+    }
+    const output = el("div", "", "fields");
+    output.setAttribute("aria-live", "polite");
+    for (const t of comparable) left.append(option(t));
+    const chosen = select => comparable.find(t => t.task === select.value);
+    left.onchange = () => {
+      const t = chosen(left);
+      output.replaceChildren();
+      right.replaceChildren(...comparable.filter(other =>
+        other.model !== t.model && other.context_digest === t.context_digest).map(option));
+    };
+    right.onchange = () => output.replaceChildren();
+    left.onchange();
+    box.append(left, right);
+    button(box, "核对两份回执", async () => {
+      output.replaceChildren();
+      const refs = [left, right].map(select => {
+        const t = chosen(select);
+        return {task:t.task, artifact_digest:t.artifact_digest};
+      });
+      const pair = await request("dialogueTask", {operation:"compare", refs});
+      if (left.value !== refs[0].task || right.value !== refs[1].task) return;
+      output.append(el("small", "相同上下文 · " + pair.messages + " 条消息 · " +
+        (pair.identical ? "回复文字一致" : "回复文字不同")), el("p", pair.prompt));
+      for (const item of pair.replies) {
+        const block = el("div", "", "row");
+        block.append(el("strong", item.model), el("p", item.reply),
+          el("small", "任务 " + item.task + " · 回复摘要 " + item.artifact_digest),
+          el("small", "模型回执 " + item.model_receipt));
+        output.append(block);
+      }
+    });
+    box.append(output);
+    card.append(box);
+  }
   for (const turn of hres.turns || []) {
     const row = el("div", "", "row");
     row.dataset.dialogueTask = turn.task;

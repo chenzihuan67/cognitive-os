@@ -330,6 +330,33 @@ def context_messages(path, info, *, db=None):
     return messages
 
 
+def _compare(path, refs):
+    """Compare two already accepted replies without sending either to another model."""
+    from . import check_hash
+    if type(refs) is not list or len(refs) != 2 or not enabled(path):
+        raise ValueError("two dialogue references required")
+    pair = []
+    with readonly(path) as db:
+        for ref in refs:
+            if type(ref) is not dict or set(ref) != {"task", "artifact_digest"}:
+                raise ValueError("unexpected reference")
+            check_hash(ref["artifact_digest"])
+            item = read_turn(db, path, identifier(ref["task"]))
+            if item["state"] != "accepted" or item["artifact_digest"] != ref["artifact_digest"]:
+                raise PermissionError("stale or unaccepted reply")
+            messages = context_messages(path, item, db=db)
+            measured = digest(json.dumps(messages, sort_keys=True).encode())
+            if measured != item["context_digest"]:
+                raise ValueError("unverified dialogue context")
+            pair.append(item)
+    a, b = pair
+    if a["model"] == b["model"] or a["context_digest"] != b["context_digest"]:
+        raise ValueError("different models and identical context required")
+    keys = ("task", "attempt", "model", "model_receipt", "artifact_digest", "reply")
+    return dict(prompt=a["prompt"], context_digest=a["context_digest"], messages=len(messages),
+                identical=a["reply"] == b["reply"], replies=[{k: t[k] for k in keys} for t in pair])
+
+
 def command(path, args, *, engine=None):
     from .control import _fields
     from .ollama_bridge import OllamaBridge
@@ -337,6 +364,9 @@ def command(path, args, *, engine=None):
         raise ValueError("invalid command")
     core = _owner_core(path)
     op = args.get("operation")
+    if op == "compare":
+        _fields(args, "refs")
+        return _compare(path, args["refs"])
     if op == "models":
         _fields(args)
         allowed = permitted_models(path)

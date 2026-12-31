@@ -42,6 +42,7 @@ def lab():
         installation.set_permission(core, task, model=MODEL, receipt_digest=installed["receipt_digest"],
                                     allowed=True, confirmed=True)
         env.pin = installed["manifest_hash"]
+        env.tags = {MODEL + ":latest": env.pin}
 
         def regrant():
             for allowed in (False, True):
@@ -63,14 +64,17 @@ def lab():
             def do_GET(self):
                 assert self.path == "/api/tags"
                 wrong = env.fault == "before" or (env.fault == "after" and env.calls)
-                self.send_json({"models": [{"name": MODEL + ":latest", "digest": "0"*64 if wrong else env.pin}]})
+                self.send_json({"models": [{"name": tag, "digest": "0"*64 if wrong else pin}
+                                           for tag, pin in env.tags.items()]})
 
             def do_POST(self):
                 assert self.path == "/api/chat"
                 data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 env.calls.append(data)
                 answer = "回执 " + " / ".join(m["content"] for m in data["messages"] if m["role"] == "user")
-                self.send_json({"model": MODEL+":latest", "done": env.fault != "partial",
+                if data["model"] != MODEL + ":latest":
+                    answer = "另一份" + answer
+                self.send_json({"model": data["model"], "done": env.fault != "partial",
                                 "message": {"role": "assistant", "content": answer}})
 
         http, env.url, _, _ = stack.enter_context(ship.workspaces(

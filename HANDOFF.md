@@ -635,6 +635,12 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 并行首测 R2 专项末尾追加 tests.test_v4_budget tests.test_v4_continuation，177 通过 1 错误（86.656 s）。Studio 实时任务跨秒超出固定测试时钟查询范围。旧八模块 242 通过 4 错误（154.725 s），均在 closed_named_fixture 的 personalModelClose 遇到管理锁未释放。单跑两项复现 1 次。保留断言和生产行为，仅测试中使用相同实时时钟，暂停后限时等待夹具工作线程退出。修正后开发树串行按同命令实测 178/178（58.975 s）、旧八模块 246/246（117.930 s），五个原报错用例另连续三轮各 5/5，均无失败、错误或跳过。旧八模块本次含同步修正，未修改夹具的冻结版结果见 07a。本次回归范围不含独立的 57a 便携性测试。
 
+### V4-08a · 多模型同题对照
+
+只读回查已采纳的两个不同模型回执。对同一快照内的原件与采纳记录进行复核，依次重建实际上下文并核对其摘要。拒绝同模型、不同上下文、未采纳、原件损坏与错误版本。工作台按完整上下文列出可选对照，标注模型、任务、回复和摘要。只判断文字是否相同，不评优、不把对照自动写入长期资产。
+
+`python3 -B -m unittest tests.test_v4_compare tests.test_v4_dialogue tests.test_b3_dialogue` 12/12（4.178 s），`node --test tests/*.mjs` 411/411（3016.906 ms），STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium，`python3 -B -m tests_browser.v4_compare`、`python3 -B -m tests_browser.v4_dialogue` 2/2，失败、错误、跳过均零，语法与 diff --check 通过。两个独立授权的合成模型由同一环回夹具响应，关闭工作台引擎后仍可对照，四宽度无整页溢出。未验真实推理质量。
+
 ## 当前检查点
 
-上一笔已回读提交 `5c093db9220a017a824e7e45dd9e139da686f681`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 08，核对两个模型已采纳回复的同题上下文与独立来源回执。
+上一笔已回读提交 `c3ee660e36fd839ec918e97392516b903e727e24`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 47，仅在显式选择后保存和恢复同一工作台会话的未提交对话文字，防止跨会话串用和自动重发。
