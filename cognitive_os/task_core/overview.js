@@ -610,13 +610,26 @@ async function documentsPanel(list) {
   function ownerNote(parent, hit) {
     const kind = options(parent, "记录类型", noteKinds);
     const content = input(parent, "我的记录");
+    const hints = el("details", "");
+    hints.append(el("summary", "可选 · 登记检索别名"), el("small",
+      "仅限解释。两词都要出现在当前原文行中。请在记录中说明适用范围和可能的误命中。"));
+    const term = input(hints, "原检索词");
+    const alias = input(hints, "候选别名");
+    if (hit.location.line) parent.append(hints);
     const confirmed = input(parent, "已核实来源、类型与内容并同意长期保存", "checkbox");
     button(parent, "保存我的记录", async () => {
       if (!confirmed.checked || !content.value.trim()) {
         status.textContent = "请先填写自己的记录，并确认来源和记录类型。";
         return;
       }
-      await request("sourceNote", {operation:"record", task:hit.task, index:hit.index,
+      const hint = term.value.trim() || alias.value.trim();
+      if (hint && (kind.value !== "interpretation" || !term.value.trim() || !alias.value.trim())) {
+        status.textContent = "请选解释并填齐两个原文词，或清空两项保存普通记录。";
+        return;
+      }
+      const fields = hint ? {operation:"suggest_alias", term:term.value.trim(), alias:alias.value.trim()}
+        : {operation:"record"};
+      await request("sourceNote", {...fields, task:hit.task, index:hit.index,
         input_hash:hit.input_hash, artifact_digest:hit.artifact_digest, kind:kind.value,
         content:content.value.trim(), confirmed:true});
       await reload();
@@ -664,6 +677,37 @@ async function documentsPanel(list) {
       original.textContent = "来源 " + citation.content_digest + " · " + JSON.stringify(citation.original);
     });
     row.append(original);
+    if (note.retrieval) {
+      row.append(el("small", "检索建议 · " + note.retrieval.term + " 或 " + note.retrieval.alias));
+      if (note.status === "active") {
+        const view = el("div", "");
+        view.setAttribute("aria-live", "polite");
+        button(row, "对照其他长期资料", async () => {
+          view.replaceChildren();
+          const data = await request("sourceNote", {operation:"compare_alias", ...ref});
+          view.append(el("small", "只比较本次命中。新增结果可能同名异义，请逐条核实。"));
+          if (data.truncated) view.append(el("small", "每组最多显示前 20 条。"));
+          for (const [title, hits] of [["原词命中", data.baseline], ["别名新增", data.additional]]) {
+            view.append(el("strong", title + " · " + hits.length));
+            for (const hit of hits) {
+              const block = el("div", "", "row");
+              block.append(el("small", hit.source_label + " · " + hit.version + " · " +
+                locationName(hit.location)), el("p", hit.text));
+              const evidence = el("p", "");
+              button(block, "回查对照原件", async () => {
+                evidence.textContent = "";
+                const cited = await post({operation:"cite", task:hit.task, index:hit.index,
+                  input_hash:hit.input_hash, artifact_digest:hit.artifact_digest});
+                evidence.textContent = cited.content_digest + " · " + JSON.stringify(cited.original);
+              });
+              block.append(evidence);
+              view.append(block);
+            }
+          }
+        });
+        row.append(view);
+      }
+    }
     if (!["retracted","retired"].includes(note.status)) {
       const next = options(row, "新状态", {unknown:"尚不确定", conflicting:"存在矛盾", retracted:"撤回", retired:"退出"});
       const reason = input(row, "变更理由");

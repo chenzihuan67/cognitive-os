@@ -569,6 +569,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 `python3 -B -m unittest tests.test_v4_retrieval tests.test_v4_notes tests.test_v4_sources tests.test_b4_documents_assets tests.test_c2_c7_c9_workflow_cognition tests.test_butler_lesson_evidence` 23/23（3.722 s），0 失败、错误、跳过，git diff --check 通过。含独立复验旧 Butler lesson_evidence，移入不同任务、反例、可撤回和不自动应用原则，不引入 Butler 账本。先从已验收长期文本同一行登记本人解释“信息检索 / IR”，再建三个合成长期任务和两个排除样本。固定人工相关性标签下，基准查全 1/2、查准 1/1；扩展查全 2/2、查准 2/3，误中红外光谱。暂存与代办均排除，原查询不变，冷备校验通过，撤回后新旧版本均拒绝复用。仅本机显式词面检索，未训练模型，不支持泛化结论。
 
+### V4-40b VERIFIED · 资料检索对照入口
+
+`python3 -m tests_browser.v4_documents` 1/1（沿用 R1 Chromium 环境）及 34a 同命令 23/23（2.040 s），0 失败、错误、跳过，git diff --check、node --check cognitive_os/task_core/overview.js 通过。真实文件选择器登记同一行的两个词和解释；另导入三行文本，重载后手动对照原词 1 条、别名新增 2 条。回查红外误中原件摘要，320、390、810、1280 宽度无横向溢出，撤回重开保留理由且不可再对照。只覆盖长期 TXT/MD 的词面建议，未进行模型学习或自动注入。
+
 ## 当前检查点
 
-上一笔已回读提交 `7215cc6526ccfe034d45092a1d503f09d85de5df`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 40b，在 overview.js 的资料检索加入可选对照、原件回查与撤回，重跑 v4_documents 和 V4-34a。
+上一笔已回读提交 `06a21d33ba27503e2c726609b2efda9f1d5223bb`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 R2，独立远端干净 checkout 核验 R1、所有新增 V4 用例与旧入口，复核产品启动和切换条件。
