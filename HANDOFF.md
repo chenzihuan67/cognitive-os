@@ -266,6 +266,18 @@ PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome bash
 ```
 实测结果：T1b 专项 3/3（4.103 s）、准入 7/7、冻结旧回归 246 项（245 通过、1 跳过即 Windows 专属控制台用例，200.747 s，0 失败/错误）、Node 语法通过且 410/410（2986.42 ms）、Linux 本机 Chromium 浏览器套件 4/4 通过（`UNIFIED_WORKSPACE_BROWSER_OK` / `CONNECTION_RECOVERY_BROWSER_OK` / `DOWNLOAD_QUEUE_INTERACTION_BROWSER_OK` / `UNIFIED_CHAT_BROWSER_OK`）。以上属 Linux 隔离 E1/E2 证据，不替代真实 Windows、Mac/iPad、真实 3090 GPU 或旧实例实装验收。
 
+### T3-MCP-01 VERIFIED · 本机 CLI stdio MCP 服务（E1/E2，远端隧道与外部账号阻塞）
+
+在 `cognitive_os/task_core/mcp_server.py` 实现零外部依赖的本机 stdio MCP JSON-RPC 2.0 服务（`python3 -B -m cognitive_os.task_core.mcp_server --instance <instance.toml> [--allow-cpu-submit]`）。实例路径仅由本机宿主启动参数指定，工具入参不接受路径、角色、命令或网址；默认严格只读（`task_core_list_jobs`、`task_core_status`、`task_core_cpu_inspect`），仅显式开启 `--allow-cpu-submit` 时开放固定双整数差值登记 `task_core_cpu_submit` 且仅进入 `waiting_authorization`，不自动授权或执行；拒绝旧库实例、未知工具/方法及多余注入参数。新增 `tests/test_task_mcp.py` 经真实 CLI 子进程 stdio 端到端验证。
+```sh
+python3 -B -m unittest -v tests.test_task_mcp
+```
+实测 3/3 通过（1.159 s，0 失败/错误/跳过），`git diff --check` 无输出。
+
+**真实阻塞登记（T2 / T3 远端部分）**：
+- **T2 阻塞**：当前 Linux VM 经实查无 `nvidia-smi`（无 3090 GPU）、无 `ollama`、无原生 `codex` / `claude` / `agy` 外部代理客户端及真实账号额度凭据，无法执行真实外部代理参与、3090 空闲许可模型评估与真实账单/额度校验。
+- **T3 远端阻塞**：私有 Secure MCP Tunnel、ChatGPT 自定义 MCP、个人 Dot 调用资格及真实 Windows 主机在本环境不可用，且禁止公网绕过身份或使用未授权账号。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `7a234aac1b4fe845b1202134ec56fa68d117ad92`；当前由 `antigravity-t1a-t5-20261231-1850-62b64244` 持锁推进。T1a 与 T1b 隔离验证已完成；经核查当前 Linux VM 无 `nvidia-smi`（3090 GPU）、`ollama`、`codex`、`claude`、`agy` 外部原生客户端与真实账号凭据，故 T2 真实外部代理与 3090 GPU 实测按真实环境阻塞登记，转而推进无外部依赖的 T3 本机 Cognitive OS MCP 服务（CLI stdio 验证）与 T4 统一工作台只读聚合/节点/暂停原因/性能指标/接力检查点。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `179febb9b51c6837606c6c2d55a40e1fccfffddd`；当前由 `antigravity-t1a-t5-20261231-1850-62b64244` 持锁推进。下一小步推进 `T4-Workbench-01`（统一工作台只读聚合任务池、执行节点与租约、暂停/阻塞原因、性能/GPU 指标未知值呈现、独立验收与任务接力摘要，保留既有界面与未来置灰房间）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。

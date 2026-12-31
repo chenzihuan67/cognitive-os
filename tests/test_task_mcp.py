@@ -1,0 +1,151 @@
+"""T3 local CLI stdio verification for Cognitive OS task_core MCP server.
+
+Tests only the isolated local stdio MCP server against fresh synthetic instances.
+Does not claim Secure MCP Tunnel, ChatGPT custom MCP, Dot, or Windows verification.
+"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+
+from cognitive_os.queue import JobQueue
+from cognitive_os.task_core import Core, cpu, digest, installation
+from init_instance import initialize
+
+
+class TaskCoreMCPTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.config = initialize(self.root / "mcp_instance")
+        self.core = Core(self.config, cpu.OWNER, slots=1)
+        self.core.workflow(cpu.OWNER, cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        self.core.workflow(installation.OWNER, installation.FLOW,
+                           installation.PROJECT, installation.GOAL)
+        self.until = int(time.time()) + 1200
+
+    def run_mcp(self, messages, *, allow_cpu_submit=False, config=None):
+        cmd = [sys.executable, "-B", "-m", "cognitive_os.task_core.mcp_server",
+               "--instance", str(config or self.config)]
+        if allow_cpu_submit:
+            cmd.append("--allow-cpu-submit")
+        payload = "\n".join(json.dumps(m) for m in messages) + "\n"
+        proc = subprocess.run(cmd, input=payload, text=True, capture_output=True, timeout=15)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+
+    def test_stdio_handshake_readonly_projection_and_injection_rejection(self):
+        # Create one CPU task and one accepted+permitted synthetic install.
+        cpu_info = cpu.command(self.core.path, {
+            "operation": "submit", "request": "a1" * 16, "values": [90, 35], "deadline": self.until,
+        })
+        src = self.root / "src"
+        src.mkdir()
+        raw_bytes = b"mcp-synthetic-model-bytes"
+        (src / "model.bin").write_bytes(raw_bytes)
+        manifest = {"model": "mcp_tiny_v1", "files": [
+            {"name": "model.bin", "size": len(raw_bytes), "digest": digest(raw_bytes)},
+        ]}
+        inst = installation.submit(self.core, "b1" * 16, manifest, self.until)
+        inst = installation.authorize(
+            self.core, inst["task"], fingerprint=inst["fingerprint"],
+            pin=inst["pin"], until=self.until, confirmed=True,
+        )
+        inst = installation.execute(self.core, inst["task"], src)
+        inst = installation.review(
+            self.core, inst["task"], attempt=inst["attempt"],
+            receipt_digest=inst["receipt_digest"], accept=True, confirmed=True,
+        )
+        installation.set_permission(
+            self.core, inst["task"], model="mcp_tiny_v1",
+            receipt_digest=inst["receipt_digest"], allowed=True, confirmed=True,
+        )
+
+        responses = self.run_mcp([
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "ping"},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+             "params": {"name": "task_core_list_jobs", "arguments": {}}},
+            {"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+             "params": {"name": "task_core_status", "arguments": {}}},
+            {"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+             "params": {"name": "task_core_cpu_inspect", "arguments": {"task": cpu_info["task"]}}},
+            # Refused on read-only server:
+            {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+             "params": {"name": "task_core_cpu_submit",
+                        "arguments": {"request": "c1" * 16, "values": [10, 3], "deadline": self.until}}},
+            # Injected extra argument refused:
+            {"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+             "params": {"name": "task_core_list_jobs", "arguments": {"role": "owner", "path": "/etc/passwd"}}},
+            # Unknown tool & unknown method:
+            {"jsonrpc": "2.0", "id": 9, "method": "tools/call",
+             "params": {"name": "shell_exec", "arguments": {}}},
+            {"jsonrpc": "2.0", "id": 10, "method": "nonexistent/method"},
+        ])
+
+        by_id = {r["id"]: r for r in responses}
+        self.assertEqual(by_id[1]["result"]["serverInfo"]["name"], "cognitive-os-task-core")
+        self.assertEqual(by_id[2]["result"], {})
+        tool_names = [t["name"] for t in by_id[3]["result"]["tools"]]
+        self.assertEqual(tool_names, ["task_core_list_jobs", "task_core_status", "task_core_cpu_inspect"])
+
+        jobs_out = json.loads(by_id[4]["result"]["content"][0]["text"])
+        self.assertTrue(jobs_out["read_only"])
+        self.assertEqual(jobs_out["count"], 2)
+        self.assertEqual({t["id"] for t in jobs_out["tasks"]}, {cpu_info["task"], inst["task"]})
+
+        status_out = json.loads(by_id[5]["result"]["content"][0]["text"])
+        self.assertFalse(status_out["unresolved"])
+        self.assertIsNone(status_out["update_hold"])
+        self.assertEqual(status_out["active_leases"], [])
+        self.assertTrue(status_out["install_permissions"]["mcp_tiny_v1"]["allowed"])
+
+        inspect_out = json.loads(by_id[6]["result"]["content"][0]["text"])
+        self.assertEqual(inspect_out["values"], [90, 35])
+        self.assertEqual(inspect_out["state"], "waiting_authorization")
+
+        self.assertTrue(by_id[7]["result"]["isError"])
+        self.assertTrue(by_id[8]["result"]["isError"])
+        self.assertEqual(by_id[9]["error"]["code"], -32602)
+        self.assertEqual(by_id[10]["error"]["code"], -32601)
+
+    def test_opt_in_cpu_submit_stays_waiting_authorization_and_idempotent(self):
+        req_id = "d1" * 16
+        responses = self.run_mcp([
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+             "params": {"name": "task_core_cpu_submit",
+                        "arguments": {"request": req_id, "values": [100, 42], "deadline": self.until}}},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+             "params": {"name": "task_core_cpu_submit",
+                        "arguments": {"request": req_id, "values": [100, 42], "deadline": self.until}}},
+            {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+             "params": {"name": "task_core_cpu_submit",
+                        "arguments": {"request": req_id, "values": [100, 43], "deadline": self.until}}},
+        ], allow_cpu_submit=True)
+        by_id = {r["id"]: r for r in responses}
+        self.assertIn("task_core_cpu_submit", [t["name"] for t in by_id[1]["result"]["tools"]])
+        first = json.loads(by_id[2]["result"]["content"][0]["text"])
+        second = json.loads(by_id[3]["result"]["content"][0]["text"])
+        self.assertEqual(first["task"], second["task"])
+        self.assertEqual(first["state"], "waiting_authorization")
+        self.assertEqual(first["revision"], 0)
+        self.assertTrue(by_id[4]["result"]["isError"])
+
+    def test_refuses_legacy_instance(self):
+        legacy_cfg = initialize(self.root / "legacy_instance")
+        JobQueue(legacy_cfg)
+        proc = subprocess.run(
+            [sys.executable, "-B", "-m", "cognitive_os.task_core.mcp_server",
+             "--instance", str(legacy_cfg)],
+            input="", text=True, capture_output=True, timeout=10,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
