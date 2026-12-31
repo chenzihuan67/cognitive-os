@@ -50,6 +50,8 @@ def validate(db, path):
         validate_install_permissions(db, path)
         from . import cognition
         cognition.verify_archive(db, path)
+        from .nodes import budget_entries
+        budget_entries(db)
         require(not db.execute("""SELECT 1 FROM leases l JOIN attempts a ON a.id=l.attempt
                     WHERE (l.released IS NULL) != (a.ended IS NULL) OR l.generation<1 LIMIT 1""").fetchone())
         require(not db.execute("""SELECT 1 FROM events e JOIN attempts a ON e.attempt=a.id

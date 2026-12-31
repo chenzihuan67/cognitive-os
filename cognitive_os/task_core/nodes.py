@@ -17,7 +17,7 @@ import time
 from threading import RLock
 from uuid import uuid4
 
-from . import Core, RESOURCES, check_hash, digest, identifier, integer
+from . import Core, RESOURCES, check_hash, digest, event, identifier, integer
 
 PROTOCOLS = ("local", "acp_stdio", "codex_stdio")
 BILLING_SCOPES = ("local_free", "subscription", "api_metered")
@@ -74,10 +74,47 @@ class NodeRegistration:
                 raise ValueError(f"unsupported capability: {cap}")
 
 
-class NodeRegistry:
-    """Tracks principals, nodes, capabilities, and rolling per-principal quota windows."""
+def _budget_session(attempt, key, units):
+    return "hb1_" + digest(f"{attempt}:{key}:{units}".encode())
 
-    def __init__(self, *, clock=time.monotonic):
+
+def budget_entries(db):
+    """Require exactly one charge adjacent to every budgeted dispatch."""
+    expected = {r[0] for r in db.execute("""SELECT id FROM attempts WHERE length(session_ref)=68
+        AND session_ref GLOB 'hb1_*' AND substr(session_ref,5) NOT GLOB '*[^0-9a-f]*'""")}
+    rows = db.execute("""SELECT e.kind,e.at,e.receipt_ref,r.attempt,a.session_ref
+        FROM events e LEFT JOIN events r ON r.seq=e.seq-1 AND r.task=e.task AND r.kind='running'
+        LEFT JOIN attempts a ON a.id=r.attempt AND a.task=e.task
+        WHERE e.kind GLOB 'host_budget_*' ORDER BY e.seq""")
+    result = []
+    for key, at, receipt, attempt, session in rows:
+        check_hash(key.removeprefix("host_budget_"))
+        integer(at)
+        data = json.loads(receipt) if type(receipt) is str else None
+        if type(data) is not dict or set(data) != {"attempt", "units"}:
+            raise ValueError("invalid budget receipt")
+        units = data["units"]
+        integer(units, 1, 10**6)
+        if (attempt not in expected or data["attempt"] != attempt
+                or _budget_session(attempt, key, units) != session):
+            raise ValueError("unbound budget receipt")
+        expected.remove(attempt)
+        result.append((key, at, units))
+    if expected:
+        raise ValueError("missing budget receipt")
+    return result
+
+
+class NodeRegistry:
+    """Host budget units only. Pass the same budget_core and principal policy on
+    every participating host process to share durable charges. That mode uses
+    wall-clock time across restarts. Unbound registries retain process-local usage.
+    """
+
+    def __init__(self, *, clock=time.monotonic, budget_core=None):
+        if budget_core is not None and not isinstance(budget_core, Core):
+            raise ValueError("budget requires a task authority")
+        self._budget_core = budget_core
         self._lock = RLock()
         self._clock = clock
         self._principals = {}
@@ -120,7 +157,51 @@ class NodeRegistry:
 
     def quota_status(self, principal_id):
         with self._lock:
+            if self._budget_core is not None:
+                with self._budget_core._transaction(False) as db:
+                    return self._persistent_status(db, self._principals[principal_id])
             return self._status(principal_id)
+
+    @staticmethod
+    def _budget_key(principal):
+        return "host_budget_" + digest(principal.principal_id.encode())
+
+    def _persistent_status(self, db, principal):
+        now = time.time_ns()
+        cutoff = now - principal.window_seconds * 10**9
+        used = 0
+        target = self._budget_key(principal)
+        for key, at, units in budget_entries(db):
+            if at > now:
+                raise PermissionError("budget clock moved backwards")
+            if key == target and at > cutoff:
+                used += units
+        return dict(principal_id=principal.principal_id, billing_scope=principal.billing_scope,
+                    used=used, unit="host_budget_units", actual_cost=None, scope="task_authority",
+                    limit=principal.max_budget_units, remaining=max(0, principal.max_budget_units - used),
+                    window_seconds=principal.window_seconds)
+
+    def _start_persistent(self, core, task, node, capability, data, units, approved):
+        # One SQLite commit covers the attempt, resource leases, possible send and charge.
+        # No driver I/O runs in this transaction. Unknown results remain charged.
+        if core.path != self._budget_core.path:
+            raise PermissionError("wrong budget authority")
+        principal = self.principal_of(node.node_id)
+        self._check_cost(principal, units, approved)
+        with core._transaction() as db:
+            ticket = core._claim(db, task, node.node_id, node.pin, capability=capability,
+                                 node_capabilities=node.capabilities, node_limit=node.max_concurrent)
+            if ticket is None:
+                return None
+            if self._persistent_status(db, principal)["remaining"] < units:
+                raise QuotaExhaustedError("host budget exhausted")
+            session = _budget_session(ticket.attempt, self._budget_key(principal), units)
+            if not core._dispatch(db, ticket, node.node_id, node.pin, data, session):
+                return None
+            # Task-level event leaves the ordered attempt receipt chain unchanged.
+            event(db, task, self._budget_key(principal), receipt=json.dumps(
+                dict(attempt=ticket.attempt, units=units), sort_keys=True, separators=(",", ":")))
+            return ticket, session
 
     def _status(self, principal_id):
         principal = self._principals[principal_id]
@@ -143,14 +224,20 @@ class NodeRegistry:
 
     def check_and_consume(self, node_id, cost_units=1, *, explicit_cost_approved=False):
         with self._lock:
+            if self._budget_core is not None:
+                raise PermissionError("persistent charges require task dispatch")
             return self._consume(node_id, cost_units, explicit_cost_approved)
 
-    def _consume(self, node_id, cost_units, explicit_cost_approved, start=None):
+    @staticmethod
+    def _check_cost(principal, cost_units, explicit_cost_approved):
         integer(cost_units, 1, 10**6)
-        principal = self.principal_of(node_id)
         if principal.billing_scope == "api_metered":
             if not (principal.allow_metered and explicit_cost_approved is True):
                 raise PermissionError("metered billing requires explicit approval")
+
+    def _consume(self, node_id, cost_units, explicit_cost_approved, start=None):
+        principal = self.principal_of(node_id)
+        self._check_cost(principal, cost_units, explicit_cost_approved)
         status = self.quota_status(principal.principal_id)
         if status["used"] + cost_units > status["limit"]:
             raise QuotaExhaustedError(
@@ -200,7 +287,14 @@ class NodeDriver:
             return None
 
         with self.registry._lock:
-            ticket = self.registry._consume(self.node_id, cost_units, explicit_cost_approved, start)
+            if self.registry._budget_core is not None:
+                started = self.registry._start_persistent(core, task, self.registration, capability,
+                                                          input_bytes, cost_units, explicit_cost_approved)
+                if started is None:
+                    return None
+                ticket, session = started
+            else:
+                ticket = self.registry._consume(self.node_id, cost_units, explicit_cost_approved, start)
         if ticket is None:
             return None
         try:

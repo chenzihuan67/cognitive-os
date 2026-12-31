@@ -253,54 +253,59 @@ class Core:
               node_capabilities=None, node_limit=None):
         """Trusted host supplies the measured worker and software/model pin."""
         with self._transaction() as db:
-            db.row_factory = sqlite3.Row
-            row, spec = fetch(db, task)
-            if row["state"] not in ("queued", "waiting_resource"):
+            return self._claim(db, task, node, pin, capability=capability, expected_revision=expected_revision,
+                               node_capabilities=node_capabilities, node_limit=node_limit)
+
+    def _claim(self, db, task, node, pin, *, capability=None, expected_revision=None,
+               node_capabilities=None, node_limit=None):
+        db.row_factory = sqlite3.Row
+        row, spec = fetch(db, task)
+        if row["state"] not in ("queued", "waiting_resource"):
+            return None
+        if expected_revision is not None:
+            integer(expected_revision)
+            if expected_revision != row["revision"]:
+                raise PermissionError("stale grant revision")
+        self._grant(db, row, node, pin)
+        if capability is not None and capability != spec["capability"]:
+            raise PermissionError("capability mismatch")
+        if node_capabilities is not None and spec["capability"] not in node_capabilities:
+            raise PermissionError("capability not registered for this node")
+        if node_limit is not None:
+            integer(node_limit, 1, 64)
+            active = db.execute("SELECT COUNT(*) FROM attempts WHERE node=? AND ended IS NULL",
+                                (node,)).fetchone()[0]
+            if active >= node_limit:
                 return None
-            if expected_revision is not None:
-                integer(expected_revision)
-                if expected_revision != row["revision"]:
-                    raise PermissionError("stale grant revision")
-            self._grant(db, row, node, pin)
-            if capability is not None and capability != spec["capability"]:
-                raise PermissionError("capability mismatch")
-            if node_capabilities is not None and spec["capability"] not in node_capabilities:
-                raise PermissionError("capability not registered for this node")
-            if node_limit is not None:
-                integer(node_limit, 1, 64)
-                active = db.execute("SELECT COUNT(*) FROM attempts WHERE node=? AND ended IS NULL",
-                                    (node,)).fetchone()[0]
-                if active >= node_limit:
-                    return None
-            dependencies = list(spec["dependencies"])
-            if spec["parent"] and spec["parent"] not in dependencies:
-                dependencies.append(spec["parent"])
-            if any(fetch(db, dep)[0]["state"] != "accepted" for dep in dependencies):
-                return None
-            resources = RESOURCES[spec["capability"]]
-            held = {r[0] for r in db.execute("SELECT resource FROM leases WHERE released IS NULL")}
-            if not resources:
-                free = [f"cpu:{n}" for n in range(self.slots) if f"cpu:{n}" not in held]
-                resources = free[:1]
-            if not resources or held.intersection(resources):
-                if row["state"] != "waiting_resource":
-                    db.execute("UPDATE tasks SET state='waiting_resource' WHERE id=?", (task,))
-                    event(db, task, "waiting_resource")
-                return None
-            attempt = uuid4().hex
-            secret = secrets.token_hex(32)
-            now = time.time_ns()
-            db.execute("""INSERT INTO attempts(id,task,revision,node,pin,input_hash,worker_hash,
-                          workspace_ref,phase,started) VALUES(?,?,?,?,?,?,?,?,'admitted',?)""",
-                       (attempt, task, row["revision"], node, pin, spec["input_hash"],
-                        digest(secret.encode()), uuid4().hex, now))
-            for key in resources:
-                db.execute("""INSERT INTO leases(resource,generation,attempt,heartbeat)
-                              SELECT ?,coalesce(max(generation),0)+1,?,? FROM leases WHERE resource=?""",
-                           (key, attempt, now, key))
-            db.execute("UPDATE tasks SET state='admitted',current_attempt=? WHERE id=?", (attempt, task))
-            event(db, task, "admitted", attempt)
-            return Ticket(task, attempt, secret)
+        dependencies = list(spec["dependencies"])
+        if spec["parent"] and spec["parent"] not in dependencies:
+            dependencies.append(spec["parent"])
+        if any(fetch(db, dep)[0]["state"] != "accepted" for dep in dependencies):
+            return None
+        resources = RESOURCES[spec["capability"]]
+        held = {r[0] for r in db.execute("SELECT resource FROM leases WHERE released IS NULL")}
+        if not resources:
+            free = [f"cpu:{n}" for n in range(self.slots) if f"cpu:{n}" not in held]
+            resources = free[:1]
+        if not resources or held.intersection(resources):
+            if row["state"] != "waiting_resource":
+                db.execute("UPDATE tasks SET state='waiting_resource' WHERE id=?", (task,))
+                event(db, task, "waiting_resource")
+            return None
+        attempt = uuid4().hex
+        secret = secrets.token_hex(32)
+        now = time.time_ns()
+        db.execute("""INSERT INTO attempts(id,task,revision,node,pin,input_hash,worker_hash,
+                      workspace_ref,phase,started) VALUES(?,?,?,?,?,?,?,?,'admitted',?)""",
+                   (attempt, task, row["revision"], node, pin, spec["input_hash"],
+                    digest(secret.encode()), uuid4().hex, now))
+        for key in resources:
+            db.execute("""INSERT INTO leases(resource,generation,attempt,heartbeat)
+                          SELECT ?,coalesce(max(generation),0)+1,?,? FROM leases WHERE resource=?""",
+                       (key, attempt, now, key))
+        db.execute("UPDATE tasks SET state='admitted',current_attempt=? WHERE id=?", (attempt, task))
+        event(db, task, "admitted", attempt)
+        return Ticket(task, attempt, secret)
 
     def status(self, actor, task):
         self._owner(actor)
@@ -362,21 +367,24 @@ class Core:
     def dispatch(self, ticket, node, pin, data, session):
         """Commit the possible-send boundary before the trusted driver does I/O."""
         with self._transaction() as db:
-            db.row_factory = sqlite3.Row
-            row, spec, active = self._worker(db, ticket)
-            if row["state"] != "admitted":
-                raise ValueError("already dispatched or stopped")
-            try:
-                self._grant(db, row, node, pin)
-                if type(data) is not bytes or digest(data) != active["input_hash"]:
-                    raise PermissionError("wrong input")
-                identifier(session)
-            except (ValueError, PermissionError):
-                self._end(db, ticket.task, ticket.attempt, "failed", "not_sent", row["fingerprint"])
-                return False
-            db.execute("UPDATE attempts SET session_ref=? WHERE id=?", (session, ticket.attempt))
-            self._transition(db, ticket.task, ticket.attempt, "running")
-            return True
+            return self._dispatch(db, ticket, node, pin, data, session)
+
+    def _dispatch(self, db, ticket, node, pin, data, session):
+        db.row_factory = sqlite3.Row
+        row, spec, active = self._worker(db, ticket)
+        if row["state"] != "admitted":
+            raise ValueError("already dispatched or stopped")
+        try:
+            self._grant(db, row, node, pin)
+            if type(data) is not bytes or digest(data) != active["input_hash"]:
+                raise PermissionError("wrong input")
+            identifier(session)
+        except (ValueError, PermissionError):
+            self._end(db, ticket.task, ticket.attempt, "failed", "not_sent", row["fingerprint"])
+            return False
+        db.execute("UPDATE attempts SET session_ref=? WHERE id=?", (session, ticket.attempt))
+        self._transition(db, ticket.task, ticket.attempt, "running")
+        return True
 
     def dispatch_current(self, ticket, node, pin):
         """Check the same running attempt before handing its input to a peer."""

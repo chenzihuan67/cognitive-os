@@ -611,6 +611,12 @@ E3 全部未获实机证据，隔离分支不能替换正式版。真实 Windows
 
 `python3 -B -m unittest tests.test_v4_notes tests.test_v4_retrieval tests.test_v4_sources tests.test_v4_clearance tests.test_c2_c7_c9_workflow_cognition tests.test_instance_archive` 25/25（7.905 s）。初测恢复路径漏写 data，修正后实读恢复副本与撤回后完整记录一致，改写旧正文仅重算外层摘要时冷备拒绝。`STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_documents` 1/1，核对未确认拒绝、重载、新旧正文、理由、原件和撤回。无失败、错误、跳过，JS 语法和 git diff --check 通过。
 
+### V4-22a · 跨进程宿主预算
+
+隔离宿主显式传 NodeRegistry(budget_core=core)，在既有 tasks.sqlite3 同一事务领取、派发并登记预算事件。未绑定时保留原进程内语义。以相同主体标识和同一受信宿主策略为前提，使用墙钟滚动窗口，未来事件阻止执行。hb1_ 加 64 位小写十六进制会话标识用于核对派发与预算事件。未处理主机间时钟同步、策略持久化、不同实例统一结算或真实账户。实际费用未知。
+
+`python3 -B -m unittest tests.test_v4_budget tests.test_v4_nodes tests.test_a4_nodes_acp tests.test_v4_acp tests.test_task_core tests.test_task_migration tests.test_instance_archive` 72/72（12.803 s），无失败、错误或跳过，git diff --check 通过。两个 spawn 进程竞争只一项进 review，另一项保持 queued，冷备恢复后额度仍耗尽。错输入和重放不扣，发前事件写失败整体回滚，发送超时保留租约和扣量，缺事件拒绝读取和备份。
+
 ## 当前检查点
 
-上一笔已回读提交 `79ff6747d35291508ff525857dc0b97c7fc6c886`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 22，验证离线主机预算跨进程竞争、重开与未知结果。
+上一笔已回读提交 `fe46d346e210082bddc6d9f7bd3989ad124784a9`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 25，限本机已授权、明确选定的任务，按原队列和持久预算验证续领与停止。
