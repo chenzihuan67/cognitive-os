@@ -21,7 +21,7 @@ _STUDIO_SCRIPTS = {
     "performance.js": "1178af8b149da807590ba52e4f37917661f83cc603a5e495684f14912a73e038",
     "remote_recovery.js": "ea8200c56816da26453b087dd59f7291e40a560ec9d131fbda46b7aae9455beb",
     "remote_tools.js": "30f8db3f3a99b79d48063a3a25efdad96a3a2cc81884ceeeaf7114629a980f7f",
-    "studio.js": "8684c5a8f1c9a1c67a911bc06b4934da940ac8211b487e66877e1211001efd8a",
+    "studio.js": "c2a7e88f4bb87a8700e1609c21887e5810a422144d722f4e52c636cfbfb65808",
     "remote_vault.js": "18a0f43e02d767602172e1a01baa3ca58557fefd279bbe41a086f288e12b2880",
 }
 
@@ -579,14 +579,14 @@ def legacy_controls_ready(core, *, propagate_timeout=False):
         import check_instance
         from . import (chat_page, cli, dashboard, dashboard_actions, demand_runtime, hub_review,
                        existing_ship, remote_tunnel, ship_handoff, ship_update, signed_feed,
-                       instance_archive, knowledge, model_assets, model_lab, model_router,
+                       instance_archive, knowledge, model_assets, model_cleanup, model_lab, model_router,
                        ollama_adapter, owner_control, queue, remote_access, remote_assets,
                        services, studio, studio_comfy, studio_image_setup, studio_import, studio_install,
                        studio_launch, studio_profiles, studio_server, studio_tools, studio_xl)
         folder = core / "cognitive_os"
         for module in (check_instance, chat_page, cli, dashboard, dashboard_actions, demand_runtime,
                        existing_ship, remote_tunnel, ship_handoff, ship_update, signed_feed,
-                       hub_review, instance_archive, knowledge, model_lab, model_router,
+                       hub_review, instance_archive, knowledge, model_cleanup, model_lab, model_router,
                        ollama_adapter, queue, remote_access, remote_assets,
                        owner_control, studio_profiles, services, studio, studio_launch, studio_server,
                        studio_tools, studio_import, studio_install, model_assets, studio_image_setup, studio_comfy, studio_xl):

@@ -120,7 +120,7 @@ class ModelInstallQueue:
         try:
             with self.access.gpu_guard(reconcile=True):
                 need(self.access.control.runtime.shared_hold() is None and not self.access.app.gpu_busy(),"还有结果待核对。")
-                need(self.access._install_engine_state()=='stopped',"先确认本机引擎已停止，再核对干净的安装位置。")
+                need(self.access._install_engine_state() in ('stopped','managed'),"先核对本机引擎或原受管空闲状态，再确认安装位置。")
                 def check(db):
                     history=installation_states(db,installation_records(db))
                     need(history.get(name)=='closed_unapproved',"只允许已经明确结束、未授权的原安装。")

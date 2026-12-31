@@ -365,3 +365,5 @@ a{color:#8cdbca;text-underline-offset:3px}
 .queue-read-status{padding:10px 12px;border-radius:8px;border:1px solid #8f7555;color:#ffdb9f;background:#35312a;line-height:1.5}
 
 .modelCard .catalog-fit{padding:7px 10px;border:1px solid #455969;border-radius:8px;line-height:1.5;white-space:normal}.modelCard .fit-low{color:#ffd3a5;border-color:#87664b}.modelCard .fit-advised{color:#a4e5d5;border-color:#46796f}.modelCard .fit-unknown{color:#b7c2d0}
+
+.cleanup-options{border-top:1px solid #405364;padding-top:4px;width:100%}.cleanup-options button{display:flex;margin:6px 0;width:fit-content;max-width:100%;white-space:normal}.cleanup-options summary{color:#a9dcd0;cursor:pointer}

@@ -267,6 +267,142 @@ class LocalModels(unittest.TestCase):
         with self.assertRaises((Denied,ValueError)):self.install('personalModelQueueRetryClean',**args)
         self.assertEqual(self.pull.call_count,2)
 
+    def closed_named_fixture(self):
+        from cognitive_os import model_cleanup
+        name=self.model
+        def lost(n):self.download(n);self.downgrade_anchor(n);raise TimeoutError('fixture lost response')
+        self.pull.side_effect=lost;self.enqueue_model(name)
+        row=self.wait_queue(lambda q:q['paused'] and q['items'][0]['state']=='needs_review')['items'][0]
+        args=dict(id=row['id'],name=name,pin=sha(self.pinData[name]),confirmed=True)
+        self.owned.return_value=dict(installed=True,state='stopped',owned=False,pid=None,port_busy=False)
+        self.install('personalModelClose',name=name,pin=args['pin'],confirmed=True)
+        self.owned.return_value=dict(owned=True,pid=32)
+        return args
+
+    def test_named_discard_calls_official_delete_and_verifies_old_attempt(self):
+        from cognitive_os import model_cleanup
+        args=self.closed_named_fixture();name=args['name']
+        other=self.blobs/('sha256-'+'f'*64);other.write_bytes(b'shared fixture')
+        def deleted(n):
+            self.assertEqual(n,name)
+            self.assertEqual(ship_update.update_hold(self.a.instance),'model_install_pending')
+            primary,extra=studio_install._manifest_files(self.base,name)
+            for path in (primary,*extra,self.blobs/('sha256-'+sha(name.encode()))):path.unlink()
+            self.catalog[:]=[r for r in self.catalog if r['name']!=name]
+        with patch.object(model_cleanup,'_delete',side_effect=deleted) as delete:
+            rows=self.install('personalModelDiscardNamed',**args)
+            delete.assert_called_once_with(name)
+            self.assertEqual(rows[0]['cleanup']['phase'],'cleaned')
+            self.assertEqual(rows[0]['installation'],'closed_unapproved')
+            self.assertEqual(other.read_bytes(),b'shared fixture')
+            self.assertIsNone(ship_update.update_hold(self.a.instance))
+            self.assertEqual(self.pull.call_count,1)
+        self.assertNotIn(name,self.a.pins('personal'))
+        # The verified idle managed engine can be reused directly; no extra
+        # stop/start or re-installation of the software is necessary.
+        self.pull.side_effect=self.download
+        with patch.object(self.a.control.services,'start') as start:
+            self.install('personalModelQueueRetryClean',**args)
+            self.wait_queue(lambda q:len(q['items'])==2 and q['items'][1]['state']=='complete')
+            start.assert_not_called()
+        self.assertEqual(self.pull.call_count,2)
+
+    def test_named_discard_lost_reply_holds_restart_then_read_only_reconciles(self):
+        from cognitive_os import model_cleanup
+        args=self.closed_named_fixture();name=args['name']
+        def lost(n):
+            primary,extra=studio_install._manifest_files(self.base,name)
+            for path in (primary,*extra,self.blobs/('sha256-'+sha(name.encode()))):path.unlink()
+            self.catalog[:]=[r for r in self.catalog if r['name']!=name]
+            raise TimeoutError('lost delete receipt')
+        with patch.object(model_cleanup,'_delete',side_effect=lost) as delete:
+            with self.assertRaisesRegex(ValueError,'待核对|未核实'):self.install('personalModelDiscardNamed',**args)
+            record=self.status()[0]
+            self.assertEqual(record['cleanup']['phase'],'requesting')
+            self.assertEqual(ship_update.update_hold(self.a.instance),'model_install_pending')
+            with self.assertRaises(Denied):self.install('personalModelDiscardNamed',**args)
+            check=args|dict(id=record['cleanup']['id'])
+            with self.assertRaises(Denied):self.install('personalModelDiscardCheck',**check)
+            self.owned.return_value=dict(installed=True,state='stopped',owned=False,pid=None,port_busy=False)
+            rows=self.install('personalModelDiscardCheck',**check)
+            self.assertEqual(rows[0]['cleanup']['phase'],'cleaned')
+            self.assertIsNone(ship_update.update_hold(self.a.instance))
+            delete.assert_called_once_with(name)
+        self.assertEqual(self.pull.call_count,1)
+
+    def test_named_discard_shared_residue_does_not_claim_clean(self):
+        from cognitive_os import model_cleanup
+        args=self.closed_named_fixture();name=args['name']
+        weight=self.blobs/('sha256-'+sha(name.encode()))
+        def deleted(n):
+            primary,extra=studio_install._manifest_files(self.base,name)
+            for path in (primary,*extra):path.unlink()
+            self.catalog[:]=[]
+        with patch.object(model_cleanup,'_delete',side_effect=deleted):
+            rows=self.install('personalModelDiscardNamed',**args)
+        self.assertEqual(rows[0]['cleanup']['phase'],'named_removed_residue')
+        self.assertTrue(weight.is_file())
+        with self.assertRaises((Denied,ValueError)):
+            self.install('personalModelQueueRetryClean',**args)
+        self.assertEqual(self.pull.call_count,1)
+
+    def test_named_discard_never_uses_alias_or_granted_name(self):
+        from cognitive_os import model_cleanup
+        args=self.closed_named_fixture();name=args['name']
+        alias=dict(name='alias:latest',digest=args['pin'],size=20)
+        with patch.object(model_cleanup,'_delete') as delete:
+            self.catalog.append(alias)
+            with self.assertRaises(Denied):self.install('personalModelDiscardNamed',**args)
+            self.catalog.remove(alias)
+            with self.a.db() as db:
+                saved=json.loads(db.execute('SELECT models FROM settings').fetchone()[0]);saved['test']['alias:latest']=args['pin'];db.execute('UPDATE settings SET models=?',(json.dumps(saved),))
+            with self.assertRaises(Denied):self.install('personalModelDiscardNamed',**args)
+            delete.assert_not_called()
+        self.assertTrue(studio_install.manifest_path(self.base,name).is_file())
+        self.assertIsNone(ship_update.update_hold(self.a.instance))
+
+    def test_empty_orphan_cleanup_removes_only_exact_failed_target(self):
+        args=self.closed_named_fixture();name=args['name']
+        self.owned.return_value=dict(installed=True,state='stopped',owned=False,pid=None,port_busy=False)
+        primary,extra=studio_install._manifest_files(self.base,name)
+        # Simulate a failed cache before/after removal of its named pointers,
+        # retaining the raw-addressed manifest and the full model weight.
+        primary.unlink();extra[0].unlink();self.catalog[:]=[]
+        weight=self.blobs/('sha256-'+sha(name.encode()));partial=weight.with_name(weight.name+'-partial-7');partial.write_bytes(b'fixture')
+        unrelated=self.blobs/('sha256-'+'f'*64);unrelated.write_bytes(b'keep fixture')
+        with self.assertRaises(Denied):self.install('personalModelDiscardEmptyOrphans',**args)
+        with self.a.db() as db:db.execute("UPDATE settings SET models=?",(json.dumps({'personal':{},'test':{}}),))
+        other=primary.with_name('other-fixture');other.write_bytes(b'fixture')
+        with self.assertRaises(Denied):self.install('personalModelDiscardEmptyOrphans',**args)
+        self.assertTrue(weight.is_file());other.unlink()
+        rows=self.install('personalModelDiscardEmptyOrphans',**args)
+        self.assertEqual(rows[0]['cleanup']['phase'],'cleaned')
+        self.assertEqual(rows[0]['cleanup']['kind'],'empty_orphans')
+        self.assertFalse(weight.exists());self.assertFalse(partial.exists());self.assertFalse(extra[1].exists())
+        self.assertEqual(unrelated.read_bytes(),b'keep fixture')
+        self.assertIsNone(ship_update.update_hold(self.a.instance));self.assertEqual(self.pull.call_count,1)
+
+    def test_empty_orphan_cleanup_interruption_holds_then_reconciles_without_second_delete(self):
+        args=self.closed_named_fixture();name=args['name']
+        self.owned.return_value=dict(installed=True,state='stopped',owned=False,pid=None,port_busy=False)
+        primary,extra=studio_install._manifest_files(self.base,name);primary.unlink();extra[0].unlink();self.catalog[:]=[]
+        with self.a.db() as db:db.execute("UPDATE settings SET models=?",(json.dumps({'personal':{},'test':{}}),))
+        weight=self.blobs/('sha256-'+sha(name.encode()));original_unlink=Path.unlink
+        def interrupted(path,*a,**kw):
+            if path==weight:raise OSError('fixture cannot delete')
+            return original_unlink(path,*a,**kw)
+        with patch.object(Path,'unlink',interrupted):
+            with self.assertRaisesRegex(ValueError,'结果未核实'):self.install('personalModelDiscardEmptyOrphans',**args)
+        record=self.status()[0]
+        self.assertEqual(record['cleanup']['phase'],'requesting')
+        self.assertEqual(ship_update.update_hold(self.a.instance),'model_install_pending')
+        self.assertTrue(weight.is_file())
+        with patch.object(Path,'unlink') as unlink:
+            rows=self.install('personalModelDiscardCheck',**(args|dict(id=record['cleanup']['id'])))
+            unlink.assert_not_called()
+        self.assertEqual(rows[0]['cleanup']['phase'],'named_removed_residue')
+        self.assertIsNone(ship_update.update_hold(self.a.instance));self.assertTrue(weight.is_file())
+
     def test_fresh_install_does_not_adopt_unknown_partial_weight(self):
         prefix='sha256-'+sha(self.model.encode())
         partial=self.blobs/(prefix+'-partial-0');partial.write_bytes(b'fixture')
@@ -1567,7 +1703,7 @@ class LocalModels(unittest.TestCase):
 
     def test_conflicts_and_scope_are_rejected_without_download(self):
         for role in ("personal","test"):
-            for operation in ("personalModelStatus","personalModel","personalModelClose","personalModelReapprove","personalModelEnqueue","personalModelQueueStatus","personalModelQueueCancel","personalModelQueueResume","personalModelQueueRetryClean"):
+            for operation in ("personalModelStatus","personalModel","personalModelClose","personalModelReapprove","personalModelEnqueue","personalModelQueueStatus","personalModelQueueCancel","personalModelQueueResume","personalModelQueueRetryClean","personalModelDiscardNamed","personalModelDiscardCheck","personalModelDiscardEmptyOrphans"):
                 with self.assertRaises(Denied):self.a.dispatch(role,"remoteOwner",dict(operation=operation))
         with self.assertRaises(Denied):
             self.install("personalModel",name=self.model,pin="a"*64,approve=True)

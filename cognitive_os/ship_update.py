@@ -648,9 +648,9 @@ def installation_record_hold(db):
         return None
     if ledger!=('table',):return 'state_unavailable'
     if db.execute("SELECT 1 FROM personal_model_install WHERE state IS NULL OR state COLLATE BINARY NOT IN "
-                  "('verified','closed_unapproved','unconfirmed') LIMIT 1").fetchone():
+                  "('verified','closed_unapproved','unconfirmed','cleanup_pending') LIMIT 1").fetchone():
         return 'state_unavailable'
-    if db.execute("SELECT 1 FROM personal_model_install WHERE state='unconfirmed' LIMIT 1").fetchone():
+    if db.execute("SELECT 1 FROM personal_model_install WHERE state IN ('unconfirmed','cleanup_pending') LIMIT 1").fetchone():
         return 'model_install_pending'
     return None
 

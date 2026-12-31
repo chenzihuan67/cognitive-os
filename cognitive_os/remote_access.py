@@ -476,6 +476,11 @@ class RemoteAccess:
         if operation == 'personalModelQueueRecover':
             fields(args, ('id','name','pin','confirmed'))
             return self.model_install_queue.recover(**args)
+        if operation in ('personalModelDiscardNamed','personalModelDiscardCheck','personalModelDiscardEmptyOrphans'):
+            from .model_cleanup import discard_named, check_discard, discard_empty_orphans
+            fields(args, ('id','name','pin','confirmed'))
+            return {'personalModelDiscardNamed':discard_named,'personalModelDiscardCheck':check_discard,
+                    'personalModelDiscardEmptyOrphans':discard_empty_orphans}[operation](self,**args)
         if operation == 'personalModelQueueRetryClean':
             fields(args, ('id','name','pin','confirmed'))
             return self.model_install_queue.retry_clean(**args)
@@ -834,8 +839,16 @@ class RemoteAccess:
                          recheck=name not in pins and history.get(name)=='verified',
                          conflict=name in pins and not profile(name, pins[name]))
                     for name, preset in LOCAL_TEXT.items()]
+        from .model_cleanup import owner_cleanup_rows
+        cleanup=owner_cleanup_rows(self)
         for row in rows:
             name = row['name']
+            if row['installation'] in ('closed_unapproved','incomplete_pending') and name in cleanup and cleanup[name]['pin']==row['expected']:
+                row['cleanup']=cleanup[name]
+            if row['installation']=='incomplete_pending' and row.get('cleanup',{}).get('phase')=='requesting':
+                try:
+                    with self.gpu_guard(reconcile=True):row['cleanup_engine']=self._install_engine_state()
+                except LaneBusy:row['cleanup_engine']='busy'
             if row['installation']=='verified' and records[name]!=checked.get(name):
                 row['file_hold'] = True
                 row['recheck'] = False
@@ -1119,8 +1132,7 @@ class RemoteAccess:
         owner/recovery guards still recheck the exact files and permit before pull.
         """
         from .model_install_queue import QueueEngineNotReady
-        from .studio_install import supported, report
-        from .demand_runtime import START_TIMEOUT
+        from .studio_install import supported
         if self.control is None or not supported(self.control.services.root):
             raise QueueEngineNotReady("missing")
         with self.gpu_guard(reconcile=recovery):
@@ -1136,37 +1148,44 @@ class RemoteAccess:
             hold=self.control.runtime.shared_hold()
             if hold not in (None,'model_install_pending' if recovery and state=='unconfirmed' else None):
                 raise LaneBusy('Shared GPU state unresolved')
-            services=self.control.services;runtime=self.control.runtime
-            try:before=services.status()
-            except (OSError,ValueError,RuntimeError):
-                raise QueueEngineNotReady("unknown") from None
-            owned=before.get('owned') is True and type(before.get('pid')) is int and before['pid']>0
-            if not owned and (hold or stopping() or before.get('owned') is not False or before.get('pid') is not None or
-                before.get('port_busy') is not False or before.get('state') not in ('stopped','exited') or
-                before.get('installed') is not True):
-                raise QueueEngineNotReady("unconfirmed" if hold else "stopping" if stopping() else "external" if before.get("port_busy") is True else "missing" if before.get("installed") is False else "unknown")
-            report('waiting_engine_ready' if owned else 'starting_engine')
-            runtime.cancel_timer()
-            try:
-                if not owned:
-                    services.start()
-                    runtime.automatic=not runtime.pinned
-                new_process=services.process
-                end=time.monotonic()+START_TIMEOUT
-                while not stopping() and time.monotonic()<end:
-                    current=services.status()
-                    if (current.get('owned') is not True or type(current.get('pid')) is not int or current['pid']<=0 or
-                        services.process is not new_process):break
-                    if ollama_adapter.status()['api']=='ready':
-                        after=services.status()
-                        if (after.get('owned') is True and after.get('pid')==current['pid'] and
-                            services.process is new_process):return
-                        break
-                    time.sleep(.5)
-            except (OSError,ValueError,RuntimeError):
-                pass
-            # Never terminate a process here, adopt PID, or retry the start.
-            raise QueueEngineNotReady("stopping" if stopping() else "start_failed")
+            self.prepare_managed_engine(hold,stopping=stopping)
+
+    def prepare_managed_engine(self,hold,*,stopping):
+        """Caller owns action and explicit management guards. No new permission."""
+        from .model_install_queue import QueueEngineNotReady
+        from .studio_install import report
+        from .demand_runtime import START_TIMEOUT
+        services=self.control.services;runtime=self.control.runtime
+        try:before=services.status()
+        except (OSError,ValueError,RuntimeError):
+            raise QueueEngineNotReady("unknown") from None
+        owned=before.get('owned') is True and type(before.get('pid')) is int and before['pid']>0
+        if not owned and (hold or stopping() or before.get('owned') is not False or before.get('pid') is not None or
+            before.get('port_busy') is not False or before.get('state') not in ('stopped','exited') or
+            before.get('installed') is not True):
+            raise QueueEngineNotReady("unconfirmed" if hold else "stopping" if stopping() else "external" if before.get("port_busy") is True else "missing" if before.get("installed") is False else "unknown")
+        report('waiting_engine_ready' if owned else 'starting_engine')
+        runtime.cancel_timer()
+        try:
+            if not owned:
+                services.start()
+                runtime.automatic=not runtime.pinned
+            new_process=services.process
+            end=time.monotonic()+START_TIMEOUT
+            while not stopping() and time.monotonic()<end:
+                current=services.status()
+                if (current.get('owned') is not True or type(current.get('pid')) is not int or current['pid']<=0 or
+                    services.process is not new_process):break
+                if ollama_adapter.status()['api']=='ready':
+                    after=services.status()
+                    if (after.get('owned') is True and after.get('pid')==current['pid'] and
+                        services.process is new_process):return
+                    break
+                time.sleep(.5)
+        except (OSError,ValueError,RuntimeError):
+            pass
+        # Never terminate a process here, adopt PID, or retry the start.
+        raise QueueEngineNotReady("stopping" if stopping() else "start_failed")
 
     def set_personal_model(self, name, pin, approve, revision=None, *, restore=False, recover_queue_id=None):
         """Mutate one exact role pin, never the listener, sessions or other roles."""

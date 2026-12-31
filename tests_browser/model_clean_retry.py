@@ -40,6 +40,7 @@ def check(page,url):
     }''')
     page.click('#welcomeModels')
     queue=page.locator('.download-queue')
+    queue.get_by_text('需要清理或从头下载？',exact=True).click()
     retry=queue.get_by_role('button',name='确认清理后重新排队',exact=True)
     expect(retry).to_be_visible()
     retry.click()

@@ -355,17 +355,28 @@ def clean_retry_target(access,name,pin):
             supported(access.control.services.root),"需要原 Windows 托管工作台和固定版本。")
     services=access.control.services
     root=plain(services.root/"Resources"/"Models"/"Ollama")
+    engine=access._install_engine_state();initial=services.status();process=services.process
+    require(engine in ('stopped','managed'),"原引擎状态未核实。")
     raw=registry(name);items=descriptors(raw,preset)
     def verify(*, probe_engine=True):
         require(access.control is not None and access.control.services is services and
                 plain(services.root/"Resources"/"Models"/"Ollama")==root,"原模型目录已变化。")
-        if probe_engine:
-            require(access._install_engine_state()=='stopped',"原引擎状态已变化。")
-        else:
-            # Caller holds the local action lock. Do not wait on a socket
-            # probe while holding the install ledger write transaction.
-            service=services.status(probe_port=False)
-            require(service.get('owned') is False and service.get('pid') is None,"原引擎状态已变化。")
+        def same_engine():
+            current=services.status(probe_port=probe_engine)
+            require(services.process is process,"原引擎状态已变化。")
+            if engine=='stopped':
+                require(current.get('owned') is False and current.get('pid') is None and
+                        (not probe_engine or current.get('port_busy') is False),"原引擎状态已变化。")
+            else:
+                require(current.get('owned') is True and type(current.get('pid')) is int and current['pid']>0 and
+                        current['pid']==initial.get('pid'),"原引擎状态已变化。")
+        same_engine()
+        if probe_engine and engine=='managed':
+            require(not studio_tools.resident() and ollama_adapter.install_check(ollama_adapter.request_json('/api/tags'),name,pin)=='absent',
+                    "原型号目录或驻留状态未核实。")
+            same_engine()
+        # The caller holds the local action lock. No socket probe while
+        # holding the install ledger write transaction.
         _require_empty_target(root,name,items)
         # v0.40 keeps the raw manifest as a content-addressed object as well.
         # An orphan from the exact failed attempt is not proof of a clean reset.

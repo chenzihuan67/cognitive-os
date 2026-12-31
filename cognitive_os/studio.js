@@ -2682,6 +2682,7 @@ async function personalModels(inline=false){
   const livePanel=()=>host?view==="models"&&modelTab==="catalog"&&queueBox.isConnected&&!host.hidden&&!locked:$("panel").open;
   let queueItems=[],queuePaused=false,queueFingerprint="",queueRefreshing=false,currentQueueRecords=rows;
   let queuePresentation="",queueHistory=null,historyExpanded=false;
+  const cleanupDisclosures=new Map();
   const queueAction=async(operation,args={})=>{
     const data=await api("remoteOwner",{operation,...args});
     if(!data||!Array.isArray(data.items)||typeof data.paused!=="boolean"||
@@ -2707,9 +2708,10 @@ async function personalModels(inline=false){
     // move keyboard focus to a different command, or rebuild unchanged rows.
     const timestamp=Date.now()/1000;
     const identity=JSON.stringify([queuePaused,queueItems,queueItems.map(i=>i.state==="running"&&timestamp-(i.progress?.last_progress||i.updated||timestamp)>30),
-      currentQueueRecords.map(r=>[r.name,r.expected,r.installation,r.other_pending])]);
+      currentQueueRecords.map(r=>[r.name,r.expected,r.installation,r.other_pending,r.cleanup?.id,r.cleanup?.queue_id,r.cleanup?.phase,r.cleanup_engine])]);
     if(identity===queuePresentation)return;
     queuePresentation=identity;
+    for(const [key,node] of cleanupDisclosures)if(node?.isConnected)cleanupDisclosures.set(key,Boolean(node.open));
     if(queueHistory?.isConnected)historyExpanded=Boolean(queueHistory.open);
     const active=typeof document!=="undefined"?document.activeElement:null;
     const focusKey=queueBox.contains?.(active)?active?.getAttribute?.("data-queue-focus"):null;
@@ -2728,7 +2730,8 @@ async function personalModels(inline=false){
       const blocked=currentQueueRecords.some(r=>r.other_pending||["unconfirmed","incomplete_pending","incomplete"].includes(r.installation))||
         queueItems.some(i=>i.recovery&&i.state==="queued");
       const waiting=queueItems.filter(i=>i.state==="queued"&&!i.recovery).length;
-      queueBox.append(el("p","队列暂停 · "+waiting+" 项等待。"+(recovery.length?"先在下方原型号上选择「复核原文件并继续队列」，不会重新下载该型号。":blocked?"原安装仍需核对，请查看下方模型状态；不要重复安装。":"原记录可进行恢复核对。")));
+      const cleaned=recovery.some(i=>currentQueueRecords.some(r=>r.name===i.name&&r.expected===i.pin&&r.cleanup?.phase==="cleaned"));
+      queueBox.append(el("p","队列暂停 · "+waiting+" 项等待。"+(cleaned?"原型号清理已核实；可以重新排队，或继续其余下载。":recovery.length?"先在下方原型号上选择复核或清理，核实后继续。":blocked?"原安装仍需核对，请查看下方模型状态；不要重复安装。":"原记录可进行恢复核对。")));
       // Never suggest a resume that the authoritative preflight will reject.
       // Closed-unapproved may explicitly be left unapproved, not silently retried.
       if(!blocked)queueBox.append(focusable(button(recovery.length?"保留未授权，继续其余下载":"核对后恢复队列",async()=>{
@@ -2762,7 +2765,18 @@ async function personalModels(inline=false){
         card.append(el("small",(reasons[p.reason]||reasons.unknown)+" 尚未请求下载；核对后再恢复队列。"));
       }
       if(i.state==="needs_review"&&p.last_phase)card.append(el("small","暂停于："+(queueStatus[p.last_phase]||"结果核对")));
-      if(queuePaused&&recoverable(i)){
+      const record=currentQueueRecords.find(r=>r.name===i.name&&r.expected===i.pin);
+      if(record?.cleanup?.phase==="requesting"&&record.cleanup.queue_id===i.id){
+        card.append(el("small",record.cleanup_engine==="stopped"?"原引擎已停止。仅核对这次删除，不会重复删除。":"删除结果待核对。先从设备控制确认无在途操作并停止原引擎。"));
+        if(record.cleanup_engine==="stopped")card.append(focusable(button("核对删除结果",async()=>{
+          if(saving||!confirm("确认原引擎已经停止？只核对原删除和目标文件，不再次删除或下载。"))return;
+          ++queueEpoch;saving=true;note.textContent="正在核对原删除结果…";
+          try{await api("remoteOwner",{operation:"personalModelDiscardCheck",id:record.cleanup.id,name:i.name,pin:i.pin,confirmed:true});note.textContent="原清理核对已结束，请查看目标状态。"}
+          catch(e){note.textContent=e.message}
+          finally{try{const fresh=await list();drawModels(fresh);renderQueue({items:queueItems,paused:queuePaused})}catch{}saving=false}
+        },"primary"),"check-discard:"+i.id));
+      }
+      if(queuePaused&&recoverable(i)&&!["cleaned","named_removed_residue"].includes(record?.cleanup?.phase)){
         card.append(focusable(button("复核原文件并继续队列",async()=>{
           if(saving||!confirm("只复核原工作台安装的 "+i.name+" 及官方摘要、全部文件和许可。不重新下载此模型。核验成功才继续已排队的其他模型。"))return;
           ++queueEpoch;saving=true;
@@ -2771,14 +2785,33 @@ async function personalModels(inline=false){
           finally{saving=false}
         },"primary"),"recover:"+i.id));
       }
-      if(queuePaused&&recoverable(i)&&currentQueueRecords.some(r=>r.name===i.name&&r.expected===i.pin&&r.installation==="closed_unapproved")){
-        card.append(focusable(button("确认清理后重新排队",async()=>{
-          if(saving||!confirm("仅核对原安装已结束、引擎已停止及目标文件无残留。不会删除任何文件。核验通过才登记一次新的下载并继续队列，原记录保留。确认？"))return;
+      if(queuePaused&&recoverable(i)&&record?.installation==="closed_unapproved"){
+        const alternatives=el("details","","cleanup-options");
+        const needsCleanup=!["cleaned","named_removed_residue"].includes(record.cleanup?.phase);
+        const prior=cleanupDisclosures.get(i.id);alternatives.open=typeof prior==="boolean"?prior:!needsCleanup;
+        cleanupDisclosures.set(i.id,alternatives);alternatives.append(focusable(el("summary","需要清理或从头下载？"),"cleanup-options:"+i.id));
+        if(needsCleanup)alternatives.append(focusable(button("删除已结束的原型号",async()=>{
+          if(saving||!confirm("永久删除原失败型号 "+i.name+"？仅使用本机受管 Ollama 的官方命名删除，保留其他模型引用的数据。可能启动已安装引擎；不自动重新下载或获得许可。若结果不明，将暂停更新并要求核对。"))return;
+          ++queueEpoch;saving=true;note.textContent="正在核对原型号并请求官方删除，勿重复操作。";
+          try{await api("remoteOwner",{operation:"personalModelDiscardNamed",id:i.id,name:i.name,pin:i.pin,confirmed:true});note.textContent="已核对原删除回执；请查看该型号的清理状态。"}
+          catch(e){note.textContent=e.message}
+          finally{try{const fresh=await list();drawModels(fresh);renderQueue({items:queueItems,paused:queuePaused})}catch{}saving=false}
+        }),"discard:"+i.id));
+        if(record.cleanup?.phase!=="cleaned")alternatives.append(focusable(button("清理空库中的失败残留",async()=>{
+          if(saving||!confirm("永久删除此次失败型号 "+i.name+" 的固定摘要残留？仅当本机引擎已停止、没有其他命名模型和许可时执行；不删除其他文件，不自动下载。"))return;
+          ++queueEpoch;saving=true;note.textContent="正在核对空库和固定残留，勿重复提交。";
+          try{await api("remoteOwner",{operation:"personalModelDiscardEmptyOrphans",id:i.id,name:i.name,pin:i.pin,confirmed:true});note.textContent="已核对清理回执，请查看原型号状态。"}
+          catch(e){note.textContent=e.message}
+          finally{try{const fresh=await list();drawModels(fresh);renderQueue({items:queueItems,paused:queuePaused})}catch{}saving=false}
+        }),"discard-orphans:"+i.id));
+        alternatives.append(focusable(button("确认清理后重新排队",async()=>{
+          if(saving||!confirm("仅核对原安装已结束、引擎停止或受管空闲、目标文件无残留。不会删除任何文件。核验通过才登记一次新的下载并继续队列，原记录保留。确认？"))return;
           ++queueEpoch;saving=true;note.textContent="正在核对清理状态，不会删除文件；验证后才登记新的下载。";
           try{renderQueue(await queueAction("personalModelQueueRetryClean",{id:i.id,name:i.name,pin:i.pin,confirmed:true}));}
           catch(e){note.textContent=e.message}
           finally{saving=false}
         }),"retry-clean:"+i.id));
+        card.append(alternatives);
       }
       if(i.state==="queued"&&!i.recovery)card.append(focusable(button("取消排队",async()=>{
         if(saving)return;
@@ -2924,7 +2957,7 @@ async function personalModels(inline=false){
       const restore=!current&&!pending&&installation==="verified"&&recheck&&stamped(record)&&installed;
       const confirmed=!conflict&&current&&installation==="verified"&&stamped(record)&&installed?.digest===current;
       const row=el("article","","modelCard");
-      const caption=installation==="incomplete_pending"?"安装记录矛盾，保留现场。暂缓下载和更新。":
+      const caption=record.cleanup?.phase==="requesting"?"删除结果待核对，暂缓下载和更新。":installation==="incomplete_pending"?"安装记录矛盾，保留现场。暂缓下载和更新。":
         installation==="incomplete"?
         "安装记录不完整，暂停使用和下载。"+(current?"已有私人许可，未自动更改。":"未授权，不会接管文件。"):
         conflict?"已登记其他版本，保留原许可":
@@ -2946,6 +2979,20 @@ async function personalModels(inline=false){
         !models?"请先刷新本机目录":!freshInstall?"目录未完整核实，暂缓下载。请刷新本机目录。":
         "全新安装 · "+(size/1e9).toFixed(1)+" GB";
       row.append(el("strong",label),el("small",name+" · "+caption));
+      const cleanup=record.cleanup;
+      if(cleanup?.phase==="requesting"){
+        row.append(el("small",record.cleanup_engine==="stopped"?"已确认引擎停止，可以仅核对清理结果。":"请先在本机设备控制确认没有推理或安装任务，并停止原受管 Ollama。不会再次发送删除。"));
+        if(record.cleanup_engine==="stopped"&&!queueItems.some(i=>i.id===cleanup.queue_id&&i.name===name))row.append(button("核对删除结果",async()=>{
+          if(saving||!confirm("确认原引擎已经停止？只读取原删除记录和目标文件状态，不重复删除或下载。"))return;
+          ++queueEpoch;saving=true;note.textContent="正在核对原删除结果…";
+          try{await api("remoteOwner",{operation:"personalModelDiscardCheck",id:cleanup.id,name,pin:expected,confirmed:true});note.textContent="原清理核对已结束，请查看目标状态。"}
+          catch(e){note.textContent=e.message}
+          finally{try{const fresh=await list();drawModels(fresh);renderQueue({items:queueItems,paused:queuePaused})}catch{}saving=false}
+        },"primary"));
+      }else if(cleanup?.phase==="cleaned")row.append(el("small","已核实原命名清单及目标残留不存在。可明确重新排队。"));
+      else if(cleanup?.phase==="named_removed_residue")row.append(el("small","原命名清单已消失；目标权重或分片仍存在或未核实。不会强删共享文件或自动重试。"));
+      else if(cleanup?.phase==="named_still_present")row.append(el("small","核对时原型号仍存在；不会重复发送删除，所有者可重新明确操作。"));
+      else if(cleanup?.phase==="cleanup_unverified")row.append(el("small","引擎已停止，已结束本次清理核对；剩余文件状态仍未确认，不会重复删除或自动下载。"));
       // Catalog advice, not an install check, grant or promise of GPU fit.
       const suggested=record.suggested_free_mib;
       if(Number.isSafeInteger(suggested)&&suggested>0){
