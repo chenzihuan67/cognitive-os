@@ -1,17 +1,17 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-20270101-unified-chat",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-20270101-final-night",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T16:19:39.691Z",
-  "scope": "Isolated unified conversation development based on 5dfb8d6; preserve existing tasks, authorization and rollback. Signed 0339 feed unchanged.",
+  "claimedAt": "2026-12-31T16:25:13.022Z",
+  "scope": "Owner-directed closeout: finish explicit conversation resume, final handoff, verify frozen candidate and release; no new development after publication.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
   "pr": 6,
-  "experimentBranch": "experiment/unified-conversation-20270101",
+  "experimentBranch": "experiment/final-night-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Frozen bf8b9c4 tree d2f6155a4950462469575c907377016fefa1eea6: 1321 Python (1243 pass,78 skip,0 fail);407 JS pass;11 actual browser scenarios with normal CJK config all pass; ZIP integrity and extracted SHIP_HEALTH_OK; archive 6477852 bytes SHA256 62e9a1cb49e1a9092be730fd065923f577094d8877a5543f49f32e69fe6b5032. Published 0339 unchanged. Owner requests closure after current explicit conversation-resume work, then install and stop; no additional functionality.",
-  "next": "Complete explicit scoped resume experiment and final frozen acceptance, publish final owner-authorized candidate, verify release/feed and stop further development. Windows true activation depends on owner's existing local trust/device availability.",
+  "status": "bf8b9c4 full verified. Current final increment read-only explicit original conversation restore with scoped receipts, current approval view, local/remote real browser reload+resume+follow-up, one backend and pure frontend targeted tests. Freeze all for final regression.",
+  "next": "Final frozen regression, exact authorized signed publication, verify feed/artifact and stop. Real Windows device unavailable unless connected.",
   "candidateTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
   "experimentHead": "bf8b9c4561e9f79c6da678c476956b82dd213798",
   "experimentTree": "d2f6155a4950462469575c907377016fefa1eea6",
@@ -22,6 +22,5 @@
     "tag": "ship-signed-0339ea93b26be42d75e66506c4179a9a56abb064",
     "archiveSHA256": "4cee797d810fd431cb8c953fa101fc92080f3bfd51329a8e83fedaf74dea67ca",
     "archiveSize": 6459535
-  },
-  "releasedAt": "2026-12-31T16:20:43.467Z"
+  }
 }
