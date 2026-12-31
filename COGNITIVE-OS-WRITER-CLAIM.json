@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-studio-20261231074248-release-status",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-31 07:42:48 UTC",
@@ -10,5 +10,8 @@
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
+  "releasedAt": "2026-12-31 07:45:02 UTC",
+  "status": "The bf16a932 stage path verified an already registered signed archive without requeueing in a synthetic rejected-state test. Packaged a local read-only status check for 5c9a9d1c, SHA256 b3f419f2336ee6832e65ee02eae3661ebb395b4ef75e175f1e5dd77c367440f4. Linux synthetic status, isolated signed probe, unchanged source, duplicate and unexpected-file checks passed. Windows cause still unconfirmed. No branch, product, trust, channel or workflow changes outside coordination.",
+  "next": "Use only the local technical result to distinguish prior rejection from other states. Do not restage, reset or reissue."
 }
