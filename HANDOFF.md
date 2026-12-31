@@ -190,6 +190,34 @@ python -B -m unittest tests.test_task_core tests.test_task_migration tests.test_
 
 `python -B -m unittest -v tests.test_task_writes` 9/9（4.024 s），Write-01a 命令 56/56（9.234 s），原迁入探针 7/7。失败、错误、跳过均 0。CLI 与本机 Studio HTTP 同时执行同一申请，实际差值 84−37=47；只有一份 task、attempt、artifact 和 review。重开后按原件摘要回读，所有者独立输入预期值、尝试 ID、产物摘要并明确确认才接受。反方向执行与拒绝、损坏原件、错角色、失效许可、运行中撤权和迟到输出均测试。撤权后的在途任务仍保持租约直到正式核实。阶段证据限 API 与真实 CPU，尚未证明浏览器交互及设备。
 
+### T1a-Write-01c VERIFIED · 原工作台固定 CPU 控件
+
+在既有任务中心按已登记工作流启用，点击分别登记、核对、明确授权一次、执行、输入独立预期值并验收或拒绝；未登记仍只读。提交响应丢失后保留本次请求编号和时限供原样重投，不自动续跑。可主动撤销。命令与结果：
+```sh
+node --check cognitive_os/task_core/overview.js
+node --test tests/test_task_overview.mjs
+python -B -m unittest tests.test_task_writes tests.test_task_migration.StudioSession
+```
+语法通过，模拟 DOM 2/2（214.816254 ms），真实环回 HTTP 及 CLI 测试 14/14（5.872 s），0 失败、错误、跳过。真实浏览器仍未验。以下为仅供有本地浏览器的获准开发者在仓库根目录手工复验的临时启动方式，退出时丢弃合成实例，勿用真实数据或分享会话链接。
+```sh
+python -B - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import webbrowser
+from init_instance import initialize
+from cognitive_os import ship
+from cognitive_os.task_core import Core, cpu
+with TemporaryDirectory() as tmp:
+    config = initialize(Path(tmp) / "fixture")
+    core = Core(config, cpu.OWNER)
+    core.workflow(cpu.OWNER, cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+    with ship.workspaces(config.parent, Path(tmp), remote_port=0, observe_performance=False) as (server, url, _, _):
+        webbrowser.open(url)
+        server.serve_forever()
+PY
+```
+跨入口自动验收以 tests/test_task_writes.py 为准。
+
 ## 当前检查点
 
-上一笔已回读提交 `4875384f575d306f96156d5e27cfd81b10882698`。T1a-Write-01b VERIFIED。下一 01c 在 task_core/overview.js、workspace.py、tests/test_task_overview.mjs 加入原工作台可操作的固定 CPU 区，默认只读不自动执行。记录可复制的临时实例启动方法，验证 UI 交互脚本及原 HTTP 回归，禁止放开其他任务能力。
+上一笔已回读提交 `0877a2ee6f1d7d2ea33211f5531f373a1c318054`。T1a-Write-01c 固定 CPU 控件 VERIFIED。下一 01d 针对跨进程中断、失效时限、原件与备份损坏补测，范围 task_core/、tests/test_task_writes.py；验收 Write-01a 及备份测试。之后推进固定合成模型安装和许可，不传入外部地址、路径、账号、真实下载或发布。

@@ -10,9 +10,9 @@ const script = source("task_core/overview.js");
 
 function element() {
   return {
-    children: [],
+    children: [], dataset: {},
     replaceChildren(...nodes) { this.children = nodes; },
-    append(node) { this.children.push(node); },
+    append(...nodes) { this.children.push(...nodes); },
     addEventListener(event, callback) { this[event] = callback; }
   };
 }
@@ -52,4 +52,47 @@ test("isolated Studio reads owner status only and clears stale progress after a 
   assert.match(ids.connection.textContent, /不可用/);
   assert.equal(calls.length, 3);
   for (const call of calls) assert.deepEqual(call, ["/api", "fixture", {action:"snapshot", args:{}}]);
+});
+
+test("CPU controls require separate gestures and bind the review to the observed output", async () => {
+  const ids = Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m => [m[1], element()]));
+  const document = {
+    getElementById: key => ids[key], querySelector: element, querySelectorAll: () => [],
+    createElement: tag => ({...element(), tag}), createDocumentFragment: element
+  };
+  const calls = [];
+  let state;
+  let lost = true;
+  const fetch = async (_url, options) => {
+    const {action, args} = JSON.parse(options.body);
+    if (action === "snapshot") return {ok:true, json:async () => ({read_only:false, cpu_difference:true,
+      tasks:state ? [{id:"t", project:"lab", state, cpu_difference:true}] : []})};
+    calls.push(args);
+    const states = {submit:"waiting_authorization", authorize:"queued", execute:"review", review:"accepted"};
+    state = states[args.operation] || state;
+    if (lost) { lost=false; throw Error("lost response"); }
+    return {ok:true, json:async () => ({task:"t", state, values:[84,37], deadline:1780000000,
+      fingerprint:"spec", pin:"version", revision:1, attempt:"one", artifact_digest:"output", result:47})};
+  };
+  await runInNewContext(script, {document, fetch, location:{hash:"#fixture"}, sessionStorage:{},
+    history:{replaceState() {}}, window:element(), crypto:{randomUUID:() => "1".repeat(32)}});
+  const all = node => [node, ...node.children.flatMap(all)];
+  const controls = () => all(ids.workspaceRows);
+  const click = label => controls().find(node => node.textContent === label).click();
+  const inputs = () => controls().filter(node => node.tag === "input");
+  assert.equal(calls.length, 0);
+  inputs()[0].value = "84";
+  inputs()[1].value = "37";
+  await click("提交差值计算");
+  await click("提交差值计算");
+  assert.deepEqual(calls[0], calls[1]);
+  for (const label of ["确认授权一次","执行已授权计算","确认验收"]) {
+    await click("核对计算");
+    if (label === "确认验收") inputs().at(-1).value = "47";
+    await click(label);
+  }
+  assert.deepEqual(calls.map(c => c.operation), ["submit","submit","inspect","authorize","inspect",
+    "execute","inspect","review"]);
+  assert.deepEqual(calls.at(-1), {operation:"review", task:"t", attempt:"one",
+    artifact_digest:"output", expected:47, accept:true, confirmed:true});
 });

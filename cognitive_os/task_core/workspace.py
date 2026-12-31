@@ -8,7 +8,10 @@ class CoreWorkspace:
 
     def snapshot(self):
         rows = jobs(self.path, details=True)
-        return {"tasks": rows, "read_only": True, "remote_configurable": False}
+        from .cpu import enabled
+        writes = enabled(self.path)
+        return {"tasks": rows, "read_only": not writes, "cpu_difference": writes,
+                "remote_configurable": False}
 
     def local_request(self, action, args):
         if action == "snapshot" and args == {}:
