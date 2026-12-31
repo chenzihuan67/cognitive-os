@@ -2643,14 +2643,19 @@ async function personalModels(inline=false){
   // the current record, which may have changed in another window.
   const outcome=el("p","");outcome.hidden=true;outcome.setAttribute("role","status");
   const items=el("div","","catalog-grid");
-  let saving=false;
+  let saving=false,queueEpoch=0;
   const queueEnabled=rows.length>0&&rows.every(r=>r.queue_supported===true);
   const queueBox=el("div","","download-queue");
+  const queueReadStatus=el("p","","queue-read-status");queueReadStatus.hidden=true;queueReadStatus.setAttribute("role","status");
   const livePanel=()=>host?view==="models"&&modelTab==="catalog"&&queueBox.isConnected&&!host.hidden&&!locked:$("panel").open;
-  let queueItems=[],queuePaused=false,queueFingerprint="",queueRefreshing=false, currentQueueRecords=rows;
+  let queueItems=[],queuePaused=false,queueFingerprint="",queueRefreshing=false,currentQueueRecords=rows;
+  let queuePresentation="",queueHistory=null,historyExpanded=false;
   const queueAction=async(operation,args={})=>{
     const data=await api("remoteOwner",{operation,...args});
-    if(!data||!Array.isArray(data.items))throw Error("下载队列未确认，请刷新核对；不要重复提交。");
+    if(!data||!Array.isArray(data.items)||typeof data.paused!=="boolean"||
+       data.items.some(i=>!i||typeof i.id!=="string"||!i.id||typeof i.name!=="string"||!i.name||
+         !["queued","running","needs_review","complete","failed","cancelled"].includes(i.state))||
+       new Set(data.items.map(i=>i.id)).size!==data.items.length)throw Error("下载队列未确认，请刷新核对；不要重复提交。");
     return data;
   };
   const queuePending=name=>queueItems.some(i=>i.name===name&&["queued","running","needs_review"].includes(i.state));
@@ -2666,8 +2671,20 @@ async function personalModels(inline=false){
   };
   function renderQueue(data){
     queueItems=data.items;queuePaused=data.paused===true;
-    queueBox.replaceChildren(el("h3","下载队列"));
-    const past=el("details");past.append(el("summary","已结束的下载记录"));
+    // A poll may update telemetry, but must not close an expanded history,
+    // move keyboard focus to a different command, or rebuild unchanged rows.
+    const timestamp=Date.now()/1000;
+    const identity=JSON.stringify([queuePaused,queueItems,queueItems.map(i=>i.state==="running"&&timestamp-(i.progress?.last_progress||i.updated||timestamp)>30),
+      currentQueueRecords.map(r=>[r.name,r.expected,r.installation,r.other_pending])]);
+    if(identity===queuePresentation)return;
+    queuePresentation=identity;
+    if(queueHistory?.isConnected)historyExpanded=Boolean(queueHistory.open);
+    const active=typeof document!=="undefined"?document.activeElement:null;
+    const focusKey=queueBox.contains?.(active)?active?.getAttribute?.("data-queue-focus"):null;
+    const focusTargets=new Map(), focusable=(node,key)=>{node.setAttribute("data-queue-focus",key);focusTargets.set(key,node);return node};
+    queueBox.replaceChildren(el("h3","下载队列"),queueReadStatus);
+    const past=el("details");past.open=historyExpanded;queueHistory=past;
+    past.append(focusable(el("summary","已结束的下载记录"),"history"));
     let pastCount=0;
     const recoverable=i=>{
       const original=currentQueueRecords.find(r=>r.name===i.name&&r.expected===i.pin);
@@ -2682,22 +2699,24 @@ async function personalModels(inline=false){
       queueBox.append(el("p","队列暂停 · "+waiting+" 项等待。"+(recovery.length?"先在下方原型号上选择「复核原文件并继续队列」，不会重新下载该型号。":blocked?"原安装仍需核对，请查看下方模型状态；不要重复安装。":"原记录可进行恢复核对。")));
       // Never suggest a resume that the authoritative preflight will reject.
       // Closed-unapproved may explicitly be left unapproved, not silently retried.
-      if(!blocked)queueBox.append(button(recovery.length?"保留未授权，继续其余下载":"核对后恢复队列",async()=>{
-        if(!confirm("确认恢复等待中的下载？未授权的原型号保持未授权，不会重新发送中断项目。"))return;
+      if(!blocked)queueBox.append(focusable(button(recovery.length?"保留未授权，继续其余下载":"核对后恢复队列",async()=>{
+        if(saving||!confirm("确认恢复等待中的下载？未授权的原型号保持未授权，不会重新发送中断项目。"))return;
+        ++queueEpoch;saving=true;
         try{renderQueue(await queueAction("personalModelQueueResume",{confirmed:true}));}
         catch(e){note.textContent=e.message}
-      }));
+        finally{saving=false}
+      }),"resume"));
     }
     if(!queueItems.length)queueBox.append(el("p","尚无排队项目。可以连续添加多个型号，由后台依次处理。"));
     for(const i of queueItems){
       const card=el("article","","modelCard"),p=i.progress||{};
       card.append(el("strong",i.name),el("small",queueStatus[i.phase]||queueStatus[i.state]||"状态待核对"));
-      const known=Number.isFinite(p.completed)&&Number.isFinite(p.total)&&p.total>0;
+      const known=Number.isSafeInteger(p.completed)&&Number.isSafeInteger(p.total)&&p.total>0&&p.completed>=0&&p.completed<=p.total;
       if(i.state==="running"&&known){
-        const bar=el("progress");bar.max=p.total;bar.value=p.completed;
+        const bar=el("progress");bar.max=p.total;bar.value=p.completed;bar.setAttribute("aria-label",i.name+" · "+(queueStatus[i.phase]||"进度"));
         const bytes=n=>n>=1e9?(n/1e9).toFixed(2)+" GB":(n/1e6).toFixed(1)+" MB";
         let info=bytes(p.completed)+" / "+bytes(p.total)+" · "+(100*p.completed/p.total).toFixed(1)+"%";
-        if(i.phase==="downloading"&&Number.isFinite(p.observed_bytes_per_second))info+=" · 观测进度 "+bytes(p.observed_bytes_per_second)+"/s";
+        if(i.phase==="downloading"&&Number.isFinite(p.observed_bytes_per_second)&&p.observed_bytes_per_second>=0)info+=" · 观测进度 "+bytes(p.observed_bytes_per_second)+"/s";
         if(Number.isFinite(p.last_progress))info+=" · 最近进度 "+new Date(p.last_progress*1000).toLocaleTimeString();
         card.append(bar,el("small",info));
         const lastObserved=p.last_progress||i.updated;
@@ -2708,41 +2727,52 @@ async function personalModels(inline=false){
       }
       if(i.state==="needs_review"&&p.last_phase)card.append(el("small","暂停于："+(queueStatus[p.last_phase]||"结果核对")));
       if(queuePaused&&recoverable(i)){
-        card.append(button("复核原文件并继续队列",async()=>{
+        card.append(focusable(button("复核原文件并继续队列",async()=>{
           if(saving||!confirm("只复核原工作台安装的 "+i.name+" 及官方摘要、全部文件和许可。不重新下载此模型。核验成功才继续已排队的其他模型。"))return;
-          saving=true;
+          ++queueEpoch;saving=true;
           try{renderQueue(await queueAction("personalModelQueueRecover",{id:i.id,name:i.name,pin:i.pin,confirmed:true}));}
           catch(e){note.textContent=e.message}
           finally{saving=false}
-        },"primary"));
+        },"primary"),"recover:"+i.id));
       }
-      if(i.state==="queued"&&!i.recovery)card.append(button("取消排队",async()=>{
+      if(i.state==="queued"&&!i.recovery)card.append(focusable(button("取消排队",async()=>{
+        if(saving)return;
+        ++queueEpoch;saving=true;
         try{renderQueue(await queueAction("personalModelQueueCancel",{id:i.id}));}
         catch(e){note.textContent=e.message}
-      }));
+        finally{saving=false}
+      }),"cancel:"+i.id));
       if(inline&&["failed","cancelled","complete"].includes(i.state)&&!card.querySelector?.("button")){past.append(card);pastCount++}
       else queueBox.append(card);
     }
     if(pastCount)queueBox.append(past);
+    const restore=focusKey&&focusTargets.get(focusKey);
+    if(restore?.isConnected&&!restore.disabled)restore.focus?.({preventScroll:true});
   }
   async function pollQueue(){
     if(!queueBox.isConnected||!livePanel())return;
     if(queueRefreshing||saving){setTimeout(pollQueue,1500);return}
     queueRefreshing=true;
+    const epoch=queueEpoch;
+    const current=()=>queueBox.isConnected&&livePanel()&&!saving&&epoch===queueEpoch;
     try{
       const data=await queueAction("personalModelQueueStatus");
-      if(!queueBox.isConnected||!livePanel())return;
-      const fingerprint=JSON.stringify(data.items.map(i=>[i.id,i.state]));
+      if(!current())return;
+      queueReadStatus.hidden=true;queueReadStatus.textContent="";
+      const fingerprint=JSON.stringify([data.paused,data.items.map(i=>[i.id,i.state])]);
       const prior=queueFingerprint;
-      queueFingerprint=fingerprint;
       renderQueue(data);
       // Only re-read full original records on state transitions, not every
       // telemetry poll. A finished job is rechecked against the real ledger.
       if(prior!==fingerprint&&!saving){
         if(data.items.some(i=>i.state==="complete"))await scan().catch(()=>{});
-        if(!saving&&queueBox.isConnected){drawModels(await list());renderQueue(data)}
+        if(!current())return;
+        const records=await list();
+        if(!current())return;
+        drawModels(records);renderQueue(data);
+        queueFingerprint=fingerprint;
       }
-    }catch{if(queueBox.isConnected)note.textContent="下载队列状态未确认，请刷新核对；不会自动重发。"}
+    }catch{if(current()){queueReadStatus.hidden=false;queueReadStatus.textContent="暂时无法刷新队列；下方是上次确认的记录，不代表当前状态。不会自动重发。"}}
     finally{
       queueRefreshing=false;
       if(queueBox.isConnected&&livePanel())setTimeout(pollQueue,1500)
@@ -2779,7 +2809,7 @@ async function personalModels(inline=false){
       !catalogBusy&&grantReads.get(name)!==Infinity;
     if(!live())return;
     if(!ready())throw Error("当前项目或操作状态有变，请重新打开模型许可。");
-    saving=true;
+    ++queueEpoch;saving=true;
     note.textContent="正在核对原安装、文字能力和许可…";
     try{
       await scan();
@@ -2907,7 +2937,7 @@ async function personalModels(inline=false){
           if(!confirm(op+" · "+label+"？\n"+explanation))return;
           if(queueEnabled&&freshInstall){
             if(queuePending(name))return;
-            saving=true;note.textContent="正在登记排队，不占用下载通道…";
+            ++queueEpoch;saving=true;note.textContent="正在登记排队，不占用下载通道…";
             try{
               renderQueue(await queueAction("personalModelEnqueue",{name,pin,confirmed:true}));
               drawModels(records);
@@ -2917,7 +2947,7 @@ async function personalModels(inline=false){
             }finally{saving=false}
             return;
           }
-          saving=true;
+          ++queueEpoch;saving=true;
           outcome.hidden=true;outcome.textContent="";
           note.textContent=close?"正在核对原引擎状态。":restore?"正在逐项读取并核对原安装文件，不会下载。请勿重复提交。":
             approve?"正在核对安装条件、下载和验证文件，请勿重复操作。":"正在撤销许可。";
@@ -2977,7 +3007,7 @@ async function personalModels(inline=false){
     }
     if(pending)items.append(button("刷新核对状态",async()=>{
       if(saving)return;
-      saving=true;
+      ++queueEpoch;saving=true;
       try{
         const fresh=await list();
         drawModels(fresh);
@@ -2996,7 +3026,7 @@ async function personalModels(inline=false){
   drawModels(rows);
   const refreshButton=button("刷新本机目录",async()=>{
     if(saving)return;
-    saving=true;
+    ++queueEpoch;saving=true;
     try{
       await scan().catch(()=>{});
       drawModels(await list());
