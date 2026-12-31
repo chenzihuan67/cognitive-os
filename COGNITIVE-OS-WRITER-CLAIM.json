@@ -1,18 +1,17 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-202612310957-queue-telemetry",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-202612311015-exact-update",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T10:01:07.080Z",
-  "scope": "Stage tested next-version queue and private performance monitor on an isolated experiment branch only. No release, CI, candidate/main edits or live installation.",
+  "claimedAt": "2026-12-31T10:12:45.361Z",
+  "scope": "Owner explicitly requested update of cumulative queue+progress+performance candidate. Promote exact tested tree and request original isolated signer only; no main merge, no other workflow, no live data reset.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "3da86060d3b40072668f88d750c07bc5f833849c",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/model-queue-performance-20261231",
-  "status": "Isolated source experiment staged; 24 Git blob SHAs matched and exact local tree SHA verified. 135 queue Python tests, final 55 focused Python tests, 118 combined JS passed; broad unchanged-tree repeat pending. No release, CI workflow edits, PR or live Windows changes.",
+  "status": "Combined scoped regression 314 Python (312 passed, 2 skipped), 399 JS passed; full Python 1296 (82 skip, 15 errors reproduced on predecessor, no new failures); exact offline package/health and old-new-old-new continuity passed. Original Windows actual install not yet verified.",
   "experimentHead": "7c121cb257880cecf7ffb0719c9f8cda6b3a9398",
   "experimentTree": "31e2012feb6b73d10861ebe8181640b3d7ad9561",
-  "next": "Finish broad regression; retain isolated experiment until owner chooses release and Windows visual/GPU acceptance can be verified. Preserve cumulative requirements.",
-  "releasedAt": "2026-12-31T10:02:30.139Z"
+  "next": "Finish broad regression; retain isolated experiment until owner chooses release and Windows visual/GPU acceptance can be verified. Preserve cumulative requirements."
 }
