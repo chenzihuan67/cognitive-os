@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-t1a-20270101-1745-fc6b0819",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T17:45:20.087Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Reproduced clean checkpoint: 23/23 and 2/7 migration readiness checks.",
-  "next": "T1a-CLI-01, incremental tests, CAS checkpoints, then release.",
+  "status": "T1a isolated read paths and holds verified. CLI/Studio/installer observations use the same core. Cold-copy and update protection verified. Clean HEAD 47/47 core+migration, 7/7 projection and protection gates, 409/409 Node. Unchanged product code vs clean 9e7c524 with 246/246 frozen regression. Production writing, browser rendering, live install and Windows not qualified. No candidate, release, main, workflow or device changes.",
+  "next": "Read dev/unified-task-core-20270101-t0b/HANDOFF.md at 86a1959d2248c3f9a6bdd737d57b505f1619240b. Verify authorization, cold start and acquire new CAS claim for T1a-Write-01 fixed CPU domain. No deployment.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "69d29a7b91700451cca9020c614e68a4eabdb292",
-  "experimentTree": "e39999d4807d75e9a5779b2065dc2a0b5de80b9f",
-  "verifiedAt": "2026-12-31T17:42:56.698Z",
+  "experimentHead": "86a1959d2248c3f9a6bdd737d57b505f1619240b",
+  "experimentTree": "65e626cd8409a9adae25fddc4ae66d5aec1de644",
+  "verifiedAt": "2026-12-31T18:05:13.771Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -23,5 +23,6 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
+  "releasedAt": "2026-12-31T18:05:13.771Z"
 }
