@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "antigravity-v3-bc-20261231-1936-62b64244",
   "collaborator": "Antigravity",
   "claimedAt": "2026-12-31T19:37:17.286Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Verified A1-A10 complete at bf0605cb6f8ea4090d6e0528b3e272e87dbc9f26. Claimed CAS lock for Phase B-C.",
-  "next": "Execute B1-B8 then Phase C incrementally with tests, remote readback, HANDOFF updates, then release CAS lock.",
+  "status": "V3 Phase B (B1-B8: Model Center 5-model Chromium queue, unified AI Dialogue, 3-path Document Assets, Workbench handoffAction, shared versioned Performance Cockpit API across Workbench+MCP, B8 multi-viewport Chromium closure) and Phase C (C2 workflow DAG priority/cancel cascade, C7/C9 cognitive assets core) verified on dev/unified-task-core-20270101-t0b: 96/96 Python task_core+A/B/C suite, 7/7 probe, 411/411 Node JS, 7/7 Linux Chromium browser suites. No production, main, candidate, CI, Windows, or release changes.",
+  "next": "Read dev/unified-task-core-20270101-t0b/HANDOFF.md at 6ba300720bdc8248bee6fcbec785806b7cb7e0b3 and docs/research/E3-WINDOWS-3090-HANDOFF-A10.md. Verify cold start and RELEASED lock before claiming CAS for Windows/RTX 3090/Ollama/external-account E3 verification.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "bf0605cb6f8ea4090d6e0528b3e272e87dbc9f26",
-  "experimentTree": "6bd63c94c71152079b9a53b0b928ee87b1f08bbb",
-  "verifiedAt": "2026-12-31T19:33:14.440Z",
+  "experimentHead": "6ba300720bdc8248bee6fcbec785806b7cb7e0b3",
+  "experimentTree": "c9aba0fa3315cb9134c771ac0a49abeaaaec541d",
+  "verifiedAt": "2026-12-31T19:48:10.657Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -23,5 +23,6 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
+  "releasedAt": "2026-12-31T19:48:10.657Z"
 }
