@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-final-frozen-candidate",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T15:10:43.546Z",
@@ -10,10 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/task-first-workspace-20261231",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "25 image-module tests pass; 12 PDF layout/merged tests in pinned isolated venv: 11 pass, 1 optional skip; production setup logic unchanged",
-  "next": "Address inherited image test fixture errors without changing setup safety; re-run optional geometry in isolated pinned environment; final freeze and test, no signing/Windows release.",
+  "status": "Frozen candidate includes all five validated UI/interaction improvements and fixture-only verification changes. Prior isolated pinned PDF 11 pass+1 optional skip, image setup suites 25 pass. Exact frozen source downloaded and hash matched; full Python, Node and browser suites running without edits. No deployment.",
+  "next": "Record exact frozen suite results without further code edits; preserve cumulative requirements 01–47 and distinguish Windows/runtime E3 blockers. Signed PR#6 remains 97adf57.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "experimentHead": "9bb89ea7074e99f0253663b2a83c571a8e8294de",
-  "experimentTree": "94d6c101d8e8b3c4d28fed6ff5385b783bd321e1",
-  "releasedAt": "2026-12-31T15:09:55.396Z"
+  "experimentHead": "b085dfc84f0aa3816abc64505b7efaf6c53520fa",
+  "experimentTree": "ed5e74fb28d8d00951bdb4ef8b5d0204a5142724",
+  "releasedAt": "2026-12-31T15:11:24.914Z"
 }
