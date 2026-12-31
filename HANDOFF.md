@@ -565,6 +565,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 `python3 -B -m unittest tests.test_v4_nodes tests.test_a4_nodes_acp tests.test_a5_handoff tests.test_task_core tests.test_v4_workflow tests.test_v4_handoff tests.test_v4_acp` 41/41（1.579 s），0 失败、错误、跳过，git diff --check 通过。按 [初始化](https://agentclientprotocol.com/protocol/v1/initialization)、[建会话](https://agentclientprotocol.com/protocol/v1/session-setup)、[轮次](https://agentclientprotocol.com/protocol/v1/prompt-turn) 校正 A4/A5 的会话夹具。实际合成 stdio 子进程按步握手、对端发 sessionId、空临时 cwd、无 MCP 转授、重验授权、逐块收文本，拒绝错版、串会话、重复结束和非零退出。所有者取消后发 session/cancel，仍须核实停止才释放。临时目录不提供系统沙箱，argv 只准可信宿主选择，本阶段仅运行合成测试。同步调用，限文本子集，未验证 Antigravity 实机和真实计费。
 
+### V4-34a VERIFIED · 别名检索对照和反例
+
+`python3 -B -m unittest tests.test_v4_retrieval tests.test_v4_notes tests.test_v4_sources tests.test_b4_documents_assets tests.test_c2_c7_c9_workflow_cognition tests.test_butler_lesson_evidence` 23/23（3.722 s），0 失败、错误、跳过，git diff --check 通过。含独立复验旧 Butler lesson_evidence，移入不同任务、反例、可撤回和不自动应用原则，不引入 Butler 账本。先从已验收长期文本同一行登记本人解释“信息检索 / IR”，再建三个合成长期任务和两个排除样本。固定人工相关性标签下，基准查全 1/2、查准 1/1；扩展查全 2/2、查准 2/3，误中红外光谱。暂存与代办均排除，原查询不变，冷备校验通过，撤回后新旧版本均拒绝复用。仅本机显式词面检索，未训练模型，不支持泛化结论。
+
 ## 当前检查点
 
-上一笔已回读提交 `73a34336e9be8792d06c8c0f43ea3960bd1328cc`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 34、35，查验已有认知实验与产品的对照、撤回和未见样本，优先复用资料和记录域。
+上一笔已回读提交 `7215cc6526ccfe034d45092a1d503f09d85de5df`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 40b，在 overview.js 的资料检索加入可选对照、原件回查与撤回，重跑 v4_documents 和 V4-34a。

@@ -74,7 +74,7 @@ def _seal(body):
 
 def record_entry(path, *, kind, content, source_ref, status="active",
                  task_id=None, artifact_digest=None, contradicts=(), supersedes=None,
-                 confirmed=False, citation=None):
+                 confirmed=False, citation=None, retrieval=None):
     """Record a typed cognitive entry. Promoting to fact or abstract_experience requires confirmed=True."""
     if kind not in KINDS:
         raise ValueError("unsupported cognitive kind")
@@ -124,6 +124,8 @@ def record_entry(path, *, kind, content, source_ref, status="active",
     }
     if citation is not None:
         body["citation"] = citation
+    if retrieval is not None:
+        body["retrieval"] = retrieval
     return _write_record(path, entry_id, _seal(body))
 
 
@@ -168,6 +170,50 @@ def list_entries(path, *, kind=None, status=None):
     return items
 
 
+def _terms(rule, text):
+    if (type(rule) is not dict or set(rule) != {"term", "alias"}
+            or any(type(v) is not str or not 1 <= len(v) <= 64 or v.strip() != v
+                   or not v.isprintable() or v.casefold() not in text.casefold()
+                   for v in rule.values())):
+        raise ValueError("both terms must occur in the cited text")
+    term, alias = rule["term"].casefold(), rule["alias"].casefold()
+    if term == alias:
+        raise ValueError("equivalent search terms")
+    return term, alias
+
+
+def _compare(path, item):
+    """One local, explicit comparison. No edits to the index or future queries."""
+    from . import document_domain as docs
+    if (item["status"] != "active" or item["kind"] != "interpretation"
+            or not item.get("retrieval") or not item.get("citation")):
+        raise PermissionError("inactive search suggestion")
+    ref = item["citation"]
+    source = docs.cite(path, item["task_id"], index=ref["index"], input_hash=ref["input_hash"],
+                       artifact_digest=item["artifact_digest"])
+    if source["content_digest"] != ref["content_digest"] or type(source["original"]) is not str:
+        raise ValueError("unverified source text")
+    term, alias = _terms(item["retrieval"], source["original"])
+    baseline, extra = [], []
+    for doc in docs.list_documents(path):
+        if (doc["state"] != "accepted" or doc["retention"] != "long_term"
+                or doc["task"] == item["task_id"]):
+            continue
+        for index, unit in enumerate(doc["units"]):
+            text = unit["text"].casefold()
+            if term not in text and alias not in text:
+                continue
+            result = baseline if term in text else extra
+            if len(result) < 21:
+                result.append(dict(task=doc["task"], index=index, input_hash=doc["input_hash"],
+                                   artifact_digest=doc["artifact_digest"], source_label=doc["source_label"],
+                                   version=doc["version"], location=unit["location"], text=unit["text"]))
+    if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+        raise PermissionError("suggestion changed")
+    return dict(baseline=baseline[:20], additional=extra[:20], truncated=max(len(baseline), len(extra)) > 20,
+                rule_digest=item["entry_digest"], automatic_application=False)
+
+
 def command(path, args):
     """Local owner notes only. No free-form provenance, arbitrary task or auto-promotion."""
     from . import document_domain as docs
@@ -178,8 +224,9 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
-    if op == "record":
-        _fields(args, "task", "index", "input_hash", "artifact_digest", "kind", "content", "confirmed")
+    if op in ("record", "suggest_alias"):
+        _fields(args, "task", "index", "input_hash", "artifact_digest", "kind", "content", "confirmed",
+                *(("term", "alias") if op == "suggest_alias" else ()))
         if args["confirmed"] is not True or args["kind"] not in ("interpretation", "opinion", "fact"):
             raise PermissionError("explicit decision required")
         task = args["task"]
@@ -187,17 +234,25 @@ def command(path, args):
             raise PermissionError("only long-term sources can support persistent notes")
         ref = {key: args[key] for key in ("index", "input_hash", "artifact_digest")}
         result = docs.cite(path, task, **ref)
-        return record_entry(path, task_id=task, artifact_digest=result["artifact_digest"],
+        rule = None
+        if op == "suggest_alias":
+            if args["kind"] != "interpretation" or type(result["original"]) is not str:
+                raise PermissionError("only interpretive suggestions from text")
+            rule = dict(term=args["term"], alias=args["alias"])
+            _terms(rule, result["original"])
+        return record_entry(path, retrieval=rule, task_id=task, artifact_digest=result["artifact_digest"],
                             source_ref=result["source_label"], kind=args["kind"], content=args["content"],
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status"):
+    if op in ("source", "status", "compare_alias"):
         _fields(args, "id", "expected", *(("new_status", "reason", "confirmed") if op == "status" else ()))
         item = read_entry(path, args["id"])
         citation = item.get("citation")
         if not citation or item["entry_digest"] != args["expected"]:
             raise PermissionError("stale or unrelated entry")
+        if op == "compare_alias":
+            return _compare(path, item)
         if op == "status":
             return transition_status(path, args["id"], new_status=args["new_status"], reason=args["reason"],
                                      confirmed=args["confirmed"], expected=args["expected"])
@@ -218,6 +273,8 @@ def verify_archive(db, path):
         if any(link not in records or link == item["id"] for link in item["contradicts"]):
             raise ValueError("missing conflict evidence")
         task = item["task_id"]
+        if "retrieval" in item and (not item.get("citation") or item["kind"] != "interpretation"):
+            raise ValueError("unbound search suggestion")
         if task is None:
             if item.get("citation"):
                 raise ValueError("missing source")
@@ -236,3 +293,7 @@ def verify_archive(db, path):
                     or digest(json.loads(raw)["text"].encode()) != ref["content_digest"]
                     or doc["units"][ref["index"]]["location"] != ref["location"]):
                 raise ValueError("unbound citation")
+            if "retrieval" in item:
+                if doc["kind"] == "csv":
+                    raise ValueError("text source required")
+                _terms(item["retrieval"], doc["units"][ref["index"]]["text"])
