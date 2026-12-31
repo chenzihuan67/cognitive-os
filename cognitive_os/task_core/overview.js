@@ -816,6 +816,71 @@ async function documentsPanel(list) {
     }
   });
   card.append(results);
+  const goalsPanel = el("details", "");
+  goalsPanel.id = "ownerGoals";
+  goalsPanel.append(el("summary", "我的长期目标"), el("small",
+    "仅本人手动记录，不自动派发任务或改变模型权限。修订与恢复均保留旧版；退出后只能回查。"));
+  const {goals} = await request("sourceNote", {operation:"goal_list"});
+  function goalEditor(item) {
+    const row = el("div", "", "row");
+    goalsPanel.append(row);
+    const history = item?.goal_history || [];
+    const current = history.at(-1);
+    const ref = item ? {id:item.id, expected:item.entry_digest} : {};
+    if (item) {
+      const retired = item.status === "retired";
+      row.dataset.goalState = item.status;
+      row.append(el("strong", (retired ? "已退出" : "当前目标") + " · " + item.content),
+        el("small", "退出条件 · " + current.exit_rule));
+      const log = el("details", "");
+      log.append(el("summary", "目标历史 · " + history.length + " 条"));
+      const actions = {create:"登记", edit:"修订", restore:"恢复", exit:"退出"};
+      history.forEach((step, i) => log.append(el("p", [
+        "第 " + (i+1) + " 版", actions[step.action] + (step.restore ? "第 " + step.restore + " 版" : ""),
+        step.content, "退出条件 " + step.exit_rule, "理由 " + step.reason].join(" · "))));
+      row.append(log);
+      if (retired) return;
+    }
+    const fields = el("div", "", "fields");
+    row.append(fields);
+    const editable = history.length < 64;
+    const content = editable && input(fields, item ? "修订目标" : "新目标");
+    const rule = editable && input(fields, item ? "修订退出条件" : "退出条件");
+    if (item && editable) {
+      content.value = item.content;
+      rule.value = current.exit_rule;
+    }
+    if (!editable) row.append(el("small", "已达 64 版，仅可退出并另行登记。"));
+    const reason = input(fields, item ? "调整理由" : "登记理由");
+    const consent = input(row, item ? "确认本人调整此目标" : "确认本人登记目标", "checkbox");
+    async function decide(action, values={}) {
+      if (!consent.checked || [reason.value, ...Object.values(values)].some(v =>
+        !String(v).trim() || [...String(v).trim()].length > 512)) {
+        status.textContent = "请填写目标相关内容和理由，每项最多 512 字，并勾选本人确认。";
+        return;
+      }
+      if (action === "exit" && !window.confirm("退出目标「" + item.content + "」后只保留历史，确认退出？")) return;
+      await request("sourceNote", {operation:"goal_" + action, ...ref, ...values, reason:reason.value.trim(), confirmed:true});
+      await reload();
+      const fresh = document.getElementById("ownerGoals");
+      if (fresh) fresh.open = true;
+    }
+    if (editable) button(row, item ? "保存目标修订" : "登记目标", () =>
+      decide(item ? "edit" : "create", {content:content.value.trim(), exit_rule:rule.value.trim()}));
+    if (item && editable && history.length > 1) {
+      const versions = {};
+      history.forEach((step, i) => {
+        if (step.content !== current.content || step.exit_rule !== current.exit_rule)
+          versions[i+1] = "第 " + (i+1) + " 版 · " + step.content.slice(0, 32);
+      });
+      const version = options(row, "目标旧版", versions);
+      button(row, "恢复目标与退出条件", () => decide("restore", {restore:Number(version.value)}));
+    }
+    if (item) button(row, "退出目标", () => decide("exit"));
+  }
+  goalEditor(null);
+  goals.forEach(goalEditor);
+  card.append(goalsPanel);
   const {notes} = await request("sourceNote", {operation:"list"});
   if (notes.length) card.append(el("strong", "我的记录与来源"));
   if (notes.length > 1) {

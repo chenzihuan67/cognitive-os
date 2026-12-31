@@ -710,6 +710,12 @@ Linux 独立命令 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m te
 
 本人选择两条长期资料记录，逐项回读原文与位置、版本、摘要，最后同锁复核两条版本。重复选择、过期和读取中途撤回拒绝，旧记录标明撤回。同内容提示不能当两份独立证据，异内容不推断独立。tests.test_v4_notes 与 tests.test_v4_retrieval 9/9、JS 411/411，Chromium v4_documents 键盘 End/Tab/Enter 和四宽通过。不自动判断矛盾或更改状态。
 
+### V4-60c / 39a · 独立检出与本人长期目标
+
+R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d016dffb5746c7d7b61e73487f2f48fa，前后干净。专项 192/192、旧版 246/246 (125.356s)、迁移 7/7、R2_TO_V4_OK、JS 411/411、Chromium 14/14（60b 加 v4_csv）。隔离复验不代表 E3。
+
+其后 39a 在本机资料与引用页加入本人长期目标、理由、退出条件、按旧版恢复及终止历史。复用认知文件及摘要并发校验，64 版后保留退出，已退出只读。无自动模型采纳、调度或授权。tests.test_v4_goals、tests.test_v4_notes、tests.test_c2_c7_c9_workflow_cognition 共 12/12，含竞写、冷备复读、历史不一致拒绝；JS 411/411，Chromium v4_goals 与 v4_documents 通过。只证人工可逆，不代表自主发展。
+
 ## 当前检查点
 
-上一笔已回读提交 `c4ba375181941b471fb28e1202be87e2cf0824cb`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 60，独立检出复验近期资料、模型中心与清理改动。
+上一笔已回读提交 `8d4355d320f157b9b70338d2e140747f61c55de9`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 14，以持久事件实测同一工作流持续高优先级到达下的公平性。

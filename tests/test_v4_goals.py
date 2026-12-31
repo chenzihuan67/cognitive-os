@@ -1,0 +1,86 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from cognitive_os import instance_archive, studio_server
+from cognitive_os.task_core import Core, cognition, document_domain as docs
+from cognitive_os.task_core.workspace import CoreWorkspace
+from init_instance import initialize
+
+
+class Goals(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.config = initialize(self.root / "goals")
+        self.core = Core(self.config, "owner")
+        self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        self.app = CoreWorkspace(self.core.path)
+        self.create = dict(operation="goal_create", confirmed=True, content="核对资料",
+                           exit_rule="完成两份原件核对", reason="核实结论")
+
+    def post(self, args):
+        return self.app.local_request("sourceNote", args)
+
+    def change(self, item, action, **kwargs):
+        return self.post(dict(operation="goal_" + action, id=item["id"], expected=item["entry_digest"],
+                              reason="修正方向", confirmed=True, **kwargs))
+
+    def test_manual_only_and_separate_from_tasks_and_notes(self):
+        for extra in (dict(confirmed=1), dict(reason=" "), dict(exit_rule=""), dict(content="x"*513),
+                      dict(model="model"), dict(task="a"*32), dict(role="owner")):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post({**self.create, **extra})
+        with self.assertRaises(ValueError):
+            studio_server.dispatch(self.app, "sourceNote", self.create, request_role="remote")
+        with self.assertRaises(ValueError):
+            cognition.record_entry(self.core.path, kind="owner_goal", content="go", source_ref="agent", confirmed=True)
+        self.assertEqual(self.post(dict(operation="goal_list"))["goals"], [])
+        goal = self.post(self.create)
+        with self.assertRaises(PermissionError):
+            cognition.transition_status(self.core.path, goal["id"], new_status="retired", reason="stop", confirmed=True)
+        self.assertEqual(self.post(dict(operation="list"))["notes"], [])
+        self.assertFalse(self.app.snapshot()["tasks"])
+
+    def test_concurrent_revision_restore_and_terminal_exit_survive_backup(self):
+        first = self.post(self.create)
+
+        def edit(value):
+            try:
+                return self.change(first, "edit", content=value, exit_rule="修正完成")
+            except PermissionError:
+                return None
+
+        with ThreadPoolExecutor(2) as pool:
+            winners = list(filter(None, pool.map(edit, ["调整", "继续"])))
+        self.assertEqual(len(winners), 1)
+        for bad in (0, True, 2, 3):
+            with self.assertRaises(ValueError):
+                self.change(winners[0], "restore", restore=bad)
+        back = self.change(winners[0], "restore", restore=1)
+        self.assertEqual(back["content"], first["content"])
+        self.assertEqual(back["goal_history"][-1]["exit_rule"], self.create["exit_rule"])
+        final = self.change(back, "exit")
+        self.assertEqual(final["status"], "retired")
+        with self.assertRaises(PermissionError):
+            self.change(final, "restore", restore=2)
+        pkg = self.root / "backup"
+        anchor = instance_archive.build(self.config.parent, pkg)
+        dest = self.root / "copy"
+        instance_archive.build(pkg, dest, anchor)
+        path = dest / "data" / self.core.path.relative_to(self.config.parent)
+        self.assertEqual(cognition.read_entry(path, first["id"]), final)
+        del final["entry_digest"]
+        final["goal_history"][0]["reason"] = "改写"
+        cognition._record_path(self.core.path, first["id"]).write_text(json.dumps(cognition._seal(final)))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "invalid")
+
+    def test_history_limit_keeps_exit_available(self):
+        item = self.post(self.create)
+        for index in range(63):
+            item = self.change(item, "edit", content=str(index), exit_rule="end")
+        with self.assertRaises(ValueError):
+            self.change(item, "edit", content="overflow", exit_rule="end")
+        self.assertEqual(self.change(item, "exit")["status"], "retired")

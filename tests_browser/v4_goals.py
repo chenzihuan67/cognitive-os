@@ -1,0 +1,79 @@
+"""Manual owner goal history in an isolated document workspace."""
+from contextlib import ExitStack
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, document_domain as docs
+from init_instance import initialize
+
+
+def main():
+    with TemporaryDirectory() as tmp, ExitStack() as stack, sync_playwright() as pw:
+        root = Path(tmp)
+        config = initialize(root / "library")
+        core = Core(config, "owner")
+        core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        http, url, _, _ = stack.enter_context(ship.workspaces(config.parent, root, remote_port=0,
+                                                              observe_performance=False))
+        thread = Thread(target=http.serve_forever, args=(0.02,))
+        thread.start()
+        stack.callback(thread.join)
+        stack.callback(http.shutdown)
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.set_default_timeout(7000)
+            page.goto(url)
+            page.get_by_role("button", name="资料与引用", exact=True).click()
+            panel = page.locator("#documentPanel")
+            expect(panel).to_be_focused()
+            box = panel.locator("#ownerGoals")
+            box.locator("summary").first.click()
+            box.get_by_label("新目标").fill("读两份资料")
+            box.get_by_label("退出条件", exact=True).fill("原件齐全")
+            box.get_by_label("登记理由").fill("核对来源")
+            box.get_by_role("button", name="登记目标").click()
+            expect(page.locator("#connection")).to_contain_text("勾选本人确认")
+            box.get_by_label("确认本人登记目标").check()
+            box.get_by_role("button", name="登记目标").click()
+            active = box.locator("[data-goal-state=active]")
+            expect(active).to_contain_text("当前目标 · 读两份资料")
+
+            def adjust(reason, button):
+                active.get_by_label("调整理由").fill(reason)
+                active.get_by_label("确认本人调整此目标").check()
+                active.get_by_role("button", name=button).click()
+
+            active.get_by_label("修订目标").fill("读三份资料")
+            active.get_by_label("修订退出条件").fill("已完成三份核对")
+            adjust("新增依据", "保存目标修订")
+            expect(active).to_contain_text("当前目标 · 读三份资料")
+            adjust("范围回退", "恢复目标与退出条件")
+            expect(active).to_contain_text("目标历史 · 3 条")
+            expect(active.get_by_label("修订退出条件")).to_have_value("原件齐全")
+            page.once("dialog", lambda d: d.dismiss())
+            adjust("核对完毕", "退出目标")
+            expect(active).to_have_count(1)
+            page.once("dialog", lambda d: d.accept())
+            adjust("核对完毕", "退出目标")
+            expect(box.locator("[data-goal-state=retired]")).to_have_count(1)
+            page.reload()
+            box.locator("summary").first.click()
+            box.get_by_text("目标历史 · 4 条").click()
+            expect(box.get_by_text("恢复第 1 版", exact=False)).to_be_visible()
+            expect(box.get_by_text("已退出 · 读两份资料")).to_be_visible()
+            expect(active).to_have_count(0)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not core.resources("owner")
+        finally:
+            browser.close()
+    print("V4_GOALS_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()

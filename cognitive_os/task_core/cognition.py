@@ -62,8 +62,11 @@ def read_entry(path, entry_id):
     body = {k: v for k, v in record.items() if k != "entry_digest"}
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     if (digest(canonical) != expected or record["id"] != entry_id
-            or record["status"] not in STATUSES or record["kind"] not in KINDS):
+            or record["status"] not in STATUSES or record["kind"] not in (*KINDS, "owner_goal")):
         raise ValueError("cognition entry tampered")
+    if record["kind"] == "owner_goal" or "goal_history" in record:
+        from .owner_goals import verify
+        verify(record)
     if "edits" in record:
         _verify_edits(body)
     return record
@@ -184,6 +187,8 @@ def transition_status(path, entry_id, *, new_status, reason, confirmed, expected
     if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 512:
         raise ValueError("reason required")
     cur = read_entry(path, entry_id)
+    if cur["kind"] == "owner_goal":
+        raise PermissionError("use explicit goal action")
     if expected is not None and cur["entry_digest"] != expected:
         raise PermissionError("stale entry")
     if cur["status"] in ("retracted", "retired"):
@@ -267,6 +272,9 @@ def command(path, args):
     if not docs.enabled(path) or type(args) is not dict:
         raise PermissionError("document workspace required")
     op = args.get("operation")
+    if type(op) is str and op.startswith("goal_"):
+        from . import owner_goals
+        return owner_goals.command(path, args)
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
