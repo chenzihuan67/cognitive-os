@@ -605,6 +605,12 @@ E3 全部未获实机证据，隔离分支不能替换正式版。真实 Windows
 
 `python3 -B -m unittest tests.test_v4_queue tests.test_task_install_writes tests.test_a3_ollama_bridge tests.test_task_migration` 49/49（13.574 s）。`STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_catalog` 1/1，过期项零尝试，重登后五项按序逐一验收。无失败、错误、跳过，JS 语法和 git diff --check 通过。仅固定合成文件，不含真实网络恢复。
 
+### V4-33a · 来源记录的正文修订
+
+仅当前有效的长期来源记录，原件复核、明确确认、非空变更理由、旧摘要一致才可修订正文。保留身份、类型、引用、检索规则及旧版，按文件原子替换。单条最多 32 次修订以限制回读开销，暂不合并分支。两方并改只有一方成功。撤回后保留历史、拒绝修改。校验各前版摘要，不证明作者身份或事实真伪。
+
+`python3 -B -m unittest tests.test_v4_notes tests.test_v4_retrieval tests.test_v4_sources tests.test_v4_clearance tests.test_c2_c7_c9_workflow_cognition tests.test_instance_archive` 25/25（7.905 s）。初测恢复路径漏写 data，修正后实读恢复副本与撤回后完整记录一致，改写旧正文仅重算外层摘要时冷备拒绝。`STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_documents` 1/1，核对未确认拒绝、重载、新旧正文、理由、原件和撤回。无失败、错误、跳过，JS 语法和 git diff --check 通过。
+
 ## 当前检查点
 
-上一笔已回读提交 `8e93132a0edbc23bdce4e3c14ce5482d577f8fa0`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 33，处理长期资料的来源记录修订、并发冲突与撤回。
+上一笔已回读提交 `79ff6747d35291508ff525857dc0b97c7fc6c886`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 22，验证离线主机预算跨进程竞争、重开与未知结果。

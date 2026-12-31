@@ -78,3 +78,47 @@ class OwnerNotes(unittest.TestCase):
         path.write_bytes(path.read_bytes().replace(b"owner reading", b"other reading"))
         with self.assertRaises(ValueError):
             instance_archive.build(self.config.parent, self.root / "bad")
+
+    def test_cited_edits_are_serialized_and_survive_withdrawal(self):
+        first = self.post(self.prepare())
+        args = dict(operation="revise", id=first["id"], expected=first["entry_digest"],
+                    content="changed", reason="read source again", confirmed=True)
+        for bad in (dict(confirmed=1), dict(reason=" "), dict(content=first["content"]),
+                    dict(kind="fact"), dict(content="文"*6000)):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post({**args, **bad})
+
+        def edit(text):
+            try:
+                return self.post(dict(args, content=text))
+            except PermissionError:
+                return None
+
+        with ThreadPoolExecutor(2) as pool:
+            winners = list(filter(None, pool.map(edit, ["second", "other"])))
+        self.assertEqual(len(winners), 1)
+        second = winners[0]
+        third = self.post(dict(args, expected=second["entry_digest"]))
+        self.assertEqual([e["content"] for e in third["edits"]], ["owner reading", second["content"]])
+        self.assertEqual(third["citation"], first["citation"])
+        final = self.post(dict(operation="status", id=first["id"], expected=third["entry_digest"],
+                               new_status="retracted", reason="no longer applies", confirmed=True))
+        with self.assertRaises(PermissionError):
+            self.post(dict(args, expected=final["entry_digest"], content="revive"))
+        backup = self.root / "revisions"
+        anchor = instance_archive.build(self.config.parent, backup)
+        restored = self.root / "restored"
+        instance_archive.build(backup, restored, anchor)
+        target = restored / "data" / self.core.path.relative_to(self.config.parent)
+        self.assertEqual(cognition.read_entry(target, first["id"]), final)
+
+    def test_resealed_history_cannot_substitute_prior_text(self):
+        import json
+        first = self.post(self.prepare())
+        item = self.post(dict(operation="revise", id=first["id"], expected=first["entry_digest"],
+                              content="correction", reason="typo", confirmed=True))
+        item["edits"][0]["content"] = "substitute"
+        del item["entry_digest"]
+        cognition._record_path(self.core.path, item["id"]).write_text(json.dumps(cognition._seal(item)))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "bad-history")

@@ -694,6 +694,42 @@ async function documentsPanel(list) {
       original.textContent = "来源 " + citation.content_digest + " · " + JSON.stringify(citation.original);
     });
     row.append(original);
+    const edits = note.edits || [];
+    if (edits.length) {
+      const history = el("details", "");
+      history.append(el("summary", "修订历史 · 当前第 " + (edits.length + 1) + " 版"));
+      edits.forEach((edit, index) => {
+        history.append(el("small", "第 " + (index + 1) + " 版 · 已替换"),
+          el("p", edit.content), el("small", "修订理由 · " + edit.reason));
+      });
+      row.append(history);
+    }
+    if (note.status === "active" && edits.length < 32) {
+      const form = el("details", "");
+      form.append(el("summary", "修订我的记录"));
+      const content = el("textarea", "");
+      content.setAttribute("aria-label", "修订后的正文");
+      content.value = note.content;
+      content.style.maxWidth = "100%";
+      form.append(content);
+      const reason = input(form, "修订理由");
+      const confirm = input(form, "已核对来源，保留旧版并修订正文", "checkbox");
+      button(form, "保存修订", async () => {
+        if (!confirm.checked || !reason.value.trim() || !content.value.trim() || content.value.trim() === note.content) {
+          status.textContent = "请修改正文、填写修订理由并确认。";
+          return;
+        }
+        try {
+          await request("sourceNote", {operation:"revise", ...ref, content:content.value.trim(),
+            reason:reason.value.trim(), confirmed:true});
+        } catch {
+          status.textContent = "修订未确认。请先复制草稿，再刷新核对版本与来源。";
+          return;
+        }
+        await reload();
+      });
+      row.append(form);
+    }
     if (note.retrieval) {
       row.append(el("small", "检索建议 · " + note.retrieval.term + " 或 " + note.retrieval.alias));
       if (note.status === "active") {

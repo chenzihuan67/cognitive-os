@@ -64,12 +64,58 @@ def read_entry(path, entry_id):
     if (digest(canonical) != expected or record["id"] != entry_id
             or record["status"] not in STATUSES or record["kind"] not in KINDS):
         raise ValueError("cognition entry tampered")
+    if "edits" in record:
+        _verify_edits(body)
     return record
 
 
 def _seal(body):
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return {**body, "entry_digest": digest(canonical)}
+
+
+def _verify_edits(body):
+    """Replay the immutable prefixes of a cited note before any status changes."""
+    original = dict(body)
+    edits = original.pop("edits")
+    if not original.get("citation") or type(edits) is not list or not 1 <= len(edits) <= 32:
+        raise ValueError("invalid note history")
+    if original["status"] != "active":
+        history = original.pop("status_history", [])
+        if not history or history[0]["status"] != "active":
+            raise ValueError("missing status history")
+        original["status"] = "active"
+        original.pop("updated_ns", None)
+        original.pop("status_reason", None)
+        if _seal({**original, "edits": edits})["entry_digest"] != history[0]["digest"]:
+            raise ValueError("status does not bind revised note")
+    for index, edit in enumerate(edits):
+        if (type(edit) is not dict or set(edit) != {"previous", "content", "reason", "at_ns"}
+                or type(edit["content"]) is not str or type(edit["reason"]) is not str
+                or not 1 <= len(edit["reason"].strip()) <= 512 or type(edit["at_ns"]) is not int):
+            raise ValueError("invalid revision")
+        original["content"] = edit["content"]
+        if index:
+            original["edits"] = edits[:index]
+        if _seal(original)["entry_digest"] != edit["previous"]:
+            raise ValueError("broken revision history")
+
+
+def _revise(path, item, args):
+    content, reason = args["content"], args["reason"]
+    if item["status"] != "active" or args["confirmed"] is not True:
+        raise PermissionError("active note and explicit confirmation required")
+    if (type(content) is not str or not content.strip() or content.strip() == item["content"]
+            or len(content.encode()) > MAX_BODY_BYTES or type(reason) is not str
+            or not 1 <= len(reason.strip()) <= 512):
+        raise ValueError("changed content and reason required")
+    body = dict(item)
+    expected = body.pop("entry_digest")
+    body["edits"] = [*body.get("edits", []), dict(previous=expected, content=item["content"],
+                                                 reason=reason.strip(), at_ns=time.time_ns())]
+    body["content"] = content.strip()
+    _verify_edits(body)
+    return _write_record(path, item["id"], _seal(body), expected=expected)
 
 
 def record_entry(path, *, kind, content, source_ref, status="active",
@@ -245,8 +291,9 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias"):
-        _fields(args, "id", "expected", *(("new_status", "reason", "confirmed") if op == "status" else ()))
+    if op in ("source", "status", "compare_alias", "revise"):
+        extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        _fields(args, "id", "expected", *extra.get(op, ()))
         item = read_entry(path, args["id"])
         citation = item.get("citation")
         if not citation or item["entry_digest"] != args["expected"]:
@@ -256,8 +303,16 @@ def command(path, args):
         if op == "status":
             return transition_status(path, args["id"], new_status=args["new_status"], reason=args["reason"],
                                      confirmed=args["confirmed"], expected=args["expected"])
-        return docs.cite(path, item["task_id"], index=citation["index"], input_hash=citation["input_hash"],
-                         artifact_digest=item["artifact_digest"])
+        source = docs.cite(path, item["task_id"], index=citation["index"], input_hash=citation["input_hash"],
+                           artifact_digest=item["artifact_digest"])
+        if (source["source_label"] != item["source_ref"] or any(source[k] != citation[k] for k in
+                ("version", "content_digest", "location", "artifact_digest"))):
+            raise ValueError("citation mismatch")
+        if op == "revise":
+            if docs.inspect(path, item["task_id"])["retention"] != "long_term":
+                raise PermissionError("long term source required")
+            return _revise(path, item, args)
+        return source
     raise ValueError("unknown note operation")
 
 
