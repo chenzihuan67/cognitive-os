@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "antigravity-t1a-t5-20261231-1850-62b64244",
   "collaborator": "Antigravity",
   "claimedAt": "2026-12-31T18:50:24.957Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Cold start 58/58 verified at 4023faa74c8ec807a71e6b3cff45791e8b9e5057. Claimed CAS lock.",
-  "next": "Import and verify T1a-Install-Write-01, then continue T1a -> T1b -> T2-T5 executable tasks, checkpointing each verified increment and releasing lock at end.",
+  "status": "T1a install+permission domain (Write-01/02), T1b isolated multi-entry verification (77/77 task_core suite, 7/7 probe, 246 frozen regression 245 pass/1 Win-skip, 411/411 Node, 4/4 Linux Chromium browser tests), T3 local stdio MCP server (3/3), and T4 unified workbench read-only summary + disabled future rooms verified on isolated dev branch. Remaining T2 (3090 GPU/Ollama/native Codex/Antigravity accounts), T3 remote (Secure MCP Tunnel/ChatGPT/Dot/Windows), and T4/T5 E3 real hardware/domain samples documented as genuine environment blockers. No production, main, candidate, CI, Windows, or release changes.",
+  "next": "Read dev/unified-task-core-20270101-t0b/HANDOFF.md at 48a7db1434f8e5abac1ef8fda92875bbc0e26b58. Verify cold start and RELEASED lock before claiming CAS. Proceed with T2/T3-remote/T4-E3/T5 on authorized real hardware/accounts.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "4023faa74c8ec807a71e6b3cff45791e8b9e5057",
-  "experimentTree": "5a7f8b9d96f8f17742606d54e0c08699ab9c2778",
-  "verifiedAt": "2026-12-31T18:17:25.992Z",
+  "experimentHead": "48a7db1434f8e5abac1ef8fda92875bbc0e26b58",
+  "experimentTree": "61fd9a3e61d36625a4d0de22d7fc09f38ec5dd9c",
+  "verifiedAt": "2026-12-31T19:05:05.152Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -23,5 +23,6 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
+  "releasedAt": "2026-12-31T19:05:05.152Z"
 }
