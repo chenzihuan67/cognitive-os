@@ -1,5 +1,7 @@
 # Cognitive OS 人工接力入口
 
+Schema `handoff/1`。普通 Markdown，任何获准的 Codex、Antigravity、Gemini 等代理均可由人工接续，无需原对话、账户状态或代理记忆。仓库 `https://github.com/chenzihuan67/cognitive-os.git`，基线 ref `refs/heads/work/oss-adoption-20261220`，研究 ref `refs/heads/research/unified-task-core-20270101` 固定提交 `912afec1728c262d11d875e6127d957103fffc4e`，协调 ref `refs/heads/coordination/cognitive-os-writer`。
+
 - 唯一滚动入口 [dev/unified-task-core-20270101-t0b / HANDOFF.md](https://github.com/chenzihuan67/cognitive-os/blob/dev/unified-task-core-20270101-t0b/HANDOFF.md)。每个可核验增量与本文件同一提交，当前检查点 SHA 取 GitHub 当前分支 HEAD，下面记录上一笔已回读提交，避免自引用。
 - 基线、PR #6 草稿候选 `1a31a274f983b6ca3d4efb1be235dd1a3f24e91a`。保留 [研究八件套](https://github.com/chenzihuan67/cognitive-os/blob/912afec1728c262d11d875e6127d957103fffc4e/docs/research/unified-task-core-20270101/START.md)、其中 47 项累计矩阵和[原始登记](docs/PRODUCT-CAPABILITY-REGISTER.zh-CN.md)，新增要求只累加。既有研究及失败案例保持独立。
 - 本分支仅隔离开发。禁止修改候选、main、工作流、签名发布或 Windows 实例。禁用私人数据、真实账户测试、付费调用、自动切换账号及绕过限制。E1 合成结果不能替代 E2/E3 或授权发布。
@@ -10,6 +12,19 @@
 1. 只读核查最新用户授权、[三方协议](https://github.com/chenzihuan67/cognitive-os/blob/handoff/three-ai-collaboration-20261226/docs/COLLABORATION-THREE-AI.zh-CN.md)、PR #6、CI、锁、候选和开发 HEAD。检查最近提交的文件差异，复跑下列测试。远端未回读的本地工作均视为待核实。
 2. CLAIMED 或归属不明时禁止写入，不按时间抢锁。中断时由所有者确认前任确实停止，原持有者释放或经明确授权按协议 CAS 交接。仅 RELEASED 才用最新 blob SHA 认领新的唯一 claimId 并回读。不同会话只经有合法授权的人工接力。
 3. 每次写前核对锁与旧 HEAD，用 expected_sha 快进独立分支，每笔含 [skip ci]、本文件及该增量。逐文件回读和核对 HEAD 后再继续。资源不足时记下断点，完成后仅释放自有锁，回读确认。
+
+### 冷启动（只读）
+
+```sh
+git clone --single-branch --branch dev/unified-task-core-20270101-t0b https://github.com/chenzihuan67/cognitive-os.git clean-core
+cd clean-core
+git log -1 --format='%H %P'
+git status --porcelain
+git ls-remote origin refs/heads/dev/unified-task-core-20270101-t0b refs/heads/coordination/cognitive-os-writer refs/heads/work/oss-adoption-20261220
+cat HANDOFF.md
+```
+
+核对 HEAD、父提交与本文件的上一笔检查点、研究矩阵、锁及前任是否停止。在干净目录重跑末次关键验收。WIP 需先修复和补测，VERIFIED 仅针对所列范围，均不可发布。未确定写入先查远端内容，丢失的本地改动允许从下一任务重新计算。其他获准代理可隔离只读审查、独立测试，不并发写入。每个小单元先查锁和基线，再实现、实测、原子提交并回读。禁止强推。证据为本文件各节点实测摘要，测试源码见 `tests/test_task_core.py` 及各命令列出的模块。
 
 ## 验证与进度
 
@@ -28,6 +43,14 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 - `studio.check_queued` 检查原始事件、项目和输入；执行前回调会二次复核模型、引用与授权，`recover` 仅在独占锁下把 running 变成 unknown。`decide` 核对摘要及回执链。一次授权或仅检查输出哈希会弱化现有边界。
 - `model_install_queue._run` 在未真正预留安装时可进入 waiting_engine 并暂停，真正拉取后的未确认状态另核对。不能把两者当同一种可重试失败。`ship.workspaces` 仍同时启动旧入口并用 `studio_busy` 协调。T0b 只在全新独立实例调用，禁止在旧产品旁启动第三个调度器。
 
+### T0b-01 VERIFIED · E1 领取与资源
+
+`cognitive_os/task_core/__init__.py` 为隔离本机服务，不注册生产启动。使用既有 state_database；有旧任务或远程数据库时拒开。项目工作流、显式逐任务批准、版本化能力、输入摘要、独立 CPU 槽、GPU 和引擎多锁、代际及事件。只允许本地尝试次数预算。不提供任意命令。
+```sh
+PYTHONDONTWRITEBYTECODE=1 python -m unittest -v tests.test_task_core
+```
+6/6 通过，失败、错误、跳过各 0，0.183 s。8 连接同请求、6 连接同任务、3 类竞争 GPU、事务故障回滚、身份与 pin、重开及旧库隔离。
+
 ## 当前检查点
 
-上一笔已回读提交 `4ca5bcb1ed14e8348f924c25747ab941e51d200d`。T0b 准备完成。未实现内核、未迁入生产。下一项实现新实例的 SQLite 事务化领取、任务幂等、资源并发与权限测试。
+上一笔已回读提交 `a0990084ee4d1ffee37587d3a646249ba13bd840`。T0b-01 VERIFIED；T0b 整体 WIP。下一项 T0b-02 从本次远端 HEAD 干净恢复，重跑上方 6 项，仅更新 HANDOFF。随后在 cognitive_os/task_core/ 和 tests/test_task_core.py 实现发送前复核、未知保护、取消与停止证据。领取后尚不能执行、释放或验收。禁止接入生产、迁移或发布。
