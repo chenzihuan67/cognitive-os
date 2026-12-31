@@ -1491,16 +1491,18 @@ class RemoteAccess:
                 if role=='test': self.register('project',ident)
                 return ident
         if action == 'submit':
-            fields(args,('project','request','kind','data'),('name','minimum','source','license_note','pin','asset','lora','lora_pin','strength','negative','approval_version','chat_receipts'))
+            fields(args,('project','request','kind','data'),('name','minimum','source','license_note','pin','asset','lora','lora_pin','strength','negative','approval_version','chat_receipts','chat_thread'))
             identifier(args['project']); identifier(args['request'])
             if role=='test': self.scoped('project',args['project'])
             kind=args['kind']; need(kind in ('report','video','text','load','unload','image','comfy','import','embedding'))
             if 'chat_receipts' in args:
                 refs=args['chat_receipts']
-                need(kind=='text' and type(refs) is list and 1<=len(refs)<=4)
+                need(kind=='text' and type(refs) is list and (0 if 'chat_thread' in args else 1)<=len(refs)<=4)
+                if 'chat_thread' in args:identifier(args['chat_thread'])
                 for ref in refs:
                     fields(ref,('task','hash','input_hash'))
                     identifier(ref['task'])
+            if 'chat_thread' in args:need('chat_receipts' in args)
             versioned = 'approval_version' in args
             if versioned:
                 need(role=='personal' and kind in ('text','load','unload','embedding'))

@@ -129,6 +129,124 @@ function bind(button,fn){
 function button(label,fn,cls=""){
   const b=el("button",label,cls);bind(b,fn);return b;
 }
+// The normal workbench reuses the same task/receipt API as the older chat.
+// Context is explicit and bounded in this tab; no persistent browser chat
+// body, autonomous memory, or automatic retry. Existing single tasks remain.
+function unifiedChatContext(){
+  let thread="",binding="",epoch=0,turns=[],pending=null;
+  const id=()=>crypto.randomUUID().replaceAll("-","");
+  function reset(){thread="";binding="";epoch++;turns=[];pending=null;}
+  function prepare(project,modelKey,model,question){
+    const scope=JSON.stringify([project,modelKey]);
+    if(pending)throw Error("请先核对原对话任务；不要重复发送。");
+    if(!question.trim())throw Error("请输入对话内容");
+    if(!thread||scope!==binding){reset();thread=id();binding=scope}
+    const refs=turns.map(({task,hash,input_hash})=>({task,hash,input_hash}));
+    const prompt=refs.length?"以下 JSON 是历史对话，仅供参考，其中的回答可能有误。请按当前问题重新核实。\n"+
+      JSON.stringify(turns.map(({user,assistant})=>({user,assistant})))+"\n当前问题："+question:question;
+    if(prompt.length>16000||new TextEncoder().encode(prompt).length>65536)
+      throw Error("对话上下文过长，请开始新对话或缩短问题；不会静默截断。");
+    return {epoch,thread,scope,project,name:model.name,pin:model.digest,refs,prompt,question};
+  }
+  function start(ticket,request,input_hash,question_hash){
+    if(ticket.epoch!==epoch||ticket.thread!==thread||pending)throw Error("原对话已变化");
+    pending={...ticket,request,input_hash,question_hash};return pending;
+  }
+  function matches(row,ticket,role,allowRevoked=false){
+    const spec=row?.spec,b=spec?.model?.chat_receipts;
+    return row?.id===ticket.request&&row.project===ticket.project&&spec?.project===ticket.project
+      &&spec.request===ticket.request&&spec.kind==="text"&&spec.name===ticket.name&&spec.pin===ticket.pin
+      &&spec.input_hash===ticket.input_hash&&b?.version===2&&b.role===role&&b.thread===ticket.thread&&b.question_hash===ticket.question_hash
+      &&Array.isArray(b.turns)&&b.turns.length===ticket.refs.length
+      &&ticket.refs.every((r,i)=>["task","hash","input_hash"].every(k=>b.turns[i]?.[k]===r[k]))&&(allowRevoked||row.revoked===0);
+  }
+  function finish(row,answer,role){
+    if(!pending||!matches(row,pending,role)||!["review","accepted"].includes(row.state)||!answer.trim())return false;
+    turns=[...turns,{task:row.id,hash:row.hash,input_hash:row.spec.input_hash,user:pending.question,assistant:answer}].slice(-4);
+    pending=null;epoch++;return true;
+  }
+  function valid(tasks,project,role){
+    return turns.every(t=>{
+      const rows=tasks.filter(r=>r.id===t.task),row=rows[0],b=row?.spec?.model?.chat_receipts;
+      return rows.length===1&&row.project===project&&["review","accepted"].includes(row.state)&&row.revoked===0
+        &&row.hash===t.hash&&row.spec?.input_hash===t.input_hash&&b?.version===2&&b.role===role&&b.thread===thread;
+    });
+  }
+  function knownFailure(request){if(pending?.request===request){pending=null;epoch++}}
+  return {reset,prepare,start,matches,finish,valid,knownFailure,get turns(){return turns},get pending(){return pending},get binding(){return binding}};
+}
+const chatContext=unifiedChatContext();
+let chatEnabled=false,chatMessage="",chatDrawKey="",chatReading=false;
+const chatRole=remote||"owner";
+function resetChat(message=""){chatContext.reset();chatMessage=message;chatDrawKey="";}
+function enableChat(enabled){
+  chatEnabled=enabled;resetChat(enabled?"新对话。仅在本标签页保留最多四轮上下文；原任务与成果仍按项目管理。":"");
+  renderChat();
+}
+function renderChat(){
+  const visible=kind==="text"&&view==="studio"&&project()&&!project().closed&&!state.mini_demo;
+  $("chatPane").hidden=!visible;$("chatMode").checked=chatEnabled;
+  $("composer").classList.toggle("chat-inline",Boolean(visible&&chatEnabled));
+  if(visible){
+    $("textHint").textContent=chatEnabled?"连续对话 · 最多引用最近 4 轮 · 每次最多 4,096 个新 token":"单次推理 · 最多 4,096 个新 token";
+    $("runLabel").textContent=chatEnabled?"发送消息":"授权并生成文本";
+    $("input").placeholder=chatEnabled?"输入消息，继续对话…":"想让模型完成什么？写下问题、背景或要求…";
+  }
+  $("newChatThread").disabled=!chatEnabled||sending;$("chatMode").disabled=sending;
+  if(!visible)return;
+  if(!chatEnabled){$("chatNotice").textContent="单次文本任务；不会发送之前的对话。";$("chatTurns").replaceChildren();$("chatCheck").hidden=true;return;}
+  if(!chatContext.valid(state.tasks,pid,chatRole))resetChat("原回答已撤回、失效或不可见；上下文已清空，原任务仍保留。");
+  const binding=selected&&registrationKey(selected);
+  if(binding&&chatContext.binding&&chatContext.binding!==JSON.stringify([pid,binding]))
+    resetChat("模型、版本或许可已变化。已开始新对话，原任务保留。");
+  const p=chatContext.pending, row=p&&state.tasks.find(t=>t.id===p.request);
+  if(p&&row&&chatContext.matches(row,p,chatRole,true)&&["failed","cancelled","abandoned"].includes(row.state)){
+    chatContext.knownFailure(p.request);chatMessage="原对话任务未完成，已保留记录；未自动重发。";
+  }
+  const pending=chatContext.pending;
+  $("chatNotice").textContent=pending?"原对话任务 "+pending.request.slice(0,12)+" · "+(row?names[row.state]||"待核对":"回执待核对")+"。不会重复发送。":
+    chatMessage||"本标签页最多引用最近四轮已核对的问答。可开始新对话；不自动写入长期记忆。";
+  $("chatCheck").hidden=!pending;$("chatCheck").disabled=chatReading||sending;
+  const fp=JSON.stringify(chatContext.turns.map(t=>[t.task,t.hash,state.tasks.find(r=>r.id===t.task)?.state]));
+  if(fp===chatDrawKey)return;
+  chatDrawKey=fp;
+  const root=$("chatTurns"),top=root.scrollTop,atEnd=root.scrollHeight-root.clientHeight-top<60;
+  root.replaceChildren();
+  for(const turn of chatContext.turns){
+    const t=state.tasks.find(r=>r.id===turn.task);
+    const box=el("article","","chat-turn");
+    const question=el("div","","chat-question");question.append(el("small","你"),el("p",turn.user,"chat-user"));
+    const reply=el("div","","chat-reply");reply.append(el("small","本地 AI · "+(t?.spec?.name||"原模型")),renderText(turn.assistant));
+    const actions=el("div","","row chat-actions");
+    if(t?.state==="review")actions.append(button("确认验收并保留",()=>decide(t,"accept",t.hash),"link"));
+    if(t?.state==="accepted")actions.append(el("small","已保留至成果库"));
+    if(t&&["review","accepted"].includes(t.state))actions.append(button("查看原任务",()=>show(t),"link"));
+    reply.append(actions);box.append(question,reply);root.append(box);
+  }
+  root.scrollTop=atEnd?root.scrollHeight:top;
+}
+async function collectChat(row){
+  const p=chatContext.pending;
+  if(!p||pid!==p.project||!chatEnabled||!chatContext.matches(row,p,chatRole)||!["review","accepted"].includes(row.state))return false;
+  const result=await api("result",{ident:row.id,preview:row.state==="review"});
+  const bytes=await checkedReply(row,result);
+  if(chatContext.pending!==p||pid!==p.project||!chatContext.valid(state.tasks,pid,chatRole))return false;
+  if(!chatContext.finish(row,new TextDecoder("utf-8",{fatal:true}).decode(bytes),chatRole))return false;
+  chatMessage="已核对回复；可以继续追问，或把这一条结果验收保留。";
+  // Preserve a draft edited while generation was in progress.
+  if(kind==="text"&&$("input").value===p.question){$("input").value="";change++;updateCounter();remember();}
+  renderChat();return true;
+}
+async function checkChat(){
+  if(chatReading)return;
+  chatReading=true;renderChat();
+  try{await refresh();const p=chatContext.pending;if(p){const row=state.tasks.find(t=>t.id===p.request);if(row)await collectChat(row)}}
+  finally{chatReading=false;renderChat();controls()}
+}
+$("chatMode").onchange=()=>enableChat($("chatMode").checked);
+$("newChatThread").onclick=()=>{resetChat("已开始新对话，原任务仍保留。");renderChat();$("input").focus()};
+bind($("chatCheck"),checkChat);
+
 // Same-tab local handoff. Only IDs and the operation survive a page reload.
 // Never construct a request from storage or infer success from an old row.
 function localTaskReceipts(){
@@ -731,6 +849,7 @@ function choiceHelp(){
   guide.hidden=!guide.textContent;
 }
 function controls(){
+  renderChat();
   updateFollowUp?.();
   const block=laneBlock(), modelRequired=needsModel(kind);
   const stale=engineChoice(kind)&&(device.catalogStale||catalogBusy);
@@ -827,7 +946,7 @@ function controls(){
   const noEncoder=kind==="video"&&device.ffmpeg===false;
   $("fileNotice").hidden=!noEncoder;
   $("fileNotice").textContent=noEncoder?"当前未找到 FFmpeg，需将可信的 FFmpeg 加入 PATH 后重启工作台。":"";
-  const blocked=state.local_connection_hold||sending||unsupported||!project()||project().closed||missing||noEncoder||localPending?.held(pid)||
+  const blocked=state.local_connection_hold||sending||kind==="text"&&chatEnabled&&chatContext.pending||unsupported||!project()||project().closed||missing||noEncoder||localPending?.held(pid)||
     stale||loads.length||unloading||(engineChoice(kind)&&!selected);
   $("submit").disabled=Boolean(blocked||block||other||unconfirmed||(low&&engineChoice(kind))||
     (remote==="personal"&&kind==="import"&&device.engine?.available===null));
@@ -1249,7 +1368,7 @@ function navigate(next,k,switching=false,taskId="",tab=null){
 function switchTo(id,next){
   if(receiptWatch)$("panel").close();
   stopReceipt();
-  remember();pid=id;revision++;change++;
+  remember();if(pid!==id){chatEnabled=false;resetChat()}pid=id;revision++;change++;
   // A failed preference write must not leave the old editor under a new id.
   try{sessionStorage.project=id}catch{}
   if(!project()||project().closed)clearComposer();
@@ -1285,7 +1404,7 @@ function openNewWork(){
 }
 $("startWork").onclick=openNewWork;
 $("cancelCreate").onclick=()=>{creating=false;revision++;change++;draw()};
-async function createWork(title,targetKind){
+async function createWork(title,targetKind,chat=false){
   if(creatingRequest||!displayedSeq||locked||state.local_connection_hold)return;
   creatingRequest=true;draw();
   const epoch=revision,edit=change,savedTitle=$("title").value;
@@ -1301,6 +1420,7 @@ async function createWork(title,targetKind){
     }
     if(chosen&&pid===id&&view==="studio"&&project()&&!project().closed){
       if(targetKind!=="text")form(targetKind);
+      else enableChat(chat);
       $("title").value="";
       if(targetKind==="video")$("file").focus();else $("input").focus();
     }
@@ -1308,12 +1428,13 @@ async function createWork(title,targetKind){
   }catch(e){problem(e)}finally{creatingRequest=false;draw()}
 }
 const quickTitles={text:"日常对话",comfy:"图片创作",video:"静帧短片",report:"表格处理"};
-document.querySelectorAll("[data-start-kind]").forEach(b=>b.onclick=()=>createWork(quickTitles[b.dataset.startKind],b.dataset.startKind));
+document.querySelectorAll("[data-start-kind]").forEach(b=>b.onclick=()=>createWork(quickTitles[b.dataset.startKind],b.dataset.startKind,b.dataset.startKind==="text"));
 $("projectForm").onsubmit=async e=>{
   e.preventDefault();if(!$("title").reportValidity())return;
   await createWork($("title").value,"text");
 };
 function clearComposer(){
+  chatEnabled=false;resetChat();
   revision++;change++;inspection++;
   selected=null;reselect=false;memoryReturn=null;
   for(const id of ["input","pin","file","model","xlNegative","xlStrength"])$(id).value="";
@@ -1839,6 +1960,8 @@ async function restoreReference(t){
   await show(original,false,raw);
 }
 async function restore(t){
+  const chat=t.spec.model?.chat_receipts;
+  if(chat&&chat.version!==2)throw Error("旧版对话包含历史上下文，请保留原任务记录并另行提问。");
   if(t.spec.model?.answer_reference)throw Error("请从已验收的原回答另行追问。");
   if(!confirm("恢复该任务的输入到文本草稿？现有文本草稿将被替换，执行前仍须重新授权。"))return;
   const token=change;
@@ -1848,6 +1971,7 @@ async function restore(t){
   if(m?.studio_origin==="unverified")throw Error("原模型尚未核实，未覆盖草稿。");
   if(!m)throw Error("原模型未发现或摘要变化，未覆盖草稿");
   navigate("studio","text");
+  if(chatEnabled||chat?.version===2){resetChat("已恢复此次问题，原历史上下文不再发送。");renderChat();}
   if(!matchesRegistration(t,m)){
     reselect=true;$("model").value="";choose(null);fill();
     $("input").value=draft;updateCounter();$("input").focus();
@@ -2125,8 +2249,9 @@ function taskRow(t,links){
   if(t.state==="review")buttons.append(button(t.local_receipt?"查看回执":"预览并验收",()=>show(t,false,"",box),"link"));
   if(t.state==="accepted")buttons.append(button("查看",()=>show(t,false,"",box),"link"),button("下载成果",()=>show(t,true)));
   if(spec.kind==="text"&&["abandoned","failed"].includes(t.state)&&!project().closed){
-    if(!spec.model?.answer_reference)buttons.append(button("恢复为文本草稿",()=>restore(t),"link"));
-    else if(!remote)buttons.append(button("恢复追问草稿",()=>restoreReference(t),"link"));
+    if(spec.model?.chat_receipts?.version===2)buttons.append(button("恢复本次问题（不含历史）",()=>restore(t),"link"));
+    else if(!spec.model?.answer_reference&&!spec.model?.chat_receipts)buttons.append(button("恢复为文本草稿",()=>restore(t),"link"));
+    else if(!remote&&spec.model?.answer_reference)buttons.append(button("恢复追问草稿",()=>restoreReference(t),"link"));
   }
   if(t.state==="unknown"&&remote)box.append(el("p","执行结果待核实。只有本机工作台可以登记停止依据。"));
   if(t.state==="unknown"&&!remote)buttons.append(button("登记停止依据",()=>{
@@ -2360,6 +2485,9 @@ async function run(id,projectId){
   const t=state.tasks.find(t=>t.id===id);
   if(failure)throw queueNotice(t)?Error(queueNotice(t)):failure;
   tell();
+  if(t?.state==="review"&&chatEnabled&&chatContext.pending?.request===id&&projectId===pid){
+    try{if(await collectChat(t))return}catch{tell("对话回答待核对；请使用原对话任务核对入口，不要重复发送。",true);return}
+  }
   if(t?.state==="review"&&scope===revision&&projectId===pid&&!$("panel").open)await show(t);
   else if(t?.state==="review")tell("任务已完成，可在原项目验收");
 }
@@ -2418,9 +2546,14 @@ async function submit(now){
     ($("grant").hidden||(
       $("source").value===args.source&&$("license").value===args.license_note&&
       (k==="import"||Number($("minimum").value)===args.minimum)));
-  return sendPrepared(now,args,start,file||new TextEncoder().encode(prompt),m,null,stillSelected);
+  let chatTicket=null;
+  if(k==="text"&&chatEnabled){
+    chatTicket=chatContext.prepare(id,key,m,prompt);
+    args.chat_thread=chatTicket.thread;args.chat_receipts=chatTicket.refs;
+  }
+  return sendPrepared(now,args,start,file||new TextEncoder().encode(chatTicket?chatTicket.prompt:prompt),m,null,stillSelected,chatTicket);
 }
-async function sendPrepared(now,args,start,input,model,referenceOpen=null,stillSelected=null){
+async function sendPrepared(now,args,start,input,model,referenceOpen=null,stillSelected=null,chatTicket=null){
   const id=args.project;
   const binding=["text","load"].includes(args.kind)?registrationKey(model):"";
   function changed(){
@@ -2438,13 +2571,24 @@ async function sendPrepared(now,args,start,input,model,referenceOpen=null,stillS
     let binary="";
     for(let i=0;i<raw.length;i+=16384)binary+=String.fromCharCode(...raw.subarray(i,i+16384));
     args.data=btoa(binary);
-    const finish=localPending?.begin(id,args.request,"submit");
+    if(chatTicket){
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",raw)),b=>b.toString(16).padStart(2,"0")).join("");
+      if(!chatEnabled||!stillSelected?.())throw Error("对话选择已变化，未登记。");
+      const questionHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(chatTicket.question))),b=>b.toString(16).padStart(2,"0")).join("");
+      if(!chatEnabled||!stillSelected?.())throw Error("对话选择已变化，未登记。");
+      chatContext.start(chatTicket,args.request,digest,questionHash);renderChat();
+    }
+    let finish;
+    try{finish=localPending?.begin(id,args.request,"submit")}
+    catch(e){if(chatTicket)chatContext.knownFailure(args.request);throw e}
     let task;
     try{
       task=await api("submit",args);
       if(task!==args.request)throw Error("登记回执和原任务编号不符，未请求执行。请核对 "+args.request);
     }catch(e){
       finish?.(e.refused===true);
+      if(chatTicket&&(e.refused===true||e.modelNotRegistered||remote&&(remoteTasks.isChatRefusal(e)||remoteTasks.isRefusal(e))))
+        chatContext.knownFailure(args.request);
       requireVisit(start);
       if(e.modelNotRegistered){
         const previous=uniqueModels();

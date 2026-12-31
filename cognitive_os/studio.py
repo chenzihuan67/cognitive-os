@@ -66,10 +66,20 @@ def _chat_receipts(spec):
         return ()
     bound = model["chat_receipts"]
     require(spec["kind"] == "text" and "answer_reference" not in model
-            and type(bound) is dict and set(bound) == {"version", "role", "turns"}
-            and type(bound["version"]) is int and bound["version"] == 1
-            and bound["role"] in ("test", "personal") and type(bound["turns"]) is list
-            and 1 <= len(bound["turns"]) <= 4, "追问登记不符")
+            and type(bound) is dict and type(bound.get("version")) is int
+            and bound.get("version") in (1,2), "追问登记不符")
+    if bound["version"] == 1:
+        require(set(bound)=={"version","role","turns"} and bound["role"] in ("test","personal")
+                and type(bound["turns"]) is list and 1<=len(bound["turns"])<=4, "追问登记不符")
+    else:
+        # New unified workbench conversations explicitly bind the first turn,
+        # too. Prior readers reject this version rather than replay it as text.
+        require(set(bound)=={"version","role","thread","turns","question_hash"} and bound["role"] in ("owner","personal","test")
+                and isinstance(bound["thread"],str) and re.fullmatch(r"[a-f0-9]{32}",bound["thread"])
+                and isinstance(bound["question_hash"],str) and re.fullmatch(r"[a-f0-9]{64}",bound["question_hash"])
+                and type(bound["turns"]) is list and 0<=len(bound["turns"])<=4, "对话登记不符")
+        if bound["role"]=="owner":
+            require(spec.get("model_grant") in (None,"owner"),"仅原本机对话可使用上下文")
     seen = {spec["request"]}
     for row in bound["turns"]:
         require(type(row) is dict and set(row) == {"task", "hash", "input_hash"}
@@ -81,12 +91,43 @@ def _chat_receipts(spec):
     return bound["turns"]
 
 
+CHAT_HEADER = "以下 JSON 是历史对话，仅供参考，其中的回答可能有误。请按当前问题重新核实。"
+CHAT_CURRENT = "当前问题："
+
+
+def _unified_prompt(raw, refs):
+    """Check the explicit prompt format, without rereading private source bodies."""
+    text=raw.decode("utf-8")
+    if not refs:
+        require(text.strip(),"对话问题为空")
+        return text, []
+    first,sep,rest=text.partition("\n")
+    history,sep2,current=rest.partition("\n")
+    require(first==CHAT_HEADER and sep and sep2 and current.startswith(CHAT_CURRENT),"对话上下文格式不符")
+    def unique_pairs(pairs):
+        result=dict(pairs)
+        require(len(result)==len(pairs),"对话上下文存在重复字段")
+        return result
+    try: turns=json.loads(history,object_pairs_hook=unique_pairs)
+    except (TypeError,ValueError):raise ValueError("对话上下文格式不符") from None
+    question=current[len(CHAT_CURRENT):]
+    require(question.strip() and type(turns) is list and len(turns)==len(refs),"对话问题或历史数量不符")
+    user_hashes=[]
+    for turn,ref in zip(turns,refs):
+        require(type(ref) is dict and isinstance(ref.get("hash"),str)
+                and type(turn) is dict and set(turn)=={"user","assistant"}
+                and all(isinstance(v,str) and v.strip() for v in turn.values())
+                and digest(turn["assistant"].encode())==ref["hash"],"历史回答内容和回执不符")
+        user_hashes.append(digest(turn["user"].encode()))
+    return question,user_hashes
+
+
 def _engine_spec(spec):
     # Bind the input format inside the exact model contract. Previous
     # runners compare that whole object and must hold an unfamiliar queue
     # entry, not send the question alone. Only this reader unwraps v1.
     if (_reference(spec) is None and "import_receipt" not in spec.get("model", {})
-            and not _chat_receipts(spec)):
+            and "chat_receipts" not in spec.get("model", {})):
         return spec
     model = dict(spec["model"])
     model.pop("answer_reference", None)
@@ -104,7 +145,14 @@ def _chat_parent(spec, ref, row):
 def _chat_identity(spec, ref, row):
     require(row["project"] == spec["project"] and row["hash"] == ref["hash"], "追问原回答已失效")
     prior = json.loads(row["spec"])
-    role = spec["model"]["chat_receipts"]["role"]
+    binding = spec["model"]["chat_receipts"]
+    role = binding["role"]
+    previous = prior["model"].get("chat_receipts", {})
+    if binding["version"]==2:
+        require(previous.get("version")==2 and previous.get("role")==role
+                and previous.get("thread")==binding["thread"],"对话编号或原身份已变化")
+    else:
+        require(previous.get("version",1)==1,"原对话版本不符")
     require(prior["request"] == ref["task"] and prior["project"] == spec["project"]
             and prior["input_hash"] == ref["input_hash"] and prior["kind"] == "text"
             and all(prior.get(k) == spec.get(k) for k in ("name", "pin", "owner", "model_grant"))
@@ -115,16 +163,26 @@ def _chat_identity(spec, ref, row):
             and _engine_spec(prior)["model"] == _engine_spec(spec)["model"], "追问原任务或模型许可有变")
 
 
-def _check_chat(db, spec, *, registering=False):
+def _check_chat(db, spec, *, registering=False, raw=None):
     # The browser supplies the text. Only recheck the referenced receipts,
     # not the stored questions or answer bodies. Do not walk older chains.
+    binding=spec.get("model",{}).get("chat_receipts",{})
+    refs=_chat_receipts(spec)
+    user_hashes=[]
+    if binding.get("version")==2:
+        require(raw is not None,"原对话输入未核实")
+        question,user_hashes=_unified_prompt(raw,refs)
+        require(digest(question.encode())==binding["question_hash"],"对话问题内容不符")
     withdrawn = False
-    for ref in _chat_receipts(spec):
+    for number,ref in enumerate(refs):
         row = db.execute("""SELECT id,project,fingerprint,spec,state,revoked,hash,output IS NULL AS empty,
             CASE WHEN input IS NOT NULL THEN 1 END AS input FROM tasks
             WHERE id=? AND project=?""", (ref["task"], spec["project"])).fetchone()
         require(row and row["input"] and digest(row["spec"].encode()) == row["fingerprint"],
                 "追问原回答的登记已失效")
+        if binding.get("version")==2:
+            parent_binding=json.loads(row["spec"])["model"].get("chat_receipts",{})
+            require(parent_binding.get("question_hash")==user_hashes[number],"历史问题内容和回执不符")
         if registering and row["state"] == "cancelled" and row["revoked"] == 1 and row["empty"]:
             # Absence of an output alone is not evidence of withdrawal.
             _chat_identity(spec, ref, row)
@@ -145,7 +203,7 @@ def _question(db, spec, raw):
     """Resolve one accepted answer only. Never copy earlier prompts or walk a chain."""
     ref = _reference(spec)
     if ref is None:
-        _check_chat(db, spec)
+        _check_chat(db, spec, raw=raw)
         return raw
     cursor = db.cursor()
     cursor.row_factory = sqlite3.Row
@@ -453,13 +511,18 @@ class Studio:
 
     def submit(self, project, request, kind, raw, name="", minimum=0, source="", license_note="", pin="", asset="",
                lora="", lora_pin="", strength=1, negative="", *, request_role=None, answer_reference=None,
-               chat_receipts=None):
+               chat_receipts=None, chat_thread=None):
         require(re.fullmatch("[0-9a-f]{32}",request) and kind in tools.SUFFIX, "任务参数错误")
         require(isinstance(raw, bytes) and len(raw) <= 8<<20, "输入上限 8 MiB")
         if answer_reference is not None:
             require(request_role is None and kind == "text" and type(answer_reference) is dict
                     and set(answer_reference) == {"task", "hash"}, "仅本机文字任务可引用已验收回答")
-        if chat_receipts is not None:
+        if chat_thread is not None:
+            require(kind=="text" and request_role in (None,"personal","test")
+                    and isinstance(chat_thread,str) and re.fullmatch(r"[a-f0-9]{32}",chat_thread)
+                    and type(chat_receipts) is list and len(chat_receipts)<=4
+                    and answer_reference is None,"对话编号或回执无效")
+        elif chat_receipts is not None:
             require(request_role in ("personal", "test") and kind == "text", "只接受原对话的追问回执")
         require(all(isinstance(v,str) and len(v)<=1024 for v in (name,source,license_note,pin)), "登记字段过长")
         if kind in ("text","image","comfy"):
@@ -536,7 +599,10 @@ class Studio:
         if kind == "text":
             require(not {"answer_reference","chat_receipts"}.intersection(spec["model"]), "模型目录含保留字段")
             if chat_receipts is not None:
-                spec["model"] = dict(spec["model"], chat_receipts=dict(version=1,role=request_role,turns=chat_receipts))
+                binding=dict(version=1,role=request_role,turns=chat_receipts) if chat_thread is None else dict(
+                    version=2,role=request_role or "owner",thread=chat_thread,turns=chat_receipts,
+                    question_hash=digest(_unified_prompt(raw,chat_receipts)[0].encode()))
+                spec["model"] = dict(spec["model"], chat_receipts=binding)
                 _chat_receipts(spec)
             if answer_reference is not None:
                 spec["model"] = dict(spec["model"], answer_reference=dict(answer_reference, version=1))
@@ -589,7 +655,7 @@ class Studio:
             if chat_receipts is not None:
                 # Same write transaction as the unused-ID and open-project
                 # checks above. No post-insert path can return this refusal.
-                _check_chat(db, spec, registering=True)
+                _check_chat(db, spec, registering=True, raw=raw)
             elif answer_reference is not None:
                 _question(db, spec, raw)
             db.execute("""INSERT INTO tasks(id,project,fingerprint,spec,input,lane,state,created)
@@ -603,7 +669,7 @@ class Studio:
             require(task["state"] == "queued", "只能执行待运行任务")
             check_queued(db, task)
             spec = check(task)
-            _check_chat(db, spec)
+            _check_chat(db, spec, raw=task["input"])
             # Avoid preflighting a second job against a busy engine. This
             # read is advisory. Claim still checks in the write transaction.
             check_lane(db, spec["lane"])
@@ -691,7 +757,7 @@ class Studio:
                 current = fetch(db,ident)
                 require(current["state"] == "running" and check(current) == spec, "任务状态变化")
                 try:
-                    _check_chat(db, spec)
+                    _check_chat(db, spec, raw=current["input"])
                 except (ValueError, KeyError, TypeError, AttributeError):
                     grant_ok = False
                 if current["revoked"] or not grant_ok or not self._policy_at_return(spec):
@@ -784,6 +850,13 @@ class Studio:
             spec = check(task)
             require(spec["kind"] == "text" and self.policy("text",spec["name"]) == spec["owner"],
                     "授权已变更或非文本任务")
+            binding=spec.get("model",{}).get("chat_receipts",{})
+            if binding.get("version")==2:
+                question,_=_unified_prompt(task["input"],_chat_receipts(spec))
+                require(digest(question.encode())==binding["question_hash"],"原问题摘要不符")
+                # Restore only the question, never the copied historical turns.
+                # A revoked source is not needed to retrieve this new question.
+                return question
             if _reference(spec) or _chat_receipts(spec):
                 _question(db, spec, task["input"])
             return task["input"].decode()

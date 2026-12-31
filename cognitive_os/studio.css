@@ -367,3 +367,20 @@ a{color:#8cdbca;text-underline-offset:3px}
 .modelCard .catalog-fit{padding:7px 10px;border:1px solid #455969;border-radius:8px;line-height:1.5;white-space:normal}.modelCard .fit-low{color:#ffd3a5;border-color:#87664b}.modelCard .fit-advised{color:#a4e5d5;border-color:#46796f}.modelCard .fit-unknown{color:#b7c2d0}
 
 .cleanup-options{border-top:1px solid #405364;padding-top:4px;width:100%}.cleanup-options button{display:flex;margin:6px 0;width:fit-content;max-width:100%;white-space:normal}.cleanup-options summary{color:#a9dcd0;cursor:pointer}
+
+/* Conversation stays inside the existing composer and task ledger. */
+.chat-pane{display:grid;gap:10px;margin:12px 0;padding:14px;border:1px solid #39566a;border-radius:12px;background:#1b2c3b}
+.chat-pane>p{font-size:13px;color:#a8bacb;overflow-wrap:anywhere}
+.chat-turns{display:grid;gap:12px;max-height:60vh;overflow:auto}
+.chat-turn{display:grid;gap:8px;background:#223747;border:1px solid #3b5268;border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.chat-turn small{color:#a5dbd2}.chat-user{white-space:pre-wrap;color:#e6edf5}.chat-turn .link{justify-self:start}
+.chat-pane input[type=checkbox]{width:18px;height:18px;accent-color:#75dac3}
+
+.chat-turns{max-height:min(42vh,420px)}
+.chat-turn{display:grid;gap:8px;background:transparent;border:0;border-radius:0;padding:4px 2px}
+.chat-question{justify-self:end;max-width:min(90%,620px);padding:10px 14px;border-radius:14px 14px 4px 14px;background:#28514f;color:#e6edf5;min-width:0}
+.chat-question small{display:block;margin-bottom:3px}.chat-user{margin:0}
+.chat-reply{justify-self:start;max-width:96%;min-width:0;padding:12px 14px;border:1px solid #3b5268;border-radius:4px 14px 14px 14px;background:#203747}
+.chat-reply small{display:block;margin-bottom:5px}.chat-reply p{margin:5px 0}
+.chat-actions{margin-top:9px;gap:4px}.chat-actions .link{min-height:38px;padding:5px 8px}
+#composer.chat-inline #input{min-height:90px;height:100px}

@@ -19,7 +19,7 @@ const remoteTasks = (() => {
   function isChatRefusal(error){return error instanceof ChatRefused}
   function followUp(args){
     const refs=args.chat_receipts;
-    if(globalThis.location?.pathname!=="/remote-chat"||args.kind!=="text"||
+    if((globalThis.location?.pathname!=="/remote-chat"&&!(globalThis.location?.pathname==="/"&&/^[a-f0-9]{32}$/.test(args.chat_thread)))||args.kind!=="text"||
        !Array.isArray(refs)||!refs.length||refs.length>4)return false;
     const seen=new Set([args.request]);
     for(const r of refs){

@@ -928,6 +928,80 @@ class LocalModels(unittest.TestCase):
         row=self.queue_page("personal")[task]
         return dict(task=task,hash=row["hash"],input_hash=json.loads(row["spec"])["input_hash"])
 
+    def unified_prompt(self, refs, *, question="sample", prior_question="sample", corrupt_answer=False):
+        from cognitive_os.studio import CHAT_HEADER,CHAT_CURRENT
+        history=[dict(user=prior_question,assistant=("fake answer" if corrupt_answer else self.a.app.result(r["task"],True)[1].decode())) for r in refs]
+        return (CHAT_HEADER+"\n"+json.dumps(history,ensure_ascii=False)+"\n"+CHAT_CURRENT+question).encode() if refs else question.encode()
+
+    def test_unified_conversation_binds_first_turn_and_exact_thread_for_remote(self):
+        name,pin,_,submit=self.import_permissions()
+        thread=uuid4().hex
+        first=submit("personal",chat_thread=thread,chat_receipts=[])
+        self.a.dispatch("personal","run",dict(ident=first))
+        ref=self.chat_ref(first)
+        first_spec=json.loads(self.queue_page("personal")[first]["spec"])
+        self.assertEqual(first_spec["model"]["chat_receipts"],dict(version=2,role="personal",thread=thread,turns=[],question_hash=sha(b"sample")))
+        encoded=base64.b64encode(self.unified_prompt([ref])).decode()
+        child=submit("personal",chat_thread=thread,chat_receipts=[ref],data=encoded)
+        self.a.dispatch("personal","run",dict(ident=child))
+        self.assertEqual(self.queue_page("personal")[child]["state"],"review")
+        self.assertNotIn(thread,json.dumps(self.requests))
+        for altered in (self.unified_prompt([ref],prior_question="changed"),self.unified_prompt([ref],corrupt_answer=True)):
+            with self.assertRaises((ValueError,Denied)):
+                submit("personal",chat_thread=thread,chat_receipts=[ref],data=base64.b64encode(altered).decode())
+        with self.assertRaises((ValueError,Denied)):
+            submit("personal",chat_thread=uuid4().hex,chat_receipts=[ref],data=encoded)
+        with self.assertRaises((ValueError,Denied)):
+            submit("personal",chat_receipts=[ref]) # v1 cannot adopt v2
+        with self.assertRaises((ValueError,Denied)):
+            submit("test",chat_thread=thread,chat_receipts=[ref],data=encoded)
+        legacy=submit("personal");self.a.dispatch("personal","run",dict(ident=legacy))
+        old_ref=self.chat_ref(legacy)
+        with self.assertRaises((ValueError,Denied)):
+            submit("personal",chat_thread=thread,chat_receipts=[old_ref],data=base64.b64encode(self.unified_prompt([old_ref])).decode())
+        pending=submit("personal",chat_thread=thread,chat_receipts=[ref],data=encoded)
+        self.a.app.decide(first,"revoke")
+        self.assertEqual(self.queue_page("personal")[pending]["run_hold"],"context_changed")
+        with self.assertRaises((ValueError,Denied)):
+            self.a.dispatch("personal","run",dict(ident=pending))
+
+    def test_unified_local_owner_conversation_cannot_use_remote_turns(self):
+        name,pin,_,remote_submit=self.import_permissions()
+        project=self.a.app.project("local conversation");thread=uuid4().hex
+        def submit(**extra):
+            args=dict(project=project,request=uuid4().hex,kind="text",raw=b"sample",
+                      name=name,pin=pin,minimum=1,source="fixture",license_note="fixture",
+                      chat_thread=thread,chat_receipts=[])
+            args.update(extra);return self.a.app.submit(**args)
+        first=submit();self.a.app.run(first)
+        ref=self.chat_ref(first)
+        child=submit(chat_receipts=[ref],raw=self.unified_prompt([ref]));self.a.app.run(child)
+        self.assertEqual(self.queue_page()[child]["state"],"review")
+        with self.assertRaises(Denied):
+            self.a.dispatch("personal","run",dict(ident=child))
+        remote=remote_submit("personal",project=project,chat_thread=thread,chat_receipts=[])
+        self.a.dispatch("personal","run",dict(ident=remote))
+        remote_ref=self.chat_ref(remote)
+        with self.assertRaises(ValueError):submit(chat_receipts=[remote_ref],raw=self.unified_prompt([remote_ref]))
+        with self.assertRaises((ValueError,Denied)):
+            remote_submit("personal",project=project,chat_thread=thread,chat_receipts=[ref],data=base64.b64encode(self.unified_prompt([ref])).decode())
+        self.assertNotIn(thread,json.dumps(self.requests))
+
+    def test_unified_failed_draft_recovers_only_new_question_without_revoked_history(self):
+        _,_,_,submit=self.import_permissions()
+        thread=uuid4().hex
+        first=submit("personal",chat_thread=thread,chat_receipts=[])
+        self.a.app.run(first);ref=self.chat_ref(first)
+        raw=self.unified_prompt([ref],question="new question only")
+        child=submit("personal",chat_thread=thread,chat_receipts=[ref],data=base64.b64encode(raw).decode())
+        with patch.object(studio_tools,"execute",side_effect=ValueError("fixture failure")):
+            with self.assertRaises(ValueError):self.a.app.run(child)
+        if self.queue_page("personal")[child]["state"]=="unknown":
+            self.a.app.decide(child,"stopped","fixture confirmed stopped")
+        self.a.app.decide(first,"revoke")
+        project=self.queue_page("personal")[child]["project"]
+        self.assertEqual(self.a.app.draft(child,project),"new question only")
+
     def test_chat_receipts_role_and_shape_are_bound_before_registration(self):
         _,_,_,submit=self.import_permissions()
         original=submit("personal")

@@ -46,6 +46,7 @@ function page(loaded,remote){
     return nodes.get(key);
   };
   const ctx=vm.createContext({$,remote,kind:"unload",needsModel:()=>true,populate(){},
+    chatEnabled:false,resetChat(){},enableChat(){},renderChat(){},
     probeSeq:0,appliedProbe:0,visit:0,localPending:{deviceCheck:()=>""},drafts:new Map(),edits:new Map(),
     device:{models:[model],loaded,gpu:{devices:[{memory_free_mib:9000}]}},
     memory:n=>String(n??"未知"),api:async()=>{throw Error("offline")}});
@@ -1784,6 +1785,7 @@ test("an incomplete device reading blocks immediate and queued text, prewarm and
 function composer(items){
   const modelSelect={replaceChildren(...rows){this.rows=rows}},input={value:""};
   const ctx=vm.createContext({kind:"text",remote:false,selected:null,reselect:false,history:[],
+    chatEnabled:false,resetChat(){},renderChat(){},
     device:{models:items,loaded:{}},$:key=>key==="input"?input:modelSelect,needsModel:()=>true,memory:()=>"",
     Option:class{constructor(label,value){this.value=value}},own:()=>ctx.history,
     choose:m=>{ctx.selected=m}});

@@ -202,6 +202,12 @@
           <label for="file" class="drop" id="drop"><span data-icon="upload"></span><b id="fileTitle">选择文件或拖到这里</b><span id="hint"></span></label>
           <input type="file" id="file" aria-label="选择项目副本"><button id="clearFile" class="link" hidden>移除文件</button><button id="sample" class="link">填入示例数据</button>
         </div>
+        <section id="chatPane" class="chat-pane" aria-label="连续对话" hidden>
+          <div class="row spread"><label class="row"><input id="chatMode" type="checkbox"> 连续对话（当前标签页）</label><button id="newChatThread" type="button" class="link">新对话</button></div>
+          <p id="chatNotice" role="status"></p>
+          <div id="chatTurns" class="chat-turns" aria-live="polite"></div>
+          <button id="chatCheck" type="button" hidden>核对原对话任务</button>
+        </section>
         <div id="editor">
           <textarea id="input" aria-label="创作内容" rows="6" maxlength="65536"></textarea>
           <div class="row spread micro"><span id="textHint"></span><span id="counter"></span></div>
