@@ -177,7 +177,7 @@ def unresolved(path):
 
 def workbench_summary(path):
     """Read-only T4 unified workbench summary: nodes, pause reasons, unknown metrics, rooms, handoff."""
-    from . import cpu, dialogue, document_domain, installation
+    from . import cpu, dialogue, document_domain, installation, telemetry
     cpu_enabled = cpu.enabled(path)
     install_enabled = installation.enabled(path)
     dialogue_enabled = dialogue.enabled(path)
@@ -216,7 +216,7 @@ def workbench_summary(path):
         "nodes": leases,
         "pause_reasons": pause_reasons,
         "metrics": {
-            "gpu": {"available": False, "status": "unknown", "utilization_percent": None, "power_w": None},
+            "gpu": telemetry.gpu_snapshot(path),
             "cost": {"status": "unknown", "budget_unit": "local_attempts"},
         },
         "handoff": {

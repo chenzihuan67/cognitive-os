@@ -528,6 +528,11 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 按序通过 Python 118/118（18.888 s）、探针 7/7、Node 411/411（1888.28374 ms）、真实 Chromium 10/10、冻结 Python 246/246（82.851 s）。失败、错误、跳过均为零。与单项复验有重叠，不累计。见 [R1 逐项证据和仍缺条件](docs/research/V4-R1-47.md)，已核 47 个 ID 唯一连续、8 条路径和引用测试文件存在，不等于全部需求通过。无实机 E3、真实账号、下载、发布、签名或生产切换。
 
+### V4-41a VERIFIED · 设备采样、任务归因
+
+旧 B7 路径 performance.sqlite3 与既有采集器实际写出的 performance-v1.sqlite3 不符，工作台摘要也始终显示未知。现复用真实 v1 采样库、指标白名单和有效时间窗，区分最近探针与有界历史。失败、过期、未来时间、缺失或异常库不冒充当前值；同秒替换、0 值、多卡不折算为任务指标，费用未知。查询不启动探测器。
+`python3 -B -m unittest tests.test_v4_telemetry tests.test_performance tests.test_b5_b7_telemetry_collab tests.test_t4_workbench tests.test_task_mcp` 16/16（1.641 s），06c Node 411/411（1955.435314 ms），V4-00 环境 `python3 -m tests_browser.task_core_workbench` 1/1，0 失败或跳过。git diff --check 通过。实际 Performance 文件和合成探针，Chromium 核对 0%、13.5 W 到失败未知，stdio MCP 核对多设备与工作台一致。未测真实设备，未默认启动新采集器。
+
 ## 当前检查点
 
-上一笔已回读提交 `2639ac153f878743a0a4ff1b62aa17c091536eff`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 41/42 复用 performance.py 的采样契约，检查新内核 telemetry.py 的最新探针失败、缺值与时间戳，验证 Studio 与 MCP 查询一致，复跑 tests.test_performance 和 tests.test_b5_b7_telemetry_collab。
+上一笔已回读提交 `e95cf99b9386f968f860b245ec5064be34bb1d75`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 13/15/26，修正 workflow_dag 与领取对父任务和过期授权判断不一致、control 事件分页错位。复跑核心、C2、MCP 及新增竞争测试，禁止引入第二套调度。

@@ -2,12 +2,15 @@
 
 Strict distinction between observed, estimated, and unknown metrics:
 - Reads tasks.sqlite3 strictly read-only for real task/attempt/lease history.
-- Reads performance.sqlite3 strictly read-only if present; never probes GPU on request
+- Reads performance-v1.sqlite3 strictly read-only if present; never probes GPU on request
   and never fabricates numbers when hardware telemetry is absent.
 """
 from contextlib import closing
 import json
 import sqlite3
+import time
+
+from .. import performance
 
 from . import inspection, integer
 from ..vault_candidate import plain
@@ -15,30 +18,59 @@ from ..vault_candidate import plain
 SCHEMA = "cognitive-os-telemetry:1"
 
 
-def _read_gpu_observations(perf_db_path, limit):
-    if not perf_db_path.exists() or perf_db_path.is_symlink():
-        return {"status": "unknown", "kind": "unknown", "observations": []}
-    checked = plain(perf_db_path)
-    with closing(sqlite3.connect(checked.as_uri() + "?mode=ro", uri=True, timeout=2)) as db:
-        db.execute("PRAGMA trusted_schema=OFF")
-        db.row_factory = sqlite3.Row
-        has_obs = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='observations'"
-        ).fetchone()
-        if not has_obs:
-            return {"status": "unknown", "kind": "unknown", "observations": []}
-        rows = db.execute(
-            """SELECT stamp, resource, label, metric, unit, source, value
-            FROM observations ORDER BY stamp DESC LIMIT ?""",
-            (limit,),
-        ).fetchall()
-        if not rows:
-            return {"status": "unknown", "kind": "unknown", "observations": []}
-        return {
-            "status": "observed",
-            "kind": "observed",
-            "observations": [dict(r) for r in rows],
-        }
+def _observation(row):
+    metric = row["metric"]
+    if (metric not in performance.GPU_UNITS or row["unit"] != performance.GPU_UNITS[metric]
+            or row["source"] != "nvidia-smi" or type(row["stamp"]) is not int):
+        raise ValueError("unsupported observation")
+    low, high = performance.GPU_METRICS.get(metric, (None, None, 0, None))[2:]
+    if performance.number(row["value"], low, high) is None:
+        raise ValueError("invalid metric")
+    return dict(row)
+
+
+def gpu_snapshot(path, limit=50):
+    """Latest probe and bounded history. No joins with task timing or attribution."""
+    info = dict(status="unknown", kind="unknown", available=False, scope="whole_device",
+                latest=None, stale=True, observations=[], current=[], utilization_percent=None, power_w=None)
+    target = path.with_name("performance-v1.sqlite3")
+    try:
+        if not target.exists():
+            return info
+        checked = plain(target)
+        if checked.stat().st_nlink != 1 or not checked.is_file():
+            return info
+        with closing(sqlite3.connect(checked.as_uri() + "?mode=ro", uri=True, timeout=.15)) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
+            if db.execute("PRAGMA user_version").fetchone()[0] != performance.VERSION:
+                return info
+            probe = db.execute("SELECT stamp,status FROM probes ORDER BY stamp DESC LIMIT 1").fetchone()
+            if not probe or type(probe["stamp"]) is not int:
+                return info
+            now = int(time.time())
+            query = """SELECT o.stamp,resource,label,metric,unit,source,value FROM observations o
+                       JOIN probes p ON o.stamp=p.stamp WHERE p.status='ok'"""
+            history = [_observation(r) for r in db.execute(query + """ AND o.stamp BETWEEN ? AND ?
+                       ORDER BY o.stamp DESC,resource,metric,source LIMIT ?""",
+                       (now - performance.RETENTION, now, limit))]
+            stale = not 0 <= now - probe["stamp"] <= 3 * performance.INTERVAL
+            current = []
+            if not stale and probe["status"] == "ok":
+                current = [_observation(r) for r in db.execute(query + """ AND o.stamp=?
+                           ORDER BY resource,metric,source LIMIT ?""",
+                           (probe["stamp"], performance.MAX_GPUS * len(performance.GPU_UNITS)))]
+        info.update(latest=dict(probe), stale=stale, observations=history, current=current)
+        if current:
+            info.update(available=True, status="observed", kind="observed")
+            # Do not combine two devices into an invented task-level metric.
+            if len({r["resource"] for r in current}) == 1:
+                values = {r["metric"]: r["value"] for r in current}
+                info.update(utilization_percent=values.get("gpu.utilization"), power_w=values.get("gpu.power"))
+    except (ValueError, sqlite3.Error, OSError):
+        info["unavailable"] = True
+    return info
 
 
 def query(path, *, limit=50):
@@ -76,7 +108,7 @@ def query(path, *, limit=50):
                 (limit,),
             ).fetchall()
         ]
-    gpu = _read_gpu_observations(path.with_name("performance.sqlite3"), limit)
+    gpu = gpu_snapshot(path, limit)
     return {
         "schema": SCHEMA,
         "device": {
@@ -94,5 +126,6 @@ def query(path, *, limit=50):
             "unresolved": inspection.unresolved(path),
             "active_leases": active_leases,
             "recent_runs": recent_runs,
+            "gpu_attribution": "unknown",
         },
     }

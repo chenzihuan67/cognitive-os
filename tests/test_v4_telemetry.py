@@ -1,0 +1,82 @@
+"""Real performance store with deterministic, local observations only."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+
+from cognitive_os import performance
+from cognitive_os.task_core import Core, telemetry
+from cognitive_os.task_core.workspace import CoreWorkspace
+from init_instance import initialize
+
+
+class Telemetry(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.config = initialize(root / "fixture")
+        self.core = Core(self.config, "owner")
+        self.app = CoreWorkspace(self.core.path)
+        self.now = int(time.time())
+        self.stamp = self.now - 20
+        self.device = dict(index=0, name="synthetic", utilization_percent=42, power_w=0)
+        self.probe = dict(status="ok", devices=[self.device])
+        self.meter = performance.Performance(self.core.path.with_name("performance-v1.sqlite3"),
+                                             clock=lambda: self.stamp, probe=lambda: self.probe)
+
+    def gpu(self):
+        return self.app.snapshot()["workbench"]["metrics"]["gpu"]
+
+    def test_current_zero_missing_and_replacement_same_second(self):
+        self.meter.collect_once()
+        self.assertEqual(self.gpu()["power_w"], 0)
+        self.device.update(utilization_percent=0, power_w=None)
+        self.meter.collect_once()
+        gpu = self.gpu()
+        self.assertEqual(gpu["utilization_percent"], 0)
+        self.assertIsNone(gpu["power_w"])
+        self.assertEqual(len(gpu["observations"]), 1)
+        self.stamp += 10
+        self.probe.update(status="probe_failed")
+        self.meter.collect_once()
+        gpu = self.gpu()
+        self.assertFalse(gpu["available"])
+        self.assertEqual(gpu["latest"]["status"], "probe_failed")
+        self.assertEqual(len(gpu["observations"]), 1)
+        self.assertFalse(gpu["current"])
+
+    def test_stale_future_or_damaged_observation_never_live(self):
+        self.stamp = self.now - 120
+        self.meter.collect_once()
+        self.assertTrue(self.gpu()["stale"])
+        self.assertFalse(self.gpu()["available"])
+        self.stamp = self.now + 600
+        self.meter.collect_once()
+        self.assertFalse(self.gpu()["available"])
+        self.assertTrue(all(r["stamp"] < self.now for r in self.gpu()["observations"]))
+        with self.meter.db() as db:
+            db.execute("UPDATE observations SET unit='other'")
+        self.assertFalse(self.gpu()["available"])
+        with self.meter.db() as db:
+            db.execute("PRAGMA user_version=999")
+        self.assertFalse(self.gpu()["available"])
+
+    def test_mcp_actual_stdio_same_multi_device_no_attribution(self):
+        self.probe["devices"].append(dict(self.device, index=1, power_w=39))
+        self.stamp = self.now
+        self.meter.collect_once()
+        perf = self.app.local_request("performanceQuery", {"limit": 1})
+        proc = subprocess.run([sys.executable, "-B", "-m", "cognitive_os.task_core.mcp_server",
+                               "--instance", str(self.config)], input=json.dumps({
+                                   "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                   "params": {"name": "task_core_performance", "arguments": {"limit": 1}}
+                               })+"\n", text=True, capture_output=True, check=True, timeout=10)
+        self.assertEqual(perf, json.loads(proc.stdout)["result"]["structuredContent"])
+        gpu = perf["device"]["gpu"]
+        self.assertEqual(gpu["scope"], "whole_device")
+        self.assertEqual(len(gpu["observations"]), 1)
+        self.assertEqual(len(gpu["current"]), 4)
+        self.assertIsNone(gpu["power_w"])
+        self.assertEqual(perf["tasks"]["gpu_attribution"], "unknown")

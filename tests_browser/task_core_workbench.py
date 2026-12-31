@@ -13,7 +13,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
-from cognitive_os import ship
+from cognitive_os import performance, ship
 from cognitive_os.task_core import Core, cpu
 from init_instance import initialize
 
@@ -55,6 +55,20 @@ def main():
                     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
                     page = ctx.new_page()
                     page.goto(url, wait_until="networkidle")
+                    # Real collector file, synthetic probe. Zero differs from a failed reading.
+                    sample = dict(status="ok", devices=[dict(index=0, name="fixture", utilization_percent=0,
+                                                             power_w=13.5)])
+                    meter = performance.Performance(core.path.with_name("performance-v1.sqlite3"), probe=lambda: sample)
+                    meter.collect_once()
+                    page.locator("#overviewRefresh").click()
+                    page.get_by_text("设备功耗：13.5 W", exact=False).wait_for(timeout=5000)
+                    assert page.get_by_text("GPU 指标：0%", exact=False).is_visible()
+                    sample["status"] = "probe_failed"
+                    meter.collect_once()
+                    page.locator("#overviewRefresh").click()
+                    page.get_by_text("设备功耗：未知", exact=False).wait_for(timeout=5000)
+                    assert page.get_by_text("GPU 指标：未知", exact=False).is_visible()
+
                     page.wait_for_selector("text=提交差值计算", timeout=10000)
                     inputs = page.locator("#workspaceRows input")
                     inputs.nth(0).fill("84")

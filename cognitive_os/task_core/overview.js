@@ -182,9 +182,11 @@ function workbenchPanel(list, wb, tasks) {
   const pauses = Array.isArray(wb.pause_reasons) && wb.pause_reasons.length
     ? wb.pause_reasons.map(r => pauseLabels[r] || r).join("；")
     : "无暂停/阻塞";
-  const gpuText = wb.metrics && wb.metrics.gpu && wb.metrics.gpu.available
-    ? String(wb.metrics.gpu.utilization_percent) + "%"
-    : "未知";
+  const device = wb.metrics?.gpu;
+  const gpuText = device?.available && Number.isFinite(device.utilization_percent)
+    ? String(device.utilization_percent) + "%" : "未知";
+  const powerText = device?.available && Number.isFinite(device.power_w) ? device.power_w + " W" : "未知";
+  const sampled = device?.latest ? new Date(device.latest.stamp * 1000).toLocaleString() : "未采样";
   const costText = wb.metrics && wb.metrics.cost && wb.metrics.cost.status !== "unknown"
     ? String(wb.metrics.cost.status)
     : "未知";
@@ -196,6 +198,8 @@ function workbenchPanel(list, wb, tasks) {
     el("small", "执行节点/租约：" + nodes + " · CPU 槽位：" + slots),
     el("small", "暂停原因：" + pauses),
     el("small", "GPU 指标：" + gpuText + " · 成本指标：" + costText),
+    el("small", "设备功耗：" + powerText + " · 最近采样：" + sampled +
+      (device?.stale && device.latest ? "（已过期）" : "") + " · 单任务 GPU 消耗未知"),
     el("small", "成果库：已验收 " + acceptedCount + " 项 · 待验收 " + reviewCount + " 项")
   );
   if (Array.isArray(wb.rooms) && wb.rooms.length) {
