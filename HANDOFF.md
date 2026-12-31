@@ -150,6 +150,10 @@ python -B -m unittest tests.test_ship_studio_hold tests.test_remote_update tests
 ```
 旧升级、保护和调度测试 45/45，70.903 s。旧更新套件仅临时目录及内存生成的一次性测试密钥和合成包，无正式签名或部署。CLI-01 三条命令依次为专项 42/42（3.228 s），准入 7/7（退出 0），冻结回归 246/246（82.972 s），各组失败、错误、跳过均为 0，存在重叠不相加。7 项限状态投影和保护，不代表完整迁入。
 
+### T1a-Integration-01 VERIFIED · 真实本机 CPU 与双入口联合验收
+
+CLI-01 前两条命令分别 44/44 通过（4.179 s，0 失败、错误、跳过）和 7/7 通过。新增 tests.test_task_migration.StudioSession 两项：固定工具实际执行 84−37 得 47。CLI 子进程和工作台环回 HTTP 同时读取 queued、running、review、accepted，逐阶段对照任务和尝试，运行时阻止重复执行及升级。停止服务后冷备、恢复，从原件引用读回 47。安装状态接口还验证错误会话、伪造角色、未迁入写入拒绝。工作台与 CLI 仅并发读取，提交和运行从受信内核调用，并未完成两端写入。
+
 ## 当前检查点
 
-上一笔已回读提交 `a472af4cea38903c4afb5ff067cc182e7e73c0bb`。T1a 五项读取与保护增量 VERIFIED，完整生产迁入 WIP。下一 T1a-Integration-01 在 tests/test_task_migration.py 做独立工作台与 CLI 并发、跨进程重开、备份恢复和真实 CPU 驱动同一任务的联合验收。按 CLI-01 命令核查，不接真实模型和远程，不发布。
+上一笔已回读提交 `118c0c35b2f5a88c66891f8aa632c4978fdfa97a`。T1a 读取及保护联合验收 VERIFIED，写入迁入 WIP。下一 T1a-Audit-01 在只读干净克隆验证合并差异、双入口专项、准入、基线、JavaScript，检查权限和故障边界，仅修复可复现缺口。不发布或改变真实模型、设备、候选及签名流程。

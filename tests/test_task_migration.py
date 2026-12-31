@@ -80,16 +80,18 @@ class Cli(Instance):
 class StudioSession(Instance):
     def setUp(self):
         super().setUp()
+        from contextlib import ExitStack
         from threading import Thread
         from cognitive_os import ship
-        self.http, url, control, _ = self.enterContext(ship.workspaces(
+        self.server_scope = self.enterContext(ExitStack())
+        self.http, url, control, _ = self.server_scope.enter_context(ship.workspaces(
             self.config.parent, self.root, remote_port=0, observe_performance=False))
         self.assertIsNone(control)
         self.origin, self.key = url.split("/#")
         thread = Thread(target=self.http.serve_forever, args=(0.02,))
         thread.start()
-        self.addCleanup(thread.join)
-        self.addCleanup(self.http.shutdown)
+        self.server_scope.callback(thread.join)
+        self.server_scope.callback(self.http.shutdown)
 
     def post(self, action, args, key=None, origin=None):
         from contextlib import closing
@@ -133,6 +135,79 @@ class StudioSession(Instance):
                 response = conn.getresponse()
                 self.assertEqual(response.status, 200)
                 self.assertIn(marker, response.read())
+
+    def test_concurrent_cli_and_http_during_real_cpu_then_cold_reopen(self):
+        import time
+        from cognitive_os import instance_archive, ship_update
+        from cognitive_os.task_core import local, Request
+        until = int(time.time()) + 300
+        values = [84, 37]
+        spec = Request("work", local.CAPABILITY, "stock", digest(local.encode(values)), until)
+        task = self.core.submit("owner", "stock-count", spec)
+        self.core.authorize("owner", task, local.NODE, local.pin(), until)
+        folder = self.config.parent / "outputs"
+        folder.mkdir()
+
+        def same_state(state):
+            gate = Barrier(2, timeout=10)
+
+            def read(source):
+                gate.wait()
+                if source == "cli":
+                    return json.loads(cli(self.config, "jobs"))
+                status, data = self.post("snapshot", {})
+                self.assertEqual(status, 200)
+                return data["tasks"]
+
+            with ThreadPoolExecutor(2) as pool:
+                a, b = pool.map(read, ("cli", "http"))
+            self.assertEqual(a, b)
+            record, = [row for row in a if row["id"] == task]
+            self.assertEqual(record["state"], state)
+            self.assert_single()
+            return record["current_attempt"]
+
+        def save(ref, value):
+            self.assertEqual(same_state("running"), ref)
+            self.assertEqual(ship_update.update_hold(self.config), "unresolved_tasks")
+            self.assertIsNone(local.execute(self.core, task, values, self.fail))
+            with (folder / ref).open("xb") as stream:
+                stream.write(value)
+
+        self.assertIsNone(same_state("queued"))
+        self.assertEqual(local.execute(self.core, task, values, save), digest(b"47"))
+        attempt = same_state("review")
+        actual = (folder / attempt).read_bytes()
+        self.assertEqual(actual, b"47")
+        self.core.review("owner", task, attempt, actual, criteria_ref="count",
+                         evidence_hash=digest(b"checked independently"), accept=True)
+        self.assertEqual(same_state("accepted"), attempt)
+        self.assertIsNone(ship_update.update_hold(self.config))
+        self.server_scope.close()
+        anchor = instance_archive.build(self.config.parent, self.root / "backup")
+        instance_archive.build(self.root / "backup", self.root / "restore", anchor)
+        restored = self.root / "restore/data"
+        config = restored / "instance.toml"
+        self.assertEqual(json.loads(cli(config, "jobs")), json.loads(cli(self.config, "jobs")))
+        result = Core(config, "owner").result("owner", task)
+        self.assertEqual(result["attempt"], attempt)
+        self.assertEqual((restored / "outputs" / result["artifact_ref"]).read_bytes(), b"47")
+
+    def test_queue_owner_api_is_local_exact_and_read_only(self):
+        import time
+        from cognitive_os.task_core import Request
+        req = Request("work", "model.install.v1", "manifest", digest(b"checked"), int(time.time()) + 300)
+        task = self.core.submit("owner", "install", req)
+        args = {"operation": "personalModelQueueStatus"}
+        self.assertEqual(self.post("remoteOwner", args, key="wrong")[0], 403)
+        self.assertEqual(self.post("remoteOwner", {**args, "role": "personal"})[0], 400)
+        self.assertEqual(self.post("remoteOwner", {"operation": "personalModelEnqueue"})[0], 400)
+        status, data = self.post("remoteOwner", args)
+        self.assertEqual(status, 200)
+        item, = data["items"]
+        self.assertEqual((item["id"], item["state"]), (task, "waiting_authorization"))
+        self.assertTrue(data["read_only"])
+        self.assert_single()
 
 
 class Installation(Instance):
