@@ -1,17 +1,14 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-codex-studio-20261230204535-local-release",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-studio-20261231074248-release-status",
   "collaborator": "Personal Codex",
-  "claimedAt": "2026-12-30 20:45:35 UTC",
-  "scope": "Prepare local-only owner signing and staging kit for unchanged reviewed 5c9a9d1c. Reuse the existing signer, fixed trust, and installed managed launcher. No CI request, product, or workflow change.",
+  "claimedAt": "2026-12-31 07:42:48 UTC",
+  "scope": "Read-only local status and isolated diagnosis for the existing signed 5c9a9d1c after manual verification. No release or product changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "5c9a9d1c5dac3a473bd767161dfe69a26465a554",
   "pr": 6,
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
   "experimentBranch": "experiment/video-understanding-20261227",
-  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749",
-  "releasedAt": "2026-12-30 20:50:19 UTC",
-  "status": "Packaged original local owner signing helper and existing-instance stage path for reviewed 5c9a9d1c. Isolated Linux synthetic keys only. Original bf16a932 managed launcher switched the synthetic instance to the target and reported ready with previous slot and automatic setting retained. Wrong-key and duplicate submission checks passed. No runtime claims for Windows, no new workflow request or trust change.",
-  "next": "Original encrypted signing key must remain under owner control. Verify original Windows selection, remote origin and application separately. Do not resubmit."
+  "experimentHead": "b746db67a26c97af7681ea35efa43f0a2f8cf749"
 }
