@@ -470,3 +470,72 @@ def cleanup_attempt(core, task, attempt, *, confirmed):
         checked_dir.rmdir()
         syncdir(checked_dir.parent)
     return {"cleaned": True, "removed_files": removed, "attempt": attempt, "task": task}
+
+
+SYNTHETIC_CATALOG = (
+    ("synthetic_qwen_tiny", "合成轻量文本模型 Qwen-Tiny"),
+    ("synthetic_llama_tiny", "合成轻量文本模型 Llama-Tiny"),
+    ("synthetic_gemma_tiny", "合成轻量文本模型 Gemma-Tiny"),
+    ("synthetic_mistral_tiny", "合成轻量文本模型 Mistral-Tiny"),
+    ("synthetic_phi_tiny", "合成轻量文本模型 Phi-Tiny"),
+)
+
+
+def catalog_manifest(model_id):
+    valid = {mid for mid, _ in SYNTHETIC_CATALOG}
+    if model_id not in valid:
+        raise ValueError("unknown catalog model")
+    payload = f"synthetic-catalog-v1:{model_id}".encode("utf-8")
+    return {
+        "model": model_id,
+        "files": [{"name": "manifest.bin", "size": len(payload), "digest": digest(payload)}],
+    }
+
+
+def catalog_status(path):
+    if not enabled(path):
+        raise PermissionError("isolated install workflow not enabled")
+    perms = permissions(path)
+    by_model = {}
+    with readonly(path) as db:
+        rows = db.execute(
+            "SELECT id, state, spec, current_attempt, revision FROM tasks WHERE workflow=? ORDER BY rowid",
+            (FLOW,),
+        ).fetchall()
+        for row in rows:
+            spec = json.loads(row["spec"])
+            mdata = json.loads(_read_plain(manifest_path(path, spec["input_ref"]), spec["input_hash"]))
+            model_id = mdata["model"]
+            by_model[model_id] = {
+                "task": row["id"],
+                "state": row["state"],
+                "attempt": row["current_attempt"],
+                "revision": row["revision"],
+            }
+    items = []
+    for model_id, label in SYNTHETIC_CATALOG:
+        entry = {"model": model_id, "label": label, "task": None, "state": "not_registered",
+                 "permitted": bool(perms.get(model_id, {}).get("allowed", False))}
+        if model_id in by_model:
+            entry.update(by_model[model_id])
+        items.append(entry)
+    return items
+
+
+def submit_catalog(core, request_id, model_id, deadline):
+    """Register one allowlisted synthetic catalog model; refuse duplicate active/accepted registration."""
+    _check_enabled(core)
+    manifest = catalog_manifest(model_id)
+    req_key = "install_" + request_id
+    with readonly(core.path) as db:
+        same_req = db.execute("SELECT id FROM tasks WHERE request=?", (req_key,)).fetchone()
+        if not same_req:
+            for row in db.execute(
+                "SELECT id, state, spec FROM tasks WHERE workflow=? AND state NOT IN ('failed','cancelled')",
+                (FLOW,),
+            ).fetchall():
+                spec = json.loads(row["spec"])
+                mdata = json.loads(_read_plain(manifest_path(core.path, spec["input_ref"]), spec["input_hash"]))
+                if mdata["model"] == model_id:
+                    raise ValueError("model already registered")
+    return submit(core, request_id, manifest, deadline)

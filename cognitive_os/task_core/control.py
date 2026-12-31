@@ -121,6 +121,12 @@ def install_command(path, args):
     if op == "permissions":
         _fields(args)
         return {"permissions": installation.permissions(path)}
+    if op == "catalog":
+        _fields(args)
+        return {"items": installation.catalog_status(path)}
+    if op == "submit_catalog":
+        _fields(args, "request", "model", "deadline")
+        return installation.submit_catalog(core, args["request"], args["model"], args["deadline"])
     if op == "inspect":
         _fields(args, "task")
         return installation.inspect(path, _task_id(args["task"]))

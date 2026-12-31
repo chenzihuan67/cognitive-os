@@ -163,8 +163,9 @@ def unresolved(path):
 
 def workbench_summary(path):
     """Read-only T4 unified workbench summary: nodes, pause reasons, unknown metrics, rooms, handoff."""
-    from . import cpu
+    from . import cpu, installation
     cpu_enabled = cpu.enabled(path)
+    install_enabled = installation.enabled(path)
     with readonly(path) as db:
         slots = db.execute("SELECT slots FROM authority").fetchone()[0]
         rows = db.execute("SELECT id, state FROM tasks ORDER BY rowid").fetchall()
@@ -213,7 +214,8 @@ def workbench_summary(path):
         "rooms": [
             {"id": "tasks", "label": "任务中心", "enabled": True},
             {"id": "cpu_difference", "label": "固定差值计算", "enabled": cpu_enabled},
-            {"id": "model_install", "label": "模型安装", "enabled": False, "reason": "未开放真实下载"},
+            {"id": "model_install", "label": "模型中心", "enabled": install_enabled,
+             "reason": "" if install_enabled else "未启用隔离安装工作流"},
             {"id": "external_agents", "label": "外部代理与算力", "enabled": False, "reason": "待接入真实授权节点"},
             {"id": "multimodal_domains", "label": "视听与学习领域", "enabled": False, "reason": "待独立样本验收后启用"},
         ],

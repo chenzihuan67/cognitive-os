@@ -1,0 +1,81 @@
+"""B2 real Chromium browser verification: 5-model sequential Model Center registration.
+
+Verifies registering all 5 synthetic catalog models sequentially in real headless Chromium,
+confirming duplicate registration is blocked, explicit authorization and cancellation work
+through tasks.sqlite3, and no legacy SQLite ledgers are created.
+"""
+from contextlib import ExitStack
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, inspection, installation
+from init_instance import initialize
+
+
+def main():
+    executable = os.environ.get("STUDIO_CHROMIUM_EXECUTABLE", "/usr/bin/google-chrome")
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        config = initialize(root / "b2_fixture")
+        core = Core(config, installation.OWNER, slots=1)
+        core.workflow(installation.OWNER, installation.FLOW,
+                      installation.PROJECT, installation.GOAL)
+        with ExitStack() as stack:
+            http, url, _, _ = stack.enter_context(ship.workspaces(
+                config.parent, root, remote_port=0, observe_performance=False))
+            thread = Thread(target=http.serve_forever, args=(0.02,))
+            thread.start()
+            stack.callback(thread.join)
+            stack.callback(http.shutdown)
+
+            with sync_playwright() as p:
+                browser = p.chromium.launch(executable_path=executable, headless=True)
+                try:
+                    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+                    page = ctx.new_page()
+                    page.goto(url, wait_until="domcontentloaded")
+                    page.wait_for_selector("#modelCenterPanel", timeout=10000)
+
+                    # Sequentially register all 5 synthetic models in order.
+                    for idx, (model_id, _) in enumerate(installation.SYNTHETIC_CATALOG, start=1):
+                        row = page.locator(f"#modelCenterPanel [data-model='{model_id}']")
+                        row.get_by_role("button", name="登记排队").click()
+                        page.wait_for_selector(
+                            f"#modelCenterPanel [data-model='{model_id}'][data-model-state='waiting_authorization']",
+                            timeout=10000,
+                        )
+                        # Once registered, duplicate registration button is gone.
+                        assert row.get_by_role("button", name="登记排队").count() == 0
+                        assert page.locator("#workspaceTotals").inner_text() == f"{idx} 项任务"
+
+                    # Authorize the first model explicitly and cancel the fifth model.
+                    first_id = installation.SYNTHETIC_CATALOG[0][0]
+                    fifth_id = installation.SYNTHETIC_CATALOG[4][0]
+                    page.locator(f"#modelCenterPanel [data-model='{first_id}']").get_by_role("button", name="确认授权").click()
+                    page.wait_for_selector(
+                        f"#modelCenterPanel [data-model='{first_id}'][data-model-state='queued']",
+                        timeout=10000,
+                    )
+                    page.locator(f"#modelCenterPanel [data-model='{fifth_id}']").get_by_role("button", name="撤销排队").click()
+                    page.wait_for_selector(
+                        f"#modelCenterPanel [data-model='{fifth_id}'][data-model-state='cancelled']",
+                        timeout=10000,
+                    )
+
+                    # Verify single authoritative ledger and zero legacy DBs.
+                    dbs = {f.name for f in core.path.parent.glob("*.sqlite3")}
+                    assert "tasks.sqlite3" in dbs and dbs.isdisjoint(inspection.LEGACY)
+                    assert len(inspection.jobs(core.path, installs_only=True)) == 5
+                    ctx.close()
+                finally:
+                    browser.close()
+    print("B2_MODEL_CENTER_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()

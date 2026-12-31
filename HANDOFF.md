@@ -390,6 +390,16 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_queue tests.test_studio
 
 未改生产入口、`main`、候选分支 `work/oss-adoption-20261220`、签名发布、Windows 实例或新增 CI。
 
+### B1+B2 VERIFIED · 模型中心可操作流程与真实 Chromium 五模型连续登记（Linux E2）
+
+按 CAS 认领 V3 阶段 B/C 写锁 `antigravity-v3-bc-20261231-1936-62b64244`（协调提交 `00033f9f330d6352e143ad0ea9bd161ac185b745`）。在 `cognitive_os/task_core/installation.py` 新增固定五模型合成目录（`SYNTHETIC_CATALOG`、`catalog_manifest`、`catalog_status`、`submit_catalog`，拒绝重复活动/已验收登记），经 `control.py`（`catalog`、`submit_catalog`）与 `inspection.py`（`model_install` 房间随工作流启用状态联动）接入 `overview.js` 模型中心面板（登记排队、显式授权、独立验收、许可开关、撤销排队、失败残留清理）。新增 `tests_browser/b2_model_center_queue.py` 在本机真实 Chromium 验证五模型连续登记、去重防护、显式授权与撤销，且仅存在唯一 `tasks.sqlite3`。
+```sh
+node --check cognitive_os/task_core/overview.js && node --test tests/test_task_overview.mjs
+python3 -B -m unittest tests.test_t4_workbench tests.test_task_install_writes
+PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome python3 -m tests_browser.b2_model_center_queue
+```
+实测：DOM 3/3（186.77 ms）、Python 13/13（7.031 s）、真实 Chromium 五模型连续登记通过（`B2_MODEL_CENTER_BROWSER_OK`），`git diff --check` 无输出。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `05753103e3fbdb40ea9f34885315824f87bc237b`。本提交完成后立即按单写者 CAS 协议释放锁 `antigravity-a1-a10-20261231-1912-62b64244` 并回读确认。本环境所有无硬件/账号阻塞的 A1–A10 研发与 E1/E2 验收已全部完成；后续接手人请按 `docs/research/E3-WINDOWS-3090-HANDOFF-A10.md` 在真实 Windows + RTX 3090 与已授权外部账号环境下按四档顺序执行 E3 实机验收。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `bf0605cb6f8ea4090d6e0528b3e272e87dbc9f26`；当前由 `antigravity-v3-bc-20261231-1936-62b64244` 持锁推进 V3 B/C 阶段。B1+B2 已完成，下一小步推进 `B3`（统一 AI 对话：手选/自动选模、许可核验、连续会话、历史、结果保留、取消及可输入发送界面，全部经由 `tasks.sqlite3`）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。

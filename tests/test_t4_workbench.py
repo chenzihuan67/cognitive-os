@@ -61,7 +61,7 @@ class T4UnifiedWorkbenchTests(unittest.TestCase):
         rooms = {r["id"]: r for r in wb0["rooms"]}
         self.assertTrue(rooms["tasks"]["enabled"])
         self.assertTrue(rooms["cpu_difference"]["enabled"])
-        self.assertFalse(rooms["model_install"]["enabled"])
+        self.assertTrue(rooms["model_install"]["enabled"])
         self.assertFalse(rooms["external_agents"]["enabled"])
         self.assertFalse(rooms["multimodal_domains"]["enabled"])
 

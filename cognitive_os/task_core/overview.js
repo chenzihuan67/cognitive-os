@@ -199,6 +199,80 @@ function workbenchPanel(list, wb, tasks) {
   list.append(panel);
 }
 
+async function modelCenterPanel(list) {
+  const card = el("article", "", "card");
+  card.id = "modelCenterPanel";
+  card.append(
+    el("strong", "模型中心 · 合成安装排队与许可"),
+    el("small", "按序登记固定合成清单；禁止重复登记，不联网下载，验收与许可分离。")
+  );
+  const res = await request("installTask", {operation: "catalog"});
+  for (const item of res.items || []) {
+    const row = el("div", "", "row");
+    row.dataset.model = item.model;
+    row.dataset.modelState = item.state;
+    const permText = item.permitted ? "已许可" : "未许可";
+    const stText = item.state === "not_registered" ? "未登记" : (labels[item.state] || item.state);
+    row.append(el("small", item.label + " (" + item.model + ") · " + stText + " · " + permText));
+    if (["not_registered", "failed", "cancelled"].includes(item.state)) {
+      button(row, "登记排队", async () => {
+        await request("installTask", {
+          operation: "submit_catalog",
+          model: item.model,
+          request: crypto.randomUUID().replaceAll("-", ""),
+          deadline: Math.floor(Date.now() / 1000) + 1800,
+        });
+        await reload();
+      }, "primary");
+    }
+    if (item.task && item.state === "waiting_authorization") {
+      button(row, "确认授权", async () => {
+        const info = await request("installTask", {operation: "inspect", task: item.task});
+        await request("installTask", {
+          operation: "authorize", task: item.task,
+          fingerprint: info.fingerprint, pin: info.pin, until: info.deadline, confirmed: true,
+        });
+        await reload();
+      });
+    }
+    if (item.task && item.state === "review") {
+      button(row, "确认验收", async () => {
+        const info = await request("installTask", {operation: "inspect", task: item.task});
+        await request("installTask", {
+          operation: "review", task: item.task, attempt: info.attempt,
+          receipt_digest: info.receipt_digest, accept: true, confirmed: true,
+        });
+        await reload();
+      }, "primary");
+    }
+    if (item.task && item.state === "accepted") {
+      const nextAllow = !item.permitted;
+      button(row, nextAllow ? "授予许可" : "撤销许可", async () => {
+        const info = await request("installTask", {operation: "inspect", task: item.task});
+        await request("installTask", {
+          operation: "set_permission", task: item.task, model: item.model,
+          receipt_digest: info.receipt_digest, allowed: nextAllow, confirmed: true,
+        });
+        await reload();
+      });
+    }
+    if (item.task && ["waiting_authorization", "queued", "waiting_resource"].includes(item.state)) {
+      button(row, "撤销排队", async () => {
+        await request("installTask", {operation: "cancel", task: item.task, confirmed: true});
+        await reload();
+      });
+    }
+    if (item.task && item.attempt && ["failed", "cancelled"].includes(item.state)) {
+      button(row, "清理残留", async () => {
+        await request("installTask", {operation: "cleanup", task: item.task, attempt: item.attempt, confirmed: true});
+        await reload();
+      });
+    }
+    card.append(row);
+  }
+  list.append(card);
+}
+
 async function reload() {
   refresh.disabled = true;
   rows.replaceChildren();
@@ -213,6 +287,9 @@ async function reload() {
       "仅允许固定整数差值。其余任务只读，未开放真实模型下载与远程访问。" : "此实例仅核对任务状态。";
     const list = document.createDocumentFragment();
     if (data.workbench) workbenchPanel(list, data.workbench, data.tasks);
+    const installRoom = data.workbench && Array.isArray(data.workbench.rooms)
+      && data.workbench.rooms.find(r => r.id === "model_install" && r.enabled === true);
+    if (installRoom) await modelCenterPanel(list);
     if (enabled) composer(list);
     if (!data.tasks.length && data.workbench) {
       const empty = el("article", "", "card");
