@@ -593,6 +593,12 @@ E3 全部未获实机证据，隔离分支不能替换正式版。真实 Windows
 
 另建工作树执行 `python3 -B -m unittest tests.test_a3_ollama_bridge tests.test_v4_dialogue` 13/13（4.729 s），无失败、错误、跳过，git diff --check 通过。按 [Ollama 列表](https://docs.ollama.com/api/tags) 使用 GET /api/tags，替换 /api/show 假定摘要，拉取前允许空目录，完成后和生成前后要求唯一精确本地版本，复用到对话和原有独占清理校验。环回夹具覆盖别名、重复、错版、远端条目、返回错误、查询间换版及撤权。未确认保持 unknown 和租约。前后采样无法排除期间换版再还原，不保证引擎原子锁定，未连接真实服务。
 
+### V4-06d · 重新许可后的追问
+
+复现同一模型撤权再许可后旧追问仍返回 200 并登记待授权任务。现拒绝失效同模型引用，提交事务前串行复核许可。工作台保留历史、撤销和拒绝操作，失效引用须点新对话解除，保留当前页草稿。B3 跨模型父任务依赖仍可登记与撤销，不授予跨模型上下文传输权。页面重载后未提交文本尚无恢复保证。
+
+`python3 -B -m unittest tests.test_b3_dialogue tests.test_v4_dialogue tests.test_task_install_writes` 23/23（9.242 s），`node --test tests/*.mjs` 411/411（4446.599 ms），`STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_dialogue` 1/1。无失败、错误、跳过，JS 语法及 git diff --check 通过。仅合成模型和临时实例。
+
 ## 当前检查点
 
-上一笔已回读提交 `b13702239f67785b52839e1fdc36ff0c25d14bd1`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 06，核对追问在模型重新许可后是否登记了无法执行的任务。
+上一笔已回读提交 `3468734c78c4d61f4532d9af78ae536887bada97`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 03/04，核对模型队列中断后的恢复与授权时限。

@@ -298,6 +298,8 @@ async function dialoguePanel(list) {
   const mres = await request("dialogueTask", {operation: "models"});
   const hres = await request("dialogueTask", {operation: "history"});
   const models = mres.models || [];
+  const current = turn => models.includes(turn.model) && !!turn.generation &&
+    mres.generations?.[turn.model] === turn.generation;
   if (!mres.executable) card.append(el("small", "尚未连接已核验的本机执行服务。可登记、授权或撤销，暂不能生成回复。"));
   if (!models.length) {
     card.append(el("small", "当前无已许可模型，请先在模型中心完成安装验收并显式授予许可。"));
@@ -332,6 +334,10 @@ async function dialoguePanel(list) {
     select.value = chatDraft.model;
     promptInput.value = chatDraft.text;
     function updateHint() {
+      if (chatDraft.parent && !current(chatDraft.parent)) {
+        hint.textContent = "引用所用许可已变更。请点“新对话”保留草稿并取消引用。";
+        return;
+      }
       hint.textContent = chatDraft.parent ?
         "将引用同一模型已采纳的问答（最多八轮） · " + chatDraft.parent.task.slice(0, 8) :
         "新对话，不自动引用其他内容。";
@@ -359,6 +365,10 @@ async function dialoguePanel(list) {
         return;
       }
       const parent = chatDraft.parent;
+      if (parent && !current(parent)) {
+        updateHint();
+        return;
+      }
       if (!chatDraft.pending) chatDraft.pending = {
         operation: "submit", request: crypto.randomUUID().replaceAll("-", ""),
         thread_id: parent ? parent.thread_id : crypto.randomUUID().replaceAll("-", ""),
@@ -382,9 +392,12 @@ async function dialoguePanel(list) {
     if (turn.reply) {
       row.append(el("p", turn.reply), el("small", "回复摘要 " + turn.artifact_digest.slice(0, 16)));
     }
-    if (turn.state === "accepted" && models.includes(turn.model)) {
+    if (!current(turn) && ["accepted", "queued", "waiting_resource", "waiting_authorization", "review"].includes(turn.state)) {
+      row.append(el("small", "原模型许可已失效。历史保留，请用当前许可新建对话。"));
+    }
+    if (turn.state === "accepted" && current(turn)) {
       button(row, "引用追问", async () => {
-        chatDraft.parent = {task:turn.task, thread_id:turn.thread_id};
+        chatDraft.parent = {task:turn.task, thread_id:turn.thread_id, model:turn.model, generation:turn.generation};
         chatDraft.model = turn.model;
         chatDraft.pending = null;
         await reload();
@@ -394,14 +407,14 @@ async function dialoguePanel(list) {
     if (turn.state === "unknown" || turn.state === "cancel_requested") {
       row.append(el("small", "请核实本机引擎和当前尝试是否停止。资源仍受保护，请勿重复提交。"));
     }
-    if (["queued", "waiting_resource"].includes(turn.state) && mres.executable && models.includes(turn.model)) {
+    if (["queued", "waiting_resource"].includes(turn.state) && mres.executable && current(turn)) {
       button(row, "执行本轮", async () => {
         await request("dialogueTask", {operation:"execute", task:turn.task,
           fingerprint:turn.fingerprint, revision:turn.revision, confirmed:true});
         await reload();
       }, "primary");
     }
-    if (turn.state === "waiting_authorization") {
+    if (turn.state === "waiting_authorization" && current(turn)) {
       button(row, "确认授权轮次", async () => {
         await request("dialogueTask", {
           operation: "authorize", task: turn.task,
@@ -410,7 +423,7 @@ async function dialoguePanel(list) {
         await reload();
       });
     }
-    if (turn.state === "review") {
+    if (turn.state === "review" && current(turn)) {
       button(row, "确认采纳回复", async () => {
         await request("dialogueTask", {
           operation: "review", task: turn.task, attempt: turn.attempt,

@@ -49,6 +49,16 @@ def main():
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 840})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            follow.click()
+            panel.locator("#dialoguePromptInput:focus").wait_for()
+            env.regrant()
+            page.locator("#overviewRefresh").click()
+            panel.get_by_text("引用所用许可已变更", exact=False).wait_for()
+            assert follow.count() == 0 and prompt.input_value() == "未提交草稿"
+            click("登记对话轮次")
+            assert not panel.locator("[data-dialogue-state=waiting_authorization]").count()
+            click("新对话")
+            assert prompt.input_value() == "未提交草稿"
             env.fault = "partial"
             prompt.fill("异常")
             click("登记对话轮次")

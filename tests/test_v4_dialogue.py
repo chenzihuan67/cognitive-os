@@ -43,6 +43,12 @@ def lab():
                                     allowed=True, confirmed=True)
         env.pin = installed["manifest_hash"]
 
+        def regrant():
+            for allowed in (False, True):
+                installation.set_permission(core, task, model=MODEL, receipt_digest=installed["receipt_digest"],
+                                            allowed=allowed, confirmed=True)
+        env.regrant = regrant
+
         class Engine(BaseHTTPRequestHandler):
             def log_message(self, *args):
                 pass
@@ -128,6 +134,21 @@ class DialogueHTTP(unittest.TestCase):
         self.assertFalse(self.env.core.resources("owner"))
         again = Core(self.env.config, "owner")
         self.assertEqual(dialogue.history(again.path, "alpha")[-1], second)
+
+    def test_regrant_keeps_history_but_refuses_stale_reference_before_storage(self):
+        self.env.app.dialogue_engine = self.env.engine
+        first = self.post("execute", **self.ready())
+        self.post("review", task=first["task"], attempt=first["attempt"], artifact_digest=first["artifact_digest"],
+                  confirmed=True, accept=True)
+        self.env.regrant()
+        path = dialogue._obj_path(self.env.core.path, "prompts", "0"*64).parent
+        before = set(path.iterdir())
+        self.post("submit", 400, request="2"*32, thread_id="alpha", prompt="stale",
+                  deadline=self.env.until, mode="manual", model=MODEL, parent_task=first["task"])
+        self.assertEqual(set(path.iterdir()), before)
+        self.assertEqual(len(self.post("history")["turns"]), 1)
+        self.post("execute", **self.ready(2))
+        self.assertEqual(self.env.calls[-1]["messages"], [{"role": "user", "content": "问题2"}])
 
     def check_fault(self, fault):
         self.env.app.dialogue_engine = self.env.engine

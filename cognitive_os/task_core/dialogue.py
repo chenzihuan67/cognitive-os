@@ -136,6 +136,11 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
         if parent_info["state"] != "accepted" or parent_info["thread_id"] != thread_id:
             raise PermissionError("parent turn must be accepted in the same thread")
     chosen_model, permission = select_model(core.path, mode=mode, model=model)
+    # B3 also allows cross-model task dependencies. They never grant context transfer.
+    if parent_task is not None and parent_info["model"] == chosen_model:
+        if (parent_info["generation"] != permission["generation"]
+                or parent_info["model_receipt"] != permission["receipt_digest"]):
+            raise PermissionError("reference requires the original model permission")
     turn_spec = json.dumps({
         "thread_id": thread_id,
         "prompt": prompt,
@@ -148,9 +153,12 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
     ref = digest(turn_spec)
     _store(core.path, _obj_path(core.path, "prompts", ref), turn_spec)
     deps = (parent_task,) if parent_task else ()
-    task = core.submit(OWNER, "dlg_" + request_id, Request(
-        FLOW, CAPABILITY, ref, ref, deadline, dependencies=deps, parent=parent_task,
-    ))
+    with selecting(core.path):
+        require_permission(core.path, {"model": chosen_model, "generation": permission["generation"],
+                                       "model_receipt": permission["receipt_digest"]})
+        task = core.submit(OWNER, "dlg_" + request_id, Request(
+            FLOW, CAPABILITY, ref, ref, deadline, dependencies=deps, parent=parent_task,
+        ))
     return inspect_turn(core.path, task)
 
 
@@ -331,7 +339,9 @@ def command(path, args, *, engine=None):
     op = args.get("operation")
     if op == "models":
         _fields(args)
-        return {"models": sorted(permitted_models(path)), "executable": type(engine) is OllamaBridge}
+        allowed = permitted_models(path)
+        return {"models": sorted(allowed), "executable": type(engine) is OllamaBridge,
+                "generations": {name: rec["generation"] for name, rec in allowed.items()}}
     if op == "history":
         _fields(args, optional=("thread_id",))
         return {"turns": history(path, args.get("thread_id"))}
