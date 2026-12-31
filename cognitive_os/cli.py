@@ -63,6 +63,15 @@ def main(argv=None):
     vault_cli.configure(commands.add_parser("vault", help="copy-only storage candidate"))
     args = parser.parse_args(argv)
     try:
+        if args.action in ("jobs", "enqueue", "work-once", "cancel", "mark-interrupted",
+                            "run", "task-review", "dashboard", "hub-review"):
+            from .task_core.inspection import existing, jobs, MixedAuthority
+            path = existing(args.instance)
+            if path is not None:
+                if args.action != "jobs":
+                    raise MixedAuthority()
+                print(json.dumps(jobs(path), ensure_ascii=True, indent=2))
+                return 0
         if args.action == "vault":
             print(json.dumps(vault_cli.run(args), ensure_ascii=True, indent=2))
             return 0

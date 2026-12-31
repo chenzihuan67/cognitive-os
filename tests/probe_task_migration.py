@@ -13,6 +13,7 @@ import time
 from cognitive_os import instance_archive, ship, ship_update
 from cognitive_os.task_core import Core, Request, digest
 from init_instance import initialize
+from cognitive_os.task_core.inspection import MixedAuthority
 
 
 def cli(instance, action, *extra):
@@ -51,15 +52,21 @@ def probe(base):
                                  and not core.path.with_name("jobs.sqlite3").exists())
 
     config, core, task = fixture(base / "studio", "gpu.text.v1")
-    with ship.workspaces(config.parent, base, remote_port=0, observe_performance=False) as (server, _, _, _):
-        rows = server.remote_access.app.snapshot()["tasks"]
-        yield "studio_same_authority", (any(r["id"] == task for r in rows)
-                                        and not core.path.with_name("jobs.sqlite3").exists())
+    try:
+        with ship.workspaces(config.parent, base, remote_port=0, observe_performance=False) as (server, _, _, _):
+            rows = server.remote_access.app.snapshot()["tasks"]
+            yield "studio_same_authority", (any(r["id"] == task for r in rows)
+                                            and not core.path.with_name("jobs.sqlite3").exists())
+    except MixedAuthority:
+        yield "studio_same_authority", False
 
     config, core, task = fixture(base / "install", "model.install.v1")
-    with ship.workspaces(config.parent, base, remote_port=0, observe_performance=False) as (server, _, _, _):
-        rows = server.remote_access.owner("personalModelQueueStatus")["items"]
-        yield "install_same_authority", any(r["id"] == task for r in rows)
+    try:
+        with ship.workspaces(config.parent, base, remote_port=0, observe_performance=False) as (server, _, _, _):
+            rows = server.remote_access.owner("personalModelQueueStatus")["items"]
+            yield "install_same_authority", any(r["id"] == task for r in rows)
+    except MixedAuthority:
+        yield "install_same_authority", False
 
     config, core, task = fixture(base / "update", "gpu.text.v1")
     pin = digest(b"fixture")

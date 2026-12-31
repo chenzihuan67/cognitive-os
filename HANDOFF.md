@@ -8,7 +8,7 @@ Schema `handoff/1`。普通 Markdown，任何获准的 Codex、Antigravity、Gem
 
 ## 写入与中断恢复
 
-以 [实时锁](https://github.com/chenzihuan67/cognitive-os/blob/coordination/cognitive-os-writer/COGNITIVE-OS-WRITER-CLAIM.json) 为唯一依据。本轮个人 ChatGPT 认领 `personal-dot-t0b-20270101-1725-fc6b0819`，CAS e59a7519fee064d204fe708ea304db30c6340543。检查点记录生成时持锁，结束另行在协调分支 CAS 释放。
+以 [实时锁](https://github.com/chenzihuan67/cognitive-os/blob/coordination/cognitive-os-writer/COGNITIVE-OS-WRITER-CLAIM.json) 为唯一依据。T0b 已释放（6e3b18f）。T1a 本轮个人 ChatGPT 认领 `personal-dot-t1a-20270101-1745-fc6b0819`，CAS c5cfff06feab900c6725d2abd1389b9709bd3a64。检查点记录生成时持锁，结束另行在协调分支 CAS 释放。
 1. 只读核查最新用户授权、[三方协议](https://github.com/chenzihuan67/cognitive-os/blob/handoff/three-ai-collaboration-20261226/docs/COLLABORATION-THREE-AI.zh-CN.md)、PR #6、CI、锁、候选和开发 HEAD。检查最近提交的文件差异，复跑下列测试。远端未回读的本地工作均视为待核实。
 2. CLAIMED 或归属不明时禁止写入，不按时间抢锁。中断时由所有者确认前任确实停止，原持有者释放或经明确授权按协议 CAS 交接。仅 RELEASED 才用最新 blob SHA 认领新的唯一 claimId 并回读。不同会话只经有合法授权的人工接力。
 3. 每次写前核对锁与旧 HEAD，用 expected_sha 快进独立分支，每笔含 [skip ci]、本文件及该增量。逐文件回读和核对 HEAD 后再继续。资源不足时记下断点，完成后仅释放自有锁，回读确认。
@@ -110,6 +110,17 @@ done
 ```
 4 个入口启动均失败（通过 0、启动错误 4、跳过 0，未执行页面断言）。本机 /usr/bin/chromium 指向缺失的 /usr/lib/chromium/chromium，独立临时目录尝试 `PLAYWRIGHT_BROWSERS_PATH="$PWD/../pw" python -B -m playwright install --only-shell chromium` 官方源 HTTP 403，未绕过。JS 结果不证明浏览器、真实 Windows、Mac/iPad、模型、GPU、远程账户、升级或部署验收。
 
+
+### T1a-CLI-01 VERIFIED · 只读映射与旧写入隔离
+
+全新浅克隆 69d29a7（父 0782349），核对实时 refs 与锁、工作树干净。冷启动 `python -B -m unittest tests.test_task_core` 23/23，0.611 s；`python -B -m tests.probe_task_migration` 2/7，5 阻塞，退出 1。获准在独立分支接线后进行以下测试。
+```sh
+python -B -m unittest tests.test_task_core tests.test_task_migration
+PYTHONDONTWRITEBYTECODE=1 python -m tests.probe_task_migration
+PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio tests.test_worker tests.test_demand_routing tests.test_ship_studio_hold tests.test_studio_recovery tests.test_studio_personal_models tests.test_instance_archive
+```
+27/27（2.990 s）及旧回归 246/246（83.432 s）通过，失败、错误、跳过各 0。迁入检查 3/7，4 阻塞，退出 1。CLI 的 jobs 对真实 SQLite 开只读事务，限定状态字段，保留任务与尝试编号；旧实例仍走原命令。核心实例 8 个旧命令及直接 JobQueue 拒绝写入。首次并发建库验证仅一方成功。Studio、安装、升级、备份版本仍 WIP，拒绝混用异常在探针计为阻塞。文件锁 Linux 已验，Windows 未验。
+
 ## 当前检查点
 
-上一笔已回读提交 `07823493c31a7cf9002c144a03f5fd395dd27d8c`。T0b 隔离 E1 VERIFIED。T1a 评估已完成，迁入 WIP，尚无生产接入。下一任务 T1a-CLI-01：取得新锁后先在隔离工作树、全新合成实例，将 CLI jobs 状态读取与统一内核做单向只读映射，验证相同任务 ID、仅一份可执行账本，在未迁移的写操作上拒绝混用。范围 cognitive_os/task_core/、tests/probe_task_migration.py 和 tests/test_task_core.py，正式 CLI 接线另按迁入范围授权。执行 T0b-01、基线和 T1a-01 命令，保留 5 个门槛逐项对照。随后依次处理 Studio、安装、备份与升级，再做 T1b，浏览器在具备本机二进制的授权环境重验。禁止提前切换现有启动路径或发布。
+上一笔已回读提交 `69d29a7b91700451cca9020c614e68a4eabdb292`。T1a-CLI-01 VERIFIED。下一 T1a-Studio-01 在 ship.py、studio_server.py、studio.py、task_core/、tests/test_task_migration.py 接入隔离工作台的本机只读状态、既有会话校验和旧写入口隔离。按 CLI-01 命令复测专项和迁入探针，综合回归在此次迁入结束前复跑。禁止修改发布、签名、候选或实机。

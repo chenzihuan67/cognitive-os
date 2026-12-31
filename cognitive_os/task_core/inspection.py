@@ -1,0 +1,119 @@
+"""Mode selection and read-only projections for trusted local owner entry points."""
+from contextlib import closing, contextmanager
+from functools import lru_cache
+import os
+import sqlite3
+
+from ..private_state import state_database
+from . import digest, identifier, integer, initialize_schema
+
+LEGACY = ("jobs.sqlite3", "studio.sqlite3", "remote-access.sqlite3")
+CORE = "tasks.sqlite3"
+ACTIVE = ("admitted", "running", "unknown", "cancel_requested")
+STATES = ACTIVE + ("waiting_authorization", "waiting_resource", "queued", "failed",
+                   "cancelled", "review", "accepted")
+
+
+class MixedAuthority(ValueError):
+    def __init__(self):
+        super().__init__("统一内核实例不能使用旧任务入口。")
+
+
+def present(path):
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
+        raise ValueError("unsafe task database")
+    return True
+
+
+def check_mode(path):
+    if path.name == CORE:
+        if any(present(path.with_name(name)) for name in LEGACY):
+            raise MixedAuthority()
+    elif present(path.with_name(CORE)):
+        raise MixedAuthority()
+
+
+@contextmanager
+def selecting(path):
+    """Serialize first database creation. The OS drops the lock on process loss."""
+    if os.name == "nt":
+        import msvcrt
+        lock = path.with_name("task-init.lock")
+        present(lock)
+        with lock.open("a+b") as stream:
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+            check_mode(path)
+            yield
+    else:
+        import fcntl
+        fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            check_mode(path)
+            yield
+        finally:
+            os.close(fd)
+
+
+def existing(instance):
+    path = state_database(instance, CORE)
+    if not present(path):
+        return None
+    check_mode(path)
+    return path
+
+
+def schema(db):
+    return sorted(tuple(row) for row in db.execute(
+        "SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"))
+
+
+@lru_cache(maxsize=1)
+def expected_schema():
+    with closing(sqlite3.connect(":memory:")) as db:
+        initialize_schema(db, "reference", 1)
+        return schema(db)
+
+
+def verify(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] != 3 or schema(db) != expected_schema():
+        raise ValueError("unsupported task core schema")
+    owners = db.execute("SELECT owner,slots FROM authority LIMIT 2").fetchall()
+    if len(owners) != 1:
+        raise ValueError("invalid authority")
+    identifier(owners[0][0])
+    integer(owners[0][1], 1, 64)
+
+
+@contextmanager
+def readonly(path):
+    if not present(path):
+        raise ValueError("missing authority")
+    check_mode(path)
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=2)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("BEGIN")
+        verify(db)
+        db.row_factory = sqlite3.Row
+        yield db
+
+
+def jobs(path):
+    """Expose states exactly. Unknown is not failed, and review is not success."""
+    with readonly(path) as db:
+        rows = db.execute("""SELECT t.id,w.project,t.state,t.revoked,t.spec,t.fingerprint,
+            t.current_attempt,t.revision FROM tasks t LEFT JOIN workflows w ON t.workflow=w.id
+            ORDER BY t.rowid""")
+        results = []
+        for row in rows:
+            if (row["state"] not in STATES or not row["project"] or not isinstance(row["spec"], str)
+                    or digest(row["spec"].encode()) != row["fingerprint"]):
+                raise ValueError("invalid task record")
+            results.append({key: row[key] for key in ("id", "project", "state", "revoked",
+                                                       "current_attempt", "revision")})
+        return results

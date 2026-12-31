@@ -121,6 +121,33 @@ def fetch(db, task):
     return row, json.loads(row["spec"])
 
 
+def initialize_schema(db, owner, slots):
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version == 0 and not db.execute("SELECT 1 FROM sqlite_master").fetchone():
+        for statement in SCHEMA.strip().rstrip(";").split(";"):
+            db.execute(statement)
+        db.execute("INSERT INTO authority VALUES(?,?)", (owner, slots))
+        db.execute("PRAGMA user_version=1")
+        version = 1
+    if version not in (1, 2, 3) or db.execute("SELECT * FROM authority").fetchall() != [(owner, slots)]:
+        raise PermissionError("authority mismatch")
+    if version == 1:
+        db.execute("""CREATE TABLE stops(
+            attempt TEXT PRIMARY KEY REFERENCES attempts, source TEXT NOT NULL,
+            evidence_hash TEXT NOT NULL, at INTEGER NOT NULL)""")
+        version = 2
+    if version == 2:
+        db.execute("""CREATE TABLE artifacts(
+            attempt TEXT PRIMARY KEY REFERENCES attempts, task TEXT NOT NULL REFERENCES tasks,
+            project TEXT NOT NULL, origin TEXT NOT NULL, digest TEXT NOT NULL,
+            version INTEGER NOT NULL, artifact_ref TEXT UNIQUE NOT NULL, at INTEGER NOT NULL)""")
+        db.execute("""CREATE TABLE reviews(
+            attempt TEXT PRIMARY KEY REFERENCES artifacts, reviewer TEXT NOT NULL,
+            digest TEXT NOT NULL, criteria_ref TEXT NOT NULL, evidence_hash TEXT NOT NULL,
+            verdict TEXT NOT NULL, at INTEGER NOT NULL)""")
+        db.execute("PRAGMA user_version=3")
+
+
 class Core:
     """One owner and fixed CPU capacity per new, isolated instance."""
 
@@ -129,37 +156,15 @@ class Core:
         self.owner = identifier(owner)
         integer(slots, 1, 64)
         self.slots = slots
-        with self._transaction() as db:
-            version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version == 0 and not db.execute("SELECT 1 FROM sqlite_master").fetchone():
-                for statement in SCHEMA.strip().rstrip(";").split(";"):
-                    db.execute(statement)
-                db.execute("INSERT INTO authority VALUES(?,?)", (owner, slots))
-                db.execute("PRAGMA user_version=1")
-                version = 1
-            if version not in (1, 2, 3) or db.execute("SELECT * FROM authority").fetchall() != [(owner, slots)]:
-                raise PermissionError("authority mismatch")
-            if version == 1:
-                db.execute("""CREATE TABLE stops(
-                    attempt TEXT PRIMARY KEY REFERENCES attempts, source TEXT NOT NULL,
-                    evidence_hash TEXT NOT NULL, at INTEGER NOT NULL)""")
-                version = 2
-            if version == 2:
-                db.execute("""CREATE TABLE artifacts(
-                    attempt TEXT PRIMARY KEY REFERENCES attempts, task TEXT NOT NULL REFERENCES tasks,
-                    project TEXT NOT NULL, origin TEXT NOT NULL, digest TEXT NOT NULL,
-                    version INTEGER NOT NULL, artifact_ref TEXT UNIQUE NOT NULL, at INTEGER NOT NULL)""")
-                db.execute("""CREATE TABLE reviews(
-                    attempt TEXT PRIMARY KEY REFERENCES artifacts, reviewer TEXT NOT NULL,
-                    digest TEXT NOT NULL, criteria_ref TEXT NOT NULL, evidence_hash TEXT NOT NULL,
-                    verdict TEXT NOT NULL, at INTEGER NOT NULL)""")
-                db.execute("PRAGMA user_version=3")
+        from .inspection import selecting
+        with selecting(self.path), self._transaction() as db:
+            initialize_schema(db, owner, slots)
 
     @contextmanager
     def _transaction(self, write=True):
-        for name in ("jobs.sqlite3", "studio.sqlite3", "remote-access.sqlite3"):
-            if self.path.with_name(name).exists():
-                raise ValueError("isolated instance required")
+        from .inspection import check_mode, present
+        check_mode(self.path)
+        present(self.path)
         with closing(sqlite3.connect(self.path, timeout=15, isolation_level=None)) as db, db:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")

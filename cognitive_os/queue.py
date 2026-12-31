@@ -21,7 +21,8 @@ class JobQueue:
     def __init__(self, instance):
         self.instance = Path(instance).resolve()
         self.database = state_database(self.instance, "jobs.sqlite3")
-        with closing(self.connect()) as db, db:
+        from .task_core.inspection import selecting
+        with selecting(self.database), closing(self.connect()) as db, db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, 1):
                 raise ValueError("unsupported queue schema")
