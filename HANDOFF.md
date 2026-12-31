@@ -297,6 +297,10 @@ python3 -B -m tests.probe_task_migration
   2. **T3 远端（Secure MCP Tunnel / ChatGPT 自定义 MCP / Dot / Windows）**：缺少真实外部账户资格、组织权限与真实 Windows 主机。
   3. **T4 实机与 T5 真实用途领域接入**：真实 GPU 功耗/吞吐、Mac/iPad/Windows E3 跨设备验收，以及学习/视听/资料领域的真实模型与独立真实样本验收（按 ARCHITECTURE 第 5 节禁止为展示功能假接入）。
 
+### A1 VERIFIED · 全域迁入缺口与 47 项需求代码证据矩阵
+
+从远端 HEAD `48a7db1434f8e5abac1ef8fda92875bbc0e26b58` 核对 `RELEASED` 锁后，按 CAS 认领新锁 `antigravity-a1-a10-20261231-1912-62b64244`（协调提交 `911f22442a63f72fecfc105b0c4cfe1f3ea3b7d4`，blob SHA `635e3f489c6960de54a3115600526f7739928567`）。逐一审查 `cli.py`、`queue.py`、`studio.py`、`studio_server.py`、`remote_access.py`、`model_install_queue.py`、`demand_runtime.py`、`services.py`、`ship.py` 及 `cognitive_os/task_core/` 公开接口，产出代码到 47 项累计需求的实际证据与缺口矩阵 `docs/research/MIGRATION-GAP-MATRIX-A1.md`，明确 A2–A10 可执行缺口与真实硬件/账号 E3 阻塞边界。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `9594f320b23118f2a5d5f9471d15eb82b25dcaca`。本提交完成后立即按单写者 CAS 协议释放锁 `antigravity-t1a-t5-20261231-1850-62b64244` 并回读确认。后续接手人在具备真实 Windows / Mac / iPad、3090 GPU 或已授权外部代理/MCP 账号环境时，按本文冷启动核对 HEAD 与 `RELEASED` 锁后，可直接从 T2 实机代理评估、T3 私有 Secure MCP Tunnel 联调、T4 实机 GPU/跨设备验收及 T5 独立真实样本领域接入继续推进。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `48a7db1434f8e5abac1ef8fda92875bbc0e26b58`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10 研发任务链。A1 已完成，下一小步推进 `A2`（补齐统一任务内核的恢复、停机核实、事件/尝试查询及合成安装控制路由，贯通 CLI 与 `CoreWorkspace` 单权威）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
