@@ -218,6 +218,10 @@ PY
 ```
 跨入口自动验收以 tests/test_task_writes.py 为准。
 
+### T1a-Write-01d VERIFIED · 进程退出与冷备原件
+
+Write-01a 命令 58/58（9.467 s），0 失败、错误、跳过。tests/test_task_writes.py 中实际子进程经过 CLI、算完后在保存前退出 73，重开显式恢复为 unknown，拒绝重跑，核实相同会话已停后才解锁。instance_archive 只读验证新工作流的规范输入、受理产物、摘要及已接受的算术结果。真实冷备与还原成功，分别篡改输入和已接受原件后均未生成坏副本。
+
 ## 当前检查点
 
-上一笔已回读提交 `0877a2ee6f1d7d2ea33211f5531f373a1c318054`。T1a-Write-01c 固定 CPU 控件 VERIFIED。下一 01d 针对跨进程中断、失效时限、原件与备份损坏补测，范围 task_core/、tests/test_task_writes.py；验收 Write-01a 及备份测试。之后推进固定合成模型安装和许可，不传入外部地址、路径、账号、真实下载或发布。
+上一笔已回读提交 `62349c1afae03b5898bd2e388d90c1a8e17c3ba9`。T1a-Write-01d VERIFIED。下一项 T1a-Install-Write-01 在 cognitive_os/task_core 和 tests/test_task_install_writes.py 仅用固定合成清单及微小文件验证明确授权、租约、旧核验器及人工复核。运行 python -B -m unittest tests.test_task_install_writes 和 Write-01a 命令。禁用网络、真实模型或许可，禁止改部署。

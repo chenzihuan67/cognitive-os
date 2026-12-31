@@ -109,7 +109,7 @@ def validate(root, files):
             version = db.execute('PRAGMA user_version').fetchone()[0]
             if rel == TASK_CORE:
                 from .task_core.archive import validate as validate_tasks
-                validate_tasks(db)
+                validate_tasks(db, p)
             elif rel == VAULT:
                 if version not in (1, 2):
                     raise ValueError('unsupported vault version')

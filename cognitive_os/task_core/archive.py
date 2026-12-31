@@ -11,7 +11,7 @@ def require(condition):
         raise ValueError("inconsistent task archive")
 
 
-def validate(db):
+def validate(db, path):
     """Check more than SQLite integrity: an orphaned operation must stay protected."""
     verify(db)
     old = db.row_factory
@@ -20,11 +20,14 @@ def validate(db):
         owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
+            from . import cpu
+            if row["workflow"] == cpu.FLOW:
+                validate_difference(db, row, path)
         require(not db.execute("""SELECT 1 FROM leases l JOIN attempts a ON a.id=l.attempt
                     WHERE (l.released IS NULL) != (a.ended IS NULL) OR l.generation<1 LIMIT 1""").fetchone())
         require(not db.execute("""SELECT 1 FROM events e JOIN attempts a ON e.attempt=a.id
                     WHERE e.task!=a.task LIMIT 1""").fetchone())
-    except (KeyError, TypeError, AttributeError, PermissionError, OverflowError) as exc:
+    except (OSError, KeyError, TypeError, AttributeError, PermissionError, OverflowError) as exc:
         raise ValueError("damaged task archive") from exc
     finally:
         db.row_factory = old
@@ -82,3 +85,18 @@ def validate_task(db, row, owner, slots):
             require(len(keys) == 1 and keys <= {f"cpu:{slot}" for slot in range(slots)})
     if state in ("review", "accepted"):
         Core._artifact(db, task, row)
+
+
+def validate_difference(db, row, path):
+    from . import cpu, local
+    spec = json.loads(row["spec"])
+    require(spec["capability"] == local.CAPABILITY and spec["input_ref"] == spec["input_hash"])
+    data = cpu.read_object(path, spec["input_ref"], spec["input_hash"])
+    values = json.loads(data)
+    require(local.encode(values) == data)
+    if row["state"] in ("review", "accepted"):
+        artifact = Core._artifact(db, row["id"], row)
+        require(artifact["artifact_ref"] == row["current_attempt"])
+        output = cpu.read_object(path, artifact["artifact_ref"], artifact["digest"])
+        if row["state"] == "accepted":
+            require(output == str(values[0] - values[1]).encode())

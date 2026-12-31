@@ -209,3 +209,48 @@ class Execution(OwnerFixture):
         self.web(self.review(info), 400)
         result = self.web(dict(operation="cancel", task=info["task"], confirmed=True))
         self.assertEqual(result["state"], "cancelled")
+
+    def test_process_dies_before_output_persistence_no_replay(self):
+        execute = self.ready()
+        child = """
+import os, sys
+from cognitive_os import cli
+from cognitive_os.task_core import cpu
+cpu.store_object = lambda *args: os._exit(73)
+sys.exit(cli.main(["cpu-task", sys.argv[1]]))
+"""
+        process = subprocess.run([sys.executable, "-B", "-c", child, str(self.config)],
+                                 input=json.dumps(execute), text=True, timeout=10)
+        self.assertEqual(process.returncode, 73)
+        task = execute["task"]
+        self.scope.close()
+        reopened = Core(self.config, cpu.OWNER)
+        self.assertEqual(reopened.recover(cpu.OWNER, time.time_ns()), 1)
+        info = self.cli(dict(operation="inspect", task=task))
+        self.assertEqual(info["state"], "unknown")
+        self.start()
+        self.web(execute, 400)
+        self.assertEqual(len(reopened.resources(cpu.OWNER)), 1)
+        attempt = info["attempt"]
+        record = reopened.attempt_record(cpu.OWNER, task, attempt)
+        self.assertIsNone(record["ended"])
+        reopened.confirm_stopped(cpu.OWNER, task, attempt, session=record["session_ref"],
+                                 evidence_hash=cpu.digest(b"waited for child exit 73"), verified_stopped=True)
+        self.assertFalse(reopened.resources(cpu.OWNER))
+        self.cli(execute, ok=False)
+
+    def test_cold_backup_checks_inputs_and_accepted_original(self):
+        from cognitive_os import instance_archive
+        info = self.cli(self.review(self.web(self.ready())))
+        self.scope.close()
+        package = self.root / "good"
+        anchor = instance_archive.build(self.config.parent, package)
+        instance_archive.build(package, self.root / "restored", anchor)
+        for ref in (info["attempt"], cpu.digest(b"[84,37]")):
+            target = cpu.object_path(self.core.path, ref)
+            original = target.read_bytes()
+            target.write_bytes(b"48")
+            with self.assertRaises(ValueError):
+                instance_archive.build(self.config.parent, self.root / "bad")
+            self.assertFalse((self.root / "bad").exists())
+            target.write_bytes(original)
