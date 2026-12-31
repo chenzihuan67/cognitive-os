@@ -78,10 +78,12 @@ function button(parent, label, fn, cls="") {
   });
   parent.append(control);
 }
+class RoomReadError extends Error {}
 async function request(action, args) {
   const response = await fetch("/api", {method:"POST",
     headers:{"Content-Type":"application/json", "X-Session":session || ""},
     body:JSON.stringify({action, args})});
+  if (response.status === 400) throw new RoomReadError();
   if (!response.ok) throw Error();
   return response.json();
 }
@@ -290,7 +292,7 @@ function workbenchPanel(list, wb, tasks) {
       btn.disabled = !available;
       if (!available) reasons.push(room.label + " · " + (room.reason || "尚无可用的本机操作"));
       if (target && !btn.disabled) btn.addEventListener("click", () => {
-        const section = rows.querySelector("#" + target) ||
+        const section = rows.querySelector("#" + target) || rows.querySelector("#" + target + "Error") ||
           (room.id === "cpu_difference" && rows.querySelector("#projectPicker"));
         if (!section) return;
         section.tabIndex = -1;
@@ -1139,7 +1141,23 @@ async function reload() {
     if (data.workbench) workbenchPanel(list, data.workbench, data.tasks);
     const installRoom = data.workbench && Array.isArray(data.workbench.rooms)
       && data.workbench.rooms.find(r => r.id === "model_install" && r.enabled === true);
-    if (installRoom) await modelCenterPanel(list);
+    const unavailable = [];
+    async function loadRoom(render, id, label) {
+      try {
+        await render(list);
+      } catch (error) {
+        // The owner endpoint rejects a local operation with 400. Session
+        // failures, lost connections and invalid responses invalidate all rooms.
+        if (!(error instanceof RoomReadError)) throw error;
+        unavailable.push(label);
+        const warning = el("article", "", "card");
+        warning.id = id + "Error";
+        warning.append(el("strong", label + "暂不可用"),
+          el("small", "本次读取未通过核对。请检查本机记录后刷新，不会自动重试或重发。"));
+        list.append(warning);
+      }
+    }
+    if (installRoom) await loadRoom(modelCenterPanel, "modelCenterPanel", "模型中心");
     const dialogueRoom = data.workbench && Array.isArray(data.workbench.rooms)
       && data.workbench.rooms.find(r => r.id === "dialogue" && r.enabled === true);
     const documentRoom = data.workbench?.rooms?.some(r => r.id === "documents" && r.enabled === true);
@@ -1147,8 +1165,8 @@ async function reload() {
       byId("workspaceSummaryTitle").textContent = "统一工作台 · 本机隔离实例";
       byId("workspaceSummaryHint").textContent = "仅使用已启用的本机能力。合成模型用于核对流程，不代表真实推理。";
     }
-    if (dialogueRoom) await dialoguePanel(list);
-    if (documentRoom) await documentsPanel(list);
+    if (dialogueRoom) await loadRoom(dialoguePanel, "dialoguePanel", "对话");
+    if (documentRoom) await loadRoom(documentsPanel, "documentPanel", "资料与引用");
     const selected = enabled && Array.isArray(data.projects) ? projectPicker(list, data.projects) : null;
     if (enabled && selected?.state !== "closed") composer(list);
     const visible = selected ? data.tasks.filter(t => t.owner_project === selected.project) : data.tasks;
@@ -1198,7 +1216,7 @@ async function reload() {
     }
     rows.replaceChildren(list);
     total.textContent = visible.length + " 项任务";
-    status.textContent = "本机已连接";
+    status.textContent = unavailable.length ? "本机已连接 · 暂不可用：" + unavailable.join("、") : "本机已连接";
   } catch {
     status.textContent = "状态不可用，请刷新重连或从本机重新打开";
   } finally {
