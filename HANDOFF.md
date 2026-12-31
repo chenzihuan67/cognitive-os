@@ -496,6 +496,12 @@ tests/test_v4_clearance.py 实测原始输入及提取全文均移除，新冷�
 
 `python3 -B -m unittest tests.test_v4_clearance tests.test_a9_research_domain tests.test_b4_documents_assets tests.test_task_migration tests.test_a8_update_recovery_faults tests.test_v4_sources` 36/36（6.158 s），无失败、错误、跳过，git diff --check 通过。tests/test_v4_sources.py 用独立 UTF-8 BOM、CRLF、空行、带逗号换行的 CSV、同来源冲突版本验证。命中项按任务、输入摘要、产物摘要、条目索引回到重读的原件行或 CSV 逻辑记录，并计算原始字节摘要。错配、角色字段、篡改和已清场引用拒绝。不自动判断哪一版本是真实事实。
 
+### V4-09b VERIFIED · 本机资料与引用入口 E2
+
+使用上列 Chromium，设置 STUDIO_CHROMIUM_EXECUTABLE 指向本机浏览器绝对路径，PYTHONDONTWRITEBYTECODE=1。 `for n in v4_documents v4_dialogue v4_catalog task_core_workbench; do python3 -m "tests_browser.$n" || exit 1; done` 4/4。`python3 -B -m unittest tests.test_t4_workbench tests.test_task_migration` 25/25（3.371 s）。06c Node 命令 411/411（2046.395847 ms）。均无失败、错误或跳过，git diff --check 通过。
+
+仅显式开启 isolated_document_extract_v1 的隔离实例。tests_browser/v4_documents.py 经实际文件输入、工作台、子进程解析、错条数拒绝、显式收录、重载检索、原件摘要、确认清场及外部原文件不变。四宽度无整页横向滚动。只限可信 UTF-8 TXT/MD/CSV ≤256 KiB；未开放 PDF、任意路径或外传。导航按钮可跳转到启用的工作区。
+
 ## 当前检查点
 
-上一笔已回读提交 `74057f4b536bcb9fc8939d921e78c1b87cc6580b`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 09b，通过 inspection.py、overview.js 和 tests_browser 在真实本机页面导入自建 UTF-8 样本、授权、预览、独立验收、检索、回查。未授权真实文件、网络和发布。
+上一笔已回读提交 `4b2b392ab17b76c4dc9608a89333aef68b6f8eae`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 32/40 在 cognition.py、workspace.py、overview.js 与隔离测试验证所有者从长期资料引用建立解释或已核实陈述、撤销与复核；禁止临时资料自动晋升，复跑 C7/C9 和资料专项。

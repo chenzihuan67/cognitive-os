@@ -60,6 +60,8 @@ function button(parent, label, fn, cls="") {
       if (parent.closest?.("#dialoguePanel")) {
         await reload();
         if (rows.querySelector("#dialoguePanel")) status.textContent = "对话请求未确认，已重新核对。请查看轮次状态与许可，不会自动重发。";
+      } else if (parent.closest?.("#documentPanel")) {
+        status.textContent = "资料操作未确认，请核对格式、原件和任务状态。刷新不会重发。";
       } else if (parent.closest?.("#modelCenterPanel")) {
         await reload();
         if (rows.querySelector("#modelCenterPanel")) {
@@ -90,6 +92,7 @@ async function change(args) {
 }
 function composer(list) {
   const form = el("article", "", "card");
+  form.id = "cpuPanel";
   const fields = el("div", "", "fields");
   const left = field(fields, "被减数");
   const right = field(fields, "减数");
@@ -200,6 +203,15 @@ function workbenchPanel(list, wb, tasks) {
     for (const room of wb.rooms) {
       const btn = el("button", room.label + (room.enabled ? "" : "（未开放）"));
       btn.disabled = room.enabled !== true;
+      const target = {tasks:"taskList", cpu_difference:"cpuPanel", model_install:"modelCenterPanel",
+        dialogue:"dialoguePanel", documents:"documentPanel"}[room.id];
+      if (target && !btn.disabled) btn.addEventListener("click", () => {
+        const section = rows.querySelector("#" + target);
+        if (!section) return;
+        section.tabIndex = -1;
+        section.focus();
+        section.scrollIntoView({block:"start"});
+      });
       roomRow.append(btn);
     }
     if (!wb.rooms.some(r => r.id === "dialogue")) {
@@ -465,6 +477,128 @@ async function modelCenterPanel(list) {
   list.append(card);
 }
 
+async function documentsPanel(list) {
+  const card = el("article", "", "card");
+  card.id = "documentPanel";
+  const post = args => request("documentTask", args);
+  const changeDoc = async args => { await post(args); await reload(); };
+  function input(container, name, type="text") {
+    const wrapper = el("label", name);
+    const field = el("input", "");
+    field.type = type;
+    field.setAttribute("aria-label", name);
+    wrapper.append(field);
+    container.append(wrapper);
+    return field;
+  }
+  function locationName(location) {
+    return location.record ? "记录 " + location.record : "行 " + location.line;
+  }
+  card.append(el("strong", "资料与引用"), el("small",
+    "仅限已获准的可信样本。UTF-8 的 TXT、MD、CSV，最大 256 KiB。内容只送本机，不传路径。"));
+  const fields = el("div", "", "fields");
+  const source = input(fields, "来源代号");
+  source.placeholder = "字母、数字、下划线或短横线";
+  const version = input(fields, "资料版本");
+  version.value = "v1";
+  const file = input(fields, "选择文件", "file");
+  file.accept = ".txt,.md,.csv";
+  const retention = el("select", "");
+  retention.setAttribute("aria-label", "保留方式");
+  const modes = {long_term:"长期存储", temporary_study:"临时学习", pure_delegation:"纯代办"};
+  for (const [id,label] of Object.entries(modes)) {
+    const option = el("option", label);
+    option.value = id;
+    retention.append(option);
+  }
+  fields.append(retention);
+  card.append(fields, el("small", "长期保留原件。临时学习需另行确认清场。纯代办保留任务记录，不进入资产检索。"));
+  let pending;
+  fields.addEventListener("change", () => { pending = null; });
+  button(card, "登记资料", async () => {
+    const selected = file.files[0];
+    const kind = selected?.name.split(".").pop().toLowerCase();
+    const valid = value => /^[a-zA-Z0-9_-]{1,80}$/.test(value);
+    if (!selected?.size || selected.size > 262144 || !["txt","md","csv"].includes(kind)
+        || !valid(source.value) || !valid(version.value)) {
+      status.textContent = "请选择合规文件，填写 1–80 位来源代号和版本。";
+      return;
+    }
+    const text = new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(await selected.arrayBuffer());
+    if (!pending) pending = {operation:"submit", kind, text, retention:retention.value,
+      source_label:source.value, version:version.value, request:crypto.randomUUID().replaceAll("-", ""),
+      deadline:Math.floor(Date.now()/1000)+1800};
+    await changeDoc(pending);
+  }, "primary");
+  const query = input(card, "检索已验收资料", "search");
+  const results = el("div", "");
+  results.id = "citationResults";
+  button(card, "检索原文", async () => {
+    results.replaceChildren();
+    const {matches} = await post({operation:"search", query:query.value});
+    if (!matches.length) results.append(el("small", "没有匹配的已验收资料。"));
+    for (const m of matches) {
+      const result = el("div", "", "row");
+      result.append(el("strong", m.source_label + " · " + m.version + " · " + locationName(m.location)),
+        el("p", m.text));
+      const evidence = el("small", "");
+      button(result, "核对原件", async () => {
+        evidence.textContent = "";
+        const citation = await post({operation:"cite", task:m.task, index:m.index,
+          input_hash:m.input_hash, artifact_digest:m.artifact_digest});
+        evidence.textContent = "原件 SHA-256 " + citation.content_digest + " · " +
+          (Array.isArray(citation.original) ? JSON.stringify(citation.original) : citation.original);
+      });
+      result.append(evidence);
+      results.append(result);
+    }
+  });
+  card.append(results);
+  const {documents} = await post({operation:"list", summary:true});
+  for (const doc of documents) {
+    const task = doc.task;
+    const row = el("div", "", "row");
+    row.dataset.document = task;
+    row.dataset.docState = doc.state;
+    row.append(el("strong", doc.source_label + " · " + doc.version + " · " + modes[doc.retention]),
+      el("small", (labels[doc.state] || doc.state) + " · " + task.slice(0,8)));
+    if (doc.state === "waiting_authorization") {
+      button(row, "授权本机解析", () => changeDoc({operation:"authorize", task, confirmed:true,
+        fingerprint:doc.fingerprint, pin:doc.pin, until:doc.deadline}));
+    }
+    if (["queued","waiting_resource"].includes(doc.state)) {
+      button(row, "执行解析", () => changeDoc({operation:"execute", task}));
+    }
+    if (doc.state === "review") {
+      const preview = el("div", "");
+      button(row, "预览解析结果", async () => {
+        const item = await post({operation:"inspect", task});
+        if (item.state !== "review" || item.artifact_digest !== doc.artifact_digest) throw Error();
+        preview.replaceChildren();
+        for (const unit of item.units) preview.append(el("p", locationName(unit.location) + " · " + unit.text));
+        const count = input(preview, "独立核对条数", "number");
+        const decide = accept => changeDoc({operation:"review", task, attempt:item.attempt,
+          artifact_digest:item.artifact_digest, accept, expected_units:accept ? value(count) : 0, confirmed:true});
+        button(preview, "确认收录", () => decide(true));
+        button(preview, "拒绝结果", () => decide(false));
+      });
+      row.append(preview);
+    }
+    if (doc.originals_cleared) row.append(el("small", "已清场，仅保留抽象记录及核验摘要。"));
+    else if (doc.retention === "temporary_study" && doc.state === "accepted") {
+      const note = input(row, "保留的抽象经验");
+      const consent = input(row, "确认移除本次原件和解析全文", "checkbox");
+      if (doc.clearance_pending) row.append(el("small", "清场未完成，请再次核实同一摘要后继续。"));
+      button(row, "清场并保留摘要", async () => {
+        if (!consent.checked || !note.value.trim()) throw Error();
+        await changeDoc({operation:"clear_originals", task, abstract_note:note.value, confirmed:true});
+      });
+    }
+    card.append(row);
+  }
+  list.append(card);
+}
+
 async function reload() {
   refresh.disabled = true;
   rows.replaceChildren();
@@ -473,7 +607,7 @@ async function reload() {
   try {
     const data = await request("snapshot", {});
     const enabled = data.read_only === false && data.cpu_difference === true;
-    if (!enabled && data.read_only !== true) throw Error();
+    if (typeof data.read_only !== "boolean") throw Error();
     byId("workspaceSummaryTitle").textContent = enabled ? "统一任务 · 本机差值计算" : "统一任务 · 隔离只读";
     byId("workspaceSummaryHint").textContent = enabled ?
       "仅允许固定整数差值。其余任务只读，未开放真实模型下载与远程访问。" : "此实例仅核对任务状态。";
@@ -484,17 +618,24 @@ async function reload() {
     if (installRoom) await modelCenterPanel(list);
     const dialogueRoom = data.workbench && Array.isArray(data.workbench.rooms)
       && data.workbench.rooms.find(r => r.id === "dialogue" && r.enabled === true);
-    if (dialogueRoom || installRoom) {
+    const documentRoom = data.workbench?.rooms?.some(r => r.id === "documents" && r.enabled === true);
+    if (dialogueRoom || installRoom || documentRoom) {
       byId("workspaceSummaryTitle").textContent = "统一工作台 · 本机隔离实例";
       byId("workspaceSummaryHint").textContent = "仅使用已启用的本机能力。合成模型用于核对流程，不代表真实推理。";
     }
     if (dialogueRoom) await dialoguePanel(list);
+    if (documentRoom) await documentsPanel(list);
     if (enabled) composer(list);
+    if (data.workbench) {
+      const title = el("strong", "任务记录");
+      title.id = "taskList";
+      list.append(title);
+    }
     if (!data.tasks.length && data.workbench) {
       const empty = el("article", "", "card");
       empty.append(
         el("strong", "当前无任务"),
-        el("small", installRoom ? "在模型中心登记首项，再逐项授权执行。" : enabled ? "下一步：可在上方输入被减数与减数并提交差值计算，或点击刷新核对。" : "当前为隔离只读视图，点击刷新核对最新状态。")
+        el("small", documentRoom ? "选择可信资料，填写来源和版本后登记。" : installRoom ? "在模型中心登记首项，再逐项授权执行。" : enabled ? "下一步：可在上方输入被减数与减数并提交差值计算，或点击刷新核对。" : "当前为隔离只读视图，点击刷新核对最新状态。")
       );
       list.append(empty);
     }

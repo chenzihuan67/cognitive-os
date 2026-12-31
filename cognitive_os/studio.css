@@ -384,3 +384,15 @@ a{color:#8cdbca;text-underline-offset:3px}
 .chat-reply small{display:block;margin-bottom:5px}.chat-reply p{margin:5px 0}
 .chat-actions{margin-top:9px;gap:4px}.chat-actions .link{min-height:38px;padding:5px 8px}
 #composer.chat-inline #input{min-height:90px;height:100px}
+
+/* Scoped to the isolated owner workspace. */
+#documentPanel, #dialoguePanel, #modelCenterPanel { min-width:0; overflow-wrap:anywhere }
+#documentPanel .fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)) }
+#documentPanel input:not([type=checkbox]), #documentPanel select, #dialoguePanel select {
+  min-width:0; max-width:100%; width:100%
+}
+#documentPanel .row, #dialoguePanel .row, #modelCenterPanel .row {
+  border-top:1px solid var(--line); margin-top:12px; padding-top:12px
+}
+#documentPanel .row > *, #dialoguePanel .row > * { min-width:0; max-width:100% }
+#documentPanel p, #dialoguePanel p { white-space:pre-wrap; flex-basis:100%; margin:4px 0 }

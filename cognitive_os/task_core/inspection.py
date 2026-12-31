@@ -177,7 +177,7 @@ def unresolved(path):
 
 def workbench_summary(path):
     """Read-only T4 unified workbench summary: nodes, pause reasons, unknown metrics, rooms, handoff."""
-    from . import cpu, dialogue, installation
+    from . import cpu, dialogue, document_domain, installation
     cpu_enabled = cpu.enabled(path)
     install_enabled = installation.enabled(path)
     dialogue_enabled = dialogue.enabled(path)
@@ -233,6 +233,7 @@ def workbench_summary(path):
              "reason": "" if install_enabled else "未启用隔离安装工作流"},
             {"id": "dialogue", "label": "对话入口", "enabled": dialogue_enabled,
              "reason": "" if dialogue_enabled else "未启用隔离对话工作流"},
+            {"id": "documents", "label": "资料与引用", "enabled": document_domain.enabled(path)},
             {"id": "external_agents", "label": "外部代理与算力", "enabled": False, "reason": "待接入真实授权节点"},
             {"id": "multimodal_domains", "label": "视听与学习领域", "enabled": False, "reason": "待独立样本验收后启用"},
         ],
