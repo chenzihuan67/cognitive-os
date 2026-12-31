@@ -78,6 +78,15 @@ class LocalModels(unittest.TestCase):
         while time.monotonic()<end:
             current=self.queue_status()
             if predicate(current):
+                # A paused row is visible before _run releases management. Wait for
+                # the fixture worker to exit before the next nonblocking owner call.
+                if current["paused"]:
+                    queue = self.a.model_install_queue
+                    with queue.guard:
+                        worker = queue.thread
+                    if worker is not None:
+                        worker.join(max(0, end-time.monotonic()))
+                        self.assertFalse(worker.is_alive(), "paused queue did not stop")
                 return current
             time.sleep(.01)
         self.fail("queue state did not arrive: "+repr(current))

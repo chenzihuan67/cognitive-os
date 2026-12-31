@@ -139,7 +139,9 @@ class PerformanceTests(unittest.TestCase):
     def test_studio_observer_failure_never_changes_real_task(self):
         config=initialize(self.root/"ship")
         app=studio_server.Studio(config)
-        self.clock = int(time.time())
+        # Studio timestamps real task completions. A fixed query end can exclude
+        # the next task when this test crosses a wall-clock second.
+        self.meter.clock = time.time
         app.performance=self.meter
         project=app.project("private fixture")
         task=app.submit(project,uuid4().hex,"report",b"id,amount\na,1\n")
