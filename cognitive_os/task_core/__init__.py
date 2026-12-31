@@ -495,3 +495,19 @@ class Core:
                        (attempt, actor, fingerprint, criteria_ref, evidence_hash, state, time.time_ns()))
             db.execute("UPDATE tasks SET state=? WHERE id=?", (state, task))
             event(db, task, state, attempt, fingerprint)
+
+    def attempt_record(self, actor, task, attempt):
+        """Owner inspection after restart, without ticket material or private bytes."""
+        self._owner(actor)
+        with self._transaction(False) as db:
+            db.row_factory = sqlite3.Row
+            record = db.execute("""SELECT x.id,x.task,x.node,x.pin,x.input_hash,x.workspace_ref,
+                x.session_ref,x.phase,x.started,x.ended,x.error,x.revision,g.valid_until,
+                s.source AS stop_source,s.evidence_hash AS stop_digest,
+                r.reviewer,r.criteria_ref,r.evidence_hash AS review_digest,r.verdict
+                FROM attempts x JOIN grants g ON g.task=x.task AND g.revision=x.revision
+                LEFT JOIN stops s ON s.attempt=x.id LEFT JOIN reviews r ON r.attempt=x.id
+                WHERE x.task=? AND x.id=?""", (task, attempt)).fetchone()
+            if not record:
+                raise ValueError("unknown attempt")
+            return dict(record)

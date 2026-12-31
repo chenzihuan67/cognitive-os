@@ -352,6 +352,18 @@ local.execute(core, sys.argv[2], [37, 9], lambda ref, data: os._exit(73))
         self.assertEqual(core.recover(OWNER, time.time_ns()), 1)
         self.assertEqual(core.status(OWNER, task)["state"], "unknown")
         self.assertEqual(len(core.resources(OWNER)), 1)
+        attempt = core.status(OWNER, task)["current_attempt"]
+        with self.assertRaises(PermissionError):
+            core.attempt_record(NODE, task, attempt)
+        record = core.attempt_record(OWNER, task, attempt)
+        self.assertNotIn("worker_hash", record)
+        self.assertTrue(record["session_ref"])
+        # subprocess.run waited for this known, child-free local worker.
+        proof = digest(f"{attempt}:wait:{result.returncode}".encode())
+        core.confirm_stopped(OWNER, task, attempt, session=record["session_ref"],
+                             evidence_hash=proof, verified_stopped=True)
+        self.assertEqual(self.reopen().attempt_record(OWNER, task, attempt)["stop_digest"], proof)
+        self.assertFalse(core.resources(OWNER))
 
     def test_process_race_same_gpu(self):
         import subprocess
@@ -381,3 +393,41 @@ print(int(core.claim(sys.argv[2], 'worker', sys.argv[3]) is not None))
                 if process.poll() is None:
                     process.kill()
                     process.communicate()
+
+
+class RecoveryBoundary(Fixture):
+    def test_dispatch_cancel_serialization(self):
+        task = self.add()
+        ticket = self.core.claim(task, NODE, PIN)
+
+        def act(core, operation):
+            if operation == "cancel":
+                core.cancel(OWNER, task)
+                return
+            try:
+                return core.dispatch(ticket, NODE, PIN, b"sample", "session")
+            except ValueError:
+                return False
+
+        sent, _ = self.race(["dispatch", "cancel"], act)
+        row = self.reopen().status(OWNER, task)
+        self.assertEqual(row["state"], "cancel_requested" if sent else "cancelled")
+        self.assertEqual(bool(self.core.resources(OWNER)), sent)
+        self.assertTrue(row["revoked"])
+
+    def test_receipt_rollback_and_exact_replay(self):
+        task = self.add()
+        ticket = self.core.claim(task, NODE, PIN)
+        self.core.dispatch(ticket, NODE, PIN, b"sample", "session")
+        with patch("cognitive_os.task_core.event", side_effect=OSError("storage failure")):
+            with self.assertRaises(OSError):
+                self.core.completed(ticket, NODE, PIN, "session", "out", b"data")
+        reopened = self.reopen()
+        self.assertTrue(reopened.resources(OWNER))
+        self.assertEqual(reopened.status(OWNER, task)["state"], "running")
+        reopened.completed(ticket, NODE, PIN, "session", "out", b"data")
+        reopened.review(OWNER, task, ticket.attempt, b"data", criteria_ref="check",
+                        evidence_hash=digest(b"ok"), accept=True)
+        record = self.reopen().attempt_record(OWNER, task, ticket.attempt)
+        self.assertEqual(record["review_digest"], digest(b"ok"))
+        self.assertEqual(record["verdict"], "accepted")
