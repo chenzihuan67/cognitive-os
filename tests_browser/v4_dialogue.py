@@ -1,5 +1,7 @@
 """Real Studio browser flow with a local, synthetic protocol peer."""
 import os
+import time
+from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 
@@ -27,6 +29,22 @@ def main():
                 click("执行本轮")
                 panel.locator("[data-dialogue-state=review]").wait_for()
 
+            now = int(time.time())
+            with patch("time.time", return_value=now - 60):
+                old = env.post("submit", request="9"*32, thread_id="old", prompt="过期文字", deadline=now - 1)
+            page.reload()
+            panel.get_by_text("轮次或授权已过期", exact=False).wait_for()
+            assert not panel.get_by_role("button", name="确认授权轮次").count()
+            prompt.fill("保留")
+            click("复制为新对话草稿")
+            assert prompt.input_value() == "保留"
+            prompt.fill("")
+            click("复制为新对话草稿")
+            panel.locator("#dialoguePromptInput:focus").wait_for()
+            assert prompt.input_value() == "过期文字" and not env.calls
+            click("撤销轮次")
+            panel.locator("[data-dialogue-state=cancelled]").wait_for()
+            assert prompt.input_value() == "过期文字" and old["task"] and not env.calls
             submit("第一轮")
             page.reload()
             panel.get_by_text("回执 第一轮", exact=True).wait_for()

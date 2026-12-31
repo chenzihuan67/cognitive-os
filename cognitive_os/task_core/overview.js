@@ -538,14 +538,29 @@ async function dialoguePanel(list) {
     if (turn.state === "unknown" || turn.state === "cancel_requested") {
       row.append(el("small", "请核实本机引擎和当前尝试是否停止。资源仍受保护，请勿重复提交。"));
     }
-    if (["queued", "waiting_resource"].includes(turn.state) && mres.executable && current(turn)) {
+    const expired = ["waiting_authorization", "queued", "waiting_resource"].includes(turn.state)
+      && Math.min(turn.deadline, turn.until ?? turn.deadline) <= Date.now() / 1000;
+    if (expired) {
+      row.append(el("small", "轮次或授权已过期。可撤销原轮次，用原文重新登记并单独授权。"));
+      if (current(turn)) button(row, "复制为新对话草稿", async () => {
+        if (chatDraft.text || chatDraft.parent || chatDraft.pending) {
+          status.textContent = "请先核对已有草稿或引用，未覆盖输入。";
+          return;
+        }
+        chatDraft.text = turn.prompt;
+        chatDraft.model = turn.model;
+        await reload();
+        rows.querySelector("#dialoguePromptInput")?.focus();
+      });
+    }
+    if (!expired && ["queued", "waiting_resource"].includes(turn.state) && mres.executable && current(turn)) {
       button(row, "执行本轮", async () => {
         await request("dialogueTask", {operation:"execute", task:turn.task,
           fingerprint:turn.fingerprint, revision:turn.revision, confirmed:true});
         await reload();
       }, "primary");
     }
-    if (turn.state === "waiting_authorization" && current(turn)) {
+    if (!expired && turn.state === "waiting_authorization" && current(turn)) {
       button(row, "确认授权轮次", async () => {
         await request("dialogueTask", {
           operation: "authorize", task: turn.task,
