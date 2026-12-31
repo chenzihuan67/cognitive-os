@@ -1,19 +1,20 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-approved-0339-publication",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T15:59:32.496Z",
   "scope": "Owner explicitly authorized publication of frozen 0339ea9. Fast-forward designated PR #6 branch to exact tested commit; release CAS, submit existing signer request only; no main merge or signer/workflow changes.",
   "candidateBranch": "work/oss-adoption-20261220",
-  "candidateHead": "97adf570ea7c03b0aa285e318ebfdd138d3c1c6c",
+  "candidateHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
   "pr": 6,
   "experimentBranch": "experiment/model-clean-recovery-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Source tree and archive SHA-256 independently reproduced from GitHub; fast-forward ancestry verified; no workflow changes.",
-  "next": "Remaining E3: actual controlled Windows installation/recovery with original engine, real multi-model authorization/inference and real Mac/iPad access and subjective UI acceptance; current experimental branch is not production. Do not equate automated test coverage with E3 or bypass local ownership and signing.",
-  "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
+  "status": "Owner authorized publication. Designated PR #6 fast-forwarded and exact remote head verified. Frozen 1316 Python (1238 passed,78 skipped),403 JS,8 browser suites, archive probe. Independently recreated exact archive SHA256 e72537ea3a6cf18adb472ef55d8caa059e3c83bc15538162c57558c7ec5a134b size 6459535. Signer/workflow unchanged; no main merge.",
+  "next": "Submit request.json via existing isolated signer. Verify immutable release assets and live device separately; do not claim Windows installed.",
+  "candidateTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
   "experimentHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
   "experimentTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
-  "verifiedAt": "2026-12-31T15:41:25.973Z"
+  "verifiedAt": "2026-12-31T15:41:25.973Z",
+  "releasedAt": "2026-12-31T15:59:59.061Z"
 }
