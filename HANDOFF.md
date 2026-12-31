@@ -51,6 +51,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest -v tests.test_task_core
 ```
 6/6 通过，失败、错误、跳过各 0，0.183 s。8 连接同请求、6 连接同任务、3 类竞争 GPU、事务故障回滚、身份与 pin、重开及旧库隔离。
 
+### T0b-02 VERIFIED · 独立冷启动
+
+只从 GitHub 新建目录，按冷启动步骤（clone 增加 `--depth 2`）恢复 [da73168a4ff8104ec7204b12afb278ab2388a983](https://github.com/chenzihuan67/cognitive-os/commit/da73168a4ff8104ec7204b12afb278ab2388a983)，父 a0990084ee4d1ffee37587d3a646249ba13bd840。status --porcelain 空，ls-remote 与 HEAD、候选、协调 e59a751 一致。读取远端 HANDOFF 末节后在干净工作树运行 T0b-01 命令，6/6 通过，0.141 s，失败、错误、跳过各 0。复验固定点可用 `git checkout --detach da73168a4ff8104ec7204b12afb278ab2388a983`（完整克隆）。未使用先前工作区文件，未实际切换账号或厂商。
+
 ## 当前检查点
 
-上一笔已回读提交 `a0990084ee4d1ffee37587d3a646249ba13bd840`。T0b-01 VERIFIED；T0b 整体 WIP。下一项 T0b-02 从本次远端 HEAD 干净恢复，重跑上方 6 项，仅更新 HANDOFF。随后在 cognitive_os/task_core/ 和 tests/test_task_core.py 实现发送前复核、未知保护、取消与停止证据。领取后尚不能执行、释放或验收。禁止接入生产、迁移或发布。
+上一笔已回读提交 `da73168a4ff8104ec7204b12afb278ab2388a983`。T0b-02 VERIFIED。T0b 整体 WIP，尚无执行、释放与验收。下一任务 T0b-03 在 cognitive_os/task_core/ 和 tests/test_task_core.py 实现发送前复核、未知保护、取消与停止证据，按 T0b-01 命令复验，禁止生产接入和发布。
