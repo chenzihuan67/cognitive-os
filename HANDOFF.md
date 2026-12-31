@@ -706,6 +706,10 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 Linux 独立命令 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_idle。真实本地 Studio 默认轮询，打开合成 CPU 项目页，预热 2 秒后 3 个连续 10 秒窗。Python 进程含测试开销，单核 CPU 0.0235%、0.1062%、0.0958%，边界 RSS 37332–37352 KiB，新增连接和 /proc/self/io write_bytes 增量均为零。刷新可用，租约为空，线程退出。未计浏览器、驱动、引擎、GPU 或整机功耗，无长期或 Windows 低耗结论。
 
+### V4-31a · 双记录回查
+
+本人选择两条长期资料记录，逐项回读原文与位置、版本、摘要，最后同锁复核两条版本。重复选择、过期和读取中途撤回拒绝，旧记录标明撤回。同内容提示不能当两份独立证据，异内容不推断独立。tests.test_v4_notes 与 tests.test_v4_retrieval 9/9、JS 411/411，Chromium v4_documents 键盘 End/Tab/Enter 和四宽通过。不自动判断矛盾或更改状态。
+
 ## 当前检查点
 
-上一笔已回读提交 `a58ec38e1eee5ab54d64bb03e15eb767b5088e2a`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 31，人工选两条带来源的解释，复读证据并列核对。
+上一笔已回读提交 `c4ba375181941b471fb28e1202be87e2cf0824cb`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 60，独立检出复验近期资料、模型中心与清理改动。

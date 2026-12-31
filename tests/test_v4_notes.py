@@ -18,9 +18,9 @@ class OwnerNotes(unittest.TestCase):
         self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
         self.app = CoreWorkspace(self.core.path)
 
-    def prepare(self, mode="long_term"):
+    def prepare(self, mode="long_term", request="d"*32, body=b"observation 2026"):
         deadline = int(time.time()) + 900
-        info = docs.submit(self.core, "d"*32, kind="txt", content_bytes=b"observation 2026",
+        info = docs.submit(self.core, request, kind="txt", content_bytes=body,
                            retention=mode, deadline=deadline)
         task = info["task"]
         docs.authorize(self.core, task, fingerprint=info["fingerprint"], pin=info["pin"],
@@ -122,3 +122,42 @@ class OwnerNotes(unittest.TestCase):
         cognition._record_path(self.core.path, item["id"]).write_text(json.dumps(cognition._seal(item)))
         with self.assertRaises(ValueError):
             instance_archive.build(self.config.parent, self.root / "bad-history")
+
+    def test_compare_notes_rechecks_both_versions_and_does_not_promote(self):
+        from unittest.mock import patch
+        args = self.prepare()
+        first = self.post(args)
+        second = self.post(dict(args, content="opposing reading", kind="opinion"))
+        left = dict(id=first["id"], expected=first["entry_digest"])
+        right = dict(id=second["id"], expected=second["entry_digest"])
+        query = dict(operation="compare_notes", left=left, right=right)
+        before = self.post(dict(operation="list"))
+        result = self.post(query)
+        self.assertTrue(result["same_content"])
+        self.assertEqual([s["original"] for s in result["sources"]], ["observation 2026"] * 2)
+        self.assertEqual(self.post(dict(operation="list")), before)
+        for bad in (left, dict(right, expected="0"*64), dict(right, operation="status")):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(dict(query, right=bad))
+        cite = docs.cite
+        calls = []
+
+        def withdraw(*a, **kw):
+            calls.append(1)
+            if len(calls) == 2:
+                self.post(dict(operation="status", **left, new_status="retracted",
+                               confirmed=True, reason="changed while comparing"))
+            return cite(*a, **kw)
+
+        with patch.object(docs, "cite", withdraw), self.assertRaises(PermissionError):
+            self.post(query)
+        self.assertEqual(len(calls), 2)
+
+    def test_compare_different_originals_preserves_selection_order(self):
+        a = self.post(self.prepare())
+        b = self.post(self.prepare(request="e"*32, body=b"second report"))
+        result = self.post(dict(operation="compare_notes",
+                                left=dict(id=b["id"], expected=b["entry_digest"]),
+                                right=dict(id=a["id"], expected=a["entry_digest"])))
+        self.assertFalse(result["same_content"])
+        self.assertEqual([s["original"] for s in result["sources"]], ["second report", "observation 2026"])

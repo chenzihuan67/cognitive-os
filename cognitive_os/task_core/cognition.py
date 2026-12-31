@@ -270,6 +270,21 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
+    if op == "compare_notes":
+        _fields(args, "left", "right")
+        refs = (args["left"], args["right"])
+        if any(type(ref) is not dict or set(ref) != {"id", "expected"} for ref in refs):
+            raise ValueError("two exact note references required")
+        if refs[0]["id"] == refs[1]["id"]:
+            raise ValueError("select two different notes")
+        # cite() holds its own selection lock. Recheck both notes together
+        # afterwards so a revision during the second lookup invalidates the pair.
+        sources = [command(path, dict(operation="source", **ref)) for ref in refs]
+        with inspection.selecting(path):
+            notes = [read_entry(path, ref["id"]) for ref in refs]
+            if any(note["entry_digest"] != ref["expected"] for note, ref in zip(notes, refs)):
+                raise PermissionError("notes changed during comparison")
+        return {"sources": sources, "same_content": sources[0]["content_digest"] == sources[1]["content_digest"]}
     if op in ("record", "suggest_alias"):
         _fields(args, "task", "index", "input_hash", "artifact_digest", "kind", "content", "confirmed",
                 *(("term", "alias") if op == "suggest_alias" else ()))

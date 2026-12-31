@@ -818,6 +818,41 @@ async function documentsPanel(list) {
   card.append(results);
   const {notes} = await request("sourceNote", {operation:"list"});
   if (notes.length) card.append(el("strong", "我的记录与来源"));
+  if (notes.length > 1) {
+    const box = el("div", "", "row");
+    box.append(el("strong", "对照两条记录与原文"),
+      el("small", "撤回或退出的记录仅供回查。请自行判断是否矛盾，对照不会更改记录。"));
+    const choices = {"":"请选择记录"};
+    notes.forEach((n, i) => {
+      choices[n.id] = (i + 1) + " · " + noteStates[n.status] + " · " + n.source_ref + " · " + n.content.slice(0, 44);
+    });
+    const left = options(box, "第一条记录", choices);
+    const right = options(box, "第二条记录", choices);
+    const result = el("div", "", "row");
+    result.setAttribute("aria-live", "polite");
+    for (const picker of [left, right]) picker.addEventListener("change", () => result.replaceChildren());
+    button(box, "核对两份来源", async () => {
+      result.replaceChildren();
+      const pair = [left, right].map(p => notes.find(n => n.id === p.value));
+      if (!pair[0] || !pair[1] || pair[0] === pair[1]) {
+        result.textContent = "请选择两条不同的记录。";
+        return;
+      }
+      const ref = n => ({id:n.id, expected:n.entry_digest});
+      const data = await request("sourceNote", {operation:"compare_notes", left:ref(pair[0]), right:ref(pair[1])});
+      if (pair[0].id !== left.value || pair[1].id !== right.value) return;
+      result.append(el("strong", data.same_content ? "原件内容相同，不能算作两份独立证据" :
+        "原件内容不同，来源独立性仍需核实"));
+      pair.forEach((n, i) => {
+        const src = data.sources[i];
+        result.append(el("strong", (i + 1) + " · " + noteKinds[n.kind] + " · " + noteStates[n.status]),
+          el("p", n.content), el("small", n.source_ref + " · " + src.version + " · " + locationName(src.location)),
+          el("p", JSON.stringify(src.original)), el("small", "原件 SHA-256 " + src.content_digest));
+      });
+    });
+    box.append(result);
+    card.append(box);
+  }
   for (const note of notes) {
     const row = el("div", "", "row");
     row.dataset.noteStatus = note.status;
