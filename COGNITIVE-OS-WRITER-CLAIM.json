@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20270101-model-catalog-fit",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T15:08:23.787Z",
@@ -10,10 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/task-first-workspace-20261231",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Read-only suggested free MiB from exact existing preset, known/unknown single GPU distinction; 402 JS and 36 Python focused tests and unified browser passed",
-  "next": "Complete immutable candidate verification, classify old optional research dependency failures, then assess remaining real-use gaps; Windows installation remains unverified and no signed candidate promotion.",
+  "status": "Exact existing preset suggested free memory presented in owner catalog; actual single GPU reading or unknown, no inference guarantee, no permission change. Closed-project entry fixed. 402 JS, 36 focused Python, unified browser passed. Prior immutable e41e992 full suite 1303 tests (82 skips; 13 error reports across 11 cases), baseline reproduced image setup test fixtures and unqualified PDF optional dependencies. Isolated pinned dependency requalification underway.",
+  "next": "Address inherited image test fixture errors without changing setup safety; re-run optional geometry in isolated pinned environment; final freeze and test, no signing/Windows release.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "experimentHead": "e41e99216283000d53267864cca64d3abef64d03",
-  "experimentTree": "08fdb00da8a54fed5a3aab081d1c7beae8926c34",
-  "releasedAt": "2026-12-31T15:06:45.120Z"
+  "experimentHead": "9bb89ea7074e99f0253663b2a83c571a8e8294de",
+  "experimentTree": "94d6c101d8e8b3c4d28fed6ff5385b783bd321e1",
+  "releasedAt": "2026-12-31T15:09:55.396Z"
 }
