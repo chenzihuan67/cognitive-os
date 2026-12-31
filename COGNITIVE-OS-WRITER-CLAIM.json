@@ -1,17 +1,17 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "antigravity-v3-bc-20261231-1936-62b64244",
-  "collaborator": "Antigravity",
-  "claimedAt": "2026-12-31T19:37:17.286Z",
-  "scope": "Isolated dev/unified-task-core-20270101-t0b and disposable instances only. Execute V3 Phase B (B1-B8 product integration & Chromium verification) and Phase C (workflow DAG, cognitive assets, learning boundary, reliability). No production, main, candidate, CI, Windows, or release changes.",
+  "state": "CLAIMED",
+  "claimId": "personal-codex-v4-6ba3007-fc6b0819",
+  "collaborator": "Personal Codex",
+  "claimedAt": "2026-12-31T20:17:36.110Z",
+  "scope": "V4 isolated development on dev/unified-task-core-20270101-t0b only. Disposable local fixtures. No production, Windows, external accounts, paid services, release, workflow or candidate changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "V3 Phase B (B1-B8: Model Center 5-model Chromium queue, unified AI Dialogue, 3-path Document Assets, Workbench handoffAction, shared versioned Performance Cockpit API across Workbench+MCP, B8 multi-viewport Chromium closure) and Phase C (C2 workflow DAG priority/cancel cascade, C7/C9 cognitive assets core) verified on dev/unified-task-core-20270101-t0b: 96/96 Python task_core+A/B/C suite, 7/7 probe, 411/411 Node JS, 7/7 Linux Chromium browser suites. No production, main, candidate, CI, Windows, or release changes.",
-  "next": "Read dev/unified-task-core-20270101-t0b/HANDOFF.md at 6ba300720bdc8248bee6fcbec785806b7cb7e0b3 and docs/research/E3-WINDOWS-3090-HANDOFF-A10.md. Verify cold start and RELEASED lock before claiming CAS for Windows/RTX 3090/Ollama/external-account E3 verification.",
+  "status": "Clean checkout 96/96 Python, 7/7 probe, 411/411 JS, 7/7 Linux Chromium suites. B8 stops before execution.",
+  "next": "V4 product journeys, starting with dialogue execution and receipts, 64 item tracking in HANDOFF.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
   "experimentHead": "6ba300720bdc8248bee6fcbec785806b7cb7e0b3",
   "experimentTree": "c9aba0fa3315cb9134c771ac0a49abeaaaec541d",
@@ -23,6 +23,5 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
-  "releasedAt": "2026-12-31T19:48:10.657Z"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
 }
