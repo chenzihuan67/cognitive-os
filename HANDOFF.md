@@ -351,6 +351,18 @@ PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome pyth
 ```
 实测：语法通过、DOM 契约 3/3（183.36 ms）、真实 Chromium 多视口验收通过（`TASK_CORE_WORKBENCH_BROWSER_OK`），`git diff --check` 无输出。明确标注：仅 Linux Chromium 视口验收，不替代真实 Windows/Mac/iPad E3 跨设备验收。
 
+### A8 VERIFIED · 独立临时实例可更新、可恢复与故障注入验证（E1/E2）
+
+新增 `tests/test_a8_update_recovery_faults.py` 覆盖 4 类核心故障注入（均在独立临时目录，无真实签名发布与实机切换）：
+1. 真实子进程 `os._exit(73)` 崩溃 → 冷启动重开 `recover` 转 `unknown` 持租约 → `ship_update.update_hold == "unresolved_tasks"` → 未知态冷备/还原保留未知与租约 → 显式 `confirm_stopped` 释放租约并解除升级阻止。
+2. 恢复失败与版本一致性故障：错锚点摘要拒绝还原且不产生坏目录、篡改 `index.json` 拒绝还原、未来 schema `user_version=999` 与混库（注入 `jobs.sqlite3`）均触发 `instance_archive.build` 拒绝与 `ship_update.update_hold == "state_unavailable"`。
+3. 失败安装残留文件清理：`cleanup_attempt` 仅删除失败尝试残留，随后冷备/还原与 `unresolved == False` 核验通过。
+```sh
+python3 -B -m unittest -v tests.test_a8_update_recovery_faults
+python3 -B -m unittest tests.test_instance_archive tests.test_ship_studio_hold
+```
+实测：A8 专项 3/3（1.119 s）、冷备与升级保护既有套件 17/17（9.266 s），均零失败/错误/跳过；`git diff --check` 无输出。保留原签名信任链，未创建新发布。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `4275614eff587bee2e2a2a839ddf2a493ffb21a7`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A8`（独立临时实例可更新/可恢复工程与故障注入：冷备、升级阻止、回退、冷启动、版本一致性、进程中断、未知任务、残留文件与恢复失败全覆盖）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `ebed6cbebc06306ce3dcdb9f083e6f03600d33ae`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A9`（盘活已有可验证研究能力：审查并桥接 `cognitive_os/file_parsers.py` 受控文档解析子进程至 `task_core` 领域适配器，使用仓库内非敏感公开样本对照复验）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
