@@ -75,3 +75,61 @@ class Cli(Instance):
         with ThreadPoolExecutor(2) as pool:
             self.assertEqual(sum(pool.map(construct, [JobQueue, lambda c: Core(c, "owner")])), 1)
         self.assertEqual(len(list((config.parent / ".cognitive-os").glob("*.sqlite3"))), 1)
+
+
+class StudioSession(Instance):
+    def setUp(self):
+        super().setUp()
+        from threading import Thread
+        from cognitive_os import ship
+        self.http, url, control, _ = self.enterContext(ship.workspaces(
+            self.config.parent, self.root, remote_port=0, observe_performance=False))
+        self.assertIsNone(control)
+        self.origin, self.key = url.split("/#")
+        thread = Thread(target=self.http.serve_forever, args=(0.02,))
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(self.http.shutdown)
+
+    def post(self, action, args, key=None, origin=None):
+        from contextlib import closing
+        from http.client import HTTPConnection
+        with closing(HTTPConnection(*self.http.server_address, timeout=5)) as conn:
+            conn.request("POST", "/api", json.dumps(dict(action=action, args=args)),
+                         {"X-Session": key or self.key, "Origin": origin or self.origin,
+                          "Content-Type": "application/json"})
+            response = conn.getresponse()
+            return response.status, json.loads(response.read())
+
+    def test_same_ids_in_studio_and_cli(self):
+        from cognitive_os.studio import Studio
+        with self.assertRaises(MixedAuthority):
+            Studio(self.config)
+        status, data = self.post("snapshot", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["tasks"], json.loads(cli(self.config, "jobs")))
+        self.assertTrue(data["read_only"])
+        self.assertFalse(data["remote_configurable"])
+        self.core.cancel("owner", self.task)
+        self.assertEqual(self.post("snapshot", {})[1]["tasks"][0]["state"], "cancelled")
+        self.assert_single()
+
+    def test_deny_foreign_session_and_legacy_actions(self):
+        from cognitive_os.studio_server import dispatch
+        self.assertEqual(self.post("snapshot", {}, key="bad")[0], 403)
+        self.assertEqual(self.post("snapshot", {}, origin="http://other")[0], 403)
+        with self.assertRaises(ValueError):
+            dispatch(self.http.remote_access.app, "snapshot", {}, request_role="personal")
+        for action in ("run", "submit", "decide", "freeComfy", "assetStart", "result"):
+            self.assertEqual(self.post(action, {"ident": self.task})[0], 400)
+        self.assert_single()
+
+    def test_original_assets_and_read_only_script(self):
+        from contextlib import closing
+        from http.client import HTTPConnection
+        for route, marker in (("/", b"workspaceSummary"), ("/studio.js", b"data.read_only")):
+            with closing(HTTPConnection(*self.http.server_address, timeout=5)) as conn:
+                conn.request("GET", route)
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn(marker, response.read())

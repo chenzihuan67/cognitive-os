@@ -110,6 +110,19 @@ def workspaces(directory, software_root=None, disks=(), remote_port=51191, *, ob
             lease.execute("BEGIN IMMEDIATE")
         except sqlite3.OperationalError as exc:
             raise ValueError("此实例已有工作台在运行；请先退出旧工作台。") from exc
+        from .task_core.inspection import existing
+        from .task_core.workspace import CoreWorkspace, LocalOwner
+        path = existing(config)
+        if path is not None:
+            app = CoreWorkspace(path)
+            app.snapshot()  # Refuse damaged authority before opening any socket.
+            app.remote_access = LocalOwner(app)
+            studio, url = studio_server.server(app)
+            studio.remote_access = app.remote_access
+            studio.daemon_threads = False
+            with studio:
+                yield studio, url, None, config
+            return
         app = studio_server.Studio(config)
         app.recover()
         with dashboard.make_server(config, software_root, disks, port=0,
@@ -215,6 +228,8 @@ def main(argv=None):
                     return 1
         with workspaces(args.instance, root, args.disk, args.remote_port,
                         observe_performance=not args.health_probe) as (studio, url, control, config):
+            if control is None and (args.health_probe or args.managed_child):
+                raise ValueError("隔离任务视图不参与正式版本验收或受管启动")
             if args.health_probe:
                 # Only the approved updater's disposable instance is supplied.
                 addr=urlsplit(url)
@@ -240,7 +255,10 @@ def main(argv=None):
                 return 0
             print("Cognitive OS — 已启动私人实例：", config.parent, flush=True)
             print("工作台（会话地址勿分享）：", url, flush=True)
-            print("设备与兼容工具（通常从工作台打开）：", f"http://127.0.0.1:{control.server_port}/", flush=True)
+            if control is None:
+                print("隔离实例，仅供本机核对任务状态。", flush=True)
+            else:
+                print("设备与兼容工具（通常从工作台打开）：", f"http://127.0.0.1:{control.server_port}/", flush=True)
             print("等待正在执行的任务和归档结束后，再按 Ctrl+C 关闭。", flush=True)
             if not args.no_browser:
                 webbrowser.open(url)

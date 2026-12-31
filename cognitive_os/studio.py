@@ -354,16 +354,18 @@ class Studio:
             self._owner_desk = ProjectDesk(self)
         self.root = plain(Path(instance).absolute()).parent
         self.path = state_database(instance, "studio.sqlite3")
-        plain(self.path.parent)
-        if self.path.exists():
-            plain(self.path)
-            require(self.path.stat().st_nlink == 1 and self.path.stat().st_size > 0, "拒绝空库或硬链接")
-        with closing(sqlite3.connect(self.path)) as db:
-            version = db.execute("PRAGMA user_version").fetchone()[0]
-            if not version:
-                require(not db.execute("SELECT 1 FROM sqlite_master").fetchone(), "未知工作台格式")
-                db.executescript("BEGIN IMMEDIATE;"+SCHEMA+"COMMIT;")
-            verify_database(db)
+        from .task_core.inspection import selecting
+        with selecting(self.path):
+            plain(self.path.parent)
+            if self.path.exists():
+                plain(self.path)
+                require(self.path.stat().st_nlink == 1 and self.path.stat().st_size > 0, "拒绝空库或硬链接")
+            with closing(sqlite3.connect(self.path)) as db:
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+                if not version:
+                    require(not db.execute("SELECT 1 FROM sqlite_master").fetchone(), "未知工作台格式")
+                    db.executescript("BEGIN IMMEDIATE;"+SCHEMA+"COMMIT;")
+                verify_database(db)
 
     @contextmanager
     def transaction(self, write=True):

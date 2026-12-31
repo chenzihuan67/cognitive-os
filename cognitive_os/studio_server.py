@@ -17,6 +17,7 @@ from . import studio_xl as xl
 from . import studio_tools as tools
 from .vault_candidate import plain
 from .private_state import state_database
+from .task_core.workspace import CoreWorkspace
 
 
 def build_label():
@@ -61,6 +62,8 @@ def inspect_model(app, name, approved=None, *, expected_pin=None):
 
 
 def dispatch(app, action, args, *, request_role=None):
+    if isinstance(app, CoreWorkspace):
+        raise ValueError("隔离工作台仅供本机会话核对状态")
     if action == "remoteOwner":
         # Only the original local Studio owner token may reach this dispatcher
         # directly. The remote origin has an independent allowlisted dispatcher.
@@ -145,6 +148,8 @@ def dispatch(app, action, args, *, request_role=None):
 
 def _local_dispatch(app, action, args):
     """Only local handlers can consume offers made by a trusted host."""
+    if isinstance(app, CoreWorkspace):
+        return app.local_request(action, args)
     if getattr(app, "_mini_demo", False):
         if action == "diagnostics":
             return {}
@@ -205,7 +210,8 @@ def _local_dispatch(app, action, args):
 def server(app, companion_port=None):
     if companion_port is not None and (type(companion_port) is not int or not 1 <= companion_port <= 65535):
         raise ValueError("invalid companion port")
-    if not getattr(app, "_mini_demo", False):
+    core_view = isinstance(app, CoreWorkspace)
+    if not core_view and not getattr(app, "_mini_demo", False):
         app.assets = Assets(app.path.parent, app)
     key = secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
@@ -237,10 +243,15 @@ def server(app, companion_port=None):
                       "/studio.css":("studio.css","text/css"), "/remote.css":("remote.css","text/css"),
                       "/performance":("performance.html","text/html"),
                       "/performance.js":("performance.js","application/javascript")}
+            if core_view:
+                assets = {key: assets[key] for key in ("/", "/studio.js", "/studio.css")}
             if not self.valid() or self.path not in assets:
                 return self.send(404,b"{}")
             name,mime = assets[self.path]
-            self.send(200,Path(__file__).with_name(name).read_bytes(),mime)
+            resource = Path(__file__).with_name(name)
+            if core_view and name == "studio.js":
+                resource = resource.parent / "task_core" / "overview.js"
+            self.send(200, resource.read_bytes(), mime)
 
         def do_POST(self):
             if not (self.valid() and self.path == "/api" and self.headers.get_all("Origin")==["http://"+host]

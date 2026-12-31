@@ -121,6 +121,15 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 ```
 27/27（2.990 s）及旧回归 246/246（83.432 s）通过，失败、错误、跳过各 0。迁入检查 3/7，4 阻塞，退出 1。CLI 的 jobs 对真实 SQLite 开只读事务，限定状态字段，保留任务与尝试编号；旧实例仍走原命令。核心实例 8 个旧命令及直接 JobQueue 拒绝写入。首次并发建库验证仅一方成功。Studio、安装、升级、备份版本仍 WIP，拒绝混用异常在探针计为阻塞。文件锁 Linux 已验，Windows 未验。
 
+### T1a-Studio-01 VERIFIED · 本机只读工作台
+
+新实例复用 ship.workspaces、Studio 原页面、环回服务器与原有会话和 Origin 校验。专用只读脚本展示原任务中心区域，禁止执行、远程、受管启动及正式健康验收，不启动旧控制台和第二个账本。旧实例走原路径。
+```sh
+node --check cognitive_os/task_core/overview.js
+python -B -m unittest tests.test_studio.TestStudio.test_session tests.test_studio.TestStudio.test_http_model_lifecycle tests.test_studio.TestStudio.test_idempotency_and_acceptance tests.test_ship_studio_hold tests.test_studio_launch
+```
+语法通过；旧专项 15 项，14 通过、1 跳过（Windows console integration）、0 失败或错误，1.177 s。CLI-01 前两条命令实测 30/30、3.344 s，零失败、错误、跳过；探针 4/7，3 阻塞，退出 1。实际 HTTP GET 页面和脚本，POST 验证同一任务状态、拒绝错误会话与来源及未迁写入。未验浏览器渲染。
+
 ## 当前检查点
 
-上一笔已回读提交 `69d29a7b91700451cca9020c614e68a4eabdb292`。T1a-CLI-01 VERIFIED。下一 T1a-Studio-01 在 ship.py、studio_server.py、studio.py、task_core/、tests/test_task_migration.py 接入隔离工作台的本机只读状态、既有会话校验和旧写入口隔离。按 CLI-01 命令复测专项和迁入探针，综合回归在此次迁入结束前复跑。禁止修改发布、签名、候选或实机。
+上一笔已回读提交 `044d796579d1824a4a1ceeff1c24e4d228ce132c`。T1a-Studio-01 VERIFIED，写入迁入 WIP。下一 T1a-Install-01 在 task_core/、remote_access.py 和专项测试中映射真实安装意图与状态，拒绝混用和自动重试。复跑 CLI-01 前两条及原安装专项，不碰真实模型、网络、签名、设备。
