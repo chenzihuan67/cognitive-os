@@ -1139,6 +1139,31 @@ test("new intake queue admits more fixed models during an unresolved running ins
   assert.equal(button("排队下载并允许私人使用"),undefined);
   assert.ok(button("取消排队"));
 });
+test("reviewed original model has an explicit no-redownload recovery action",async()=>{
+  const {app,button,record}=owner();
+  Object.assign(record,{queue_supported:true,installation:"closed_unapproved",engine_check:"managed"});
+  const row={id:"original",name:record.name,pin:record.expected,state:"needs_review",phase:"review",progress:{last_phase:"manifest_check"}};
+  const calls=[];
+  app.api=async(action,args)=>{
+    assert.equal(action,"remoteOwner");
+    if(args.operation==="personalModelStatus")return [record];
+    if(args.operation==="personalModelQueueStatus")return {items:[row],paused:true};
+    if(args.operation==="personalModelQueueRecover"){
+      calls.push(args);
+      return {items:[{...row,state:"running",phase:"recovering",recovery:true}],paused:false};
+    }
+    throw Error("unexpected "+args.operation);
+  };
+  await app.personalModels();
+  assert.ok(button("复核原文件并继续队列"));
+  await button("复核原文件并继续队列").click();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].id,row.id);
+  assert.equal(calls[0].pin,row.pin);
+  assert.equal(calls[0].confirmed,true);
+  assert.equal(button("复核原文件并继续队列"),undefined);
+  assert.equal(button("取消排队"),undefined);
+});
 test("only a local fresh-install refusal explicitly certifies no pull",async()=>{
   const app=page({});
   app.key="fixture";

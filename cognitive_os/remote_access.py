@@ -473,6 +473,9 @@ class RemoteAccess:
         if operation == 'personalModelQueueCancel':
             fields(args, ('id',))
             return self.model_install_queue.cancel(**args)
+        if operation == 'personalModelQueueRecover':
+            fields(args, ('id','name','pin','confirmed'))
+            return self.model_install_queue.recover(**args)
         if operation == 'personalModelQueueResume':
             fields(args, ('confirmed',))
             return self.model_install_queue.resume(**args)
@@ -1093,14 +1096,38 @@ class RemoteAccess:
                        (int(time.time()), "owner", "personalModel:"+name, "closed_unapproved"))
         return self.personal_models()
 
-    def set_personal_model(self, name, pin, approve, revision=None, *, restore=False):
+    @staticmethod
+    def _recover_record(db, name, pin, queue_id):
+        """Exact prior admitted queue attempt, not an arbitrary local model."""
+        records = installation_states(db, installation_records(db))
+        state = records.get(name)
+        need(state in ('unconfirmed','closed_unapproved'))
+        need(not any(n != name and v in ('unconfirmed','incomplete_pending')
+                     for n,v in records.items()))
+        need(db.execute("SELECT name,pin,state,recovery FROM personal_model_queue WHERE id=?",
+                        (queue_id,)).fetchone() == (name,pin,'running',1))
+        # The worker's reservation is the only allowed source of recovery authority.
+        return state
+
+    def set_personal_model(self, name, pin, approve, revision=None, *, restore=False, recover_queue_id=None):
         """Mutate one exact role pin, never the listener, sessions or other roles."""
         need(type(approve) is bool and profile(name, pin) is not None)
-        with self.gpu_guard(reconcile=not approve):
+        need(recover_queue_id is None or (approve and not restore and revision is None))
+        with self.gpu_guard(reconcile=not approve or recover_queue_id is not None):
             if approve:
-                from .studio_install import fresh_install, recheck_install
+                from .studio_install import fresh_install, recheck_install, recover_install
                 need(len(self.pins('personal')) < 32 and pin == LOCAL_TEXT[name].digest)
-                if restore:
+                if recover_queue_id is not None:
+                    need(name not in self.pins('personal'))
+                    expected_pin = pin
+                    with self.db() as db:
+                        db.execute('BEGIN')
+                        recover_state = self._recover_record(db,name,expected_pin,recover_queue_id)
+                    need(self.control.runtime.shared_hold() ==
+                         ('model_install_pending' if recover_state=='unconfirmed' else None))
+                    pin,identity,confirm_grant = recover_install(self,name)
+                    need(pin.removeprefix('sha256:') == expected_pin)
+                elif restore:
                     need(name not in self.pins('personal'))
                     with self.db() as db:
                         db.execute('BEGIN')
@@ -1134,8 +1161,12 @@ class RemoteAccess:
                 elif approve:
                     personal[name] = pin
                     model_pins(personal)
-                    need(db.execute("UPDATE personal_model_install SET state='verified' WHERE name=? AND state='unconfirmed'",
-                                    (name,)).rowcount == 1)
+                    prior_state = 'unconfirmed'
+                    if recover_queue_id is not None:
+                        prior_state = self._recover_record(db,name,expected_pin,recover_queue_id)
+                        need(prior_state == recover_state)
+                    need(db.execute("UPDATE personal_model_install SET state='verified' WHERE name=? AND state=?",
+                                    (name,prior_state)).rowcount == 1)
                     db.execute("CREATE TABLE IF NOT EXISTS personal_model_receipts(name TEXT PRIMARY KEY, pin TEXT NOT NULL)")
                     db.execute("INSERT INTO personal_model_receipts VALUES(?,?)", (name, pin))
                     db.execute("CREATE TABLE IF NOT EXISTS personal_model_grants("
@@ -1150,7 +1181,7 @@ class RemoteAccess:
                 db.execute('UPDATE settings SET models=? WHERE id=1', (json.dumps(pins),))
                 db.execute('INSERT INTO audit(stamp,actor,action,status) VALUES(?,?,?,?)',
                            (int(time.time()), 'owner', 'personalModel:'+name,
-                            'reapproved' if restore else 'approved' if approve else 'revoked'))
+                            'recovered' if recover_queue_id is not None else 'reapproved' if restore else 'approved' if approve else 'revoked'))
                 if approve:
                     # Fail the whole transaction, including the receipt and
                     # audit entry, if the original verification is now stale.

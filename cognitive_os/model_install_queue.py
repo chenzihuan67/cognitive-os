@@ -20,6 +20,8 @@ class ModelInstallQueue:
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, pin TEXT NOT NULL,
                 state TEXT NOT NULL, phase TEXT NOT NULL, created REAL NOT NULL,
                 updated REAL NOT NULL, progress TEXT NOT NULL DEFAULT '{}')""")
+            if 'recovery' not in {r[1] for r in db.execute("PRAGMA table_info(personal_model_queue)")}:
+                db.execute("ALTER TABLE personal_model_queue ADD COLUMN recovery INTEGER NOT NULL DEFAULT 0")
             db.execute("UPDATE personal_model_queue SET state='needs_review',phase='interrupted',updated=? "
                        "WHERE state='running'", (time.time(),))
             self.paused = bool(db.execute("SELECT 1 FROM personal_model_queue WHERE state IN "
@@ -28,8 +30,8 @@ class ModelInstallQueue:
     def status(self):
         with self.guard, self.access.db() as db:
             rows = [dict(id=i, name=n, pin=p, state=s, phase=h, created=c, updated=u,
-                         progress=json.loads(v)) for i,n,p,s,h,c,u,v in db.execute(
-                "SELECT id,name,pin,state,phase,created,updated,progress FROM personal_model_queue "
+                         progress=json.loads(v), recovery=bool(r)) for i,n,p,s,h,c,u,v,r in db.execute(
+                "SELECT id,name,pin,state,phase,created,updated,progress,recovery FROM personal_model_queue "
                 "ORDER BY rowid DESC LIMIT 100")]
             return dict(paused=self.paused or self.stopping, items=rows[::-1])
 
@@ -65,9 +67,35 @@ class ModelInstallQueue:
         from .remote_access import need
         with self.guard, self.access.db() as db:
             need(db.execute("UPDATE personal_model_queue SET state='cancelled',phase='cancelled',updated=? "
-                            "WHERE id=? AND state='queued'", (time.time(),id)).rowcount == 1,
+                            "WHERE id=? AND state='queued' AND recovery=0", (time.time(),id)).rowcount == 1,
                  '仅能撤销等待中的项目，不终止在途安装。')
         self.wake.set()
+        return self.status()
+
+    def recover(self, id, name, pin, confirmed):
+        from .remote_access import need, installation_records, installation_states
+        need(confirmed is True and isinstance(name,str) and name in LOCAL_TEXT
+             and pin == LOCAL_TEXT[name].digest, "仅允许明确核对原固定型号。")
+        with self.guard, self.access.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            history = installation_states(db, installation_records(db))
+            need(history.get(name) in ('unconfirmed','closed_unapproved'))
+            need(not any(n != name and v in ('unconfirmed','incomplete_pending') for n,v in history.items()))
+            row = db.execute("SELECT name,pin,state,phase,recovery FROM personal_model_queue WHERE id=?",
+                             (id,)).fetchone()
+            need(row is not None and row[:2] == (name,pin)
+                 and (row[2] == 'needs_review' or (row[2:4] == ('failed','closed_unapproved'))
+                      or (row[2]=='queued' and row[4]==1 and self.paused)),
+                 '只能核对工作台原来提交的中断安装。')
+            need(not db.execute("SELECT 1 FROM personal_model_queue WHERE state='running'").fetchone(),
+                 '仍有安装正在处理。')
+            need(not db.execute("SELECT 1 FROM personal_model_queue WHERE recovery=1 AND state='queued' AND id<>?",
+                                (id,)).fetchone())
+            db.execute("UPDATE personal_model_queue SET state='queued',phase='recovery_queued',recovery=1,"
+                       "updated=?,progress='{}' WHERE id=?", (time.time(),id))
+        with self.guard:
+            self.paused = self.stopping = False
+            self._start()
         return self.status()
 
     def resume(self, confirmed):
@@ -76,6 +104,8 @@ class ModelInstallQueue:
         with self.guard, self.access.db() as db:
             db.execute('BEGIN IMMEDIATE')
             history = installation_states(db,installation_records(db))
+            need(not db.execute("SELECT 1 FROM personal_model_queue WHERE recovery=1 AND state='queued'").fetchone(),
+                 '请明确核对恢复项目，不自动重发。')
             need(not any(s in ('unconfirmed','incomplete_pending') for s in history.values()),
                  '原安装仍待核对，不自动重复下载。')
             for id,name,pin in db.execute("SELECT id,name,pin FROM personal_model_queue WHERE state='needs_review'"):
@@ -105,7 +135,7 @@ class ModelInstallQueue:
                 "SELECT 1 FROM personal_model_queue WHERE state='queued'").fetchone())
 
     @staticmethod
-    def _settle(db,id,name,pin,history,interrupted=False,failed=False):
+    def _settle(db,id,name,pin,history,interrupted=False,failed=False,recovery=False):
         saved = json.loads(db.execute("SELECT models FROM settings WHERE id=1").fetchone()[0])
         state = history.get(name)
         if state == 'verified' and saved['personal'].get(name) in (pin,'sha256:'+pin):
@@ -113,7 +143,7 @@ class ModelInstallQueue:
         elif state in ('unconfirmed','incomplete_pending','incomplete'):
             outcome, phase = 'needs_review','review'
         elif state == 'closed_unapproved':
-            outcome, phase = 'failed','closed_unapproved'
+            outcome, phase = ('needs_review','review') if recovery else ('failed','closed_unapproved')
         elif state == 'verified':
             # A receipt with no current exact grant is not a completed queue item.
             outcome, phase = 'failed','grant_not_current'
@@ -123,8 +153,12 @@ class ModelInstallQueue:
             outcome, phase = 'failed','not_started'
         else:
             outcome, phase = 'needs_review','review'
-        db.execute("UPDATE personal_model_queue SET state=?,phase=?,updated=? WHERE id=?",
-                   (outcome,phase,time.time(),id))
+        row = db.execute("SELECT phase,progress FROM personal_model_queue WHERE id=?",(id,)).fetchone()
+        progress = json.loads(row[1])
+        if outcome != 'complete':
+            progress['last_phase'] = row[0]
+        db.execute("UPDATE personal_model_queue SET state=?,phase=?,updated=?,progress=? WHERE id=?",
+                   (outcome,phase,time.time(),json.dumps(progress),id))
         return outcome
 
     def _progress(self,id):
@@ -171,20 +205,24 @@ class ModelInstallQueue:
                         if self.stopping or self.paused: return
                         db.execute('BEGIN IMMEDIATE')
                         history = installation_states(db,installation_records(db))
-                        if any(s in ('unconfirmed','incomplete_pending') for s in history.values()):
-                            self.paused = True
-                            return
-                        row = db.execute("SELECT id,name,pin FROM personal_model_queue WHERE state='queued' "
-                                         "ORDER BY rowid LIMIT 1").fetchone()
+                        row = db.execute("SELECT id,name,pin,recovery FROM personal_model_queue WHERE state='queued' "
+                                         "ORDER BY recovery DESC,rowid LIMIT 1").fetchone()
                         if row is None:
                             return
-                        id,name,pin = row
-                        db.execute("UPDATE personal_model_queue SET state='running',phase='preflight',updated=? WHERE id=?",
-                                   (time.time(),id))
+                        id,name,pin,recovery = row
+                        pending = {n for n,s in history.items() if s in ('unconfirmed','incomplete_pending')}
+                        if pending and (not recovery or pending != {name} or history[name]!='unconfirmed'):
+                            self.paused = True
+                            return
+                        db.execute("UPDATE personal_model_queue SET state='running',phase=?,updated=? WHERE id=?",
+                                   ('recovering' if recovery else 'preflight',time.time(),id))
                     busy = failed = False
                     try:
                         with reporting(self._progress(id)):
-                            self.access.set_personal_model(name,pin,True)
+                            if recovery:
+                                self.access.set_personal_model(name,pin,True,recover_queue_id=id)
+                            else:
+                                self.access.set_personal_model(name,pin,True)
                     except LaneBusy:
                         busy = True
                     except Exception:
@@ -192,14 +230,14 @@ class ModelInstallQueue:
                     with self.guard, self.access.db() as db:
                         db.execute('BEGIN IMMEDIATE')
                         history = installation_states(db,installation_records(db))
-                        if busy and name not in history:
+                        if busy and (name not in history or recovery):
                             # No reservation/pull was made; wait for the lane, rather than
                             # treating a temporary busy state as a failed download.
                             db.execute("UPDATE personal_model_queue SET state='queued',phase='waiting_lane',updated=? WHERE id=?",
                                        (time.time(),id))
                         else:
-                            outcome = self._settle(db,id,name,pin,history,failed=failed)
-                            if outcome == 'needs_review':
+                            outcome = self._settle(db,id,name,pin,history,failed=failed,recovery=bool(recovery))
+                            if outcome == 'needs_review' or (recovery and outcome != 'complete'):
                                 self.paused = True
                 finally:
                     self.access.management.release()

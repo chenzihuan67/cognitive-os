@@ -2484,7 +2484,7 @@ async function personalModels(){
   let saving=false;
   const queueEnabled=rows.length>0&&rows.every(r=>r.queue_supported===true);
   const queueBox=el("div");
-  let queueItems=[],queuePaused=false,queueFingerprint="",queueRefreshing=false;
+  let queueItems=[],queuePaused=false,queueFingerprint="",queueRefreshing=false, currentQueueRecords=rows;
   const queueAction=async(operation,args={})=>{
     const data=await api("remoteOwner",{operation,...args});
     if(!data||!Array.isArray(data.items))throw Error("下载队列未确认，请刷新核对；不要重复提交。");
@@ -2494,6 +2494,8 @@ async function personalModels(){
   const queueStatus={
     queued:"排队等待",waiting_lane:"等待本机执行通道",preflight:"核对安装条件",
     downloading:"下载（含本地缓存）",engine_verifying:"引擎核验清单和摘要",
+    download_complete:"下载完成，准备核验",manifest_check:"核对官方与兼容清单",model_check:"核对模型能力和摘要",
+    recovery_queued:"等待复核原文件",recovering:"复核原文件，不重新下载",
     verifying:"工作台逐项核验文件",authorizing:"核对并登记私人许可",
     verified:"安装核验完成",review:"结果待核对，暂停队列",
     interrupted:"上次运行中断，待核对",interrupted_not_replayed:"中断记录已核对，不自动重发",
@@ -2528,7 +2530,19 @@ async function personalModels(){
         card.append(el("small","当前阶段未报告字节数；不会估算百分比。"));
         if(i.updated)card.append(el("small","最近状态更新 "+new Date(i.updated*1000).toLocaleTimeString()));
       }
-      if(i.state==="queued")card.append(button("取消排队",async()=>{
+      if(i.state==="needs_review"&&p.last_phase)card.append(el("small","暂停于："+(queueStatus[p.last_phase]||"结果核对")));
+      const original=currentQueueRecords.find(r=>r.name===i.name&&r.expected===i.pin);
+      if(queuePaused&&original&&["unconfirmed","closed_unapproved"].includes(original.installation)&&
+          (i.state==="needs_review"||(i.state==="failed"&&i.phase==="closed_unapproved")||(i.state==="queued"&&i.recovery===true))){
+        card.append(button("复核原文件并继续队列",async()=>{
+          if(saving||!confirm("只复核原工作台安装的 "+i.name+" 及官方摘要、全部文件和许可。不重新下载此模型。核验成功才继续已排队的其他模型。"))return;
+          saving=true;
+          try{renderQueue(await queueAction("personalModelQueueRecover",{id:i.id,name:i.name,pin:i.pin,confirmed:true}));}
+          catch(e){note.textContent=e.message}
+          finally{saving=false}
+        },"primary"));
+      }
+      if(i.state==="queued"&&!i.recovery)card.append(button("取消排队",async()=>{
         try{renderQueue(await queueAction("personalModelQueueCancel",{id:i.id}));}
         catch(e){note.textContent=e.message}
       }));
@@ -2550,7 +2564,7 @@ async function personalModels(){
       // telemetry poll. A finished job is rechecked against the real ledger.
       if(prior!==fingerprint&&!saving){
         if(data.items.some(i=>i.state==="complete"))await scan().catch(()=>{});
-        if(!saving&&queueBox.isConnected)drawModels(await list());
+        if(!saving&&queueBox.isConnected){drawModels(await list());renderQueue(data)}
       }
     }catch{if(queueBox.isConnected)note.textContent="下载队列状态未确认，请刷新核对；不会自动重发。"}
     finally{
@@ -2628,6 +2642,7 @@ async function personalModels(){
     }finally{saving=false}
   }
   function drawModels(records){
+    currentQueueRecords=records;
     items.replaceChildren();
     const models=catalog(), selectionNotes=new Map();
     const outside=records.some(r=>r.other_pending);

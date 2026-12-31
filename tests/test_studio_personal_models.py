@@ -183,6 +183,101 @@ class LocalModels(unittest.TestCase):
         self.assertEqual(events,[("downloading",10,110),("downloading",10,110),
                                  ("downloading",20,110),("engine_verifying",None,None)])
 
+    def downgrade_anchor(self, name):
+        """Ollama v0.40.18 Windows pull: v2 regular file + manifest blob + legacy anchor."""
+        raw=self.pinData[name]
+        legacy=self.base/"manifests/registry.ollama.ai/library"
+        anchor=legacy.joinpath(*name.split(":"))
+        anchor.parent.mkdir(parents=True,exist_ok=True)
+        manifest=json.loads(raw)
+        manifest["layers"].append(dict(mediaType="application/vnd.docker.distribution.manifest.v2+json",
+                                       digest="sha256:"+sha(raw),size=len(raw)))
+        anchor.write_text(json.dumps(manifest,separators=(",",":")))
+        (self.blobs/("sha256-"+sha(raw))).write_bytes(raw)
+        return anchor
+
+    def test_ollama_windows_dual_manifest_all_five_presets(self):
+        def complete(name):
+            self.download(name)
+            self.downgrade_anchor(name)
+        self.pull.side_effect=complete
+        for name in self.models:
+            self.enqueue_model(name)
+        result=self.wait_queue(lambda q:len(q["items"])==len(self.models) and
+                               all(i["state"]=="complete" for i in q["items"]))
+        self.assertFalse(result["paused"])
+        self.assertEqual([r["name"] for r in result["items"]],self.models)
+        self.assertEqual(self.pull.call_count,len(self.models))
+
+    def test_corrupt_or_unrelated_legacy_anchor_never_accepted(self):
+        self.download(self.model)
+        anchor=self.downgrade_anchor(self.model)
+        raw,items=studio_install._local_manifest(self.base,self.model)
+        self.assertTrue(studio_install.verify_files(self.base,self.model,raw,items))
+        original=anchor.read_bytes()
+        wrong=json.loads(original);wrong["layers"][0]["size"]+=1
+        anchor.write_text(json.dumps(wrong))
+        with self.assertRaisesRegex(ValueError,"兼容清单"):
+            studio_install.verify_files(self.base,self.model,raw,items)
+        anchor.write_bytes(original)
+        blob=self.blobs/("sha256-"+sha(raw));blob.write_bytes(b"x"*len(raw))
+        with self.assertRaisesRegex(ValueError,"官方摘要"):
+            studio_install.verify_files(self.base,self.model,raw,items)
+        blob.write_bytes(raw)
+        alias=self.base/"manifests/ollama.com/library"
+        duplicate=alias.joinpath(*self.model.split(":"));duplicate.parent.mkdir(parents=True)
+        duplicate.write_bytes(raw)
+        with self.assertRaisesRegex(ValueError,"不兼容"):
+            studio_install.verify_files(self.base,self.model,raw,items)
+
+    def test_recover_original_queue_after_pull_without_second_download(self):
+        first,second=self.models[:2]
+        def lost(name):
+            self.download(name);self.downgrade_anchor(name)
+            raise TimeoutError("lost response")
+        self.pull.side_effect=lost
+        self.enqueue_model(first)
+        review=self.wait_queue(lambda q:q["paused"] and q["items"][0]["state"]=="needs_review")
+        self.enqueue_model(second)
+        row=review["items"][0]
+        args=dict(id=row["id"],name=first,pin=sha(self.pinData[first]),confirmed=True)
+        for changed in (dict(confirmed=False),dict(id="wrong"),dict(pin="0"*64)):
+            with self.assertRaises(Denied):
+                self.install("personalModelQueueRecover",**(args|changed))
+        self.pull.side_effect=lambda n:(self.download(n),self.downgrade_anchor(n))
+        self.install("personalModelQueueRecover",**args)
+        result=self.wait_queue(lambda q:all(i["state"]=="complete" for i in q["items"]))
+        self.assertFalse(result["paused"])
+        self.assertEqual([a.args[0] for a in self.pull.call_args_list],[first,second])
+        self.assertIn(first,self.a.pins("personal"))
+
+    def test_recover_closed_original_queue_only_after_verified_bytes(self):
+        first,second=self.models[:2]
+        def lost(name):
+            self.download(name);self.downgrade_anchor(name)
+            raise TimeoutError
+        self.pull.side_effect=lost
+        self.enqueue_model(first)
+        review=self.wait_queue(lambda q:q["paused"] and q["items"][0]["state"]=="needs_review")
+        self.enqueue_model(second)
+        row=review["items"][0];args=dict(id=row["id"],name=first,pin=sha(self.pinData[first]),confirmed=True)
+        self.owned.return_value=dict(state="stopped",owned=False,pid=None,port_busy=False)
+        self.install("personalModelClose",name=first,pin=args["pin"],confirmed=True)
+        self.owned.return_value=dict(owned=True,pid=32)
+        b=self.blobs/("sha256-"+sha(first.encode()))
+        b.write_bytes(b"!"*len(first))
+        self.install("personalModelQueueRecover",**args)
+        result=self.wait_queue(lambda q:q["paused"] and q["items"][0]["state"]=="needs_review")
+        self.assertEqual(result["items"][0]["progress"]["last_phase"],"verifying")
+        self.assertEqual(result["items"][1]["state"],"queued")
+        self.assertNotIn(first,self.a.pins("personal"))
+        self.assertEqual(self.pull.call_count,1)
+        b.write_bytes(first.encode())
+        self.pull.side_effect=self.download
+        self.install("personalModelQueueRecover",**args)
+        self.wait_queue(lambda q:all(i["state"]=="complete" for i in q["items"]))
+        self.assertEqual(self.pull.call_count,2)
+
     def test_model_queue_requires_exact_owner_confirmation(self):
         with self.assertRaises(Denied):
             self.install("personalModelEnqueue",name=self.model,pin=sha(self.pinData[self.model]),confirmed=False)

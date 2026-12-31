@@ -24,8 +24,14 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def manifest_path(base, name):
-    found = None
+def _manifest_files(base, name):
+    """Resolve one official manifest plus Ollama's verified 0.40 downgrade anchor.
+
+    On Windows Ollama writes a regular v2 copy, the content-addressed manifest
+    blob and a legacy anchor whose last layer references the exact v2 blob.
+    An unrelated duplicate, symlink, or divergent anchor still fails closed.
+    """
+    found = []
     for layout in (("manifests-v2", "ollama.com"), ("manifests", "registry.ollama.ai"),
                    ("manifests", "ollama.com")):
         path = base
@@ -36,9 +42,33 @@ def manifest_path(base, name):
             continue
         require(path.is_file() and path.stat().st_nlink == 1 and path.stat().st_size <= 1 << 20,
                 "清单有异常，未批准。")
-        require(found is None, "同一型号存在多份清单，未批准。")
-        found = path
-    return found
+        found.append((layout, path))
+    if not found:
+        return None, ()
+    if len(found) == 1:
+        return found[0][1], ()
+    require(len(found) == 2 and found[0][0] == ("manifests-v2", "ollama.com")
+            and found[1][0] == ("manifests", "registry.ollama.ai"),
+            "同一型号存在不兼容的清单，未批准。")
+    primary, anchor = found[0][1], found[1][1]
+    raw = primary.read_bytes()
+    descriptors(raw, LOCAL_TEXT[name])
+    blob = plain(base / "blobs" / ("sha256-" + sha256(raw).hexdigest()))
+    require(blob.is_file() and blob.stat().st_nlink == 1 and blob.stat().st_size == len(raw)
+            and blob.read_bytes() == raw, "兼容清单未指向已固定的官方摘要。")
+    original = json.loads(raw)
+    legacy = json.loads(anchor.read_bytes())
+    # Ollama WriteLegacyAnchor copies the original single manifest and appends
+    # precisely one descriptor. JSON serialization order may differ.
+    reference = dict(mediaType="application/vnd.docker.distribution.manifest.v2+json",
+                     digest="sha256:" + sha256(raw).hexdigest(), size=len(raw))
+    expected = dict(original, layers=[*original["layers"], reference])
+    require(legacy == expected, "旧版兼容清单与官方清单不一致。")
+    return primary, (anchor, blob)
+
+
+def manifest_path(base, name):
+    return _manifest_files(base, name)[0]
 
 
 def registry(name):
@@ -112,7 +142,7 @@ def pull(name):
                     and 0 <= completed <= total):
                 counts[digest] = max(completed,counts.get(digest,0))
                 report("downloading",sum(counts.values()),sum(sizes.values()))
-            elif row.get("status") in ("verifying sha256 digest","writing manifest","removing any unused layers"):
+            elif row.get("status") in ("verifying sha256 digest","writing manifest","removing any unused layers","removing unused layers"):
                 report("engine_verifying")
         raise ValueError("下载情况未确认，未重发。")
 
@@ -126,9 +156,12 @@ def _stamp(path, expected):
 
 
 def _identity(base, name, raw, items):
-    manifest = manifest_path(base, name)
+    manifest, companions = _manifest_files(base, name)
     require(manifest, "没有唯一的本机清单。")
     stamps = [_stamp(manifest, len(raw))]
+    # Preserve old single-manifest fingerprints; bind new compatibility evidence.
+    for path in companions:
+        stamps.append(_stamp(path, path.stat().st_size))
     for item in items:
         stamps.append(_stamp(base / "blobs" / item["digest"].replace(":", "-"), item["size"]))
     # Store just the combined fingerprint. No paths or file IDs go to the page.
@@ -136,6 +169,7 @@ def _identity(base, name, raw, items):
 
 
 def verify_files(base, name, raw, items, original=None, *, checkpoint=None):
+    report("manifest_check")
     identity = _identity(base, name, raw, items)
     require(original is None or identity == original, "文件身份已变化，不接管替换件。")
     manifest = manifest_path(base, name)
@@ -236,6 +270,7 @@ def _managed_engine(access, name):
 def _verified_install(name, root, raw, items, check, original=None):
     identity = verify_files(root, name, raw, items, original)
     check()
+    report("model_check")
     info = studio_tools.describe("text", name)
     check()
     require(info["name"] == name and info["digest"].removeprefix("sha256:") == LOCAL_TEXT[name].digest,
@@ -271,6 +306,22 @@ def recheck_install(access, name, original, for_grant=False):
     raw,items = _local_manifest(root, name)
     result = _verified_install(name, root, raw, items, check, original)
     return (*result, confirm_grant) if for_grant else result
+
+
+def recover_install(access, name):
+    """Owner-confirmed original queue reservation only; no new pull or inference.
+
+    The caller must validate the exact durable queue and installation records.
+    This independently checks all pinned bytes and returns the same commit guard
+    as a fresh install. An unrecorded existing model remains ineligible.
+    """
+    root, check, confirm_grant = _managed_engine(access, name)
+    check()
+    report("manifest_check")
+    raw, items = _local_manifest(root, name)
+    result = _verified_install(name, root, raw, items, check)
+    report("authorizing")
+    return (*result, confirm_grant)
 
 
 def _require_empty_target(root, name, items):
@@ -353,6 +404,7 @@ def fresh_install(access, name, for_grant=False):
         token = _sizes.set(sizes)
         try:
             pull(name)
+            report("download_complete",sum(sizes.values()),sum(sizes.values()))
         finally:
             _sizes.reset(token)
         check()
