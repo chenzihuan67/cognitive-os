@@ -641,6 +641,12 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 `python3 -B -m unittest tests.test_v4_compare tests.test_v4_dialogue tests.test_b3_dialogue` 12/12（4.178 s），`node --test tests/*.mjs` 411/411（3016.906 ms），STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium，`python3 -B -m tests_browser.v4_compare`、`python3 -B -m tests_browser.v4_dialogue` 2/2，失败、错误、跳过均零，语法与 diff --check 通过。两个独立授权的合成模型由同一环回夹具响应，关闭工作台引擎后仍可对照，四宽度无整页溢出。未验真实推理质量。
 
+### V4-47a · 会话内的草稿恢复
+
+每个本机隔离 Studio HTTP 服务独立一份暂存文字，同一授权会话的标签页共享。显式暂存、恢复到空白新对话和确认清除，恢复不覆盖并发输入。只存单行文字，最多 16384 UTF-8 字节，无模型、授权、上下文或待发请求。刷新可恢复，提交不会清空暂存，关闭服务后不能恢复。无浏览器存储写入或新账本。
+
+`python3 -B -m unittest tests.test_v4_drafts tests.test_v4_compare tests.test_v4_dialogue tests.test_task_migration tests.test_t4_workbench` 33/33（13.425 s）。同 08a 的 Chromium 命令运行 v4_drafts、v4_compare、v4_dialogue、task_core_workbench 4/4。增加响应延迟后 v4_drafts 再过，输入保留且零任务、零引擎调用。无失败、错误、跳过，语法与 git diff --check 通过。
+
 ## 当前检查点
 
-上一笔已回读提交 `c3ee660e36fd839ec918e97392516b903e727e24`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 47，仅在显式选择后保存和恢复同一工作台会话的未提交对话文字，防止跨会话串用和自动重发。
+上一笔已回读提交 `894004dd9e306b07c85bd98196c139804a051a6f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 38/36，独立恢复后重读资料、修订与撤回，核对更换模型许可不改变资产身份。

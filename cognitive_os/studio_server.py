@@ -211,6 +211,9 @@ def server(app, companion_port=None):
     if companion_port is not None and (type(companion_port) is not int or not 1 <= companion_port <= 65535):
         raise ValueError("invalid companion port")
     core_view = isinstance(app, CoreWorkspace)
+    if core_view:
+        from .task_core.dialogue import SessionDraft
+        dialogue_draft = SessionDraft()
     if not core_view and not getattr(app, "_mini_demo", False):
         app.assets = Assets(app.path.parent, app)
     key = secrets.token_urlsafe(32)
@@ -263,7 +266,10 @@ def server(app, companion_port=None):
                 length, = self.headers.get_all("Content-Length",[])
                 tools.require(0 < int(length) <= 12<<20,"请求过大")
                 request = json.loads(self.rfile.read(int(length)))
-                result = _local_dispatch(app,request["action"],request["args"])
+                if core_view and request["action"] == "dialogueDraft":
+                    result = dialogue_draft.command(app.path, request["args"])
+                else:
+                    result = _local_dispatch(app,request["action"],request["args"])
                 if request["action"] == "snapshot" and companion_port is not None:
                     result["companion_port"] = companion_port
                 body = json.dumps(result,ensure_ascii=False).encode()

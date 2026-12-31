@@ -301,6 +301,16 @@ async function dialoguePanel(list) {
   const current = turn => models.includes(turn.model) && !!turn.generation &&
     mres.generations?.[turn.model] === turn.generation;
   if (!mres.executable) card.append(el("small", "尚未连接已核验的本机执行服务。可登记、授权或撤销，暂不能生成回复。"));
+  const slot = await request("dialogueDraft", {operation:"status"});
+  const useSlot = (operation, extra={}) => request("dialogueDraft", {operation, revision:slot.revision, ...extra});
+  if (slot.saved) {
+    card.append(el("small", "本机会话已暂存一份文字。恢复或提交后仍保留，清除或工作台服务关闭后失效。"));
+    button(card, "清除暂存文字", async () => {
+      if (!window.confirm("清除本次会话的暂存文字？输入框和已登记轮次不受影响。")) return;
+      await useSlot("clear");
+      await reload();
+    });
+  }
   if (!models.length) {
     card.append(el("small", "当前无已许可模型，请先在模型中心完成安装验收并显式授予许可。"));
   } else {
@@ -352,6 +362,28 @@ async function dialoguePanel(list) {
       chatDraft.parent = chatDraft.pending = null;
       updateHint();
     };
+    if (!slot.saved) {
+      button(card, "暂存文字到本机会话", async () => {
+        if (!promptInput.value.trim() || chatDraft.pending) {
+          status.textContent = "请填写未提交文字。请求未确认时先核对轮次。";
+          return;
+        }
+        await useSlot("save", {text:promptInput.value});
+        await reload();
+      });
+    } else {
+      button(card, "恢复文字为新对话", async () => {
+        if (chatDraft.text || chatDraft.parent || chatDraft.pending) {
+          status.textContent = "请先清空输入并解除引用，避免覆盖当前内容。";
+          return;
+        }
+        const saved = await useSlot("restore");
+        if (chatDraft.text || chatDraft.parent || chatDraft.pending || !promptInput.isConnected) return;
+        chatDraft.text = promptInput.value = saved.text;
+        promptInput.focus();
+        status.textContent = "只恢复了文字，请核对模型后再登记。";
+      });
+    }
     button(card, "新对话", async () => {
       chatDraft.parent = chatDraft.pending = null;
       updateHint();

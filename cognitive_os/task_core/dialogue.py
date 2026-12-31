@@ -12,6 +12,7 @@ import os
 import re
 import tempfile
 import time
+from threading import Lock
 from uuid import uuid4
 
 from . import Core, Request, digest, fetch, identifier, installation, integer
@@ -37,6 +38,43 @@ def enabled(path):
         return bool(db.execute("""SELECT 1 FROM authority, workflows WHERE owner=? AND id=?
             AND project=? AND goal_ref=? AND graph_version=1 AND state='open'""",
                                (OWNER, FLOW, PROJECT, GOAL)).fetchone())
+
+
+class SessionDraft:
+    """One explicit, text-only slot scoped to a single local HTTP server."""
+    def __init__(self):
+        self._lock = Lock()
+        self._text = None
+        self._revision = uuid4().hex
+
+    def command(self, path, args):
+        from .control import _fields
+        if type(args) is not dict or not enabled(path):
+            raise PermissionError("dialogue workspace required")
+        op = args.get("operation")
+        with self._lock:
+            if op == "status":
+                _fields(args)
+            elif op in ("save", "restore", "clear"):
+                _fields(args, "revision", *(("text",) if op == "save" else ()))
+                if args["revision"] != self._revision:
+                    raise PermissionError("draft changed")
+                if op == "save":
+                    text = args["text"]
+                    if (self._text is not None or type(text) is not str or not text.strip()
+                            or len(text.encode()) > MAX_PROMPT_BYTES or "\n" in text or "\r" in text):
+                        raise ValueError("empty slot and single line required")
+                    self._text = text
+                elif self._text is None:
+                    raise PermissionError("no draft")
+                elif op == "restore":
+                    return {"text": self._text}
+                else:
+                    self._text = None
+                self._revision = uuid4().hex
+            else:
+                raise ValueError("invalid draft operation")
+            return {"revision": self._revision, "saved": self._text is not None}
 
 
 def _owner_core(path):
