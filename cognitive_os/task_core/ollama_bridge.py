@@ -196,3 +196,31 @@ class OllamaBridge:
             raise PermissionError("attempt stop not verified")
         self._request_json("DELETE", "/api/delete", {"name": model})
         return {"deleted": True, "model": model, "task": task, "attempt": attempt}
+
+    def chat(self, model, expected_digest, messages, *, before_send):
+        """Caller owns the existing turn lease. Never perform a second claim."""
+        identifier(model)
+        check_hash(expected_digest)
+        tag = model + ":latest"
+
+        def check_version():
+            tags = self._request_json("GET", "/api/tags").get("models")
+            if type(tags) is not list:
+                raise ValueError("model list unavailable")
+            matches = [item.get("digest") for item in tags if type(item) is dict and item.get("name") == tag]
+            if matches not in ([expected_digest], ["sha256:" + expected_digest]):
+                raise UnconfirmedVersion("missing, ambiguous or changed version")
+
+        check_version()
+        before_send()
+        response = self._request_json("POST", "/api/chat", {
+            "model": tag, "messages": messages, "stream": False, "keep_alive": 0,
+        })
+        message = response.get("message")
+        if (response.get("model") != tag or response.get("done") is not True or "error" in response
+                or response.get("done_reason", "stop") != "stop" or type(message) is not dict
+                or message.get("role") != "assistant" or message.get("tool_calls")
+                or type(message.get("content")) is not str or not message["content"].strip()):
+            raise IncompleteText("incomplete chat receipt")
+        check_version()
+        return message["content"]

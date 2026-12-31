@@ -180,11 +180,19 @@ def inspect_turn(path, task):
             "parent_task": body["parent_task"],
             "pin": turn_pin(body["model"], body["model_receipt"]),
         }
+        if row["revision"]:
+            grant = db.execute("SELECT valid_until FROM grants WHERE task=? AND revision=?",
+                               (task, row["revision"])).fetchone()
+            info["until"] = grant[0]
         if row["state"] in ("review", "accepted"):
             art = Core._artifact(db, task, row)
             out_bytes = _read(_obj_path(path, "replies", art["artifact_ref"]), art["digest"])
             out_obj = json.loads(out_bytes)
-            info.update(reply=out_obj["reply"], artifact_digest=art["digest"])
+            if (art["artifact_ref"] != info["attempt"] or any(
+                    out_obj[k] != info[k] for k in ("thread_id", "model", "model_receipt"))):
+                raise ValueError("unbound dialogue reply")
+            info.update(reply=out_obj["reply"], artifact_digest=art["digest"],
+                        context_digest=out_obj.get("context_digest"))
         return info
 
 
@@ -199,7 +207,7 @@ def authorize_turn(core, task, *, fingerprint, pin, until, confirmed):
     return inspect_turn(core.path, task)
 
 
-def execute_turn(core, task, *, runner):
+def execute_turn(core, task, *, runner, messages=None):
     """Execute an authorized dialogue turn under gpu.text.v1 leases using an explicit runner."""
     if not callable(runner):
         raise ValueError("runner callable required")
@@ -233,6 +241,7 @@ def execute_turn(core, task, *, runner):
             "model": info["model"],
             "model_receipt": info["model_receipt"],
             "reply": reply_text,
+            "context_digest": digest(json.dumps(messages, sort_keys=True).encode()) if messages else None,
         }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         _store(core.path, _obj_path(core.path, "replies", ticket.attempt), output)
         with selecting(core.path):
@@ -276,16 +285,44 @@ def history(path, thread_id=None):
     return turns
 
 
-def command(path, args):
+def context_messages(path, info):
+    """Only accepted ancestors in the same thread, with a bounded byte budget."""
+    messages = [{"role": "user", "content": info["prompt"]}]
+    remaining = 65536 - len(info["prompt"].encode())
+    parent = info["parent_task"]
+    seen = {info["task"]}
+    for _ in range(8):
+        if parent is None:
+            break
+        prior = inspect_turn(path, parent)
+        if (parent in seen or prior["thread_id"] != info["thread_id"] or prior["state"] != "accepted"
+                or prior["model"] != info["model"] or prior["generation"] != info["generation"]):
+            raise PermissionError("history requires same accepted thread and permission")
+        remaining -= len(prior["prompt"].encode()) + len(prior["reply"].encode())
+        if remaining < 0:
+            break
+        messages[:0] = [{"role": "user", "content": prior["prompt"]},
+                        {"role": "assistant", "content": prior["reply"]}]
+        seen.add(parent)
+        parent = prior["parent_task"]
+    return messages
+
+
+def command(path, args, *, engine=None):
+    from .control import _fields
+    from .ollama_bridge import OllamaBridge
     if type(args) is not dict:
         raise ValueError("invalid command")
     core = _owner_core(path)
     op = args.get("operation")
     if op == "models":
-        return {"models": sorted(permitted_models(path))}
+        _fields(args)
+        return {"models": sorted(permitted_models(path)), "executable": type(engine) is OllamaBridge}
     if op == "history":
+        _fields(args, optional=("thread_id",))
         return {"turns": history(path, args.get("thread_id"))}
     if op == "submit":
+        _fields(args, "request", "thread_id", "prompt", "deadline", optional=("mode", "model", "parent_task"))
         return submit_turn(
             core,
             request_id=args["request"],
@@ -297,20 +334,44 @@ def command(path, args):
             deadline=args.get("deadline"),
         )
     if op == "inspect":
+        _fields(args, "task")
         return inspect_turn(path, args["task"])
+    if op == "execute":
+        _fields(args, "task", "fingerprint", "revision", "confirmed")
+        integer(args["revision"])
+        info = inspect_turn(path, args["task"])
+        if (type(engine) is not OllamaBridge or args["confirmed"] is not True
+                or args["fingerprint"] != info["fingerprint"] or args["revision"] != info["revision"]):
+            raise PermissionError("execution not enabled or stale")
+        permission = require_permission(path, info)
+        messages = context_messages(path, info)
+
+        def run(current):
+            def before_send():
+                require_permission(path, current)
+                active = inspect_turn(path, current["task"])
+                if active["state"] != "running" or time.time() >= active["until"]:
+                    raise PermissionError("inactive turn")
+            return engine.chat(current["model"], permission["manifest_hash"], messages, before_send=before_send)
+
+        result = execute_turn(core, args["task"], runner=run, messages=messages)
+        return result or inspect_turn(path, args["task"])
     if op == "authorize":
+        _fields(args, "task", "fingerprint", "pin", "until", "confirmed")
         return authorize_turn(
             core, args["task"],
             fingerprint=args["fingerprint"], pin=args["pin"],
             until=args["until"], confirmed=args["confirmed"],
         )
     if op == "review":
+        _fields(args, "task", "attempt", "artifact_digest", "accept", "confirmed")
         return review_turn(
             core, args["task"],
             attempt=args["attempt"], artifact_digest=args["artifact_digest"],
             accept=args["accept"], confirmed=args["confirmed"],
         )
     if op == "cancel":
+        _fields(args, "task", "confirmed")
         if args.get("confirmed") is not True:
             raise PermissionError("confirmation required")
         inspect_turn(path, args["task"])

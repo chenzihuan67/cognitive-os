@@ -5,6 +5,7 @@ from .inspection import MixedAuthority, jobs, workbench_summary
 class CoreWorkspace:
     def __init__(self, path):
         self.path = path
+        self.dialogue_engine = None  # Trusted local host only, never from HTTP.
 
     def snapshot(self):
         rows = jobs(self.path, details=True)
@@ -27,7 +28,7 @@ class CoreWorkspace:
             return install_command(self.path, args)
         if action == "dialogueTask":
             from .dialogue import command
-            return command(self.path, args)
+            return command(self.path, args, engine=self.dialogue_engine)
         if action == "documentTask":
             from .document_domain import command
             return command(self.path, args)

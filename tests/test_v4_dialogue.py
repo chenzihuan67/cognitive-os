@@ -1,0 +1,148 @@
+"""End-to-end local HTTP. The synthetic engine is never enabled by a browser."""
+from contextlib import closing, contextmanager, ExitStack
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import time
+import unittest
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, dialogue, digest, installation
+from cognitive_os.task_core.ollama_bridge import OllamaBridge
+from init_instance import initialize
+from types import SimpleNamespace
+
+
+MODEL = "synthetic_qwen_tiny"
+
+
+@contextmanager
+def lab():
+    with TemporaryDirectory() as tmp, ExitStack() as stack:
+        root = Path(tmp)
+        config = initialize(root / "isolated")
+        core = Core(config, "owner")
+        for domain in (installation, dialogue):
+            core.workflow("owner", domain.FLOW, domain.PROJECT, domain.GOAL)
+        until = int(time.time()) + 1200
+        env = SimpleNamespace(root=root, core=core, config=config, until=until, calls=[], fault="")
+        source = root / "local-source"
+        source.mkdir()
+        (source / "manifest.bin").write_bytes(f"synthetic-catalog-v1:{MODEL}".encode())
+        item = installation.submit_catalog(core, "83"*16, MODEL, until)
+        task = item["task"]
+        installation.authorize(core, task, fingerprint=item["fingerprint"], pin=item["pin"],
+                               until=until, confirmed=True)
+        ready = installation.execute(core, task, source)
+        installed = installation.review(core, task, attempt=ready["attempt"],
+                                        receipt_digest=ready["receipt_digest"], accept=True, confirmed=True)
+        installation.set_permission(core, task, model=MODEL, receipt_digest=installed["receipt_digest"],
+                                    allowed=True, confirmed=True)
+        env.pin = installed["manifest_hash"]
+
+        class Engine(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def send_json(self, obj):
+                data = json.dumps(obj).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                assert self.path == "/api/tags"
+                wrong = env.fault == "before" or (env.fault == "after" and env.calls)
+                self.send_json({"models": [{"name": MODEL + ":latest", "digest": "0"*64 if wrong else env.pin}]})
+
+            def do_POST(self):
+                assert self.path == "/api/chat"
+                data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                env.calls.append(data)
+                answer = "回执 " + " / ".join(m["content"] for m in data["messages"] if m["role"] == "user")
+                self.send_json({"model": MODEL+":latest", "done": env.fault != "partial",
+                                "message": {"role": "assistant", "content": answer}})
+
+        http, env.url, _, _ = stack.enter_context(ship.workspaces(
+            config.parent, root, remote_port=0, observe_performance=False))
+        engine = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Engine))
+        env.app = http.remote_access.app
+        env.engine = OllamaBridge(port=engine.server_port)
+        for server in (engine, http):
+            thread = Thread(target=server.serve_forever, args=(0.02,))
+            thread.start()
+            stack.callback(thread.join)
+            stack.callback(server.shutdown)
+
+        def post(operation, status=200, **args):
+            origin, key = env.url.split("/#")
+            with closing(HTTPConnection(*http.server_address, timeout=5)) as conn:
+                conn.request("POST", "/api", json.dumps({"action": "dialogueTask",
+                             "args": dict(operation=operation, **args)}),
+                             {"Content-Type": "application/json", "Origin": origin, "X-Session": key})
+                resp = conn.getresponse()
+                body = json.loads(resp.read())
+                if resp.status != status:
+                    raise AssertionError((resp.status, body))
+                return body
+
+        env.post = post
+        yield env
+
+
+class DialogueHTTP(unittest.TestCase):
+    def setUp(self):
+        self.env = self.enterContext(lab())
+        self.post = self.env.post
+
+    def ready(self, i=1, parent=None):
+        info = self.post("submit", request=str(i)*32, thread_id="alpha", prompt="问题"+str(i),
+                         deadline=self.env.until, mode="manual", model=MODEL, parent_task=parent)
+        auth = self.post("authorize", task=info["task"], pin=info["pin"], fingerprint=info["fingerprint"],
+                         until=self.env.until, confirmed=True)
+        return dict(task=auth["task"], fingerprint=auth["fingerprint"], revision=auth["revision"], confirmed=True)
+
+    def test_host_only_engine_and_two_round_receipts(self):
+        execute = self.ready()
+        self.post("execute", 400, **execute)
+        self.env.app.dialogue_engine = self.env.engine
+        for override in (dict(url="http://invalid"), dict(role="owner"), dict(argv=[]), dict(revision=True),
+                         dict(fingerprint="b"*64), dict(confirmed=1), dict(messages=[])):
+            self.post("execute", 400, **{**execute, **override})
+        self.assertFalse(self.env.calls)
+        rev = self.post("execute", **execute)
+        self.assertEqual((rev["reply"], rev["state"]), ("回执 问题1", "review"))
+        self.post("execute", 400, **execute)
+        self.post("review", task=rev["task"], attempt=rev["attempt"], artifact_digest=rev["artifact_digest"],
+                  confirmed=True, accept=True)
+        second = self.post("execute", **self.ready(2, rev["task"]))
+        self.assertEqual(len(self.env.calls), 2)
+        payload = self.env.calls[-1]
+        self.assertEqual([m["content"] for m in payload["messages"]], ["问题1", "回执 问题1", "问题2"])
+        self.assertEqual(second["context_digest"], digest(json.dumps(payload["messages"], sort_keys=True).encode()))
+        self.assertFalse(self.env.core.resources("owner"))
+        again = Core(self.env.config, "owner")
+        self.assertEqual(dialogue.history(again.path, "alpha")[-1], second)
+
+    def check_fault(self, fault):
+        self.env.app.dialogue_engine = self.env.engine
+        self.env.fault = fault
+        execute = self.ready()
+        self.post("execute", 400, **execute)
+        self.post("execute", 400, **execute)
+        self.assertEqual(len(self.env.calls), int(fault != "before"))
+        self.assertEqual(self.post("inspect", task=execute["task"])["state"], "unknown")
+        self.assertEqual(len(self.env.core.resources("owner")), 2)
+
+    def test_wrong_pin_before_prompt(self):
+        self.check_fault("before")
+
+    def test_replaced_while_running(self):
+        self.check_fault("after")
+
+    def test_incomplete(self):
+        self.check_fault("partial")

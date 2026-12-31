@@ -464,6 +464,10 @@ V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安
 
 `python3 -B -m unittest tests.test_b3_dialogue tests.test_task_install_writes tests.test_t1b_isolated_verification` 20/20（2.416 s），失败、错误、跳过 0。git diff --check 通过。每次许可写入用独立代次与原事件摘要约束，防旧文件回放和撤销重授复活。登记、授权、派发、回执与采纳复查。运行中失效保留两项租约和未知结果，允许拒绝过时回复。tests/test_b3_dialogue.py 新增四例，含写盘中断及 UTF-8 长度。旧许可历史可读，未带代次须明确撤销再授并新建轮次，不能沿用未验旧授权。若写盘中断，许可读取拒绝，需核实原件后由可信宿主重新显式撤销。
 
+### V4-06b VERIFIED · Studio HTTP 受控执行
+
+`python3 -B -m unittest tests.test_b3_dialogue tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_v4_dialogue tests.test_a3_ollama_bridge` 27/27（2.744 s），失败、错误、跳过 0。git diff --check 通过。测试 tests/test_v4_dialogue.py 通过 ship.workspaces 与两个真实 HTTP 服务验证，第二次请求携带同线程、同模型、同许可、已接受的完整问答，最多八轮、64 KiB 内容。上下文摘要随回复保存。客户端不得指定引擎、角色、路径或消息列表。宿主默认关闭，显式挂接的环回桥在 /api/chat 前后核对 /api/tags，错版、途中换版或残缺返回均拒绝产物和重放，保守保留租约，需人工核实停止。测试用合成模型清单摘要和本地协议服务，非真实推理，不能把合成许可转用于真实模型。
+
 ## 当前检查点
 
-上一笔已回读提交 `8b04a9d64a295bf914832538fcc5b1add73a30cc`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 06b 仅在 task_core、隔离测试接入严格本机对话执行和受理历史，复跑 06a 和新 HTTP 测试。不连接真实引擎或使用私有输入。
+上一笔已回读提交 `8e5d79bc34680f7017d7bb90f0d10c69f4229154`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 06c，在 overview.js 和 tests_browser 实测授权、执行、显示、采纳、追问和恢复，重跑 B8，不访问真实模型。
