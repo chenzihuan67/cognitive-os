@@ -75,6 +75,20 @@ T0b-01 命令 21/21 通过，0.730 s，失败、错误、跳过各 0。新增 Dr
 
 开发工作区 T0b-05 后启动原基线回归 246/246，86.187 s。独立克隆 `git fetch --depth=15 origin dev/unified-task-core-20270101-t0b` 后 `git checkout --detach ef16f544e185209b399f07160dcf85c2310d2437`，status 干净，`git diff --check 1a31a274f983b6ca3d4efb1be235dd1a3f24e91a HEAD` 无输出。执行 `PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_task_core` 得 23/23、0.718 s，另跑上方基线命令 246/246、83.170 s，均零失败、错误、跳过。差异仅内核、固定 CPU 驱动、专项测试和本文件。与基线相比没有改动原入口。此为 E1 的最小协议闭环，节点注册和外部身份、长期执行器、跨产品迁移、安全认证及备份升级均未验收。
 
+### T1a-01 VERIFIED 评估 · 迁入 WIP
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python -m tests.probe_task_migration
+```
+证据与临时实例生成见 tests/probe_task_migration.py。7 项准入检查，2 通过、5 未通过、0 跳过、0 异常，按设计退出 1。实际 CLI 子进程 enqueue → jobs → work-once → jobs 成功；冷备及恢复后重读新任务成功。未过项：
+1. 原 jobs 查询未看到内核编号，独立创建 jobs.sqlite3。
+2. ship.workspaces 的 Studio 快照未看到内核任务，启动旧控制台。
+3. 安装队列 owner 状态未看到新任务。只读取合成任务状态，未请求下载。
+4. 原 ship_update.update_hold 未识别新内核 unknown，不能依靠现有保护切换。
+5. instance_archive.validate 未拒绝模拟的 tasks.sqlite3 版本 999。能复制文件不代表识别 schema。
+
+以上仅隔离后端准入，未打开 GUI 或实机。准入不通过不得在产品实例启用。禁止把此探针对未来行为的 5 个失败并入已通过的基线统计。
+
 ## 当前检查点
 
-上一笔已回读提交 `ef16f544e185209b399f07160dcf85c2310d2437`。T0b E1 VERIFIED，T1a 迁入前评估 WIP。下一项仅在 tests/ 中隔离检查原 python -m cognitive_os.cli、Studio、安装、更新和备份能否正确看到单一内核，添加可独立运行的准入测试。禁止改动生产入口、升级与发布。
+上一笔已回读提交 `e340021b9ccc4b17dcb60cf5fd9f90f972410722`。T1a-01 评估 VERIFIED，迁入 WIP。先独立验证旧 CLI、Studio、安装、升级及备份的原有关键边界，记录对照，禁止改生产或发布。下一开发单元为 CLI 首个领域映射和新旧权威互斥，范围 cognitive_os/task_core/ 与隔离 tests/，验收 T0b-01、原基线、T1a-01 命令。
