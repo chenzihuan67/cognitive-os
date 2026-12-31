@@ -573,6 +573,20 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 `python3 -m tests_browser.v4_documents` 1/1（沿用 R1 Chromium 环境）及 34a 同命令 23/23（2.040 s），0 失败、错误、跳过，git diff --check、node --check cognitive_os/task_core/overview.js 通过。真实文件选择器登记同一行的两个词和解释；另导入三行文本，重载后手动对照原词 1 条、别名新增 2 条。回查红外误中原件摘要，320、390、810、1280 宽度无横向溢出，撤回重开保留理由且不可再对照。只覆盖长期 TXT/MD 的词面建议，未进行模型学习或自动注入。
 
+### V4-R2 VERIFIED · 已测子集，整体 WIP，已停止开发
+
+交接时最后代码提交 [9d80453e9fb260cf3906332d68dd55889a86cd6c](https://github.com/chenzihuan67/cognitive-os/commit/9d80453e9fb260cf3906332d68dd55889a86cd6c)，父 06a21d33ba27503e2c726609b2efda9f1d5223bb，tree 034386b66c26633e9968da5ea0faf1b7c458007d。本次仅更新 HANDOFF 与任务池。以独立分支实际 HEAD 为交接提交，锁释放后对照 experimentHead。无待推送实现，无需旧会话。保留 [47 项分级](docs/research/V4-R1-47.md) 和全部旧要求。
+
+从远端新目录 git clone --depth 50 --single-branch -b dev/unified-task-core-20270101-t0b，检出干净。相对 6ba300720bdc8248bee6fcbec785806b7cb7e0b3 共 25 笔、44 文件、+3687 −427，git diff --check 通过。Linux Python 3.12.16，Node 24.24.0，Chromium 沿用 R1 环境。已结束各组 0 失败、错误、跳过，命令及证据如下。
+
+- `python3 -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes tests.test_task_install_writes tests.test_t1b_isolated_verification tests.test_task_mcp tests.test_t4_workbench tests.test_a2_unified_lifecycle tests.test_a3_ollama_bridge tests.test_a4_nodes_acp tests.test_a5_handoff tests.test_a8_update_recovery_faults tests.test_a9_research_domain tests.test_b3_dialogue tests.test_b4_documents_assets tests.test_b5_b7_telemetry_collab tests.test_c2_c7_c9_workflow_cognition tests.test_v4_dialogue tests.test_v4_queue tests.test_v4_clearance tests.test_v4_sources tests.test_v4_notes tests.test_v4_telemetry tests.test_v4_workflow tests.test_v4_mcp_client tests.test_v4_projects tests.test_performance tests.test_v4_nodes tests.test_v4_acp tests.test_v4_retrieval tests.test_v4_handoff tests.test_butler_lesson_evidence` 165/165（20.155 s）。
+- `python3 -B -m tests.probe_task_migration` 7/7。覆盖 CLI、Studio、安装同一权威、未知任务阻断升级、冷备回读和未来版本拒绝。
+- `node --check cognitive_os/task_core/overview.js` 通过，`node --test tests/*.mjs` 411/411（1795.101161 ms）。
+- 先设置 STUDIO_CHROMIUM_EXECUTABLE 到已获准的本地 Chromium，`for n in unified_workspace connection_recovery download_queue_interaction unified_chat task_core_workbench b2_model_center_queue b8_eight_journeys v4_catalog v4_dialogue v4_documents v4_projects; do PYTHONDONTWRITEBYTECODE=1 python3 -m tests_browser.$n || exit 1; done` 11/11 套件。
+- WIP，`PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio tests.test_worker tests.test_demand_routing tests.test_ship_studio_hold tests.test_studio_recovery tests.test_studio_personal_models tests.test_instance_archive` 已启动，接到停止要求后中断，退出 130，无最终统计。246/246 仅属于 R1，不能计入 R2。
+
+E3 全部未获实机证据，隔离分支不能替换正式版。真实 Windows / 3090 / Ollama、模型下载及清理、外部账号或计费、真实授权客户端、Mac/iPad、签名升级与回退均须另行授权和独立验证。未更改现行候选、主干、CI 或部署。A10 旧说明中的清理还需独占存储证明，不能只凭停机删除。
+
 ## 当前检查点
 
-上一笔已回读提交 `06a21d33ba27503e2c726609b2efda9f1d5223bb`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 R2，独立远端干净 checkout 核验 R1、所有新增 V4 用例与旧入口，复核产品启动和切换条件。
+上一笔已回读提交 `9d80453e9fb260cf3906332d68dd55889a86cd6c`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。当前暂停。继任者须先获授权，按上方协议只读核验 HEAD、父提交、RELEASED 与前任停止，在干净 checkout 重跑 `python3 -B -m unittest tests.test_v4_retrieval tests.test_v4_handoff tests.test_v4_nodes tests.test_v4_acp` 和迁移探针；写前再 CAS 认领。下一小项 07，仅检查 cognitive_os/task_core/ollama_bridge.py 和 tests/test_a3_ollama_bridge.py 中 pull/infer 的版本来源，按官方 /api/tags 离线夹具复验错版、歧义、执行前后换版及未确认结果，运行 `python3 -B -m unittest tests.test_a3_ollama_bridge tests.test_v4_dialogue`。不接真实服务，不触碰发布门槛。
