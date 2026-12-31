@@ -89,3 +89,27 @@ class Sources(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 self.post("original", task=task, input_hash=doc["input_hash"],
                           artifact_digest=doc["artifact_digest"], confirmed=True)
+
+    def test_matching_count_cannot_hide_incorrect_unit_or_location(self):
+        from unittest.mock import patch
+        for num, (kind, text, units) in enumerate((
+            ("txt", "one\ntwo", [("line", 1, "one"), ("line", 2, "one")]),
+            ("md", "\ufeff\n# 标题", [("line", 1, "# 标题")]),
+            ("txt", "body", [("line", True, "body")]),
+            ("csv", '"line1\nline2",x', [("record", 1, '["line1", "x"]')]),
+            ("csv", 'a,b\nc,d', [("record", 2, '["c", "d"]'), ("record", 1, '["a", "b"]')]),
+        )):
+            with self.subTest(case=num):
+                item = self.post("submit", request=f"{num:032x}", kind=kind, text=text, deadline=self.until)
+                task = item["task"]
+                self.post("authorize", task=task, fingerprint=item["fingerprint"], pin=item["pin"],
+                          confirmed=True, until=self.until)
+                forged = [dict(location={k: index}, text=value) for k, index, value in units]
+                with patch.object(docs.file_parsers, "worker_extract", return_value=forged):
+                    result = self.post("execute", task=task)
+                review = dict(task=task, attempt=result["attempt"], artifact_digest=result["artifact_digest"],
+                              expected_units=len(units), confirmed=True)
+                with self.assertRaises(ValueError):
+                    self.post("review", **review, accept=True)
+                self.assertEqual(docs.inspect(self.path, task)["state"], "review")
+                self.assertEqual(self.post("review", **review, accept=False)["state"], "failed")

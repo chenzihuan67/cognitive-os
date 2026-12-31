@@ -253,6 +253,34 @@ def execute(core, task):
         raise
 
 
+def _verify_original_units(path, info):
+    """Read back every logical unit from the bound UTF-8 input before acceptance."""
+    raw = _read(_obj_path(path, "inputs", info["input_hash"]), info["input_hash"])
+    text = json.loads(raw)["text"].removeprefix("\ufeff")
+    if info["kind"] in ("txt", "md"):
+        key = "line"
+        originals = ((n, line) for n, line in enumerate(text.splitlines(), 1) if line.strip())
+    elif info["kind"] == "csv":
+        key = "record"
+        originals = enumerate(csv.reader(io.StringIO(text, newline=""), strict=True), 1)
+    else:
+        raise ValueError("no independent check for this document format")
+    units = iter(info["units"])
+    try:
+        for position, value in originals:
+            unit = next(units, None)
+            if (not unit or set(unit["location"]) != {key}
+                    or type(unit["location"][key]) is not int or unit["location"][key] != position):
+                raise ValueError("document location mismatch")
+            observed = json.loads(unit["text"]) if key == "record" else unit["text"]
+            if observed != value:
+                raise ValueError("document content mismatch")
+    except csv.Error as exc:
+        raise ValueError("invalid original record") from exc
+    if next(units, None) is not None:
+        raise ValueError("unexpected document unit")
+
+
 def review(core, task, *, attempt, artifact_digest, expected_units, accept, confirmed):
     _check_enabled(core)
     info = inspect(core.path, task)
@@ -262,6 +290,8 @@ def review(core, task, *, attempt, artifact_digest, expected_units, accept, conf
     integer(expected_units, 0)
     if accept and expected_units != info["unit_count"]:
         raise ValueError("independent unit count mismatch")
+    if accept:
+        _verify_original_units(core.path, info)
     output = _read(_obj_path(core.path, "outputs", attempt), artifact_digest)
     evidence = digest(json.dumps({
         "task": task, "attempt": attempt, "artifact_digest": artifact_digest,
