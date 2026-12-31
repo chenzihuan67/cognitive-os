@@ -980,6 +980,8 @@ async function documentsPanel(list) {
           view.replaceChildren();
           const data = await request("sourceNote", {operation:"compare_alias", ...ref});
           view.append(el("small", "只比较本次命中。新增结果可能同名异义，请逐条核实。"));
+          view.append(el("small", "按原件字节去重，排除重复资料 " + data.duplicate_documents +
+            " 份。不同原件也可能同源。"));
           if (data.truncated) view.append(el("small", "每组最多显示前 20 条。"));
           for (const [title, hits] of [["原词命中", data.baseline], ["别名新增", data.additional]]) {
             view.append(el("strong", title + " · " + hits.length));

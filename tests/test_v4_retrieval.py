@@ -72,3 +72,15 @@ class Retrieval(unittest.TestCase):
             with self.assertRaises((PermissionError, ValueError)):
                 self.post(**{**self.args, **change})
         self.assertEqual(self.post(operation="list")["notes"], [])
+
+    def test_relabelled_originals_do_not_inflate_comparison(self):
+        rule = self.post(**self.args)
+        self.accept("duplicate_glossary", "信息检索 又称 IR")
+        original = self.accept("new", "IR ranking")
+        self.accept("duplicate_new", "IR ranking")
+        self.accept("temporary", "IR ranking", "temporary_study")
+        data = self.post(operation="compare_alias", id=rule["id"], expected=rule["entry_digest"])
+        self.assertFalse(data["baseline"])
+        self.assertEqual([hit["task"] for hit in data["additional"]], [original])
+        self.assertEqual(data["duplicate_documents"], 2)
+        self.assertEqual(len(docs.search(self.core.path, "IR ranking")), 3)

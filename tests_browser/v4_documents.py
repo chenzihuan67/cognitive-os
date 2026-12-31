@@ -162,6 +162,7 @@ def main():
             active = panel.locator("[data-note-status=active]")
             expect(active).to_contain_text("原词命中 · 1")
             expect(active).to_contain_text("别名新增 · 2")
+            expect(active).to_contain_text("排除重复资料 0 份")
             expect(active).to_contain_text("IR 红外光谱")
             active.get_by_role("button", name="回查对照原件").last.click()
             expect(active).to_contain_text(digest(extra))

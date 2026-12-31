@@ -748,6 +748,15 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 原列表逐条重开权限门与数据库，四份资料 10 次只读打开。对话和资料现均一次工作流门控加一次列表快照，逐条保留任务 ID、输入、回执和文件核对，四项夹具各 2 次。tests.test_v4_sources、v4_dialogue、v4_compare、v4_notes、v4_retrieval、v4_clearance、v4_csv、B3 和 B4 共 34/34。未缓存授权或原件，不推断实机性能。
 
+### V4-60d / 34b · R6 独立复验与检索样本去重
+
+新目录 git clone --depth 50 --single-branch，固定 23ecac5ed590fcd9c633c1e300c07f1c21967fae，父 5a710a7，树 fdc9ca1effe4ce94fa375709c7ade3711c36829c。相对 b137022 共 28 笔，55 文件 +3304/-282，diff --check 及前后工作区干净。
+
+- 60b 专项命令追加 tests.test_v4_csv tests.test_v4_goals tests.test_v4_preflight tests.test_v4_cli_imports，203/203（76.092 s）。旧八模块 246/246（151.599 s）。
+- tests.probe_v4_preflight 映射齐全且 E3 未验，迁移 7/7，跨版 R2_TO_V4_OK，JS 语法与 411/411。
+- 60b 浏览器序列末尾追加 v4_csv v4_goals v4_room_recovery，16/16。各组无失败、错误或跳过。43a 的短窗及 Windows 跳过项不计入本组。
+- 之后的 06e 另见上文。本次 34b 原先可用同一原件换标签增加检索对照样本。按原件字节摘要排除解释来源副本与对照重复件，显示排除数。日常搜索仍保留全部来源。检索、笔记与来源 15/15、跨版探针、411 JS、Chromium v4_documents 通过。不同字节不证明来源独立或真实学习。
+
 ## 当前检查点
 
-上一笔已回读提交 `23ecac5ed590fcd9c633c1e300c07f1c21967fae`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 60，记录独立 R6（23ecac5）与后续专项的不同范围。
+上一笔已回读提交 `f09cfe6c31de2fa6b4af706b3dfd1968c0a4539f`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一步优先 06/07 的过期轮次恢复、10 成果版本及 23 续领证据。E3 仍缺获准设备与专用存储、真实许可桥接及授权客户端，不得操作正式环境。

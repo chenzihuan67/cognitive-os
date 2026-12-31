@@ -246,10 +246,19 @@ def _compare(path, item):
         raise ValueError("unverified source text")
     term, alias = _terms(item["retrieval"], source["original"])
     baseline, extra = [], []
+    seen = {source["content_digest"]}
+    duplicates = 0
     for doc in docs.list_documents(path):
         if (doc["state"] != "accepted" or doc["retention"] != "long_term"
                 or doc["task"] == item["task_id"]):
             continue
+        # A new task, source label or version is not another independent sample.
+        raw = docs._read(docs._obj_path(path, "inputs", doc["input_hash"]), doc["input_hash"])
+        identity = digest(json.loads(raw)["text"].encode("utf-8"))
+        if identity in seen:
+            duplicates += 1
+            continue
+        seen.add(identity)
         for index, unit in enumerate(doc["units"]):
             text = unit["text"].casefold()
             if term not in text and alias not in text:
@@ -262,7 +271,7 @@ def _compare(path, item):
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
     return dict(baseline=baseline[:20], additional=extra[:20], truncated=max(len(baseline), len(extra)) > 20,
-                rule_digest=item["entry_digest"], automatic_application=False)
+                duplicate_documents=duplicates, rule_digest=item["entry_digest"], automatic_application=False)
 
 
 def command(path, args):
