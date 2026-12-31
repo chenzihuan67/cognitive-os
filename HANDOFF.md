@@ -561,6 +561,10 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_queue tests.test_studio 
 
 `python3 -B -m unittest tests.test_v4_nodes tests.test_a4_nodes_acp tests.test_a5_handoff tests.test_task_core tests.test_v4_workflow tests.test_v4_handoff` 35/35（1.343 s），0 失败、错误、跳过，git diff --check 通过。注册能力和每节点并发上限在 Core.claim 事务内核验，重启后未确认停止仍占容量。单个注册表内两节点竞争最后一个预算单位仅一次派发，重放、错输入和未领取不扣，跨协议误用拒绝。主机预算单位仅注册表生命周期内有效，实际费用未知，不能据此开启真实计费或跨进程预算续跑。
 
+### V4-19a VERIFIED · ACP v1 文本子集
+
+`python3 -B -m unittest tests.test_v4_nodes tests.test_a4_nodes_acp tests.test_a5_handoff tests.test_task_core tests.test_v4_workflow tests.test_v4_handoff tests.test_v4_acp` 41/41（1.579 s），0 失败、错误、跳过，git diff --check 通过。按 [初始化](https://agentclientprotocol.com/protocol/v1/initialization)、[建会话](https://agentclientprotocol.com/protocol/v1/session-setup)、[轮次](https://agentclientprotocol.com/protocol/v1/prompt-turn) 校正 A4/A5 的会话夹具。实际合成 stdio 子进程按步握手、对端发 sessionId、空临时 cwd、无 MCP 转授、重验授权、逐块收文本，拒绝错版、串会话、重复结束和非零退出。所有者取消后发 session/cancel，仍须核实停止才释放。临时目录不提供系统沙箱，argv 只准可信宿主选择，本阶段仅运行合成测试。同步调用，限文本子集，未验证 Antigravity 实机和真实计费。
+
 ## 当前检查点
 
-上一笔已回读提交 `2edcd18e3e98c92ce9b3e348713c535abe10dd38`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 19，离线 stdio 分步握手、流式输出、取消异常与会话隔离，运行 A4/A5 和 V4 节点测试。
+上一笔已回读提交 `73a34336e9be8792d06c8c0f43ea3960bd1328cc`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 34、35，查验已有认知实验与产品的对照、撤回和未见样本，优先复用资料和记录域。

@@ -23,7 +23,7 @@ for line in sys.stdin:
     if method == "initialize":
         resp = {"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": 1, "agentCapabilities": {}}}
     elif method == "session/new":
-        resp = {"jsonrpc": "2.0", "id": rid, "result": {"sessionId": msg["params"]["sessionId"]}}
+        resp = {"jsonrpc": "2.0", "id": rid, "result": {"sessionId": "fixture-session"}}
     elif method == "session/prompt":
         if mode == "crash":
             os._exit(73)

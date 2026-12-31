@@ -8,9 +8,11 @@ Strict boundaries:
   until explicit owner confirm_stopped.
 """
 from dataclasses import dataclass
+import asyncio
 import json
+import math
 import os
-import subprocess
+from tempfile import TemporaryDirectory
 import time
 from threading import RLock
 from uuid import uuid4
@@ -177,6 +179,9 @@ class NodeDriver:
     def _invoke(self, ticket, session, input_bytes):
         raise NotImplementedError
 
+    def _controlled(self, core, ticket, session, input_bytes):
+        return self._invoke(ticket, session, input_bytes)
+
     def execute_task(self, core, task, *, input_bytes, capability=None,
                      cost_units=1, explicit_cost_approved=False):
         if not isinstance(core, Core) or type(input_bytes) is not bytes:
@@ -199,7 +204,7 @@ class NodeDriver:
         if ticket is None:
             return None
         try:
-            output = self._invoke(ticket, session, input_bytes)
+            output = self._controlled(core, ticket, session, input_bytes)
             if type(output) is not bytes or not output:
                 raise ValueError("driver produced invalid output bytes")
             core.completed(ticket, self.node_id, pin, session, ticket.attempt, output)
@@ -220,6 +225,8 @@ class ACPStdioDriver(NodeDriver):
             raise ValueError("invalid driver argv")
         self.argv = list(argv)
         self.timeout = float(timeout)
+        if not math.isfinite(self.timeout) or not 0 < self.timeout <= 3600:
+            raise ValueError("invalid timeout")
 
     @staticmethod
     def _clean_env():
@@ -229,55 +236,96 @@ class ACPStdioDriver(NodeDriver):
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         return env
 
-    def _invoke(self, ticket, session, input_bytes):
-        with subprocess.Popen(
-            self.argv,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            env=self._clean_env(),
-        ) as proc:
-            try:
-                messages = [
-                    {"jsonrpc": "2.0", "id": 1, "method": "initialize",
-                     "params": {"protocolVersion": ACP_PROTOCOL_VERSION, "clientCapabilities": {}}},
-                    {"jsonrpc": "2.0", "id": 2, "method": "session/new",
-                     "params": {"sessionId": session, "taskId": ticket.task}},
-                    {"jsonrpc": "2.0", "id": 3, "method": "session/prompt",
-                     "params": {"sessionId": session,
-                                "prompt": [{"type": "text", "text": input_bytes.decode("utf-8")}]}},
-                ]
-                payload = "\n".join(json.dumps(m, ensure_ascii=False) for m in messages) + "\n"
-                stdout, stderr = proc.communicate(input=payload, timeout=self.timeout)
-                if proc.returncode != 0:
-                    raise RuntimeError(f"ACP process exited {proc.returncode}: {stderr.strip()[:200]}")
-                responses = {}
-                for line in stdout.splitlines():
-                    line = line.strip()
-                    if not line:
-                        continue
-                    obj = json.loads(line)
-                    if "id" in obj:
-                        responses[obj["id"]] = obj
-                for expected_id in (1, 2, 3):
-                    if expected_id not in responses or "error" in responses[expected_id]:
-                        raise ValueError(f"ACP handshake/prompt failed at step {expected_id}")
-                result = responses[3]["result"]
-                if type(result) is not dict or result.get("stopReason") != "end_turn":
-                    raise ValueError("ACP session did not complete with end_turn")
-                return json.dumps({
-                    "protocol": "acp",
-                    "node": self.node_id,
-                    "session": session,
-                    "result": result,
-                }, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            except Exception:
-                if proc.poll() is None:
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=2)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=2)
-                raise
+    def _controlled(self, core, ticket, session, input_bytes):
+        def current():
+            return core.dispatch_current(ticket, self.node_id, self.registration.pin)
+
+        with TemporaryDirectory(prefix="acp-") as cwd:
+            return asyncio.run(self._run(cwd, session, input_bytes.decode("utf-8"), current))
+
+    async def _run(self, cwd, session, prompt, current):
+        proc = await asyncio.create_subprocess_exec(
+            *self.argv, cwd=cwd, env=self._clean_env(), stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=65536)
+        try:
+            return await asyncio.wait_for(self._turn(proc, cwd, session, prompt, current), self.timeout)
+        finally:
+            if proc.returncode is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                await asyncio.wait_for(proc.wait(), 2)
+
+    async def _turn(self, proc, cwd, session, prompt, current):
+        async def send(method, params, rid=None):
+            message = {"jsonrpc": "2.0", "method": method, "params": params}
+            if rid is not None:
+                message["id"] = rid
+            proc.stdin.write(json.dumps(message, ensure_ascii=False).encode() + b"\n")
+            await proc.stdin.drain()
+
+        chunks = []
+        peer = None
+        received = 0
+
+        async def response(rid):
+            nonlocal received
+            while True:
+                if not current():
+                    if peer:
+                        await send("session/cancel", {"sessionId": peer})
+                        try:
+                            await asyncio.wait_for(proc.stdout.readline(), 0.25)
+                        except asyncio.TimeoutError:
+                            pass
+                    raise PermissionError("ACP execution no longer authorized")
+                try:
+                    line = await asyncio.wait_for(proc.stdout.readline(), .1)
+                except asyncio.TimeoutError:
+                    continue
+                if not line:
+                    raise RuntimeError("ACP peer disconnected")
+                received += len(line)
+                if received > 1024 * 1024:
+                    raise ValueError("ACP turn too large")
+                obj = json.loads(line.decode("utf-8"))
+                if type(obj) is not dict or obj.get("jsonrpc") != "2.0" or "error" in obj:
+                    raise ValueError("invalid ACP response")
+                if "id" in obj:
+                    if (type(obj["id"]) is not int or obj["id"] != rid or "method" in obj
+                            or type(obj.get("result")) is not dict):
+                        raise ValueError("unexpected ACP response")
+                    return obj["result"]
+                params = obj.get("params")
+                if (rid != 3 or obj.get("method") != "session/update" or type(params) is not dict
+                        or params.get("sessionId") != peer or type(params.get("update")) is not dict):
+                    raise ValueError("unexpected ACP notification")
+                update = params["update"]
+                content = update.get("content")
+                if (update.get("sessionUpdate") != "agent_message_chunk" or type(content) is not dict
+                        or content.get("type") != "text" or type(content.get("text")) is not str):
+                    raise ValueError("unsupported ACP update")
+                chunks.append(content["text"])
+
+        await send("initialize", {"protocolVersion": ACP_PROTOCOL_VERSION, "clientCapabilities": {}}, 1)
+        version = (await response(1)).get("protocolVersion")
+        if type(version) is not int or version != ACP_PROTOCOL_VERSION:
+            raise ValueError("unsupported ACP version")
+        await send("session/new", {"cwd": cwd, "mcpServers": []}, 2)
+        peer = (await response(2)).get("sessionId")
+        if not isinstance(peer, str) or not peer.strip() or len(peer) > 256:
+            raise ValueError("invalid ACP session")
+        if not current():
+            raise PermissionError("ACP dispatch revoked")
+        await send("session/prompt", {"sessionId": peer, "prompt": [{"type": "text", "text": prompt}]}, 3)
+        result = await response(3)
+        if result.get("stopReason") != "end_turn":
+            raise ValueError("ACP session did not complete with end_turn")
+        proc.stdin.close()
+        if await proc.stdout.read(1) or await proc.wait() != 0:
+            raise RuntimeError("ACP trailing data or abnormal exit")
+        return json.dumps({
+            "protocol": "acp", "node": self.node_id, "session": session,
+            "result": result, "text": "".join(chunks),
+        }, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")

@@ -1,0 +1,106 @@
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+
+from cognitive_os.task_core import Core, Request, digest
+from cognitive_os.task_core.nodes import ACPStdioDriver, NodeRegistration, NodeRegistry, Principal
+from init_instance import initialize
+
+
+PEER = """
+import json, os, pathlib, sys
+mode, trace = sys.argv[1:]
+def emit(**message):
+    print(json.dumps(dict(jsonrpc="2.0", **message)), flush=True)
+for line in sys.stdin:
+    m = json.loads(line)
+    method, params = m["method"], m["params"]
+    with open(trace, "a") as log:
+        print(method, file=log)
+    if method == "initialize":
+        emit(id=1, result={"protocolVersion": 9 if mode == "version" else 1})
+    elif method == "session/new":
+        assert params == {"cwd": os.getcwd(), "mcpServers": []}
+        emit(id=2, result={"sessionId": "peer-id"})
+    elif method == "session/prompt":
+        assert params["sessionId"] == "peer-id"
+        if mode == "wait":
+            continue
+        for word in ["甲", "乙"]:
+            emit(method="session/update", params={
+                "sessionId": "wrong" if mode == "cross" else "peer-id",
+                "update": {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":word}}})
+        emit(id=3, result={"stopReason":"end_turn"})
+        if mode == "duplicate":
+            emit(id=3, result={"stopReason":"end_turn"})
+        if mode == "exit":
+            os._exit(4)
+    elif method == "session/cancel":
+        assert "id" not in m and params == {"sessionId":"peer-id"}
+        emit(id=3, result={"stopReason":"cancelled"})
+"""
+
+
+class Transport(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.trace = root / "methods"
+        self.agent = root / "fixture.py"
+        self.agent.write_text(PEER, encoding="utf-8")
+        self.core = Core(initialize(root / "instance"), "owner", slots=2)
+        self.core.workflow("owner", "flow", "p", "goal")
+        pin = digest(PEER.encode())
+        until = int(time.time()) + 120
+        self.task = self.core.submit("owner", "r", Request(
+            "flow", "cpu.digest.v1", "input", digest(b"example"), until))
+        self.core.authorize("owner", self.task, "worker", pin, until)
+        self.reg = NodeRegistry()
+        self.reg.register_principal(Principal("p", "fixture"))
+        self.reg.register_node(NodeRegistration("worker", "p", ("cpu.digest.v1",), "acp_stdio", pin))
+
+    def execute(self, mode):
+        driver = ACPStdioDriver(self.reg, "worker", [
+            sys.executable, "-B", str(self.agent), mode, str(self.trace)], timeout=4)
+        return driver.execute_task(self.core, self.task, input_bytes=b"example")
+
+    def test_stream(self):
+        status, data = self.execute("ok")
+        self.assertEqual(status["state"], "review")
+        self.assertEqual(json.loads(data)["text"], "甲乙")
+
+    def rejected(self, mode):
+        with self.assertRaises((ValueError, RuntimeError)):
+            self.execute(mode)
+        self.assertEqual(self.core.status("owner", self.task)["state"], "unknown")
+        self.assertTrue(self.core.resources("owner"))
+
+    def test_version_prevents_prompt(self):
+        self.rejected("version")
+        self.assertEqual(self.trace.read_text().splitlines(), ["initialize"])
+
+    def test_cross_session(self):
+        self.rejected("cross")
+
+    def test_duplicate(self):
+        self.rejected("duplicate")
+
+    def test_abnormal_exit_after_response(self):
+        self.rejected("exit")
+
+    def test_cancel_notification_is_not_stop_evidence(self):
+        with ThreadPoolExecutor(1) as pool:
+            job = pool.submit(self.execute, "wait")
+            for _ in range(150):
+                if self.trace.exists() and "session/prompt" in self.trace.read_text():
+                    break
+                time.sleep(.01)
+            self.core.cancel("owner", self.task)
+            with self.assertRaises(PermissionError):
+                job.result(timeout=5)
+        self.assertIn("session/cancel", self.trace.read_text())
+        self.assertEqual(self.core.status("owner", self.task)["state"], "cancel_requested")
+        self.assertTrue(self.core.resources("owner"))

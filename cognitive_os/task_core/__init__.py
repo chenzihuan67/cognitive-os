@@ -378,6 +378,19 @@ class Core:
             self._transition(db, ticket.task, ticket.attempt, "running")
             return True
 
+    def dispatch_current(self, ticket, node, pin):
+        """Check the same running attempt before handing its input to a peer."""
+        with self._transaction(False) as db:
+            db.row_factory = sqlite3.Row
+            row, _, active = self._worker(db, ticket)
+            if row["state"] != "running" or (active["node"], active["pin"]) != (node, pin):
+                return False
+            try:
+                self._grant(db, row, node, pin)
+            except PermissionError:
+                return False
+            return True
+
     def heartbeat(self, ticket):
         with self._transaction() as db:
             db.row_factory = sqlite3.Row
