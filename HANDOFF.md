@@ -318,6 +318,14 @@ python3 -B -m unittest -v tests.test_a3_ollama_bridge
 ```
 实测 3/3 通过（0.928 s，0 失败/错误/跳过），`git diff --check` 无输出。本环境无真实 Ollama 引擎与 3090 GPU，实机验收步骤将统一纳入 A10 实机交接清单。
 
+### A4 VERIFIED · 多节点协作基础、主体/额度隔离与 ACP stdio 适配器（E1/E2 离线协议与子进程生命周期实测）
+
+新增 `cognitive_os/task_core/nodes.py`（`Principal`、`NodeRegistration`、`NodeRegistry`、`QuotaExhaustedError`、`NodeDriver`、`ACPStdioDriver`）：实现账号/计费主体隔离、滚动额度窗口与预算强制校验（额度耗尽抛 `QuotaExhaustedError` 绝不自动切号；`api_metered` 须双重显式批准）、零凭据复制的子进程隔离环境（仅保留最小系统环境变量）以及 ACP JSON-RPC 2.0 stdio（`initialize` → `session/new` → `session/prompt`）生命周期与崩溃/超时终止回收（转 `unknown` 持租约直至显式 `confirm_stopped`）。新增 `tests/test_a4_nodes_acp.py` 以真实 Python 子进程模拟 ACP 代理验证。
+```sh
+python3 -B -m unittest -v tests.test_a4_nodes_acp
+```
+实测 2/2 通过（1.197 s，0 警告/失败/错误/跳过），`git diff --check` 无输出。未调用任何真实付费或外部账号接口。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `5cc61fc8a1ba39d749c6c5f05742e0c1af6f9ab2`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A4`（多节点协作基础：`NodeDriver`、能力登记、账号/计费主体隔离、额度窗口、预算、任务派发/回执/取消/不确定态及 ACP 协议可替换适配器）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `fcc98e7285e0c6d3af813bf80811fdecd26552bf`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A5`（跨账号中立断点接力包与双模拟执行节点接续、断线、额度耗尽、迟到回执、并发冲突与证据篡改验证）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
