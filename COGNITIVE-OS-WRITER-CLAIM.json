@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-dot-20261231-taskfirst",
   "collaborator": "Personal ChatGPT",
   "claimedAt": "2026-12-31T14:28:57.967Z",
@@ -10,7 +10,10 @@
   "pr": 6,
   "experimentBranch": "experiment/task-first-workspace-20261231",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Implemented unified daily workspace and model center tabs, same-tab return from isolated tools, no default closed project, accessible desktop/tablet/mobile layouts. 401 Node tests, 26 exact host/unified Python tests, real browser Studio+SDXL smoke, synthetic TLS remote browser smoke, unified browser smoke and exact 6.2 MiB archive SHIP_HEALTH_OK. Earlier combined 220 Python checks passed; remote API tests passed aside from four host checks run while source changed, final host rerun passed. Independent candidate only; PR #6 and live running release unchanged. Owner explicitly authorized sign and actual acceptance. PR #6 now verified at exact candidate.",
-  "next": "Validate new task-first flow and store exact candidate; do not merge or publish before readiness.",
-  "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4"
+  "status": "Public sanitized 46-requirement capability register and task-first UX source committed and README entry linked. 401 Node, 50 Python, actual disposable local browser task-first + Studio/SDXL + synthetic TLS remote smoke pass. Browser reproduction caught and repaired draft loss when creating; no real inference or live Windows acceptance. PR #6 remains 97adf57.",
+  "next": "Task-first candidate is independent and not signed/published. Prior live actual download/remote status remains unresolved. User-facing acceptance must use real Windows, not screenshots. Further integrate verified file/workflow capabilities in bounded slices; keep cumulative register.",
+  "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
+  "releasedAt": "2026-12-31T14:31:07.739Z",
+  "experimentHead": "369968b48a3f5f4a78fd07dbbd51d0c7705422a0",
+  "experimentTree": "264c61533748da8495842ece9d701b2d771079cd"
 }
