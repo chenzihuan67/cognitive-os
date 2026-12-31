@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "antigravity-a1-a10-20261231-1912-62b64244",
   "collaborator": "Antigravity",
   "claimedAt": "2026-12-31T19:12:37.430Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Verified clean HEAD 48a7db1434f8e5abac1ef8fda92875bbc0e26b58. Claimed CAS lock for A1-A10.",
-  "next": "Execute A1 -> A10 incrementally with tests, remote readback, HANDOFF updates, then release CAS lock.",
+  "status": "A1-A10 isolated engineering chain completed and verified on dev/unified-task-core-20270101-t0b: 91/91 task_core+A2-A9 suite, 7/7 migration probe, 411/411 Node JS, 5/5 Linux Chromium browser suites, 246 frozen legacy regression (245 pass, 1 Win-only skip). Windows/RTX 3090 E3 real-device/account playbook published at docs/research/E3-WINDOWS-3090-HANDOFF-A10.md. No production, main, candidate, CI, Windows, or release changes.",
+  "next": "Read dev/unified-task-core-20270101-t0b/HANDOFF.md at bf0605cb6f8ea4090d6e0528b3e272e87dbc9f26 and docs/research/E3-WINDOWS-3090-HANDOFF-A10.md. Verify cold start and RELEASED lock before claiming CAS for Windows/3090 E3 verification.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "48a7db1434f8e5abac1ef8fda92875bbc0e26b58",
-  "experimentTree": "61fd9a3e61d36625a4d0de22d7fc09f38ec5dd9c",
-  "verifiedAt": "2026-12-31T19:05:05.152Z",
+  "experimentHead": "bf0605cb6f8ea4090d6e0528b3e272e87dbc9f26",
+  "experimentTree": "6bd63c94c71152079b9a53b0b928ee87b1f08bbb",
+  "verifiedAt": "2026-12-31T19:33:14.440Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -23,5 +23,6 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
+  "releasedAt": "2026-12-31T19:33:14.440Z"
 }
