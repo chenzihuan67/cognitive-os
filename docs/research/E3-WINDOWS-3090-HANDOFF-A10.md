@@ -16,34 +16,36 @@
 | G 学习与持续成长 | 01–04,09,11–14,17 | 保留既有研究与独立失败案例，不假接入 | 真实模型长期未见样本对照与清场边界 |
 | H 性能、升级与回退 | 01,02,24–26,29,38–46 | `tests.test_ship_studio_hold` + `tests.test_a8_update_recovery_faults` + 246 项冻结回归 | 真实 3090 `nvidia-smi` 功耗/吞吐采样、Windows 签名更新与回退 |
 
-## 2. Windows / RTX 3090 分权限、分风险可执行实机任务链
+## 2. Windows / RTX 3090 分权限验收条件
 
-执行前通用前置：确认 `coordination/cognitive-os-writer/COGNITIVE-OS-WRITER-CLAIM.json` 为 `RELEASED`；所有实机试验均在**全新独立临时实例目录**进行，禁止直接操作生产或旧私人实例。
+**当前无实机执行授权。** 以下供未来单独授权后核对。先核对 [HANDOFF](../../HANDOFF.md)、开发提交、前任停止和协调锁。工程写入须从 RELEASED 按 CAS 认领并回读。设备、实例、模型存储、许可、风险和停止条件均需在当次授权内。只用全新隔离临时实例与获准公开样本。禁止触碰生产或旧私人实例。
 
-### 第一档（零费用 / 只读与本机基础，低风险）
-- **前提条件**：Windows 10/11 + Python 3.12 + Node 22 + NVIDIA RTX 3090 驱动（`nvidia-smi` 可用）。
-- **执行命令**：
-  ```powershell
-  python -B -m unittest tests.test_studio_launch tests.test_task_core tests.test_t1b_isolated_verification tests.test_a8_update_recovery_faults
-  python -B -m cognitive_os.cli inventory
-  ```
-- **通过标准**：原 Linux 跳过的 Windows 控制台集成用例实际通过；`inventory` 真实读出 RTX 3090 显存与温度；`tasks.sqlite3` Windows `msvcrt.locking` 并发建库无冲突。
+### 第一档（隔离临时文件与只读硬件查询）
 
-### 第二档（本机免费引擎 / Loopback Ollama + RTX 3090，中低风险）
-- **前提条件**：本机 Ollama 仅监听 `127.0.0.1:11434`，网络可访问官方 `registry.ollama.ai`，RTX 3090 空闲。
-- **执行步骤**：
-  1. 在新空临时实例启用 `ollama_install_v1` / `ollama_infer_v1`，通过 `cognitive_os.task_core.ollama_bridge.OllamaBridge("127.0.0.1", 11434)` 拉取一个官方固定小模型并核验 `/api/show` SHA-256 摘要。
-  2. 拉取途中人为断网或中止 Ollama，核验任务转 `unknown`、三把租约保持、`ship_update.update_hold == "unresolved_tasks"`；确认进程停止后通过 `cli task-control` 执行 `confirm_stopped` 并调用 `delete_stopped_model` 清理。
-  3. 重新拉取成功并经独立 `review` + 显式许可后，执行一次 `infer_task`（`gpu.text.v1`），核验并发 ComfyUI/另一模型请求被 `gpu:0` 互斥阻塞。
-- **通过标准**：完整留存 `tasks.sqlite3` 事件链、真实 `nvidia-smi` 采样与无残留清理证据。
+Windows 10/11、Python 3.12、Node 22 或相容版本、RTX 3090 驱动和 nvidia-smi。记录实际版本、提交、退出码、失败及跳过，保留脱敏证据。
+
+~~~powershell
+python -B -m unittest -v tests.test_v4_portability tests.test_inventory tests.test_task_migration.Cli.test_simultaneous_initialization_chooses_one_authority tests.test_studio_launch tests.test_task_core tests.test_t1b_isolated_verification tests.test_a8_update_recovery_faults
+python -B -m cognitive_os.cli inventory
+~~~
+
+Windows 控制台用例须实际运行。在含中文及空格目录中通过 msvcrt.locking 只允许一个任务权威建库。锁持有进程退出后同一内核能重开，旧队列不能共存，冷备恢复后能读到原工作流。Linux spawn 仅为排练。inventory 需实际核对 RTX 3090 型号、显存与温度，缺测值写未知。模拟 CSV 仅验证解析。
+
+### 第二档（本机 Ollama 与 RTX 3090，当前阻塞）
+
+1. 新实例目录不能证明模型存储独占。先核实专用引擎、模型目录、环回端口、远端来源、标签、预期清单摘要、容量和网络授权。共享存储或存在同名未核对版本时停止。以下是待验结果，尚无一键执行链。
+2. [07a 桥接代码](../../cognitive_os/task_core/ollama_bridge.py) 使用 [GET /api/tags](https://docs.ollama.com/api/tags) 核验本地精确标签。拉取前允许不存在，成功后必须唯一且摘要相符。推理前后均核验，重复、别名冲突、远端模型或错版不采信。两次读数不能证明期间未换版。另需核对实际加载、卸载与显存。
+3. 仅在明确授权的隔离故障试验中，检查发送后失联进入 unknown，保留 gpu:0、engine:ollama 和 installer:0，升级检查返回 unresolved_tasks。对照原任务、尝试、会话、引擎和外部停机证据。只有所有者确认停止后才可按 [task-control](../../cognitive_os/task_core/control.py) 的 confirm_stopped 契约解除保护。进度 100%、超时与客户端退出均不证明引擎已停。
+4. **停止证明不授权删除。** delete_stopped_model 还要求可信宿主在整个操作期间持有绑定本次尝试的 exclusive_store，排除预存、共享和引用中的资产。当前默认没有此提供方，缺证时禁止清理或自动重拉，保留证据。合成安装目录的清理不能替代该证明。
+5. 真实拉取、独立验收、许可、推理和退出需分别取证。A3 适配器返回 review 不会自动登记为工作台可用模型，实际许可桥接仍待开发。GPU 互斥仅覆盖同一内核登记的使用方，外部进程需独立观测。
 
 ### 第三档（已授权外部账号 / 订阅或按量计费，中风险 — 需所有者显式授权）
 - **前提条件**：所有者本机已原生登录的 Codex / Antigravity 客户端，或具备组织资格的私有 Secure MCP Tunnel 账号（禁止复制凭据或自动切号）。
 - **执行步骤**：
-  1. 使用 `cognitive_os.task_core.nodes.ACPStdioDriver` 挂载本机原生 ACP 代理执行一个公开/合成小任务，核验额度读数、费用记录与零凭据环境变量隔离。
-  2. 启动 `python -B -m cognitive_os.task_core.mcp_server --instance <disposable>\instance.toml`（保持默认只读），先通过 `tunnel_readiness_check(bind_host="127.0.0.1")` 再接入私有 Secure MCP Tunnel，验证 ChatGPT 自定义 MCP / Dot 仅可只读查询 `task_core_list_jobs` / `task_core_status` / `task_core_handoff`。
+  1. 使用 `cognitive_os.task_core.nodes.ACPStdioDriver` 挂载本机原生 ACP 代理执行一个公开/合成小任务，先核实协议兼容性与进程隔离。临时目录不等于系统沙箱。V4-22a 只记录宿主预算单位，实际费用和订阅余量需另取可信读数，未获费用授权不得调用。
+  2. 启动 `python -B -m cognitive_os.task_core.mcp_server --instance <disposable>\instance.toml`（保持默认只读），此入口仅提供 stdio。`tunnel_readiness_check` 只检查参数，未建立隧道或验证身份。远程接入需另行授权、实现和验证。可先在本机检查只读查询 `task_core_list_jobs` / `task_core_status` / `task_core_handoff`。
   3. 导出 `handoff.build_package`，由第二个已授权实机账号在无上一账号末条回复条件下 `verify_package` 并接续未完成任务。
-- **通过标准**：独立账单/额度截图与 `handoff.verify_package` 摘要一致，拒绝任何未授权写入或公网暴露。
+- **通过标准**：使用独立取得的 expected_revision 核对接力包及本地权威快照。账单和额度独立核验，包摘要不证明账号身份或费用。仅留脱敏结论，禁止公开凭据、私人记录或账单截图。
 
 ### 第四档（受控签名更新与实机跨设备验收，高风险 — 严禁自动发布）
 - **前提条件**：所有者明确书面授权；保留上一签名候选 `work/oss-adoption-20261220`（`1a31a274f983b6ca3d4efb1be235dd1a3f24e91a`）可随时回退。

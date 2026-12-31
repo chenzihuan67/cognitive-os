@@ -623,6 +623,12 @@ E3 全部未获实机证据，隔离分支不能替换正式版。真实 Windows
 
 `python3 -B -m unittest tests.test_v4_continuation tests.test_v4_budget tests.test_v4_nodes tests.test_task_writes tests.test_v4_projects tests.test_v4_acp tests.test_a4_nodes_acp` 32/32（10.510 s），失败、错误、跳过均零。初测在只读事务内嵌套模拟重授权造成数据库锁，改为读取后领取前变更，精确断言拒绝过期版本。84−37 实算 47，48 拒绝，重开不重置预算，未选任务零尝试，写盘故障不续领。git diff --check 通过。
 
+### V4-57a · 实机前独占与冷备排练
+
+修正 [A10 实机手册](docs/research/E3-WINDOWS-3090-HANDOFF-A10.md) 的版本来源、误将停机等同于允许清理、误将参数检查等同于隧道可用等问题。默认无独占存储提供方，真实安装到许可桥接未完成。未对 Windows、GPU 或真实模型执行操作。
+
+Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 通过、1 跳过（Windows console integration）、0 失败或错误，6.146 s。新用例使用 spawn、中文和空格路径，跨进程竞争只有一个任务权威，临时持锁进程终止后原权威能重开，冷备恢复工作流一致。未执行硬件 inventory。git diff --check 通过。独立检出 9d3674c 的综合验收另见后续记录，初测有计时和队列同步错误，尚未计为通过。
+
 ## 当前检查点
 
-上一笔已回读提交 `b8d8e92f4088a2fe6d0456ee8d709062465284e6`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 60，独立远端检出本轮全部代码，复核旧路径、迁移、浏览器及新增域。
+上一笔已回读提交 `9d3674c99611548cbf1954d90f688dfe4205b425`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 60，核实 9d3674c 冷检出中旧队列管理锁和性能查询时间窗的测试时序。
