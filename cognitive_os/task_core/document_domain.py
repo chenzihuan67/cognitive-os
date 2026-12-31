@@ -6,6 +6,8 @@ Supports three explicit retention paths (Requirement #17):
   a verified abstract experience record (Requirement #12).
 - pure_delegation: task-only processing without promoting to long-term knowledge.
 """
+import csv
+import io
 import json
 import os
 from pathlib import Path
@@ -257,6 +259,7 @@ def review(core, task, *, attempt, artifact_digest, expected_units, accept, conf
     if (info["state"] != "review" or confirmed is not True or type(accept) is not bool
             or attempt != info["attempt"] or artifact_digest != info["artifact_digest"]):
         raise PermissionError("review mismatch")
+    integer(expected_units, 0)
     if accept and expected_units != info["unit_count"]:
         raise ValueError("independent unit count mismatch")
     output = _read(_obj_path(core.path, "outputs", attempt), artifact_digest)
@@ -340,10 +343,12 @@ def search(path, query, *, limit=20):
     for doc in list_documents(path):
         if doc["state"] != "accepted" or doc["retention"] == "pure_delegation":
             continue
-        for unit in doc.get("units", ()):
+        for index, unit in enumerate(doc.get("units", ())):
             if needle in unit["text"].casefold():
                 matches.append({
                     "task": doc["task"],
+                    "index": index,
+                    "input_hash": doc["input_hash"],
                     "source_label": doc["source_label"],
                     "version": doc["version"],
                     "retention": doc["retention"],
@@ -356,16 +361,66 @@ def search(path, query, *, limit=20):
     return matches
 
 
+def cite(path, task, *, index, input_hash, artifact_digest):
+    """Resolve an accepted result back to its original logical line or CSV record."""
+    integer(index, 0)
+    with selecting(path):
+        doc = inspect(path, task)
+        if (doc["state"] != "accepted" or doc["retention"] == "pure_delegation"
+                or doc["input_hash"] != input_hash or doc["artifact_digest"] != artifact_digest
+                or index >= len(doc.get("units", ()))):
+            raise PermissionError("citation is stale or unavailable")
+        raw = _read(_obj_path(path, "inputs", input_hash), input_hash)
+        content = json.loads(raw)["text"].encode("utf-8")
+        text = content.decode("utf-8-sig")
+        unit = doc["units"][index]
+        if doc["kind"] == "csv":
+            reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+            position = unit["location"]["record"]
+            integer(position)
+            try:
+                original = next((row for i, row in enumerate(reader, 1) if i == position), None)
+            except csv.Error as exc:
+                raise ValueError("invalid CSV") from exc
+            if original is None or original != json.loads(unit["text"]):
+                raise ValueError("record mismatch")
+        else:
+            lines = text.splitlines()
+            position = unit["location"]["line"]
+            integer(position, 1, len(lines))
+            original = lines[position - 1]
+            if original != unit["text"]:
+                raise ValueError("line mismatch")
+        return dict(task=task, location=unit["location"], source_label=doc["source_label"],
+                    version=doc["version"], original=original, content_digest=digest(content),
+                    input_hash=input_hash, artifact_digest=artifact_digest)
+
+
 def command(path, args):
     if type(args) is not dict:
         raise ValueError("invalid command")
     core = _owner_core(path)
     op = args.get("operation")
+    from .control import _fields
+    if op == "cite":
+        _fields(args, "task", "index", "input_hash", "artifact_digest")
+        return cite(path, args["task"], index=args["index"], input_hash=args["input_hash"],
+                    artifact_digest=args["artifact_digest"])
     if op == "list":
+        _fields(args, optional=("summary",))
+        if "summary" in args:
+            if args["summary"] is not True:
+                raise ValueError("expected summary")
+            return {"documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note")}
+                                  for doc in list_documents(path)]}
         return {"documents": list_documents(path)}
     if op == "search":
+        _fields(args, "query", optional=("limit",))
         return {"matches": search(path, args["query"], limit=args.get("limit", 20))}
     if op == "submit":
+        _fields(args, "request", "kind", "text", "deadline", optional=("retention", "source_label", "version"))
+        if type(args["text"]) is not str:
+            raise ValueError("expected UTF-8 text")
         return submit(
             core, args["request"],
             kind=args["kind"],
@@ -376,21 +431,26 @@ def command(path, args):
             version=args.get("version", "v1"),
         )
     if op == "inspect":
+        _fields(args, "task")
         return inspect(path, args["task"])
     if op == "authorize":
+        _fields(args, "task", "fingerprint", "pin", "until", "confirmed")
         return authorize(
             core, args["task"],
             fingerprint=args["fingerprint"], pin=args["pin"],
             until=args["until"], confirmed=args["confirmed"],
         )
     if op == "execute":
+        _fields(args, "task")
         return execute(core, args["task"])
     if op == "review":
+        _fields(args, "task", "attempt", "artifact_digest", "expected_units", "accept", "confirmed")
         return review(
             core, args["task"],
             attempt=args["attempt"], artifact_digest=args["artifact_digest"],
             expected_units=args["expected_units"], accept=args["accept"], confirmed=args["confirmed"],
         )
     if op == "clear_originals":
+        _fields(args, "task", "abstract_note", "confirmed")
         return clear_originals(core, args["task"], abstract_note=args["abstract_note"], confirmed=args["confirmed"])
     raise ValueError("unsupported documentTask operation")

@@ -492,6 +492,10 @@ V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安
 
 tests/test_v4_clearance.py 实测原始输入及提取全文均移除，新冷备逐文件无测试原文，旧请求重投不能恢复文件，保留摘要和经确认的抽象记录。删除中断或旧 B4 仅清输入时，屏蔽原文检索，阻止备份和升级，需再次显式确认同一记录。相同内容独立任务互不删除，纯代办不进资产搜索。此处为当前实例的逻辑清场，不覆盖历史备份、底层介质、其他任务、本人填写的摘要。旧记录缺证或共享时须单独核实，不自动处理。
 
+### V4-09a VERIFIED · 资料引用回查
+
+`python3 -B -m unittest tests.test_v4_clearance tests.test_a9_research_domain tests.test_b4_documents_assets tests.test_task_migration tests.test_a8_update_recovery_faults tests.test_v4_sources` 36/36（6.158 s），无失败、错误、跳过，git diff --check 通过。tests/test_v4_sources.py 用独立 UTF-8 BOM、CRLF、空行、带逗号换行的 CSV、同来源冲突版本验证。命中项按任务、输入摘要、产物摘要、条目索引回到重读的原件行或 CSV 逻辑记录，并计算原始字节摘要。错配、角色字段、篡改和已清场引用拒绝。不自动判断哪一版本是真实事实。
+
 ## 当前检查点
 
-上一笔已回读提交 `cdcee9ce50f91761854758dd628fb7f2c833939e`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 09 以 document_domain.py、inspection.py、overview.js 和 tests_browser 完成仅本机资料导入、预览、独立验收、引用回查。复跑 37a、浏览器专项和 Node，禁止上传真实私人资料。
+上一笔已回读提交 `74057f4b536bcb9fc8939d921e78c1b87cc6580b`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 09b，通过 inspection.py、overview.js 和 tests_browser 在真实本机页面导入自建 UTF-8 样本、授权、预览、独立验收、检索、回查。未授权真实文件、网络和发布。
