@@ -5,14 +5,22 @@ Reuses Core's single tasks.sqlite3 authority without creating a second scheduler
 - Deterministic cancel propagation to downstream dependent/child tasks.
 - Read-only DAG snapshot showing nodes, edges, and unmet dependencies.
 """
-from collections import deque
+from collections import defaultdict, deque
 import sqlite3
 import time
 
 from . import Core, fetch, identifier, inspection
 
 
+# Local scheduling policy, counted in admissions, not clock ticks or polling cycles.
+AGING_ADMISSIONS = 8
+
+
 def dag_snapshot(path, workflow):
+    return _snapshot(path, workflow, aging=False)
+
+
+def _snapshot(path, workflow, *, aging):
     identifier(workflow)
     nodes = {}
     order = []
@@ -41,9 +49,30 @@ def dag_snapshot(path, workflow):
                 "parent": parent,
             }
             order.append(row["id"])
+        if aging:
+            # Use the same read transaction for eligibility and ordering.
+            last = {}
+            recent = defaultdict(lambda: deque(maxlen=AGING_ADMISSIONS))
+            for task, kind, seq in db.execute(
+                    """SELECT e.task,e.kind,e.seq FROM events e JOIN tasks t ON t.id=e.task
+                    WHERE t.workflow=? AND e.kind IN ('authorized','accepted','admitted')
+                    ORDER BY e.seq""", (workflow,)):
+                if kind == "admitted":
+                    recent[nodes[task]["capability"]].append(seq)
+                else:
+                    last[task] = seq
     for tid in order:
         unmet = [d for d in nodes[tid]["dependencies"] if nodes.get(d, {}).get("state") != "accepted"]
         nodes[tid]["unmet_dependencies"] = unmet
+        if aging and not unmet and nodes[tid]["state"] in ("queued", "waiting_resource"):
+            node = nodes[tid]
+            try:
+                ready = max(last[k] for k in [tid, *node["dependencies"]])
+            except KeyError as exc:
+                raise ValueError("missing readiness event") from exc
+            admissions = recent[node["capability"]]
+            node["ready_seq"] = ready
+            node["aged"] = len(admissions) == AGING_ADMISSIONS and ready < admissions[0]
         # Failed prerequisites may still be retried by an explicit new grant.
         nodes[tid]["blocking_outcomes"] = {d: nodes[d]["state"] for d in unmet
             if nodes[d]["state"] in ("failed", "cancelled", "cancel_requested", "unknown")}
@@ -54,8 +83,13 @@ def dag_snapshot(path, workflow):
 
 
 def runnable_queue(path, workflow, *, now=None):
-    """Return authorized queued/waiting_resource tasks ready to run, ordered by (-priority, deadline, rowid)."""
-    snap = dag_snapshot(path, workflow)
+    """Old ready tasks first by readiness, then priority, deadline and registration.
+
+    A fresh grant or the final prerequisite acceptance starts a new wait.
+    Only admissions for the same capability within the workflow count.
+    This orders eligible selections, never overrides an owner's selected set.
+    """
+    snap = _snapshot(path, workflow, aging=True)
     now_ts = int(time.time()) if now is None else int(now)
     ready = [
         n for n in snap["nodes"]
@@ -63,7 +97,8 @@ def runnable_queue(path, workflow, *, now=None):
         and not n["unmet_dependencies"]
         and n["valid_until"] and n["valid_until"] > now_ts and n["deadline"] > now_ts
     ]
-    ready.sort(key=lambda n: (-n["priority"], n["deadline"], n["rowid"]))
+    ready.sort(key=lambda n: (not n["aged"], n["ready_seq"] if n["aged"] else 0,
+                              -n["priority"], n["deadline"], n["rowid"]))
     return ready
 
 

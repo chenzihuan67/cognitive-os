@@ -716,6 +716,10 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 其后 39a 在本机资料与引用页加入本人长期目标、理由、退出条件、按旧版恢复及终止历史。复用认知文件及摘要并发校验，64 版后保留退出，已退出只读。无自动模型采纳、调度或授权。tests.test_v4_goals、tests.test_v4_notes、tests.test_c2_c7_c9_workflow_cognition 共 12/12，含竞写、冷备复读、历史不一致拒绝；JS 411/411，Chromium v4_goals 与 v4_documents 通过。只证人工可逆，不代表自主发展。
 
+### V4-14a · 就绪队列等待顺序
+
+反例：持续新高优先级任务使旧任务无限后移。隔离策略初值为同工作流、同能力 8 次 admitted 后，按最后授权和全部依赖验收中的最晚事件排在未达阈值者之前。未到阈值沿用优先级、期限与登记顺序。重开保持，重新授权重算，未领取撤销不计，过期及依赖未完成排除，事件缺失拒绝。tests.test_v4_workflow、tests.test_c2_c7_c9_workflow_cognition、tests.test_v4_continuation、tests.test_v4_handoff、tests.test_task_core 共 38/38。只排序，不能扩大本人选集或预算，不证明跨能力、跨工作流或真实长期调度公平。
+
 ## 当前检查点
 
-上一笔已回读提交 `8d4355d320f157b9b70338d2e140747f61c55de9`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 14，以持久事件实测同一工作流持续高优先级到达下的公平性。
+上一笔已回读提交 `e7da9b1077ff7067be34454b041fbd10b99d5fcb`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 61，按架构和八路径核对实装前证据缺口。

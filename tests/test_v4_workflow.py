@@ -11,7 +11,8 @@ class Workflow(unittest.TestCase):
     def setUp(self):
         from init_instance import initialize
         root = Path(self.enterContext(TemporaryDirectory()))
-        self.core = Core(initialize(root / "core"), "owner")
+        self.config = initialize(root / "core")
+        self.core = Core(self.config, "owner")
         self.core.workflow("owner", "flow", "lab", "goal")
         self.pin = digest(b"driver")
         self.deadline = int(time.time()) + 1200
@@ -66,3 +67,56 @@ class Workflow(unittest.TestCase):
         self.assertEqual(result["cancelled"], [root, a, b, leaf])
         with self.assertRaises(ValueError):
             self.add("late", parent=root)
+
+    def test_admission_pressure_promotes_old_ready_tasks_not_blocked_or_renewed(self):
+        low = self.add("low")
+        second = self.add("second")
+        renewed = self.add("renewed")
+        dependency = self.add("dependency")
+        blocked = self.add("blocked", dependencies=(dependency,))
+        expiry = self.deadline - 300
+        expired = self.add("expires", until=expiry)
+        for i in range(8):
+            urgent = self.add("urgent" + str(i), priority=100)
+            self.assertEqual(dag.runnable_queue(self.core.path, "flow")[0]["task"], urgent)
+            self.core.cancel("owner", urgent)
+        for i in range(8):
+            urgent = self.add("rush" + str(i), priority=100)
+            self.assertEqual(dag.runnable_queue(self.core.path, "flow")[0]["task"], urgent)
+            ticket = self.core.claim(urgent, "local", self.pin)
+            self.core.cancel("owner", urgent)
+            self.assertTrue(ticket)
+        self.core.authorize("owner", renewed, "local", self.pin, self.deadline)
+        newest = self.add("latest", priority=100)
+        reopened = Core(self.config, "owner")
+        order = dag.runnable_queue(reopened.path, "flow", now=expiry)
+        self.assertEqual([n["task"] for n in order], [low, second, dependency, newest, renewed])
+        self.assertNotIn(expired, [n["task"] for n in order])
+        self.assertNotIn(blocked, [n["task"] for n in order])
+        ticket = self.core.claim(dependency, "local", self.pin)
+        self.core.dispatch(ticket, "local", self.pin, b"x", "session")
+        self.core.completed(ticket, "local", self.pin, "session", "answer", b"ok")
+        self.core.review("owner", dependency, ticket.attempt, b"ok", criteria_ref="verified",
+                         evidence_hash=digest(b"ok"), accept=True)
+        order = dag.runnable_queue(reopened.path, "flow", now=expiry)
+        self.assertEqual([n["task"] for n in order], [low, second, newest, renewed, blocked])
+
+    def test_waiting_resource_is_eligible_and_other_workflow_does_not_age_queue(self):
+        low = self.add("low")
+        self.core.workflow("owner", "other", "lab", "other_goal")
+        for i in range(8):
+            peer = self.core.submit("owner", "peer" + str(i), Request(
+                "other", "cpu.digest.v1", "sample", digest(b"x"), self.deadline))
+            self.core.authorize("owner", peer, "local", self.pin, self.deadline)
+            self.assertIsNotNone(self.core.claim(peer, "local", self.pin))
+            self.assertIsNone(self.core.claim(low, "local", self.pin))
+            self.core.cancel("owner", peer)
+        high = self.add("new", priority=100)
+        ready = dag.runnable_queue(self.core.path, "flow")
+        self.assertEqual([r["task"] for r in ready], [high, low])
+        self.assertEqual(ready[1]["state"], "waiting_resource")
+        self.assertFalse(ready[1]["aged"])
+        with self.core._transaction() as db:
+            db.execute("DELETE FROM events WHERE kind='authorized' AND task=?", (low,))
+        with self.assertRaisesRegex(ValueError, "readiness event"):
+            dag.runnable_queue(self.core.path, "flow")
