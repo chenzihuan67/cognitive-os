@@ -617,6 +617,12 @@ E3 全部未获实机证据，隔离分支不能替换正式版。真实 Windows
 
 `python3 -B -m unittest tests.test_v4_budget tests.test_v4_nodes tests.test_a4_nodes_acp tests.test_v4_acp tests.test_task_core tests.test_task_migration tests.test_instance_archive` 72/72（12.803 s），无失败、错误或跳过，git diff --check 通过。两个 spawn 进程竞争只一项进 review，另一项保持 queued，冷备恢复后额度仍耗尽。错输入和重放不扣，发前事件写失败整体回滚，发送超时保留租约和扣量，缺事件拒绝读取和备份。
 
+### V4-25a · 本机计算按授权续领
+
+可信宿主 cpu_batch.run 显式传选中快照、同一免费本机主体、确认和停止信号。限 1–64 项，按既有就绪顺序执行，续领前检查停止，领取事务核对授权修订。每次派发一主机单位，耗尽后停止，未知保留租约。独立 HTTP 授权、CLI 查结果及人工预期值验收。仅此宿主接口，未自动启动、转授、联网或改变单项操作。
+
+`python3 -B -m unittest tests.test_v4_continuation tests.test_v4_budget tests.test_v4_nodes tests.test_task_writes tests.test_v4_projects tests.test_v4_acp tests.test_a4_nodes_acp` 32/32（10.510 s），失败、错误、跳过均零。初测在只读事务内嵌套模拟重授权造成数据库锁，改为读取后领取前变更，精确断言拒绝过期版本。84−37 实算 47，48 拒绝，重开不重置预算，未选任务零尝试，写盘故障不续领。git diff --check 通过。
+
 ## 当前检查点
 
-上一笔已回读提交 `fe46d346e210082bddc6d9f7bd3989ad124784a9`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 25，限本机已授权、明确选定的任务，按原队列和持久预算验证续领与停止。
+上一笔已回读提交 `b8d8e92f4088a2fe6d0456ee8d709062465284e6`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 60，独立远端检出本轮全部代码，复核旧路径、迁移、浏览器及新增域。

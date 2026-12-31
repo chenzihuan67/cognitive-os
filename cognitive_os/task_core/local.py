@@ -20,6 +20,11 @@ def encode(values):
     return json.dumps(values, separators=(",", ":")).encode()
 
 
+def calculate(data):
+    answer = local.compute("difference", {"values": json.loads(data)})
+    return str(answer).encode("ascii")
+
+
 def execute(core, task, values, store):
     """The trusted domain store persists bytes at an immutable opaque reference."""
     data = encode(values)
@@ -31,8 +36,7 @@ def execute(core, task, values, store):
     if not core.dispatch(ticket, NODE, measured, data, session):
         return None
     try:
-        answer = local.compute("difference", {"values": json.loads(data)})
-        output = str(answer).encode("ascii")
+        output = calculate(data)
         store(ticket.attempt, output)
         return core.completed(ticket, NODE, measured, session, ticket.attempt, output)
     except Exception:

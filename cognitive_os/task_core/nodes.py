@@ -181,7 +181,7 @@ class NodeRegistry:
                     limit=principal.max_budget_units, remaining=max(0, principal.max_budget_units - used),
                     window_seconds=principal.window_seconds)
 
-    def _start_persistent(self, core, task, node, capability, data, units, approved):
+    def _start_persistent(self, core, task, node, capability, data, units, approved, revision):
         # One SQLite commit covers the attempt, resource leases, possible send and charge.
         # No driver I/O runs in this transaction. Unknown results remain charged.
         if core.path != self._budget_core.path:
@@ -190,7 +190,8 @@ class NodeRegistry:
         self._check_cost(principal, units, approved)
         with core._transaction() as db:
             ticket = core._claim(db, task, node.node_id, node.pin, capability=capability,
-                                 node_capabilities=node.capabilities, node_limit=node.max_concurrent)
+                                 node_capabilities=node.capabilities, node_limit=node.max_concurrent,
+                                 expected_revision=revision)
             if ticket is None:
                 return None
             if self._persistent_status(db, principal)["remaining"] < units:
@@ -270,7 +271,7 @@ class NodeDriver:
         return self._invoke(ticket, session, input_bytes)
 
     def execute_task(self, core, task, *, input_bytes, capability=None,
-                     cost_units=1, explicit_cost_approved=False):
+                     cost_units=1, explicit_cost_approved=False, expected_revision=None):
         if not isinstance(core, Core) or type(input_bytes) is not bytes:
             raise ValueError("invalid execution arguments")
         if capability is not None and capability not in self.registration.capabilities:
@@ -281,7 +282,7 @@ class NodeDriver:
         def start():
             ticket = core.claim(task, self.node_id, pin, capability=capability,
                                 node_capabilities=self.registration.capabilities,
-                                node_limit=self.registration.max_concurrent)
+                                node_limit=self.registration.max_concurrent, expected_revision=expected_revision)
             if ticket and core.dispatch(ticket, self.node_id, pin, input_bytes, session):
                 return ticket
             return None
@@ -289,7 +290,8 @@ class NodeDriver:
         with self.registry._lock:
             if self.registry._budget_core is not None:
                 started = self.registry._start_persistent(core, task, self.registration, capability,
-                                                          input_bytes, cost_units, explicit_cost_approved)
+                                                          input_bytes, cost_units, explicit_cost_approved,
+                                                          expected_revision)
                 if started is None:
                     return None
                 ticket, session = started
