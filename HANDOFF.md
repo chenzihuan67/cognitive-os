@@ -89,6 +89,15 @@ PYTHONDONTWRITEBYTECODE=1 python -m tests.probe_task_migration
 
 以上仅隔离后端准入，未打开 GUI 或实机。准入不通过不得在产品实例启用。禁止把此探针对未来行为的 5 个失败并入已通过的基线统计。
 
+### T1a-02 VERIFIED · 原路径独立对照
+
+干净目录 checkout `c2a16ceca850b7e0ffe3c2cf23585204169e1f68`，git diff --check 相对基线无输出。
+```sh
+PYTHONDONTWRITEBYTECODE=1 python -m unittest -v tests.test_queue.QueueTests.test_restart_hold_requires_local_stopped_receipt_without_replay tests.test_studio.TestStudio.test_idempotency_and_acceptance tests.test_studio.TestStudio.test_revocation_race tests.test_ship_studio_hold.StudioHold.test_late_task_blocks_qualified_selection_and_stays_unresolved tests.test_studio_personal_models.LocalModels.test_model_queue_serial_download_and_waiting_cancel tests.test_studio_personal_models.LocalModels.test_model_queue_uncertain_install_blocks_later_jobs tests.test_studio_personal_models.LocalModels.test_model_queue_restart_is_explicit_and_never_replays_old_running tests.test_studio_personal_models.LocalModels.test_clean_retry_preserves_history_and_refuses_any_residue tests.test_studio_personal_models.LocalModels.test_model_queue_requires_exact_owner_confirmation
+PYTHONDONTWRITEBYTECODE=1 python -m tests.probe_task_migration
+```
+旧路径关键子集 9/9 通过，2.683 s，失败、错误、跳过各 0。包含所有者停机、Studio 验收撤权、升级拦截、安装顺序、取消、不确定、显式恢复、清理和权限。这 9 项已包含在原 246 中，不另加。独立复跑准入仍为 2/7，5 未通过，0 跳过，退出 1，准确复现 T1a-01 的 5 个缺口。
+
 ## 当前检查点
 
-上一笔已回读提交 `e340021b9ccc4b17dcb60cf5fd9f90f972410722`。T1a-01 评估 VERIFIED，迁入 WIP。先独立验证旧 CLI、Studio、安装、升级及备份的原有关键边界，记录对照，禁止改生产或发布。下一开发单元为 CLI 首个领域映射和新旧权威互斥，范围 cognitive_os/task_core/ 与隔离 tests/，验收 T0b-01、原基线、T1a-01 命令。
+上一笔已回读提交 `c2a16ceca850b7e0ffe3c2cf23585204169e1f68`。T1a 迁入仍 WIP。下一项在独立克隆运行原 tests_browser/ 里的工作台、断线恢复与下载队列合成浏览器验收，记录结果，只更新本文件。不得安装模型、开放外部访问或发布。
