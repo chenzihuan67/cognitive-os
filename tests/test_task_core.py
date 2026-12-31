@@ -115,3 +115,89 @@ class Admission(Fixture):
             with self.assertRaises(PermissionError):
                 self.core.claim(task, NODE, PIN)
         self.assertFalse(self.core.resources(OWNER))
+
+
+class Execution(Fixture):
+    def start(self, **kwargs):
+        task = self.add(capability=TEXT, **kwargs)
+        ticket = self.core.claim(task, NODE, PIN)
+        self.assertTrue(self.core.dispatch(ticket, NODE, PIN, b"sample", "session"))
+        return ticket
+
+    def stop(self, ticket, actor=OWNER, session="session", verified=True):
+        self.core.confirm_stopped(actor, ticket.task, ticket.attempt, session=session,
+                                  evidence_hash=digest(b"owner record"), verified_stopped=verified)
+
+    def test_cancel_before_and_after_dispatch(self):
+        task = self.add("early")
+        ticket = self.core.claim(task, NODE, PIN)
+        self.core.cancel(OWNER, task)
+        with self.assertRaises(ValueError):
+            self.core.dispatch(ticket, NODE, PIN, b"sample", "ref")
+        self.assertFalse(self.core.resources(OWNER))
+        ticket = self.start()
+        self.core.cancel(OWNER, ticket.task)
+        self.assertFalse(self.core.heartbeat(ticket))
+        self.assertEqual(len(self.reopen().resources(OWNER)), 2)
+        self.stop(ticket)
+        self.assertEqual(self.core.status(OWNER, ticket.task)["state"], "cancelled")
+        self.assertFalse(self.core.resources(OWNER))
+
+    def test_unsent_mismatch_and_expiry(self):
+        for i, (node, pin, data) in enumerate(((NODE, PIN, b"other"), ("wrong", PIN, b"sample"),
+                                               (NODE, digest(b"x"), b"sample"), (NODE, PIN, b"sample"))):
+            task = self.add(str(i))
+            ticket = self.core.claim(task, NODE, PIN)
+            with patch("time.time", return_value=self.until if i == 3 else self.until - 1):
+                self.assertFalse(self.core.dispatch(ticket, node, pin, data, "ref"))
+            self.assertEqual(self.core.events(OWNER, task)[-2][2], "not_sent")
+            self.assertFalse(self.core.resources(OWNER))
+
+    def test_reopen_expiry_holds_sent_only(self):
+        ticket = self.start()
+        before = time.time_ns()
+        self.assertTrue(self.core.heartbeat(ticket))
+        self.assertEqual(self.reopen().recover(OWNER, before), 0)
+        cpu = self.add("unsent")
+        self.core.claim(cpu, NODE, PIN)
+        self.assertEqual(self.reopen().recover(OWNER, time.time_ns()), 2)
+        self.assertEqual(self.core.status(OWNER, cpu)["state"], "failed")
+        self.assertEqual(self.core.status(OWNER, ticket.task)["state"], "unknown")
+        self.assertIsNone(self.core.claim(self.add("install", INSTALL), NODE, PIN))
+        self.assertIsNone(self.core.claim(ticket.task, NODE, PIN))
+        self.assertEqual(self.core.recover(OWNER, time.time_ns()), 0)
+
+    def test_exact_proof_reauth_and_generation(self):
+        ticket = self.start(max_attempts=2)
+        self.core.lost(ticket)
+        for change in (dict(actor=NODE), dict(verified=1), dict(session="other")):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.stop(ticket, **change)
+        with self.assertRaises(ValueError):
+            self.stop(replace(ticket, attempt="old"))
+        self.assertEqual(len(self.core.resources(OWNER)), 2)
+        self.stop(ticket)
+        self.assertIsNone(self.core.claim(ticket.task, NODE, PIN))
+        self.core.authorize(OWNER, ticket.task, NODE, PIN, self.until)
+        new = self.core.claim(ticket.task, NODE, PIN)
+        with self.assertRaises(ValueError):
+            self.stop(ticket)
+        self.assertEqual({(r[1], r[2]) for r in self.core.resources(OWNER)}, {(2, new.attempt)})
+        self.core.recover(OWNER, time.time_ns())
+        with self.assertRaises(PermissionError):
+            self.core.authorize(OWNER, ticket.task, NODE, PIN, self.until)
+
+    def test_ticket_and_double_send(self):
+        task = self.add()
+        ticket = self.core.claim(task, NODE, PIN)
+        with self.assertRaises(PermissionError):
+            self.core.dispatch(replace(ticket, secret="x"), NODE, PIN, b"sample", "session")
+
+        def dispatch(core, _):
+            try:
+                return core.dispatch(ticket, NODE, PIN, b"sample", "session")
+            except ValueError:
+                return False
+
+        self.assertEqual(sum(self.race(range(4), dispatch)), 1)
+        self.assertNotIn(ticket.secret, repr(ticket) + str(self.core.events(OWNER, task)))

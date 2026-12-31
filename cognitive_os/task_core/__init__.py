@@ -135,8 +135,14 @@ class Core:
                     db.execute(statement)
                 db.execute("INSERT INTO authority VALUES(?,?)", (owner, slots))
                 db.execute("PRAGMA user_version=1")
-            elif version != 1 or db.execute("SELECT * FROM authority").fetchall() != [(owner, slots)]:
+                version = 1
+            if version not in (1, 2) or db.execute("SELECT * FROM authority").fetchall() != [(owner, slots)]:
                 raise PermissionError("authority mismatch")
+            if version == 1:
+                db.execute("""CREATE TABLE stops(
+                    attempt TEXT PRIMARY KEY REFERENCES attempts, source TEXT NOT NULL,
+                    evidence_hash TEXT NOT NULL, at INTEGER NOT NULL)""")
+                db.execute("PRAGMA user_version=2")
 
     @contextmanager
     def _transaction(self, write=True):
@@ -195,7 +201,7 @@ class Core:
             db.row_factory = sqlite3.Row
             row, spec = fetch(db, task)
             count = db.execute("SELECT count(*) FROM attempts WHERE task=?", (task,)).fetchone()[0]
-            if (row["state"] not in ("waiting_authorization", "failed") or row["revoked"]
+            if (row["state"] not in ("waiting_authorization", "failed", "queued", "waiting_resource") or row["revoked"]
                     or count >= spec["max_attempts"] or not time.time() < valid_until <= spec["deadline"]):
                 raise PermissionError("no authority or budget")
             revision = row["revision"] + 1
@@ -268,3 +274,128 @@ class Core:
             return db.execute("""SELECT seq,at,kind,attempt,receipt_ref FROM events
                                  WHERE task=? AND seq>? ORDER BY seq LIMIT ?""",
                               (task, cursor, limit)).fetchall()
+
+    @staticmethod
+    def _active(db, task, attempt):
+        row, spec = fetch(db, task)
+        active = db.execute("SELECT * FROM attempts WHERE task=? AND id=? AND ended IS NULL",
+                            (task, attempt)).fetchone()
+        if not active or row["current_attempt"] != attempt or row["revision"] != active["revision"]:
+            raise ValueError("stale attempt")
+        return row, spec, active
+
+    def _worker(self, db, ticket):
+        row, spec, active = self._active(db, ticket.task, ticket.attempt)
+        if not secrets.compare_digest(active["worker_hash"], digest(ticket.secret.encode())):
+            raise PermissionError("invalid ticket")
+        return row, spec, active
+
+    @staticmethod
+    def _transition(db, task, attempt, state):
+        db.execute("UPDATE tasks SET state=? WHERE id=?", (state, task))
+        db.execute("UPDATE attempts SET phase=? WHERE id=?", (state, attempt))
+        event(db, task, state, attempt)
+
+    @staticmethod
+    def _end(db, task, attempt, state, source, evidence_hash):
+        now = time.time_ns()
+        db.execute("INSERT INTO stops VALUES(?,?,?,?)", (attempt, source, evidence_hash, now))
+        db.execute("UPDATE attempts SET phase=?,ended=?,error=? WHERE id=?",
+                   (state, now, source if state == "failed" else None, attempt))
+        released = db.execute("UPDATE leases SET released=? WHERE attempt=? AND released IS NULL",
+                              (now, attempt))
+        if not released.rowcount:
+            raise ValueError("missing leases")
+        db.execute("UPDATE tasks SET state=? WHERE id=?", (state, task))
+        event(db, task, source, attempt, evidence_hash)
+        event(db, task, state, attempt)
+
+    def dispatch(self, ticket, node, pin, data, session):
+        """Commit the possible-send boundary before the trusted driver does I/O."""
+        with self._transaction() as db:
+            db.row_factory = sqlite3.Row
+            row, spec, active = self._worker(db, ticket)
+            if row["state"] != "admitted":
+                raise ValueError("already dispatched or stopped")
+            try:
+                self._grant(db, row, node, pin)
+                if type(data) is not bytes or digest(data) != active["input_hash"]:
+                    raise PermissionError("wrong input")
+                identifier(session)
+            except (ValueError, PermissionError):
+                self._end(db, ticket.task, ticket.attempt, "failed", "not_sent", row["fingerprint"])
+                return False
+            db.execute("UPDATE attempts SET session_ref=? WHERE id=?", (session, ticket.attempt))
+            self._transition(db, ticket.task, ticket.attempt, "running")
+            return True
+
+    def heartbeat(self, ticket):
+        with self._transaction() as db:
+            db.row_factory = sqlite3.Row
+            row, _, _ = self._worker(db, ticket)
+            if row["state"] not in ("running", "admitted"):
+                return False
+            db.execute("UPDATE leases SET heartbeat=? WHERE attempt=? AND released IS NULL",
+                       (time.time_ns(), ticket.attempt))
+            return True
+
+    def lost(self, ticket):
+        with self._transaction() as db:
+            db.row_factory = sqlite3.Row
+            row, _, _ = self._worker(db, ticket)
+            if row["state"] == "running":
+                self._transition(db, ticket.task, ticket.attempt, "unknown")
+
+    def recover(self, actor, stale_before_ns):
+        """Explicit sweep. Opening another client alone must not interrupt live work."""
+        self._owner(actor)
+        integer(stale_before_ns)
+        with self._transaction() as db:
+            rows = db.execute("""SELECT t.id,t.current_attempt,t.state,t.fingerprint FROM tasks t
+                JOIN leases l ON t.current_attempt=l.attempt WHERE l.released IS NULL
+                AND t.state IN ('admitted','running') GROUP BY t.id HAVING max(l.heartbeat)<?""",
+                              (stale_before_ns,)).fetchall()
+            for task, attempt, state, fingerprint in rows:
+                if state == "admitted":
+                    # Dispatch hasn't committed; any racing dispatch now fails.
+                    self._end(db, task, attempt, "failed", "not_sent", fingerprint)
+                else:
+                    self._transition(db, task, attempt, "unknown")
+            return len(rows)
+
+    def cancel(self, actor, task):
+        self._owner(actor)
+        with self._transaction() as db:
+            db.row_factory = sqlite3.Row
+            row, _ = fetch(db, task)
+            if row["state"] == "accepted":
+                raise ValueError("accepted result is immutable")
+            if row["revoked"]:
+                return
+            attempt = row["current_attempt"]
+            db.execute("UPDATE tasks SET revoked=1 WHERE id=?", (task,))
+            event(db, task, "revoked", attempt)
+            if row["state"] == "admitted":
+                self._end(db, task, attempt, "cancelled", "not_sent", row["fingerprint"])
+            elif row["state"] in ("running", "unknown"):
+                self._transition(db, task, attempt, "cancel_requested")
+            else:
+                db.execute("UPDATE tasks SET state='cancelled' WHERE id=?", (task,))
+                event(db, task, "cancelled", attempt)
+
+    def confirm_stopped(self, actor, task, attempt, *, session, evidence_hash, verified_stopped):
+        """Explicit owner attestation after checking the exact execution externally.
+
+        A driver callback, elapsed timeout or model output cannot call this as owner.
+        """
+        self._owner(actor)
+        check_hash(evidence_hash)
+        if verified_stopped is not True:
+            raise PermissionError("owner verification required")
+        with self._transaction() as db:
+            db.row_factory = sqlite3.Row
+            row, _, active = self._active(db, task, attempt)
+            if row["state"] not in ("unknown", "cancel_requested") or session != active["session_ref"]:
+                raise ValueError("wrong stop evidence")
+            self._end(db, task, attempt, "cancelled" if row["revoked"] else "failed",
+                      "owner_verified_stop", evidence_hash)
