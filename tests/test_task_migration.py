@@ -315,6 +315,17 @@ class Archive(Instance):
         with self.assertRaises(ValueError):
             self.validate()
 
+    def test_stop_must_match_event_after_release(self):
+        ticket = self.running()
+        self.core.lost(ticket)
+        self.core.confirm_stopped("owner", self.task, ticket.attempt, session="session",
+                                  evidence_hash=digest(b"checked"), verified_stopped=True)
+        self.validate()
+        with self.core._transaction() as db:
+            db.execute("UPDATE stops SET evidence_hash=?", (digest(b"unrelated"),))
+        with self.assertRaises(ValueError):
+            self.validate()
+
     def test_missing_index_or_unknown_version_not_upgraded(self):
         for i, sql in enumerate(("PRAGMA user_version=999", "DROP INDEX one_holder")):
             config, core, _ = fixture(self.root / str(i), "cpu.digest.v1")
@@ -386,6 +397,25 @@ class UpdateHold(Instance):
         with self.core._transaction() as db:
             db.execute("UPDATE leases SET released=1")
         self.assertEqual(self.hold(), "unresolved_tasks")
+
+    def test_release_timestamp_and_lease_set_must_match_stop(self):
+        ticket = self.core.claim(self.task, "fixture", digest(b"fixture"))
+        self.core.cancel("owner", self.task)
+        self.assertIsNone(self.hold())
+        for sql in ("UPDATE leases SET released=1", "UPDATE leases SET generation=0",
+                    "UPDATE stops SET source='driver_completed'",
+                    "DELETE FROM leases WHERE resource='gpu:0'", "DELETE FROM leases"):
+            with self.subTest(sql=sql):
+                with self.core._transaction() as db:
+                    db.execute("SAVEPOINT damage")
+                    db.execute(sql)
+                    from cognitive_os.task_core import inspection
+                    with self.assertRaises(ValueError):
+                        inspection.unresolved_snapshot(self.core.path, db)
+                    db.execute("ROLLBACK TO damage")
+        with self.core._transaction() as db:
+            db.execute("UPDATE leases SET released=1 WHERE attempt=?", (ticket.attempt,))
+        self.assertEqual(self.hold(), "state_unavailable")
 
     def test_no_engine_payload_access_or_writes(self):
         import sqlite3

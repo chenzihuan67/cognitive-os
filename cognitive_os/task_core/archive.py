@@ -106,7 +106,24 @@ def validate_task(db, row, owner, slots):
         else:
             require(stop and stop["at"] == attempt["ended"])
             check_hash(stop["evidence_hash"])
-        keys = {r[0] for r in db.execute("SELECT resource FROM leases WHERE attempt=?", (attempt["id"],))}
+            source = stop["source"]
+            matching = [tuple(r) for r in db.execute(
+                """SELECT kind,receipt_ref FROM events WHERE task=? AND attempt=?
+                AND kind IN ('driver_completed','owner_verified_stop','not_sent')""", (task, attempt["id"]))]
+            require(matching == [(source, stop["evidence_hash"])])
+            require((source == "not_sent") == (attempt["session_ref"] is None))
+            if source == "not_sent":
+                require(stop["evidence_hash"] == row["fingerprint"])
+            artifact = db.execute("SELECT task,origin,version,digest FROM artifacts WHERE attempt=?",
+                                  (attempt["id"],)).fetchone()
+            if source == "driver_completed":
+                require(attempt["phase"] == "review" and artifact and tuple(artifact) == (
+                    task, attempt["node"], revision, stop["evidence_hash"]))
+            else:
+                require(attempt["phase"] in ("failed", "cancelled") and not artifact)
+        leases = db.execute("SELECT resource,released FROM leases WHERE attempt=?", (attempt["id"],)).fetchall()
+        keys = {r[0] for r in leases}
+        require(len(keys) == len(leases) and all(r[1] == attempt["ended"] for r in leases))
         required = RESOURCES[request.capability]
         if required:
             require(keys == set(required))

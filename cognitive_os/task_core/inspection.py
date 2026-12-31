@@ -6,7 +6,7 @@ import os
 import sqlite3
 
 from ..private_state import state_database
-from . import Core, digest, identifier, integer, initialize_schema
+from . import Core, RESOURCES, digest, identifier, integer, initialize_schema
 
 LEGACY = ("jobs.sqlite3", "studio.sqlite3", "remote-access.sqlite3")
 CORE = "tasks.sqlite3"
@@ -180,8 +180,29 @@ def unresolved_snapshot(path, db):
     if db.execute("""SELECT 1 FROM attempts a LEFT JOIN stops s ON s.attempt=a.id
         WHERE s.attempt IS NULL OR s.at!=a.ended OR a.phase NOT IN ('review','failed','cancelled')
         OR s.source NOT IN ('driver_completed','not_sent','owner_verified_stop')
+        OR (s.source='driver_completed') != (a.phase='review')
         OR length(s.evidence_hash)!=64 OR s.evidence_hash GLOB '*[^0-9a-f]*' LIMIT 1""").fetchone():
         raise ValueError("missing stop evidence")
+    # Keep the update gate metadata-only. The archive reader checks the
+    # exact capability, session and receipt against the full event trail.
+    slots = db.execute("SELECT slots FROM authority").fetchone()[0]
+    groups = {frozenset(keys) for keys in RESOURCES.values() if keys}
+    groups.update(frozenset([f"cpu:{n}"]) for n in range(slots))
+    current = None
+    keys = set()
+    for attempt, resource, generation, released, ended in db.execute("""
+            SELECT a.id,l.resource,l.generation,l.released,a.ended FROM attempts a
+            LEFT JOIN leases l ON l.attempt=a.id ORDER BY a.rowid"""):
+        if current != attempt:
+            if current is not None and keys not in groups:
+                raise ValueError("incomplete lease group")
+            current, keys = attempt, set()
+        if (not resource or resource in keys or type(generation) is not int or generation < 1
+                or type(ended) is not int or released != ended):
+            raise ValueError("inconsistent lease release")
+        keys.add(resource)
+    if current is not None and keys not in groups:
+        raise ValueError("incomplete lease group")
     return False
 
 
