@@ -363,6 +363,14 @@ python3 -B -m unittest tests.test_instance_archive tests.test_ship_studio_hold
 ```
 实测：A8 专项 3/3（1.119 s）、冷备与升级保护既有套件 17/17（9.266 s），均零失败/错误/跳过；`git diff --check` 无输出。保留原签名信任链，未创建新发布。
 
+### A9 VERIFIED · 盘活既有研究资产（隔离文档解析领域接入 `task_core`，E1/E2）
+
+审查既有实验与领域资产后，选定已具备独立 `-I` 隔离工作进程与资源上限的 `cognitive_os/file_parsers.py`（零第三方依赖格式 `txt`/`md`/`csv`），新增 `cognitive_os/task_core/document_domain.py` 桥接至 `Core` 独立 CPU 槽（`cpu.digest.v1`、`isolated_document_extract_v1`），强制显式授权、源码 pin 校验、独立单元数复核与拒绝未认证格式（`pdf`/`docx`/`xlsx`/`exe`）。新增 `tests/test_a9_research_domain.py` 以仓库公开非敏感样本 `docs/architecture.md` 与确定 CSV 样本对照直接 `file_parsers.worker_extract` 复验结果完全一致。未将未验证的学习、视听或实验报告冒充产品能力。
+```sh
+python3 -B -m unittest -v tests.test_a9_research_domain
+```
+实测 2/2 通过（0.910 s，0 失败/错误/跳过），`git diff --check` 无输出。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `ebed6cbebc06306ce3dcdb9f083e6f03600d33ae`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进 `A9`（盘活已有可验证研究能力：审查并桥接 `cognitive_os/file_parsers.py` 受控文档解析子进程至 `task_core` 领域适配器，使用仓库内非敏感公开样本对照复验）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔远端已回读提交 `4743b2d2d323e176e1379953c36e829d7bd2477b`；当前由 `antigravity-a1-a10-20261231-1912-62b64244` 持锁推进 A1 → A10。下一小步推进收官 `A10`（全套统一内核与 A2–A9 联合复验、411 项 Node、5 项真实 Chromium 浏览器验收、246 项冻结旧回归，产出 Windows/3090 分权分风险实机交接手册，随后安全释放 CAS 写锁）。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
