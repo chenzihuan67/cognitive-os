@@ -4,6 +4,15 @@ const remote = document.querySelector('meta[name="remote-role"]')?.content;
 const key = remote ? document.querySelector('meta[name="remote-csrf"]').content : location.hash.slice(1) || sessionStorage.session;
 history.replaceState(null, "", "/");
 if (key&&!remote) sessionStorage.session = key;
+// The launcher can reopen the same browser tab using a fresh session fragment.
+// Hash-only navigation does not rerun the script; never keep using the old key.
+// The server is still the authority for the new fragment.
+if(!remote)window.addEventListener("hashchange",()=>{
+  const next=location.hash.slice(1);
+  if(!next)return;
+  if(next===key){history.replaceState(null,"","/");refresh().catch(problem)}
+  else location.reload();
+});
 
 const paths = {
   studio:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -79,9 +88,9 @@ async function requestStudio(action,args,keepalive=false,signal=undefined) {
     res=await fetch("/api",{method:"POST",keepalive,signal,headers:{"X-Session":key,"Content-Type":"application/json"},body:JSON.stringify({action,args})});
   }catch{
     $("connection").textContent="连接中断";
-    throw Error("工作台连接中断，请重新打开启动窗口提供的页面。先核对任务状态，避免重复提交。");
+    throw Object.assign(Error("工作台连接中断，请重新打开启动窗口提供的页面。先核对任务状态，避免重复提交。"),{connectionLost:true});
   }
-  if(res.status===403)throw Error("会话已失效，请从当前启动窗口重新打开工作台。");
+  if(res.status===403)throw Object.assign(Error("会话已失效，请从当前启动窗口重新打开工作台。"),{sessionRejected:true});
   const data=await res.json();
   if(!res.ok){
     const error=Error(data.error||"请求未完成，请查看任务详情");
@@ -101,6 +110,9 @@ async function requestStudio(action,args,keepalive=false,signal=undefined) {
 }
 function problem(e){
   if(locked)return;
+  if(!remote&&(e.sessionRejected||e.connectionLost)&&$("connectionHelp")&&!$("connectionHelp").hidden){
+    tell();$("connectionHelp").scrollIntoView({block:"nearest"});return;
+  }
   if($("panel").open){
     $("preview").querySelector(".error")?.remove();
     $("preview").prepend(el("p",e.message,"error"));$("preview").scrollTop=0;
@@ -815,7 +827,7 @@ function controls(){
   const noEncoder=kind==="video"&&device.ffmpeg===false;
   $("fileNotice").hidden=!noEncoder;
   $("fileNotice").textContent=noEncoder?"当前未找到 FFmpeg，需将可信的 FFmpeg 加入 PATH 后重启工作台。":"";
-  const blocked=sending||unsupported||!project()||project().closed||missing||noEncoder||localPending?.held(pid)||
+  const blocked=state.local_connection_hold||sending||unsupported||!project()||project().closed||missing||noEncoder||localPending?.held(pid)||
     stale||loads.length||unloading||(engineChoice(kind)&&!selected);
   $("submit").disabled=Boolean(blocked||block||other||unconfirmed||(low&&engineChoice(kind))||
     (remote==="personal"&&kind==="import"&&device.engine?.available===null));
@@ -1274,7 +1286,7 @@ function openNewWork(){
 $("startWork").onclick=openNewWork;
 $("cancelCreate").onclick=()=>{creating=false;revision++;change++;draw()};
 async function createWork(title,targetKind){
-  if(creatingRequest||!displayedSeq||locked)return;
+  if(creatingRequest||!displayedSeq||locked||state.local_connection_hold)return;
   creatingRequest=true;draw();
   const epoch=revision,edit=change,savedTitle=$("title").value;
   const current=()=>epoch===revision&&edit===change&&!$("welcome").hidden&&$("title").value===savedTitle;
@@ -1342,7 +1354,25 @@ bind($("close"),async()=>{
   if(pid===id)tell("已结项，已保留成果仍可下载");
 });
 async function refresh(go){
-  const seq=++syncSeq, data=await api("snapshot");
+  const seq=++syncSeq;
+  let data;
+  try{data=await api("snapshot")}
+  catch(e){
+    // Only a current local snapshot refusal can change the connection state.
+    // No token or address is fabricated; a fresh successful read is required.
+    if(!remote&&!locked&&seq===syncSeq&&(e.sessionRejected||e.connectionLost)){
+      state.local_connection_hold=true;
+      $("connection").textContent=e.sessionRejected?"会话已失效":"连接中断";
+      $("connectionHelpTitle").textContent=e.sessionRejected?"此页面已失去本机会话":"暂时无法连接本机工作台";
+      $("connectionHelpText").textContent=e.sessionRejected?
+        "请从 Windows 当前启动窗口重新打开工作台。这通常是旧页面或更新后会话失效，不需要重新安装软件。未核实的旧状态不能用于提交新任务。":
+        "保留当前输入。先确认本机程序仍在运行，然后重新核对连接。未核对原任务之前不要重复发送。";
+      $("connectionHelp").hidden=false;
+      $("create").disabled=true;$("submit").disabled=true;$("queue").disabled=true;
+      document.querySelectorAll("[data-start-kind]").forEach(b=>b.disabled=true);
+    }
+    throw e;
+  }
   if(seq!==syncSeq)return;
   const target=go?.();
   applySnapshot(data,seq,target&&data.projects.some(p=>p.id===target&&!p.closed)?target:null);
@@ -1388,6 +1418,7 @@ function applySnapshot(data,seq,go){
     deviceInfo();
   }
   displayedSeq=seq;
+  if($("connectionHelp"))$("connectionHelp").hidden=true;
   localPending?.observe(seq,state.tasks);
   $("connection").replaceChildren(el("i","","dot on"),remote==="test"?"远程测试已连接":remote?"私人远程已连接":"本机已连接");
   if(go||(!project()&&pid)||(!pid&&seq===1)){
@@ -1399,6 +1430,7 @@ function applySnapshot(data,seq,go){
   }else{draw()}
 }
 bind($("refresh"),()=>refresh());
+bind($("connectionRetry"),async()=>{await refresh();await scan(true)});
 async function decide(t,action,note=""){
   await api("decide",{ident:t.id,action,note});
   if($("panel").open)$("panel").close();
@@ -2251,8 +2283,8 @@ function draw(){
   $("projectName").textContent=choosing?"开始工作":project()?.title||"私人空间";
   $("close").hidden=choosing||!project()||project().closed;
   $("compose").hidden=choosing||!project()||project().closed||!(view==="studio"||view==="models"&&modelTab==="runtime");
-  $("create").disabled=creatingRequest||!displayedSeq||locked;
-  document.querySelectorAll("[data-start-kind]").forEach(b=>b.disabled=creatingRequest||!displayedSeq||locked);
+  $("create").disabled=creatingRequest||!displayedSeq||locked||Boolean(state.local_connection_hold);
+  document.querySelectorAll("[data-start-kind]").forEach(b=>b.disabled=creatingRequest||!displayedSeq||locked||Boolean(state.local_connection_hold));
   $("version").textContent=state.build?"Git · "+state.build:"Studio 02";
   $("taskPanel").hidden=choosing||!project()||view==="rooms"||view==="models"&&modelTab!=="runtime";
   $("noProject").hidden=!(["tasks","library"].includes(view)&&!project()||view==="models"&&modelTab==="runtime"&&(!project()||project().closed));

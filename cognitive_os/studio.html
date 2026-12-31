@@ -66,6 +66,10 @@
   <main>
     <div class="row spread headline"><h1 id="heading">AI 工作台</h1><button id="topDevice" data-icon="chip">设备详情</button></div>
     <div id="status" role="status" aria-live="polite"></div>
+    <section id="connectionHelp" class="card workspace-attention" hidden>
+      <h2 id="connectionHelpTitle"></h2><p id="connectionHelpText" role="status"></p>
+      <button id="connectionRetry" type="button" class="primary" data-icon="refresh">重新核对连接</button>
+    </section>
     <section id="localRecovery" class="card" role="status" hidden></section>
     <p id="reviewNumber" role="status" hidden></p>
     <nav id="modelSections" class="row model-tabs" aria-label="模型中心分类" hidden>

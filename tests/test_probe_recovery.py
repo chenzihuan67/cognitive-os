@@ -30,7 +30,7 @@ class ProbeRecovery(unittest.TestCase):
         reopened.probe.assert_not_called()
         s = reopened.status()
         self.assertEqual((s["active"], s["pending"], s["trial"]), (OLD, None, None))
-        self.assertEqual(s["releases"][0]["state"], reason)
+        self.assertEqual(next(row for row in s["releases"] if row["commit"]==NEW)["state"], reason)
 
     def test_process_loss_before_receipt(self):
         code = """import sys, os
@@ -80,11 +80,27 @@ s.qualify(sys.argv[2])
         self.assertEqual((s["pending"], s["active"]), (OTHER, OLD))
         self.assertEqual([r["state"] for r in s["releases"]], ["staged", "superseded"])
 
+    def qualified_old(self):
+        # Ordinary restart now requires the exact previous qualification record.
+        # Frozen fake digests are enough only because validate is mocked here.
+        with closing(self.store.db()) as db, db:
+            db.execute("INSERT INTO releases VALUES(?,?,?,'qualified')", (OLD, "old-tree", "old-digest"))
+
+    def test_restart_does_not_execute_unqualified_selected_version(self):
+        from unittest.mock import patch
+        from cognitive_os import ship_update as update
+        with patch.object(update, "update_hold", return_value="hold"), \
+                patch.object(update.subprocess, "Popen") as launch:
+            with self.assertRaisesRegex(ValueError, "Selected version has no qualification record"):
+                update._supervise(self.store, self.instance.parent, self.instance.parent, [], None, None, True)
+        launch.assert_not_called()
+
     def test_supervisor_starts_old_only_after_timeout(self):
         import io
         from unittest.mock import patch
         from cognitive_os import ship_update as update
 
+        self.qualified_old()
         self.store.probe = Mock(side_effect=subprocess.TimeoutExpired("synthetic", 60))
         self.store.validate = Mock(return_value=self.instance.parent)
         child = Mock(stdin=io.StringIO(), stdout=io.StringIO("SHIP_MANAGED_READY\n"))
@@ -95,7 +111,7 @@ s.qualify(sys.argv[2])
             self.assertEqual(update._supervise(self.store, self.instance.parent,
                                                self.instance.parent, [], None, None, True), 0)
         self.store.probe.assert_called_once_with(NEW)
-        self.store.validate.assert_called_once_with(OLD)
+        self.store.validate.assert_called_once_with(OLD, record=("old-tree", "old-digest"))
         launch.assert_called_once()
         self.assertEqual(launch.call_args.kwargs["env"]["COGNITIVE_SHIP_RELEASE"], OLD)
         self.stopped("timed_out")
@@ -117,6 +133,7 @@ s.qualify(sys.argv[2])
         from cognitive_os import ship_update as update
 
         stop = Event()
+        self.qualified_old()
         self.store.probe = Mock(side_effect=lambda _: stop.set() or True)
         self.store.validate = Mock(return_value=self.instance.parent)
         child = Mock(stdin=Mock(), stdout=io.StringIO("SHIP_MANAGED_READY\n"))

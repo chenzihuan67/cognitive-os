@@ -39,3 +39,8 @@
 ### 下载交互专项：背景更新不干扰正在做的事
 参考 [W3C WCAG 4.1.3](https://www.w3.org/WAI/WCAG22/Understanding/status-messages)、[Carbon 通知](https://www.carbondesignsystem.com/building-blocks/core/patterns/notification/guidelines) 和 Jan 模型下载状态的设计。原下载状态轮询每 1.5 秒整体重建队列，历史展开和键盘焦点容易被打断，且早于取消操作发起的查询可能晚于取消回执返回。新版仅在显示证据变化时重绘，原历史展开和仍有效的同一操作焦点保留；读请求跨过本地确认动作后失效，下一次读取重新确认。状态读取中断明确标出上次记录，不把旧值冒充实时进展；非法字节范围不显示百分比。没有更改下载协议、许可、取消条件或自动清理策略。
 新增 `tests_browser.download_queue_interaction` 在真实隔离工作台中模拟队列进度、失败读回、延迟旧回执和取消回执，验证稳定交互且无实际下载、授权、重复提交。此测试是 E2 的交互证据，不是 Windows 网络/模型实测。
+
+### 会话失效与重开路径专项
+对照 [Carbon 登录错误](https://www.carbondesignsystem.com/building-blocks/core/patterns/login)、[Apple Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)；原本机页面在旧会话的实际 403 后保留“连接中”，用户难以分辨是不是需要重装。真实浏览器先打开无会话的同源地址，再打开原启动器地址，发现 hash-only 同文档导航没有重新读取新会话片段。现在原启动器在同一标签重开时会重新加载提供的新片段（仍由服务器独立核验，不创建或恢复凭据）；同一片段只重新核对。当前会话读取失败显示明确指引，阻止未核验时新建工作和新任务提交，连接恢复后保留原草稿。真实 403、同标签新会话、断线后读取验证及原草稿保留均由 `tests_browser.connection_recovery` 验收；没有绕过远程身份、所有者签名或任务回执，也没有安装或删除文件。
+
+整库回归还暴露了两个继承问题：升级恢复的两项测试没有构造后来新增的旧版本资格记录，且基线可复现。已改为真实的测试账本记录，另增无资格记录不得启动的负向断言，运行时资格和签名校验未变。可选 PDF 几何实验实测环境的 pdfplumber 0.11.9 与程序要求 0.11.11 不一致；程序应继续拒绝未限定的依赖版本，不能通过放宽校验骗取通过。可选实验需要按既有隔离版本清单单独验收。
