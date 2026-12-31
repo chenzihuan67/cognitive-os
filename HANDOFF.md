@@ -454,6 +454,12 @@ PYTHONDONTWRITEBYTECODE=1 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome bash
 
 未改生产入口、`main`、候选分支 `work/oss-adoption-20261220`、签名发布、Windows 实例或新增 CI。
 
+### V4-00 VERIFIED · 干净恢复和实际路径审计
+
+全新浅克隆 6ba300720bdc8248bee6fcbec785806b7cb7e0b3，父 f0f536df371202564287614b62686be93f4d52b3，树 c9aba0fa3315cb9134c771ac0a49abeaaaec541d。上述 V3 末尾四条命令，Python 96/96（14.905 s），探针 7/7，JS 411/411（1653.632498 ms），Chromium 7/7，均无失败或跳过。仅浏览器路径改为仓库外 @sparticuz/chromium@133.0.0 解压的 Linux Chromium 133.0.6943.0。前后 git status --porcelain 空。写锁认领 aa6c1ef7f270f8b50835dc440be8cb77f430d5c9，实时锁为准。核过 PR #6 草稿及原候选、47 项与八条路径。
+
+V3 完结仅指测试集。tests_browser/b8_eight_journeys.py 从后端预置安装，页面对话仅到授权撤销。dialogue.command 和 control.install_command 均无执行入口，不能切换生产。无真实 GPU、Ollama 或设备证据。
+
 ## 当前检查点
 
-上一笔远端已回读提交 `f0f536df371202564287614b62686be93f4d52b3`。本提交完成后立即按单写者 CAS 协议释放锁 `antigravity-v3-bc-20261231-1936-62b64244` 并回读确认。后续接手人请对照 `docs/research/E3-WINDOWS-3090-HANDOFF-A10.md` 在真实 Windows + RTX 3090 + 本机 Ollama + 已授权外部账号/Mac/iPad 环境按四档推进 E3 实机验收与剩余 C 阶段实机深化。保留全部 47 项及原有功能，禁生产变更、主干/候选修改、发布与新增 CI。
+上一笔已回读提交 `6ba300720bdc8248bee6fcbec785806b7cb7e0b3`。V4 [64 项逐条状态和缺口](docs/research/V4-64.md)，整体 WIP。下一项 06，在 task_core/dialogue.py、workspace.py 及 tests 下验证本机受控会话，禁止客户端指定引擎、路径和角色。复跑 python3 -B -m unittest tests.test_b3_dialogue 和新增案例。
