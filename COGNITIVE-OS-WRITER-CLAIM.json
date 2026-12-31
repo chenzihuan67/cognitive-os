@@ -1,19 +1,16 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-20261231-unified-release",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-20261231-taskfirst",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T14:00:18.507Z",
-  "scope": "Owner explicitly authorizes signing publication and actual acceptance of verified unified workspace candidate; no main merge or new workflow.",
+  "claimedAt": "2026-12-31T14:28:57.967Z",
+  "scope": "Cumulative requirement/capability register and task-first UI experiment, isolated branch only, no change to current signed release.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "97adf570ea7c03b0aa285e318ebfdd138d3c1c6c",
   "pr": 6,
-  "experimentBranch": "experiment/unified-workspace-20261231",
+  "experimentBranch": "experiment/task-first-workspace-20261231",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "experimentHead": "97adf570ea7c03b0aa285e318ebfdd138d3c1c6c",
-  "experimentTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
   "status": "Implemented unified daily workspace and model center tabs, same-tab return from isolated tools, no default closed project, accessible desktop/tablet/mobile layouts. 401 Node tests, 26 exact host/unified Python tests, real browser Studio+SDXL smoke, synthetic TLS remote browser smoke, unified browser smoke and exact 6.2 MiB archive SHIP_HEALTH_OK. Earlier combined 220 Python checks passed; remote API tests passed aside from four host checks run while source changed, final host rerun passed. Independent candidate only; PR #6 and live running release unchanged. Owner explicitly authorized sign and actual acceptance. PR #6 now verified at exact candidate.",
-  "next": "Original isolated signer request, no new workflow; Windows actual state and remote login remain open.",
-  "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
-  "releasedAt": "2026-12-31T14:00:33.431Z"
+  "next": "Validate new task-first flow and store exact candidate; do not merge or publish before readiness.",
+  "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4"
 }
