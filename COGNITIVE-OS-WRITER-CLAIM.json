@@ -1,17 +1,17 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "personal-dot-20270101-final-night",
+  "state": "CLAIMED",
+  "claimId": "personal-dot-20270101-final-approved-publication",
   "collaborator": "Personal ChatGPT",
-  "claimedAt": "2026-12-31T16:25:13.022Z",
-  "scope": "Owner-directed closeout: finish explicit conversation resume, final handoff, verify frozen candidate and release; no new development after publication.",
+  "claimedAt": "2026-12-31T16:28:21.321Z",
+  "scope": "Owner explicitly authorized the final night release. Promote exact frozen 1a31a27 to original PR #6 via fast-forward; no main/workflow/secret changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
   "pr": 6,
   "experimentBranch": "experiment/final-night-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Final night source 1a31a27 exact verified Git tree and handoff. Targeted explicit scoped conversation resume and local/private remote browser checks passed; frozen full regression underway. Signed 0339 feed unchanged until verified. Owner expressly authorized final release and stop afterward.",
-  "next": "Verify exact freeze, fast-forward PR #6 and release with unchanged isolated signer, verify actual signed package, then stop. Windows live acceptance only if available.",
+  "status": "Exact frozen 1a31a274f983b6ca3d4efb1be235dd1a3f24e91a tree 385e451134434f9d9fd13901afcd835d5a91a0d5:1322 Python (1244 passed,78 skipped,0 fails);408 JS;11 actual browser suites pass. Archive SHA256 6a7cb920f71f6d314fb388445c42f992037fd924989a8b39589a81532a33a3a9 bytes 6483656, ZIP integrity/SHIP_HEALTH_OK. Fast-forward ancestry from 0339 and unchanged workflow verified.",
+  "next": "Promote exact candidate, release lock, submit signer request, verify package/feed and stop.",
   "candidateTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
   "experimentHead": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
   "experimentTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
@@ -22,6 +22,5 @@
     "tag": "ship-signed-0339ea93b26be42d75e66506c4179a9a56abb064",
     "archiveSHA256": "4cee797d810fd431cb8c953fa101fc92080f3bfd51329a8e83fedaf74dea67ca",
     "archiveSize": 6459535
-  },
-  "releasedAt": "2026-12-31T16:26:07.289Z"
+  }
 }
