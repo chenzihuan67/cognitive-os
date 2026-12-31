@@ -799,7 +799,9 @@ def _check_delivery(core):
             proc = subprocess.run(
                 [sys.executable, "-I", "-S", "-B", "-X", "utf8", str(entry), "--delivery-check"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                cwd=tmp, env=env, timeout=10, check=False)
+                # Windows may spend over 10s creating and verifying the cold
+                # copies. The launcher's independent 60s ceiling still applies.
+                cwd=tmp, env=env, timeout=25 if os.name == "nt" else 10, check=False)
         if (proc.returncode == 1 and proc.stderr == b"" and
                 proc.stdout in (b"STUDIO_DELIVERY_V1_TIMEOUT\n", b"STUDIO_DELIVERY_V1_TIMEOUT\r\n")):
             return _result("timeout")

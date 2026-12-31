@@ -24,12 +24,14 @@ def catalogue():
     return records
 
 
-def _unchanged(a, b):
+def _unchanged(a, b, *, opening=False):
     return (
         os.path.samestat(a, b)
         and a.st_size == b.st_size
         and a.st_mtime_ns == b.st_mtime_ns
-        and a.st_ctime_ns == b.st_ctime_ns
+        # Compare like timestamps across the Windows path/handle boundary.
+        and (a.st_birthtime_ns == b.st_birthtime_ns if opening and os.name == "nt"
+             else a.st_ctime_ns == b.st_ctime_ns)
         and b.st_nlink == 1
     )
 
@@ -40,14 +42,15 @@ def _verify(path, before, expected):
     path_check(path)
     check = hashlib.sha256()
     with path.open("rb") as stream:
-        require(_unchanged(before, os.fstat(stream.fileno())))
+        opened = os.fstat(stream.fileno())
+        require(_unchanged(before, opened, opening=True))
         remaining = before.st_size
         while remaining:
             block = stream.read(min(remaining, 4 << 20))
             require(block)
             check.update(block)
             remaining -= len(block)
-        require(not stream.read(1) and _unchanged(before, os.fstat(stream.fileno())))
+        require(not stream.read(1) and _unchanged(opened, os.fstat(stream.fileno())))
     require(_unchanged(before, path_check(path).lstat()))
     return check.hexdigest() == expected
 

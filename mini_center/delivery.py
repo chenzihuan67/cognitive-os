@@ -111,12 +111,22 @@ def _check_file(path, identity, expected):
     def same(info):
         require(_fingerprint(info) == identity and info.st_size == len(expected), "文件身份已变")
 
-    same(plain(path).lstat())
+    before = plain(path).lstat()
+    same(before)
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     with os.fdopen(os.open(path, flags), "rb", buffering=0) as stream:
-        same(os.fstat(stream.fileno()))
+        opened = os.fstat(stream.fileno())
+        # On Windows lstat may report creation time in ctime, while fstat
+        # reports the NTFS change time. Keep the persisted path stamp intact.
+        if os.name == "nt":
+            require(os.path.samestat(before, opened) and before.st_size == opened.st_size
+                    and before.st_mtime_ns == opened.st_mtime_ns
+                    and before.st_birthtime_ns == opened.st_birthtime_ns, "文件身份已变")
+        else:
+            same(opened)
+        handle_id = _fingerprint(opened)
         require(stream.read(len(expected) + 1) == expected, "内容不符")
-        same(os.fstat(stream.fileno()))
+        require(_fingerprint(os.fstat(stream.fileno())) == handle_id, "文件身份已变")
     same(plain(path).lstat())
 
 
