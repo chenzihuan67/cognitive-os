@@ -163,6 +163,17 @@ python -B -m tests.probe_task_migration
 ```
 修复后 57/57（含备份 10 项，5.311 s），准入 7/7，零失败、错误、跳过。新增 EvidenceDamage 3 项。
 
+### T1a-Verify-01 VERIFIED · 当前验收范围与证据
+
+干净远端工作树 9e7c524af05e98d55db9d77271222ffe3b3a9629（父 0f31aff7b6ec1a255c610dd49c537089017608b4）验证；相对 69d29a7 的 git diff --check 无输出，前后 git status --porcelain 为空。根目录运行 CLI-01 三条命令得到专项 47/47（4.127 s）、状态及保护准入 7/7、冻结回归 246/246（84.869 s）。node --check cognitive_os/task_core/overview.js 通过，旧 JavaScript 408/408（2271.101357 ms）。为使最后一项人工脚本核对可复验，本提交仅再添加合成 DOM 测试和本记录，不改变受测产品代码。
+```sh
+node --test tests/test_task_overview.mjs
+node --test tests/*.mjs
+```
+新增用例单跑 1/1，通过后全组 409/409（2415.38789 ms），所有套件均零失败、错误、跳过。验证读请求、进度、未知态不沿用旧字节、会话拒绝清空列表。没有浏览器渲染证明。专项 47 项与累计 47 个需求是不同清单，后者仍以原矩阵为准。
+
+**范围与限制**：新建统一实例由受信宿主显式创建。原 CLI jobs、本机 Studio 和模型队列都读取同一个权威，旧实例保持旧工作方式，不自动改库或迁移。安装进度仅接收受信回调；无实际安装、远端授权、真实 GPU、真实账号、Windows 控制台或发布实测。未迁入写操作拒绝。新旧入口尚未完全替代，不得据 7/7 提前退役旧系统。
+
 ## 当前检查点
 
-上一笔已回读提交 `0f31aff7b6ec1a255c610dd49c537089017608b4`。T1a-Audit-01 VERIFIED。下一 T1a-Verify-01 从本次远端 HEAD 干净检出，核对专项、探针、原冻结回归、JS 和 git diff --check，只更新本文件。写入与安装实机仍未迁入，禁止签名发布或接入旧实例。
+上一笔已回读提交 `9e7c524af05e98d55db9d77271222ffe3b3a9629`。T1a 状态、保护及隔离联合验收 VERIFIED；完整迁入 WIP。下一 T1a-Write-01 在全新隔离目录先复跑 CLI-01、Verify-01，再核对授权，建立单个本地固定 CPU 能力经 CLI 与 Studio 的同请求提交、授权、执行与复核闭环。范围 cognitive_os/task_core/、cli.py、studio_server.py、tests/test_task_migration.py。验收同请求只生成一个 task_id、一份尝试、一份可复核成果，错误角色和超期只能拒绝，严禁将任意 argv、路径或网络传入内核。随后按领域迁入模型安装写入与授权恢复，再做 T1b 双入口实测。禁止生产接入、签名、发布或真实安装。
