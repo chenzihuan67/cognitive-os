@@ -694,6 +694,10 @@ Linux Python 3.12.14 按 A10 第一档 unittest 命令（python3）共 41，40 �
 
 `python3 -B -m unittest tests.test_t4_workbench tests.test_task_migration tests.test_v4_projects` 29/29（7.097 s），`node --test tests/*.mjs` 411/411（4157.397 ms），同 60b Chromium 运行 b8_eight_journeys、task_core_workbench、v4_projects 3/3，0 失败、错误、跳过，JS 语法与 diff --check 通过。键盘展开后七项按钮禁用，无请求，三种宽度未溢出。没有启用真实多模态或外部账号。
 
+### V4-05b · 停机证据与清理绑定
+
+清理前核对当前尝试、授权与输入、停机事件和摘要、租约释放时间、完成产物及拒验或撤回。未派发只允许无目录幂等。原合成反例篡改摘要仍删除文件，修正后七组不一致记录均保留原件，回环模拟篡改亦不发 DELETE。python3 -B -m unittest tests.test_v4_queue tests.test_task_install_writes tests.test_a3_ollama_bridge tests.test_task_migration tests.test_a8_update_recovery_faults 53/53，Chromium v4_catalog 通过。真实共享仓库无删除授权，未使用真实模型。
+
 ## 当前检查点
 
-上一笔已回读提交 `40ea18ea3467e7b2ecb1c8399a9cdc2bd0c0581c`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。下一项 05，检查隔离安装清理是否对缺损停机证据和不匹配的尝试一律拒绝。
+上一笔已回读提交 `aaf8c618c2073d5e437607b435c6d0a3c271c35c`。以开发分支实时 HEAD 和协调锁为准，按上方协议核验前任停止及 RELEASED 后再 CAS 认领。保留 [64 项状态](docs/research/V4-64.md) 和 [47 项证据](docs/research/V4-R1-47.md)。整体 WIP，E3 未验，不可发布。接续 05c，保留重登前的合成残留入口，清理前明确确认。

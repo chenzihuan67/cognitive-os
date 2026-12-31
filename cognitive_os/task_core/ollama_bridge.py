@@ -259,10 +259,9 @@ class OllamaBridge:
             spec = json.dumps({"model": model, "digest": expected_digest}, sort_keys=True).encode()
             if rec["pin"] != pull_pin(model, expected_digest) or rec["input_hash"] != digest(spec):
                 raise PermissionError("wrong cleanup target")
-            with core._transaction(False) as db:
-                status = db.execute("SELECT state,current_attempt,spec FROM tasks WHERE id=?", (task,)).fetchone()
-                if (status[0] not in ("failed", "cancelled") or status[1] != attempt
-                        or json.loads(status[2])["capability"] != "model.install.v1" or engine_busy(core.path)):
+            with inspection.readonly(core.path) as db:
+                installation._cleanup_evidence(core, db, task, attempt, PULL_NODE, rec["pin"])
+                if engine_busy(core.path):
                     raise PermissionError("cleanup refused")
             self._verify_model_digest(model, expected_digest)
             result = self._request_json("DELETE", "/api/delete", {"name": model})

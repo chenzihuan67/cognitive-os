@@ -457,6 +457,49 @@ def permissions(path):
     return result
 
 
+def _cleanup_evidence(core, db, task, attempt, node, pin, *, absent=False):
+    """Bind deletion to the current stopped install, its grant and its audit trail."""
+    from .archive import validate_task
+    row, spec = fetch(db, task)
+    if (spec["capability"] != CAPABILITY or row["state"] not in ("failed", "cancelled")
+            or not attempt or row["current_attempt"] != attempt):
+        raise PermissionError("cleanup requires a failed or cancelled install")
+    validate_task(db, row, core.owner, core.slots)
+    att = db.execute("SELECT * FROM attempts WHERE id=? AND task=?", (attempt, task)).fetchone()
+    stop = db.execute("SELECT * FROM stops WHERE attempt=?", (attempt,)).fetchone()
+    if (not att or not stop or att["ended"] is None or att["node"] != node or att["pin"] != pin
+            or db.execute("SELECT 1 FROM leases WHERE attempt=? AND released IS NOT ?",
+                          (attempt, att["ended"])).fetchone()):
+        raise ValueError("inconsistent install or lease release")
+    evidence = stop["evidence_hash"]
+    trail = [tuple(r) for r in db.execute(
+        "SELECT kind,receipt_ref FROM events WHERE task=? AND attempt=? ORDER BY seq", (task, attempt))]
+    stops = [e for e in trail if e[0] in ("owner_verified_stop", "driver_completed", "not_sent")]
+    if (absent and stops == [("not_sent", row["fingerprint"])] and stop["source"] == "not_sent"
+            and evidence == row["fingerprint"] and not att["session_ref"]):
+        return
+    if stops != [(stop["source"], evidence)] or not att["session_ref"]:
+        raise ValueError("inconsistent stop evidence")
+    review = db.execute("SELECT * FROM reviews WHERE attempt=?", (attempt,)).fetchone()
+    artifact = db.execute("SELECT * FROM artifacts WHERE attempt=?", (attempt,)).fetchone()
+    if stop["source"] == "owner_verified_stop":
+        if att["phase"] not in ("failed", "cancelled") or review or artifact:
+            raise ValueError("invalid confirmed stop")
+    elif stop["source"] == "driver_completed":
+        if (att["phase"] != "review" or not artifact or artifact["task"] != task
+                or artifact["origin"] != node or artifact["digest"] != evidence
+                or artifact["version"] != att["revision"]):
+            raise ValueError("invalid completed install")
+        if review:
+            if (review["verdict"] != "failed" or review["digest"] != evidence
+                    or review["reviewer"] != core.owner or ("failed", evidence) not in trail):
+                raise ValueError("invalid rejection")
+        elif not row["revoked"] or ("revoked", None) not in trail:
+            raise PermissionError("install still awaiting review")
+    else:
+        raise PermissionError("undispatched install cannot own staged assets")
+
+
 def cleanup_attempt(core, task, attempt, *, confirmed):
     """Remove staged residue for a stopped failed/cancelled attempt without touching other files."""
     _check_enabled(core)
@@ -465,29 +508,17 @@ def cleanup_attempt(core, task, attempt, *, confirmed):
     if not isinstance(task, str) or not re.fullmatch(r"[a-f0-9]{32}", task):
         raise ValueError("invalid task")
     target_dir = staged_dir(core.path, attempt)
-    with readonly(core.path) as db:
-        row, spec = fetch(db, task)
-        if row["workflow"] != FLOW or spec["capability"] != CAPABILITY:
-            raise PermissionError("outside fixed install workflow")
-        if row["state"] not in ("failed", "cancelled"):
-            raise PermissionError("cleanup only allowed for failed or cancelled installs")
-        att = db.execute("SELECT ended FROM attempts WHERE id=? AND task=?",
-                         (attempt, task)).fetchone()
-        if not att or att["ended"] is None:
-            raise PermissionError("attempt is not stopped")
-        if db.execute("SELECT 1 FROM leases WHERE attempt=? AND released IS NULL",
-                      (attempt,)).fetchone():
-            raise PermissionError("attempt still holds leases")
-        if not db.execute("SELECT 1 FROM stops WHERE attempt=?", (attempt,)).fetchone():
-            raise ValueError("missing stop evidence")
     removed = []
-    with selecting(core.path):
-        if not target_dir.exists() and not target_dir.is_symlink():
+    with selecting(core.path), readonly(core.path) as db:
+        info = inspect(core.path, task)
+        absent = not target_dir.exists() and not target_dir.is_symlink()
+        _cleanup_evidence(core, db, task, attempt, NODE, info["pin"], absent=absent)
+        if absent:
             return {"cleaned": True, "removed_files": [], "attempt": attempt, "task": task}
         checked_dir = plain(target_dir)
         if not checked_dir.is_dir():
             raise ValueError("invalid staged attempt directory")
-        manifest = inspect(core.path, task)["manifest"]
+        manifest = info["manifest"]
         expected = {f["name"]: f for f in manifest["files"]}
         verified = []
         # Never delete an earlier entry before validating every later one.

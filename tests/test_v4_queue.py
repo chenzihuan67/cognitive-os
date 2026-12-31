@@ -121,3 +121,30 @@ class Catalog(SyntheticInstallFixture):
         result = install.cleanup_attempt(self.core, task, attempt, confirmed=True)
         self.assertEqual(result["removed_files"], sorted(self.files))
         self.assertFalse(folder.exists())
+
+    def test_cleanup_refuses_inconsistent_stop_evidence_before_removal(self):
+        info = self.ready_install("25"*16)
+        task = info["task"]
+        done = install.execute(self.core, task, self.source)
+        attempt = done["attempt"]
+        install.review(self.core, task, attempt=attempt, receipt_digest=done["receipt_digest"],
+                       accept=False, confirmed=True)
+        folder = install.staged_dir(self.core.path, attempt)
+        for table, field, bad in (("stops", "evidence_hash", "0"*64), ("stops", "at", 1),
+                                  ("stops", "source", "not_sent"), ("leases", "released", 1),
+                                  ("reviews", "verdict", "accepted"),
+                                  ("attempts", "input_hash", "1"*64), ("tasks", "current_attempt", None)):
+            key = "id" if table in ("attempts", "tasks") else "attempt"
+            value = task if table == "tasks" else attempt
+            with self.subTest(table=table, field=field):
+                with self.core._transaction() as db:
+                    old = db.execute(f"SELECT {field} FROM {table} WHERE {key}=?", (value,)).fetchone()[0]
+                    db.execute(f"UPDATE {table} SET {field}=? WHERE {key}=?", (bad, value))
+                try:
+                    with self.assertRaises((PermissionError, ValueError)):
+                        install.cleanup_attempt(self.core, task, attempt, confirmed=True)
+                    self.assertEqual({f.name: f.read_bytes() for f in folder.iterdir()}, self.files)
+                finally:
+                    with self.core._transaction() as db:
+                        db.execute(f"UPDATE {table} SET {field}=? WHERE {key}=?", (old, value))
+        self.assertTrue(install.cleanup_attempt(self.core, task, attempt, confirmed=True)["cleaned"])

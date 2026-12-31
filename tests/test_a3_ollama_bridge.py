@@ -310,6 +310,15 @@ class A3OllamaBridgeTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model="other:1b",
                                              confirmed=True, exclusive_store=isolated)
+        with self.core._transaction() as db:
+            db.execute("UPDATE stops SET evidence_hash=? WHERE attempt=?", ("0"*64, st1["current_attempt"]))
+        with self.assertRaises(ValueError):
+            self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model,
+                                             confirmed=True, exclusive_store=isolated)
+        self.assertFalse(self.state.deleted)
+        with self.core._transaction() as db:
+            db.execute("UPDATE stops SET evidence_hash=? WHERE attempt=?",
+                       (digest(b"stopped-pull"), st1["current_attempt"]))
         self.state.tag_digest = "0"*64
         with self.assertRaises(UnconfirmedVersion):
             self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model,
