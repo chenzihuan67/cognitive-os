@@ -10,10 +10,11 @@
   "pr": 6,
   "experimentBranch": "experiment/model-clean-recovery-20270101",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "0339ea9 exact tree: targeted named/empty-library cleanup, lost receipt, shared-residue refusal and real browser tests passed; full immutable regression pending. Prior f134a3a verified 1310 Python/403 JS/7 browsers. No physical device changes or publication.",
-  "next": "Run immutable regression and archive health check, then report Windows E3 and signed release limits.",
+  "status": "Frozen 0339ea93b26be42d75e66506c4179a9a56abb064 tree 63bc12f782b16fb9a4a164bde2d180bbba4e5ea0: 1316 Python (1238 passed,78 skipped,0 failures),403 JS pass,8 actual-browser suites with isolated fixtures pass; real localhost named DELETE contract mock server passes, ZIP integrity and extracted SHIP_HEALTH_OK. Source zip bytes 6459535 sha256 e72537ea3a6cf18adb472ef55d8caa059e3c83bc15538162c57558c7ec5a134b. Exact frozen checkout clean. Prior f134 and b085 remain recoverable. No Windows device attached, no actual device deletion, no signing or deployment.",
+  "next": "Remaining E3: actual controlled Windows installation/recovery with original engine, real multi-model authorization/inference and real Mac/iPad access and subjective UI acceptance; current experimental branch is not production. Do not equate automated test coverage with E3 or bypass local ownership and signing.",
   "candidateTree": "1fde46196e702d04ca40708afa38ad8bff3823d4",
   "experimentHead": "0339ea93b26be42d75e66506c4179a9a56abb064",
   "experimentTree": "63bc12f782b16fb9a4a164bde2d180bbba4e5ea0",
-  "releasedAt": "2026-12-31T15:38:34.445Z"
+  "releasedAt": "2026-12-31T15:38:34.445Z",
+  "verifiedAt": "2026-12-31T15:41:25.973Z"
 }
