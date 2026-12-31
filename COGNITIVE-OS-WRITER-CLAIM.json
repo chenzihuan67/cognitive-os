@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "personal-codex-v4-6ba3007-fc6b0819",
   "collaborator": "Personal Codex",
   "claimedAt": "2026-12-31T20:17:36.110Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Clean checkout 96/96 Python, 7/7 probe, 411/411 JS, 7/7 Linux Chromium suites. B8 stops before execution.",
-  "next": "V4 product journeys, starting with dialogue execution and receipts, 64 item tracking in HANDOFF.",
+  "status": "Stopped for manual handoff. R2 at 9d80453: 165 Python, 7 migration, 411 JS, 11 Chromium suites passed. Legacy interrupted. E3 unverified. WIP.",
+  "next": "Read dev/unified-task-core-20270101-t0b/HANDOFF.md and verify checkpoint before a new authorized CAS claim.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "6ba300720bdc8248bee6fcbec785806b7cb7e0b3",
-  "experimentTree": "c9aba0fa3315cb9134c771ac0a49abeaaaec541d",
-  "verifiedAt": "2026-12-31T19:48:10.657Z",
+  "experimentHead": "b13702239f67785b52839e1fdc36ff0c25d14bd1",
+  "experimentTree": "18b4d7f06872f1c8cd35134114b6cdf41313cf11",
+  "verifiedAt": "2026-12-31T21:01:27.274Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -23,5 +23,6 @@
     "archiveSHA256": "5b809018475e9efda7191e3e13da9dc8cbd9deb838e0cc0704c349b9767b31ea",
     "archiveSize": 6483656
   },
-  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e"
+  "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
+  "releasedAt": "2026-12-31T21:01:27.274Z"
 }
