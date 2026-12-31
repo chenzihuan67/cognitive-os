@@ -826,7 +826,7 @@ class RemoteAccess:
             records = installation_records(db)
             history = installation_states(db,records)
             rows = [dict(name=name, label=preset.label, current=pins.get(name), expected=preset.digest,
-                         size=preset.size, license_name=preset.license_name, installation=history.get(name),
+                         size=preset.size, suggested_free_mib=preset.minimum, license_name=preset.license_name, installation=history.get(name),
                          revision=edit_revision(records.get(name)),
                          recheck=name not in pins and history.get(name)=='verified',
                          conflict=name in pins and not profile(name, pins[name]))

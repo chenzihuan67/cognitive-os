@@ -1108,9 +1108,27 @@ function owner(){
     }});
   vm.runInContext(queueGuard+permissions,app);
   return {app,changes,item,record,button:text=>find(panel,"button",text),
+    findText:(tag,text)=>find(panel,tag,text),
     outcome:()=>panel.children[2].hidden?"":panel.children[2].textContent,
     label:()=>find(panel,"small","").textContent,note:()=>panel.children[1].textContent};
 }
+test("catalog memory guidance uses the exact suggested threshold and measured single GPU only",async()=>{
+  const {app,record,findText}=owner();record.suggested_free_mib=20480;
+  await app.personalModels();
+  assert.ok(findText("small","建议启动前空闲显存 20.0 GiB · 当前显存未核实"));
+  app.device.gpu={status:"ok",devices:[{memory_free_mib:16384}]};
+  await app.personalModels();
+  assert.ok(findText("small","最近检测 16.0 GiB · 低于建议值"));
+  app.device.gpu.devices[0].memory_free_mib=22528;
+  await app.personalModels();
+  assert.ok(findText("small","最近检测 22.0 GiB · 达到建议值"));
+  app.device.gpu.devices.push({memory_free_mib:22528});
+  await app.personalModels();
+  assert.ok(findText("small","当前显存未核实"));
+  app.device.gpu.devices.pop();app.device.catalogStale=true;
+  await app.personalModels();
+  assert.ok(findText("small","当前显存未核实"));
+});
 test("new intake queue admits more fixed models during an unresolved running install",async()=>{
   const {app,button,record,note}=owner();
   Object.assign(record,{queue_supported:true,installation:"unconfirmed",engine_check:"busy"});

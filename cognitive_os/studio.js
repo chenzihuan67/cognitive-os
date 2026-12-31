@@ -2669,7 +2669,7 @@ async function personalModels(inline=false){
   let rows;
   try{rows=await list()}catch(e){if(host&&marker.isConnected)marker.textContent="无法读取模型目录，请点上方按钮重新核对。";throw e}
   if(host&&(!marker.isConnected||view!=="models"||modelTab!=="catalog"||locked))return;
-  const intro=el("p","可连续选择多个官方模型，后台依次下载、核验并授权。失败时只复核原安装，不会自动重试或调用模型。");
+  const intro=el("p","可连续选择多个官方模型，后台依次下载、核验并授权。建议空闲显存不是运行保证，下载不等于模型可用；实际执行前仍重新核对。失败时只复核原安装，不会自动重试或调用模型。");
   const note=el("p","");note.setAttribute("role","status");
   // A download or grant refusal describes this attempt. A later read describes
   // the current record, which may have changed in another window.
@@ -2933,11 +2933,21 @@ async function personalModels(inline=false){
         !models?"请先刷新本机目录":!freshInstall?"目录未完整核实，暂缓下载。请刷新本机目录。":
         "全新安装 · "+(size/1e9).toFixed(1)+" GB";
       row.append(el("strong",label),el("small",name+" · "+caption));
+      // Catalog advice, not an install check, grant or promise of GPU fit.
+      const suggested=record.suggested_free_mib;
+      if(Number.isSafeInteger(suggested)&&suggested>0){
+        const readings=device.gpu?.devices,free=device.gpu?.status==="ok"&&readings?.length===1&&!device.catalogStale?readings[0]?.memory_free_mib:null;
+        const measured=Number.isSafeInteger(free)&&free>=0;
+        const info="建议启动前空闲显存 "+(suggested/1024).toFixed(1)+" GiB"+
+          (measured?" · 最近检测 "+(free/1024).toFixed(1)+" GiB · "+(free<suggested?"低于建议值":"达到建议值"):" · 当前显存未核实");
+        const fit=el("small",info,"catalog-fit "+(measured?(free<suggested?"fit-low":"fit-advised"):"fit-unknown"));
+        row.append(fit);
+      }
       if(confirmed){
         const hold=selectionHold(record,installed);
         selectionNotes.set(name,hold||"可在创作台选择此模型。");
         if(hold){row.append(el("small",hold));
-          if(inline&&!project()?.closed&&!project())row.append(button("新建对话项目",()=>$("newProject").click(),"primary"));
+          if(inline&&(!project()||project().closed))row.append(button("新建对话项目",()=>$("newProject").click(),"primary"));
         }else row.append(button("选入创作台",()=>pickText(row,record,installed),"primary"));
       }
       if(close){

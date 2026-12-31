@@ -91,6 +91,8 @@ def test(page, url):
 
     page.click('[data-view="models"]')
     expect(page.locator("#modelCatalog")).to_contain_text("OpenAI")
+    expect(page.locator("#modelCatalog .catalog-fit")).to_have_count(5)
+    expect(page.locator("#modelCatalog")).to_contain_text("建议空闲显存不是运行保证")
     expect(page.locator("#panel")).not_to_be_visible()
     expect(page.locator("#assetPane")).to_be_hidden()
     expect(page.locator("#compose")).to_be_hidden()

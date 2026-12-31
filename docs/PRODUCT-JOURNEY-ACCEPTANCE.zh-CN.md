@@ -44,3 +44,7 @@
 对照 [Carbon 登录错误](https://www.carbondesignsystem.com/building-blocks/core/patterns/login)、[Apple Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)；原本机页面在旧会话的实际 403 后保留“连接中”，用户难以分辨是不是需要重装。真实浏览器先打开无会话的同源地址，再打开原启动器地址，发现 hash-only 同文档导航没有重新读取新会话片段。现在原启动器在同一标签重开时会重新加载提供的新片段（仍由服务器独立核验，不创建或恢复凭据）；同一片段只重新核对。当前会话读取失败显示明确指引，阻止未核验时新建工作和新任务提交，连接恢复后保留原草稿。真实 403、同标签新会话、断线后读取验证及原草稿保留均由 `tests_browser.connection_recovery` 验收；没有绕过远程身份、所有者签名或任务回执，也没有安装或删除文件。
 
 整库回归还暴露了两个继承问题：升级恢复的两项测试没有构造后来新增的旧版本资格记录，且基线可复现。已改为真实的测试账本记录，另增无资格记录不得启动的负向断言，运行时资格和签名校验未变。可选 PDF 几何实验实测环境的 pdfplumber 0.11.9 与程序要求 0.11.11 不一致；程序应继续拒绝未限定的依赖版本，不能通过放宽校验骗取通过。可选实验需要按既有隔离版本清单单独验收。
+
+
+### 模型目录的设备建议
+参考 [Jan Model Management](https://docs.jan.ai/desktop/manage-models)、[LM Studio 内存评估](https://lmstudio.ai/docs/cli/local-models/load) 和 [Ollama 上下文长度](https://docs.ollama.com/context-length)。固定目录的 `suggested_free_mib` 沿用该精确模型已有启动建议，而不是从大小估计推理峰值；只在单卡已核实读数时比较最近检测的空闲显存，否则明确未知。达到建议值不是保证全 GPU、速度或长上下文，安装与授权状态不受此显示影响。原有下载、版本和执行前实际资源核验仍为权威。已结项项目不应成为开始新对话的死路，目录中原有新建对话入口也适用已结项情形。

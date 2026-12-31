@@ -363,3 +363,5 @@ a{color:#8cdbca;text-underline-offset:3px}
 @media(max-width:590px){.workspace-summary{padding:14px}.overview-totals{grid-template-columns:repeat(3,minmax(0,1fr))}.overview-count{padding:9px}.overview-count strong{font-size:20px}}
 
 .queue-read-status{padding:10px 12px;border-radius:8px;border:1px solid #8f7555;color:#ffdb9f;background:#35312a;line-height:1.5}
+
+.modelCard .catalog-fit{padding:7px 10px;border:1px solid #455969;border-radius:8px;line-height:1.5;white-space:normal}.modelCard .fit-low{color:#ffd3a5;border-color:#87664b}.modelCard .fit-advised{color:#a4e5d5;border-color:#46796f}.modelCard .fit-unknown{color:#b7c2d0}

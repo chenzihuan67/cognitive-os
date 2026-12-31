@@ -1352,7 +1352,9 @@ class LocalModels(unittest.TestCase):
             preset=studio_profiles.LOCAL_TEXT[name]
             self.assertEqual(model["official_minimum"],preset.minimum)
             self.assertIn(preset.license_name, model["official_license"])
-            self.assertEqual(next(r for r in self.status() if r["name"]==name)["license_name"],preset.license_name)
+            record=next(r for r in self.status() if r["name"]==name)
+            self.assertEqual(record["license_name"],preset.license_name)
+            self.assertEqual(record["suggested_free_mib"],preset.minimum)
             request=dict(project=project,kind="text",data=base64.b64encode(b"example").decode(),name=name,
                 minimum=preset.minimum,source=model["official_source"],license_note=model["official_license"],pin=model["digest"])
             ident=run("submit",request=uuid4().hex,**request)
