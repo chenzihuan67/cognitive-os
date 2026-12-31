@@ -222,6 +222,12 @@ PY
 
 Write-01a 命令 58/58（9.467 s），0 失败、错误、跳过。tests/test_task_writes.py 中实际子进程经过 CLI、算完后在保存前退出 73，重开显式恢复为 unknown，拒绝重跑，核实相同会话已停后才解锁。instance_archive 只读验证新工作流的规范输入、受理产物、摘要及已接受的算术结果。真实冷备与还原成功，分别篡改输入和已接受原件后均未生成坏副本。
 
+### 人工交接暂停 · T1a 整体 WIP，禁止发布
+
+用户要求立即停止。本轮最后已验证代码远端 HEAD 为 `01693098a440cae66340e1430d5a83ae3cdf832a`，父提交 `62349c1afae03b5898bd2e388d90c1a8e17c3ba9`。本次只补记录。本文提交的完整 SHA 用 `git ls-remote origin refs/heads/dev/unified-task-core-20270101-t0b` 读取并与协调分支 RELEASED 记录的 experimentHead 核对。若不一致，先只读排查。
+
+Write-01a 至 d 各笔代码、测试和记录均已远端逐文件回读。最终代码的专项证据为上列 58/58。WIP 未执行项包括该版本的独立冷启动、完整旧回归及 Node 全组重跑、真实浏览器与设备实测。前文冷启动统计仅适用于 86a1959。安装与许可的合成写入尚未开始，T1b 未评估。禁止自动继续，等获授权的接手人依本文重新核验。
+
 ## 当前检查点
 
-上一笔已回读提交 `62349c1afae03b5898bd2e388d90c1a8e17c3ba9`。T1a-Write-01d VERIFIED。下一项 T1a-Install-Write-01 在 cognitive_os/task_core 和 tests/test_task_install_writes.py 仅用固定合成清单及微小文件验证明确授权、租约、旧核验器及人工复核。运行 python -B -m unittest tests.test_task_install_writes 和 Write-01a 命令。禁用网络、真实模型或许可，禁止改部署。
+上一笔已回读提交 `01693098a440cae66340e1430d5a83ae3cdf832a`。先确认前任停止、锁已释放，干净检出后运行 `python -B -m unittest tests.test_task_core tests.test_task_migration tests.test_task_writes`，核对 58 项并按本文 CAS 重新认领。下一小步仅 T1a-Install-Write-01，在 cognitive_os/task_core 和 tests/test_task_install_writes.py 用固定合成清单与小文件验证单核安装显式授权和资源互斥。新增验收 python -B -m unittest tests.test_task_install_writes。后续另验独立复核和许可。保留全部 47 项及原有功能，禁真实下载、真实授权、生产接入和发布。
