@@ -2941,6 +2941,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 02,18,20,23,24,25,26,30,37,40,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-18j / 21m · Codex v2 具名错误分支逐项离线核对
+
+固定 cfbdbdc 的六份官方 schema，57 条合成通知通过。逐个对照 CodexErrorInfo 字符串枚举与具名对象分支，另验 activeTurnNotSteerable 的 review 和 compact。保留请求错误类别，拒绝失败码与中断混用。追加指令失败不证明原任务停机，不放行重发或正文。终态和回执 32 项通过。仅验证固定通知子集的结构和本地诊断，未启动客户端或证明实际投递。
+
+关联原需求 02,18,20,23,24,25,26,30,37,40,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a12b5245edec057da7cdb82797f12877d0b575a6。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18 项 Codex 固定官方通知与离线诊断的缺口核对。
+上一笔已回读提交 fdc641a8776251d3a6231a335b7491fa82058a23。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 17/22 项实测进程内预算时钟与领取等待的关系，按证据推进其他日常路径。

@@ -38,6 +38,12 @@ def codex(event, binding):
         if type(code) is dict:
             require(result["status"] == "failed" and len(code) == 1)
             category, detail = next(iter(code.items()))
+            if category == "activeTurnNotSteerable":
+                # A rejected steering request says nothing about termination
+                # of the active review or compaction.
+                require(type(detail) is dict and set(detail) == {"turnKind"}
+                        and detail["turnKind"] in ("review", "compact"))
+                return CODEX_REVISION, "failed", category
             require(category in ("httpConnectionFailed", "responseStreamConnectionFailed",
                                  "responseStreamDisconnected", "responseTooManyFailedAttempts"))
             require(type(detail) is dict and set(detail) <= {"httpStatusCode"})
@@ -52,10 +58,12 @@ def codex(event, binding):
                        "threadRollbackFailed", "flexUnavailable"):
             require(result["status"] == "failed")
             category = code
-        elif code in ("rateLimitExceeded", "contextWindowExceeded", "unauthorized", "modelNotFound"):
+        elif code in ("rateLimitExceeded", "contextWindowExceeded", "unauthorized", "modelNotFound",
+                      "serverOverloaded", "internalServerError", "badRequest"):
+            require(result["status"] == "failed")
             category = code
         else:
-            require(code in (None, "other", "serverOverloaded", "internalServerError", "badRequest"))
+            require(code in (None, "other"))
             category = "unspecified_failure" if result["status"] == "failed" else "interrupted"
     return CODEX_REVISION, result["status"], category
 
@@ -180,6 +188,8 @@ def diagnose(raw, expected_digest):
     report = dict(protocol=protocol, revision=revision, status=status, category=category, offline=True,
                 text_accepted=False, stop_verified=False, delivery_verified=False, actual_cost=None,
                 authority="none", automatic_retry=False)
+    if category == "activeTurnNotSteerable":
+        report["reported_turn_kind"] = event["params"]["turn"]["error"]["codexErrorInfo"][category]["turnKind"]
     if category == "assistant_error":
         report["reported_error"] = code
     if category == "session_rate_limit":

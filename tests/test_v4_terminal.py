@@ -52,6 +52,10 @@ LIMIT_CODES = ("sessionBudgetExceeded", "usageLimitExceeded", "apiKeySpendLimitE
                "projectSpendLimitExceeded", "organizationSpendLimitExceeded", "gatewaySpendLimitExceeded")
 
 
+REQUEST_ERRORS = ("rateLimitExceeded", "contextWindowExceeded", "unauthorized", "modelNotFound",
+                  "serverOverloaded", "internalServerError", "badRequest")
+
+
 BLOCK_CODES = ("inferenceHookDenied", "tooManyDenials", "cyberPolicy", "bioPolicy",
                "misalignmentPolicyViolation", "policyCapacityUnavailable", "sandboxError",
                "threadRollbackFailed", "flexUnavailable")
@@ -265,6 +269,27 @@ class Terminal(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(claude_envelope(claude_terminal("aborted_streaming"), session_id="other"))
 
+
+    def test_request_error_or_nonsteerable_turn_never_establishes_stop(self):
+        for code in REQUEST_ERRORS:
+            self.assertEqual(check(envelope(codex_terminal(code=code)))["category"], code)
+            with self.assertRaises(ValueError):
+                check(envelope(codex_terminal("interrupted", code)))
+        self.assertEqual(check(envelope(codex_terminal(code="other")))["category"], "unspecified_failure")
+        for kind in ("compact", "review"):
+            code = {"activeTurnNotSteerable": {"turnKind": kind}}
+            event = codex_terminal(code=code)
+            report = check(envelope(event))
+            self.assertEqual((report["category"], report["reported_turn_kind"]), ("activeTurnNotSteerable", kind))
+            self.assertFalse(report["stop_verified"] or report["automatic_retry"] or report["text_accepted"])
+            self.assertNotIn("private", str(report))
+            with self.assertRaises(ValueError):
+                check(envelope(codex_terminal("interrupted", code)))
+            with self.assertRaises(ValueError):
+                replay.codex(encode(codex_fixture()[:-1]+[event]), thread_id="thread", turn_id="turn")
+        for detail in ({}, "review", {"turnKind":"unknown"}, {"turnKind":"review", "extra":1}):
+            with self.assertRaises(ValueError):
+                check(envelope(codex_terminal(code={"activeTurnNotSteerable":detail})))
 
     def test_codex_diagnostics_never_emit_a_receipt(self):
         for status, code, category in (("failed", "usageLimitExceeded", "budget_or_usage_limit"),

@@ -6,7 +6,7 @@ import sys
 
 from cognitive_os.task_core.offline_receipts import CODEX_REVISION
 from tests.test_v4_offline_receipts import codex_fixture, codex_full, codex_metered, codex_progress
-from tests.test_v4_terminal import codex_terminal, LIMIT_CODES, BLOCK_CODES
+from tests.test_v4_terminal import codex_terminal, LIMIT_CODES, BLOCK_CODES, REQUEST_ERRORS
 
 
 PINNED = {
@@ -26,10 +26,14 @@ def main(folder):
              "item/agentMessage/delta": "AgentMessageDelta", "item/completed": "ItemCompleted",
              "turn/completed": "TurnCompleted"}
     count = 0
+    seen = set()
+    branches = set()
     for message in codex_fixture() + codex_full() + codex_metered() + codex_progress() + [
             *(codex_terminal(code=k) for k in BLOCK_CODES),
             *(codex_terminal(code=k) for k in LIMIT_CODES if k != "usageLimitExceeded"),
-            codex_terminal(), codex_terminal(code="rateLimitExceeded"), codex_terminal("interrupted", None),
+            *(codex_terminal(code=k) for k in REQUEST_ERRORS),
+            *(codex_terminal(code={"activeTurnNotSteerable": {"turnKind": k}}) for k in ("review", "compact")),
+            codex_terminal(), codex_terminal(code="other"), codex_terminal("interrupted", None),
             codex_terminal(code={"httpConnectionFailed": {}}),
             codex_terminal(code={"responseStreamConnectionFailed": {"httpStatusCode": 503}}),
             codex_terminal(code={"responseStreamDisconnected": {"httpStatusCode": 200}}),
@@ -47,6 +51,7 @@ def main(folder):
             error = message["params"]["turn"].get("error") or {}
             code = error.get("codexErrorInfo")
             if isinstance(code, str):
+                seen.add(code)
                 enums = schema["definitions"]["CodexErrorInfo"]["anyOf"]
                 if not any(code in b.get("enum", []) for b in enums):
                     raise ValueError("unrecognized named error")
@@ -54,10 +59,14 @@ def main(folder):
                 # The generic fallback accepts arbitrary objects. Pin the named branch too.
                 branch, = (b for b in schema["definitions"]["CodexErrorInfo"]["anyOf"]
                            if b.get("required") == list(code))
-                Draft7Validator(branch).validate(code)
+                branches.update(code)
+                Draft7Validator(dict(branch, definitions=schema["definitions"])).validate(code)
         if validator.is_valid({}):
             raise ValueError("schema accepted empty params")
         count += 1
+    if seen != {v for b in enums for v in b.get("enum", [])} or branches != {
+            v for b in enums for v in b.get("required", [])}:
+        raise ValueError("incomplete named error coverage")
     print("CODEX_V2_FIXTURE_OK", CODEX_REVISION, count)
 
 
