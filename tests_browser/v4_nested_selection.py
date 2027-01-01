@@ -7,6 +7,39 @@ from tests.test_v4_retrieval import Retrieval
 from tests.test_task_writes import OwnerFixture
 
 
+def check_switch(browser):
+    env = Retrieval()
+    try:
+        env.setUp()
+        note = env.post(**env.args)
+        ref = dict(id=note["id"], expected=note["entry_digest"])
+        texts = ["map car parts", "map longbeta car", "cart longbeta bat", "cards cart lamp",
+                 "longalpha cards lark", "parts cat car", "longalpha longbeta bat", "car longbeta parts"]
+        truth = {env.accept(f"example{i}", "IR "+text): i < 4 for i, text in enumerate(texts)}
+        sample = env.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant=truth[h["task"]]) for h in sample["additional"]]
+        env.post(operation="start_sample", labels=labels, confirmed=True, reason="核对", **ref)
+        OwnerFixture.start(env)
+        page = browser.new_page(viewport={"width": 320, "height": 830})
+        page.goto(env.origin + "#" + env.key)
+        panel = page.locator("#documentPanel")
+        panel.get_by_text("检验选择方法的表现", exact=True).press("Enter")
+        panel.get_by_role("button", name="逐份留出并重新选法").press("Enter")
+        expect(panel).to_contain_text("按全部标注选双字。逐份留出后，有 1 轮改变选法")
+        jump = panel.get_by_role("button", name="为何改变选法")
+        expect(jump).to_have_count(1)
+        title = jump.inner_text().split("为何")[0].removeprefix("查看")
+        jump.press("Enter")
+        fold = panel.locator("summary:focus")
+        expect(fold).to_contain_text(title + " · 不确定")
+        expect(fold.locator("..")).to_contain_text("双字结果为正确，完整词串结果为不确定")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.close()
+    finally:
+        env.doCleanups()
+
+
 def main():
     env = Retrieval()
     try:
@@ -24,6 +57,7 @@ def main():
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
             try:
+                check_switch(browser)
                 context = browser.new_context(viewport={"width": 320, "height": 830})
                 page = context.new_page()
                 page.goto(env.origin + "#" + env.key)
@@ -33,6 +67,8 @@ def main():
                 run.press("Enter")
                 expect(panel).to_contain_text("共 6 轮")
                 expect(panel).to_contain_text("固定完整词串 · 正确 6")
+                expect(panel).to_contain_text("按全部标注选完整词串。逐份留出后，有 0 轮改变选法")
+                expect(panel.get_by_role("button", name="为何改变选法")).to_have_count(0)
                 panel.get_by_text("误中或漏掉的代价更高时，选法会变吗？", exact=True).press("Enter")
                 expect(panel).to_contain_text("按同一代价计算留出结果")
                 expect(panel).to_contain_text("误中计双倍")

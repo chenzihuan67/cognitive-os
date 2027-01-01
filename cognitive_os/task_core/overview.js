@@ -4214,6 +4214,15 @@ async function documentsPanel(list, revisions) {
                 report.append(el("p", label + " · " + Object.entries(metrics).map(([k, name]) =>
                   name + " " + score.counts[key][k]).join("，")));
               }
+              // Each fixed method's outer results are exactly its full-sample
+              // leave-one-out scores. Compare only after selection has finished.
+              const full = score.counts.words.correct > score.counts.bigrams.correct ? "words" : "bigrams";
+              const switches = score.cases.filter(trial => trial.method !== full);
+              const stability = el("div", "", "row");
+              stability.append(el("p", "按全部标注选" + (full === "words" ? "完整词串" : "双字") +
+                "。逐份留出后，有 " + switches.length + " 轮改变选法。"),
+                el("small", "这只衡量选法对单份标注的敏感程度。选法稳定也可能判断错误。"));
+              report.append(stability);
               const alternatives = costDetails(report);
               for (const [penalty, name] of Object.entries(penalties)) {
                 const w = score.weighted[penalty];
@@ -4235,6 +4244,15 @@ async function documentsPanel(list, revisions) {
                   fold.append(el("small", name + "计双倍 · 其余样本双字 " + costs.bigrams + " 分，完整词串 " +
                     costs.words + " 分。选择" + (method === "words" ? "完整词串" : "双字") +
                     "，本轮结果为" + metrics[trial.outcomes[method]] + "。"));
+                }
+                if (trial.method !== full) {
+                  button(stability, "查看第 " + (i+1) + " 条为何改变选法", () => {
+                    fold.open = true;
+                    fold.querySelector("summary").focus();
+                  });
+                  fold.append(el("p", "本轮改用" + (trial.method === "words" ? "完整词串" : "双字") +
+                    "。同一份留出原件，双字结果为" + metrics[trial.outcomes.bigrams] +
+                    "，完整词串结果为" + metrics[trial.outcomes.words] + "。"));
                 }
                 const source = el("div", "");
                 let lookup = 0;
