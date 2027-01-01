@@ -100,6 +100,67 @@ async function change(args) {
   await reload();
   if (answer.task && rows.children.length) status.textContent = labels[answer.state] || answer.state;
 }
+function closedResults(card, project) {
+  const box = el("details", "");
+  box.append(el("summary", "结项成果清单 · 下载与复核"),
+    el("small", "仅列本项目已验收的差值计算，每页最多 200 项。包含输入、结果、编号和摘要。文件未加密，请仅在本人设备保管。复核只比较本机文件，不导入或上传。"));
+  const page = field(box, "结项清单页码");
+  page.value = "1";
+  const picker = el("input", "");
+  picker.type = "file";
+  picker.accept = ".json";
+  picker.setAttribute("aria-label", "选择结项清单副本");
+  const notice = el("small", "");
+  notice.setAttribute("aria-live", "polite");
+  page.oninput = picker.onchange = () => { notice.textContent = ""; };
+  async function check(download) {
+    const number = Number(page.value);
+    const file = picker.files[0];
+    notice.textContent = "";
+    if (!Number.isSafeInteger(number) || number < 1 || String(number) !== page.value) {
+      notice.textContent = "请填写正整数页码。";
+      return;
+    }
+    if (!download && (!file || !file.size || file.size > 131072)) {
+      notice.textContent = "请选择不超过 128 KiB 的清单副本。";
+      return;
+    }
+    if (!confirm("核对整个项目的凭据并" + (download ? "下载" : "在本机比较") +
+        "第 " + number + " 页？清单包含输入和结果，未加密。")) return;
+    const unchanged = () => box.isConnected && page.value === String(number) && picker.files[0] === file;
+    try {
+      const packet = await request("cpuTask", {operation:"export_project", project:project.project,
+        seal:project.seal, confirmed:true, page:number});
+      const bytes = new TextEncoder().encode(packet.payload);
+      const data = JSON.parse(packet.payload);
+      if (data.schema !== "closed-difference-results:1" || data.project !== project.project ||
+          data.seal !== project.seal || data.accepted !== project.accepted || data.page !== number ||
+          bytes.length > 131072 || await sha(bytes) !== packet.digest) throw Error();
+      const version = "第 " + number + "/" + data.pages + " 页 · 已验收第 " + data.first + " 至 " +
+        (data.first + data.results.length - 1) + " 项。";
+      if (!download) {
+        const same = await sha(new Uint8Array(await file.arrayBuffer())) === packet.digest;
+        if (unchanged()) notice.textContent = version + (same ? "副本与重建结果一致。" : "副本不一致，请检查项目和页码。");
+        return;
+      }
+      if (!unchanged()) return;
+      const link = el("a", "");
+      link.href = URL.createObjectURL(new Blob([bytes], {type:"application/json"}));
+      link.download = "results-" + project.project + "-" + number + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      notice.textContent = version + "SHA-256 " + packet.digest;
+    } catch {
+      if (unchanged()) notice.textContent = "无法重建清单，请核对结项状态、页码和原始凭据。";
+    }
+  }
+  button(box, "下载本页结项清单", () => check(true));
+  box.append(picker);
+  button(box, "重建并核对本页", () => check(false));
+  box.append(notice);
+  card.append(box);
+}
+
 function projectPicker(list, projects, tasks) {
   const card = el("article", "", "card");
   card.id = "projectPicker";
@@ -127,6 +188,7 @@ function projectPicker(list, projects, tasks) {
     card.append(el("strong", "当前项目 " + selected.project +
       (selected.state === "closed" ? " · 已结项，只读" : " · 进行中")),
       el("small", selected.accepted + " 项已验收，共 " + selected.tasks + " 项"));
+    if (selected.state === "closed" && selected.accepted) closedResults(card, selected);
     if (selected.blocked.length) card.append(el("small", "还有 " + selected.blocked.length + " 项需要处理，暂不能结项。"));
     else if (selected.state === "open") {
       button(card, "核对并结项", async () => {

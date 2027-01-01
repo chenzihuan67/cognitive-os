@@ -138,6 +138,28 @@ def main():
             assert data["project"] == original and data["values"] == [80, 33]
             assert data["result"] == 47 and data["result_sha256"] == digest(b"47")
             assert core.result("owner", data["task"])["digest"] == data["result_sha256"]
+            page.set_viewport_size({"width": 320, "height": 800})
+            picker.get_by_text("结项成果清单 · 下载与复核", exact=True).click()
+            page.once("dialog", lambda dialog: dialog.accept())
+            with page.expect_download() as saved:
+                click("下载本页结项清单")
+            raw = saved.value.path().read_bytes()
+            manifest = json.loads(raw)
+            assert manifest["project"] == original and manifest["accepted"] == 1
+            assert manifest["results"][0]["task"] == data["task"]
+            expect(picker).to_contain_text(digest(raw))
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            for body, expected in ((raw, "副本与重建结果一致"), (raw+b" ", "副本不一致")):
+                picker.get_by_label("选择结项清单副本").set_input_files(
+                    dict(name="results.json", mimeType="application/json", buffer=body))
+                page.once("dialog", lambda dialog: dialog.accept())
+                click("重建并核对本页")
+                expect(picker).to_contain_text(expected)
+            picker.get_by_label("结项清单页码").fill("2")
+            expect(picker).not_to_contain_text("副本不一致")
+            page.once("dialog", lambda dialog: dialog.accept())
+            click("下载本页结项清单")
+            expect(picker).to_contain_text("无法重建清单")
             peers = ["deadbeef" + n*24 for n in "12"]
             for project in peers:
                 cpu.command(core.path, dict(operation="create_project", project=project, confirmed=True))
