@@ -2075,6 +2075,8 @@ async function documentsPanel(list) {
     const alias = input(hints, "候选别名");
     if (hit.location.line) parent.append(hints);
     const confirmed = input(parent, "已核实来源、类型与内容并同意长期保存", "checkbox");
+    const receipt = el("div", "", "row");
+    receipt.setAttribute("aria-live", "polite");
     let pendingNote;
     button(parent, "保存我的记录", async () => {
       if (!confirmed.checked || !content.value.trim()) {
@@ -2101,6 +2103,23 @@ async function documentsPanel(list) {
       try {
         await request("sourceNote", {...payload, request:pendingNote.request});
       } catch {
+        const original = {...payload, request:pendingNote.request};
+        receipt.replaceChildren(el("small", "上次提交 · " + noteKinds[original.kind] + " · " + original.content +
+          (original.alias ? " · " + original.term + " / " + original.alias : "")));
+        const outcome = el("small", "");
+        button(receipt, "只读核对上次记录", async () => {
+          outcome.textContent = "";
+          try {
+            const found = await request("sourceNote", {operation:"lookup_note", decision:original});
+            if (!found.read_only) throw Error();
+            outcome.textContent = "原始决定与来源一致，未重发。记录 " + found.id.slice(0,8) +
+              " · " + noteStates[found.status] + " · 后续修订 " + found.revisions + " 次。未保存后续输入。";
+          } catch {
+            outcome.textContent = "未能核对原始决定和来源，请先检查已有记录。";
+          }
+        });
+        receipt.append(outcome);
+        parent.append(receipt);
         status.textContent = "记录保存未确认，未自动重发。原样重试不会重复保存。离开此表单后请先核对记录。";
         return;
       } finally {

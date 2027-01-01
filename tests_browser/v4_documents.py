@@ -220,6 +220,19 @@ def main():
             click("保存我的记录")
             expect(page.locator("#connection")).to_contain_text("记录保存未确认")
             expect(panel.get_by_label("我的记录", exact=True)).to_have_value("一种暂定解释")
+            panel.get_by_label("我的记录", exact=True).fill("尚未提交的修改")
+            before_lookup = []
+            def lookup_only(route):
+                before_lookup.append(route.request.post_data_json["args"]["operation"])
+                route.continue_()
+            page.route("**/api", lookup_only)
+            click("只读核对上次记录")
+            expect(panel).to_contain_text("原始决定与来源一致，未重发")
+            expect(panel).to_contain_text("有效 · 后续修订 0 次")
+            page.unroute("**/api", lookup_only)
+            assert before_lookup == ["lookup_note"]
+            expect(panel.get_by_label("我的记录", exact=True)).to_have_value("尚未提交的修改")
+            panel.get_by_label("我的记录", exact=True).fill("一种暂定解释")
             click("保存我的记录")
             expect(panel.locator("[data-note-status=active]")).to_have_count(1)
             page.reload()
