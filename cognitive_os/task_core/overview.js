@@ -436,7 +436,7 @@ function finishNavigation(list) {
   for (const [id, label] of [
     ["writingLibrary", "文字成果查找"], ["projectPicker", "计算项目管理"], ["projectResults", "已验收计算"],
     ["ownerSession", "本机计算管家"], ["ownerGoals", "长期目标管理"],
-    ["documentIndex", "资料目录"], ["noteFinder", "查找有效记录"], ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
+    ["documentIndex", "资料目录"], ["noteFinder", "查找有效记录"], ["noteTimeline", "记录历史查找"], ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
     ["deviceHistory", "设备采样记录"],
   ]) {
     const destination = list.querySelector("#" + id);
@@ -2359,6 +2359,55 @@ async function documentsPanel(list) {
     renderSample();
   }
   const noteRows = new Map();
+  const timeline = [];
+  if (notes.some(n => n.edits?.length || n.status_history?.length)) {
+    const box = el("details", "");
+    box.id = "noteTimeline";
+    box.append(el("summary", "查找记录历史与变更理由"),
+      el("small", "仅查本页旧版正文、修订理由、状态理由和已停用的正文。按当前状态筛选，历史内容不参与有效记录查找或自动复用。"));
+    const query = input(box, "历史文字或理由", "search");
+    query.maxLength = 128;
+    query.autocomplete = "off";
+    const state = options(box, "历史记录现状", {all:"全部状态", ...noteStates});
+    const output = el("div", "", "row");
+    output.setAttribute("aria-live", "polite");
+    box.append(output);
+    let serial = 0;
+    function render(page=0) {
+      const stamp = ++serial;
+      output.replaceChildren();
+      if (!box.open) return;
+      const term = query.value.trim().toLowerCase();
+      const hits = timeline.filter(h => (state.value === "all" || h.note.status === state.value) &&
+        h.text.toLowerCase().includes(term));
+      const nav = el("strong", "匹配历史 " + hits.length + " 条 · 第 " + (page+1) + "/" +
+        Math.max(1, Math.ceil(hits.length/10)) + " 页");
+      output.append(nav);
+      if (page) button(output, "上一页记录历史", () => render(page-1));
+      if (hits.length > (page+1)*10) button(output, "下一页记录历史", () => render(page+1));
+      for (const {note, text, label, target} of hits.slice(page*10, page*10+10)) {
+        const start = Math.max(0, text.toLowerCase().indexOf(term)-24);
+        const item = el("div", "", "row");
+        item.append(el("small", note.source_ref + " · " + note.citation.version + " · " + noteKinds[note.kind] +
+          " · 现为" + noteStates[note.status] + " · " + label),
+          el("p", (start ? "…" : "") + text.slice(start,start+180) + (text.length>start+180 ? "…" : "")));
+        button(item, "核对来源并定位历史", async () => {
+          try {
+            await request("sourceNote", {operation:"source", id:note.id, expected:note.entry_digest});
+            if (stamp !== serial) return;
+            const history = target.closest("details");
+            if (history) history.open = true;
+            focusSection(target);
+          } catch {
+            if (stamp === serial) output.textContent = "记录版本或原件无法核对，请保存草稿后刷新。";
+          }
+        });
+        output.append(item);
+      }
+    }
+    box.oninput = box.ontoggle = () => render();
+    card.append(box);
+  }
   if (available.length) {
     const finder = el("details", "");
     finder.id = "noteFinder";
@@ -2611,7 +2660,12 @@ async function documentsPanel(list) {
     row.append(el("strong", noteKinds[note.kind] + " · " + noteStates[note.status]),
       el("small", note.source_ref + " · " + note.citation.version + " · " + locationName(note.citation.location)),
       el("p", note.content));
-    if (note.status_reason) row.append(el("small", "原因 · " + note.status_reason));
+    if (note.status !== "active")
+      timeline.push({note, label:"停用正文", text:note.content, target:row.lastElementChild});
+    if (note.status_reason) {
+      row.append(el("small", "原因 · " + note.status_reason));
+      timeline.push({note, label:"当前状态理由", text:note.status_reason, target:row.lastElementChild});
+    }
     if (note.status_history?.length) {
       const history = el("details", "");
       history.append(el("summary", "状态变更 · " + note.status_history.length + " 次"));
@@ -2635,6 +2689,8 @@ async function documentsPanel(list) {
         const at = new Date(decision.at / 1e6).toLocaleString();
         history.append(el("small", at + " · " + noteStates[decision.status] +
           " · " + (decision.reason || "初始记录") + " · 版本摘要 " + decision.digest));
+        if (decision.reason) timeline.push({note, label:"当时" + noteStates[decision.status] + "的理由",
+          text:decision.reason, target:history.lastElementChild});
         showPeer(history, decision.peer);
       }
       history.append(el("small", new Date(note.updated_ns / 1e6).toLocaleString() +
@@ -2656,6 +2712,9 @@ async function documentsPanel(list) {
       edits.forEach((edit, index) => {
         history.append(el("small", "第 " + (index + 1) + " 版 · 已替换"),
           el("p", edit.content), el("small", "修订理由 · " + edit.reason));
+        timeline.push({note, label:"第 " + (index+1) + " 版旧正文", text:edit.content,
+          target:history.lastElementChild.previousElementSibling},
+          {note, label:"修订至第 " + (index+2) + " 版的理由", text:edit.reason, target:history.lastElementChild});
         if (edit.restored_from) history.append(el("small", "第 " + (index + 2) + " 版正文恢复自第 " + edit.restored_from + " 版"));
         if (edit.feedback) {
           const archive = el("details", "");
