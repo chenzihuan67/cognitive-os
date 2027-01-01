@@ -476,11 +476,38 @@ class Archive(Instance):
         self.core.lost(ticket)
         original = self.core.path.read_bytes()
         anchor = instance_archive.build(self.config.parent, self.root / "copy")
+        from tests.probe_v4_cold_replay import rehearse
+        report = rehearse(self.root / "copy", anchor)
+        self.assertFalse(report["activated"])
+        execution = report["counts"]["execution"]
+        self.assertTrue(execution["needs_stop_verification"])
+        self.assertEqual((execution["attempts"], execution["unresolved_attempts"]), (1, 1))
+        self.assertEqual(execution["held_leases"], len(self.core.resources("owner")))
+        self.assertEqual(sum(execution["stops"].values()), 0)
+        self.assertNotIn(ticket.attempt, str(report))
         instance_archive.build(self.root / "copy", self.root / "restore", anchor)
         restored = Core(self.root / "restore/data/instance.toml", "owner")
         self.assertEqual(restored.resources("owner"), self.core.resources("owner"))
         self.assertEqual(restored.status("owner", self.task)["state"], "unknown")
         self.assertEqual(self.core.path.read_bytes(), original)
+
+    def test_owner_verified_stop_is_counted_only_in_the_later_rescue_copy(self):
+        from cognitive_os import instance_archive
+        from tests.probe_v4_cold_replay import rehearse
+        ticket = self.running()
+        self.core.cancel("owner", self.task)
+        package = self.root / "cancelling"
+        anchor = instance_archive.build(self.config.parent, package)
+        self.core.confirm_stopped("owner", self.task, ticket.attempt, session="session",
+                                  evidence_hash=digest(b"checked"), verified_stopped=True)
+        later = self.root / "stopped"
+        second = instance_archive.build(self.config.parent, later)
+        for root, key, pending in ((later, second, False), (package, anchor, True)):
+            report = rehearse(root, key)["counts"]["execution"]
+            self.assertIs(report["needs_stop_verification"], pending)
+            self.assertEqual(report["stops"]["owner_verified_stop"], int(not pending))
+            self.assertEqual(report["unresolved_attempts"], int(pending))
+            self.assertEqual(report["held_leases"] > 0, pending)
 
     def test_interruption_and_cancellation_need_their_ordered_attempt_events(self):
         ticket = self.running()

@@ -37,8 +37,25 @@ def growth_counts(entries):
                 status_changes=changes, feedback=feedback)
 
 
+def execution_counts(db):
+    """A consistent rescue copy may still contain work that must not be replayed."""
+    stops = dict.fromkeys(("not_sent", "driver_completed", "owner_verified_stop", "parser_rejected"), 0)
+    for source, count in db.execute("SELECT source,count(*) FROM stops GROUP BY source"):
+        if source not in stops:
+            raise ValueError("unexpected stop type")
+        stops[source] = count
+    active = db.execute("SELECT count(*) FROM attempts WHERE ended IS NULL").fetchone()[0]
+    held = db.execute("SELECT count(*) FROM leases WHERE released IS NULL").fetchone()[0]
+    attempts = db.execute("SELECT count(*) FROM attempts").fetchone()[0]
+    if attempts != active + sum(stops.values()) or bool(active) != bool(held):
+        raise ValueError("unverified execution counts")
+    return dict(attempts=attempts, stops=stops, unresolved_attempts=active,
+                held_leases=held, needs_stop_verification=bool(active))
+
+
 def counts(path):
     with inspection.readonly(path) as db:
+        execution = execution_counts(db)
         by_state = dict(db.execute("SELECT state,count(*) FROM tasks GROUP BY state"))
         if not set(by_state) <= set(inspection.STATES):
             raise ValueError("unexpected task state")
@@ -64,7 +81,7 @@ def counts(path):
     def versions(items):
         return dict(total=len(items), withdrawn=sum(v["withdrawn"] for v in items.values()))
 
-    return dict(tasks=by_state, writing=versions(writings), csv=versions(tables),
+    return dict(tasks=by_state, execution=execution, writing=versions(writings), csv=versions(tables),
                 documents=sum(g["total"] for g in modes.values()), document_modes=modes,
                 cleared=sum(g["cleared"] for g in modes.values()),
                 retired_studies=retired, study_abstracts=abstracts,
