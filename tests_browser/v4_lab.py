@@ -79,6 +79,24 @@ def main():
                 expect(pending).to_have_count(1)
                 task = pending.get_attribute("data-calculation")
                 assert task
+                panel = page.locator("#ownerSession")
+                page.once("dialog", lambda d: d.accept())
+                panel.get_by_role("button", name="停止本次管家会话").click()
+                expect(panel).to_contain_text("会话已停止")
+                panel.get_by_text("核对本机接力包", exact=True).click()
+                panel.get_by_role("button", name="查看当前摘要").click()
+                with page.expect_download() as downloaded:
+                    panel.get_by_role("button", name="下载接力摘要").click()
+                token = downloaded.value.path().read_text()
+                assert len(token) == 64 and task not in token
+            with opened(browser, lab, "--reopen", "--butler") as page:
+                panel = page.locator("#ownerSession")
+                panel.get_by_text("核对本机接力包", exact=True).click()
+                panel.get_by_label("默认接力包摘要").fill(token)
+                panel.get_by_role("button", name="核对已有摘要").click()
+                expect(panel).to_contain_text("本次核对一致")
+                expect(panel).to_contain_text("待验收 1")
+                expect(page.locator("[data-state=review]")).to_have_attribute("data-calculation", task)
             with opened(browser, lab, "--reopen") as page:
                 expect(page.locator("#ownerSession")).to_have_count(0)
                 expect(page.locator("#workbenchMenu").get_by_role("button", name="本机计算管家")).to_have_count(0)

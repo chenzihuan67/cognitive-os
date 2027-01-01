@@ -103,7 +103,7 @@ def main():
                 assert result["review"] == [items[0]["task"]] and result["reason"] == "stopped"
             page.reload()
             expect(panel).to_contain_text("会话已停止")
-            expect(panel.get_by_role("button")).to_have_count(1)
+            expect(panel.get_by_role("button")).to_have_text(["返回工作台目录", "核对最近一批状态"])
             click("核对最近一批状态")
             expect(panel).to_contain_text("最近勾选 2 项")
             expect(panel).to_contain_text(items[0]["task"] + " · 待验收")
@@ -111,13 +111,31 @@ def main():
             expect(panel).not_to_contain_text(items[2]["task"])
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             expect(page.locator("#workbenchMenu").get_by_role("button", name="本机计算管家")).to_have_count(0)
+            page.locator("#workbenchMenu").get_by_role("button", name="核对已停管家会话").press("Enter")
+            expect(panel).to_be_focused()
+            panel.get_by_text("核对本机接力包", exact=True).click()
+            click("查看当前摘要")
+            expect(panel).to_contain_text("待验收 1")
+            expect(panel.get_by_role("button", name="查看可续领计算")).to_have_count(0)
+            current = token.input_value()
+            assert current != saved
+            with page.expect_download() as download:
+                click("下载接力摘要")
+            checkpoint = download.value.path().read_bytes()
+            assert checkpoint == current.encode() and len(checkpoint) == 64
             expect(page.locator("[data-state=review]")).to_have_count(1)
             expect(page.locator("[data-state=queued]")).to_have_count(3)
             assert not env.core.resources("owner")
             # A new host session for the same principal inherits the prior charge.
             env.http.remote_access.app.owner_session = stack.enter_context(OwnerSession(
                 env.core.path, revision="f"*40, principal=Principal("test", "local", max_budget_units=1)))
+            click("下载接力摘要")
+            expect(panel).to_contain_text("未能复核最新接力包，未下载")
             page.reload()
+            panel.get_by_text("核对本机接力包", exact=True).click()
+            token.fill(checkpoint.decode())
+            click("核对已有摘要")
+            expect(panel).to_contain_text("本次核对一致")
             click("查看可续领计算")
             expect(panel.get_by_role("button", name="核对最近一批状态")).to_have_count(0)
             expect(panel).to_contain_text("宿主预算已用完。若无新增消耗，预计")

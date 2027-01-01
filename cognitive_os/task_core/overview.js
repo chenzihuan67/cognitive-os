@@ -373,8 +373,8 @@ function finishNavigation(list) {
     ["deviceHistory", "设备采样记录"],
   ]) {
     const destination = list.querySelector("#" + id);
-    if (!destination || destination.dataset.stopped === "true") continue;
-    const jump = el("button", label);
+    if (!destination) continue;
+    const jump = el("button", destination.dataset.stopped === "true" ? "核对已停管家会话" : label);
     jump.dataset.destination = id;
     jump.addEventListener("click", () => focusSection(destination));
     menu.append(jump);
@@ -3120,7 +3120,6 @@ function ownerSessionPanel(list, state, project) {
     });
     card.append(report);
   }
-  if (state.stopped) return;
   const checkpoint = el("details", "");
   const token = el("input", "");
   token.setAttribute("aria-label", "默认接力包摘要");
@@ -3152,6 +3151,27 @@ function ownerSessionPanel(list, state, project) {
         el("small", "待授权 " + data.needs_authorization + " · 依赖未满足 " + data.blocked_dependencies +
           " · 续领候选 " + data.resumable_tasks + "（仍需核对权限、资源和预算）"));
       if (data.unresolved) result.append(el("small", "存在未决状态，请先核对任务和清场记录。"));
+      result.append(el("small", "仅保存 64 位摘要。重开后粘贴核对，不包含任务内容、执行授权或备份。"));
+      button(result, "下载接力摘要", async () => {
+        token.disabled = true;
+        try {
+          const digest = data.package_digest;
+          const now = await call({operation:"handoff_check", session:state.session, package_digest:digest});
+          if (!now.read_only || !now.verified || !now.revision_verified || now.package_digest !== digest ||
+              now.revision_ref !== data.revision_ref || token.value !== digest || !/^[a-f0-9]{64}$/.test(digest))
+            throw Error();
+          const link = el("a", "");
+          const url = URL.createObjectURL(new Blob([digest], {type:"text/plain"}));
+          link.href = url;
+          link.download = "handoff-" + digest.slice(0,12) + ".txt";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+          result.replaceChildren(el("small", "未能复核最新接力包，未下载。请刷新后重新核对。"));
+        } finally {
+          token.disabled = false;
+        }
+      });
     } catch {
       result.replaceChildren(el("small", "接力包未能核对，请检查宿主版本、会话与账本变化。"));
     } finally {
@@ -3162,6 +3182,7 @@ function ownerSessionPanel(list, state, project) {
   button(checkpoint, "核对已有摘要", () => inspect(true));
   checkpoint.append(result);
   card.append(checkpoint);
+  if (state.stopped) return;
 
   async function preview(page) {
     selection.replaceChildren();
