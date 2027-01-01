@@ -202,6 +202,27 @@ def inspect(path, task):
         return read_record(db, path, row, spec)
 
 
+def _review_evidence(task, attempt, artifact_digest, expected_units, accept):
+    return digest(json.dumps({
+        "task": task, "attempt": attempt, "artifact_digest": artifact_digest,
+        "expected_units": expected_units, "accept": accept,
+    }, sort_keys=True).encode())
+
+
+def _check_acceptance(db, task, attempt, artifact_digest, output, count):
+    decision = db.execute("SELECT criteria_ref,evidence_hash FROM reviews WHERE attempt=?", (attempt,)).fetchone()
+    if not decision or decision[0] != "document_extract_v1":
+        raise ValueError("missing document acceptance")
+    if count is None:
+        # A partial clearance can hide an output which is still present.
+        # Once it has been cleared, do not reconstruct or retain its unit count.
+        if not output.exists() and not output.is_symlink():
+            return
+        count = len(json.loads(_read(output, artifact_digest))["units"])
+    if decision[1] != _review_evidence(task, attempt, artifact_digest, count, True):
+        raise ValueError("unbound document acceptance")
+
+
 def read_record(db, path, row, spec):
     """Shared by live inspection and cold validation, never run a parser here."""
     task = row["id"]
@@ -300,6 +321,8 @@ def read_record(db, path, row, spec):
                 info[key] = extracted[key]
                 if row["state"] == "accepted":
                     _reader(info["kind"]).verify(original_bytes(body), info["units"], info[key])
+        if row["state"] == "accepted":
+            _check_acceptance(db, task, info["attempt"], artifact["digest"], output, info.get("unit_count"))
     return info
 
 
@@ -430,10 +453,7 @@ def review(core, task, *, attempt, artifact_digest, expected_units, accept, conf
     if accept:
         _verify_original_units(core.path, info)
     output = _read(_obj_path(core.path, "outputs", attempt), artifact_digest)
-    evidence = digest(json.dumps({
-        "task": task, "attempt": attempt, "artifact_digest": artifact_digest,
-        "expected_units": expected_units, "accept": accept,
-    }, sort_keys=True).encode())
+    evidence = _review_evidence(task, attempt, artifact_digest, expected_units, accept)
     core.review(OWNER, task, attempt, output,
                 criteria_ref="document_extract_v1", evidence_hash=evidence, accept=accept)
     return inspect(core.path, task)
@@ -670,11 +690,10 @@ def _clear(core, info, encoded, decision, *, revision=None, abstract_note=None):
                           info.get("artifact_digest") or info["refused_digest"]))
     with selecting(core.path):
         with core._transaction() as db:
-            if decision == "refusal_clearance":
-                db.row_factory = sqlite3.Row
-                current = read_record(db, core.path, *fetch(db, task))
-                if not current.get("refused_digest") or current != info:
-                    raise PermissionError("refusal changed")
+            db.row_factory = sqlite3.Row
+            current = read_record(db, core.path, *fetch(db, task))
+            if current != info or (decision == "refusal_clearance" and not current.get("refused_digest")):
+                raise PermissionError("document changed before clearance")
             if revision is not None and _clearance_revision(db, task) != revision:
                 raise PermissionError("stale clearance decision")
             proof = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind=?",

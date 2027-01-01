@@ -38,6 +38,31 @@ class Sources(unittest.TestCase):
     def ref(hit):
         return {k: hit[k] for k in ("task", "index", "input_hash", "artifact_digest")}
 
+    def test_misbound_count_refuses_search_backup_and_clearance_even_after_preview(self):
+        from cognitive_os import instance_archive
+        from unittest.mock import patch
+        task = self.accepted("txt", "first line\nsecond line", "a", 2)
+        info = docs.inspect(self.path, task)
+        attempt = info["attempt"]
+        wrong = digest(json.dumps(dict(task=task, attempt=attempt, artifact_digest=info["artifact_digest"],
+                                       expected_units=1, accept=True), sort_keys=True).encode())
+        with self.core._transaction() as db:
+            valid, = db.execute("SELECT evidence_hash FROM reviews WHERE attempt=?", (attempt,)).fetchone()
+            db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", (wrong, attempt))
+        with self.assertRaisesRegex(ValueError, "unbound document acceptance"):
+            docs.search(self.path, "first")
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.path.parent.parent, self.path.parent.parent.parent / "invalid")
+        with patch.object(docs, "inspect", return_value=info), self.assertRaisesRegex(
+                ValueError, "unbound document acceptance"):
+            docs.clear_originals(self.core, task, abstract_note="check sources", confirmed=True)
+        self.assertFalse(docs._obj_path(self.path, "abstracts", task).exists())
+        with self.core._transaction() as db:
+            db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", (valid, attempt))
+        self.assertEqual(docs.inspect(self.path, task), info)
+        self.assertTrue(docs.clear_originals(self.core, task, abstract_note="check sources",
+                                             confirmed=True)["originals_cleared"])
+
     def test_conflicting_versions_and_cross_source_rejection(self):
         first = "\ufeff# Release\r\n\r\nStatus = accepted\r\n"
         self.accepted("md", first, "1", 2)
