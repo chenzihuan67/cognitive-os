@@ -16,7 +16,7 @@ from threading import Lock
 from uuid import uuid4
 
 from . import Core, Request, digest, fetch, identifier, installation, integer
-from .inspection import existing, readonly, selecting
+from .inspection import existing, readonly, selecting, workflow_enabled
 from ..vault_candidate import plain, syncdir
 
 OWNER = "owner"
@@ -29,15 +29,7 @@ MAX_PROMPT_BYTES = 16384
 
 
 def enabled(path):
-    if path is None:
-        return False
-    root = path.parent.parent
-    if root.name.casefold() in ("data", "unverified"):
-        return False
-    with readonly(path) as db:
-        return bool(db.execute("""SELECT 1 FROM authority, workflows WHERE owner=? AND id=?
-            AND project=? AND goal_ref=? AND graph_version=1 AND state='open'""",
-                               (OWNER, FLOW, PROJECT, GOAL)).fetchone())
+    return workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL)
 
 
 class SessionDraft:
@@ -330,11 +322,13 @@ def review_turn(core, task, *, attempt, artifact_digest, accept, confirmed):
 
 
 def history(path, thread_id=None):
-    if not enabled(path):
+    if path is None:
         raise PermissionError("isolated dialogue workflow not enabled")
     if thread_id is not None:
         identifier(thread_id)
     with readonly(path) as db:
+        if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
+            raise PermissionError("isolated dialogue workflow not enabled")
         ids = [r[0] for r in db.execute(
             "SELECT id FROM tasks WHERE workflow=? ORDER BY rowid", (FLOW,),
         ).fetchall()]

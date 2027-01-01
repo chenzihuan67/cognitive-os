@@ -119,43 +119,61 @@ def readonly(path):
         yield db
 
 
+def workflow_enabled(path, owner, flow, project, goal, *, db=None):
+    if path is None:
+        return False
+    root = path.parent.parent
+    if root.name.casefold() in ("data", "unverified"):
+        return False
+    if db is None:
+        with readonly(path) as conn:
+            return workflow_enabled(path, owner, flow, project, goal, db=conn)
+    return bool(db.execute("""SELECT 1 FROM authority, workflows WHERE owner=? AND id=?
+            AND project=? AND goal_ref=? AND graph_version=1 AND state='open'""",
+                               (owner, flow, project, goal)).fetchone())
+
+
 def jobs(path, *, details=False, installs_only=False):
     """Expose states exactly. Unknown is not failed, and review is not success."""
     with readonly(path) as db:
-        rows = db.execute("""SELECT t.id,w.project,t.state,t.revoked,t.spec,t.fingerprint,t.workflow,w.goal_ref,
-            t.current_attempt,t.revision FROM tasks t LEFT JOIN workflows w ON t.workflow=w.id
-            ORDER BY t.rowid""")
-        results = []
-        for row in rows:
-            if (row["state"] not in STATES or not row["project"] or not isinstance(row["spec"], str)
-                    or digest(row["spec"].encode()) != row["fingerprint"]):
-                raise ValueError("invalid task record")
-            if row["state"] in ("accepted", "review"):
-                Core._artifact(db, row["id"], row)
-            item = {key: row[key] for key in ("id", "project", "state", "revoked",
-                                                "current_attempt", "revision")}
-            if details or installs_only:
-                from . import installation
-                capability = json.loads(row["spec"])["capability"]
-                if capability == installation.CAPABILITY:
-                    observed = installation.status(db, row)
-                    if installs_only:
-                        results.append(observed)
-                        continue
-                    item["installation"] = observed
-                elif installs_only:
+        return _jobs(db, details=details, installs_only=installs_only)
+
+
+def _jobs(db, *, details, installs_only):
+    rows = db.execute("""SELECT t.id,w.project,t.state,t.revoked,t.spec,t.fingerprint,t.workflow,w.goal_ref,
+        t.current_attempt,t.revision FROM tasks t LEFT JOIN workflows w ON t.workflow=w.id
+        ORDER BY t.rowid""")
+    results = []
+    for row in rows:
+        if (row["state"] not in STATES or not row["project"] or not isinstance(row["spec"], str)
+                or digest(row["spec"].encode()) != row["fingerprint"]):
+            raise ValueError("invalid task record")
+        if row["state"] in ("accepted", "review"):
+            Core._artifact(db, row["id"], row)
+        item = {key: row[key] for key in ("id", "project", "state", "revoked",
+                                            "current_attempt", "revision")}
+        if details or installs_only:
+            from . import installation
+            capability = json.loads(row["spec"])["capability"]
+            if capability == installation.CAPABILITY:
+                observed = installation.status(db, row)
+                if installs_only:
+                    results.append(observed)
                     continue
-                elif capability == "cpu.difference.v1":
-                    from .cpu import FLOW
-                    from . import projects
-                    if row["goal_ref"] == projects.GOAL:
-                        projects.check(db, row["project"])
-                        item["owner_project"] = row["project"]
-                        item["cpu_difference"] = True
-                    elif row["workflow"] == FLOW:
-                        item["cpu_difference"] = True
-            results.append(item)
-        return results
+                item["installation"] = observed
+            elif installs_only:
+                continue
+            elif capability == "cpu.difference.v1":
+                from .cpu import FLOW
+                from . import projects
+                if row["goal_ref"] == projects.GOAL:
+                    projects.check(db, row["project"])
+                    item["owner_project"] = row["project"]
+                    item["cpu_difference"] = True
+                elif row["workflow"] == FLOW:
+                    item["cpu_difference"] = True
+        results.append(item)
+    return results
 
 
 def unresolved(path):
@@ -242,36 +260,61 @@ def unresolved_snapshot(path, db, *, metadata_only=False):
 
 def workbench_summary(path):
     """Read-only T4 unified workbench summary: nodes, pause reasons, unknown metrics, rooms, handoff."""
-    from . import cpu, dialogue, document_domain, installation, nodes, telemetry
-    cpu_enabled = cpu.enabled(path)
-    install_enabled = installation.enabled(path)
-    dialogue_enabled = dialogue.enabled(path)
-    documents_enabled = document_domain.enabled(path)
+    from . import telemetry
     with readonly(path) as db:
-        slots = db.execute("SELECT slots FROM authority").fetchone()[0]
-        budget = nodes.budget_history(db)
-        runs = telemetry.recent_runs(db, 10)
-        blocked = unresolved_snapshot(path, db)
-        rows = db.execute("SELECT id, state FROM tasks ORDER BY rowid").fetchall()
-        by_state = {}
-        pending_review_ids = []
-        unresolved_ids = []
-        for row in rows:
-            st = row["state"]
-            if st not in STATES:
-                raise ValueError("unknown task state")
-            by_state[st] = by_state.get(st, 0) + 1
-            if st == "review":
-                pending_review_ids.append(row["id"])
-            if st in ACTIVE:
-                unresolved_ids.append(row["id"])
-        leases = [
-            dict(row) for row in db.execute(
-                """SELECT l.resource, l.generation, l.attempt, a.task, a.node, a.phase
-                FROM leases l JOIN attempts a ON a.id=l.attempt
-                WHERE l.released IS NULL ORDER BY l.resource"""
-            ).fetchall()
-        ]
+        summary = _summary(path, db)
+    summary["metrics"]["gpu"] = telemetry.gpu_snapshot(path)
+    return summary
+
+
+def workspace_snapshot(path):
+    """All task projections use one read transaction. Device samples are independent."""
+    from . import projects, telemetry
+    with readonly(path) as db:
+        rows = _jobs(db, details=True, installs_only=False)
+        summary = _summary(path, db)
+        enabled = {room["id"] for room in summary["rooms"] if room["enabled"]}
+        writes = "cpu_difference" in enabled
+        listing = projects.listing_snapshot(db) if writes else []
+    summary["metrics"]["gpu"] = telemetry.gpu_snapshot(path)
+    return {"tasks": rows, "read_only": not (enabled - {"tasks"}), "cpu_difference": writes,
+            "projects": listing, "remote_configurable": False, "workbench": summary}
+
+
+def _summary(path, db):
+    from . import cpu, dialogue, document_domain, installation, nodes, telemetry
+
+    def enabled(module):
+        return workflow_enabled(path, module.OWNER, module.FLOW, module.PROJECT, module.GOAL, db=db)
+
+    cpu_enabled = enabled(cpu)
+    install_enabled = enabled(installation)
+    dialogue_enabled = enabled(dialogue)
+    documents_enabled = enabled(document_domain)
+    slots = db.execute("SELECT slots FROM authority").fetchone()[0]
+    budget = nodes.budget_history(db)
+    runs = telemetry.recent_runs(db, 10)
+    blocked = unresolved_snapshot(path, db)
+    rows = db.execute("SELECT id, state FROM tasks ORDER BY rowid").fetchall()
+    by_state = {}
+    pending_review_ids = []
+    unresolved_ids = []
+    for row in rows:
+        st = row["state"]
+        if st not in STATES:
+            raise ValueError("unknown task state")
+        by_state[st] = by_state.get(st, 0) + 1
+        if st == "review":
+            pending_review_ids.append(row["id"])
+        if st in ACTIVE:
+            unresolved_ids.append(row["id"])
+    leases = [
+        dict(row) for row in db.execute(
+            """SELECT l.resource, l.generation, l.attempt, a.task, a.node, a.phase
+            FROM leases l JOIN attempts a ON a.id=l.attempt
+            WHERE l.released IS NULL ORDER BY l.resource"""
+        ).fetchall()
+    ]
     pause_reasons = []
     if blocked:
         pause_reasons.append("unresolved_tasks")
@@ -285,7 +328,6 @@ def workbench_summary(path):
         "nodes": leases,
         "pause_reasons": pause_reasons,
         "metrics": {
-            "gpu": telemetry.gpu_snapshot(path),
             "host_budget": budget,
             "recent_runs": runs,
             "cost": {"status": "unknown", "budget_unit": "local_attempts"},

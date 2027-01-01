@@ -10,7 +10,7 @@ import tempfile
 import time
 
 from . import Core, Request, digest, fetch, integer, projects
-from .inspection import existing, readonly, selecting
+from .inspection import existing, readonly, selecting, workflow_enabled
 from ..vault_candidate import plain, syncdir
 
 OWNER = "owner"
@@ -20,15 +20,7 @@ GOAL = "check_difference"
 
 
 def enabled(path):
-    if path is None:
-        return False
-    root = path.parent.parent
-    if root.name.casefold() in ("data", "unverified"):
-        return False
-    with readonly(path) as db:
-        return bool(db.execute("""SELECT 1 FROM authority, workflows WHERE owner=? AND id=?
-            AND project=? AND goal_ref=? AND graph_version=1 AND state='open'""",
-                               (OWNER, FLOW, PROJECT, GOAL)).fetchone())
+    return workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL)
 
 
 def owner_core(path):

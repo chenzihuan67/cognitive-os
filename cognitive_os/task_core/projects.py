@@ -56,8 +56,12 @@ def summary(db, project):
 
 def listing(path):
     with readonly(path) as db:
-        return [summary(db, row[0]) for row in db.execute(
-            "SELECT project FROM workflows WHERE goal_ref=? ORDER BY rowid", (GOAL,))]
+        return listing_snapshot(db)
+
+
+def listing_snapshot(db):
+    return [summary(db, row[0]) for row in db.execute(
+        "SELECT project FROM workflows WHERE goal_ref=? ORDER BY rowid", (GOAL,))]
 
 
 def command(core, args):

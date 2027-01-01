@@ -117,10 +117,11 @@ class Sources(unittest.TestCase):
     def test_list_validates_multiple_records_in_one_snapshot(self):
         from unittest.mock import patch
         tasks = [self.accepted("txt", "sample " + str(i), str(i), 1) for i in range(4)]
-        with patch.object(docs, "readonly", wraps=docs.readonly) as opened:
+        import sqlite3
+        with patch.object(sqlite3, "connect", wraps=sqlite3.connect) as opened:
             documents = docs.list_documents(self.path)
         self.assertEqual([d["task"] for d in documents], tasks)
-        self.assertEqual(opened.call_count, 2)
+        self.assertEqual(opened.call_count, 1)
         self.assertTrue(all("units" in d for d in documents))
 
     def test_worker_reject_is_terminal_and_cold_verifiable_but_timeout_is_unknown(self):

@@ -1,5 +1,5 @@
 """Existing Studio owner session, read-only by default."""
-from .inspection import MixedAuthority, jobs, workbench_summary
+from .inspection import MixedAuthority, jobs, workspace_snapshot
 
 
 class CoreWorkspace:
@@ -9,15 +9,7 @@ class CoreWorkspace:
         self.dialogue_engine = None  # Trusted local host only, never from HTTP.
 
     def snapshot(self):
-        rows = jobs(self.path, details=True)
-        from .cpu import enabled
-        from . import projects
-        writes = enabled(self.path)
-        summary = workbench_summary(self.path)
-        editable = any(room["enabled"] and room["id"] != "tasks" for room in summary["rooms"])
-        return {"tasks": rows, "read_only": not editable, "cpu_difference": writes,
-                "projects": projects.listing(self.path) if writes else [],
-                "remote_configurable": False, "workbench": summary}
+        return workspace_snapshot(self.path)
 
     def local_request(self, action, args):
         if action == "snapshot" and args == {}:

@@ -128,3 +128,50 @@ class Projects(unittest.TestCase):
         self.assertEqual(results.count("refused"), 1)
         current = self.summary()
         self.assertIn((current["state"], current["tasks"]), [("open",1), ("closed",0)])
+
+    def test_workspace_reads_tasks_rooms_metrics_and_projects_in_one_transaction(self):
+        from unittest.mock import patch
+        import sqlite3
+        ready = self.ready()
+        connections = []
+        connect = sqlite3.connect
+
+        def observe(target, *args, **kwargs):
+            if str(target).startswith(self.core.path.as_uri()):
+                connections.append(str(target))
+            return connect(target, *args, **kwargs)
+
+        with patch.object(sqlite3, "connect", side_effect=observe):
+            snapshot = self.app.snapshot()
+        self.assertEqual(connections, [self.core.path.as_uri() + "?mode=ro"])
+        self.assertEqual(snapshot["projects"][0]["blocked"], [ready["task"]])
+        self.assertEqual(snapshot["workbench"]["handoff"]["by_state"], {"queued": 1})
+        self.assertEqual(snapshot["tasks"][0]["state"], "queued")
+        self.assertTrue(snapshot["cpu_difference"])
+        self.assertFalse(snapshot["read_only"])
+
+    def test_concurrent_commit_visible_only_in_following_snapshot(self):
+        from contextlib import closing
+        import sqlite3
+        from unittest.mock import patch
+        from cognitive_os.task_core import inspection
+
+        item = self.ready()
+        # Only this disposable fixture uses WAL so the second connection can
+        # finish committing while the first snapshot is still being assembled.
+        with closing(sqlite3.connect(self.core.path)) as db:
+            self.assertEqual(db.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
+        read = inspection._jobs
+
+        def cancel_after_read(*args, **kwargs):
+            rows = read(*args, **kwargs)
+            self.core.cancel(cpu.OWNER, item["task"])
+            return rows
+
+        with patch.object(inspection, "_jobs", side_effect=cancel_after_read):
+            first = self.app.snapshot()
+        for snapshot, state, blocked in ((first, "queued", [item["task"]]),
+                                         (self.app.snapshot(), "cancelled", [])):
+            self.assertEqual(snapshot["tasks"][0]["state"], state)
+            self.assertEqual(snapshot["workbench"]["handoff"]["by_state"], {state: 1})
+            self.assertEqual(snapshot["projects"][0]["blocked"], blocked)

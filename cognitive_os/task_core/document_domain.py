@@ -19,7 +19,7 @@ import time
 from uuid import uuid4
 
 from . import Core, Request, digest, event, fetch, identifier, integer
-from .inspection import existing, readonly, selecting
+from .inspection import existing, readonly, selecting, workflow_enabled
 from .. import file_parsers
 from ..vault_candidate import plain, syncdir
 
@@ -43,15 +43,7 @@ def parser_pin(kind=None):
 
 
 def enabled(path):
-    if path is None:
-        return False
-    root = path.parent.parent
-    if root.name.casefold() in ("data", "unverified"):
-        return False
-    with readonly(path) as db:
-        return bool(db.execute("""SELECT 1 FROM authority, workflows WHERE owner=? AND id=?
-            AND project=? AND goal_ref=? AND graph_version=1 AND state='open'""",
-                               (OWNER, FLOW, PROJECT, GOAL)).fetchone())
+    return workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL)
 
 
 def _owner_core(path):
@@ -507,9 +499,11 @@ def clear_originals(core, task, *, abstract_note, confirmed, revision=0):
 
 
 def list_documents(path):
-    if not enabled(path):
+    if path is None:
         raise PermissionError("isolated document workflow not enabled")
     with readonly(path) as db:
+        if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
+            raise PermissionError("isolated document workflow not enabled")
         ids = [r[0] for r in db.execute("SELECT id FROM tasks WHERE workflow=? ORDER BY rowid", (FLOW,)).fetchall()]
         if any(not isinstance(tid, str) or not re.fullmatch(r"[a-f0-9]{32}", tid) for tid in ids):
             raise ValueError("invalid task")
