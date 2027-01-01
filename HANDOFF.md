@@ -1429,6 +1429,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 06,08,15,23,32,33,34,40,42,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-37g / 40d · 清场后主动查找学习经验
+
+按本人输入的短语查找已有清场回执且原件与解析件都已移除的抽象经验，每页 10 条，结果变动须重查。默认仅返回定位信息，主动查看再复核回执。未提交、中断清场与纯代办不参与。未自动学习，也不把抽象经验当原件。tests.test_v4_clearance、tests.test_v4_notes、tests.test_b4_documents_assets 共 28 项、JS 411 项、Chromium tests_browser.v4_documents 通过，含原文隔离、定位与改词清空。
+
+关联原需求 03,12,15,17,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a633f731e57df3853e6d712c42d78ac77fe4ecb7。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37/40 已清场经验的主动检索及原件隔离。
+上一笔已回读提交 a36ceac1aa7ac4716e6b5bcfd6c49ecc2a3c5491。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 29/30/31 的表格检索与原件定位复核。

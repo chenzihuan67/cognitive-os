@@ -448,6 +448,42 @@ def _study_record(info, note):
     return json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
+def find_study_notes(path, query, *, page=1, snapshot=None):
+    """Search only committed, fully cleared study abstracts. Do not open unrelated sources."""
+    integer(page)
+    if type(query) is not str or not 1 <= len(query.strip()) <= 200:
+        raise ValueError("study search phrase required")
+    needle = query.strip().casefold()
+    size, total = 10, 0
+    matches = []
+    stamp = [needle, size]
+    with selecting(path), readonly(path) as db:
+        if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
+            raise PermissionError("isolated document workflow not enabled")
+        for task, receipt in db.execute(
+                "SELECT task, receipt_ref FROM events WHERE kind='study_clearance' ORDER BY seq DESC"):
+            info = read_record(db, path, *fetch(db, task))
+            if info["retention"] != "temporary_study" or not info["originals_cleared"]:
+                continue
+            note = info["abstract_note"]
+            if digest(_study_record(info, note)) != receipt:
+                raise ValueError("study note receipt mismatch")
+            if needle not in note.casefold():
+                continue
+            stamp.append((task, receipt))
+            if total // size == page - 1:
+                matches.append({k: info[k] for k in ("task", "source_label", "version",
+                                                      "input_hash", "artifact_digest")})
+            total += 1
+    token = digest(json.dumps(stamp).encode())
+    if (page != 1 or snapshot is not None) and snapshot != token:
+        raise PermissionError("study results changed")
+    pages = max(1, (total + size - 1) // size)
+    if page > pages:
+        raise ValueError("invalid study page")
+    return dict(matches=matches, total=total, page=page, pages=pages, snapshot=token)
+
+
 def study_note(path, task, *, input_hash, artifact_digest):
     """Return only the chosen abstract. An orphan marker is never a deletion permit."""
     with selecting(path):
@@ -894,6 +930,9 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         _fields(args, "task", "input_hash", "artifact_digest", "confirmed")
         return clear_delegation(core, args["task"], input_hash=args["input_hash"],
                                 artifact_digest=args["artifact_digest"], confirmed=args["confirmed"])
+    if op == "find_study_notes":
+        _fields(args, "query", optional=("page", "snapshot"))
+        return find_study_notes(path, args["query"], page=args.get("page", 1), snapshot=args.get("snapshot"))
     if op == "study_note":
         _fields(args, "task", "input_hash", "artifact_digest")
         return study_note(path, args["task"], input_hash=args["input_hash"],

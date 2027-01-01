@@ -1477,6 +1477,56 @@ async function documentsPanel(list) {
   }
   button(card, "检索原文", () => searchPage());
   card.append(results);
+  if (documents.some(d => d.retention === "temporary_study" && d.originals_cleared)) {
+    const study = el("details", "");
+    study.append(el("summary", "查找已清场的学习经验"),
+      el("small", "仅按保留的抽象经验查找。经验由本人填写，不能作为原件引用。"));
+    const phrase = input(study, "经验原文关键词", "search");
+    const hits = el("div", "");
+    hits.setAttribute("aria-live", "polite");
+    let serial = 0;
+    function resetStudy() {
+      serial++;
+      hits.replaceChildren();
+    }
+    phrase.addEventListener("input", resetStudy);
+    study.addEventListener("toggle", () => { if (!study.open) resetStudy(); });
+    async function findStudy(page=1, snapshot) {
+      resetStudy();
+      const version = serial;
+      let data;
+      try {
+        data = await post({operation:"find_study_notes", query:phrase.value, page, snapshot});
+      } catch {
+        if (version === serial) hits.textContent = "请核对关键词或清场状态，重新查找。";
+        return;
+      }
+      if (version !== serial) return;
+      const nav = el("div", "", "row");
+      nav.append(el("strong", "经验匹配 " + data.total + " 条 · 第 " + page + "/" + data.pages + " 页"));
+      if (page > 1) button(nav, "上一页经验", () => findStudy(page-1, data.snapshot));
+      if (page < data.pages) button(nav, "下一页经验", () => findStudy(page+1, data.snapshot));
+      hits.append(nav);
+      for (const h of data.matches) {
+        const row = el("div", "", "row");
+        row.append(el("strong", h.source_label + " · " + h.version + " · " + h.task.slice(-8)));
+        const body = el("p", "");
+        button(row, "查看这条经验", async () => {
+          const result = await post({operation:"study_note", task:h.task, input_hash:h.input_hash,
+            artifact_digest:h.artifact_digest});
+          if (serial === version) body.textContent = result.cleared && result.recorded
+            ? result.note : "请重新核对清场回执。";
+        });
+        button(row, "定位清场记录", () => focusSection(card.querySelector('[data-document="' + h.task + '"]')));
+        row.append(body);
+        hits.append(row);
+      }
+      focusSection(nav);
+    }
+    button(study, "查找经验", () => findStudy());
+    study.append(hits);
+    card.append(study);
+  }
   const goalsPanel = el("details", "");
   goalsPanel.id = "ownerGoals";
   goalsPanel.append(el("summary", "我的长期目标"), el("small",

@@ -31,6 +31,44 @@ class Clearance(unittest.TestCase):
     def clear(self, info):
         return docs.clear_originals(self.core, info["task"], abstract_note="verify source first", confirmed=True)
 
+    def test_only_finished_studies_searchable_by_explicit_phrase(self):
+        def find(query="VERIFY source", **kw):
+            return docs.command(self.core.path, dict(operation="find_study_notes", query=query, **kw))
+        for term in ("", "  ", None, "x"*201):
+            with self.assertRaises(ValueError):
+                find(term)
+        with self.assertRaises(ValueError):
+            find(page=True)
+        first = self.create("c")
+        with patch.object(docs, "event", side_effect=OSError), self.assertRaises(OSError):
+            self.clear(first)
+        self.assertEqual(find()["total"], 0)
+        with patch.object(Path, "unlink", side_effect=OSError), self.assertRaises(OSError):
+            self.clear(first)
+        self.assertEqual(find()["total"], 0)
+        self.clear(first)
+        for i in range(10):
+            self.clear(self.create(str(i)))
+        with patch.object(docs, "list_documents", side_effect=AssertionError):
+            data = find()
+        self.assertEqual((data["total"], data["pages"], len(data["matches"])), (11, 2, 10))
+        self.assertNotIn("verify source first", json.dumps(data))
+        self.assertEqual(find("only-in-raw")["total"], 0)
+        self.assertEqual(find(page=2, snapshot=data["snapshot"])["matches"][0]["task"], first["task"])
+        with self.assertRaises(PermissionError):
+            find(page=2)
+        self.clear(self.create("d"))
+        with self.assertRaises(PermissionError):
+            find(page=2, snapshot=data["snapshot"])
+        self.args["retention"] = "pure_delegation"
+        pure = self.create("e")
+        docs.clear_delegation(self.core, pure["task"], input_hash=pure["input_hash"],
+                              artifact_digest=pure["artifact_digest"], confirmed=True)
+        self.assertEqual(find()["total"], 12)
+        docs._obj_path(self.core.path, "abstracts", first["task"]).write_bytes(b"{}")
+        with self.assertRaises(ValueError):
+            find()
+
     def test_old_delegated_request_replays_but_shared_input_cannot_be_removed(self):
         from cognitive_os.task_core import Request, digest
         self.args["retention"] = "pure_delegation"
