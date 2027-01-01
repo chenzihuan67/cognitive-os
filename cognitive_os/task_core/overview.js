@@ -2084,7 +2084,70 @@ async function dialoguePanel(list) {
         source.rows = 5;
         source.style.maxWidth = "100%";
         source.setAttribute("aria-label", "从已采纳回复选取文字");
-        clip.addEventListener("toggle", () => { source.value = clip.open ? turn.reply : ""; });
+        const needle = el("input", "");
+        needle.type = "search";
+        needle.autocomplete = "off";
+        needle.placeholder = "在这份回复中查找";
+        needle.setAttribute("aria-label", needle.placeholder);
+        const position = el("small", "");
+        position.setAttribute("aria-live", "polite");
+        let found = null;
+        function forgetMovedMatch() {
+          if (found && (found.start !== source.selectionStart || found.end !== source.selectionEnd)) {
+            found = null;
+            position.textContent = "";
+          }
+        }
+        source.addEventListener("selectionchange", forgetMovedMatch);
+        source.addEventListener("select", forgetMovedMatch);
+        function clearMatch() {
+          found = null;
+          source.setSelectionRange(0, 0);
+          position.textContent = "";
+        }
+        needle.addEventListener("input", clearMatch);
+        function locate(back) {
+          const query = needle.value, text = source.value;
+          if (!query.trim() || text !== turn.reply) {
+            clearMatch();
+            position.textContent = "请填写要查找的原文。";
+            return;
+          }
+          const start = source.selectionStart, end = source.selectionEnd;
+          let index = back ? (start >= query.length ? text.lastIndexOf(query, start-query.length) : -1)
+            : text.indexOf(query, end);
+          const wrapped = index < 0;
+          if (wrapped) index = back ? text.lastIndexOf(query) : text.indexOf(query);
+          if (index < 0) {
+            clearMatch();
+            position.textContent = "回复中没有这段文字，已清除选区。";
+            return;
+          }
+          source.focus();
+          source.setSelectionRange(index, index+query.length);
+          found = {start:index, end:index+query.length};
+          const bytes = new TextEncoder();
+          position.textContent = (wrapped ? "已循环查找 · " : "") + "查找命中 · 字节偏移 " +
+            bytes.encode(text.slice(0, index)).length + "，长度 " + bytes.encode(query).length + " 字节";
+        }
+        clip.append(needle);
+        button(clip, "查找上一处", () => locate(true));
+        button(clip, "查找下一处", () => locate(false));
+        needle.addEventListener("keydown", event => {
+          if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            locate(event.shiftKey);
+          }
+        });
+        clip.append(position);
+        clip.addEventListener("toggle", () => {
+          source.value = clip.open ? turn.reply : "";
+          needle.value = "";
+          clearMatch();
+        });
+        transfer.addEventListener("toggle", () => {
+          if (!transfer.open) clip.open = false;
+        });
         clip.append(source);
         button(clip, "复制回复选段到空白草稿", () => copyTurn(source));
       }
