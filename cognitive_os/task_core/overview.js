@@ -3690,14 +3690,21 @@ async function documentsPanel(list) {
             stop.append(message);
             row.append(stop);
           } else row.append(el("small", "修订已满，无法单独停用标注。可通过变更记录状态停用整条记录。"));
-          button(row, "用已存标注核对当前资料", async () => {
+          async function showReuse(page=1, snapshot) {
             reused.replaceChildren();
             let result;
             try {
-              result = await request("sourceNote", {operation:"reuse_alias", ...ref});
+              const paging = note.feedback.method === "bigrams_cells_v1" ? {page, snapshot} : {};
+              result = await request("sourceNote", {operation:"reuse_alias", ...ref, ...paging});
             } catch {
-              reused.textContent = "未能复用。请重新核查记录状态、原件及样本是否超出对照范围。";
+              reused.textContent = "未能复用。记录、原件或命中范围可能已变，请从第一页重新核对。";
+              focusSection(reused);
               return;
+            }
+            if (result.pages) {
+              reused.append(el("strong", "待核对 " + result.total + " 处 · 第 " + page + " / " + result.pages + " 页"),
+                el("small", "每页保留训练样本供对照。排除定义、训练原件及副本，另跳过两路特征均重复的 " +
+                  result.repeated + " 处。仅查已收录的长期资料。"));
             }
             const method = result.selected === "words" ? "完整词串" : "双字";
             const correct = result.selection_correct;
@@ -3714,7 +3721,11 @@ async function documentsPanel(list) {
                 label + " · " + (r.held_out ? "留出核对" : "预测") + " · " + verdict(votes[result.selected])),
                 el("small", "双字 · " + verdict(votes.bigrams) + "，完整词串 · " + verdict(votes.words)), el("p", r.text));
             }
-          });
+            if (page > 1) button(reused, "上一页待核对资料", () => showReuse(page-1, result.snapshot));
+            if (page < result.pages) button(reused, "下一页待核对资料", () => showReuse(page+1, result.snapshot));
+            focusSection(reused);
+          }
+          button(row, "用已存标注核对当前资料", () => showReuse());
           row.append(reused);
           const next = el("details", "");
           next.append(el("summary", "按目标找待复核样本"), el("small",

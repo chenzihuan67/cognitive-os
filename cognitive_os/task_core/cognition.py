@@ -470,22 +470,75 @@ def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None, d
         result = _evaluate(path, item, hits, labels, evaluation, result)
 
     if reuse:
-        # Keep the original bigram rows and counts for existing readers. Match
-        # by source, since one method may omit a duplicate the other can score.
-        words = _classify(item, hits, labels, whole_words=True)
-        remaining = {(r["task"], r["index"]): r for r in words["rows"]}
-        for row in result["rows"]:
-            row["predictions"] = {"bigrams": row["predicted"]}
-            peer = remaining.pop((row["task"], row["index"]), None)
-            if peer is not None:
-                row["predictions"]["words"] = peer["predicted"]
-        result.update(selected=_select_method(result, words),
-                      selection_correct=dict(bigrams=result["correct"], words=words["correct"]),
-                      words_only=[dict(r, predictions={"words": r["predicted"]}) for r in remaining.values()])
+        _reuse_predictions(item, hits, labels, result)
 
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
     return result
+
+
+def _reuse_predictions(item, hits, labels, result):
+    # Keep the original bigram rows and counts for existing readers. Match
+    # by source, since one method may omit a duplicate the other can score.
+    words = _classify(item, hits, labels, whole_words=True)
+    remaining = {(r["task"], r["index"]): r for r in words["rows"]}
+    for row in result["rows"]:
+        row["predictions"] = {"bigrams": row["predicted"]}
+        peer = remaining.pop((row["task"], row["index"]), None)
+        if peer is not None:
+            row["predictions"]["words"] = peer["predicted"]
+    result.update(selected=_select_method(result, words),
+                  selection_correct=dict(bigrams=result["correct"], words=words["correct"]),
+                  words_only=[dict(r, predictions={"words": r["predicted"]}) for r in remaining.values()])
+    return result
+
+
+def _reuse_page(path, item, args):
+    """Keep the training set fixed and page only additional long-term matches."""
+    from . import document_domain as docs, integer
+    page = args["page"]
+    integer(page)
+    source, term, alias = _rule_source(path, item)
+    labels = item["feedback"]["labels"]
+    with inspection.readonly(path) as db:
+        hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
+    seen = {source["content_digest"], *(h["content_digest"] for h in hits.values())}
+    training = {key for h in hits.values() for key in _context_keys(h["text"], alias)}
+    sources = []
+    total = repeated = 0
+    start = (page - 1) * 20
+    for doc in docs._records(path):
+        if doc["state"] != "accepted" or doc["retention"] != "long_term":
+            continue
+        raw = docs._read(docs._obj_path(path, "inputs", doc["input_hash"]), doc["input_hash"])
+        identity = digest(docs.original_bytes(json.loads(raw)))
+        if identity in seen:
+            continue
+        seen.add(identity)
+        for index, unit in enumerate(doc["units"]):
+            text = _example_text(doc, unit)
+            folded = text.casefold()
+            if term in folded or alias not in folded:
+                continue
+            if not sources or sources[-1][0] != doc["task"]:
+                sources.append((doc["task"], doc["input_hash"], doc["artifact_digest"]))
+            if all(key in training for key in _context_keys(text, alias)):
+                repeated += 1
+                continue
+            if start <= total < start + 20:
+                hits[doc["task"], index] = dict(text=text, location=unit["location"],
+                                               source_label=doc["source_label"])
+            total += 1
+    stamp = digest(json.dumps([item["entry_digest"], sources, total, repeated]).encode())
+    if (page != 1 or "snapshot" in args) and args.get("snapshot") != stamp:
+        raise PermissionError("reuse sources changed")
+    pages = max(1, (total + 19) // 20)
+    if page > pages:
+        raise ValueError("invalid reuse page")
+    result = _reuse_predictions(item, hits, labels, _classify(item, hits, labels))
+    if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+        raise PermissionError("suggestion changed")
+    return dict(result, total=total, page=page, pages=pages, snapshot=stamp, repeated=repeated)
 
 
 def _select_method(baseline, words):
@@ -1170,7 +1223,8 @@ def command(path, args):
         extra["trial_alias"] = ("labels", "sample_digest")
         extra["save_alias"] = ("labels", "sample_digest", "confirmed", "reason")
         _fields(args, "id", "expected", *extra.get(op, ()),
-                optional=("rank", "pool_digest") if op in ("next_example", "label_example") else ())
+                optional=("rank", "pool_digest") if op in ("next_example", "label_example")
+                 else ("page", "snapshot") if op == "reuse_alias" else ())
         item = read_entry(path, args["id"])
         citation = item.get("citation")
         if not citation or item["entry_digest"] != args["expected"]:
@@ -1222,6 +1276,10 @@ def command(path, args):
                 if type(args["evaluation"]) is not list:
                     raise ValueError("invalid evaluation")
                 return _trial(path, item, saved["labels"], args["sample_digest"], evaluation=args["evaluation"])
+            if "page" in args or "snapshot" in args:
+                if "page" not in args or saved["method"] != CELL_METHOD:
+                    raise ValueError("current cell method and page required")
+                return _reuse_page(path, item, args)
             return _trial(path, item, saved["labels"], None, reuse=True)
         if op == "trial_alias":
             return _trial(path, item, args["labels"], args["sample_digest"])

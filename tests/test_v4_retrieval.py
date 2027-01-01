@@ -635,6 +635,23 @@ class Retrieval(unittest.TestCase):
                    **locate(large), **ref)
         tmp = self.accept("temp", "IR private example", "temporary_study")
         duplicate = self.accept("copy", "IR ranking index")
+        self.accept("repeat", "IR ranking index!")
+        first = dict(operation="reuse_alias", page=1, **ref)
+        batch = self.post(**first)
+        self.assertEqual((batch["total"], batch["pages"], batch["repeated"]), (21, 2, 1))
+        self.assertEqual([r["index"] for r in batch["rows"] if not r["held_out"]], list(range(20)))
+        tail = dict(first, page=2, snapshot=batch["snapshot"])
+        last = self.post(**tail)
+        self.assertEqual([r["index"] for r in last["rows"] if not r["held_out"]], [20])
+        self.assertEqual(last["selection_correct"], batch["selection_correct"])
+        for bad in (dict(page=True), dict(page=3), dict(snapshot=None), dict(snapshot="0"*64)):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(**dict(tail, **bad))
+        with self.assertRaises(PermissionError):
+            self.post(**dict(first, page=2))
+        self.accept("fresh", "IR ranking today")
+        with self.assertRaises(PermissionError):
+            self.post(**tail)
         with patch.object(docs, "_records", side_effect=AssertionError("unrelated scan")):
             for bad in (dict(confirmed=1), dict(relevant=0), dict(reason=" "), dict(index=True),
                         dict(content_digest="0"*64), dict(input_hash="0"*64), dict(artifact_digest="0"*64),
@@ -650,9 +667,14 @@ class Retrieval(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 self.post(operation="evaluate_hit", relevant=False, **ref,
                           **{k:v for k,v in locate(large, 1).items() if k != "content_digest"})
+        with self.assertRaises(PermissionError):
+            self.post(**first)
+        fresh = self.post(operation="reuse_alias", page=1, **ref)
+        self.assertEqual(fresh["total"], 1)
         package = self.root / "extended"
         anchor = instance_archive.build(self.config.parent, package)
         self.app = CoreWorkspace(restore(self.root, package, anchor, "copy").path)
+        self.assertEqual(self.post(operation="reuse_alias", page=1, **ref), fresh)
         reviewed = self.post(operation="review_label", position=4, **ref)
         self.assertEqual(reviewed["citation"]["original"], "IR probe 0")
         self.assertFalse(reviewed["relevant"])
