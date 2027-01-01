@@ -1,16 +1,16 @@
 # V4 实装前核对
 
-**结论为暂缓切换。** 以 [原始八条路径](../PRODUCT-JOURNEY-ACCEPTANCE.zh-CN.md) 的真实结果为判断依据。[R1 逐项记录](V4-R1-47.md) 保持当时版本，不把后续局部进展回填为历史通过。最近一次[独立综合回归 R16](V4-R16.md) 固定在 a5ac033，旧版 287、扩展 299、核心 346、JS 411、迁移 7、Chromium 22 套及三条可选文档路径通过。旧管家和两个离线框架合计 95 项、知识迁移与索引合计 12 项、旧工作区 167 项和资料库 73 项通过。新增宿主组 67 项有 4 失败、1 错误。02cfaa3 修复后独立复验 84 项通过，旧交付另 33 项通过，3 项因 Windows 条件跳过。c602940 起的改动分项验证，尚未同版整组复测。编号表示验收范围，证据只支持实测子集。每条路径都缺 E3。
+**结论为暂缓切换。** 以 [原始八条路径](../PRODUCT-JOURNEY-ACCEPTANCE.zh-CN.md) 的真实结果为判断依据。[R1 逐项记录](V4-R1-47.md) 保持当时版本，不把后续局部进展回填为历史通过。最近一次[独立综合回归 R17](V4-R17.md) 固定在 bf4df25，覆盖 147 个 Python 测试模块。首次 1663 通过、1 项旧交付超时、7 项 Windows 专用跳过。同版单独重测后通过 1664，保留并行超时记录。JS 411、迁移 7、Chromium 主组 22 套、旧组 7 套及可选文档路径通过。R16 宿主问题修复后本次同版宿主组 68 项通过。187d8d7 起的改动仅分项验证。编号表示验收范围，证据只支持实测子集。每条路径都缺 E3。
 
 |路径|V4 任务编号|可复查的隔离证据|切换前必须补齐|
 |---|---|---|---|
 |A 首次打开|01,02,12,45,46,47,48,49|tests_browser.v4_touch 触控模拟、tests_browser.v4_projects、tests_browser.v4_drafts 核对项目入口和刷新，tests_browser.b8_eight_journeys 核对预留入口|从空实例和既有实例分别打开，换页、退出、重开后比对草稿，核对真实键盘和触屏。会话草稿不跨进程|
 |B 对话|06,07,08,47,49|tests_browser.v4_dialogue、tests_browser.v4_compare 核对上下文、多行原问题和另选模型，tests.test_a3_ollama_bridge 回环驻留与退出、tests_browser.v4_pull_permission 精确标签临时许可|核对多模态仍禁用。先确认实机宿主的独立授权与撤销入口，核对真实模型摘要和切换，显存不足保留原文，撤权后旧引用不能重发|
 |C 下载恢复|03,04,05,07,15,16,43,52|tests_browser.v4_catalog 断线重开与未确认提示，tests.test_a3_ollama_bridge 核对清单、停发、五标签回环、队首已存在时原单改为只读检查、停止证明及断线后只读库存核查，tests_browser.v4_idle 测宿主短窗|补测引擎暂停时空闲功耗。五个真实授权模型从下载到验收，断线及重开先核对原尝试。缺独占存储证明禁止清理，需证明共享原件未动|
-|D 成果|02,09,10,12,44,46,49|tests_browser.v4_writing 文字续修来源、并发撤回、tests_browser.v4_csv 撤回后按历史版续修与下载，tests_browser.v4_projects 计算结果原单定位，tests.test_v4_telemetry 任务计量|核对导出耗时和任务归属。跨项目原单定位到导出全程，独立复算与撤回。图片、视频和音频需各自真实成品，静帧不能替代视频生成|
-|E 资产|09,26,27,28,29,30,31,32,33,37,50,51,53,62|tests_browser.v4_documents、tests_browser.v4_pdf_text、tests.probe_v4_continuity 核对引用、并发修订、可信文本 PDF、DOCX、XLSX、摘录副本和冷备，tests.test_v4_mcp_client 限本机接口。R16 含旧工作区、资料库及 tests_browser.v4_delegation 纯代办清场|验证外部工具默认不可读取私人资料。在获准独立副本逐类核对权限、来源、冲突、撤回、派生件和保留时限，确认旧备份边界，禁用未授权资料|
+|D 成果|02,09,10,12,44,46,49|tests_browser.v4_writing 版本差异、文字续修来源、并发撤回、tests_browser.v4_csv 撤回后按历史版续修与下载，tests_browser.v4_projects 计算结果原单定位，tests.test_v4_telemetry 任务计量|核对导出耗时和任务归属。跨项目原单定位到导出全程，独立复算与撤回。图片、视频和音频需各自真实成品，静帧不能替代视频生成|
+|E 资产|09,26,27,28,29,30,31,32,33,37,50,51,53,62|tests_browser.v4_documents、tests_browser.v4_pdf_text、tests.probe_v4_continuity 核对引用、并发修订、可信文本 PDF、DOCX、XLSX、摘录副本和冷备，tests.test_v4_mcp_client 限本机接口。R17 含旧工作区、资料库、向量检索、解析失败清场及 tests_browser.v4_delegation 纯代办清场|验证外部工具默认不可读取私人资料。在获准独立副本逐类核对权限、来源、冲突、撤回、派生件和保留时限，确认旧备份边界，禁用未授权资料|
 |F 管家|11,13,14,15,17,18,19,20,21,22,23,24,25,26,43,50|tests.test_v4_continuation、tests.test_v4_budget、tests.test_v4_offline_receipts、tests.test_v4_mcp_client 核对本机接力、提交期间停止、预算和离线回执，tests_browser.v4_idle --session 测两次唤醒|核实官方客户端、实际资源与费用归属、停止和未知效果。空闲要覆盖浏览器与受管引擎，跨设备接续另验|
-|G 成长|31,32,33,34,35,36,37,38,39,40,50,62|tests_browser.v4_goals 分支与退出，tests.test_v4_retrieval 检索方法选择、草稿消歧及反例，tests.test_v4_clearance 摘录检查与同源独立清场|核实各主体权限。冻结材料后用未见样本和反例对照，换模型复测，撤回后重放。人工登记与历史继承不能证明自主学习|
+|G 成长|31,32,33,34,35,36,37,38,39,40,50,62|tests_browser.v4_goals 分支与退出，tests.test_v4_retrieval 检索方法选择、草稿消歧及反例，tests.test_v4_clearance 摘录检查与同源独立清场、tests.probe_v4_table_history 旧标签及退役方法重放|核实各主体权限。冻结材料后用未见样本和反例对照，换模型复测，撤回后重放。人工登记与历史继承不能证明自主学习|
 |H 升级|21,23,27,41,42,43,44,52,53,54,55,56,57,58,59,60,61,63,64|tests.test_v4_a10 设备摘要、tests_browser.task_core_workbench 分设备读数、tests.test_ship_recovery 回退竞争、tests.test_v4_portability、tests.test_a8_update_recovery_faults、tests.test_task_migration 验证进程互斥、更新门禁和恢复故障，tests.probe_v4_preflight 查映射|复查旧成果、跨主体接续和滚动缺口，逐项复核 47 与 64 项。同一候选实测 Windows、3090、跨设备身份和访问，升级前验证可恢复副本，再单独授权更新、重启和回退|
 
 ## 判断顺序
