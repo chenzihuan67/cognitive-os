@@ -797,11 +797,19 @@ class A3OllamaBridgeTests(unittest.TestCase):
             parent = item["task"]
         self.assertEqual(self.state.chat_models, [self.model]*2)
         self.assertNotIn("/api/pull", self.state.requests)
+        export = dict(ref=dict(task=parent, artifact_digest=pending["artifact_digest"]), confirmed=True)
+        packet = post("accepted_export", **export)
+        self.assertEqual(json.loads(packet["payload"])["messages"], view["messages"])
         archive = self.root/"copy"
         anchor = instance_archive.build(self.config.parent, archive)
         instance_archive.build(archive, self.root/"replay", anchor)
+        from tests.probe_v4_continuity import restore
+        recovered = restore(self.root, archive, anchor, "restored_without_grant")
+        self.assertFalse(dialogue.permitted_models(recovered.path, engine=fresh))
+        self.assertEqual(dialogue.command(recovered.path, dict(operation="accepted_export", **export)), packet)
         self.state.requests.clear()
         pull_permission.decide(self.core, fresh, previous=token, allowed=False, **grant)
+        self.assertEqual(post("accepted_export", **export), packet)
         self.assertFalse(post("models")["models"])
         self.assertFalse(self.state.requests)
         with self.assertRaises(PermissionError):

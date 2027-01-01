@@ -1465,7 +1465,7 @@ function dialogueIndex(card, turns, byTask) {
 function acceptedCopy(preview, turn, context) {
   const box = el("details", "");
   box.append(el("summary", "保存或核对这轮问答"),
-    el("small", "含上方实际输入、已采纳回复和来源编号，不含未送入的历史。文件未加密。核对时只在浏览器逐字节比较，不上传副本。"));
+    el("small", "含上方实际输入、已采纳回复和来源编号，不会另附更早轮次，但回复中可能引用旧内容。文件未加密。核对时只在浏览器逐字节比较，不上传副本。"));
   const file = el("input", "");
   file.type = "file";
   file.setAttribute("aria-label", "选择已采纳问答副本");

@@ -42,6 +42,40 @@ def answer(env, model, prompt="同一问题", *, accept=True, parent=None):
 
 
 class Compare(unittest.TestCase):
+    def test_context_export_cutoff_regrant_and_cold_replay(self):
+        from cognitive_os import instance_archive
+        from tests.probe_v4_continuity import restore
+        with lab() as env:
+            env.app.dialogue_engine = env.engine
+            chain = []
+            for i in range(10):
+                chain.append(answer(env, MODEL, "第 " + str(i) + " 个问题", parent=chain[-1]["task"] if i else None))
+            ref = chain[-1]
+            request = dict(operation="accepted_export", ref=ref, confirmed=True)
+            original = env.post(**request)
+            data = json.loads(original["payload"])
+            self.assertEqual(data["messages"], env.calls[-1]["messages"])
+            self.assertEqual(data["ancestors"], [r["task"] for r in chain[1:-1]])
+            self.assertEqual(data["cutoff"], "turns")
+            self.assertTrue(data["omitted"])
+            self.assertEqual(data["content_bytes"], sum(len(m["content"].encode()) for m in data["messages"]))
+            # The engine may quote earlier material inside a reply. Only direct
+            # message membership, not absence of quoted text, is guaranteed.
+            self.assertNotIn(chain[0]["task"], data["ancestors"])
+            env.regrant()
+            env.app.dialogue_engine = None
+            self.assertEqual(env.post(**request), original)
+            env.close_http()
+            backup = env.root / "archive"
+            anchor = instance_archive.build(env.config.parent, backup)
+            recovered = restore(env.root, backup, anchor, "restored")
+            self.assertEqual(dialogue.command(recovered.path, request), original)
+            with self.assertRaises(PermissionError):
+                dialogue.command(recovered.path, dict(operation="submit", request=uuid4().hex,
+                                 thread_id=MODEL, prompt="新问题", deadline=env.until, mode="manual",
+                                 model=MODEL, parent_task=ref["task"]))
+            self.assertEqual(len(env.calls), 10)
+
     def test_same_question_different_history_remains_ineligible(self):
         with lab() as env:
             enable_pair(env)
