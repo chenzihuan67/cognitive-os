@@ -4102,9 +4102,72 @@ async function documentsPanel(list) {
   }
   if (versions.length) {
     card.append(el("strong", "已保存的汇总成果"),
-      el("small", "撤回仅停止本机提供该版下载，保留原件和历史。已下载的副本不受影响。"));
+      el("small", "撤回后本机停止该版下载和汇总比较，保留原件和历史。已下载的副本不受影响。"));
     const heads = new Map(versions.filter(v => v.latest).map(v => [v.series, v]));
     const byId = new Map(versions.map(v => [v.id, v]));
+    const live = new Map();
+    for (const v of versions) {
+      if (v.withdrawn) continue;
+      if (!live.has(v.series)) live.set(v.series, []);
+      live.get(v.series).push(v);
+    }
+    const pairs = [...live.values()].filter(group => group.length > 1);
+    if (pairs.length) {
+      const compare = el("details", "");
+      compare.id = "resultComparison";
+      compare.append(el("summary", "比较汇总版本"),
+        el("small", "仅比较同一成果各 ID 的已知合计、缺失数和记录数。汇总相同也可能有明细变化。"));
+      const choices = list => Object.fromEntries(list.map(v => [v.id, versionName(v)]));
+      compare.append(el("small", "新版"));
+      const right = options(compare, "对照新版", choices(pairs.flatMap(group => group.slice(1)).reverse()));
+      const controls = el("div", "");
+      const output = el("div", "");
+      output.setAttribute("aria-live", "polite");
+      compare.append(controls, output);
+      let revision = 0;
+      function clear() {
+        revision++;
+        output.replaceChildren();
+      }
+      function selectEarlier() {
+        clear();
+        controls.replaceChildren();
+        const later = byId.get(right.value);
+        const allowed = live.get(later.series).filter(v => v.number < later.number).reverse();
+        controls.append(el("small", "旧版"));
+        const left = options(controls, "对照旧版", choices(allowed));
+        left.addEventListener("change", clear);
+        const describe = group => group ? "已知合计 " + (group.known_sum ?? "未知") +
+          " · 缺失 " + group.missing + " / " + group.rows : "无此 ID";
+        async function show(page) {
+          clear();
+          const ticket = revision;
+          const args = {operation:"result_compare", left:left.value, right:right.value, page};
+          const data = await post(args);
+          if (revision !== ticket || !compare.open || !compare.isConnected) return;
+          if (data.left !== args.left || data.right !== args.right || data.page !== page) throw Error();
+          const heading = el("strong", "第 " + byId.get(args.left).number + " 版 → 第 " + later.number +
+            " 版 · 汇总变化 " + data.changed + " 组 · 相同 " + data.unchanged + " 组 · 第 " + page + " 页");
+          heading.tabIndex = -1;
+          output.append(heading, el("small", "差额为新版减旧版。仅两版均有该 ID 且无缺失时计算。"));
+          for (const row of data.changes) {
+            const block = el("div", "", "row");
+            const name = el("p", (!row.before ? "新增 " : !row.after ? "移除 " : "变化 ") + JSON.stringify(row.id));
+            block.append(name, el("small", "旧版 · " + describe(row.before)),
+              el("small", "新版 · " + describe(row.after)), el("small", "差额 " + (row.delta ?? "未计算")));
+            output.append(block);
+          }
+          if (page > 1) button(output, "上一页变化", () => show(page - 1));
+          if (data.more) button(output, "下一页变化", () => show(page + 1));
+          heading.focus();
+        }
+        button(controls, "核对汇总变化", () => show(1));
+      }
+      selectEarlier();
+      right.addEventListener("change", selectEarlier);
+      compare.addEventListener("toggle", () => { if (!compare.open) clear(); });
+      card.append(compare);
+    }
     for (const item of versions.slice().reverse()) {
       const row = el("div", "", "row");
       row.dataset.resultId = item.id;

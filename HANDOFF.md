@@ -2311,6 +2311,12 @@ result_compare 在同一只读快照逐版核对原件、验收记录与成果�
 
 关联原需求 06,07,09,10,15,16,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10u / 48l · 窄屏比较已存汇总成果
+
+从资料区选择同系列新版和较早版本。按 ID 展示双侧记录数、缺失、合计与差额，换选或关闭清空，响应绑定版本和页码。tests_browser.v4_csv 在 320 像素 Chromium 实测 21 组差异键盘往返、跨安全整数的负差额、撤回后隐藏比较及恢复后两版汇总相同。test_task_overview.mjs 4 项通过，实体设备未验。
+
+关联原需求 07,10,15,16,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 397f10d185891bfed86c75d982726672c50aa4c3。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续接入成果比较和窄屏翻页，复核 R26。
+上一笔已回读提交 b41b54f796638dbe4ed2ec46ff5445535c307464。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。登记 R26 固定提交及实装前边界，继续核对真实功能缺口。
