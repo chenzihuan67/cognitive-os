@@ -31,6 +31,7 @@ let draft;
 let selectedProject = null;
 // In-memory, per project. Pending requests remain separately bound to their original ID.
 const calculationInputs = new Map();
+const submittedInputs = new WeakMap();
 let chatDraft = {text:"", model:"__auto__", parent:null, pending:null};
 // Bound to the live form only. Never serialize private edits or restore old consent.
 const revisionChecks = new WeakMap();
@@ -382,23 +383,66 @@ function composer(list) {
     else calculationInputs.delete(scope);
   };
   const hint = el("small", "只登记任务。切换项目时保留本页未提交输入，关闭或重载页面后清除。");
-  form.append(fields, hint);
+  const pending = el("div", "", "row");
+  form.append(fields, hint, pending);
+  function showPending() {
+    const sent = draft;
+    pending.replaceChildren();
+    hint.textContent = "待核对请求 " + sent.request + " · " + sent.values.join(" − ") +
+      "。原样重试不会重复登记。核对只查询这次提交，不会发送后续编辑。";
+    const result = el("small", "");
+    result.setAttribute("aria-live", "polite");
+    button(pending, "只读核对本次计算请求", async () => {
+      try {
+        const answer = await request("cpuTask", {...sent, operation:"lookup_request"});
+        if (answer.read_only !== true || answer.project !== (scope || null) || answer.request !== sent.request ||
+            sent !== draft || !form.isConnected) throw Error();
+        if (answer.task === null && answer.state === null) {
+          result.textContent = "查询时未发现这次登记，不能排除请求仍在途中。未重发。";
+          return;
+        }
+        if (!/^[a-f0-9]{32}$/.test(answer.task) || !Object.hasOwn(labels, answer.state)) throw Error();
+        const same = submittedInputs.get(sent) === calculationInputs.get(scope) &&
+          [left, right].every((field,i) => field.value === (calculationInputs.get(scope)?.[i] ?? String(sent.values[i])));
+        if (same) {
+          calculationInputs.delete(scope);
+          left.value = right.value = "";
+        }
+        draft = undefined;
+        pending.replaceChildren();
+        hint.textContent = "已核对原单 " + answer.task + " · " + labels[answer.state] +
+          "。未重发。" + (same ? "" : "后续输入已保留，尚未提交。") + "刷新后可查看任务。";
+      } catch {
+        result.textContent = "无法核对原请求，请保留编号。未重发。";
+      }
+    });
+    pending.append(result);
+  }
   if (draft) {
     if (!saved) [left.value, right.value] = draft.values.map(String);
-    hint.textContent = "待核对请求 " + draft.request + "。相同请求不会重复登记。";
+    showPending();
   }
   button(form, "提交差值计算", async () => {
     const values = [value(left), value(right)];
     if (values.some(n => Math.abs(n) > 1e15)) throw Error();
-    if (draft && values.some((n,i) => n !== draft.values[i])) throw Error();
+    if (draft && values.some((n,i) => n !== draft.values[i])) {
+      status.textContent = "输入已变化，请先核对原计算请求。";
+      return;
+    }
     draft ??= {operation:"submit", request:crypto.randomUUID().replaceAll("-", ""),
       values, ...(selectedProject ? {project:selectedProject} : {}), deadline:Math.floor(Date.now()/1000)+1800};
+    if (!submittedInputs.has(draft)) submittedInputs.set(draft, calculationInputs.get(scope));
     hint.textContent = "请求 " + draft.request;
-    await change(draft);
+    try { await change(draft); }
+    catch (error) {
+      if (draft) showPending();
+      throw error;
+    }
   }, "primary");
   button(form, "清空本次输入", () => {
     draft = undefined;
     calculationInputs.delete(scope);
+    pending.replaceChildren();
     left.value = right.value = "";
     hint.textContent = "已清空。已登记的任务仍保留。";
   });

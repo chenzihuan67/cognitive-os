@@ -38,6 +38,22 @@ class Projects(unittest.TestCase):
                   until=self.deadline, confirmed=True)
         return item
 
+    def test_lookup_after_expiry_does_not_move_tasks_or_renew_deadlines(self):
+        from unittest.mock import patch
+        args = dict(self.submit, operation="lookup_request")
+        self.assertIsNone(cpu.command(self.core.path, args)["task"])
+        task = self.post("submit", **self.submit)["task"]
+        before = self.core.path.read_bytes()
+        with patch("cognitive_os.task_core.cpu.time.time", return_value=self.deadline+1):
+            self.assertIsNone(cpu.command(self.core.path, args)["task"])
+            reply = self.post("lookup_request", **self.submit)
+            self.assertEqual((reply["project"], reply["task"], reply["state"]),
+                             (self.project, task, "waiting_authorization"))
+            for bad in (dict(deadline=self.deadline+1), dict(values=[67, 20]), dict(confirmed=True)):
+                with self.assertRaises((ValueError, PermissionError)):
+                    self.post("lookup_request", **dict(self.submit, **bad))
+        self.assertEqual(before, self.core.path.read_bytes())
+
     def test_closed_request_is_exact_scoped_and_read_only(self):
         with self.assertRaises(PermissionError):
             self.post("check_closed_request", seal=self.empty["seal"], **self.submit)

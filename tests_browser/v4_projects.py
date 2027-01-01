@@ -240,6 +240,32 @@ def main():
             click("返回全部任务")
             expect(page.get_by_label("被减数")).to_have_value("")
             assert before == core.path.read_bytes()
+            page.get_by_label("被减数").fill("81")
+            page.get_by_label("减数", exact=True).fill("4")
+            sends = []
+            def disconnect(route):
+                args = route.request.post_data_json["args"]
+                if args.get("operation") != "submit":
+                    route.continue_()
+                    return
+                sends.append(args)
+                if len(sends) == 2:
+                    assert route.fetch().ok
+                route.abort()
+            page.route("**/api", disconnect)
+            click("提交差值计算")
+            click("只读核对本次计算请求")
+            expect(page.locator("#cpuPanel")).to_contain_text("查询时未发现这次登记")
+            click("提交差值计算")
+            expect(page.locator("#connection")).to_contain_text("刷新只查询")
+            page.get_by_label("被减数").fill("0081")
+            page.locator("#overviewRefresh").press("Enter")
+            click("只读核对本次计算请求")
+            expect(page.locator("#cpuPanel")).to_contain_text("后续输入已保留，尚未提交")
+            expect(page.get_by_label("被减数")).to_have_value("0081")
+            assert len(sends) == 2 and sends[0] == sends[1]
+            expect(page.get_by_role("button", name="只读核对本次计算请求")).to_have_count(0)
+            page.unroute("**/api", disconnect)
         finally:
             browser.close()
     print("V4_PROJECTS_BROWSER_OK")

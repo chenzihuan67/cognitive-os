@@ -94,6 +94,9 @@ class Submission(OwnerFixture):
                 error.assert_not_called()
             rows = self.web({}, action="snapshot")["tasks"]
             self.assertEqual(len(rows), i+1)
+            check = self.web(dict(args, operation="lookup_request"))
+            self.assertEqual(check["task"], rows[-1]["id"])
+            self.assertTrue(check["read_only"])
             retry = self.web(args)
             self.assertEqual(len(self.web({}, action="snapshot")["tasks"]), i+1)
             self.assertEqual([event[2] for event in self.core.events(cpu.OWNER, retry["task"])], ["submitted"])

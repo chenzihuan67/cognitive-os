@@ -123,37 +123,56 @@ def inspect(path, task, *, identity_only=False, project=None, db=None):
         return info
 
 
+def _lookup(db, path, args, seal=None):
+    """Resolve the submitted specification without refreshing its deadline or retrying."""
+    from . import local
+    key, project = args["request"], args.get("project")
+    if type(key) is not str or not re.fullmatch("[a-f0-9]{32}", key):
+        raise ValueError("expected stable request identifier")
+    workflow = projects.flow(project) if "project" in args else FLOW
+    if "project" in args:
+        projects.check(db, project)
+    ref = digest(local.encode(args["values"]))
+    expected = Request(workflow, local.CAPABILITY, ref, ref, args["deadline"]).encode()
+    row = db.execute("SELECT id,spec FROM tasks WHERE workflow=? AND request=?",
+                     (workflow, "cpu_" + key)).fetchone()
+    result = dict(read_only=True, project=project, seal=seal, request=key, task=None, state=None)
+    if row:
+        if row["spec"] != expected:
+            raise PermissionError("different calculation request")
+        result.update(inspect(path, row["id"], project=project, identity_only=True, db=db))
+    return result
+
+
 def command(path, args):
     from . import local
     if type(args) is not dict:
         raise ValueError("invalid command")
     operation = args.get("operation")
-    if operation in ("check_project", "export_project", "check_closed_request"):
+    if operation in ("check_project", "export_project", "check_closed_request", "lookup_request"):
+        lookup = operation == "lookup_request"
         exporting = operation == "export_project"
         checking = operation == "check_closed_request"
-        extra = ("page", "confirmed") if exporting else ("request", "values", "deadline") if checking else ()
-        fields(args, "project", "seal", *extra)
+        if lookup:
+            fields(args, "request", "values", "deadline", *(("project",) if "project" in args else ()))
+        else:
+            extra = ("page", "confirmed") if exporting else ("request", "values", "deadline") if checking else ()
+            fields(args, "project", "seal", *extra)
         if path is None or existing(path.parent.parent / "instance.toml") != path:
             raise PermissionError("isolated authority required")
         with readonly(path) as db:
             if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
                 raise PermissionError("isolated owner workflow required")
+            if lookup:
+                return _lookup(db, path, args)
             if exporting:
                 return projects.export_results(db, path, args)
             current = projects.checked_summary(db, path, args["project"], args["seal"])
             if not checking:
                 return current
-            key = args["request"]
-            if current["state"] != "closed" or type(key) is not str or not re.fullmatch("[a-f0-9]{32}", key):
-                raise PermissionError("closed project and request required")
-            ref = digest(local.encode(args["values"]))
-            expected = Request(projects.flow(args["project"]), local.CAPABILITY, ref, ref, args["deadline"]).encode()
-            row = db.execute("SELECT id,state,spec FROM tasks WHERE workflow=? AND request=?",
-                             (projects.flow(args["project"]), "cpu_" + key)).fetchone()
-            if row and row["spec"] != expected:
-                raise PermissionError("different calculation request")
-            return dict(read_only=True, project=args["project"], seal=current["seal"], request=key,
-                        task=row["id"] if row else None, state=row["state"] if row else None)
+            if current["state"] != "closed":
+                raise PermissionError("closed project required")
+            return _lookup(db, path, args, current["seal"])
     core = owner_core(path)
     if operation in ("create_project", "projects", "close_project"):
         return projects.command(core, args)
