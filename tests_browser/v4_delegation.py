@@ -25,7 +25,7 @@ def main():
 
             sample = "仅代办文本 <em>本机</em>"
             panel.get_by_label("来源代号").fill("once")
-            panel.get_by_label("保留方式").select_option("pure_delegation")
+            panel.get_by_label("保留方式", exact=True).select_option("pure_delegation")
             panel.get_by_label("选择文件").set_input_files(
                 dict(name="sample.txt", mimeType="text/plain", buffer=sample.encode()))
             for name in ("登记资料", "授权本机解析", "执行解析", "预览解析结果"):
@@ -74,6 +74,21 @@ def main():
             expect(panel).to_contain_text("未生成学习记录")
             assert not inspection.unresolved(env.core.path)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            panel.get_by_label("来源代号").fill("declined")
+            panel.get_by_label("保留方式", exact=True).select_option("temporary_study")
+            panel.get_by_label("选择文件").set_input_files(
+                dict(name="declined.txt", mimeType="text/plain", buffer=b"not-to-learn"))
+            for name in ("登记资料", "授权本机解析", "执行解析", "预览解析结果", "拒绝结果"):
+                click(name)
+            expect(panel).to_contain_text("本人已拒收")
+            page.once("dialog", lambda d: d.dismiss())
+            click("清除拒收内容")
+            page.once("dialog", lambda d: d.accept())
+            click("清除拒收内容")
+            expect(panel).to_contain_text("拒收内容已清场")
+            page.reload()
+            expect(panel).to_contain_text("拒收内容已清场")
+            expect(panel).not_to_contain_text("查找已清场的学习经验")
             # Simulate old shared input addressing, before per-request isolation.
             raw = json.dumps(dict(kind="txt", retention="pure_delegation", source_label="shared",
                                   version="v1", text="shared-original"), sort_keys=True, separators=(",", ":")).encode()

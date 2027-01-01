@@ -211,7 +211,12 @@ def read_record(db, path, row, spec):
     inp = _obj_path(path, "inputs", spec["input_ref"])
     marker = _obj_path(path, "abstracts", task)
     proof = db.execute("""SELECT receipt_ref,kind FROM events WHERE task=?
-                          AND kind IN ('study_clearance','delegation_clearance')""", (task,)).fetchall()
+                          AND kind IN ('study_clearance','delegation_clearance','refusal_clearance')""", (task,)).fetchall()
+    if row["state"] == "failed" and db.execute(
+            "SELECT 1 FROM reviews WHERE attempt=? AND verdict='failed'", (row["current_attempt"],)).fetchone():
+        return _refused_result(db, path, row, spec, proof)
+    if any(p[1] == "refusal_clearance" for p in proof):
+        raise ValueError("refusal clearance without refusal")
     artifact = None
     if row["state"] in ("review", "accepted"):
         artifact = Core._artifact(db, task, row)
@@ -549,6 +554,56 @@ def _delegation_record(info):
     return json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
+def _refused_result(db, path, row, spec, proof):
+    """Recognize only a single terminal, owner-refused document receipt."""
+    from .archive import validate_task
+    task, attempt = row["id"], row["current_attempt"]
+    owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
+    reviews = validate_task(db, row, owner, slots)
+    if (owner != OWNER or spec["max_attempts"] != 1 or len(reviews) != 1
+            or reviews[0]["verdict"] != "failed" or reviews[0]["attempt"] != attempt
+            or reviews[0]["criteria_ref"] != "document_extract_v1"):
+        raise ValueError("unverified document refusal")
+    result = reviews[0]["digest"]
+    art = db.execute("SELECT artifact_ref,origin FROM artifacts WHERE attempt=?", (attempt,)).fetchone()
+    if not art or tuple(art) != (attempt, NODE):
+        raise ValueError("unbound refused artifact")
+    inp = _obj_path(path, "inputs", spec["input_ref"])
+    output = _obj_path(path, "outputs", attempt)
+    marker = _obj_path(path, "abstracts", task)
+    if proof:
+        if len(proof) != 1 or proof[0][1] != "refusal_clearance":
+            raise ValueError("unexpected refusal proof")
+        raw = _read(marker, proof[0][0])
+        body = json.loads(raw)
+        if (body["retention"] not in ("temporary_study", "pure_delegation")
+                or body["task"] != task or body["input_hash"] != spec["input_hash"]
+                or body["artifact_digest"] != result or _delegation_record(body) != raw):
+            raise ValueError("incorrect refusal marker")
+        pending = any(f.exists() or f.is_symlink() for f in (inp, output))
+    else:
+        body = json.loads(_read(inp, spec["input_hash"]))
+        pending = marker.exists() or marker.is_symlink()
+    return dict(task=task, state="failed", attempt=attempt, revision=row["revision"],
+                fingerprint=row["fingerprint"], deadline=spec["deadline"], kind=body["kind"],
+                retention=body.get("retention", "long_term"), source_label=body.get("source_label", "inline_sample"),
+                version=body.get("version", "v1"), originals_cleared=bool(proof) and not pending,
+                clearance_pending=pending, input_hash=spec["input_hash"], pin=parser_pin(body["kind"]),
+                refused_digest=result)
+
+
+def clear_refused(core, task, *, attempt, input_hash, refused_digest, confirmed):
+    _check_enabled(core)
+    info = inspect(core.path, task)
+    if (confirmed is not True or info["state"] != "failed"
+            or info["retention"] not in ("temporary_study", "pure_delegation")
+            or not info.get("refused_digest") or info["refused_digest"] != refused_digest
+            or info["attempt"] != attempt or info["input_hash"] != input_hash):
+        raise PermissionError("explicit matching refusal required")
+    bound = dict(info, artifact_digest=refused_digest)
+    return _clear(core, bound, _delegation_record(bound), "refusal_clearance")
+
+
 def clear_delegation(core, task, *, input_hash, artifact_digest, confirmed):
     """No learning note. Bind the owner's clearance to one accepted input and output."""
     _check_enabled(core)
@@ -581,6 +636,12 @@ def _clear(core, info, encoded, decision, *, revision=None, abstract_note=None):
                  (_obj_path(core.path, "outputs", info["attempt"]), info["artifact_digest"])]
     with selecting(core.path):
         with core._transaction() as db:
+            if decision == "refusal_clearance":
+                db.row_factory = sqlite3.Row
+                current = read_record(db, core.path, *fetch(db, task))
+                if (not current.get("refused_digest")
+                        or dict(current, artifact_digest=current["refused_digest"]) != info):
+                    raise PermissionError("refusal changed")
             if revision is not None and _clearance_revision(db, task) != revision:
                 raise PermissionError("stale clearance decision")
             proof = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind=?",
@@ -961,6 +1022,10 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             attempt=args["attempt"], artifact_digest=args["artifact_digest"],
             expected_units=args["expected_units"], accept=args["accept"], confirmed=args["confirmed"],
         )
+    if op == "clear_refused":
+        _fields(args, "task", "attempt", "input_hash", "refused_digest", "confirmed")
+        return clear_refused(core, args["task"], attempt=args["attempt"], input_hash=args["input_hash"],
+                             refused_digest=args["refused_digest"], confirmed=args["confirmed"])
     if op == "clear_delegation":
         _fields(args, "task", "input_hash", "artifact_digest", "confirmed")
         return clear_delegation(core, args["task"], input_hash=args["input_hash"],

@@ -1501,6 +1501,12 @@ tests.v4_lab 启动可重复指定 --trusted-document 格式=摘要，限明确�
 
 关联原需求 06,07,08,17,37,40,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-37h / 47k / 51d · 允许本人单独清场已拒收的临时和纯代办资料
+
+限定单次已结束尝试与本人拒收回执，核对任务、输入和结果摘要后明确确认。保持失败状态和回执，不建学习记录，不碰长期资料、共享输入和既有备份。事件提交前和删掉原件后模拟中断均可恢复，冷备只在完整清场后允许缺少相应结果。tests.test_v4_clearance、test_v4_sources、test_instance_archive 共 34 项，JS 411 和 Chromium tests_browser.v4_delegation 通过。解析器拒绝尚需另验。
+
+关联原需求 02,06,08,12,17,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 01869a46e44a1db30de89d0b8618e410a664f1ca。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37/47 拒收后的临时、纯代办清场与失败恢复。
+上一笔已回读提交 06454fb45750ff43d9a9d734ecc0919d5d5d2306。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37/47 解析器拒绝但未生成结果时的安全清场，核对更新门禁。

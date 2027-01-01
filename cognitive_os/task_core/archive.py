@@ -54,7 +54,8 @@ def validate(db, path):
                 for art in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
                     require(art["artifact_ref"] == art["attempt"])
                     if (art["attempt"] == row["current_attempt"]
-                            and row["state"] in ("review", "accepted")):
+                            and (row["state"] in ("review", "accepted") or (
+                                record["originals_cleared"] and record.get("refused_digest") == art["digest"]))):
                         continue
                     document_domain._read(document_domain._obj_path(path, "outputs", art["attempt"]),
                                           art["digest"])

@@ -69,6 +69,56 @@ class Clearance(unittest.TestCase):
         with self.assertRaises(ValueError):
             find()
 
+    def test_refusal_cleanup_no_experience_and_recover_both_journal_boundaries(self):
+        for key, mode in (("a", "long_term"), ("b", "pure_delegation"), ("c", "temporary_study")):
+            item = docs.submit(self.core, key*32, **dict(self.args, retention=mode))
+            task = item["task"]
+            docs.authorize(self.core, task, fingerprint=item["fingerprint"], pin=item["pin"],
+                           until=item["deadline"], confirmed=True)
+            out = docs.execute(self.core, task)
+            args = dict(operation="clear_refused", task=task, attempt=out["attempt"],
+                        input_hash=item["input_hash"], refused_digest=out["artifact_digest"], confirmed=True)
+            def clear(**kw):
+                return docs.command(self.core.path, dict(args, **kw))
+            with self.assertRaises(PermissionError):
+                clear()
+            refused = docs.review(self.core, task, attempt=out["attempt"], artifact_digest=out["artifact_digest"],
+                                  expected_units=0, accept=False, confirmed=True)
+            self.assertNotIn("units", refused)
+            if mode == "long_term":
+                with self.assertRaises(PermissionError):
+                    clear()
+                continue
+            for bad in (dict(confirmed=1), dict(input_hash="0"*64), dict(attempt="0"*32),
+                        dict(refused_digest="0"*64), dict(abstract_note="not allowed")):
+                with self.assertRaises((PermissionError, ValueError)):
+                    clear(**bad)
+            with patch.object(docs, "event", side_effect=OSError), self.assertRaises(OSError):
+                clear()
+            self.assertTrue(inspection.unresolved(self.core.path))
+            unlink = Path.unlink
+            def stop(path):
+                if path.parent.name == "outputs":
+                    raise OSError("interrupted")
+                unlink(path)
+            with patch.object(Path, "unlink", stop), self.assertRaises(OSError):
+                clear()
+            self.assertTrue(docs.inspect(self.core.path, task)["clearance_pending"])
+            with self.assertRaises(ValueError):
+                instance_archive.build(self.config.parent, self.root / ("interrupted-"+key))
+            result = clear()
+            self.assertEqual(clear(), result)
+            self.assertTrue(result["originals_cleared"])
+            self.assertEqual(result["state"], "failed")
+            self.assertFalse(inspection.unresolved(self.core.path))
+            self.assertNotIn("abstract_note", result)
+            self.assertFalse(docs.find_study_notes(self.core.path, "only-in-raw")["total"])
+            self.assertFalse(docs._obj_path(self.core.path, "inputs", item["input_hash"]).exists())
+            self.assertFalse(docs._obj_path(self.core.path, "outputs", out["attempt"]).exists())
+        cold = self.root / "cold-refused"
+        anchor = instance_archive.build(self.config.parent, cold)
+        instance_archive.build(cold, self.root / "restored-refused", anchor)
+
     def test_old_delegated_request_replays_but_shared_input_cannot_be_removed(self):
         from cognitive_os.task_core import Request, digest
         self.args["retention"] = "pure_delegation"
