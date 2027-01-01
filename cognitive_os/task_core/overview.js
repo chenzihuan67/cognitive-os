@@ -666,10 +666,9 @@ function writingLibrary(card, editors) {
 }
 
 // Resolve links by full task identity in this snapshot, never by display prefix.
-function dialogueIndex(card, turns) {
+function dialogueIndex(card, turns, byTask) {
   const rows = new Map();
   const children = new Map();
-  const byTask = new Map(turns.map(t => [t.task, t]));
   for (const turn of turns) {
     if (!turn.parent_task) continue;
     const parent = byTask.get(turn.parent_task);
@@ -778,6 +777,7 @@ async function dialoguePanel(list) {
       await reload();
     });
   }
+  let restoreQuestion;
   if (!models.length) {
     card.append(el("small", "当前无已许可模型，请先在模型中心完成安装验收并显式授予许可。"));
   } else {
@@ -845,6 +845,18 @@ async function dialoguePanel(list) {
       chatDraft.model = select.value;
       chatDraft.parent = chatDraft.pending = null;
       updateHint();
+    };
+    restoreQuestion = (turn, parent) => {
+      if (chatDraft.text || chatDraft.parent || chatDraft.pending) {
+        status.textContent = "请先核对已有草稿或引用，未覆盖输入。";
+        return;
+      }
+      chatDraft.model = select.value = turn.model;
+      chatDraft.text = promptInput.value = turn.prompt;
+      if (parent) chatDraft.parent = {task:parent.task, thread_id:parent.thread_id,
+        model:parent.model, generation:parent.generation};
+      updateHint();
+      promptInput.focus();
     };
     if (!slot.saved) {
       button(card, "暂存文字到本机会话", async () => {
@@ -967,7 +979,8 @@ async function dialoguePanel(list) {
   }
   const editors = new Map();
   if ((hres.turns || []).some(t => t.state === "accepted")) writingLibrary(card, editors);
-  const indexTurn = dialogueIndex(card, hres.turns || []);
+  const historyById = new Map((hres.turns || []).map(t => [t.task, t]));
+  const indexTurn = dialogueIndex(card, hres.turns || [], historyById);
   for (const turn of hres.turns || []) {
     const row = el("div", "", "row");
     row.dataset.dialogueTask = turn.task;
@@ -1054,16 +1067,14 @@ async function dialoguePanel(list) {
       && Math.min(turn.deadline, turn.until ?? turn.deadline) <= Date.now() / 1000;
     if (expired) {
       row.append(el("small", "轮次或授权已过期。可撤销原轮次，用原文重新登记并单独授权。"));
-      if (current(turn)) button(row, "复制为新对话草稿", async () => {
-        if (chatDraft.text || chatDraft.parent || chatDraft.pending) {
-          status.textContent = "请先核对已有草稿或引用，未覆盖输入。";
-          return;
-        }
-        chatDraft.text = turn.prompt;
-        chatDraft.model = turn.model;
-        await reload();
-        rows.querySelector("#dialoguePromptInput")?.focus();
-      });
+    }
+    if ((expired || ["failed", "cancelled"].includes(turn.state)) && current(turn) &&
+        !turn.prompt.includes("\r")) {
+      const parent = historyById.get(turn.parent_task);
+      const restore = parent?.state === "accepted" && parent.thread_id === turn.thread_id &&
+        parent.model === turn.model && current(parent) && parent.model_receipt === turn.model_receipt;
+      button(row, "复制为新对话草稿", () => restoreQuestion(turn));
+      if (restore) button(row, "恢复提问和上轮引用", () => restoreQuestion(turn, parent));
     }
     let previewDigest;
     if (!expired && current(turn) && ["waiting_authorization", "queued", "waiting_resource"].includes(turn.state)) {

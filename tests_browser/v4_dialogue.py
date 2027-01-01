@@ -150,6 +150,26 @@ def main():
             term.fill("[.*")
             expect(finder).to_contain_text("没有匹配的轮次")
             assert prompt.input_value() == "未提交草稿" and len(env.calls) == 2
+            retry = failed.get_by_role("button", name="恢复提问和上轮引用")
+            retry.click()
+            expect(prompt).to_have_value("未提交草稿")
+            prompt.fill("")
+            sibling.get_by_role("button", name="复制为新对话草稿").click()
+            expect(prompt).to_have_value("登记确认测试")
+            expect(panel).to_contain_text("新对话，不自动引用")
+            prompt.fill("")
+            retry.click()
+            expect(prompt).to_be_focused()
+            expect(prompt).to_have_value("第二轮")
+            expect(panel).to_contain_text("将引用同一模型已采纳的问答（最多八轮） · " +
+                                          parent.get_attribute("data-dialogue-task")[:8])
+            prompt.fill("")
+            sibling.get_by_role("button", name="复制为新对话草稿").click()
+            expect(prompt).to_have_value("")
+            expect(panel).to_contain_text("将引用同一模型")
+            assert len(env.calls) == 2
+            click("新对话")
+            prompt.fill("未提交草稿")
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 840})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
@@ -158,6 +178,7 @@ def main():
             env.regrant()
             page.locator("#overviewRefresh").click()
             panel.get_by_text("引用所用许可已变更", exact=False).wait_for()
+            expect(retry).to_have_count(0)
             assert follow.count() == 0 and prompt.input_value() == "未提交草稿"
             click("登记对话轮次")
             assert not panel.locator("[data-dialogue-state=waiting_authorization]").count()
