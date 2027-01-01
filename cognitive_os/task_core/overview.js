@@ -1623,6 +1623,77 @@ async function documentsPanel(list) {
   list.append(card);
 }
 
+function ownerSessionPanel(list, state, project) {
+  const card = el("article", "", "card");
+  card.id = "ownerSession";
+  const message = el("p", "");
+  message.setAttribute("aria-live", "polite");
+  const selection = el("div", "");
+  const call = args => request("ownerSession", args);
+  const reasons = {complete:"上批已派发，请逐项验收。", budget:"预算已用完。", stopped:"已停止后续派发。",
+    recheck:"上批未能确认，请核对任务与租约。", changed:"任务已变化。", not_claimed:"未能领取，请核对任务状态。"};
+  card.append(el("strong", "本机计算管家"),
+    el("small", "仅限宿主已开启的会话。每次只续领你选中的已授权差值计算，结果仍需独立验收。"),
+    el("small", state.stopped ? "会话已停止，不再派发。" : state.busy ? "正在处理选中任务。" : "等待选择。"));
+  if (state.busy) card.append(el("small", "已派发的任务仍可能完成，请刷新核对。"));
+  if (state.reason) card.append(el("small", reasons[state.reason] || "请核对上批状态。"));
+  list.append(card);
+  if (state.stopped) return;
+  if (!state.busy) button(card, "查看可续领计算", async () => {
+    selection.replaceChildren();
+    message.textContent = "";
+    try {
+      const data = await call({operation:"preview", project});
+      if (data.unresolved) {
+        message.textContent = "存在未结束或效果待核实的任务，请先核对。";
+        return;
+      }
+      selection.append(el("small", (project ? "当前项目" : "未归入项目的计算") +
+        " · 最多列出 64 项。过去 " + data.window_seconds + " 秒的宿主预算还可派发 " +
+        data.remaining + " 次，每项一次。此处不表示外部额度。"));
+      if (!data.items.length || !data.remaining) {
+        message.textContent = data.remaining ? "暂无可续领计算。" : "宿主预算已用完。";
+        return;
+      }
+      const choices = data.items.map(entry => {
+        const label = el("label", "");
+        const box = el("input", "");
+        box.type = "checkbox";
+        label.append(box, " " + entry.values.join(" − ") + " · 授权第 " + entry.revision + " 版 · " + entry.task);
+        selection.append(label);
+        return {task:entry.task, box};
+      });
+      button(selection, "续领所选计算", async () => {
+        const tasks = choices.filter(c => c.box.checked).map(c => c.task);
+        if (!tasks.length || tasks.length > data.remaining) {
+          message.textContent = "请勾选至少一项，且不要超过剩余预算。";
+          return;
+        }
+        if (!window.confirm("确认续领所选 " + tasks.length + " 项？关闭页面不会停止已提交的批次。")) return;
+        try {
+          await call({operation:"wake", tasks, project, preview:data.preview, confirmed:true});
+          await reload();
+        } catch {
+          selection.replaceChildren();
+          message.textContent = "未确认续领。请刷新核对任务、会话和预算，不会自动重发。";
+        }
+      });
+    } catch {
+      message.textContent = "无法核对可续领计算，请刷新。";
+    }
+  });
+  button(card, "停止本次管家会话", async () => {
+    if (!window.confirm("不再派发后续计算，已派发的工作仍可能完成。确认停止本次会话？")) return;
+    try {
+      await call({operation:"stop", session:state.session, confirmed:true});
+      await reload();
+    } catch {
+      message.textContent = "未确认停止，请刷新核对。";
+    }
+  });
+  card.append(message, selection);
+}
+
 async function reload() {
   refresh.disabled = true;
   rows.replaceChildren();
@@ -1666,6 +1737,8 @@ async function reload() {
     if (dialogueRoom) await loadRoom(dialoguePanel, "dialoguePanel", "对话");
     if (documentRoom) await loadRoom(documentsPanel, "documentPanel", "资料与引用");
     const selected = enabled && Array.isArray(data.projects) ? projectPicker(list, data.projects, data.tasks) : null;
+    if (enabled && data.owner_session && selected?.state !== "closed")
+      ownerSessionPanel(list, data.owner_session, selected?.project || null);
     if (enabled && selected?.state !== "closed") composer(list);
     const visible = selected ? data.tasks.filter(t => t.owner_project === selected.project) : data.tasks;
     if (data.workbench) {

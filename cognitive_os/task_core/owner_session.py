@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 from threading import Event, Lock
+from uuid import uuid4
 
 from . import cpu_batch, handoff
 from .nodes import Principal
@@ -16,6 +17,7 @@ class OwnerSession:
                 or type(principal) is not Principal or principal.provider != "local"
                 or principal.billing_scope != "local_free"):
             raise PermissionError("pinned revision and local principal required")
+        self._identity = uuid4().hex
         self._path = path
         self._revision = revision
         self._principal = principal
@@ -23,6 +25,34 @@ class OwnerSession:
         self._lock = Lock()
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="owner-local")
         self._current = None
+
+    @property
+    def identity(self):
+        return self._identity
+
+    @property
+    def path(self):
+        return self._path
+
+    @property
+    def revision(self):
+        return self._revision
+
+    @property
+    def principal(self):
+        return self._principal
+
+    def status(self):
+        with self._lock:
+            future = self._current
+            busy = future is not None and not future.done()
+            reason = None
+            if future is not None and not busy:
+                if future.cancelled() or future.exception() is not None:
+                    reason = "recheck"
+                else:
+                    reason = future.result()["reason"]
+            return dict(session=self._identity, stopped=self._stopped.is_set(), busy=busy, reason=reason)
 
     def wake(self, package, tasks, *, confirmed, project=None):
         if confirmed is not True or type(tasks) is not list or not 1 <= len(tasks) <= 64:

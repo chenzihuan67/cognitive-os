@@ -5,15 +5,23 @@ from .inspection import MixedAuthority, jobs, workspace_snapshot
 class CoreWorkspace:
     def __init__(self, path):
         self.path = path
+        self.owner_session = None
         self.trusted_pdf_digests = frozenset()
         self.dialogue_engine = None  # Trusted local host only, never from HTTP.
 
     def snapshot(self):
-        return workspace_snapshot(self.path)
+        data = workspace_snapshot(self.path)
+        if self.owner_session is not None:
+            from .session_panel import command
+            data["owner_session"] = command(self.owner_session, self.path, {"operation": "status"})
+        return data
 
     def local_request(self, action, args):
         if action == "snapshot" and args == {}:
             return self.snapshot()
+        if action == "ownerSession":
+            from .session_panel import command
+            return command(self.owner_session, self.path, args)
         if action == "cpuTask":
             from .cpu import command
             return command(self.path, args)

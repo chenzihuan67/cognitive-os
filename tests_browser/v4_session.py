@@ -1,0 +1,79 @@
+"""Manual selection and stop while a disposable local calculation is in progress."""
+from contextlib import ExitStack
+import os
+from threading import Event
+from unittest.mock import patch
+
+from playwright.sync_api import expect, sync_playwright
+
+from cognitive_os.task_core import local
+from cognitive_os.task_core.nodes import Principal
+from cognitive_os.task_core.owner_session import OwnerSession
+from tests.test_v4_continuation import Continuation
+
+
+def main():
+    with ExitStack() as stack, sync_playwright() as pw:
+        env = Continuation()
+        stack.callback(env.doCleanups)
+        env.setUp()
+        items = env.ready_batch()
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            page = browser.new_page(viewport={"width": 320, "height": 840})
+            page.goto(env.origin + "#" + env.key)
+            expect(page.get_by_label("被减数")).to_be_visible()
+            panel = page.locator("#ownerSession")
+            expect(panel).to_have_count(0)
+            owner = stack.enter_context(OwnerSession(env.core.path, revision="f"*40,
+                                        principal=Principal("test", "local", max_budget_units=2)))
+            env.http.remote_access.app.owner_session = owner
+            started, release = Event(), Event()
+            calculate = local.calculate
+
+            def delayed(data):
+                started.set()
+                assert release.wait(30)
+                return calculate(data)
+
+            def click(label):
+                panel.get_by_role("button", name=label).click()
+
+            with patch.object(local, "calculate", delayed):
+                try:
+                    page.reload()
+                    click("查看可续领计算")
+                    checks = panel.get_by_role("checkbox")
+                    expect(checks).to_have_count(4)
+                    assert not checks.first.is_checked()
+                    for i in range(3):
+                        checks.nth(i).check()
+                    click("续领所选计算")
+                    expect(panel).to_contain_text("不要超过剩余预算")
+                    checks.nth(2).uncheck()
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    page.once("dialog", lambda d: d.accept())
+                    click("续领所选计算")
+                    assert started.wait(8)
+                    expect(panel).to_contain_text("正在处理选中任务")
+                    page.reload()
+                    page.once("dialog", lambda d: d.accept())
+                    click("停止本次管家会话")
+                    expect(panel).to_contain_text("会话已停止")
+                finally:
+                    release.set()
+                result = owner._current.result(timeout=10)
+                assert result["review"] == [items[0]["task"]] and result["reason"] == "stopped"
+            page.reload()
+            expect(panel).to_contain_text("会话已停止")
+            expect(panel.get_by_role("button")).to_have_count(0)
+            expect(page.locator("[data-state=review]")).to_have_count(1)
+            expect(page.locator("[data-state=queued]")).to_have_count(3)
+            assert not env.core.resources("owner")
+        finally:
+            browser.close()
+    print("V4_OWNER_SESSION_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()

@@ -219,3 +219,77 @@ print(json.dumps(cpu_batch.resume(inspection.existing(Path(sys.argv[1])), json.l
             self.assertEqual((done["reason"], done["review"]), ("budget", ids[:1]))
             with self.assertRaises(ValueError):
                 fresh.wake(package, ids, confirmed=True).result(timeout=10)
+
+
+class SessionPanel(OwnerFixture):
+    def test_owner_only_preview_is_pinned_to_session_ledger_scope_and_budget(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        from cognitive_os import studio_server
+        app = self.http.remote_access.app
+        def run(op, status=200, **kwargs):
+            return self.web(dict(operation=op, **kwargs), expected=status, action="ownerSession")
+        run("status", 400)
+        with self.assertRaises(ValueError):
+            studio_server.dispatch(app, "ownerSession", {"operation": "status"}, request_role="remote")
+        principal = Principal("private_host", "local", max_budget_units=1)
+        def attach():
+            app.owner_session = self.enterContext(OwnerSession(self.core.path, revision="a"*40,
+                                                               principal=principal))
+            return app.owner_session
+        attach()
+        ids = []
+        for i in (1, 2):
+            info = self.web(dict(self.submit, request=str(i)*32))
+            self.web(dict(operation="authorize", task=info["task"], fingerprint=info["fingerprint"],
+                          pin=info["pin"], until=self.until, confirmed=True))
+            ids.append(info["task"])
+        before = self.core.path.read_bytes()
+        preview = run("preview", project=None)
+        self.assertEqual(self.core.path.read_bytes(), before)
+        self.assertNotIn("private_host", str(preview))
+        self.assertEqual([entry["task"] for entry in preview["items"]], ids)
+        args = dict(confirmed=True, tasks=ids[:1], preview=preview["preview"], project=None)
+        for change in (dict(confirmed=1), dict(tasks=ids), dict(tasks=[]), dict(tasks=["x"*32]),
+                       dict(principal="other"), dict(project="b"*32), dict(preview="0"*64)):
+            run("wake", 400, **{**args, **change})
+        older = run("status")["session"]
+        current = attach()
+        run("stop", 400, confirmed=True, session=older)
+        run("wake", 400, **args)
+        args["preview"] = run("preview", project=None)["preview"]
+        self.core.cancel("owner", ids[1])
+        run("wake", 400, **args)
+        args["preview"] = run("preview", project=None)["preview"]
+        run("wake", **args)
+        current._current.result(timeout=10)
+        self.assertEqual(run("status")["reason"], "complete")
+        self.assertEqual(run("preview", project=None)["remaining"], 0)
+        run("wake", 400, **args)
+        self.assertTrue(run("stop", session=current.identity, confirmed=True)["stopped"])
+        run("preview", 400, project=None)
+        self.assertEqual(self.core.status("owner", ids[0])["state"], "review")
+        self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
+
+    def test_preview_cannot_wake_another_project(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        owner = self.enterContext(OwnerSession(self.core.path, revision="c"*40,
+                                                principal=Principal("host", "local")))
+        self.http.remote_access.app.owner_session = owner
+        selected = {}
+        for i in ("1", "2"):
+            project = i*32
+            self.web(dict(operation="create_project", project=project, confirmed=True))
+            item = self.web(dict(self.submit, request=i*32, project=project))
+            self.web(dict(operation="authorize", task=item["task"], fingerprint=item["fingerprint"],
+                          pin=item["pin"], project=project, until=self.until, confirmed=True))
+            selected[project] = item["task"]
+        first, second = selected
+        proposal = self.web(dict(operation="preview", project=first), action="ownerSession")
+        self.assertEqual([r["task"] for r in proposal["items"]], [selected[first]])
+        command = dict(operation="wake", project=first, preview=proposal["preview"], confirmed=True,
+                       tasks=[selected[second]])
+        self.web(command, action="ownerSession", expected=400)
+        self.web(dict(command, project=second), action="ownerSession", expected=400)
+        self.web(dict(command, tasks=[selected[first]]), action="ownerSession")
+        self.assertEqual(owner._current.result(timeout=10)["review"], [selected[first]])
+        self.assertIsNone(self.core.status("owner", selected[second])["current_attempt"])

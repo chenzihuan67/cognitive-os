@@ -400,3 +400,6 @@ a{color:#8cdbca;text-underline-offset:3px}
 
 #workspaceRows .review-history { display:grid; gap:4px; min-width:0; overflow-wrap:anywhere }
 #workspaceRows .review-history:not(:empty) { margin-block:8px }
+#ownerSession { min-width:0; overflow-wrap:anywhere; padding:12px }
+#ownerSession label { display:block; margin-block:8px }
+#ownerSession input[type=checkbox] { width:auto }

@@ -985,6 +985,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 02,07,08,16,23,32,33,34,40，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-25d · 工作台明确选择与停止管家续领
+
+仅本机可信宿主把 OwnerSession 绑定到同路径 CoreWorkspace.owner_session 时显示面板，默认未挂载。分项目核对现有授权、预算、账本、版本及会话，只有本人勾选并确认的计算可交给后台线程。不从浏览器选择主体、程序或费用。停止不撤销已派发工作。test_v4_continuation、test_v4_budget、test_v4_handoff、test_v4_projects、test_task_writes、test_task_migration 共67通过，追加跨项目反例后 SessionPanel 2通过。JS 411、Chromium v4_session 320px 超预算拒绝、刷新停发、首项待验收和剩三项未领通过。未接系统常驻或真实外部主体。
+
+关联原需求 02,23,24,27,28,29,30,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 686df0b28ae27bc2061fbd4181dafe49a387cb75。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25 管家显式会话与工作台选择、停发和重开核对。
+上一笔已回读提交 5c94723bb30daef3cea19545fb6873e3733df444。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 22 预算窗口及跨会话限额核对。
