@@ -132,3 +132,34 @@ class UnifiedPNG(unittest.TestCase):
             self.review(item, True)
         self.assertFalse(docs.search(self.core.path, "73"))
         self.assertEqual(self.review(item, False)["state"], "failed")
+
+
+def archived_sample(language):
+    import base64
+    import json
+    file = Path(__file__).resolve().parents[1] / "docs/evidence/ocr" / (language+"-synthetic-fixture.json")
+    fixture = json.loads(file.read_bytes())
+    return base64.b64decode(fixture["data_base64"], validate=True), fixture["expected_text"]
+
+
+@unittest.skipUnless(DATA and png.available(), "optional OCR lab and public language data required")
+class ArchivedLanguages(unittest.TestCase):
+    def test_original_text_rejects_added_spaces_and_changed_numbers(self):
+        for language in ("eng", "jpn", "chi_sim"):
+            with self.subTest(language=language):
+                raw, original = archived_sample(language)
+                expected = png.reference(language, digest(original.encode()))
+                units, evidence = png.observe(raw, expected, Path(DATA))
+                observed = "\n".join(u["text"] for u in units)
+                if observed == original:
+                    png.verify(raw, units, evidence, expected)
+                else:
+                    self.assertNotEqual(language, "eng")
+                    self.assertEqual(observed.replace(" ", ""), original)
+                    with self.assertRaisesRegex(ValueError, "transcription differs"):
+                        png.verify(raw, units, evidence, expected)
+                altered = observed.replace("73", "78").replace("三", "五").replace("四", "八")
+                self.assertNotEqual(altered, observed)
+                other = png.reference(language, digest(altered.encode()))
+                with self.assertRaisesRegex(ValueError, "transcription differs"):
+                    png.verify(raw, units, dict(evidence, reference=other), other)
