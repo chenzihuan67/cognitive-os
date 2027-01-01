@@ -51,6 +51,16 @@ def main():
                     with page.expect_download() as download:
                         row.get_by_role("button", name="下载已收录原件").click()
                     assert download.value.path().read_bytes() == f.read_bytes()
+                library = panel.locator("#documentIndex")
+                library.locator("summary").first.click()
+                phrase = library.get_by_label("代号、版本或任务编号")
+                phrase.fill("invoice")
+                library.get_by_role("button", name="设为对照基准").click()
+                phrase.fill("memo")
+                library.get_by_role("button", name="与基准核对原件").click()
+                expect(library).to_contain_text("含二进制格式，未比较正文")
+                for f in files[:2]:
+                    expect(library).to_contain_text(digest(f.read_bytes()))
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()

@@ -590,11 +590,16 @@ async function verifyWriting(turn, id, packet) {
   return data;
 }
 
-function showWritingDiff(result, bodies) {
-  const [a,b] = bodies.map(v => Array.from(v.text));
+function differingRange(a, b) {
   let start = 0, end = 0;
   while (start < Math.min(a.length,b.length) && a[start] === b[start]) start++;
   while (end < Math.min(a.length,b.length)-start && a.at(-1-end) === b.at(-1-end)) end++;
+  return {start, end};
+}
+
+function showWritingDiff(result, bodies) {
+  const [a,b] = bodies.map(v => Array.from(v.text));
+  const {start, end} = differingRange(a, b);
   if (a.length === start && b.length === start) {
     result.append(el("small", "两个版本正文完全一致。"));
     return;
@@ -3139,13 +3144,25 @@ async function documentsPanel(list) {
     }
     card.append(row);
   }
+  async function checkedOriginal(doc) {
+    const result = await post({operation:"original", task:doc.task, input_hash:doc.input_hash,
+      artifact_digest:doc.artifact_digest, confirmed:true});
+    const encode = text => new TextEncoder().encode(text);
+    if (await sha(encode(result.envelope)) !== doc.input_hash) throw Error();
+    const original = JSON.parse(result.envelope);
+    const bytes = ["pdf", "docx", "xlsx"].includes(original.kind) ? Uint8Array.from(atob(original[original.kind + "_base64"]), c => c.charCodeAt(0))
+      : encode(original.text);
+    if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf", "docx", "xlsx"].includes(doc.kind) ||
+        bytes.length !== result.size || await sha(bytes) !== result.content_digest) throw Error();
+    return {bytes, digest:result.content_digest, text:original.text};
+  }
   const {versions} = await post({operation:"result_list"});
   const sources = new Map(documents.map(doc => [doc.task, doc]));
   if (documents.length) {
     const library = el("details", "");
     library.id = "documentIndex";
     library.append(el("summary", "资料目录 · " + documents.length + " 项"),
-      el("small", "按本页快照查找登记信息，包括待处理和已清场任务。这里只定位，不读取原件或恢复已撤回成果。"));
+      el("small", "按本页快照查找登记信息，包括待处理和已清场任务。筛选只定位。另选两份已收录的长期资料后，可在本机核对原件。"));
     const phrase = input(library, "代号、版本或任务编号", "search");
     const mode = options(library, "筛选保留方式", {all:"全部保留方式", ...modes});
     const state = options(library, "筛选收录进度", {all:"全部进度", active:"已收录且未清场",
@@ -3153,6 +3170,52 @@ async function documentsPanel(list) {
     const output = el("div", "");
     output.setAttribute("aria-live", "polite");
     library.append(output);
+    let base, sequence = 0;
+    const compare = el("div", "", "row");
+    const change = el("div", "");
+    change.setAttribute("aria-live", "polite");
+    library.insertBefore(compare, output);
+    function chooseBase(doc) {
+      sequence++;
+      base = doc;
+      change.replaceChildren();
+      compare.replaceChildren();
+      if (!doc) return;
+      compare.append(el("small", "基准原件 · " + doc.source_label + " · " + doc.version + " · " + doc.task),
+        el("small", "对照时核验两份已收录长期原件。仅比较字节及纯文本，不判定版本先后或事实真伪。"));
+      button(compare, "清除对照基准", () => { chooseBase(null); renderIndex(); });
+      compare.append(change);
+    }
+    async function compareOriginal(doc) {
+      const stamp = ++sequence;
+      change.replaceChildren();
+      try {
+        const [a,b] = await Promise.all([checkedOriginal(base), checkedOriginal(doc)]);
+        if (stamp !== sequence) return;
+        change.append(el("strong", "对照原件 · " + doc.source_label + " · " + doc.version + " · " + doc.task),
+          el("small", "基准 " + a.bytes.length + " 字节 · SHA-256 " + a.digest),
+          el("small", "对照 " + b.bytes.length + " 字节 · SHA-256 " + b.digest));
+        if (a.digest === b.digest) {
+          change.append(el("p", "两份原件字节相同。"));
+        } else if (typeof a.text === "string" && typeof b.text === "string") {
+          const left = Array.from(a.text), right = Array.from(b.text);
+          const {start, end} = differingRange(left, right);
+          change.append(el("p", "原件不同。首处差异在第 " + (start+1) +
+            " 个 Unicode 码点。按原文比较，含空白和换行。首末差异之间可能有相同内容。"));
+          for (const [name, chars] of [["基准",left], ["对照",right]]) {
+            const count = chars.length-start-end;
+            change.append(el("small", name + "差异范围 " + count + " 个码点" +
+              (count > 500 ? "，仅显示前 500 个" : "")),
+              el("p", JSON.stringify(chars.slice(start, start+Math.min(count,500)).join(""))));
+          }
+        } else {
+          change.append(el("p", "原件字节不同。含二进制格式，未比较正文。"));
+        }
+        focusSection(change);
+      } catch {
+        if (stamp === sequence) change.textContent = "未能核对两份原件，请刷新检查收录状态和文件完整性。";
+      }
+    }
     const stage = doc => doc.clearance_pending ? "pending" : doc.originals_cleared ? "cleared" :
       doc.state === "accepted" ? "active" : "other";
     const links = new Map(documents.map(d => [d.task, []]));
@@ -3186,6 +3249,11 @@ async function documentsPanel(list) {
         row.append(el("strong", d.source_label + " · " + d.version + " · " + d.kind.toUpperCase()),
           el("small", modes[d.retention] + " · " + progress + " · " + d.task));
         button(row, "定位资料任务", () => focusSection(card.querySelector('[data-document="' + d.task + '"]')));
+        if (stage(d) === "active" && d.retention === "long_term") {
+          if (!base) button(row, "设为对照基准", () => { chooseBase(d); renderIndex(page); focusSection(compare); });
+          else if (base.task !== d.task) button(row, "与基准核对原件", () => compareOriginal(d));
+          else row.append(el("small", "当前基准"));
+        }
         const refs = links.get(d.task);
         if (refs.length) {
           const related = el("details", "");
@@ -3197,7 +3265,12 @@ async function documentsPanel(list) {
       }
       if (move) focusSection(nav);
     }
-    library.ontoggle = phrase.oninput = mode.onchange = state.onchange = () => renderIndex();
+    library.ontoggle = phrase.oninput = mode.onchange = state.onchange = () => {
+      sequence++;
+      change.replaceChildren();
+      if (!library.open) chooseBase(null);
+      renderIndex();
+    };
     card.insertBefore(library, fields);
   }
   async function checkedResult(item) {
@@ -3349,22 +3422,14 @@ async function documentsPanel(list) {
       output.setAttribute("aria-live", "polite");
       button(row, "下载已收录原件", async () => {
         output.textContent = "";
-        const result = await post({operation:"original", task, input_hash:doc.input_hash,
-          artifact_digest:doc.artifact_digest, confirmed:true});
-        const encode = text => new TextEncoder().encode(text);
-        if (await sha(encode(result.envelope)) !== doc.input_hash) throw Error();
-        const original = JSON.parse(result.envelope);
-        const bytes = ["pdf", "docx", "xlsx"].includes(original.kind) ? Uint8Array.from(atob(original[original.kind + "_base64"]), c => c.charCodeAt(0))
-          : encode(original.text);
-        if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf", "docx", "xlsx"].includes(doc.kind) ||
-            bytes.length !== result.size || await sha(bytes) !== result.content_digest) throw Error();
+        const {bytes, digest} = await checkedOriginal(doc);
         const url = URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"}));
         const link = el("a", "");
         link.href = url;
         link.download = "original-" + task + "." + doc.kind;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        output.textContent = "已核对原件 " + bytes.length + " 字节 · SHA-256 " + result.content_digest;
+        output.textContent = "已核对原件 " + bytes.length + " 字节 · SHA-256 " + digest;
       });
       row.append(output);
     }
