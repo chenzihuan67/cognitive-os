@@ -49,6 +49,10 @@ def main(argv=None):
             command.add_argument("argv", nargs=argparse.REMAINDER)
         if action in ("cancel", "mark-interrupted"):
             command.add_argument("job_id")
+            command.add_argument("--unified", action="store_true",
+                                 help="target an existing task-core task only" +
+                                 ("; read attempt, session, evidence_hash and verified_stopped as JSON on stdin"
+                                  if action == "mark-interrupted" else "; request cancellation, never attest a stop"))
         if action == "mark-interrupted":
             command.add_argument("--confirm-worker-stopped", action="store_true", required=True)
     dashboard = commands.add_parser("dashboard", help="show local browser console")
@@ -73,6 +77,24 @@ def main(argv=None):
             else:
                 from .task_core.control import install_command as run_op
             print(json.dumps(run_op(existing(args.instance), json.loads(raw))))
+            return 0
+        if args.action in ("cancel", "mark-interrupted") and args.unified:
+            from .task_core.inspection import existing
+            from .task_core.control import command
+            path = existing(args.instance)
+            if path is None:
+                raise ValueError("未找到统一内核账本，未执行旧任务操作")
+            request = dict(operation="cancel", task=args.job_id, confirmed=True)
+            if args.action == "mark-interrupted":
+                raw = sys.stdin.buffer.read(4097)
+                if len(raw) > 4096:
+                    raise ValueError("Stop evidence too large")
+                proof = json.loads(raw)
+                if type(proof) is not dict or set(proof) != {"attempt", "session", "evidence_hash", "verified_stopped"}:
+                    raise ValueError("需要本次尝试、会话、证据摘要及明确停机核实")
+                request = dict(operation="confirm_stopped", task=args.job_id,
+                               confirmed=args.confirm_worker_stopped, **proof)
+            print(json.dumps(command(path, request)))
             return 0
         if args.action == "task-review" and args.unified:
             from .task_core.inspection import existing

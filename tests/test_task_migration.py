@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from subprocess import CalledProcessError
 import sys
+import subprocess
 from tempfile import TemporaryDirectory
 from threading import Barrier
 import unittest
@@ -52,6 +53,54 @@ class Cli(Instance):
             JobQueue(self.config)
         self.assertEqual(self.core.status("owner", self.task)["state"], "queued")
         self.assert_single()
+
+    def test_unified_cancel_and_interruption_require_same_attempt_and_evidence(self):
+        from cognitive_os.ship_update import update_hold
+        pin = digest(b"fixture")
+        ticket = self.core.claim(self.task, "fixture", pin)
+        self.core.dispatch(ticket, "fixture", pin, b"in", "session")
+        self.core.lost(ticket)
+        before = self.core.resources("owner")
+        self.assertTrue(before)
+        result = json.loads(cli(self.config, "cancel", self.task, "--unified"))
+        self.assertEqual(result["state"], "cancel_requested")
+        self.assertEqual(json.loads(cli(self.config, "cancel", self.task, "--unified")), result)
+        self.assertEqual(self.core.resources("owner"), before)
+        cmd = [sys.executable, "-BS", "-m", "cognitive_os.cli", "mark-interrupted", str(self.config),
+               self.task, "--unified", "--confirm-worker-stopped"]
+        proof = dict(attempt=ticket.attempt, session="session", evidence_hash=digest(b"stopped"), verified_stopped=True)
+
+        def invoke(payload, command=cmd):
+            return subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, timeout=15)
+        self.assertNotEqual(invoke(proof, cmd[:-1]).returncode, 0)
+        for bad in (dict(attempt="a"*32), dict(session="other"), dict(evidence_hash="short"),
+                    dict(verified_stopped=1), dict(task=self.task), dict(operation="recover"), dict(extra="x"*4096)):
+            refused = invoke(dict(proof, **bad))
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertFalse(refused.stdout)
+            self.assertEqual(update_hold(self.config), "unresolved_tasks")
+            self.assertEqual(self.core.resources("owner"), before)
+        done = invoke(proof)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout)["state"], "cancelled")
+        self.assertFalse(self.core.resources("owner"))
+        self.assertIsNone(update_hold(self.config))
+        self.assertNotEqual(invoke(proof).returncode, 0)
+        self.assertEqual(self.core.attempt_record("owner", self.task, ticket.attempt)["stop_digest"],
+                         proof["evidence_hash"])
+        self.assert_single()
+
+    def test_unified_cancel_does_not_initialize_or_touch_legacy_queue(self):
+        config = initialize(self.root / "other")
+        with self.assertRaises(CalledProcessError):
+            cli(config, "cancel", self.task, "--unified")
+        self.assertFalse(list(config.parent.rglob("*.sqlite3")))
+        queue = JobQueue(config)
+        before = queue.jobs()
+        with self.assertRaises(CalledProcessError):
+            cli(config, "cancel", self.task, "--unified")
+        self.assertEqual(queue.jobs(), before)
+        self.assertFalse(list(config.parent.rglob("tasks.sqlite3")))
 
     def test_no_fallback_on_unknown_schema(self):
         with self.core._transaction() as db:

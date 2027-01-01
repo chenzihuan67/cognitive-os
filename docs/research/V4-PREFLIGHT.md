@@ -42,3 +42,9 @@ python3 -B -m tests.v4_lab --reopen ../v4-owner-lab
 python3 -B -m unittest tests.test_v4_lab
 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab
 ~~~
+
+### 旧命令连接统一内核（仅隔离实例）
+
+- `python3 -B -m cognitive_os.cli cancel INSTANCE TASK --unified` 仅请求撤销。已派发的工作在核实前仍占用资源。
+- `python3 -B -m cognitive_os.cli mark-interrupted INSTANCE TASK --unified --confirm-worker-stopped` 仅限所有者在外部独立核实本次执行确已停止后使用。标准输入为不超过 4096 字节的 JSON 对象，字段限 `attempt`、`session`、`evidence_hash` 和布尔值 `verified_stopped`。使用同一尝试的执行会话标识及真实停止证据的 SHA-256。不得输入账户凭据。无证据时保持待核实，禁止仅凭超时、页面关闭或终端断开确认。
+- 两条命令均不创建账本。未带 `--unified` 时保持旧实例语义，拒绝混用。可运行 `python3 -B -m unittest tests.test_task_migration.Cli` 核查正例、错误证据、重复确认与无旧账本回退。
