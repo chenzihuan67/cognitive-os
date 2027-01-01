@@ -4,6 +4,14 @@ from tests.probe_v4_preflight import ROOT, check
 
 
 class Preflight(unittest.TestCase):
+    def test_preflight_requires_reviewed_studio_scripts(self):
+        from unittest.mock import patch
+        from tests.probe_v4_preflight import check_studio
+        check_studio()
+        with patch.dict("cognitive_os.host_check._STUDIO_SCRIPTS", {"studio.js": "0"*64}):
+            with self.assertRaisesRegex(ValueError, "Studio host"):
+                check_studio()
+
     def test_real_registers_and_invalid_links(self):
         def read(name):
             return (ROOT / "docs" / name).read_text(encoding="utf-8")

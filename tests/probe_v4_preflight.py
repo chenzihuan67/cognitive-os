@@ -108,6 +108,13 @@ def check(read, exists):
     return "V4_PREFLIGHT_LINKS_OK requirements=47 tasks=64 journeys=8 E3=UNVERIFIED"
 
 
+def check_studio():
+    from cognitive_os.host_check import studio_web_ready
+    if not studio_web_ready(ROOT):
+        raise ValueError("Studio host and web assets do not match")
+
+
 if __name__ == "__main__":
+    check_studio()
     print(check(lambda name: (ROOT / "docs" / name).read_text(encoding="utf-8"),
                 lambda name: (ROOT / name).is_file()))

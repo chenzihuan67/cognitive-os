@@ -1591,6 +1591,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 23,24,26,27,29,30,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-56c / 63b · 旧工作台资源配对修复
+
+独立检出 f9ec48e 的 tests.test_host_check 25 项中 4 失败。371612d 修复模型资产搜索并通过浏览器后，漏同步宿主的 studio.js 配对摘要。核对与 bf4df25 的脚本差异仅为该输入处理。按宿主约定更新开发分支 LF 摘要，保留严格匹配。tests.probe_v4_preflight 直接调用既有 studio_web_ready，修复前拒绝，修复后通过，另测错误摘要仍拒绝。tests.test_v4_preflight、test_host_check、test_studio_delivery 共 51 项通过。未改候选、CI 或签名。
+
+关联原需求 21,32,39,40,42,44,45，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 837f53866fcf5bc87bd70aed3058acbfc2c4a876。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续独立复核 R17 之后的实际改动及旧交付并发超时。
+上一笔已回读提交 f9ec48e701a59540598be8b77c8031c1c6067669。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 05 任务级清理状态与 R18 修复后独立复验。
