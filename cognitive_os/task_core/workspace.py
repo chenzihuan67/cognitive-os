@@ -7,6 +7,7 @@ class CoreWorkspace:
         self.path = path
         self.owner_session = None
         self.trusted_pdf_digests = frozenset()
+        self.trusted_docx_digests = frozenset()
         self.dialogue_engine = None  # Trusted local host only, never from HTTP.
 
     def snapshot(self):
@@ -39,7 +40,8 @@ class CoreWorkspace:
             return command(self.path, args)
         if action == "documentTask":
             from .document_domain import command
-            return command(self.path, args, trusted_pdfs=self.trusted_pdf_digests)
+            return command(self.path, args, trusted_pdfs=self.trusted_pdf_digests,
+                           trusted_docx=self.trusted_docx_digests)
         if action == "performanceQuery":
             from .telemetry import query
             if type(args) is not dict or not set(args) <= {"limit"}:

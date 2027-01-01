@@ -1015,6 +1015,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 02,16,23,28,30，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-30c · 逐件批准的 DOCX 正文和简单表格
+
+宿主默认关闭，登记与执行均检查原件摘要及依赖。隔离临时目录内 python-docx 与独立 XML 读法比对有序正文、表格行、位置和原件摘要，验证后才可引用、取回及冷恢复。合并单元格拒绝并释放占用。仅受信合成样本，不承诺修订、页眉、版面、恶意文件沙箱或 Windows。布局环境文档与资产等 36 项、JS 411 项、Chromium PDF 与 DOCX 两条路径通过，调整可选依赖跳过条件后 DOCX 4 项复过。
+
+关联原需求 06,07,10,15,29,34,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 46f1058bac9a0cad26ae2eb7abdfb9e2e6b222cf。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30 旧 DOCX 解析迁入与独立来源核对。
+上一笔已回读提交 1abf10e79b3f2527eb235f0f99456cf200ea28df。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30 受信 XLSX 可见行独立校验及 R9 全量隔离回归。

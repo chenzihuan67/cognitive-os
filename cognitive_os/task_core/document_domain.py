@@ -35,6 +35,9 @@ MAX_DOC_BYTES = 262_144
 
 
 def parser_pin(kind=None):
+    if kind == "docx":
+        from . import docx_text
+        return docx_text.pin()
     if kind == "pdf":
         from . import pdf_text
         return pdf_text.pin()
@@ -103,6 +106,13 @@ def _read(target, expected):
 
 
 def original_bytes(envelope):
+    if envelope["kind"] == "docx":
+        if "text" in envelope or envelope["retention"] != "long_term":
+            raise ValueError("invalid DOCX envelope")
+        data = base64.b64decode(envelope["docx_base64"], validate=True)
+        if len(data) > MAX_DOC_BYTES or not data.startswith(b"PK\x03\x04"):
+            raise ValueError("invalid DOCX data")
+        return data
     if envelope["kind"] != "pdf":
         return envelope["text"].encode()
     if "text" in envelope or envelope["retention"] != "long_term":
@@ -150,7 +160,7 @@ def _submit(core, request_id, *, kind, content_bytes, deadline, retention, sourc
         "retention": retention,
         "source_label": source_label,
         "version": version,
-        **({"pdf_base64": base64.b64encode(content_bytes).decode("ascii")} if kind == "pdf"
+        **({kind+"_base64": base64.b64encode(content_bytes).decode("ascii")} if kind in ("pdf", "docx")
            else {"text": content_bytes.decode("utf-8")}),
         **({"temporary_request": request_id} if retention == "temporary_study" else {}),
     }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -247,6 +257,11 @@ def read_record(db, path, row, spec):
             if extracted["input_hash"] != info["input_hash"] or extracted["kind"] != info["kind"]:
                 raise ValueError("document source mismatch")
             info.update(unit_count=len(extracted["units"]), units=extracted["units"])
+            if info["kind"] == "docx":
+                from . import docx_text
+                info["docx_evidence"] = extracted["docx_evidence"]
+                if row["state"] == "accepted":
+                    docx_text.verify(original_bytes(body), info["units"], info["docx_evidence"])
             if info["kind"] == "pdf":
                 from . import pdf_text
                 info["pdf_evidence"] = extracted["pdf_evidence"]
@@ -283,13 +298,17 @@ def _record_rejection(core, ticket, pin, session):
                   "parser_rejected", receipt)
 
 
-def execute(core, task, *, trusted_pdfs=None, expected_revision=None):
+def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), expected_revision=None):
     _check_enabled(core)
     info = inspect(core.path, task)
     if info["revision"] < 1 or info["state"] not in ("queued", "waiting_resource"):
         raise PermissionError("execution refused")
     raw_env = _read(_obj_path(core.path, "inputs", info["input_hash"]), info["input_hash"])
     pin = parser_pin(info["kind"])
+    if info["kind"] == "docx":
+        from . import docx_text
+        if digest(original_bytes(json.loads(raw_env))) not in trusted_docx or not docx_text.available():
+            raise PermissionError("trusted DOCX and pinned lab required")
     if info["kind"] == "pdf":
         from . import pdf_text
         if trusted_pdfs is not None and digest(original_bytes(json.loads(raw_env))) not in trusted_pdfs:
@@ -309,6 +328,10 @@ def execute(core, task, *, trusted_pdfs=None, expected_revision=None):
         try:
             units = file_parsers.worker_extract(envelope["kind"], data)
             extra = {}
+            if envelope["kind"] == "docx":
+                if not core.dispatch_current(ticket, NODE, pin):
+                    raise PermissionError("DOCX attempt no longer authorized")
+                extra["docx_evidence"] = docx_text.observe(data)
             if envelope["kind"] == "pdf":
                 extra["pdf_evidence"] = pdf_text.observe(data, lambda: core.dispatch_current(ticket, NODE, pin))
         except file_parsers.ParserRejected:
@@ -331,11 +354,14 @@ def execute(core, task, *, trusted_pdfs=None, expected_revision=None):
 
 
 def _verify_original_units(path, info):
-    """Read back every logical unit from the bound UTF-8 input before acceptance."""
+    """Check logical units against the original text or independent extraction receipt."""
     raw = _read(_obj_path(path, "inputs", info["input_hash"]), info["input_hash"])
     if info["kind"] == "pdf":
         from . import pdf_text
         return pdf_text.verify(original_bytes(json.loads(raw)), info["units"], info["pdf_evidence"])
+    if info["kind"] == "docx":
+        from . import docx_text
+        return docx_text.verify(original_bytes(json.loads(raw)), info["units"], info["docx_evidence"])
     text = json.loads(raw)["text"].removeprefix("\ufeff")
     if info["kind"] in ("txt", "md"):
         key = "line"
@@ -550,9 +576,11 @@ def cite(path, task, *, index, input_hash, artifact_digest):
             raise PermissionError("citation is stale or unavailable")
         raw = _read(_obj_path(path, "inputs", input_hash), input_hash)
         content = original_bytes(json.loads(raw))
-        text = content.decode("utf-8-sig") if doc["kind"] != "pdf" else None
+        text = content.decode("utf-8-sig") if doc["kind"] not in ("pdf", "docx") else None
         unit = doc["units"][index]
-        if doc["kind"] == "pdf":
+        if doc["kind"] == "docx":
+            original = json.loads(unit["text"]) if unit["location"]["kind"] == "table_row" else unit["text"]
+        elif doc["kind"] == "pdf":
             original = unit["text"]
         elif doc["kind"] == "csv":
             reader = csv.reader(io.StringIO(text, newline=""), strict=True)
@@ -635,7 +663,7 @@ def _totals(doc, raw):
     return dict(payload=payload, digest=digest(payload.encode()))
 
 
-def command(path, args, *, trusted_pdfs=frozenset()):
+def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset()):
     if type(args) is not dict:
         raise ValueError("invalid command")
     core = _owner_core(path)
@@ -644,6 +672,18 @@ def command(path, args, *, trusted_pdfs=frozenset()):
     if op in ("result_list", "result_save", "result_withdraw", "result_restore", "result_download"):
         from . import results
         return results.command(core, args)
+    if op == "submit_docx":
+        from . import docx_text
+        _fields(args, "request", "source_label", "version", "deadline", "docx_base64")
+        encoded = args["docx_base64"]
+        if (not trusted_docx or not docx_text.available() or type(encoded) is not str
+                or len(encoded) > 4*((MAX_DOC_BYTES+2)//3)):
+            raise PermissionError("no qualified DOCX offer")
+        data = base64.b64decode(encoded, validate=True)
+        if digest(data) not in trusted_docx or not data.startswith(b"PK\x03\x04"):
+            raise PermissionError("DOCX not offered by host")
+        return _submit(core, args["request"], kind="docx", content_bytes=data, deadline=args["deadline"],
+                       source_label=args["source_label"], version=args["version"], retention="long_term")
     if op == "submit_pdf":
         _fields(args, "request", "source_label", "version", "deadline", "pdf_base64")
         encoded = args["pdf_base64"]
@@ -660,7 +700,7 @@ def command(path, args, *, trusted_pdfs=frozenset()):
         with selecting(path):
             doc = inspect(path, args["task"])
             if (doc["state"] != "accepted" or doc["retention"] != "long_term"
-                    or doc["kind"] not in (*QUALIFIED_FORMATS, "pdf") or "units" not in doc
+                    or doc["kind"] not in (*QUALIFIED_FORMATS, "pdf", "docx") or "units" not in doc
                     or doc["input_hash"] != args["input_hash"]
                     or doc["artifact_digest"] != args["artifact_digest"]):
                 raise PermissionError("original not available for export")
@@ -688,10 +728,13 @@ def command(path, args, *, trusted_pdfs=frozenset()):
             if args["summary"] is not True:
                 raise ValueError("expected summary")
             extras = {}
+            if trusted_docx:
+                from . import docx_text
+                extras["docx_offered"] = docx_text.available()
             if trusted_pdfs:
                 from . import pdf_text
                 extras["pdf_offered"] = pdf_text.available()
-            return {**extras, "documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note", "pdf_evidence")}
+            return {**extras, "documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note", "pdf_evidence", "docx_evidence")}
                                   for doc in list_documents(path)]}
         return {"documents": list_documents(path)}
     if op == "search":
@@ -737,7 +780,8 @@ def command(path, args, *, trusted_pdfs=frozenset()):
         _fields(args, "task", optional=("revision",))
         expected = args.get("revision", 1)
         integer(expected)
-        return execute(core, args["task"], trusted_pdfs=trusted_pdfs, expected_revision=expected)
+        return execute(core, args["task"], trusted_pdfs=trusted_pdfs, trusted_docx=trusted_docx,
+                       expected_revision=expected)
     if op == "review":
         _fields(args, "task", "attempt", "artifact_digest", "expected_units", "accept", "confirmed")
         return review(

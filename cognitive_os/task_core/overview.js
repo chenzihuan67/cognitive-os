@@ -828,8 +828,9 @@ async function documentsPanel(list) {
     container.append(wrapper);
     return field;
   }
-  const {documents, pdf_offered:pdfOffered} = await post({operation:"list", summary:true});
+  const {documents, pdf_offered:pdfOffered, docx_offered:docxOffered} = await post({operation:"list", summary:true});
   function locationName(location) {
+    if (location.block) return "正文块 " + location.block + (location.row ? " · 表格行 " + location.row : " · 段落");
     if (location.page) return "第 " + location.page + " 页";
     return location.record ? "记录 " + location.record : "行 " + location.line;
   }
@@ -841,7 +842,8 @@ async function documentsPanel(list) {
   const version = input(fields, "资料版本");
   version.value = "v1";
   const file = input(fields, "选择文件", "file");
-  file.accept = pdfOffered ? ".txt,.md,.csv,.pdf" : ".txt,.md,.csv";
+  file.accept = ".txt,.md,.csv" + (pdfOffered ? ",.pdf" : "") + (docxOffered ? ",.docx" : "");
+  if (docxOffered) card.append(el("small", "宿主已核准的 DOCX 仅支持长期存储。只核对正文普通段落和简单表格，不含页眉页脚、图片和批注。"));
   if (pdfOffered) card.append(el("small", "可另选宿主已核准的文本 PDF，仅长期存储。逐页核对文字，不含扫描识别与版式保证。"));
   const retention = el("select", "");
   retention.setAttribute("aria-label", "保留方式");
@@ -859,23 +861,23 @@ async function documentsPanel(list) {
     const selected = file.files[0];
     const kind = selected?.name.split(".").pop().toLowerCase();
     const valid = value => /^[a-zA-Z0-9_-]{1,80}$/.test(value);
-    const pdf = pdfOffered && kind === "pdf";
-    if (pdf && retention.value !== "long_term") {
-      status.textContent = "PDF 仅支持长期存储，请核对保留方式。";
+    const approvedBinary = (pdfOffered && kind === "pdf") || (docxOffered && kind === "docx");
+    if (approvedBinary && retention.value !== "long_term") {
+      status.textContent = kind.toUpperCase() + " 仅支持长期存储，请核对保留方式。";
       return;
     }
-    if (!selected?.size || selected.size > 262144 || (!pdf && !["txt","md","csv"].includes(kind))
+    if (!selected?.size || selected.size > 262144 || (!approvedBinary && !["txt","md","csv"].includes(kind))
         || !valid(source.value) || !valid(version.value)) {
       status.textContent = "请选择合规文件，填写 1–80 位来源代号和版本。";
       return;
     }
     const bytes = new Uint8Array(await selected.arrayBuffer());
-    if (file.files[0] !== selected || (pdf && retention.value !== "long_term")) return;
+    if (file.files[0] !== selected || (approvedBinary && retention.value !== "long_term")) return;
     let payload;
-    if (pdf) {
+    if (approvedBinary) {
       let binary = "";
       for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i+8192));
-      payload = {operation:"submit_pdf", pdf_base64:btoa(binary)};
+      payload = {operation:"submit_" + kind, [kind + "_base64"]:btoa(binary)};
     } else {
       payload = {operation:"submit", kind, retention:retention.value,
         text:new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(bytes)};
@@ -1416,6 +1418,8 @@ async function documentsPanel(list) {
     if (waiting || queued) {
       if (doc.deadline <= Date.now()/1000) {
         row.append(el("small", "资料任务已过期。请重新核对文件并登记。"));
+      } else if (doc.kind === "docx" && !docxOffered) {
+        row.append(el("small", "宿主未提供 DOCX 解析许可或缺少解析依赖。"));
       } else if (doc.kind === "pdf" && !pdfOffered) {
         row.append(el("small", "宿主未提供 PDF 解析许可或缺少解析依赖。"));
       } else if (waiting) {
@@ -1462,9 +1466,9 @@ async function documentsPanel(list) {
         }
         if (await sha(encode(result.envelope)) !== doc.input_hash) throw Error();
         const original = JSON.parse(result.envelope);
-        const bytes = original.kind === "pdf" ? Uint8Array.from(atob(original.pdf_base64), c => c.charCodeAt(0))
+        const bytes = ["pdf", "docx"].includes(original.kind) ? Uint8Array.from(atob(original[original.kind + "_base64"]), c => c.charCodeAt(0))
           : encode(original.text);
-        if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf"].includes(doc.kind) ||
+        if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf", "docx"].includes(doc.kind) ||
             bytes.length !== result.size || await sha(bytes) !== result.content_digest) throw Error();
         const url = URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"}));
         const link = el("a", "");

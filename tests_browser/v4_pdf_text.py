@@ -13,7 +13,8 @@ from init_instance import initialize
 from cognitive_os.butler.file_fixture import create_fixture
 
 
-def main():
+def run(kind):
+    pdf = kind == "pdf"
     with TemporaryDirectory() as tmp, ExitStack() as stack, sync_playwright() as pw:
         root = Path(tmp)
         config = initialize(root / "lab")
@@ -36,39 +37,44 @@ def main():
 
             vault, _, _ = create_fixture(root)
             vault.close()
-            source = root / "source/invoice.pdf"
+            source = root / ("source/invoice.pdf" if pdf else "source/memo.docx")
             app = http.remote_access.app
             picker = panel.get_by_label("选择文件")
-            assert ".pdf" not in picker.get_attribute("accept")
-            app.trusted_pdf_digests = frozenset([digest(source.read_bytes())])
+            assert "." + kind not in picker.get_attribute("accept")
+            setattr(app, "trusted_" + kind + "_digests", frozenset([digest(source.read_bytes())]))
             page.reload()
-            expect(panel).to_contain_text("宿主已核准的文本 PDF")
+            expect(panel).to_contain_text("宿主已核准的文本 PDF" if pdf else "宿主已核准的 DOCX")
             picker.set_input_files(source)
             panel.get_by_label("来源代号").fill("public_sample")
             panel.get_by_label("保留方式").select_option("pure_delegation")
             click("登记资料")
-            expect(page.locator("#connection")).to_contain_text("PDF 仅支持长期存储")
+            expect(page.locator("#connection")).to_contain_text(kind.upper() + " 仅支持长期存储")
             panel.get_by_label("保留方式").select_option("long_term")
             for label in ("登记资料", "授权本机解析", "执行解析", "预览解析结果"):
                 click(label)
-            expect(panel).to_contain_text("第 2 页 · PDF invoice total is 73.")
+            expect(panel).to_contain_text("第 2 页 · PDF invoice total is 73." if pdf else "正文块 2 · 表格行 1")
             panel.get_by_label("独立核对条数").fill("2")
             click("确认收录")
             panel.locator("[data-doc-state=accepted]").wait_for()
-            app.trusted_pdf_digests = frozenset()
+            setattr(app, "trusted_" + kind + "_digests", frozenset())
             page.reload()
-            panel.get_by_label("检索已验收资料").fill("73")
+            panel.get_by_label("检索已验收资料").fill("73" if pdf else "WILLOW")
             click("检索原文")
             click("核对原件")
             expect(panel.locator("#citationResults")).to_contain_text(digest(source.read_bytes()))
             with page.expect_download() as download:
                 click("下载已收录原件")
             assert download.value.path().read_bytes() == source.read_bytes()
-            assert download.value.suggested_filename.endswith(".pdf")
+            assert download.value.suggested_filename.endswith("." + kind)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()
-    print("V4_PDF_TEXT_BROWSER_OK")
+    print("V4_" + kind.upper() + "_TEXT_BROWSER_OK")
+
+
+def main():
+    run("pdf")
+    run("docx")
 
 
 if __name__ == "__main__":
