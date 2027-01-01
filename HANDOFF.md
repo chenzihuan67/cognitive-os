@@ -1957,6 +1957,12 @@ tests.v4_local_model 仅复开同提交 Linux 实验目录，按请求号登记�
 
 关联原需求 02,03,07,15,16,20,21,22,23,24,29,30,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06s / 38d · 许可变更后沿用单轮问答
+
+已失效许可不能直接追问。手选当前目标后，复查已采纳上下文和当前许可，复制单轮问题、回复、来源标签与回复摘要到空白草稿，不继承父任务，不覆盖在编文字。仅转写文字，需自行核对历史内容，未证明跨模型学习。test_v4_local_model、test_v4_dialogue、test_v4_compare 20 项通过。Chromium v4_local_model、v4_compare、v4_drafts、v4_dialogue 通过，合成换许可后仅一条预览消息，无额外推理。
+
+关联原需求 01,02,03,07,15,20,22,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 1f9612ac0db21e8907c6029971e17e157472428c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60 核查 R22 旧 TLS 模拟服务断线。
+上一笔已回读提交 3900cd5ac64845f04dd50fe9cfa58c48caf1258f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/52 旧 TLS 断线及离线误报核查，模拟回环限定。
