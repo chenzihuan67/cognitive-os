@@ -88,8 +88,26 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
         from .nodes import budget_entries
         budget_entries(db)
         authority = authority_digest(db)
-        from . import archive, local, projects
+        from . import archive, dialogue, installation, local, projects
         projects.verified_flows(db)
+        @cache
+        def catalog_permissions():
+            return installation.permission_snapshot(path, db)
+
+        def transferable(task):
+            # Exact-tag permissions exist only on the live bridge. A neutral
+            # successor never inherits them, even with the same model bytes.
+            turn = dialogue.read_turn(db, path, task["id"])
+            if ":" in turn["model"]:
+                return False
+            grant = db.execute("SELECT node,pin FROM grants WHERE task=? AND revision=?",
+                               (task["id"], task["revision"])).fetchone()
+            record = catalog_permissions().get(turn["model"])
+            return (grant["node"] == dialogue.NODE and grant["pin"] == turn["pin"]
+                    and record and record["allowed"] and turn["generation"]
+                    and record.get("generation") == turn["generation"]
+                    and record["receipt_digest"] == turn["model_receipt"])
+
         current_pin = cache(local.pin)  # read at most once for this snapshot
         now = time.time()
         for row in db.execute("SELECT * FROM tasks ORDER BY rowid"):
@@ -113,7 +131,10 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
                     "reviewer": owner,
                 })
             elif state not in ("failed", "cancelled"):
-                actions[_next_action(db, row, spec, now, current_pin)].append(row["id"])
+                action = _next_action(db, row, spec, now, current_pin)
+                if action == "resumable_tasks" and row["workflow"] == dialogue.FLOW and not transferable(row):
+                    action = "needs_authorization"
+                actions[action].append(row["id"])
                 pending_pool.append({
                     "task": row["id"],
                     "workflow": row["workflow"],

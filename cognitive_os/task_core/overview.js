@@ -5297,6 +5297,7 @@ function ownerSessionPanel(list, state, project) {
   result.setAttribute("aria-live", "polite");
   checkpoint.append(el("summary", "核对本机接力包"),
     el("small", "覆盖整个账本。仅核对宿主指定版本与默认包，不核实远端身份，不会派发。可粘贴上次保存的摘要。"),
+    el("small", "判断对话候选时，会在本机读取待执行轮次和模型许可凭据。当前进程的临时许可不随包转交，换版后原轮次也可能需要重新登记。"),
     token);
   token.addEventListener("input", () => result.replaceChildren());
   async function inspect(check) {

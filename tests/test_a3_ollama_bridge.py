@@ -949,6 +949,12 @@ class A3OllamaBridgeTests(unittest.TestCase):
             item = post("submit", request=request, mode="manual", model=self.model, parent_task=parent, **common)
             ref = dict(task=item["task"], fingerprint=item["fingerprint"])
             issued = post("authorize", **ref, until=self.until, pin=item["pin"], confirmed=True)
+            from cognitive_os.task_core import handoff
+            requests = list(self.state.requests)
+            status = handoff.local_summary(self.core.path, revision_ref="b"*40)
+            self.assertIn(item["task"], status["needs_authorization"])
+            self.assertNotIn(item["task"], status["resumable_tasks"])
+            self.assertEqual(self.state.requests, requests)
             view = post("preview", **ref, revision=issued["revision"])
             self.assertEqual(len(view["messages"]), 3 if parent else 1)
             pending = post("execute", **ref, revision=issued["revision"], confirmed=True,

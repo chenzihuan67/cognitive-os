@@ -44,6 +44,7 @@ def main():
             panel.get_by_text("核对本机接力包", exact=True).click()
             click("查看当前摘要")
             expect(panel).to_contain_text("续领候选 4")
+            expect(panel.get_by_text("临时许可不随包转交", exact=False)).to_be_visible()
             token = panel.get_by_label("默认接力包摘要")
             saved = token.input_value()
             assert len(saved) == 64 and owner._current is None

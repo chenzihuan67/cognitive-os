@@ -126,6 +126,26 @@ class DialogueHTTP(unittest.TestCase):
                          until=self.env.until, confirmed=True)
         return dict(task=auth["task"], fingerprint=auth["fingerprint"], revision=auth["revision"], confirmed=True)
 
+    def test_handoff_rechecks_model_generation_without_inference(self):
+        from cognitive_os.task_core import handoff
+        path = self.env.core.path
+        first = self.ready()["task"]
+        package = handoff.build_package(path, revision_ref="a"*40)
+        self.assertEqual(handoff.verify_package(path, package)["resumable_tasks"], [first])
+        self.env.regrant()
+        with self.assertRaises(ValueError):
+            handoff.verify_package(path, package)
+        second = self.ready(2)["task"]
+        before = path.read_bytes()
+        current = handoff.build_package(path, revision_ref="a"*40)
+        result = handoff.verify_package(path, current)
+        self.assertEqual(result["needs_authorization"], [first])
+        self.assertEqual(result["resumable_tasks"], [second])
+        self.assertNotIn(MODEL, str(current))
+        self.assertNotIn("问题", str(current))
+        self.assertEqual(before, path.read_bytes())
+        self.assertFalse(self.env.calls)
+
     def test_reconcile_lost_registration_by_request_not_repeated_text(self):
         args = dict(prompt="相同文字", thread_id="alpha", deadline=self.env.until)
         first = self.post("submit", request="1"*32, **args)
