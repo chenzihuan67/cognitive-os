@@ -73,7 +73,7 @@ def main():
                     meter.collect_once()
                     page.locator("#overviewRefresh").click()
                     details = page.locator("#deviceHistory")
-                    details.get_by_text("gpu:1:<em>second</em>").wait_for(state="attached", timeout=5000)
+                    details.locator("strong").filter(has_text="gpu:1:<em>second</em>").wait_for(state="attached", timeout=5000)
                     summary = details.locator("summary").first
                     summary.focus()
                     summary.press("Enter")
@@ -95,6 +95,29 @@ def main():
                     assert not details.locator("strong").count()
                     details.get_by_text("历史有效读数 · 8 条").click(timeout=5000)
                     assert details.get_by_text("gpu:1:<em>second</em> · 温度 45 °C", exact=False).is_visible()
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    sample["status"] = "ok"
+                    stamp -= 120
+                    for i in range(13):
+                        sample["devices"][0]["power_w"] = i
+                        meter.collect_once()
+                        stamp += 1
+                    details.get_by_text("按设备查单项历史", exact=True).click()
+                    resource = details.get_by_label("历史采样设备")
+                    metric = details.get_by_label("历史采样指标")
+                    resource.select_option("gpu:0:fixture")
+                    metric.select_option("gpu.power")
+                    read = details.get_by_role("button", name="查询最近采样")
+                    read.click()
+                    details.get_by_text("功耗 · 有读数 11/12 次采样", exact=False).wait_for()
+                    details.get_by_role("button", name="更早采样").press("Enter")
+                    details.get_by_text("功耗 · 有读数 4/4 次采样 · 本页最低 0 W，最高 3 W").wait_for()
+                    assert details.locator("div:focus").count() == 1
+                    resource.select_option("gpu:1:<em>second</em>")
+                    assert not details.get_by_text("4/4 次采样", exact=False).count()
+                    read.click()
+                    details.get_by_text("功耗 · 有读数 0/12 次采样", exact=False).wait_for()
+                    assert not details.locator("em").count()
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     page.set_viewport_size({"width":1280, "height":800})
                     page.wait_for_selector("text=提交差值计算", timeout=10000)

@@ -418,6 +418,51 @@ function deviceHistory(panel, gpu) {
     }
     details.append(past);
   }
+  const resources = new Set([...groups.keys(), ...history.map(r => r.resource)]);
+  if (resources.size) {
+    const query = el("details", "");
+    query.append(el("summary", "按设备查单项历史"),
+      el("small", "从上方读数选择设备，按序号和名称匹配，无法识别同名同槽换卡。查询七天内已有采样，每次最多 12 个时刻。间隔可能不均，未记录的时刻不补值。"));
+    const resource = options(query, "历史采样设备", Object.fromEntries([...resources].map(r => [r,r])));
+    const metric = options(query, "历史采样指标", fields);
+    resource.style.maxWidth = metric.style.maxWidth = "100%";
+    const output = el("div", "", "row");
+    output.setAttribute("aria-live", "polite");
+    let version = 0;
+    function clear() {
+      version++;
+      output.replaceChildren();
+    }
+    resource.onchange = metric.onchange = clear;
+    async function load(before) {
+      const stamp = ++version;
+      const args = {resource:resource.value, metric:metric.value, limit:12};
+      if (before !== undefined) args.before = before;
+      try {
+        const data = await request("performanceQuery", args);
+        if (version !== stamp || !output.isConnected) return;
+        if (data.scope !== "whole_device" || data.resource !== args.resource || data.metric !== args.metric)
+          throw Error();
+        const values = data.samples.filter(s => Number.isFinite(s.value)).map(s => s.value);
+        const range = values.length ? " · 本页最低 " + format({value:Math.min(...values), unit:data.unit}) +
+          "，最高 " + format({value:Math.max(...values), unit:data.unit}) : "";
+        output.replaceChildren(el("p", fields[data.metric] + " · 有读数 " + values.length + "/" +
+          data.samples.length + " 次采样" + range));
+        for (const sample of data.samples) {
+          const reading = sample.status === "probe_failed" ? "采样失败" : sample.status === "not_found" ?
+            "未检测到设备" : sample.value === null ? "此设备或指标缺测" : format({...sample, unit:data.unit});
+          output.append(el("small", new Date(sample.stamp * 1000).toLocaleString() + " · " + reading));
+        }
+        if (data.next_before !== null) button(output, "更早采样", () => load(data.next_before));
+        if (before !== undefined && query.open && details.open) focusSection(output);
+      } catch {
+        if (version === stamp) output.textContent = "未能核对该指标，请检查采样库并重查。";
+      }
+    }
+    button(query, "查询最近采样", () => load());
+    query.append(output);
+    details.append(query);
+  }
   panel.append(details);
 }
 

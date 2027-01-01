@@ -2131,6 +2131,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 07,24,26,29,32,36,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-44j / 48g · 工作台查分设备历史
+
+从当前及最近读数选择设备和指标，按时间翻页，显示本页最低最高与有读数次数，换选清除旧结果，提示同槽同名设备不能区分。首次 Chromium 旧定位器同时命中新增选择项，限定读数标题后 task_core_workbench 通过，覆盖 16 次采样、零功耗、缺测、采样失败、键盘翻页与 320px。node --check 通过，无真实 GPU 结论。
+
+关联原需求 07,24,26,29,32,33,34,36,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c3e9a89e9fe4185c7436ebeaaf54b747959e4c4d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 44/48 工作台按设备查询历史采样。
+上一笔已回读提交 cb9cce76c21edb04f12445529491fe4b7cc37b48。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 01/11 旧工作台与任务账本的入口等价核查。
