@@ -65,6 +65,27 @@ class OwnerNotes(unittest.TestCase):
         ref["expected"] = final["entry_digest"]
         self.assertIsNone(change("unknown"))
 
+    def test_status_decisions_replay_before_and_after_cold_copy(self):
+        import json
+        note = self.post(self.prepare())
+        for state in ("unknown", "conflicting", "retracted"):
+            note = self.post(dict(operation="status", id=note["id"], expected=note["entry_digest"],
+                                  new_status=state, reason="evidence " + state, confirmed=True))
+        package = self.root / "decisions"
+        anchor = instance_archive.build(self.config.parent, package)
+        instance_archive.build(package, self.root / "reviewed", anchor)
+        path = cognition._record_path(self.core.path, note["id"])
+        for i, change in enumerate((dict(reason="altered"), dict(status="retired"),
+                                    dict(at=0), dict(digest="f"*64))):
+            body = json.loads(json.dumps(note))
+            body.pop("entry_digest")
+            body["status_history"][1].update(change)
+            path.write_text(json.dumps(cognition._seal(body)), encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "status"):
+                self.post(dict(operation="list"))
+            with self.assertRaises(ValueError):
+                instance_archive.build(self.config.parent, self.root / f"invalid{i}")
+
     def test_no_persistent_note_from_temporary(self):
         with self.assertRaises(PermissionError):
             self.post(self.prepare("temporary_study"))

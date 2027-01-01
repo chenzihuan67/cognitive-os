@@ -78,6 +78,8 @@ def _read_single(path, entry_id):
     if record["kind"] == "owner_goal" or "goal_history" in record:
         from .owner_goals import verify
         verify(record)
+    if any(k in body for k in ("status_history", "updated_ns", "status_reason")):
+        _verify_status_history(body)
     if "edits" in record:
         _verify_edits(body)
     return record
@@ -86,6 +88,33 @@ def _read_single(path, entry_id):
 def _seal(body):
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return {**body, "entry_digest": digest(canonical)}
+
+
+def _verify_status_history(body):
+    """Rebuild the original record and each later decision up to the current one."""
+    prefix = dict(body)
+    history = prefix.pop("status_history", None)
+    current = dict(status=prefix.pop("status"), at=prefix.pop("updated_ns", None),
+                   reason=prefix.pop("status_reason", None))
+    if type(history) is not list or not history:
+        raise ValueError("missing status decisions")
+    for i, step in enumerate([*history, current]):
+        last = i == len(history)
+        keys = {"status", "at", "reason"} if last else {"status", "at", "reason", "digest"}
+        if (type(step) is not dict or set(step) != keys or type(step["at"]) is not int
+                or step["status"] not in STATUSES or (not last and step["status"] in ("retracted", "retired"))):
+            raise ValueError("invalid status decision")
+        prefix["status"] = step["status"]
+        if i == 0:
+            if step["at"] != body["created_ns"] or step["reason"] is not None:
+                raise ValueError("invalid initial status")
+        else:
+            if (step["status"] == "active" or type(step["reason"]) is not str
+                    or not 1 <= len(step["reason"].strip()) <= 512):
+                raise ValueError("invalid status transition")
+            prefix.update(status_history=history[:i], updated_ns=step["at"], status_reason=step["reason"])
+        if not last and _seal(prefix)["entry_digest"] != step["digest"]:
+            raise ValueError("broken status history")
 
 
 def _verify_edits(body):

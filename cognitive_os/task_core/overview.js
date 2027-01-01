@@ -1455,6 +1455,18 @@ async function documentsPanel(list) {
       el("small", note.source_ref + " · " + note.citation.version + " · " + locationName(note.citation.location)),
       el("p", note.content));
     if (note.status_reason) row.append(el("small", "原因 · " + note.status_reason));
+    if (note.status_history?.length) {
+      const history = el("details", "");
+      history.append(el("summary", "状态变更 · " + note.status_history.length + " 次"));
+      for (const decision of note.status_history) {
+        const at = new Date(decision.at / 1e6).toLocaleString();
+        history.append(el("small", at + " · " + noteStates[decision.status] +
+          " · " + (decision.reason || "初始记录") + " · 版本摘要 " + decision.digest));
+      }
+      history.append(el("small", new Date(note.updated_ns / 1e6).toLocaleString() +
+        " · 当前" + noteStates[note.status] + " · " + note.status_reason));
+      row.append(history);
+    }
     const ref = {id:note.id, expected:note.entry_digest};
     const original = el("p", "");
     button(row, "回查记录来源", async () => {
@@ -1788,6 +1800,7 @@ async function documentsPanel(list) {
       const next = options(row, "新状态", {unknown:"尚不确定", conflicting:"存在矛盾", retracted:"撤回", retired:"退出"});
       const reason = input(row, "变更理由");
       const ok = input(row, "确认变更，撤回或退出后不可恢复为有效", "checkbox");
+      for (const field of [next, reason]) field.addEventListener("input", () => { ok.checked = false; });
       button(row, "更新记录状态", async () => {
         if (!reason.value.trim() || !ok.checked) {
           status.textContent = "请填写变更理由并明确确认。";
