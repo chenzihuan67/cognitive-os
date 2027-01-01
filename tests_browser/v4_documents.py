@@ -442,6 +442,8 @@ def main():
             expect(result).not_to_contain_text("本处评估")
             result.get_by_role("button", name="核对本处别名").click()
             expect(result).to_contain_text("本处建议 · 可能误中")
+            expect(result).to_contain_text("逐份留出 4 份")
+            expect(result).to_contain_text("本处双字 · 可能误中")
             check.select_option(index=0)
             expect(result).not_to_contain_text("本处建议")
             target = panel.locator("#ownerGoals")

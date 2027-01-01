@@ -1517,9 +1517,17 @@ async function documentsPanel(list) {
             (scores.advice ? "" : "。超过 1000 字，未试算草稿。");
           return;
         }
-        const verdict = result.duplicate_features ? "与训练样本特征重复，不判断" :
-          result.predicted === true ? "可能相关" : result.predicted === false ? "可能误中" : "不确定";
-        message.textContent = "本处建议 · " + verdict + "。请独立核实。";
+        const verdict = method => {
+          const value = result.predictions[method];
+          if (value === undefined) return "与训练样本特征重复，不判断";
+          return value === true ? "可能相关" : value === false ? "可能误中" : "不确定";
+        };
+        const choice = result.selected === "words" ? "完整词串" : "双字";
+        const correct = result.selection_correct;
+        message.textContent = "本处建议 · " + verdict(result.selected) + "。已存标注选出" + choice +
+          "。逐份留出 " + result.training + " 份，双字正确 " + correct.bigrams + "，完整词串正确 " +
+          correct.words + "，同分选双字。本处双字 · " + verdict("bigrams") +
+          "，完整词串 · " + verdict("words") + "。请独立核实。";
       } catch {
         if (stamp === change) message.textContent = "无法核对。请确认只有别名命中、原件独立且标注仍有效。";
       }

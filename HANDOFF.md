@@ -1645,6 +1645,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 03,06,08,12,17,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-34j / 35h · 单处复用按训练留出选择方法
+
+修复单处建议固定双字而评估可选完整词串的不一致。保留旧双字字段，展示两种判断和各自逐份留出正确数。同分双字，重复特征不判断。test_v4_retrieval 13 项、Chromium v4_documents 与 JS 语法通过。首次样本两法同意，改用分歧样本验证双字漏掉而整词正确，反向判分不影响训练，另验停用竞争。只在本人点选时试算，未改变日常检索或证明通用元学习。
+
+关联原需求 03,11,13,14,15,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 3b9e7a1e2e7b7ead7b2315fbc4726d8dfe2abc2d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。接续 60 独立回归，复查近期资产与交接。
+上一笔已回读提交 456d0376bb28cbdb4b396c4834c359b07478c8e5。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35 单条旧标注纠错与大库复用，R19 回归固定在 456d037。

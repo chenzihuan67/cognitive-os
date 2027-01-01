@@ -457,10 +457,15 @@ def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None, d
     return result
 
 
+def _select_method(baseline, words):
+    # Both counts are leave-one-document-out on the same frozen training labels.
+    return "words" if words["correct"] > baseline["correct"] else "bigrams"
+
+
 def _evaluate(item, hits, labels, evaluation, baseline):
     """Select using saved labels only. Never feed evaluation labels back into fitting."""
     words = _classify(item, hits, labels, whole_words=True)
-    selected = "words" if words["correct"] > baseline["correct"] else "bigrams"
+    selected = _select_method(baseline, words)
     if type(evaluation) is not list or not 1 <= len(evaluation) <= len(hits)-len(labels):
         raise ValueError("missing evaluation documents")
     # Validate both representations, including cross-set duplicate features and documents.
@@ -640,11 +645,19 @@ def _check_hit(path, item, args):
             raise PermissionError("suggestion changed")
         return dict(task=task, index=index, content_digest=identity, automatic_application=False,
                     selected=score["selected"], metrics=score["cases"][0])
+    words = _classify(item, hits, labels, whole_words=True)
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
-    row = next((r for r in result["rows"] if not r["held_out"]), None)
+    selected = _select_method(result, words)
+    predictions = {}
+    for name, trial in (("bigrams", result), ("words", words)):
+        for row in trial["rows"]:
+            if not row["held_out"]:
+                predictions[name] = row["predicted"]
     return dict(task=task, index=index, content_digest=identity, automatic_application=False,
-                duplicate_features=row is None, predicted=row["predicted"] if row else None)
+                duplicate_features="bigrams" not in predictions, predicted=predictions.get("bigrams"),
+                selected=selected, predictions=predictions, training=len(labels),
+                selection_correct=dict(bigrams=result["correct"], words=words["correct"]))
 
 
 def _next_example(path, item, args):

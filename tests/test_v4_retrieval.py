@@ -239,9 +239,33 @@ class Retrieval(unittest.TestCase):
         for rows in ([train[0]], [test[0]]*2, [], None, [dict(test[0], relevant=1)]):
             with self.assertRaises(ValueError):
                 evaluate(rows)
-        self.accept("later", "IR cat update")
+        conflict = self.accept("later", "IR cat longalphass dogma")
+        doc = docs.inspect(self.core.path, conflict)
+        query = dict(operation="check_hit", task=conflict, index=0, input_hash=doc["input_hash"],
+                     artifact_digest=doc["artifact_digest"], **ref)
+        predicted = self.post(**query)
+        self.assertEqual(predicted["selected"], "words")
+        self.assertEqual(predicted["selection_correct"]["words"], 4)
+        self.assertEqual(predicted["predictions"], dict(words=True, bigrams=False))
+        self.assertIs(predicted["predicted"], False)
+        judged = self.post(**dict(query, operation="evaluate_hit", relevant=True))
+        self.assertEqual(judged["selected"], predicted["selected"])
+        self.assertEqual(judged["metrics"]["words"], "correct")
+        self.assertEqual(judged["metrics"]["bigrams"], "missed")
+        self.assertEqual(self.post(**query), predicted)
         with self.assertRaises(PermissionError):
             evaluate(test)
+
+        from unittest.mock import patch
+        from cognitive_os.task_core import cognition
+        classify = cognition._classify
+        def retire(*a, **kw):
+            result = classify(*a, **kw)
+            if kw.get("whole_words"):
+                self.post(operation="status", **ref, new_status="retired", reason="停用", confirmed=True)
+            return result
+        with patch.object(cognition, "_classify", retire), self.assertRaisesRegex(PermissionError, "suggestion changed"):
+            self.post(**query)
 
     def test_independent_editor_metrics_include_abstention_common_error_and_oversize(self):
         rule = self.post(**self.args)
@@ -351,6 +375,8 @@ class Retrieval(unittest.TestCase):
                 outcome = self.post(**hit(chosen, i))
                 self.assertIs(outcome["predicted"], prediction)
                 self.assertIs(outcome["duplicate_features"], i == 2)
+                if i == 2:
+                    self.assertEqual(outcome["predictions"], {})
                 self.assertFalse(outcome["automatic_application"])
                 self.assertNotIn("text", outcome)
             candidate = hit(chosen)
@@ -375,7 +401,7 @@ class Retrieval(unittest.TestCase):
             result = classify(*a, **kw)
             self.post(operation="status", **ref, new_status="retired", reason="停用", confirmed=True)
             return result
-        with patch.object(cognition, "_classify", retire), self.assertRaises(PermissionError):
+        with patch.object(cognition, "_classify", retire), self.assertRaisesRegex(PermissionError, "suggestion changed"):
             self.post(**query)
 
     def test_goal_scoped_uncertainty_and_exit_during_selection(self):
