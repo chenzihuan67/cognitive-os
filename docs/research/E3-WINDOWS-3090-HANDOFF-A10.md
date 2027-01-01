@@ -57,6 +57,8 @@ Windows 控制台用例须实际运行。在含中文及空格目录中通过 ms
 - 合成第二项断流时应保留第一项待验收、第二项待核实、后三项未动。仍有引擎占用、未决清理、授权变化、过期、或已尝试项夹在未动项之后时，不提供候选队尾。
 - 独立确认停止后再次查看 candidate_tail。它仅列任务编号，不检查引擎清单、容量和网络，不构成执行许可。由本人另行确认选择并经宿主重新核对，不能自动跳过或重发。此方法不创建新队列，不保存选择副本。
 
+本机宿主可在工作台启动后调用 `CoreWorkspace.bind_pull_selection(selected)`，仅保留在该实例内存。点击「拉取原单核对」，核对原授权版和当前版、状态及候选，再用「定位任务」和「返回拉取原单」往返。刷新重新查同一任务库。传入 None 或替换失败后刷新应不再显示。重启由宿主重新提供原选择，网页不能绑定。隔离预演用 `STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_pull_selection`，只使用合成回环。
+
 #### 04e 断线后已有目标标签的核查
 
 用 `tests.test_a3_ollama_bridge` 中的 `test_rediscover_after_disconnect_is_not_another_pull` 与 `test_changed_inventory_inside_lease_blocks_without_post` 做隔离预演。原尝试必须有所有者独立确认停止的证据且处于失败状态。由宿主另行登记 `inventory_recovery.submit`，核对旧尝试、原标签及摘要，再独立授权库存核查节点。授权不触发下载。

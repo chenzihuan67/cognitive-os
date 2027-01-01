@@ -2485,6 +2485,12 @@ inspect_pull_selection 在一个只读快照中绑定原顺序、授权版、指
 
 关联原需求 21,23,24,30,32,35,36,37,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-03l / 48n · 本机工作台核对宿主原单
+
+受信宿主可在内存绑定原选择，工作台复用同一账本快照，展示原授权、当前版、占用和候选队尾。网页不能提供选择或发起真实拉取。更新 A10。tests.test_a3_ollama_bridge、test_task_writes、test_unified_workspace 共 63 项通过。320 像素 Chromium tests_browser.v4_pull_selection 通过，验证第二项断流、键盘往返、确认停止后展示后三项、错误替换清空及无新增引擎请求。仅合成回环，未重启自动恢复。
+
+关联原需求 21,23,24,30,32,33,34,35,36,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 2437960bd325a6f32cfdfda79fa41b7412564354。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续把受信宿主提供的原拉取选择接入现有工作台只读核对。
+上一笔已回读提交 00ff14264f7d524419607e59291eb87322113a24。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续检查长回复换模型接续、精确选段和许可复核。

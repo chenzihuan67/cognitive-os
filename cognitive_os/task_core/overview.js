@@ -596,7 +596,7 @@ function finishNavigation(list) {
     ["writingLibrary", "文字成果查找"], ["projectPicker", "计算项目管理"], ["projectResults", "已验收计算"],
     ["ownerSession", "本机计算管家"], ["ownerGoals", "长期目标管理"],
     ["documentIndex", "资料目录"], ["noteFinder", "查找有效记录"], ["noteTimeline", "记录历史查找"], ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
-    ["deviceHistory", "设备采样记录"],
+    ["deviceHistory", "设备采样记录"], ["pullSelection", "拉取原单核对"],
   ]) {
     const destination = list.querySelector("#" + id);
     if (!destination) continue;
@@ -661,6 +661,30 @@ function workbenchPanel(list, wb, tasks) {
     el("small", "成果库：已验收 " + acceptedCount + " 项 · 待验收 " + reviewCount + " 项")
   );
   deviceHistory(panel, device);
+  if (wb.pull_selection) {
+    const report = wb.pull_selection;
+    const box = el("details", "");
+    box.id = "pullSelection";
+    box.append(el("summary", "核对宿主提供的拉取原单"));
+    if (report.unavailable) {
+      box.append(el("p", "原选择未能核对，请由宿主检查原单和授权记录。"));
+    } else {
+      box.append(el("small", "本页只读任务账本，未检查本机库存。候选仍需本人确认，不能据此续传或重发。"),
+        el("strong", report.engine_busy ? "引擎或设备被占用，或清理未确认" :
+          "候选队尾 " + report.candidate_tail.length + " 项"));
+      const reasons = {changed:"授权版本已变", attempted:"已有尝试，不重放",
+        blocked:"排队或授权不可用", untouched:"尚未尝试"};
+      for (const entry of report.items) {
+        const line = el("div", "", "row");
+        line.append(el("strong", entry.model + " · " + labels[entry.state]),
+          el("small", "原授权第 " + entry.selected_revision + " 版 · 当前第 " + entry.revision + " 版 · " +
+            reasons[entry.reason] + (report.candidate_tail.includes(entry.id) ? " · 队尾候选" : "")),
+          el("small", "任务 " + entry.id));
+        box.append(line);
+      }
+    }
+    panel.append(box);
+  }
   const runs = wb.metrics?.recent_runs;
   if (runs?.length) {
     const history = el("details", "");
@@ -5398,6 +5422,14 @@ async function reload(discard = false) {
             ? last.completed + " / " + last.total + " 字节" : "未知";
           item.append(el("small", "上次阶段 · " + (stages[progress.phase] || "未知") +
             "。最近下载记录 · " + amount + "。未确认停止，请先核对引擎。记录不代表可续传或已经安装。"));
+        }
+        const selectedPulls = data.workbench?.pull_selection?.items;
+        const idx = selectedPulls?.findIndex(e => e.id === task.id);
+        if (idx >= 0) {
+          const box = list.querySelector("#pullSelection");
+          const line = box.querySelectorAll("div.row")[idx];
+          button(line, "定位任务 " + task.id.slice(0,8), () => focusSection(item));
+          button(item, "返回拉取原单", () => { box.open = true; focusSection(line); });
         }
       }
       if (data.workbench && task.current_attempt) {

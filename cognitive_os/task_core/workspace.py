@@ -11,9 +11,24 @@ class CoreWorkspace:
         self.trusted_xlsx_digests = frozenset()
         self.trusted_docx_digests = frozenset()
         self.dialogue_engine = None  # Trusted local host only, never from HTTP.
+        self._pull_selection = None
+
+    def bind_pull_selection(self, selected):
+        """Trusted local host only. Drop the previous view even when replacement fails."""
+        from .inspection import readonly
+        from .ollama_bridge import pull_selection_snapshot
+        self._pull_selection = None
+        if selected is None:
+            return
+        if type(selected) is not list or not 1 <= len(selected) <= 5 or any(type(i) is not dict for i in selected):
+            raise ValueError("invalid host pull selection")
+        frozen = [item.copy() for item in selected]
+        with readonly(self.path) as db:
+            pull_selection_snapshot(db, frozen)
+        self._pull_selection = frozen
 
     def snapshot(self):
-        data = workspace_snapshot(self.path)
+        data = workspace_snapshot(self.path, pull_selection=self._pull_selection)
         if self.owner_session is not None:
             from .session_panel import command
             data["owner_session"] = command(self.owner_session, self.path, {"operation": "status"})

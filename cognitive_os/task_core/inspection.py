@@ -343,13 +343,19 @@ def workbench_summary(path):
     return summary
 
 
-def workspace_snapshot(path):
+def workspace_snapshot(path, *, pull_selection=None):
     """All task projections use one read transaction. Device samples are independent."""
     from . import projects, telemetry
     with readonly(path) as db:
         rows = _jobs(db, details=True, installs_only=False)
         outcomes = {}
         summary = _summary(path, db, cleanup_outcomes=outcomes)
+        if pull_selection is not None:
+            from .ollama_bridge import pull_selection_snapshot
+            try:
+                summary["pull_selection"] = pull_selection_snapshot(db, pull_selection)
+            except (ValueError, PermissionError, KeyError):
+                summary["pull_selection"] = {"unavailable": True}
         for row in rows:
             if row["id"] in outcomes:
                 row["installation"]["cleanup_history"] = outcomes[row["id"]]

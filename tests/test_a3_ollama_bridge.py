@@ -254,6 +254,31 @@ class A3OllamaBridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             inspect_pull_selection(self.core, items)
 
+    def test_only_host_can_bind_selection_to_single_workspace_snapshot(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core.workspace import CoreWorkspace, MixedAuthority
+        items = self._batch()
+        app = CoreWorkspace(self.core.path)
+        for action in ("snapshot", "bind_pull_selection"):
+            with self.assertRaises(MixedAuthority):
+                app.local_request(action, dict(selected=items))
+        self.assertNotIn("pull_selection", app.snapshot()["workbench"])
+        app.bind_pull_selection(items)
+        with patch.object(inspection, "readonly", wraps=inspection.readonly) as read:
+            view = app.snapshot()["workbench"]["pull_selection"]
+            self.assertEqual(read.call_count, 1)
+        self.assertEqual(view, inspect_pull_selection(self.core, items))
+        self.assertNotIn(items[0]["digest"], str(view))
+        self.assertNotIn(items[0]["fingerprint"], str(view))
+        with self.core._transaction() as db:
+            db.execute("UPDATE grants SET pin=? WHERE task=?", ("0"*64, items[-1]["task"]))
+        snapshot = app.snapshot()
+        self.assertEqual(snapshot["workbench"]["pull_selection"], {"unavailable": True})
+        self.assertEqual(len(snapshot["tasks"]), 5)
+        app.bind_pull_selection(None)
+        self.assertNotIn("pull_selection", app.snapshot()["workbench"])
+        self.assertFalse(self.state.requests)
+
     def test_batch_preflight_and_stop(self):
         items = self._batch()
         for selection, consent in [(items, False), (items[::-1], True), (items + items, True),

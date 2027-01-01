@@ -131,33 +131,38 @@ def inspect_pull_selection(core, selected):
     """Ledger only. Never infer inventory, authorize a retry or skip an untouched blocked head."""
     if not isinstance(core, Core):
         raise ValueError("expected Core")
+    with inspection.readonly(core.path) as db:
+        return pull_selection_snapshot(db, selected)
+
+
+def pull_selection_snapshot(db, selected):
     entries, tail = [], []
     blocked = False
-    with inspection.readonly(core.path) as db:
-        busy = _engine_busy(db)
-        for item, row, pin, _ in _selection_rows(db, selected):
-            changed = row["revision"] != item["revision"]
-            latest = db.execute("SELECT id FROM attempts WHERE task=? ORDER BY rowid DESC LIMIT 1",
-                                (row["id"],)).fetchone()
-            attempted = latest is not None
-            if (row["state"] not in inspection.STATES
-                    or (latest[0] if attempted else None) != row["current_attempt"]):
-                raise ValueError("inconsistent pull attempt")
-            if row["state"] in inspection.ACTIVE:
-                blocked = True
-            reason = "changed" if changed else "attempted" if attempted else "blocked"
-            if not attempted and not changed and row["state"] in ("queued", "waiting_resource"):
-                try:
-                    core._grant(db, row, PULL_NODE, pin)
-                except PermissionError:
-                    pass
-                else:
-                    reason = "untouched"
-            if reason == "untouched":
-                tail.append(row["id"])
-            elif reason != "attempted" or tail:
-                blocked = True
-            entries.append(dict(installation.status(db, row), selected_revision=item["revision"], reason=reason))
+    busy = _engine_busy(db)
+    for item, row, pin, _ in _selection_rows(db, selected):
+        changed = row["revision"] != item["revision"]
+        latest = db.execute("SELECT id FROM attempts WHERE task=? ORDER BY rowid DESC LIMIT 1",
+                            (row["id"],)).fetchone()
+        attempted = latest is not None
+        if (row["state"] not in inspection.STATES
+                or (latest[0] if attempted else None) != row["current_attempt"]):
+            raise ValueError("inconsistent pull attempt")
+        if row["state"] in inspection.ACTIVE:
+            blocked = True
+        reason = "changed" if changed else "attempted" if attempted else "blocked"
+        if not attempted and not changed and row["state"] in ("queued", "waiting_resource"):
+            try:
+                Core._grant(db, row, PULL_NODE, pin)
+            except PermissionError:
+                pass
+            else:
+                reason = "untouched"
+        if reason == "untouched":
+            tail.append(row["id"])
+        elif reason != "attempted" or tail:
+            blocked = True
+        entries.append(dict(installation.status(db, row), model=item["model"],
+                            selected_revision=item["revision"], reason=reason))
     return dict(read_only=True, engine_busy=busy, items=entries,
                 candidate_tail=[] if blocked or busy else tail)
 
