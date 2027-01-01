@@ -1483,6 +1483,12 @@ python3 -B -m tests.probe_v4_continuity 通过。用 b137022 写入合成实例�
 
 关联原需求 06,08,10,15,23,27,30,32,39,40,42,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-28g / 30f · 旧资料库 Linux 原生 OCR 复验
+
+b10862f，独立 venv 按 requirements-ocr-lab.txt 安装 wheel，pip check 通过。以 python -B -m docs.research.experiments.fetch_public_ocr 取得固定 87416418 三份公开语言包，按大小与 SHA-256 复核。再用同目录的 ocr_probe 和 ocr_batch_probe 模块传入该目录与 --output，见[图片与扫描页](docs/evidence/ocr/v4-b10862f-linux.json)、[中断与 32 页](docs/evidence/ocr/v4-b10862f-batch-linux.json)。Tesseract 5.5.4 CPU 合成样本三语去空白相符，图片仅英语逐字一致，三份模糊样本全空。提交前后中断游标 0/1，续跑 2、3 页，重放幂等，32 页回执齐全，仅抽查 1、16、32。旧候选无权威，未接统一收录，不能当作原文核实或 E3。
+
+关联原需求 06,07,10,30,37,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 340e2f08b2bf1968f3390b4c65c7658d8393edda。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30/28 受控旧 OCR 的独立验证和可用性核对。
+上一笔已回读提交 b10862f0fa978b67ed6495c59afc5a8fcd0c01d5。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续将现有 PDF、DOCX、XLSX 摘要授权接入可复开实验工作台，避免只能由测试进程内设置。
