@@ -1352,7 +1352,15 @@ async function modelCenterPanel(list) {
     }
     if (item.task && ["waiting_authorization", "queued", "waiting_resource"].includes(item.state)) {
       button(row, "撤销排队", async () => {
-        await request("installTask", {operation: "cancel", task: item.task, confirmed: true});
+        try {
+          await request("installTask", {operation:"cancel_catalog", task:item.task, model:item.model,
+            revision:item.revision, fingerprint:item.fingerprint, confirmed:true});
+        } catch {
+          await reload();
+          if (rows.querySelector("#modelCenterPanel"))
+            status.textContent = "撤销排队未确认。请核对最新授权和执行状态，未自动重试。";
+          return;
+        }
         await reload();
       });
     }

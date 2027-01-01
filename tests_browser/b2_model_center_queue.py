@@ -67,6 +67,20 @@ def main():
                         timeout=10000,
                     )
 
+                    # A second view now authorizes a registration still shown as unapproved here.
+                    second = installation.catalog_status(core.path)[1]
+                    info = installation.inspect(core.path, second["task"])
+                    installation.authorize(core, second["task"], fingerprint=info["fingerprint"],
+                                           pin=info["pin"], until=info["deadline"], confirmed=True)
+                    selector = f"#modelCenterPanel [data-model='{second['model']}']"
+                    page.locator(selector + "[data-model-state=waiting_authorization]").get_by_role(
+                        "button", name="撤销排队").click()
+                    page.wait_for_selector(selector + "[data-model-state=queued]", timeout=10000)
+                    page.locator("#connection").filter(has_text="撤销排队未确认").wait_for()
+                    assert installation.inspect(core.path, second["task"])["state"] == "queued"
+                    page.locator(selector).get_by_role("button", name="撤销排队").click()
+                    page.wait_for_selector(selector + "[data-model-state=cancelled]", timeout=10000)
+
                     # Verify single authoritative ledger and zero legacy DBs.
                     dbs = {f.name for f in core.path.parent.glob("*.sqlite3")}
                     assert "tasks.sqlite3" in dbs and dbs.isdisjoint(inspection.LEGACY)

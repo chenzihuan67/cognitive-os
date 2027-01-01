@@ -46,6 +46,36 @@ class Catalog(SyntheticInstallFixture):
         return control.install_command(self.core.path, dict(
             operation="run_catalog", tasks=tasks, confirmed=True, **kwargs))
 
+    def test_queue_withdrawal_never_cancels_a_new_revision_or_claimed_attempt(self):
+        entries = self.ready()
+        first, second = entries[:2]
+        def withdraw(target, **changes):
+            info = install.inspect(self.core.path, target["task"])
+            args = dict(operation="cancel_catalog", model=info["manifest"]["model"], confirmed=True, **target)
+            return control.install_command(self.core.path, dict(args, **changes))
+
+        for bad in (dict(confirmed=1), dict(revision=True), dict(model=install.SYNTHETIC_CATALOG[0][0]),
+                    dict(fingerprint="0"*64)):
+            with self.assertRaises((ValueError, PermissionError)):
+                withdraw(first, **bad)
+        info = install.inspect(self.core.path, first["task"])
+        self.core.authorize("owner", first["task"], install.NODE, info["pin"], self.until-1)
+        with self.assertRaises(PermissionError):
+            withdraw(first)
+        self.assertEqual(withdraw(first, revision=first["revision"]+1)["state"], "cancelled")
+        execute = install.execute
+        def racing(*args, **kwargs):
+            def while_running(ticket, session):
+                with self.assertRaises(PermissionError):
+                    withdraw(second)
+                self.assertEqual(install.inspect(self.core.path, second["task"])["state"], "running")
+            return execute(*args, **kwargs, hook=while_running)
+        with patch.object(install, "execute", racing):
+            self.assertEqual(self.run_queue([second])["review"], [second["task"]])
+        with self.assertRaises(PermissionError):
+            withdraw(second)
+        self.assertEqual(install.inspect(self.core.path, second["task"])["state"], "review")
+
     def test_bounded_snapshot_order_and_reopen(self):
         entries = self.ready()
         for invalid in (entries[::-1], entries[0:1]*2, [{**entries[0], "path": "/tmp"}],

@@ -656,6 +656,25 @@ def submit_catalog(core, request_id, model_id, deadline):
     return submit(core, request_id, manifest, deadline)
 
 
+def cancel_catalog(core, task, *, model, revision, fingerprint, confirmed):
+    """Only withdraw the displayed unclaimed registration, never stop a later attempt."""
+    _check_enabled(core)
+    core._owner(OWNER)
+    integer(revision, 0)
+    info = inspect(core.path, task)
+    if confirmed is not True or info["manifest"] != catalog_manifest(model):
+        raise PermissionError("catalog withdrawal refused")
+    with core._transaction() as db:
+        db.row_factory = sqlite3.Row
+        row, spec = fetch(db, task)
+        if (row["workflow"] != FLOW or row["revision"] != revision or row["fingerprint"] != fingerprint
+                or spec["input_hash"] != info["manifest_hash"] or row["current_attempt"] is not None
+                or row["state"] not in ("waiting_authorization", "queued", "waiting_resource")):
+            raise PermissionError("registration already changed or claimed")
+        core._cancel(db, task)
+    return inspect(core.path, task)
+
+
 def renew_catalog(core, task, *, model, revision, fingerprint, pin, until, confirmed):
     """Keep queue position for an unused, expired grant on the same fixed manifest."""
     _check_enabled(core)
