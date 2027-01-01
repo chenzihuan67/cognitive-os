@@ -5415,6 +5415,8 @@ function ownerSessionPanel(list, state, project, card = el("article", "", "card"
     if (item.selected_revision !== undefined) {
       entry.append(el("small", (origin === "清单" ? "清单所列授权第 " : "勾选时授权第 ") + item.selected_revision + " 版 · 当前第 " + item.revision +
         " 版" + (item.revision === item.selected_revision ? "" : " · 授权已更新，请重新核对原单。")));
+    } else if (origin === "清单") {
+      entry.append(el("small", "清单未记录勾选时授权版本 · 当前第 " + item.revision + " 版"));
     }
     const warning = el("small", "");
     button(entry, "定位" + origin + "原单 " + item.task.slice(0, 8), async () => {
@@ -5518,10 +5520,12 @@ function ownerSessionPanel(list, state, project, card = el("article", "", "card"
           typeof data.digest !== "string" || !/^[a-f0-9]{64}$/.test(data.digest)) throw Error();
       if (picker.files[0] !== file || !references.isConnected) return;
       async function lookup() {
-        const report = await call({...scope, operation:"inspect_refs", tasks:data.tasks, digest:data.digest, revisions:data.revisions});
+        const report = await call({...scope, operation:"inspect_refs", tasks:data.tasks, digest:data.digest,
+          revisions:data.revisions, include_current:true});
         if (picker.files[0] !== file || !references.isConnected || !report.read_only ||
             report.digest !== data.digest || report.items.length !== data.tasks.length ||
-            report.items.some((t,i) => t.task !== data.tasks[i] || (detailed && t.selected_revision !== data.revisions[i]))) throw Error();
+            report.items.some((t,i) => t.task !== data.tasks[i] || !Number.isSafeInteger(t.revision) || t.revision < 1 ||
+              t.selected_revision !== data.revisions?.[i])) throw Error();
         return report.items;
       }
       const items = await lookup();

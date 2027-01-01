@@ -789,6 +789,11 @@ class SessionPanel(OwnerFixture):
                       tasks=refs["tasks"], digest=refs["digest"])
         self.assertEqual(run("inspect_refs", **lookup),
                          dict(items=receipt["items"], digest=refs["digest"], read_only=True))
+        current_rows = run("inspect_refs", include_current=True, **lookup)
+        self.assertEqual(current_rows["items"], [dict(task=ids[0], state="review", revision=1)])
+        self.assertEqual(current_rows["digest"], refs["digest"])
+        run("inspect_refs", 400, include_current=1, **lookup)
+        run("selection_refs", 400, include_current=True, confirmed=True, **progress)
         versioned = dict(lookup, digest=detail["digest"], revisions=detail["revisions"])
         result = run("inspect_refs", **versioned)
         self.assertEqual(result["items"], [dict(task=ids[0], state="review", revision=1, selected_revision=1)])

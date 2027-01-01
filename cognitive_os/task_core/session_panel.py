@@ -109,7 +109,9 @@ def command(session, path, args):
         # User-held references carry no admission rights or proof of dispatch.
         exporting = op == "selection_refs"
         _fields(args, "session", "project", "confirmed", *(("batch",) if exporting else ("tasks", "digest")),
-                optional=("include_revisions",) if exporting else ("revisions",))
+                optional=("include_revisions",) if exporting else ("revisions", "include_current"))
+        if type(args.get("include_current", False)) is not bool:
+            raise ValueError("invalid current revision request")
         if exporting and type(args.get("include_revisions", False)) is not bool:
             raise ValueError("invalid selection format")
         if args["session"] != session.identity or args["confirmed"] is not True:
@@ -138,6 +140,10 @@ def command(session, path, args):
             for index, task in enumerate(selected):
                 row = fetch(db, task)[0]
                 specs.append(row["fingerprint"])
+                if args.get("include_current"):
+                    # A v1 file commits only to task identity. Do not claim this
+                    # current revision was the one selected in a previous session.
+                    items[index]["revision"] = row["revision"]
                 if detailed:
                     revision = revisions[index]
                     integer(revision, 1, row["revision"])
