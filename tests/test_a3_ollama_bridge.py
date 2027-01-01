@@ -1039,6 +1039,42 @@ class A3OllamaBridgeTests(unittest.TestCase):
             instance_archive.build(self.config.parent, self.root/"broken")
         with self.assertRaises(ValueError):
             dialogue.permitted_models(reopened.path, engine=self.bridge)
+        from cognitive_os.task_core import control
+        with self.assertRaisesRegex(ValueError, "inventory verdict"):
+            control.command(reopened.path, dict(operation="review_history", task=task))
+
+    def test_declined_inventory_history_and_cold_copy_replay_without_engine(self):
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import control, inventory_recovery as inventory
+        args = self._stopped_recovery()
+        task = args["task"]
+        self.state.inventory = {self.model: self.digest}
+        result = inventory.execute(self.core, self.bridge, **args, revision=1)
+        attempt = result["current_attempt"]
+        args.update(attempt=attempt, receipt_digest=self.core.result("owner", task)["digest"])
+        self.state.requests.clear()
+        instance_archive.build(self.config.parent, self.root / "pending")
+        with self.core._transaction() as db:
+            db.execute("UPDATE artifacts SET artifact_ref=? WHERE attempt=?", ("unrelated", attempt))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "badref")
+        for accept in (True, False):
+            with self.assertRaisesRegex(PermissionError, "unbound inventory receipt"):
+                inventory.review(self.core, self.bridge, **args, accept=accept)
+        with self.core._transaction() as db:
+            db.execute("UPDATE artifacts SET artifact_ref=? WHERE attempt=?", (attempt, attempt))
+        self.assertEqual(inventory.review(self.core, self.bridge, **args, accept=False)["state"], "failed")
+        history = dict(operation="review_history", task=task)
+        self.assertEqual(control.command(self.core.path, history)["decisions"][0]["verdict"], "failed")
+        self.core.cancel("owner", task)
+        instance_archive.build(self.config.parent, self.root / "rejected")
+        with self.core._transaction() as db:
+            db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", ("0"*64, attempt))
+        with self.assertRaisesRegex(ValueError, "inventory verdict"):
+            control.command(self.core.path, history)
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "badreview")
+        self.assertFalse(self.state.requests)
 
     def test_changed_inventory_inside_lease_blocks_without_post(self):
         from cognitive_os.task_core import inventory_recovery as inventory

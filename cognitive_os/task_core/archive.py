@@ -32,11 +32,6 @@ def validate(db, path):
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
             validate_domain(db, row, path, project_flows)
-        from . import inventory_recovery
-        for recovered in db.execute("""SELECT t.* FROM tasks t JOIN attempts a ON a.id=t.current_attempt
-                                       WHERE t.state='accepted' AND a.node IN (?,?)""",
-                                    (inventory_recovery.NODE, inventory_recovery.EXISTING)):
-            inventory_recovery.validate(db, recovered, json.loads(recovered["spec"]))
         validate_install_permissions(db, path)
         from . import cognition, results, writing
         writing.history(db, path)
@@ -153,6 +148,9 @@ def validate_task(db, row, owner, slots):
             if source == "driver_completed":
                 require(attempt["phase"] == "review" and artifact and tuple(artifact) == (
                     task, attempt["node"], revision, stop["evidence_hash"]))
+                from . import inventory_recovery
+                if attempt["node"] in (inventory_recovery.NODE, inventory_recovery.EXISTING):
+                    inventory_recovery.validate_receipt(db, row, spec)
                 verdicts = [tuple(r) for r in db.execute(
                     """SELECT kind,receipt_ref FROM events WHERE task=? AND attempt=?
                        AND kind IN ('accepted','failed') ORDER BY seq""", (task, attempt["id"]))]

@@ -160,8 +160,11 @@ def review(core, bridge, *, task, attempt, model, expected_digest, receipt_diges
             raise PermissionError("wrong inventory attempt")
         receipt = _receipt(raw, attempt)
         if (row["state"] != "review" or row["current_attempt"] != attempt
-                or digest(receipt) != receipt_digest or Core._artifact(db, task, row)["digest"] != receipt_digest):
+                or digest(receipt) != receipt_digest):
             raise PermissionError("wrong inventory receipt")
+        artifact = Core._artifact(db, task, row)
+        if artifact["digest"] != receipt_digest or artifact["artifact_ref"] != attempt:
+            raise PermissionError("unbound inventory receipt")
     if accept:
         bridge._verify_model_digest(model, expected_digest)
     core.review(core.owner, task, attempt, receipt, criteria_ref=CRITERIA,
@@ -169,22 +172,42 @@ def review(core, bridge, *, task, attempt, model, expected_digest, receipt_diges
     return core.status(core.owner, task)
 
 
-def validate(db, row, spec, model=None, manifest=None):
-    # A later cancellation of the failed predecessor must not corrupt accepted history.
+def validate_receipt(db, row, spec, model=None, manifest=None):
+    """Replay a completed inventory observation without contacting the engine."""
     attempt = row["current_attempt"]
-    verdict = db.execute("""SELECT a.node,a.pin,r.criteria_ref,r.evidence_hash FROM attempts a
-                            JOIN reviews r ON r.attempt=a.id WHERE a.id=?""", (attempt,)).fetchone()
-    if verdict and verdict[0] == EXISTING:
+    identity = db.execute("SELECT node,pin FROM attempts WHERE task=? AND id=?",
+                          (row["id"], attempt)).fetchone()
+    if (not identity or row["workflow"] != FLOW or spec["capability"] != CAPABILITY
+            or spec["max_attempts"] != 1 or spec["dependencies"] or spec["parent"]):
+        raise ValueError("wrong inventory request")
+    if identity[0] == EXISTING:
         node, pin = EXISTING, _existing_origin(db, row, spec, model, manifest)
     else:
+        # A later cancellation of the failed predecessor must not corrupt history.
         raw = _source(db, spec["input_ref"], model, manifest, historical=True)
         if digest(raw) != spec["input_hash"]:
             raise ValueError("wrong recovery request")
         node, pin = NODE, _pin(raw)
     receipt = digest(_receipt_hash(spec["input_hash"], attempt))
-    evidence = _evidence(row["id"], attempt, receipt, True)
-    artifact = Core._artifact(db, row["id"], row)
-    if (row["workflow"] != FLOW or spec["capability"] != CAPABILITY
-            or row["state"] != "accepted" or artifact["digest"] != receipt or artifact["artifact_ref"] != attempt
-            or not verdict or tuple(verdict) != (node, pin, CRITERIA, evidence)):
+    artifact = db.execute("SELECT digest,artifact_ref FROM artifacts WHERE task=? AND attempt=?",
+                          (row["id"], attempt)).fetchone()
+    if tuple(identity) != (node, pin) or not artifact or tuple(artifact) != (receipt, attempt):
         raise ValueError("unverified inventory receipt")
+    verdict = db.execute("SELECT verdict,criteria_ref,evidence_hash FROM reviews WHERE attempt=?",
+                         (attempt,)).fetchone()
+    if verdict:
+        accepted = verdict[0] == "accepted"
+        evidence = _evidence(row["id"], attempt, receipt, accepted)
+        if (verdict[0] not in ("accepted", "failed") or accepted != (row["state"] == "accepted")
+                or tuple(verdict)[1:] != (CRITERIA, evidence)):
+            raise ValueError("unverified inventory verdict")
+    elif row["state"] not in ("review", "cancelled"):
+        raise ValueError("missing inventory verdict")
+
+
+def validate(db, row, spec, model=None, manifest=None):
+    """Live model permission always requires an independently accepted result."""
+    if row["state"] != "accepted":
+        raise ValueError("unaccepted inventory receipt")
+    Core._artifact(db, row["id"], row)
+    validate_receipt(db, row, spec, model, manifest)
