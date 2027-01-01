@@ -845,6 +845,14 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 关联原需求 23,27,28,29,30，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-60e / 47c · R7 独立综合复验与响应中断
+
+从远端单分支 depth 64 克隆 515fdb22ea679c1645a4d4656ec36c5fea66d007，树 a69d8ca4c66fb11623d1749805dca9deb6ce9afa，相对 6ad308c 共 12 笔、34 文件 +1724/-87，diff --check 和前后工作区干净。Linux Python 3.12.14、Node 24.22.3。R6 专项追加 tests.test_v4_offline_receipts 共 227/227（105.072 s），旧八模块追加 tests.test_remote_access tests.test_remote_documents 共 287/287（250.071 s）。迁移 7/7，preflight、R2_TO_V4_OK、18a 与 20a 两套固定官方离线探针通过，JS 语法与 411/411、R6 Chromium 16/16 含八路径。14b、25c 在此固定提交之后，分别另测。
+
+v4_dialogue 页面刷新时一次 BrokenPipeError。47c 先复现提交后回包断开触发服务器异常，再仅在响应写入捕获断管、重置和中止。三个注入场景中同请求重试各保留一条 submitted、无派发。task_writes、v4_dialogue、v4_projects、studio_recovery 共 41 项和 v4_dialogue Chromium 重跑通过，无断管日志。实机 E3 仍缺，未做切换。
+
+关联原需求 15,23,30,32,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 6fd6d458fb0756b9f2065566fb5282a6e13cd9e3。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60 项独立回归汇总和浏览器中断响应核查。
+上一笔已回读提交 f2d39f5fc8cbd2c5f314fd0666e4e92b487d9b40。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 07/16 引擎驻留退出回环核对。

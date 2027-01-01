@@ -235,8 +235,12 @@ def server(app, companion_port=None):
             self.send_header("Content-Security-Policy",
                 "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                 "img-src blob:; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                # A refresh can close the socket after dispatch. Never repeat a mutation.
+                self.close_connection = True
 
         def valid(self):
             return self.headers.get_all("Host") == [host]

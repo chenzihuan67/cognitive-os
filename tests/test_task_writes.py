@@ -69,6 +69,36 @@ class OwnerFixture(unittest.TestCase):
 
 
 class Submission(OwnerFixture):
+    def test_disconnected_after_commit_returns_same_task_on_explicit_retry(self):
+        from http.client import IncompleteRead, RemoteDisconnected
+        from unittest.mock import patch
+
+        handler = self.http.RequestHandlerClass
+        headers = handler.end_headers
+        for i, fault in enumerate((BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
+            args = dict(self.submit, request=f"{i:032x}")
+
+            def interrupt(request):
+                if fault is ConnectionResetError:
+                    raise fault()
+                headers(request)
+
+                def disconnected(_):
+                    raise fault()
+
+                request.wfile.write = disconnected
+
+            with patch.object(handler, "end_headers", interrupt), patch.object(self.http, "handle_error") as error:
+                with self.assertRaises((IncompleteRead, RemoteDisconnected)):
+                    self.web(args)
+                error.assert_not_called()
+            rows = self.web({}, action="snapshot")["tasks"]
+            self.assertEqual(len(rows), i+1)
+            retry = self.web(args)
+            self.assertEqual(len(self.web({}, action="snapshot")["tasks"]), i+1)
+            self.assertEqual([event[2] for event in self.core.events(cpu.OWNER, retry["task"])], ["submitted"])
+            self.assertFalse(self.core.resources(cpu.OWNER))
+
     def test_same_request_both_origins_restart_exact_approval(self):
         a, b = self.race(lambda: self.cli(self.submit), lambda: self.web(self.submit))
         self.assertEqual(a, b)
