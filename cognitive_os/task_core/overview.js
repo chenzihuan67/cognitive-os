@@ -828,8 +828,9 @@ async function documentsPanel(list) {
     container.append(wrapper);
     return field;
   }
-  const {documents, pdf_offered:pdfOffered, docx_offered:docxOffered} = await post({operation:"list", summary:true});
+  const {documents, pdf_offered:pdfOffered, docx_offered:docxOffered, xlsx_offered:xlsxOffered} = await post({operation:"list", summary:true});
   function locationName(location) {
+    if (location.sheet) return "工作表 " + location.sheet + " · 行 " + location.row;
     if (location.block) return "正文块 " + location.block + (location.row ? " · 表格行 " + location.row : " · 段落");
     if (location.page) return "第 " + location.page + " 页";
     return location.record ? "记录 " + location.record : "行 " + location.line;
@@ -842,7 +843,8 @@ async function documentsPanel(list) {
   const version = input(fields, "资料版本");
   version.value = "v1";
   const file = input(fields, "选择文件", "file");
-  file.accept = ".txt,.md,.csv" + (pdfOffered ? ",.pdf" : "") + (docxOffered ? ",.docx" : "");
+  file.accept = ".txt,.md,.csv" + (pdfOffered ? ",.pdf" : "") + (docxOffered ? ",.docx" : "") + (xlsxOffered ? ",.xlsx" : "");
+  if (xlsxOffered) card.append(el("small", "宿主已核准的 XLSX 仅支持长期存储。仅核对可见工作表中的简单行，公式按文本读取，原件包含隐藏表。"));
   if (docxOffered) card.append(el("small", "宿主已核准的 DOCX 仅支持长期存储。只核对正文普通段落和简单表格，不含页眉页脚、图片和批注。"));
   if (pdfOffered) card.append(el("small", "可另选宿主已核准的文本 PDF，仅长期存储。逐页核对文字，不含扫描识别与版式保证。"));
   const retention = el("select", "");
@@ -861,7 +863,7 @@ async function documentsPanel(list) {
     const selected = file.files[0];
     const kind = selected?.name.split(".").pop().toLowerCase();
     const valid = value => /^[a-zA-Z0-9_-]{1,80}$/.test(value);
-    const approvedBinary = (pdfOffered && kind === "pdf") || (docxOffered && kind === "docx");
+    const approvedBinary = (pdfOffered && kind === "pdf") || (docxOffered && kind === "docx") || (xlsxOffered && kind === "xlsx");
     if (approvedBinary && retention.value !== "long_term") {
       status.textContent = kind.toUpperCase() + " 仅支持长期存储，请核对保留方式。";
       return;
@@ -1418,6 +1420,8 @@ async function documentsPanel(list) {
     if (waiting || queued) {
       if (doc.deadline <= Date.now()/1000) {
         row.append(el("small", "资料任务已过期。请重新核对文件并登记。"));
+      } else if (doc.kind === "xlsx" && !xlsxOffered) {
+        row.append(el("small", "宿主未提供 XLSX 解析许可或缺少解析依赖。"));
       } else if (doc.kind === "docx" && !docxOffered) {
         row.append(el("small", "宿主未提供 DOCX 解析许可或缺少解析依赖。"));
       } else if (doc.kind === "pdf" && !pdfOffered) {
@@ -1466,9 +1470,9 @@ async function documentsPanel(list) {
         }
         if (await sha(encode(result.envelope)) !== doc.input_hash) throw Error();
         const original = JSON.parse(result.envelope);
-        const bytes = ["pdf", "docx"].includes(original.kind) ? Uint8Array.from(atob(original[original.kind + "_base64"]), c => c.charCodeAt(0))
+        const bytes = ["pdf", "docx", "xlsx"].includes(original.kind) ? Uint8Array.from(atob(original[original.kind + "_base64"]), c => c.charCodeAt(0))
           : encode(original.text);
-        if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf", "docx"].includes(doc.kind) ||
+        if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf", "docx", "xlsx"].includes(doc.kind) ||
             bytes.length !== result.size || await sha(bytes) !== result.content_digest) throw Error();
         const url = URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"}));
         const link = el("a", "");
@@ -1480,10 +1484,11 @@ async function documentsPanel(list) {
       });
       row.append(output);
     }
-    if (doc.state === "accepted" && doc.kind === "csv" && doc.retention === "long_term") {
+    if (doc.state === "accepted" && ["csv", "xlsx"].includes(doc.kind) && doc.retention === "long_term") {
       const lookup = el("details", "");
       lookup.append(el("summary", "按列精确查值"), el("small",
         "首条记录须为表头。区分大小写和空格，重复匹配不选值，公式只显示原文。"));
+      const sheet = doc.kind === "xlsx" ? input(lookup, "工作表全名") : null;
       const keyColumn = input(lookup, "查找列名");
       const keyValue = input(lookup, "查找值");
       const valueColumn = input(lookup, "返回列名");
@@ -1499,7 +1504,7 @@ async function documentsPanel(list) {
         found.replaceChildren();
         let answer;
         try {
-          answer = await post({operation:"csv_lookup", task, input_hash:doc.input_hash,
+          answer = await post({operation:doc.kind + "_lookup", ...(sheet ? {sheet:sheet.value} : {}), task, input_hash:doc.input_hash,
             artifact_digest:doc.artifact_digest, key_column:keyColumn.value,
             key_value:keyValue.value, value_column:valueColumn.value});
         } catch {
@@ -1511,12 +1516,14 @@ async function documentsPanel(list) {
         else if (answer.status === "ambiguous") found.textContent = "匹配 " + answer.matches + " 条，无法确定唯一值。";
         else {
           found.append(el("p", answer.status === "empty_cell" ? "单元格为空" : "原值 " + answer.value),
-            el("small", "原件逻辑记录 " + answer.location.record + " · 第 " + answer.column + " 列"),
+            el("small", (sheet ? locationName(answer.location) : "原件逻辑记录 " + answer.location.record) + " · 第 " + answer.column + " 列"),
             el("p", "原件 SHA-256 " + answer.content_digest));
         }
       });
       lookup.append(found);
       row.append(lookup);
+    }
+    if (doc.state === "accepted" && doc.kind === "csv" && doc.retention === "long_term") {
       const totals = el("div", "");
       totals.setAttribute("aria-live", "polite");
       const query = {operation:"csv_totals", task, input_hash:doc.input_hash, artifact_digest:doc.artifact_digest};

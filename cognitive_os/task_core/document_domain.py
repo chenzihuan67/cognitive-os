@@ -34,13 +34,18 @@ RETENTION_MODES = ("long_term", "temporary_study", "pure_delegation")
 MAX_DOC_BYTES = 262_144
 
 
+OFFICE = ("xlsx", "docx")
+BINARY = ("pdf", *OFFICE)
+
+
+def _reader(kind):
+    from . import docx_text, pdf_text, xlsx_text
+    return {"pdf": pdf_text, "docx": docx_text, "xlsx": xlsx_text}[kind]
+
+
 def parser_pin(kind=None):
-    if kind == "docx":
-        from . import docx_text
-        return docx_text.pin()
-    if kind == "pdf":
-        from . import pdf_text
-        return pdf_text.pin()
+    if kind in BINARY:
+        return _reader(kind).pin()
     source = Path(file_parsers.__file__).read_bytes()
     return digest(b"isolated-doc-extract-v1:" + source)
 
@@ -106,12 +111,12 @@ def _read(target, expected):
 
 
 def original_bytes(envelope):
-    if envelope["kind"] == "docx":
+    if envelope["kind"] in OFFICE:
         if "text" in envelope or envelope["retention"] != "long_term":
-            raise ValueError("invalid DOCX envelope")
-        data = base64.b64decode(envelope["docx_base64"], validate=True)
+            raise ValueError("invalid Office envelope")
+        data = base64.b64decode(envelope[envelope["kind"]+"_base64"], validate=True)
         if len(data) > MAX_DOC_BYTES or not data.startswith(b"PK\x03\x04"):
-            raise ValueError("invalid DOCX data")
+            raise ValueError("invalid Office data")
         return data
     if envelope["kind"] != "pdf":
         return envelope["text"].encode()
@@ -160,7 +165,7 @@ def _submit(core, request_id, *, kind, content_bytes, deadline, retention, sourc
         "retention": retention,
         "source_label": source_label,
         "version": version,
-        **({kind+"_base64": base64.b64encode(content_bytes).decode("ascii")} if kind in ("pdf", "docx")
+        **({kind+"_base64": base64.b64encode(content_bytes).decode("ascii")} if kind in BINARY
            else {"text": content_bytes.decode("utf-8")}),
         **({"temporary_request": request_id} if retention == "temporary_study" else {}),
     }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -257,16 +262,11 @@ def read_record(db, path, row, spec):
             if extracted["input_hash"] != info["input_hash"] or extracted["kind"] != info["kind"]:
                 raise ValueError("document source mismatch")
             info.update(unit_count=len(extracted["units"]), units=extracted["units"])
-            if info["kind"] == "docx":
-                from . import docx_text
-                info["docx_evidence"] = extracted["docx_evidence"]
+            if info["kind"] in BINARY:
+                key = info["kind"] + "_evidence"
+                info[key] = extracted[key]
                 if row["state"] == "accepted":
-                    docx_text.verify(original_bytes(body), info["units"], info["docx_evidence"])
-            if info["kind"] == "pdf":
-                from . import pdf_text
-                info["pdf_evidence"] = extracted["pdf_evidence"]
-                if row["state"] == "accepted":
-                    pdf_text.verify(original_bytes(body), info["units"], info["pdf_evidence"])
+                    _reader(info["kind"]).verify(original_bytes(body), info["units"], info[key])
     return info
 
 
@@ -298,17 +298,18 @@ def _record_rejection(core, ticket, pin, session):
                   "parser_rejected", receipt)
 
 
-def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), expected_revision=None):
+def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), trusted_xlsx=frozenset(), expected_revision=None):
     _check_enabled(core)
     info = inspect(core.path, task)
     if info["revision"] < 1 or info["state"] not in ("queued", "waiting_resource"):
         raise PermissionError("execution refused")
     raw_env = _read(_obj_path(core.path, "inputs", info["input_hash"]), info["input_hash"])
     pin = parser_pin(info["kind"])
-    if info["kind"] == "docx":
-        from . import docx_text
-        if digest(original_bytes(json.loads(raw_env))) not in trusted_docx or not docx_text.available():
-            raise PermissionError("trusted DOCX and pinned lab required")
+    if info["kind"] in OFFICE:
+        reader = _reader(info["kind"])
+        offered = trusted_xlsx if info["kind"] == "xlsx" else trusted_docx
+        if digest(original_bytes(json.loads(raw_env))) not in offered or not reader.available():
+            raise PermissionError("trusted Office file and pinned lab required")
     if info["kind"] == "pdf":
         from . import pdf_text
         if trusted_pdfs is not None and digest(original_bytes(json.loads(raw_env))) not in trusted_pdfs:
@@ -328,10 +329,10 @@ def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), expected
         try:
             units = file_parsers.worker_extract(envelope["kind"], data)
             extra = {}
-            if envelope["kind"] == "docx":
+            if envelope["kind"] in OFFICE:
                 if not core.dispatch_current(ticket, NODE, pin):
-                    raise PermissionError("DOCX attempt no longer authorized")
-                extra["docx_evidence"] = docx_text.observe(data)
+                    raise PermissionError("Office attempt no longer authorized")
+                extra[envelope["kind"]+"_evidence"] = reader.observe(data)
             if envelope["kind"] == "pdf":
                 extra["pdf_evidence"] = pdf_text.observe(data, lambda: core.dispatch_current(ticket, NODE, pin))
         except file_parsers.ParserRejected:
@@ -356,12 +357,9 @@ def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), expected
 def _verify_original_units(path, info):
     """Check logical units against the original text or independent extraction receipt."""
     raw = _read(_obj_path(path, "inputs", info["input_hash"]), info["input_hash"])
-    if info["kind"] == "pdf":
-        from . import pdf_text
-        return pdf_text.verify(original_bytes(json.loads(raw)), info["units"], info["pdf_evidence"])
-    if info["kind"] == "docx":
-        from . import docx_text
-        return docx_text.verify(original_bytes(json.loads(raw)), info["units"], info["docx_evidence"])
+    if info["kind"] in BINARY:
+        kind = info["kind"]
+        return _reader(kind).verify(original_bytes(json.loads(raw)), info["units"], info[kind+"_evidence"])
     text = json.loads(raw)["text"].removeprefix("\ufeff")
     if info["kind"] in ("txt", "md"):
         key = "line"
@@ -576,9 +574,11 @@ def cite(path, task, *, index, input_hash, artifact_digest):
             raise PermissionError("citation is stale or unavailable")
         raw = _read(_obj_path(path, "inputs", input_hash), input_hash)
         content = original_bytes(json.loads(raw))
-        text = content.decode("utf-8-sig") if doc["kind"] not in ("pdf", "docx") else None
+        text = content.decode("utf-8-sig") if doc["kind"] not in BINARY else None
         unit = doc["units"][index]
-        if doc["kind"] == "docx":
+        if doc["kind"] == "xlsx":
+            original = json.loads(unit["text"])
+        elif doc["kind"] == "docx":
             original = json.loads(unit["text"]) if unit["location"]["kind"] == "table_row" else unit["text"]
         elif doc["kind"] == "pdf":
             original = unit["text"]
@@ -605,12 +605,16 @@ def cite(path, task, *, index, input_hash, artifact_digest):
 
 
 def _long_term_csv(path, task, input_hash, artifact_digest):
+    return _long_term_table(path, task, input_hash, artifact_digest, "csv")
+
+
+def _long_term_table(path, task, input_hash, artifact_digest, kind):
     with selecting(path):
         doc = inspect(path, task)
-        if (doc["state"] != "accepted" or doc["kind"] != "csv" or doc["retention"] != "long_term"
+        if (doc["state"] != "accepted" or doc["kind"] != kind or doc["retention"] != "long_term"
                 or doc["input_hash"] != input_hash or doc["artifact_digest"] != artifact_digest
                 or not doc.get("units")):
-            raise PermissionError("accepted long-term CSV required")
+            raise PermissionError("accepted long-term table required")
         raw = _read(_obj_path(path, "inputs", input_hash), input_hash)
     return doc, raw
 
@@ -663,7 +667,7 @@ def _totals(doc, raw):
     return dict(payload=payload, digest=digest(payload.encode()))
 
 
-def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset()):
+def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), trusted_xlsx=frozenset()):
     if type(args) is not dict:
         raise ValueError("invalid command")
     core = _owner_core(path)
@@ -672,17 +676,18 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset()):
     if op in ("result_list", "result_save", "result_withdraw", "result_restore", "result_download"):
         from . import results
         return results.command(core, args)
-    if op == "submit_docx":
-        from . import docx_text
-        _fields(args, "request", "source_label", "version", "deadline", "docx_base64")
-        encoded = args["docx_base64"]
-        if (not trusted_docx or not docx_text.available() or type(encoded) is not str
+    if op in ("submit_xlsx", "submit_docx"):
+        kind = op.removeprefix("submit_")
+        offered = trusted_xlsx if kind == "xlsx" else trusted_docx
+        _fields(args, "request", "source_label", "version", "deadline", kind+"_base64")
+        encoded = args[kind+"_base64"]
+        if (not offered or not _reader(kind).available() or type(encoded) is not str
                 or len(encoded) > 4*((MAX_DOC_BYTES+2)//3)):
-            raise PermissionError("no qualified DOCX offer")
+            raise PermissionError("no qualified Office offer")
         data = base64.b64decode(encoded, validate=True)
-        if digest(data) not in trusted_docx or not data.startswith(b"PK\x03\x04"):
-            raise PermissionError("DOCX not offered by host")
-        return _submit(core, args["request"], kind="docx", content_bytes=data, deadline=args["deadline"],
+        if digest(data) not in offered or not data.startswith(b"PK\x03\x04"):
+            raise PermissionError("Office file not offered by host")
+        return _submit(core, args["request"], kind=kind, content_bytes=data, deadline=args["deadline"],
                        source_label=args["source_label"], version=args["version"], retention="long_term")
     if op == "submit_pdf":
         _fields(args, "request", "source_label", "version", "deadline", "pdf_base64")
@@ -700,21 +705,29 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset()):
         with selecting(path):
             doc = inspect(path, args["task"])
             if (doc["state"] != "accepted" or doc["retention"] != "long_term"
-                    or doc["kind"] not in (*QUALIFIED_FORMATS, "pdf", "docx") or "units" not in doc
+                    or doc["kind"] not in (*QUALIFIED_FORMATS, *BINARY) or "units" not in doc
                     or doc["input_hash"] != args["input_hash"]
                     or doc["artifact_digest"] != args["artifact_digest"]):
                 raise PermissionError("original not available for export")
             raw = _read(_obj_path(path, "inputs", doc["input_hash"]), doc["input_hash"])
             content = original_bytes(json.loads(raw))
             return dict(envelope=raw.decode("utf-8"), content_digest=digest(content), size=len(content))
-    if op == "csv_lookup":
+    if op in ("csv_lookup", "xlsx_lookup"):
         from ..file_retrieval import lookup_rows
-        _fields(args, "task", "input_hash", "artifact_digest", "key_column", "key_value", "value_column")
-        doc, raw = _long_term_csv(path, args["task"], args["input_hash"], args["artifact_digest"])
+        kind = op.removesuffix("_lookup")
+        extra = ("sheet",) if kind == "xlsx" else ()
+        _fields(args, "task", "input_hash", "artifact_digest", "key_column", "key_value", "value_column", *extra)
+        doc, raw = _long_term_table(path, args["task"], args["input_hash"], args["artifact_digest"], kind)
         _verify_original_units(path, doc)
-        result = lookup_rows(doc["units"], "record", args["key_column"], args["key_value"], args["value_column"])
+        rows = doc["units"]
+        if kind == "xlsx":
+            rows = [unit for unit in rows if unit["location"]["sheet"] == args["sheet"]]
+            if not rows:
+                raise ValueError("unknown or empty worksheet")
+        result = lookup_rows(rows, "row" if kind == "xlsx" else "record",
+                             args["key_column"], args["key_value"], args["value_column"])
         return dict(result, task=doc["task"], artifact_digest=doc["artifact_digest"],
-                    input_hash=doc["input_hash"], content_digest=digest(json.loads(raw)["text"].encode()))
+                    input_hash=doc["input_hash"], content_digest=digest(original_bytes(json.loads(raw))))
     if op == "csv_totals":
         _fields(args, "task", "input_hash", "artifact_digest")
         return csv_totals(path, args["task"], input_hash=args["input_hash"], artifact_digest=args["artifact_digest"])
@@ -728,13 +741,16 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset()):
             if args["summary"] is not True:
                 raise ValueError("expected summary")
             extras = {}
+            if trusted_xlsx:
+                from . import xlsx_text
+                extras["xlsx_offered"] = xlsx_text.available()
             if trusted_docx:
                 from . import docx_text
                 extras["docx_offered"] = docx_text.available()
             if trusted_pdfs:
                 from . import pdf_text
                 extras["pdf_offered"] = pdf_text.available()
-            return {**extras, "documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note", "pdf_evidence", "docx_evidence")}
+            return {**extras, "documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note", "pdf_evidence", "docx_evidence", "xlsx_evidence")}
                                   for doc in list_documents(path)]}
         return {"documents": list_documents(path)}
     if op == "search":
@@ -780,7 +796,7 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset()):
         _fields(args, "task", optional=("revision",))
         expected = args.get("revision", 1)
         integer(expected)
-        return execute(core, args["task"], trusted_pdfs=trusted_pdfs, trusted_docx=trusted_docx,
+        return execute(core, args["task"], trusted_pdfs=trusted_pdfs, trusted_docx=trusted_docx, trusted_xlsx=trusted_xlsx,
                        expected_revision=expected)
     if op == "review":
         _fields(args, "task", "attempt", "artifact_digest", "expected_units", "accept", "confirmed")
