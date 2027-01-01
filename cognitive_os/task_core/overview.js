@@ -516,13 +516,82 @@ function writingEditor(row, turn) {
   const call = (operation, args={}) => request("dialogueTask",
     {operation:"writing_" + operation, task:turn.task, artifact_digest:turn.artifact_digest, ...args});
   async function read(id) {
-    const packet = await call("read", {id});
+    return verified(id, await call("read", {id}));
+  }
+  async function verified(id, packet) {
     const bytes = new TextEncoder().encode(packet.payload);
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const data = JSON.parse(packet.payload);
     if (packet.digest !== id || Array.from(hash, x => x.toString(16).padStart(2, "0")).join("") !== id ||
         data.source.task !== turn.task || data.source.artifact_digest !== turn.artifact_digest) throw Error();
     return data;
+  }
+  function comparison(versions) {
+    const visible = versions.filter(v => !v.withdrawn);
+    if (visible.length < 2) return;
+    const box = el("details", "");
+    box.append(el("summary", "对照文字版本"),
+      el("small", "高亮首处到末处差异之间的范围。对照已保存版本，不替换编辑中的文字。"));
+    const result = el("div", "", "fields");
+    result.setAttribute("aria-live", "polite");
+    let serial = 0;
+    function clear() {
+      serial++;
+      result.replaceChildren();
+    }
+    function picker(name, version) {
+      const select = el("select", "");
+      select.setAttribute("aria-label", name);
+      for (const v of visible) {
+        const option = el("option", "第 " + v.number + " 版 · " + v.id.slice(0, 8));
+        option.value = v.id;
+        select.append(option);
+      }
+      select.value = version.id;
+      select.onchange = clear;
+      box.append(select);
+      return select;
+    }
+    const left = picker("文字对照基准版本", visible.at(-2));
+    const right = picker("文字对照目标版本", visible.at(-1));
+    button(box, "查看文字变更", async () => {
+      clear();
+      const stamp = serial;
+      const ids = [left.value, right.value];
+      if (ids[0] === ids[1]) {
+        result.textContent = "请选择不同版本。";
+        return;
+      }
+      try {
+        const pair = await call("compare", {left:ids[0], right:ids[1]});
+        const bodies = await Promise.all(ids.map((id, i) => verified(id, pair.versions[i])));
+        if (serial !== stamp) return;
+        const [a,b] = bodies.map(v => Array.from(v.text));
+        let start = 0, end = 0;
+        while (start < Math.min(a.length,b.length) && a[start] === b[start]) start++;
+        while (end < Math.min(a.length,b.length)-start && a.at(-1-end) === b.at(-1-end)) end++;
+        if (a.length === start && b.length === start) {
+          result.textContent = "两个版本正文完全一致。";
+          return;
+        }
+        for (const [i, chars] of [a,b].entries()) {
+          const view = el("div", "", "row");
+          const changed = chars.slice(start, chars.length-end).join("");
+          const text = el("p", "");
+          text.style.whiteSpace = "pre-wrap";
+          text.style.overflowWrap = "anywhere";
+          text.append(chars.slice(0,start).join(""), el("mark", changed), chars.slice(chars.length-end).join(""));
+          view.append(el("strong", "第 " + bodies[i].number + " 版 · 差异范围 " +
+            new TextEncoder().encode(changed).length + " 字节"), text);
+          result.append(view);
+        }
+      } catch {
+        if (serial === stamp) result.textContent = "无法核对这两个版本，请重新打开文字成果检查撤回状态。";
+      }
+    });
+    box.ontoggle = () => { if (!box.open) clear(); };
+    box.append(result);
+    panel.append(box);
   }
   async function open(stillCurrent = () => true) {
     const {versions, head} = await call("list");
@@ -568,6 +637,7 @@ function writingEditor(row, turn) {
       writingDrafts.delete(turn.task);
       await open();
     });
+    comparison(versions);
     for (const v of [...versions].reverse()) {
       const label = "第 " + v.number + " 版";
       const block = el("div", "", "row");

@@ -106,7 +106,8 @@ def find_versions(path, args):
 def command(core, args):
     op, path = args["operation"], core.path
     write = op in ("writing_save", "writing_withdraw")
-    extra = {"writing_list": (), "writing_read": ("id",), "writing_save": ("previous", "previous_withdrawn", "text", "confirmed"),
+    extra = {"writing_compare": ("left", "right"),
+             "writing_list": (), "writing_read": ("id",), "writing_save": ("previous", "previous_withdrawn", "text", "confirmed"),
              "writing_withdraw": ("id", "confirmed")}
     _fields(args, "task", "artifact_digest", *extra[op], optional=("based_on",) if op == "writing_save" else ())
     if write and args["confirmed"] is not True:
@@ -121,6 +122,16 @@ def command(core, args):
         head = heads.get(task)
         if op == "writing_list":
             return dict(head=head, versions=list(versions.values()))
+        if op == "writing_compare":
+            pair = (args["left"], args["right"])
+            for ref in pair:
+                check_hash(ref)
+                if ref not in versions or versions[ref]["withdrawn"]:
+                    raise PermissionError("writing unavailable")
+            if pair[0] == pair[1]:
+                raise ValueError("two different versions required")
+            return dict(versions=[dict(payload=dialogue._read(_object(path, ref), ref).decode(), digest=ref)
+                                  for ref in pair])
         if op == "writing_save":
             if args["previous"] != head or args["previous_withdrawn"] is not bool(head and versions[head]["withdrawn"]):
                 raise PermissionError("stale writing head")

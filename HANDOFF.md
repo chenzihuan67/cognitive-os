@@ -1513,6 +1513,12 @@ tests.v4_lab 启动可重复指定 --trusted-document 格式=摘要，限明确�
 
 关联原需求 02,08,12,17,30,34,37,39，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10h / 46d · 文字成果两版对照
+
+同一已采纳回复下，单次只读快照核实两个不同、未撤回的文字版本。浏览器再核对来源、摘要，标出首末差异之间的范围及字节数，切换版本清空旧对照，正文一致时明确说明。不替换编辑中的草稿或调用引擎。tests.test_v4_writing、test_v4_compare 共 6 项，JS 411、Chromium tests_browser.v4_writing 通过，含跨轮次、撤回竞争和纯文本显示。
+
+关联原需求 07,15,16,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 35ebd49328a838fdc7aac800e899bcec24d6c458。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续真实创作与资料操作中的草稿、修订和对照复核，再独立复测。
+上一笔已回读提交 6c5c4813fa17de754aad1344fac697499bc1d09a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续同版综合回归和旧功能查漏，处理真实操作中发现的新缺口。

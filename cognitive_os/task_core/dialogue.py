@@ -445,7 +445,7 @@ def command(path, args, *, engine=None):
     if op == "writing_find":
         from . import writing
         return writing.find_versions(path, args)
-    if op in ("writing_list", "writing_read", "writing_save", "writing_withdraw"):
+    if op in ("writing_list", "writing_read", "writing_save", "writing_withdraw", "writing_compare"):
         from . import writing
         return writing.command(core, args)
     if op == "compare":

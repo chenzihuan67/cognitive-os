@@ -18,6 +18,23 @@ class Writing(unittest.TestCase):
     def post(self, **args):
         return self.env.app.local_request("dialogueTask", args)
 
+    def test_compare_requires_two_live_versions_from_same_receipt(self):
+        a = self.post(**self.body)["id"]
+        b = self.post(**dict(self.body, previous=a, text="other"))["id"]
+        other = answer(self.env, OTHER)
+        c = self.post(**dict(self.body, **other))["id"]
+        query = dict(operation="writing_compare", **self.ref, left=b, right=a)
+        pair = self.post(**query)["versions"]
+        self.assertEqual([entry["digest"] for entry in pair], [b, a])
+        self.assertEqual([json.loads(entry["payload"])["text"] for entry in pair], ["other", self.body["text"]])
+        for change in (dict(right=b), dict(right=c), dict(left="0"*64), dict(artifact_digest="0"*64)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(**dict(query, **change))
+        self.post(operation="writing_withdraw", id=a, confirmed=True, **self.ref)
+        with self.assertRaises(PermissionError):
+            self.post(**query)
+        self.assertEqual(len(self.env.calls), 2)
+
     def test_literal_search_pages_across_turns_exclude_withdrawals(self):
         other = answer(self.env, OTHER, prompt="unrelated prompt")
         first = self.post(**dict(self.body, text="Straße.*"))["id"]
