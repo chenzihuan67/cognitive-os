@@ -2420,7 +2420,49 @@ async function documentsPanel(list) {
           el("p", edit.content), el("small", "修订理由 · " + edit.reason));
         if (edit.restored_from) history.append(el("small", "第 " + (index + 2) + " 版正文恢复自第 " + edit.restored_from + " 版"));
         if (edit.feedback) {
-          history.append(el("small", "旧版标注 " + edit.feedback.labels.length + " 条，已停用。"));
+          const archive = el("details", "");
+          const version = index + 1;
+          archive.append(el("summary", "旧版标注 " + edit.feedback.labels.length + " 条，已停用。第 " + version + " 版"));
+          history.append(archive);
+          const goal = edit.feedback.goal;
+          if (goal) {
+            const step = goalSteps.get(goal.digest);
+            if (step && step.id === goal.id) {
+              button(archive, "回查当时目标第 " + step.version + " 版", () => gotoGoalStep(step));
+              button(goalRows.get(step.id), "定位旧标注 · " + note.retrieval.alias + " · 记录 " +
+                note.id.slice(0,8) + " 第 " + version + " 版", () => {
+                history.open = true;
+                focusSection(archive);
+              });
+            } else archive.append(el("small", "未能匹配当时目标。"));
+          }
+          if (note.status === "active") {
+            const pick = options(archive, "第 " + version + " 版历史标注", Object.fromEntries(
+              edit.feedback.labels.map((v, i) => [String(i), "第 " + (i+1) + " 条 · " +
+                (v.relevant ? "相关" : "误中") + " · " + v.task.slice(0,8)])));
+            const evidence = el("p", "");
+            evidence.setAttribute("aria-live", "polite");
+            let serial = 0;
+            pick.onchange = () => { serial++; evidence.textContent = ""; };
+            archive.ontoggle = () => { if (!archive.open) pick.onchange(); };
+            button(archive, "只读核对旧标注原件", async () => {
+              const stamp = ++serial;
+              const position = Number(pick.value);
+              evidence.textContent = "";
+              try {
+                const data = await request("sourceNote", {operation:"past_label", ...ref, position,
+                  version, previous:edit.previous});
+                if (stamp !== serial) return;
+                if (!data.read_only || data.version !== version || data.previous !== edit.previous ||
+                    data.position !== position || data.relevant !== edit.feedback.labels[position].relevant) throw Error();
+                evidence.textContent = "当时标为" + (data.relevant ? "相关" : "误中") +
+                  " · 未恢复标注 · 原件 " + data.citation.content_digest + " · " + JSON.stringify(data.citation.original);
+              } catch {
+                if (stamp === serial) evidence.textContent = "未能核对旧标注，请检查来源或修订版本。";
+              }
+            });
+            archive.append(evidence);
+          }
           const next = (edits[index+1] || note).feedback?.labels || [];
           for (const old of edit.feedback.labels) {
             const same = next.find(v => v.task === old.task && v.index === old.index &&

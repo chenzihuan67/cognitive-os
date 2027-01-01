@@ -149,6 +149,12 @@ def growth_after_upgrade(root, core, edited):
     denied(draft)
     denied(dict(draft, **ref(stopped)))
     denied(bundle)
+    historical = post("past_label", **ref(stopped), version=len(stopped["edits"]),
+                      previous=updated["entry_digest"], position=4)
+    check(historical["read_only"] and historical["citation"]["original"] == "IR zebra"
+          and historical["relevant"] == updated["feedback"]["labels"][4]["relevant"],
+          "retired sample could not be independently checked")
+    denied(dict(draft, **ref(stopped)))
     check(len(post("goal_list")["goals"]) == 2 and
           all(g["status"] == "retired" for g in post("goal_list")["goals"]), "reactivated goal")
     check(not dialogue.permitted_models(core.path) and cognition.read_entry(core.path, stopped["id"]) == stopped,

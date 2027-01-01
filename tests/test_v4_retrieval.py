@@ -567,6 +567,23 @@ class Retrieval(unittest.TestCase):
         anchor = instance_archive.build(self.config.parent, package)
         self.app = CoreWorkspace(restore(self.root, package, anchor, "copy").path)
         self.assertTrue(self.post(**dict(inspect, expected=new["entry_digest"]))["relevant"])
+        old = dict(inspect, operation="past_label", expected=new["entry_digest"],
+                   version=2, previous=saved["entry_digest"])
+        report = self.post(**old)
+        self.assertTrue(report["read_only"])
+        self.assertFalse(report["relevant"])
+        self.assertEqual(report["citation"]["original"], "IR ranking text")
+        for bad in (dict(version=True), dict(version=1), dict(version=3), dict(previous="0"*64),
+                    dict(confirmed=True), dict(position=-1)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(**dict(old, **bad))
+        retired = self.post(operation="stop_feedback", id=rule["id"], expected=new["entry_digest"],
+                            confirmed=True, reason="暂停")
+        with self.assertRaises(PermissionError):
+            self.post(**old)
+        self.assertEqual(self.post(**dict(old, expected=retired["entry_digest"])), report)
+        with self.assertRaises(PermissionError):
+            self.post(**dict(inspect, expected=retired["entry_digest"]))
 
     def test_explicit_goal_label_replay_exit_and_cold_archive(self):
         from unittest.mock import patch

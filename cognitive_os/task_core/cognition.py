@@ -751,7 +751,17 @@ def _review_label(path, item, args):
     """Resolve or correct one frozen example without resampling unrelated documents."""
     from . import document_domain as docs, integer
     _rule_source(path, item)
-    saved = item["feedback"]
+    historical = args["operation"] == "past_label"
+    if historical:
+        edits = item.get("edits", [])
+        version = args["version"]
+        integer(version, 1, len(edits))
+        edit = edits[version-1]
+        saved = edit.get("feedback", {})
+        if edit["previous"] != args["previous"] or saved.get("method") not in SAVED_METHODS:
+            raise PermissionError("unavailable feedback revision")
+    else:
+        saved = item["feedback"]
     labels = list(saved["labels"])
     pos = args["position"]
     integer(pos, 0, len(labels)-1)
@@ -766,6 +776,9 @@ def _review_label(path, item, args):
     if (citation["content_digest"] != identity
             or read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]):
         raise PermissionError("label or source changed")
+    if historical:
+        return dict(citation=citation, relevant=label["relevant"], position=pos, version=version,
+                    previous=edit["previous"], read_only=True)
     if args["operation"] == "review_label":
         return dict(citation=citation, relevant=label["relevant"], position=pos,
                     can_flip=sum(other["relevant"] == label["relevant"] for other in labels) > 2)
@@ -931,8 +944,9 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        extra["past_label"] = ("version", "previous", "position")
         extra["review_label"] = ("position",)
         extra["correct_label"] = ("position", "relevant", "content_digest", "confirmed", "reason")
         extra["stop_feedback"] = ("reason", "confirmed")
@@ -953,6 +967,8 @@ def command(path, args):
         citation = item.get("citation")
         if not citation or item["entry_digest"] != args["expected"]:
             raise PermissionError("stale or unrelated entry")
+        if op == "past_label":
+            return _review_label(path, item, args)
         if op == "stop_feedback":
             return _revise(path, item, dict(args, content=item["content"]))
         if op == "start_sample":
