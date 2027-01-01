@@ -53,6 +53,10 @@ class Compare(unittest.TestCase):
             env.app.dialogue_engine = None
             before = env.core.path.read_bytes()
             env.post("compare", 400, refs=[left, right])
+            for ref, source in ((left, a), (right, b)):
+                history = env.post("accepted_context", ref=ref)
+                self.assertEqual(history["ancestors"], [source["task"]])
+                self.assertIsNone(history["cutoff"])
             report = env.post("different_history", refs=[left, right])
             self.assertFalse(report["comparable"])
             self.assertEqual(report["common_tail"], 1)

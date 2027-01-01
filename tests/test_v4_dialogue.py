@@ -169,6 +169,8 @@ class DialogueHTTP(unittest.TestCase):
         step = self.ready(2, rev["task"])
         preview = self.post("preview", **{k:v for k,v in step.items() if k != "confirmed"})
         self.assertFalse(preview["omitted"])
+        self.assertIsNone(preview["cutoff"])
+        self.assertEqual(preview["ancestors"], [rev["task"]])
         self.post("execute", 400, context_digest="0"*64, **step)
         self.assertEqual(len(self.env.calls), 1)
         second = self.post("execute", context_digest=preview["context_digest"], **step)
@@ -191,7 +193,9 @@ class DialogueHTTP(unittest.TestCase):
             with patch.object(dialogue, "inspect_turn", side_effect=[dict(t, reply="答"*size) for t in prior]):
                 messages = dialogue.context_messages(None, base, summary=summary)
             self.assertEqual(len(messages), count)
-            self.assertEqual(summary, dict(omitted=True, content_bytes=expected))
+            self.assertEqual(summary, dict(omitted=True, content_bytes=expected,
+                             ancestors=[str(i) for i in range(count//2, 0, -1)],
+                             cutoff="turns" if count == 17 else "bytes"))
 
     def test_revision_replaced_before_claim(self):
         self.env.app.dialogue_engine = self.env.engine

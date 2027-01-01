@@ -2281,6 +2281,12 @@ compare_draft 要求本人确认相邻两版，核对各自原始证据，使用
 
 关联原需求 02,07,08,15,16,23,25,27,30,33,34,37,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06w / 48j · 上下文逐轮定位与截断原因
+
+预览和已采纳回查按实际消息顺序给出所用上轮编号，分别提示八轮与 64 KiB 限制。核对父子关系与原问答后键盘返回来源，再跳回同一按钮，收起时移除返回入口。来源编号不进入模型消息或输入摘要。对话、比较与写作 24 项，Chromium v4_compare、v4_dialogue 及 JS 语法通过。仅合成回环。
+
+关联原需求 02,03,07,15,16,20,22,30,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 6cc571c2321b2e3aec83ac6e76abeebdda1e8e47。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续对话组的逐轮路径与连续追问来源核对。
+上一笔已回读提交 a22a4bbabc6cc7bf8d5fcf877ecb8df4fa41548b。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续对 R25 后的接力、会话和未决恢复变更独立复验，同时推进资料引用与旧入口。

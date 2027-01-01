@@ -1878,7 +1878,9 @@ async function dialoguePanel(list) {
       const preview = el("div", "");
       preview.hidden = true;
       preview.dataset.dialoguePreview = turn.task;
+      let contextBack;
       button(row, historical ? "回查已采纳轮次的输入" : "核对本轮上下文", async () => {
+        contextBack?.remove();
         preview.hidden = true;
         preview.replaceChildren();
         const data = await request("dialogueTask", historical ?
@@ -1889,11 +1891,36 @@ async function dialoguePanel(list) {
         preview.append(el("small", turn.model + " · " + data.messages.length +
           " 条消息 · 正文 " + data.content_bytes + " 字节 · " +
           (historical ? "与本轮回执一致，未重新发送" : "预览未发送给模型")));
-        if (data.omitted) preview.append(el("p", "已达到八轮或正文大小限制，更早的问答未包含。"));
-        for (const message of data.messages) {
+        const ids = data.ancestors;
+        if (!Array.isArray(ids) || ids.length > 8 || ids.length * 2 + 1 !== data.messages.length ||
+            data.messages.at(-1).content !== turn.prompt) throw Error();
+        if (data.omitted) preview.append(el("p", (data.cutoff === "turns" ?
+          "已纳入最近八轮历史。" : "再纳入一轮会超过 64 KiB 正文限制。") + "更早的问答未包含。"));
+        for (const [i, message] of data.messages.entries()) {
+          if (i % 2 === 0 && i < ids.length * 2) {
+            const id = ids[i/2];
+            const source = historyById.get(id);
+            const child = historyById.get(ids[i/2+1] || turn.task);
+            if (source?.state !== "accepted" || child?.parent_task !== id || source.thread_id !== turn.thread_id ||
+                source.prompt !== message.content || source.reply !== data.messages[i+1].content) throw Error();
+            const link = el("button", "定位上下文来源 " + (i/2+1) + " · " + id.slice(0,8));
+            link.onclick = () => {
+              const target = card.querySelector('[data-dialogue-task="' + id + '"]');
+              if (!target) return;
+              card.querySelector("[data-context-back]")?.remove();
+              const back = el("button", "返回上下文来源");
+              back.dataset.contextBack = "";
+              back.onclick = () => { back.remove(); focusSection(link); };
+              target.prepend(back);
+              focusSection(back);
+              contextBack = back;
+            };
+            preview.append(link);
+          }
           preview.append(el("small", message.role === "user" ? "提问" : "回复"), el("pre", message.content));
         }
         button(preview, "收起上下文", async () => {
+          contextBack?.remove();
           preview.replaceChildren();
           preview.hidden = true;
         });

@@ -413,6 +413,7 @@ def context_messages(path, info, *, db=None, summary=None):
     remaining = 65536 - len(info["prompt"].encode())
     parent = info["parent_task"]
     seen = {info["task"]}
+    ancestors = []
     for _ in range(8):
         if parent is None:
             break
@@ -429,9 +430,13 @@ def context_messages(path, info, *, db=None, summary=None):
         messages[:0] = [{"role": "user", "content": prior["prompt"]},
                         {"role": "assistant", "content": prior["reply"]}]
         seen.add(parent)
+        ancestors.append(parent)
         parent = prior["parent_task"]
     if summary is not None:
-        summary.update(omitted=parent is not None, content_bytes=65536 - remaining)
+        # Keep source IDs outside the model messages and their digest.
+        reason = None if parent is None else "turns" if len(ancestors) == 8 else "bytes"
+        summary.update(omitted=parent is not None, content_bytes=65536 - remaining,
+                       ancestors=ancestors[::-1], cutoff=reason)
     return messages
 
 
