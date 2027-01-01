@@ -304,8 +304,35 @@ def _terms(rule, text):
     return term, alias
 
 
-def _compare(path, item):
-    """One local, explicit comparison. No edits to the index or future queries."""
+def _frozen_hits(db, path, item, labels):
+    """Resolve exactly the saved sources for live use and cold validation alike."""
+    from . import document_domain as docs, fetch, integer
+    if type(labels) is not list or not 4 <= len(labels) <= 20:
+        raise ValueError("invalid saved sample size")
+    seen = {item["citation"]["content_digest"]}
+    hits = {}
+    for label in labels:
+        if type(label) is not dict or "task" not in label or "index" not in label:
+            raise ValueError("invalid saved label")
+        identifier(label["task"])
+        record = docs.read_record(db, path, *fetch(db, label["task"]))
+        index = label["index"]
+        integer(index, 0, len(record.get("units", ())) - 1)
+        raw = docs._read(docs._obj_path(path, "inputs", record["input_hash"]), record["input_hash"])
+        identity = digest(docs.original_bytes(json.loads(raw)))
+        unit = record["units"][index]
+        text = unit["text"].casefold()
+        if (record["retention"] != "long_term" or record["state"] != "accepted" or identity in seen
+                or item["retrieval"]["term"].casefold() in text
+                or item["retrieval"]["alias"].casefold() not in text):
+            raise ValueError("unbound saved label")
+        seen.add(identity)
+        hits[label["task"], index] = dict(artifact_digest=record["artifact_digest"], text=unit["text"],
+                                           source_label=record["source_label"], location=unit["location"])
+    return hits
+
+
+def _rule_source(path, item):
     from . import document_domain as docs
     if (item["status"] != "active" or item["kind"] != "interpretation"
             or not item.get("retrieval") or not item.get("citation")):
@@ -316,6 +343,13 @@ def _compare(path, item):
     if source["content_digest"] != ref["content_digest"] or type(source["original"]) is not str:
         raise ValueError("unverified source text")
     term, alias = _terms(item["retrieval"], source["original"])
+    return source, term, alias
+
+
+def _compare(path, item):
+    """One local, explicit comparison. No edits to the index or future queries."""
+    from . import document_domain as docs
+    source, term, alias = _rule_source(path, item)
     baseline, extra = [], []
     seen = {source["content_digest"]}
     duplicates = 0
@@ -348,13 +382,21 @@ def _compare(path, item):
 
 def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None, draft=None):
     """Rebuild the classifier from verified local examples. Never filter automatically."""
+    if draft is not None:
+        _rule_source(path, item)
+        with inspection.readonly(path) as db:
+            hits = _frozen_hits(db, path, item, labels)
+        result = _classify(item, hits, labels, draft=draft)
+        if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+            raise PermissionError("suggestion changed")
+        return result
     comparison = _compare(path, item)
     if not reuse and sample_digest != comparison["sample_digest"]:
         raise PermissionError("comparison changed")
     if comparison["truncated"] or type(labels) is not list or not 4 <= len(labels) <= 20:
         raise ValueError("need a bounded complete sample")
     hits = {(h["task"], h["index"]): h for h in comparison["additional"]}
-    result = _classify(item, hits, labels, draft=draft)
+    result = _classify(item, hits, labels)
     if evaluation is not None:
         result = _evaluate(item, hits, labels, evaluation, result)
 
@@ -770,26 +812,7 @@ def verify_archive(db, path):
                            owner_goals._entry(ref["id"], steps[:n])["entry_digest"] == ref["digest"]
                            for n in range(1, len(steps)+1)):
                     raise ValueError("unverified learning goal")
-            seen = {item["citation"]["content_digest"]}
-            hits = {}
-            for label in saved["labels"]:
-                if type(label) is not dict or "task" not in label or "index" not in label:
-                    raise ValueError("invalid saved label")
-                identifier(label["task"])
-                record = docs.read_record(db, path, *fetch(db, label["task"]))
-                index = label["index"]
-                integer(index, 0, len(record.get("units", ())) - 1)
-                raw = docs._read(docs._obj_path(path, "inputs", record["input_hash"]), record["input_hash"])
-                identity = digest(docs.original_bytes(json.loads(raw)))
-                unit = record["units"][index]
-                text = unit["text"].casefold()
-                if (record["retention"] != "long_term" or record["state"] != "accepted" or identity in seen
-                        or item["retrieval"]["term"].casefold() in text
-                        or item["retrieval"]["alias"].casefold() not in text):
-                    raise ValueError("unbound saved label")
-                seen.add(identity)
-                hits[label["task"], index] = dict(artifact_digest=record["artifact_digest"], text=unit["text"],
-                                                   source_label=record["source_label"], location=unit["location"])
+            hits = _frozen_hits(db, path, item, saved["labels"])
             _classify(item, hits, saved["labels"])
         if "retrieval" in item and (not item.get("citation") or item["kind"] != "interpretation"):
             raise ValueError("unbound search suggestion")

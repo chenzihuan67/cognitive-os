@@ -23,7 +23,7 @@ class Retrieval(unittest.TestCase):
                          confirmed=True, term="信息检索", alias="IR",
                          **{k: hit[k] for k in ("task", "index", "input_hash", "artifact_digest")})
 
-    def accept(self, label, text, mode="long_term"):
+    def accept(self, label, text, mode="long_term", units=1):
         until = int(time.time()) + 120
         info = docs.submit(self.core, uuid4().hex, kind="txt", content_bytes=text.encode(),
                            deadline=until, source_label=label, retention=mode)
@@ -32,7 +32,7 @@ class Retrieval(unittest.TestCase):
                        until=until, confirmed=True)
         pending = docs.execute(self.core, task)
         docs.review(self.core, task, attempt=pending["attempt"], artifact_digest=pending["artifact_digest"],
-                    expected_units=1, accept=True, confirmed=True)
+                    expected_units=units, accept=True, confirmed=True)
         return task
 
     def post(self, **args):
@@ -243,6 +243,34 @@ class Retrieval(unittest.TestCase):
         self.post(operation="status", **ref, new_status="retired", reason="停用", confirmed=True)
         with self.assertRaises(PermissionError):
             check("IR ranking today")
+
+    def test_frozen_draft_ignores_unrelated_growth_and_rechecks_retirement(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import cognition
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("ranking index", "ranking query", "红外信号", "红外光谱")):
+            self.accept(f"train{i}", "IR " + text)
+        snapshot = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="ranking" in h["text"]) for h in snapshot["additional"]]
+        saved = self.post(operation="save_alias", labels=labels, sample_digest=snapshot["sample_digest"],
+                          reason="长期复用", confirmed=True, **ref)
+        ref["expected"] = saved["entry_digest"]
+        query = dict(operation="check_draft", draft="IR ranking today", **ref)
+        expected = self.post(**query)
+        self.accept("large", "\n".join("IR other " + str(i) for i in range(21)), units=21)
+        self.assertTrue(self.post(operation="compare_alias", **ref)["truncated"])
+        self.assertEqual(self.post(**query), expected)
+        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated library scan")):
+            self.assertEqual(self.post(**query), expected)
+        classify = cognition._classify
+        def retire(*a, **kw):
+            result = classify(*a, **kw)
+            self.post(operation="status", **ref, new_status="retired", reason="停用", confirmed=True)
+            return result
+        with patch.object(cognition, "_classify", retire), self.assertRaises(PermissionError):
+            self.post(**query)
 
     def test_goal_scoped_uncertainty_and_exit_during_selection(self):
         from unittest.mock import patch

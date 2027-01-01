@@ -1233,6 +1233,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 03,07,08,15,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-35c / 36c · 库增长后仍可按已存样本核对草稿
+
+新增 21 行别名命中可复现草稿试算被对照窗口截断拒绝。改为核验解释来源并按已存标注定位原件，复用冷备中的原件去重和逐条绑定检查，返回前复核解释版本。未扫描无关资料，分类时退出则拒绝返回。test_v4_retrieval、test_v4_goals、test_v4_notes 和 test_c2_c7_c9_workflow_cognition 共 30 项及 R2 冷恢复通过。整库对照和补标仍保留截断保护，未证明跨生成模型迁移。
+
+关联原需求 03,11,13,14,15，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 e7d0527439da94bacc8a6e2a2eebb45411155333。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35/36 修复长期资料增加后草稿消歧受对照上限影响。
+上一笔已回读提交 ef9e58e69308b766d50fa27356a47cba5cf925cd。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34/36 按另取样本量化草稿消歧误判和弃答。
