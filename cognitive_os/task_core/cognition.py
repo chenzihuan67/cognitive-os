@@ -342,6 +342,7 @@ def _frozen_hits(db, path, item, labels):
             raise ValueError("unbound saved label")
         seen.add(identity)
         hits[label["task"], index] = dict(artifact_digest=record["artifact_digest"], text=unit["text"],
+                                           content_digest=identity,
                                            source_label=record["source_label"], location=unit["location"])
     return hits
 
@@ -561,6 +562,41 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
                 rows=rows, automatic_application=False)
 
 
+def _check_hit(path, item, args):
+    """Use one selected non-training source without scanning the rest of the library."""
+    from . import document_domain as docs, fetch, integer
+    _, term, alias = _rule_source(path, item)
+    labels = item["feedback"]["labels"]
+    task, index = args["task"], args["index"]
+    identifier(task)
+    integer(index, 0)
+    with inspection.readonly(path) as db:
+        hits = _frozen_hits(db, path, item, labels)
+        record = docs.read_record(db, path, *fetch(db, task))
+        if (record["state"] != "accepted" or record["retention"] != "long_term"
+                or record["input_hash"] != args["input_hash"]
+                or record["artifact_digest"] != args["artifact_digest"]
+                or index >= len(record.get("units", ()))):
+            raise PermissionError("current accepted long-term unit required")
+        raw = docs._read(docs._obj_path(path, "inputs", record["input_hash"]), record["input_hash"])
+        identity = digest(docs.original_bytes(json.loads(raw)))
+        if identity == item["citation"]["content_digest"] or any(
+                h["content_digest"] == identity for h in hits.values()):
+            raise PermissionError("source or training document")
+        unit = record["units"][index]
+        text = unit["text"].casefold()
+        if term in text or alias not in text:
+            raise ValueError("not an additional alias match")
+        hits[task, index] = dict(text=unit["text"], location=unit["location"],
+                                 source_label=record["source_label"])
+    result = _classify(item, hits, labels)
+    if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+        raise PermissionError("suggestion changed")
+    row = next((r for r in result["rows"] if not r["held_out"]), None)
+    return dict(task=task, index=index, content_digest=identity, automatic_application=False,
+                duplicate_features=row is None, predicted=row["predicted"] if row else None)
+
+
 def _next_example(path, item, args):
     """One owner-triggered query by committee. Never save an inferred label."""
     goal = read_entry(path, args["goal"])
@@ -776,13 +812,14 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "next_example", "label_example"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "next_example", "label_example"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["stop_feedback"] = ("reason", "confirmed")
         extra["restore_note"] = ("target", "reason", "confirmed")
         extra["next_example"] = ("goal", "goal_digest", "focus")
         extra["label_example"] = extra["next_example"] + (
             "task", "index", "artifact_digest", "sample_digest", "confirmed", "relevant", "reason")
+        extra["check_hit"] = ("task", "index", "input_hash", "artifact_digest")
         extra["check_draft"] = ("draft",)
         extra["evaluate_alias"] = ("evaluation", "sample_digest")
         extra["trial_alias"] = ("labels", "sample_digest")
@@ -802,7 +839,7 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "check_draft", "next_example", "label_example"):
+        if op in ("reuse_alias", "evaluate_alias", "check_draft", "check_hit", "next_example", "label_example"):
             saved = item.get("feedback", {})
             if saved.get("method") != "bigrams_v1":
                 raise PermissionError("no active saved feedback")
@@ -810,6 +847,8 @@ def command(path, args):
                 return _label_example(path, item, args)
             if op == "next_example":
                 return _next_example(path, item, args)
+            if op == "check_hit":
+                return _check_hit(path, item, args)
             if op == "check_draft":
                 if type(args["draft"]) is not str:
                     raise ValueError("text required")

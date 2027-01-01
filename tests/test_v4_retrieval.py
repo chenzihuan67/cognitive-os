@@ -301,6 +301,26 @@ class Retrieval(unittest.TestCase):
         self.assertEqual(self.post(**query), expected)
         with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated library scan")):
             self.assertEqual(self.post(**query), expected)
+        def hit(task, index=0):
+            doc = docs.inspect(self.core.path, task)
+            return dict(operation="check_hit", task=task, index=index, input_hash=doc["input_hash"],
+                        artifact_digest=doc["artifact_digest"], **ref)
+
+        chosen = self.accept("selected", "IR ranking news\nIR 红外相机\nIR ranking index\nIR 信息检索", units=4)
+        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated library scan")):
+            for i, prediction in enumerate((True, False, None)):
+                outcome = self.post(**hit(chosen, i))
+                self.assertIs(outcome["predicted"], prediction)
+                self.assertIs(outcome["duplicate_features"], i == 2)
+                self.assertFalse(outcome["automatic_application"])
+                self.assertNotIn("text", outcome)
+        candidate = hit(chosen)
+        for bad in [dict(candidate, input_hash="0"*64), dict(candidate, index=True),
+                    dict(candidate, artifact_digest="0"*64), hit(chosen, 3), hit(chosen, 4),
+                    hit(labels[0]["task"]), hit(self.accept("same", "IR ranking index")),
+                    hit(self.accept("short", "IR ranking fresh", mode="temporary_study"))]:
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(**bad)
         classify = cognition._classify
         def retire(*a, **kw):
             result = classify(*a, **kw)

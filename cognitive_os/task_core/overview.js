@@ -1350,6 +1350,44 @@ async function documentsPanel(list) {
     parent.append(field);
     return field;
   }
+  function checkCitation(container, hit, citation) {
+    const saved = available.filter(n => n.feedback && n.retrieval);
+    if (!saved.length) return;
+    const box = el("details", "");
+    box.append(el("summary", "用已存标注核对这一处"),
+      el("small", "请选择原文里出现的别名。仅检查这一处，不会改动原文、检索或标注。训练原件和别名定义原件不可用。"));
+    const choices = {"":"请选择已存标注"};
+    for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term +
+      " · " + n.content.slice(0, 32) + " · " + n.id.slice(0, 8);
+    const select = options(box, "本处使用的标注", choices);
+    const message = el("small", "");
+    message.setAttribute("aria-live", "polite");
+    let change = 0;
+    select.onchange = () => { change++; message.textContent = ""; };
+    button(box, "核对本处别名", async () => {
+      const note = saved.find(n => n.id === select.value);
+      if (!note) {
+        message.textContent = "请先选择一组标注。";
+        return;
+      }
+      const stamp = ++change;
+      message.textContent = "";
+      try {
+        const result = await request("sourceNote", {operation:"check_hit", id:note.id, expected:note.entry_digest,
+          task:hit.task, index:hit.index, input_hash:hit.input_hash, artifact_digest:hit.artifact_digest});
+        if (stamp !== change) return;
+        if (result.task !== hit.task || result.index !== hit.index || result.content_digest !== citation.content_digest)
+          throw Error();
+        const verdict = result.duplicate_features ? "与训练样本特征重复，不判断" :
+          result.predicted === true ? "可能相关" : result.predicted === false ? "可能误中" : "不确定";
+        message.textContent = "本处建议 · " + verdict + "。请独立核实。";
+      } catch {
+        if (stamp === change) message.textContent = "无法核对。请确认只有别名命中、原件独立且标注仍有效。";
+      }
+    });
+    box.append(message);
+    container.append(box);
+  }
   function ownerNote(parent, hit) {
     const kind = options(parent, "记录类型", noteKinds);
     const content = input(parent, "我的记录");
@@ -1415,7 +1453,10 @@ async function documentsPanel(list) {
           input_hash:m.input_hash, artifact_digest:m.artifact_digest});
         evidence.textContent = "原件 SHA-256 " + citation.content_digest + " · " +
           (Array.isArray(citation.original) ? JSON.stringify(citation.original) : citation.original);
-        if (m.retention === "long_term") ownerNote(evidence, m);
+        if (m.retention === "long_term") {
+          checkCitation(evidence, m, citation);
+          ownerNote(evidence, m);
+        }
       });
       result.append(evidence);
       results.append(result);
