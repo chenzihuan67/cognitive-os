@@ -271,7 +271,78 @@ def _compare(path, item):
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
     return dict(baseline=baseline[:20], additional=extra[:20], truncated=max(len(baseline), len(extra)) > 20,
+                sample_digest=digest(json.dumps(extra[:20], sort_keys=True).encode()),
                 duplicate_documents=duplicates, rule_digest=item["entry_digest"], automatic_application=False)
+
+
+def _trial(path, item, labels, sample_digest):
+    """One explicit nearest-neighbour experiment. No saved fit or automatic filtering."""
+    from . import integer
+    comparison = _compare(path, item)
+    if sample_digest != comparison["sample_digest"]:
+        raise PermissionError("comparison changed")
+    if comparison["truncated"] or type(labels) is not list or not 4 <= len(labels) <= 20:
+        raise ValueError("need a bounded complete sample")
+    hits = {(h["task"], h["index"]): h for h in comparison["additional"]}
+    alias = item["retrieval"]["alias"].casefold()
+
+    def features(text):
+        words = re.findall(r"\w+", text.casefold().replace(alias, " "))
+        return {word[i:i+2] for word in words for i in range(len(word)-1)}
+
+    training = {}
+    documents = set()
+    distinct = set()
+    for label in labels:
+        if type(label) is not dict or set(label) != {"task", "index", "artifact_digest", "relevant"}:
+            raise ValueError("invalid label")
+        identifier(label["task"])
+        integer(label["index"], lower=0)
+        key = label["task"], label["index"]
+        hit = hits.get(key)
+        if (not hit or type(label["relevant"]) is not bool or key[0] in documents
+                or label["artifact_digest"] != hit["artifact_digest"]):
+            raise ValueError("unverified or repeated document")
+        tokens = frozenset(features(hit["text"]))
+        if not tokens or tokens in distinct:
+            raise ValueError("insufficient distinct contexts")
+        documents.add(key[0])
+        distinct.add(tokens)
+        training[key] = (tokens, label["relevant"])
+    positives = sum(y for _, y in training.values())
+    if min(positives, len(training) - positives) < 2:
+        raise ValueError("need two examples of each class")
+
+    def predict(key, tokens):
+        best = {True: 0, False: 0}
+        for ref, (sample, relevant) in training.items():
+            if key[0] == ref[0]:
+                continue
+            score = len(tokens & sample) / len(tokens | sample)
+            best[relevant] = max(best[relevant], score)
+        if best[True] == best[False]:
+            return None
+        return best[True] > best[False]
+
+    counts = dict(correct=0, missed=0, false_positive=0, uncertain=0)
+    rows = []
+    for key, hit in hits.items():
+        if key[0] in documents and key not in training:
+            continue
+        tokens = frozenset(features(hit["text"]))
+        if key not in training and tokens in distinct:
+            continue
+        outcome = predict(key, tokens)
+        if key in training:
+            truth = training[key][1]
+            metric = ("uncertain" if outcome is None else "correct" if truth == outcome
+                      else "missed" if truth else "false_positive")
+            counts[metric] += 1
+        rows.append(dict(task=key[0], index=key[1], predicted=outcome, held_out=key in training))
+    if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+        raise PermissionError("suggestion changed")
+    return dict(counts, baseline_false_positive=len(training)-positives, samples=len(training),
+                rows=rows, automatic_application=False)
 
 
 def command(path, args):
@@ -323,13 +394,16 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise"):
+    if op in ("source", "status", "compare_alias", "revise", "trial_alias"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        extra["trial_alias"] = ("labels", "sample_digest")
         _fields(args, "id", "expected", *extra.get(op, ()))
         item = read_entry(path, args["id"])
         citation = item.get("citation")
         if not citation or item["entry_digest"] != args["expected"]:
             raise PermissionError("stale or unrelated entry")
+        if op == "trial_alias":
+            return _trial(path, item, args["labels"], args["sample_digest"])
         if op == "compare_alias":
             return _compare(path, item)
         if op == "status":

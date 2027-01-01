@@ -84,3 +84,41 @@ class Retrieval(unittest.TestCase):
         self.assertEqual([hit["task"] for hit in data["additional"]], [original])
         self.assertEqual(data["duplicate_documents"], 2)
         self.assertEqual(len(docs.search(self.core.path, "IR ranking")), 3)
+
+    def test_supervised_trial_held_out_counterexamples_and_abstention(self):
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("ranking query", "ranking retrieval", "红外信号", "红外光谱",
+                                  "ranking documents", "温度", "红外图像")):
+            self.accept(f"doc{i}", "IR " + text)
+        comparison = self.post(operation="compare_alias", **ref)
+        hits = comparison["additional"]
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="ranking" in h["text"]) for h in hits if h["source_label"] in
+                  {"doc0", "doc1", "doc2", "doc3"}]
+
+        def trial(values):
+            return self.post(operation="trial_alias", labels=values, sample_digest=comparison["sample_digest"], **ref)
+
+        result = trial(labels)
+        self.assertEqual((result["baseline_false_positive"], result["correct"], result["samples"]), (2, 4, 4))
+        self.assertFalse(result["automatic_application"])
+        by_task = {h["task"]: h["source_label"] for h in hits}
+        predictions = {by_task[r["task"]]: r["predicted"] for r in result["rows"] if not r["held_out"]}
+        self.assertEqual(predictions, {"doc4": True, "doc5": None, "doc6": False})
+        mixed = trial([dict(x, relevant=by_task[x["task"]] in {"doc0", "doc2"}) for x in labels])
+        self.assertEqual((mixed["correct"], mixed["missed"], mixed["false_positive"]), (0, 2, 2))
+        inverted = trial([dict(x, relevant=not x["relevant"]) for x in labels])
+        self.assertEqual([r["predicted"] for r in inverted["rows"]],
+                         [None if r["predicted"] is None else not r["predicted"] for r in result["rows"]])
+        for bad in (labels*2, labels[:3], [dict(x, relevant=True) for x in labels],
+                    [dict(x, relevant=1) for x in labels], [dict(x, artifact_digest="0"*64) for x in labels]):
+            with self.assertRaises(ValueError):
+                trial(bad)
+        self.assertEqual(self.post(operation="compare_alias", **ref)["additional"], hits)
+        self.accept("later", "IR ranking index")
+        with self.assertRaisesRegex(PermissionError, "comparison changed"):
+            trial(labels)
+        self.post(operation="status", **ref, new_status="retracted", reason="撤回", confirmed=True)
+        with self.assertRaises(PermissionError):
+            trial(labels)

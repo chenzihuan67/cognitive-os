@@ -2,6 +2,8 @@
 from contextlib import ExitStack
 import json
 import os
+import time
+from uuid import uuid4
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -166,6 +168,27 @@ def main():
             expect(active).to_contain_text("IR 红外光谱")
             active.get_by_role("button", name="回查对照原件").last.click()
             expect(active).to_contain_text(digest(extra))
+            for label, sample in (("rankone", "IR ranking web"), ("ranktwo", "IR ranking page"),
+                                  ("heatone", "IR 红外信号"), ("heattwo", "IR 红外图像")):
+                until = int(time.time()) + 120
+                info = docs.submit(core, uuid4().hex, kind="txt", content_bytes=sample.encode(),
+                                   deadline=until, source_label=label, retention="long_term")
+                task = info["task"]
+                docs.authorize(core, task, fingerprint=info["fingerprint"], pin=info["pin"],
+                               until=until, confirmed=True)
+                pending = docs.execute(core, task)
+                docs.review(core, task, attempt=pending["attempt"], artifact_digest=pending["artifact_digest"],
+                            expected_units=1, accept=True, confirmed=True)
+            click("对照其他长期资料")
+            click("试算本次标注")
+            expect(active).to_contain_text("请选择至少四份不同原件")
+            for label in ("rankone", "ranktwo", "heatone", "heattwo"):
+                active.get_by_label("相关性 " + label).select_option("yes" if label.startswith("rank") else "no")
+            click("试算本次标注")
+            expect(active).to_contain_text("试算正确 4")
+            expect(active).to_contain_text("未标注预测 · second")
+            active.get_by_label("相关性 rankone").select_option("skip")
+            expect(active).not_to_contain_text("试算正确 4")
             first = panel.get_by_label("第一条记录")
             second = panel.get_by_label("第二条记录")
             first.select_option(index=1)

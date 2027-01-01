@@ -1080,6 +1080,7 @@ async function documentsPanel(list) {
           view.append(el("small", "按原件字节去重，排除重复资料 " + data.duplicate_documents +
             " 份。不同原件也可能同源。"));
           if (data.truncated) view.append(el("small", "每组最多显示前 20 条。"));
+          const feedback = [];
           for (const [title, hits] of [["原词命中", data.baseline], ["别名新增", data.additional]]) {
             view.append(el("strong", title + " · " + hits.length));
             for (const hit of hits) {
@@ -1094,8 +1095,54 @@ async function documentsPanel(list) {
                 evidence.textContent = cited.content_digest + " · " + JSON.stringify(cited.original);
               });
               block.append(evidence);
+              if (!data.truncated && hits === data.additional && hits.length >= 4) {
+                const control = options(block, "相关性 " + hit.source_label + " " + locationName(hit.location),
+                  {skip:"暂不标注", yes:"相关", no:"误中"});
+                feedback.push({hit, control});
+              }
               view.append(block);
             }
+          }
+          if (feedback.length >= 4) {
+            const outcome = el("div", "");
+            view.append(el("small", "每份原件只选一条，相关和误中各至少两份。按相邻字符相似度试算，逐份排除自身后验证。标注不保存，不改日常检索。"));
+            let revision = 0;
+            for (const {control} of feedback) control.onchange = () => {
+              revision++;
+              outcome.replaceChildren();
+            };
+            button(view, "试算本次标注", async () => {
+              const snapshot = revision;
+              const labels = feedback.filter(f => f.control.value !== "skip").map(({hit, control}) => ({
+                task:hit.task, index:hit.index, artifact_digest:hit.artifact_digest,
+                relevant:control.value === "yes"
+              }));
+              outcome.replaceChildren();
+              if (new Set(labels.map(l => l.task)).size !== labels.length ||
+                  [true, false].some(v => labels.filter(l => l.relevant === v).length < 2)) {
+                outcome.textContent = "请选择至少四份不同原件，相关和误中各至少两份。";
+                return;
+              }
+              let trial;
+              try {
+                trial = await request("sourceNote", {operation:"trial_alias", ...ref, labels, sample_digest:data.sample_digest});
+              } catch {
+                if (revision === snapshot) outcome.textContent = "试算未完成。请重新对照，检查来源、撤回状态和重复或过短的上下文。";
+                return;
+              }
+              if (revision !== snapshot) return;
+              outcome.append(el("p", "逐份留出 " + trial.samples + " 条 · 全收别名会误中 " +
+                trial.baseline_false_positive + " 条。试算正确 " + trial.correct + "，误中 " +
+                trial.false_positive + "，漏掉 " + trial.missed + "，不确定 " + trial.uncertain + "。"));
+              for (const r of trial.rows) {
+                const {hit} = feedback.find(f => f.hit.task === r.task && f.hit.index === r.index);
+                const verdict = r.predicted === null ? "不确定" : r.predicted ? "可能相关" : "可能误中";
+                outcome.append(el("p", (r.held_out ? "留出核对" : "未标注预测") + " · " +
+                  hit.source_label + " · " + locationName(hit.location) + " · " + verdict));
+              }
+              outcome.append(el("small", "未标注预测不计入正确数。同一原件其他条目及重复特征不另作预测。"));
+            });
+            view.append(outcome);
           }
         });
         row.append(view);
