@@ -185,7 +185,7 @@ class DialogueHTTP(unittest.TestCase):
         self.assertEqual(dialogue.history(again.path, "alpha")[-1], second)
 
     def test_preview_counts_only_included_utf8_and_reports_cutoff(self):
-        base = dict(task="t", state="accepted", model=MODEL, generation=1, thread_id="a",
+        base = dict(task="t", state="accepted", model=MODEL, generation=1, thread_id="a", model_receipt="receipt",
                     prompt="问", reply="答", parent_task="1")
         prior = [dict(base, task=str(i), parent_task=str(i+1)) for i in range(1, 10)]
         for size, count, expected in [(1, 17, 51), (12000, 3, 36006)]:

@@ -41,7 +41,31 @@ def answer(env, model, prompt="同一问题", *, accept=True, parent=None):
     return {k: reply[k] for k in ("task", "artifact_digest")}
 
 
+def legacy_dependency(env, first):
+    item = env.post("submit", request=uuid4().hex, thread_id=MODEL, prompt="旧版任务依赖",
+                    deadline=env.until, mode="manual", model=OTHER, parent_task=first["task"])
+    env.post("authorize", task=item["task"], fingerprint=item["fingerprint"], pin=item["pin"],
+             until=env.until, confirmed=True)
+    reply = dialogue.execute_turn(env.core, item["task"], runner=lambda _: "独立结果", engine=env.engine)
+    return env.post("review", task=item["task"], attempt=reply["attempt"], artifact_digest=reply["artifact_digest"],
+                    confirmed=True, accept=True)
+
+
 class Compare(unittest.TestCase):
+    def test_legacy_dependency_cannot_seed_a_model_context(self):
+        with lab() as env:
+            enable_pair(env)
+            first = answer(env, MODEL)
+            child = legacy_dependency(env, first)
+            before = env.core.path.read_bytes()
+            args = dict(request=uuid4().hex, thread_id=MODEL, deadline=env.until, mode="manual",
+                        model=OTHER, prompt="追问", selection={"model": OTHER, "generation": child["generation"]})
+            for prior in (child, first):
+                env.post("submit", status=400, parent_task=prior["task"], **args)
+                self.assertEqual(env.core.path.read_bytes(), before)
+            self.assertIsNone(env.post("submit", **args)["parent_task"])
+            self.assertEqual(len(env.calls), 1)
+
     def test_direct_reference_limit_before_registration_and_exact_utf8_boundary(self):
         with lab() as env:
             env.app.dialogue_engine = env.engine

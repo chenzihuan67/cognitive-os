@@ -2170,6 +2170,16 @@ async function dialoguePanel(list) {
           status.textContent = "登记尚未确认，未替换原请求。请先核对轮次。";
           return;
         }
+        let source = turn;
+        for (let n = 1; n < 8 && source.parent_task; n++) {
+          source = historyById.get(source.parent_task);
+          if (!source || source.model !== turn.model || source.generation !== turn.generation ||
+              source.model_receipt !== turn.model_receipt || source.thread_id !== turn.thread_id ||
+              source.state !== "accepted") {
+            status.textContent = "历史依赖无法在当前模型许可下连续引用。请新建对话并手选需要的文字，草稿未变。";
+            return;
+          }
+        }
         chatDraft.parent = {task:turn.task, thread_id:turn.thread_id, model:turn.model, generation:turn.generation};
         chatDraft.model = turn.model;
         chatDraft.pending = null;

@@ -2791,6 +2791,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 03,07,15,16,22,32,33,34,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06ad / 36r · 区分旧任务依赖与可执行的对话引用
+
+隔离双模型复现旧依赖后追加同模型追问仍返回 200。带选模凭据的登记现与预览、执行和冷备复用同一上下文规则，逐轮核对原许可回执，拒绝直接跨模型和旧依赖混入的历史。保留 B3 无选模凭据的独立任务依赖。窄屏引用遇到跨模型依赖会保留草稿，新建无引用问题可登记。compare、v4_dialogue、b3_dialogue、writing 共 36 项、JS 412 项、Chromium v4_transfer 与 R2 连续和成长探针通过。合成 E2，未证真实生成模型迁移。
+
+关联原需求 02,03,07,13,15,16,20,22,32,33,34,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ebf58e87dc43aad58eedf910a5a1957666fa92a0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对模型依赖与实际引用边界并启动 R31 独立复验。
+上一笔已回读提交 9b8f9a95c14df10ebd7279d4f82e21ede379ea53。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35/40 草稿消歧依据回查，跟踪 9b8f9a9 独立 R31。

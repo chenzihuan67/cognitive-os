@@ -169,22 +169,27 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
     integer(deadline)
     if not time.time() < deadline <= time.time() + 86400:
         raise ValueError("deadline must be within one day")
-    if parent_task is not None:
-        parent_info = inspect_turn(core.path, parent_task)
-        if parent_info["state"] != "accepted" or parent_info["thread_id"] != thread_id:
-            raise PermissionError("parent turn must be accepted in the same thread")
     chosen_model, permission = select_model(core.path, mode=mode, model=model, engine=engine)
     # Earlier synthetic callers had no selection receipt. Exact tags always require one.
     if selection is not None or ":" in chosen_model:
         if selection != {"model": chosen_model, "generation": permission["generation"]}:
             raise PermissionError("displayed model or permission changed")
-    # B3 also allows cross-model task dependencies. They never grant context transfer.
-    if parent_task is not None and parent_info["model"] == chosen_model:
-        if (parent_info["generation"] != permission["generation"]
-                or parent_info["model_receipt"] != permission["receipt_digest"]):
-            raise PermissionError("reference requires the original model permission")
-        if sum(len(part.encode()) for part in (parent_info["prompt"], parent_info["reply"], prompt)) > MAX_CONTEXT_BYTES:
-            raise ValueError("chosen reference exceeds context limit")
+    # Preserve B3 dependencies without a selection receipt. Workbench references
+    # must be previewable before any prompt object or task is persisted.
+    legacy_dependency = False
+    if parent_task is not None and (not isinstance(parent_task, str) or not re.fullmatch(r"[a-f0-9]{32}", parent_task)):
+        raise ValueError("invalid parent task")
+    if parent_task is not None and selection is None:
+        parent_info = inspect_turn(core.path, parent_task)
+        if parent_info["state"] != "accepted" or parent_info["thread_id"] != thread_id:
+            raise PermissionError("parent turn must be accepted in the same thread")
+        legacy_dependency = parent_info["model"] != chosen_model
+    if parent_task is not None and not legacy_dependency:
+        candidate = dict(task=None, thread_id=thread_id, prompt=prompt, model=chosen_model,
+                         model_receipt=permission["receipt_digest"], generation=permission["generation"],
+                         parent_task=parent_task)
+        with readonly(core.path) as db:
+            context_messages(core.path, candidate, db=db)
     turn_spec = json.dumps({
         "thread_id": thread_id,
         "prompt": prompt,
@@ -419,7 +424,8 @@ def context_messages(path, info, *, db=None, summary=None):
             break
         prior = read_turn(db, path, parent) if db is not None else inspect_turn(path, parent)
         if (parent in seen or prior["thread_id"] != info["thread_id"] or prior["state"] != "accepted"
-                or prior["model"] != info["model"] or prior["generation"] != info["generation"]):
+                or prior["model"] != info["model"] or prior["generation"] != info["generation"]
+                or prior["model_receipt"] != info["model_receipt"]):
             raise PermissionError("history requires same accepted thread and permission")
         size = len(prior["prompt"].encode()) + len(prior["reply"].encode())
         if size > remaining:

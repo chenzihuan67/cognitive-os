@@ -3,7 +3,7 @@ import os
 
 from playwright.sync_api import expect, sync_playwright
 
-from tests.test_v4_compare import MODEL, OTHER, answer, enable_pair, lab
+from tests.test_v4_compare import MODEL, OTHER, answer, enable_pair, lab, legacy_dependency
 
 
 def main():
@@ -165,6 +165,14 @@ def main():
             panel.get_by_role("button", name="新对话", exact=True).click()
             expect(editor).to_have_value("c"*16384)
             assert len(env.calls) == 7 and len(env.post("history")["turns"]) == 10
+            legacy = legacy_dependency(env, first)
+            page.reload()
+            editor.fill("保留输入")
+            row = panel.locator('[data-dialogue-task="' + legacy["task"] + '"]')
+            row.get_by_role("button", name="引用追问").click()
+            expect(page.locator("#connection")).to_contain_text("历史依赖无法")
+            expect(editor).to_have_value("保留输入")
+            assert len(env.calls) == 7 and len(env.post("history")["turns"]) == 11
         finally:
             browser.close()
     print("V4_TRANSFER_BROWSER_OK")
