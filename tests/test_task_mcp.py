@@ -51,6 +51,7 @@ class TaskCoreMCPTests(unittest.TestCase):
                   line(id=7, result={}), line(id=8, error={}),
                   partial.replace(b'"values":', b'"values":[1,2],"values":'),
                   partial.replace(b'"id":9', b'"id":NaN'), b'\xff',
+                  line(id=chr(0xd800)), line(id=7, **{chr(0xdfff): 1}),
                   b" " * (1024*1024+1) + partial,
                   b'{"jsonrpc":"2.0","method":"ping","id":"after"}', partial]
         proc = subprocess.run(command, input=b"\n".join(frames), capture_output=True, timeout=15)
@@ -58,7 +59,7 @@ class TaskCoreMCPTests(unittest.TestCase):
         replies = [json.loads(raw) for raw in proc.stdout.splitlines()]
         # Missing id is a notification and has no reply or side effect.
         self.assertEqual([r.get("error", {}).get("code") for r in replies],
-                         [-32600]*5 + [-32700]*4 + [None, -32700])
+                         [-32600]*5 + [-32700]*6 + [None, -32700])
         self.assertEqual(replies[-2]["id"], "after")
         self.assertEqual(replies[-2]["result"], {})
         with self.core._transaction(False) as db:

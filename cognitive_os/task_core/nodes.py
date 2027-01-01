@@ -461,12 +461,12 @@ class ACPStdioDriver(NodeDriver):
                 if obj.get("jsonrpc") != "2.0" or "error" in obj:
                     raise ValueError("invalid ACP response")
                 if "id" in obj:
-                    if (type(obj["id"]) is not int or obj["id"] != rid or "method" in obj
+                    if (type(obj["id"]) is not int or obj["id"] != rid or "method" in obj or "params" in obj
                             or type(obj.get("result")) is not dict):
                         raise ValueError("unexpected ACP response")
                     return obj["result"]
                 params = obj.get("params")
-                if (rid != 3 or obj.get("method") != "session/update" or type(params) is not dict
+                if (rid != 3 or "result" in obj or obj.get("method") != "session/update" or type(params) is not dict
                         or params.get("sessionId") != peer or type(params.get("update")) is not dict):
                     raise ValueError("unexpected ACP notification")
                 update = params["update"]

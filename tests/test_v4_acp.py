@@ -36,6 +36,14 @@ for line in sys.stdin:
         if mode == "partial":
             print('{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}', end="", flush=True)
             break
+        if mode == "mixed_response":
+            emit(id=3, result={"stopReason":"end_turn"}, params={"sessionId":"other"})
+            break
+        if mode in ("mixed_update", "invalid_text", "valid_pair"):
+            extra = {"result": {"stopReason":"cancelled"}} if mode == "mixed_update" else {}
+            text = chr(0xd800) if mode == "invalid_text" else "🌱"
+            emit(method="session/update", params={"sessionId":"peer-id", "update":{
+                "sessionUpdate":"agent_message_chunk", "content":{"type":"text","text":text}}}, **extra)
         if mode == "mid_stream":
             emit(method="session/update", params={"sessionId":"peer-id", "update":{
                 "sessionUpdate":"agent_message_chunk", "content":{"type":"text","text":"未完"}}})
@@ -95,6 +103,20 @@ class Transport(unittest.TestCase):
     def test_version_prevents_prompt(self):
         self.rejected("version")
         self.assertEqual(self.trace.read_text().splitlines(), ["initialize"])
+
+    def test_response_with_notification_params(self):
+        self.rejected("mixed_response")
+
+    def test_update_with_result(self):
+        self.rejected("mixed_update")
+
+    def test_incomplete_unicode_character(self):
+        self.rejected("invalid_text")
+
+    def test_valid_unicode_pair(self):
+        status, data = self.execute("valid_pair")
+        self.assertEqual(status["state"], "review")
+        self.assertEqual(json.loads(data)["text"], "🌱甲乙")
 
     def test_cross_session(self):
         self.rejected("cross")

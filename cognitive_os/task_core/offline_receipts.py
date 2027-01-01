@@ -32,8 +32,22 @@ def _finite(value):
 def decode_json(line):
     """Transport callers enforce their own sizes, shapes and delimiters."""
     try:
-        return json.loads(line.decode("utf-8"), object_pairs_hook=_fields,
-                          parse_float=_finite, parse_constant=_invalid)
+        value = json.loads(line.decode("utf-8"), object_pairs_hook=_fields,
+                           parse_float=_finite, parse_constant=_invalid)
+        # Strict UTF-8 decoding covers literal bytes. JSON escapes can still
+        # introduce lone UTF-16 surrogates in keys, identifiers or nested text.
+        if b"\\ud" in line or b"\\uD" in line:
+            pending = [value]
+            while pending:
+                item = pending.pop()
+                if isinstance(item, str):
+                    item.encode("utf-8")
+                elif isinstance(item, dict):
+                    pending.extend(item)
+                    pending.extend(item.values())
+                elif isinstance(item, list):
+                    pending.extend(item)
+        return value
     except RecursionError as exc:
         raise ValueError("nested transcript") from exc
 
