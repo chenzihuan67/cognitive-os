@@ -124,7 +124,7 @@ function projectPicker(list, projects, tasks) {
     button(card, "返回全部任务", () => choose(null));
     card.dataset.project = selected.project;
     card.dataset.projectState = selected.state;
-    card.append(el("strong", "当前项目 " + selected.project.slice(0,8) +
+    card.append(el("strong", "当前项目 " + selected.project +
       (selected.state === "closed" ? " · 已结项，只读" : " · 进行中")),
       el("small", selected.accepted + " 项已验收，共 " + selected.tasks + " 项"));
     if (selected.blocked.length) card.append(el("small", "还有 " + selected.blocked.length + " 项需要处理，暂不能结项。"));
@@ -139,11 +139,44 @@ function projectPicker(list, projects, tasks) {
         await reload();
       });
     }
-  } else {
+  } else if (projects.length) {
+    const query = field(card, "筛选计算项目或所属任务编号");
+    query.inputMode = "text";
+    const filter = el("select", "");
+    filter.setAttribute("aria-label", "计算项目状态");
+    for (const name of ["全部项目", "需要处理", "可以结项", "已结项"]) filter.append(el("option", name));
+    const results = el("div", "", "row");
+    const summary = el("small", "");
+    summary.setAttribute("aria-live", "polite");
+    card.append(filter, summary, results);
+    const prefixes = new Map();
     for (const p of projects) {
-      button(card, (p.state === "closed" ? "查看已结项 " : "进入项目 ") + p.project.slice(0,8),
-        () => choose(p.project));
+      const prefix = p.project.slice(0,8);
+      prefixes.set(prefix, (prefixes.get(prefix) || 0) + 1);
     }
+    function renderProjects() {
+      const term = query.value.trim().toLowerCase();
+      const scopes = new Set(tasks.filter(t => t.cpu_difference && t.owner_project &&
+        t.id.includes(term)).map(t => t.owner_project));
+      results.replaceChildren();
+      let count = 0;
+      for (const p of projects) {
+        const state = p.state === "closed" ? "已结项" : (p.blocked.length || calculationInputs.has(p.project)) ? "需要处理" : "可以结项";
+        if (filter.selectedIndex && filter.value !== state) continue;
+        if (!p.project.includes(term) && !scopes.has(p.project)) continue;
+        count++;
+        const entry = el("div", "", "row");
+        const prefix = p.project.slice(0,8);
+        entry.append(el("small", p.project + " · " + state + " · 需处理 " + p.blocked.length +
+          " 项 · 已验收 " + p.accepted + " 项 · 共 " + p.tasks + " 项" + (calculationInputs.has(p.project) ? " · 有未提交输入" : "")));
+        button(entry, (p.state === "closed" ? "查看已结项 " : "进入项目 ") +
+          (prefixes.get(prefix) > 1 ? p.project : prefix), () => choose(p.project));
+        results.append(entry);
+      }
+      summary.textContent = count ? "找到 " + count + " 个项目" : "没有匹配的计算项目。";
+    }
+    query.oninput = filter.onchange = renderProjects;
+    renderProjects();
   }
   const accepted = tasks.filter(t => t.cpu_difference === true && t.state === "accepted");
   if (accepted.length) {

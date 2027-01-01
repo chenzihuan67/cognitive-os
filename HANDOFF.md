@@ -1759,6 +1759,12 @@ generate 与 chat 在驻留检查返回后、实际发送正文前再次核对�
 
 关联原需求 02,15,16,23,27,28,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-45j / 02g · 项目目录筛选与同前缀识别
+
+按项目、任意所属计算任务编号或状态查找，未提交输入归入需处理，已结项只读。前八位相同时按钮使用完整编号。Chromium v4_projects 验证同前缀两项目、待授权任务反查、键盘进入、项目草稿及已结项下载，320px 无横向溢出，v4_lab 复开与 JS 语法通过。仅本机差值项目。
+
+关联原需求 15,16,23,32,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 bdd37c8910127c011a0c004dd0dd865de382ff82。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 45 项目目录查找、同前缀分辨与待办定位，R20 独立复验另记。
+上一笔已回读提交 33e6be09aeb89b14dbcd6d3d7b3fa6b8f205df39。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对 R20 独立回归与成长标注在大资料库的可用性。

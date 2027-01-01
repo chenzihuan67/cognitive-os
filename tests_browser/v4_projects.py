@@ -2,6 +2,7 @@
 from contextlib import ExitStack
 import json
 import os
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -95,6 +96,15 @@ def main():
             expect(picker).to_have_attribute("data-project", original)
             click("返回全部任务")
             expect(page.get_by_label("被减数")).to_have_value("")
+            query = picker.get_by_label("筛选计算项目或所属任务编号")
+            state_filter = picker.get_by_label("计算项目状态")
+            state_filter.select_option(label="需要处理")
+            expect(picker).to_contain_text("有未提交输入")
+            expect(picker).to_contain_text("找到 1 个项目")
+            state_filter.select_option(label="已结项")
+            expect(picker).to_contain_text(original)
+            expect(picker).not_to_contain_text(second)
+            state_filter.select_option(label="全部项目")
             click("进入项目 " + second[:8])
             expect(page.get_by_label("被减数")).to_have_value("57")
             assert not page.evaluate("JSON.stringify(localStorage).includes('57')")
@@ -109,6 +119,29 @@ def main():
             assert data["project"] == original and data["values"] == [80, 33]
             assert data["result"] == 47 and data["result_sha256"] == digest(b"47")
             assert core.result("owner", data["task"])["digest"] == data["result_sha256"]
+            peers = ["deadbeef" + n*24 for n in "12"]
+            for project in peers:
+                cpu.command(core.path, dict(operation="create_project", project=project, confirmed=True))
+            task = cpu.command(core.path, dict(operation="submit", project=peers[1], request="3"*32,
+                                               deadline=int(time.time())+600, values=[6, 4]))["task"]
+            page.set_viewport_size({"width": 320, "height": 800})
+            page.reload()
+            query.fill("DEADBEEF")
+            expect(picker).to_contain_text("找到 2 个项目")
+            for project in peers:
+                expect(picker.get_by_role("button", name="进入项目 " + project, exact=True)).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            state_filter.select_option(label="可以结项")
+            expect(picker).to_contain_text(peers[0])
+            expect(picker).not_to_contain_text(peers[1])
+            query.fill(task.upper())
+            expect(picker).to_contain_text("没有匹配的计算项目")
+            state_filter.select_option(label="需要处理")
+            expect(picker).to_contain_text("需处理 1 项")
+            picker.get_by_role("button", name="进入项目 " + peers[1]).press("Enter")
+            expect(picker).to_have_attribute("data-project", peers[1])
+            expect(page.locator("[data-state=waiting_authorization]")).to_have_attribute("data-calculation", task)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()
     print("V4_PROJECTS_BROWSER_OK")
