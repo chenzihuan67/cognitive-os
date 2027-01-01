@@ -2860,6 +2860,48 @@ function ownerSessionPanel(list, state, project) {
     card.append(report);
   }
   if (state.stopped) return;
+  const checkpoint = el("details", "");
+  const token = el("input", "");
+  token.setAttribute("aria-label", "默认接力包摘要");
+  token.maxLength = 64;
+  const result = el("div", "", "row");
+  result.setAttribute("aria-live", "polite");
+  checkpoint.append(el("summary", "核对本机接力包"),
+    el("small", "覆盖整个账本。仅核对宿主指定版本与默认包，不核实远端身份，不会派发。可粘贴上次保存的摘要。"),
+    token);
+  token.addEventListener("input", () => result.replaceChildren());
+  async function inspect(check) {
+    result.replaceChildren();
+    const value = token.value.trim();
+    if (check && !/^[a-f0-9]{64}$/.test(value)) {
+      result.append(el("small", "请输入 64 位小写十六进制摘要。"));
+      return;
+    }
+    token.disabled = true;
+    try {
+      const data = await call({session:state.session, ...(check ?
+        {operation:"handoff_check", package_digest:value} : {operation:"handoff_summary"})});
+      if (!data.read_only || (check && (!data.verified || data.package_digest !== value))) throw Error();
+      token.value = data.package_digest;
+      result.append(el("strong", check ? "本次核对一致" : "当前默认包"),
+        el("small", "宿主版本 " + data.revision_ref),
+        el("small", "摘要 " + data.package_digest),
+        el("small", "已完成 " + data.completed_count + " · 待验收 " + data.needs_review +
+          " · 待确认停止 " + data.needs_stop_verification + " · 已过期 " + data.expired_tasks),
+        el("small", "待授权 " + data.needs_authorization + " · 依赖未满足 " + data.blocked_dependencies +
+          " · 续领候选 " + data.resumable_tasks + "（仍需核对权限、资源和预算）"));
+      if (data.unresolved) result.append(el("small", "存在未决状态，请先核对任务和清场记录。"));
+    } catch {
+      result.replaceChildren(el("small", "接力包未能核对，请检查宿主版本、会话与账本变化。"));
+    } finally {
+      token.disabled = false;
+    }
+  }
+  button(checkpoint, "查看当前摘要", () => inspect(false));
+  button(checkpoint, "核对已有摘要", () => inspect(true));
+  checkpoint.append(result);
+  card.append(checkpoint);
+
   async function preview(page) {
     selection.replaceChildren();
     message.textContent = "";

@@ -55,6 +55,21 @@ def command(session, path, args):
     if op == "status":
         _fields(args)
         return session.status()
+    if op in ("handoff_summary", "handoff_check"):
+        required = ("session", "package_digest") if op == "handoff_check" else ("session",)
+        _fields(args, *required)
+        if args["session"] != session.identity:
+            raise PermissionError("session changed")
+        if op == "handoff_check":
+            report = handoff.check_local_package(path, revision_ref=session.revision,
+                                                 package_digest=args["package_digest"])
+        else:
+            report = handoff.local_summary(path, revision_ref=session.revision)
+        fields = ("verified", "revision_verified", "package_digest", "revision_ref",
+                  "read_only", "unresolved", "completed_count")
+        counts = ("needs_stop_verification", "needs_review", "expired_tasks",
+                  "needs_authorization", "blocked_dependencies", "resumable_tasks")
+        return {key: report[key] for key in fields} | {key: len(report[key]) for key in counts}
     if op == "progress":
         _fields(args, "session", "project", "batch")
         if args["session"] != session.identity:

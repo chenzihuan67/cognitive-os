@@ -19,6 +19,37 @@ class Continuation(OwnerFixture):
         return cpu_batch.run(self.core.path, items, principal=Principal("host", "local", max_budget_units=2),
                              stop=stop, confirmed=True)
 
+    def test_handoff_counts_match_package_without_task_ids_or_charges(self):
+        from cognitive_os.task_core import handoff
+        from cognitive_os.task_core.owner_session import OwnerSession
+        items = self.ready_batch()
+        owner = self.enterContext(OwnerSession(self.core.path, revision="a"*40,
+                                               principal=Principal("host", "local", max_budget_units=1)))
+        self.http.remote_access.app.owner_session = owner
+
+        def query(op, status=200, **args):
+            args.setdefault("session", owner.identity)
+            return self.web(dict(operation=op, **args), expected=status, action="ownerSession")
+
+        before = self.core.path.read_bytes()
+        summary = query("handoff_summary")
+        self.assertFalse(summary["verified"])
+        self.assertEqual(summary["resumable_tasks"], 4)
+        self.assertNotIn(items[0]["task"], str(summary))
+        token = handoff.build_package(self.core.path, revision_ref="a"*40)["package_digest"]
+        self.assertEqual(summary["package_digest"], token)
+        self.assertEqual(query("handoff_check", package_digest=token),
+                         dict(summary, verified=True, revision_verified=True))
+        query("handoff_summary", 400, session="wrong")
+        query("handoff_summary", 400, revision_ref="b"*40)
+        query("handoff_check", 400)
+        query("handoff_check", 400, package_digest="0"*64)
+        self.assertEqual(self.core.path.read_bytes(), before)
+        self.web(dict(self.submit, request="9"*32))
+        query("handoff_check", 400, package_digest=token)
+        self.assertEqual(query("handoff_summary")["needs_authorization"], 1)
+        self.assertIsNone(owner._current)
+
     def test_budget_order_restart_and_independent_review(self):
         items = self.ready_batch()
         result = self.batch(items[2::-1])

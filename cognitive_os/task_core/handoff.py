@@ -174,6 +174,13 @@ def verify_package(path, package, *, expected_revision=None):
     return _projection(current, actions, expected_revision is not None)
 
 
+def local_summary(path, *, revision_ref):
+    """Project the default package and live action classes from one read transaction."""
+    current, actions = _snapshot(path, revision_ref=revision_ref, blockers=(), next_step="")
+    return dict(_projection(current, actions, False), verified=False,
+                package_digest=current["package_digest"], revision_ref=revision_ref, read_only=True)
+
+
 def check_local_package(path, *, revision_ref, package_digest):
     """Recheck a default package made by this host without transmitting the entire pool."""
     check_hash(package_digest)

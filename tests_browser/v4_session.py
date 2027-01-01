@@ -39,6 +39,25 @@ def main():
             def click(label):
                 panel.get_by_role("button", name=label).click()
 
+            page.reload()
+            panel.get_by_text("核对本机接力包", exact=True).click()
+            click("查看当前摘要")
+            expect(panel).to_contain_text("续领候选 4")
+            token = panel.get_by_label("默认接力包摘要")
+            saved = token.input_value()
+            assert len(saved) == 64 and owner._current is None
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.reload()
+            panel.get_by_text("核对本机接力包", exact=True).click()
+            token.fill(saved)
+            click("核对已有摘要")
+            expect(panel).to_contain_text("本次核对一致")
+            token.fill("0"*64)
+            expect(panel).not_to_contain_text("本次核对一致")
+            click("核对已有摘要")
+            expect(panel).to_contain_text("接力包未能核对")
+            assert owner._current is None
+
             with patch("cognitive_os.task_core.session_panel.PAGE_SIZE", 3):
                 page.reload()
                 click("查看可续领计算")

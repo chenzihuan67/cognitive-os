@@ -1525,6 +1525,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,06,07,17,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-23h / 26h · 管家核对本机默认接力包
+
+宿主固定版本，本机所有者可查看全账本默认摘要，刷新后粘贴复核。只返回摘要、版本、未决标记与分类计数。缺摘要、错误会话、覆写版本和账本新增任务后旧摘要均拒绝，查询前后数据库字节相同。续领候选仍需复查权限、资源和预算。tests.test_v4_continuation、test_v4_handoff、test_v4_mcp_client、test_a5_handoff、test_b5_b7_telemetry_collab 共 28 项通过（Pydantic 注解警告），node --check、tests_browser.v4_session 320px 复核和原续领停止通过。无外部身份核验、传输或执行授权。
+
+关联原需求 02,23,25,27,30,33,34,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 bf4df250d5a5b74a72432e80d566f4e3afe06e62。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23、26 本机核对接力包与 R17 综合回归。
+上一笔已回读提交 187d8d7e49b363eaf0f5477daa209fea7fa65d68。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R17 回归，复核旧交付探针超时，检查模型资产大目录。
