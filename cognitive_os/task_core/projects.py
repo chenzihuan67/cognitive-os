@@ -65,11 +65,29 @@ def listing_snapshot(db):
 
 
 def verify_seals(db, current):
-    expected = [current["seal"]] if current["state"] == "closed" else []
-    for task, in db.execute("SELECT id FROM tasks WHERE workflow=?", (flow(current["project"]),)):
-        seals = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='project_closed'", (task,))
-        if [r[0] for r in seals] != expected:
+    closed = current["state"] == "closed"
+    first_seal = last_decision = None
+    for task, state, attempt in db.execute("SELECT id,state,current_attempt FROM tasks WHERE workflow=?",
+                                           (flow(current["project"]),)):
+        seals = db.execute("""SELECT seq,receipt_ref,attempt FROM events
+                              WHERE task=? AND kind='project_closed' LIMIT 2""", (task,)).fetchall()
+        if len(seals) != int(closed):
             raise ValueError("inconsistent project closure")
+        if not closed:
+            continue
+        seq, stamp, bound = seals[0]
+        if bound is not None or stamp != current["seal"] or state not in ("accepted", "cancelled"):
+            raise ValueError("inconsistent project closure")
+        decisions = db.execute("""SELECT seq FROM events WHERE task=? AND attempt IS ?
+                                  AND kind=? LIMIT 2""", (task, attempt, state)).fetchall()
+        if len(decisions) != 1:
+            raise ValueError("missing or repeated project closure decision")
+        first_seal = seq if first_seal is None else min(first_seal, seq)
+        decision = decisions[0][0]
+        last_decision = decision if last_decision is None else max(last_decision, decision)
+    # Closing the project is one transaction, not a series of per-task approvals.
+    if first_seal is not None and first_seal <= last_decision:
+        raise ValueError("project closure precedes final decision")
 
 
 def checked_summary(db, path, project, seal):

@@ -143,6 +143,32 @@ class Projects(unittest.TestCase):
         with patch.object(projects, "RESULTS_PER_PAGE", 1), self.assertRaises(ValueError):
             self.post("export_project", **args)
 
+    def test_first_project_seal_must_follow_every_terminal_decision(self):
+        first = self.ready()
+        other = self.post("submit", request="b"*32, values=[52, 41], deadline=self.deadline)
+        done = self.post("execute", task=first["task"], revision=1, fingerprint=first["fingerprint"])
+        self.post("review", task=first["task"], attempt=done["attempt"], artifact_digest=done["artifact_digest"],
+                  expected=47, accept=True, confirmed=True)
+        self.post("cancel", task=other["task"], confirmed=True)
+        seal = self.close()["seal"]
+        self.assertEqual(self.post("check_project", seal=seal)["state"], "closed")
+        for task, kind in ((first["task"], "accepted"), (other["task"], "cancelled")):
+            # Put the other task's closure before this decision, preserving
+            # the local order of each task's own events.
+            with self.core._transaction() as db:
+                for event in (kind, "project_closed"):
+                    db.execute("UPDATE events SET seq=(SELECT max(seq)+1 FROM events) WHERE task=? AND kind=?",
+                               (task, event))
+            with self.subTest(kind=kind, op="check"), self.assertRaises(ValueError):
+                self.post("check_project", seal=seal)
+            with self.subTest(kind=kind, op="export"), self.assertRaises(ValueError):
+                self.post("export_project", seal=seal, page=1, confirmed=True)
+            with self.subTest(kind=kind, op="archive"), self.assertRaises(ValueError):
+                instance_archive.build(self.config.parent, self.root / kind)
+            with self.core._transaction() as db:
+                db.execute("UPDATE events SET seq=seq+(SELECT max(seq)+1 FROM events) WHERE kind='project_closed'")
+            self.assertEqual(self.post("check_project", seal=seal)["state"], "closed")
+
     def test_check_and_repeated_closure_require_valid_receipts_without_new_events(self):
         from unittest.mock import patch
         item = self.ready()

@@ -2773,6 +2773,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 01,02,03,07,08,20,21,22,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-02k / 51v · 核对全项目结项顺序
+
+保持各任务本身顺序正确，仅将另一任务的结项提前到本项验收或撤销之前。原预检、导出与冷备各两处漏检。现要求所有任务终态都早于最早的结项事件，逐任务核对唯一终态、对应尝试及项目级决定。恢复顺序后可正常查阅。projects、continuation、task_migration 共 82 项和 Chromium v4_projects 通过。
+
+关联原需求 02,07,08,15,16,23,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 28027d4c92b8eef11a59ef9d184de98ba78e356f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对项目结项事件是否晚于全项目最后一项验收或撤销。
+上一笔已回读提交 0b30b3053492a34beec911f0630ef85a554e183e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续对照接力包、统一领取事务与项目关闭状态。
