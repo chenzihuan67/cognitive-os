@@ -23,6 +23,35 @@ class Workflow(unittest.TestCase):
         self.core.authorize("owner", task, "local", self.pin, until or self.deadline)
         return task
 
+    def test_first_admission_follows_every_prerequisite_acceptance(self):
+        from cognitive_os import instance_archive
+        source = self.config.parent
+        def validate():
+            instance_archive.validate(source, instance_archive.inventory(source))
+        root, other = self.add("root"), self.add("other")
+        child = self.add("child", parent=root, dependencies=(other,))
+        self.assertIsNone(self.core.claim(child, "local", self.pin))
+        validate()
+        for task in (root, other):
+            ticket = self.core.claim(task, "local", self.pin)
+            self.core.dispatch(ticket, "local", self.pin, b"x", "session")
+            self.core.completed(ticket, "local", self.pin, "session", ticket.attempt, b"ok")
+            self.core.review("owner", task, ticket.attempt, b"ok", criteria_ref="verified",
+                             evidence_hash=digest(b"ok"), accept=True)
+        self.assertIsNotNone(self.core.claim(child, "local", self.pin))
+        validate()
+        for task in (root, other):
+            with self.subTest(task=task):
+                with self.core._transaction() as db:
+                    seq = db.execute("SELECT seq FROM events WHERE task=? AND kind='accepted'", (task,)).fetchone()[0]
+                    db.execute("UPDATE events SET seq=100 WHERE seq=?", (seq,))
+                try:
+                    with self.assertRaises(ValueError):
+                        validate()
+                finally:
+                    with self.core._transaction() as db:
+                        db.execute("UPDATE events SET seq=? WHERE seq=100", (seq,))
+
     def test_parent_only_dependency_failed_then_explicit_retry(self):
         root = self.add("root", max_attempts=2)
         child = self.add("child", parent=root)

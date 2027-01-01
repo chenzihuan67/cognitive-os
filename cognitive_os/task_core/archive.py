@@ -121,9 +121,21 @@ def validate_task(db, row, owner, slots):
     request = Request(**spec)
     require(request.encode() == row["spec"] and digest(row["spec"].encode()) == row["fingerprint"])
     require(request.workflow == row["workflow"])
-    for dep in request.dependencies + (() if request.parent is None else (request.parent,)):
-        require(db.execute("SELECT 1 FROM tasks WHERE id=? AND workflow=? AND rowid < "
-                           "(SELECT rowid FROM tasks WHERE id=?)", (dep, request.workflow, task)).fetchone())
+    prerequisites = request.dependencies + (() if request.parent is None else (request.parent,))
+    if prerequisites:
+        first = db.execute("SELECT min(seq) FROM events WHERE task=? AND kind='admitted'", (task,)).fetchone()[0]
+        for dep in dict.fromkeys(prerequisites):
+            parent = db.execute("SELECT * FROM tasks WHERE id=? AND workflow=? AND rowid < "
+                                "(SELECT rowid FROM tasks WHERE id=?)", (dep, request.workflow, task)).fetchone()
+            require(parent)
+            # Waiting tasks may still be blocked. An admitted task must have
+            # seen every accepted result before its very first attempt.
+            if first is not None:
+                require(parent["state"] == "accepted")
+                result = Core._artifact(db, dep, parent)
+                require(db.execute("""SELECT 1 FROM events WHERE task=? AND attempt=?
+                    AND kind='accepted' AND receipt_ref=? AND seq < ?""",
+                    (dep, parent["current_attempt"], result["digest"], first)).fetchone())
     grants = db.execute("SELECT * FROM grants WHERE task=? ORDER BY revision", (task,)).fetchall()
     require(len(grants) == row["revision"])
     for revision, grant in enumerate(grants, start=1):
