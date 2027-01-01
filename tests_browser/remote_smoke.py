@@ -3,11 +3,14 @@
 The edge fixture injects a genuinely signed synthetic Access JWT. This does not
 claim a real Cloudflare tunnel, a private host or GPU acceptance.
 """
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hashlib
 import ipaddress
+import json
+import time
 import os
 from pathlib import Path
 import ssl
@@ -26,7 +29,25 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tests'))
 from test_remote_access import RemoteTests,HOST,PASSWORD,TEAM,AUD
 
 
-def edge(test,root,identity='company-test'):
+class CheckedEdge(ThreadingHTTPServer):
+    # Join all proxy workers before checking their results. A green browser
+    # assertion must not hide a lost response in a background worker.
+    daemon_threads = False
+
+    def __init__(self, *args):
+        self.failures = []
+        super().__init__(*args)
+
+    def handle_error(self, request, client_address):
+        self.failures.append(type(sys.exc_info()[1]).__name__)
+        super().handle_error(request, client_address)
+
+    def verify(self):
+        if self.failures:
+            raise AssertionError(("TLS fixture worker failures", self.failures))
+
+
+def edge(test,root,identity='company-test',*,delayed=False):
     key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
     name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,'localhost')]);now=datetime.now(timezone.utc)
     cert=(x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
@@ -48,22 +69,33 @@ def edge(test,root,identity='company-test'):
             conn=HTTPConnection('127.0.0.1',test.remote_port,timeout=30)
             try:
                 conn.request(self.command,self.path,body or None,header)
-                response=conn.getresponse();self.send_response(response.status)
+                response=conn.getresponse()
+                if (delayed and self.path == "/api" and self.command == "POST"
+                        and json.loads(body).get("action") == "diagnostics"):
+                    time.sleep(0.7)
+                self.send_response(response.status)
                 for k,v in response.getheaders():
                     if k.lower() not in ('date','server','connection'):self.send_header(k,v)
                 self.end_headers()
                 while data:=response.read(65536):self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError) as exc:
+                # Identify the failed read without emitting request bodies or URLs.
+                if self.path == "/api" and self.command == "POST":
+                    action = json.loads(body).get("action")
+                    if action in ("diagnostics", "snapshot", "updateStatus", "handoffStatus", "assetPage"):
+                        exc.add_note("interrupted fixture read: " + action)
+                raise
             finally:conn.close()
         do_GET=do_POST=proxy
-    http=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    http=CheckedEdge(('127.0.0.1',0),Handler)
     tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(crt,pem);http.socket=tls.wrap_socket(http.socket,server_side=True)
     t=Thread(target=http.serve_forever);t.start()
     return http,t
 
 
-def owner_engine_readiness(browser,test,root):
+def owner_engine_readiness(browser,test,root,delayed):
     root.mkdir()
-    http,thread=edge(test,root,'private-owner')
+    http,thread=edge(test,root,'private-owner',delayed=delayed)
     service=dict(installed=True,owned=False,state='stopped',port_busy=False)
     def started():service.update(owned=True,state='starting')
     context=browser.new_context(ignore_https_errors=True,viewport={'width':390,'height':844})
@@ -76,7 +108,8 @@ def owner_engine_readiness(browser,test,root):
             page.goto(f'https://127.0.0.1:{http.server_port}/')
             page.locator('input[name=name]').fill('private-owner')
             page.locator('input[name=password]').fill(PASSWORD+'p')
-            page.get_by_role('button',name='登录').click()
+            with diagnostic_roundtrip(page):
+                page.get_by_role('button',name='登录').click()
             expect(page.locator('#connection')).to_contain_text('私人远程已连接')
             page.click("#menu")
             expect(page.locator("#roomsButton")).to_be_visible()
@@ -89,6 +122,7 @@ def owner_engine_readiness(browser,test,root):
             page.locator('#engineStart').click()
             expect(page.locator('#engineState')).to_contain_text('启动中')
             expect(page.locator('#engineStart')).to_be_hidden()
+            expect(page.locator('#engineStart')).to_be_enabled(timeout=30000)
             expect(page.locator('#status')).to_have_text('已更新')
             start.assert_called_once_with()
             page.goto(f'https://127.0.0.1:{http.server_port}/remote-control')
@@ -105,6 +139,7 @@ def owner_engine_readiness(browser,test,root):
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     finally:
         context.close();http.shutdown();thread.join();http.server_close()
+    http.verify()
 
 
 def drop_reply(page,action):
@@ -124,6 +159,31 @@ def drop_reply(page,action):
     }""",action)
 
 
+def complete_handoff(handoff):
+    expect(handoff.locator('#handoffState')).to_contain_text('尚未验收')
+    expect(handoff.locator('#status')).to_have_text('资源和任务列表已刷新',timeout=30000)
+    handoff.locator('#check').click()
+    expect(handoff.locator('#checkResult')).to_contain_text('应用验收通过',timeout=20000)
+    expect(handoff.locator('#handoffState')).to_contain_text('会话验收通过')
+    # The receipt is visible before the background diagnostics finish.
+    expect(handoff.locator('#check')).to_be_enabled(timeout=30000)
+    expect(handoff.locator('#checkResult')).not_to_contain_text('状态刷新失败')
+
+
+@contextmanager
+def diagnostic_roundtrip(page):
+    # A connection badge only proves the snapshot loaded. Wait for the
+    # matching document's diagnostic response before the next navigation.
+    def diagnostics(response):
+        request = response.request
+        return (request.method == "POST" and request.url.endswith("/api")
+                and request.post_data_json.get("action") == "diagnostics")
+    with page.expect_response(diagnostics, timeout=30000) as probe:
+        yield
+    response = probe.value
+    assert response and response.ok and isinstance(response.json(), dict)
+
+
 def lost_task_replies(page):
     page.set_viewport_size(dict(width=1280,height=900))
     page.click("#newProject")
@@ -136,21 +196,26 @@ def lost_task_replies(page):
     drop_reply(page,'submit')
     page.click('#submit')
     expect(page.locator('#recovery')).to_contain_text('仍在排队')
-    page.reload()
+    with diagnostic_roundtrip(page):
+        page.reload()
     expect(page.locator('#recovery')).to_contain_text('仍在排队')
     before=page.evaluate("remoteTasks.api('snapshot')")['tasks']
     assert len(before)==2 and before[0]['state']=='queued'
     drop_reply(page,'run')
-    page.get_by_role('button',name='执行',exact=True).click()
+    # The lost run receipt is reconciled before Studio refreshes device state.
+    with diagnostic_roundtrip(page):
+        page.get_by_role('button',name='执行',exact=True).click()
     expect(page.locator('#recovery')).to_contain_text('等待验收')
-    page.reload()
+    with diagnostic_roundtrip(page):
+        page.reload()
     expect(page.locator('#recovery')).to_contain_text('等待验收')
     after=page.evaluate("remoteTasks.api('snapshot')")
     assert len(after['tasks'])==2 and after['tasks'][0]['id']==before[0]['id']
     assert after['tasks'][0]['state']=='review'
     assert sum(e['task']==before[0]['id'] and e['action']=='running' for e in after['events'])==1
     page.locator('#recovery').get_by_role('button',name='已核对，清除此提示',exact=True).click()
-    page.reload()
+    with diagnostic_roundtrip(page):
+        page.reload()
     expect(page.locator('#connection')).to_contain_text('远程测试已连接')
     expect(page.locator('#recovery')).to_be_hidden()
 
@@ -170,7 +235,8 @@ def lost_model_upload_reply(page):
     page.locator('#remoteAssetStart').click()
     expect(page.locator('#remoteAssetPending')).to_contain_text(name)
     expect(page.locator('#remoteAssetPending')).to_contain_text('等待续传')
-    page.reload()
+    with diagnostic_roundtrip(page):
+        page.reload()
     expect(page.locator('#connection')).to_contain_text('远程测试已连接')
     page.get_by_role('button',name='模型中心',exact=True).click()
     expect(page.locator('#remoteAssetPending')).to_contain_text(name)
@@ -181,16 +247,16 @@ def lost_model_upload_reply(page):
     assert len([r for r in rows if r['name']==name])==1
     assert next(r for r in rows if r['name']==name)['state']=='done'
 
-def main():
+def main(*, delayed=False):
     test=RemoteTests()
     try:
         test.setUp()
         with TemporaryDirectory() as temp:
-            http,t=edge(test,Path(temp))
+            http,t=edge(test,Path(temp),delayed=delayed)
             try:
                 with sync_playwright() as p:
                     browser=p.chromium.launch(executable_path=os.getenv('STUDIO_CHROMIUM_EXECUTABLE'))
-                    owner_engine_readiness(browser,test,Path(temp)/'owner-edge')
+                    owner_engine_readiness(browser,test,Path(temp)/'owner-edge',delayed)
                     context=browser.new_context(ignore_https_errors=True,accept_downloads=True,viewport={'width':390,'height':844})
                     page=context.new_page()
                     private_project=test.api(test.personal,'project',{'title':'PRIVATE_OVERVIEW_FIXTURE'})
@@ -198,7 +264,8 @@ def main():
                     page.goto(f'https://127.0.0.1:{http.server_port}/')
                     page.locator('input[name=name]').fill('company-test')
                     page.locator('input[name=password]').fill(PASSWORD)
-                    page.get_by_role('button',name='登录').click()
+                    with diagnostic_roundtrip(page):
+                        page.get_by_role('button',name='登录').click()
                     expect(page.locator('#connection')).to_contain_text('远程测试已连接')
                     assert any(c['secure'] and c['httpOnly'] for c in context.cookies() if c['name']=='__Host-CognitiveRemote')
                     assert not page.locator('#remoteSettings').is_visible()
@@ -246,17 +313,16 @@ def main():
                     handoff.locator('input[name=name]').fill('company-test')
                     handoff.locator('input[name=password]').fill(PASSWORD)
                     handoff.get_by_role('button',name='登录').click()
-                    expect(handoff.locator('#handoffState')).to_contain_text('尚未验收')
-                    handoff.locator('#check').click()
-                    expect(handoff.locator('#checkResult')).to_contain_text('应用验收通过',timeout=20000)
-                    expect(handoff.locator('#handoffState')).to_contain_text('会话验收通过')
+                    complete_handoff(handoff)
                     assert handoff.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     expect(page.locator('#handoffState')).to_contain_text('尚未验收')
                     receiver.set_offline(True)
                     handoff.locator('#refresh').click()
-                    expect(handoff.locator('#status')).not_to_have_text('已更新')
+                    expect(handoff.locator('#status')).to_contain_text('连接中断')
+                    expect(handoff.locator('#handoffState')).to_contain_text('会话验收通过')
                     receiver.set_offline(False)
                     handoff.reload()
+                    expect(handoff.locator('#status')).to_have_text('资源和任务列表已刷新',timeout=30000)
                     expect(handoff.locator('#handoffState')).to_contain_text('会话验收通过')
                     assert len(test.api(test.test,'snapshot')['projects'])==1
                     owner=browser.new_page()
@@ -275,12 +341,14 @@ def main():
                     page.goto(f'https://127.0.0.1:{http.server_port}/')
                     page.locator('input[name=name]').fill('company-test')
                     page.locator('input[name=password]').fill(PASSWORD)
-                    page.get_by_role('button',name='登录').click()
+                    with diagnostic_roundtrip(page):
+                        page.get_by_role('button',name='登录').click()
                     expect(page.locator('#connection')).to_contain_text('远程测试已连接')
                     lost_task_replies(page)
                     lost_model_upload_reply(page)
                     page.goto(f'https://127.0.0.1:{http.server_port}/remote-control')
                     expect(page.locator('#handoffState')).to_contain_text('尚未验收')
+                    expect(page.locator('#status')).to_have_text('资源和任务列表已刷新',timeout=30000)
                     drop_reply(page,'handoffConfirm')
                     page.locator('#check').click()
                     expect(page.locator('#checkResult')).to_contain_text('已从服务器核对',timeout=20000)
@@ -313,13 +381,12 @@ def main():
                     handoff.locator('input[name=name]').fill('handoff')
                     handoff.locator('input[name=password]').fill(PASSWORD)
                     handoff.get_by_role('button',name='登录').click()
-                    expect(handoff.locator('#handoffState')).to_contain_text('尚未验收')
-                    handoff.locator('#check').click()
-                    expect(handoff.locator('#checkResult')).to_contain_text('应用验收通过',timeout=20000)
+                    complete_handoff(handoff)
                     admin.get_by_role('button',name='刷新接手状态').click()
                     expect(admin.locator('#handoff')).to_contain_text('1 / 1')
                     browser.close()
             finally:http.shutdown();t.join();http.server_close()
+            http.verify()
     finally:test.doCleanups()
     print('REAL_BROWSER_SYNTHETIC_TLS_REMOTE_SMOKE_OK')
 
