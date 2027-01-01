@@ -65,7 +65,15 @@ class OwnerSession:
                 raise PermissionError("batch or scope changed")
             return self._batch[2]
 
-    def wake(self, package, tasks, *, confirmed, project=None):
+    def locate_wake(self, preview, tasks, project):
+        """Match a panel selection, without implying any admission or completion."""
+        with self._lock:
+            if (self._batch is None or type(preview) is not str or type(tasks) is not list
+                    or self._batch[1:] != (project, tuple(tasks), preview)):
+                raise PermissionError("no matching panel selection")
+            return self._batch[0]
+
+    def wake(self, package, tasks, *, confirmed, project=None, preview=None, previous=None):
         if confirmed is not True or type(tasks) is not list or not 1 <= len(tasks) <= 64:
             raise PermissionError("explicit local selection required")
         selected = list(tasks)
@@ -74,12 +82,14 @@ class OwnerSession:
         with self._lock:
             if self._stopped.is_set() or self._current is not None and not self._current.done():
                 raise PermissionError("session stopped or busy")
+            if preview is not None and previous != (self._batch[0] if self._batch else None):
+                raise PermissionError("batch changed after preview")
             frozen = json.loads(handoff._canonical(package))
             self._current = self._pool.submit(
                 cpu_batch.resume, self._path, frozen, selected, project=project,
                 principal=self._principal, expected_revision=self._revision, confirmed=True,
                 stop=self._stopped.is_set, stop_event=self._stopped)
-            self._batch = (uuid4().hex, project, tuple(selected))
+            self._batch = (uuid4().hex, project, tuple(selected), preview)
             return self._current
 
     def stop(self):

@@ -11,7 +11,7 @@ from .owner_session import OwnerSession
 PAGE_SIZE = 64
 
 
-def _preview(session, path, project, page):
+def _preview(session, path, project, page, previous):
     integer(page)
     workflow = cpu.FLOW if project is None else projects.flow(project)
     package, actions = handoff._snapshot(path, revision_ref=session.revision, blockers=(), next_step="")
@@ -50,7 +50,7 @@ def _preview(session, path, project, page):
                 entry["risk"] = ("deadline" if info["deadline"] <= retry_at else
                                  "grant" if info["until"] <= retry_at else "none")
             items.append(entry)
-    payload = [session.identity, project, package["package_digest"], quota["remaining"], page, pages, items]
+    payload = [session.identity, previous, project, package["package_digest"], quota["remaining"], page, pages, items]
     token = digest(json.dumps(payload, sort_keys=True).encode())
     return package, dict(items=items, excluded=excluded, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
                          next_unit_seconds=quota["next_unit_seconds"], remaining=quota["remaining"], window_seconds=quota["window_seconds"])
@@ -90,6 +90,12 @@ def command(session, path, args):
         counts = ("needs_stop_verification", "needs_review", "expired_tasks",
                   "needs_authorization", "blocked_dependencies", "resumable_tasks")
         return {key: report[key] for key in fields} | {key: len(report[key]) for key in counts}
+    if op == "locate_wake":
+        _fields(args, "session", "project", "preview", "tasks")
+        if args["session"] != session.identity:
+            raise PermissionError("session changed")
+        batch = session.locate_wake(args["preview"], args["tasks"], args["project"])
+        return dict(batch=batch, session=session.identity)
     if op == "progress":
         _fields(args, "session", "project", "batch")
         if args["session"] != session.identity:
@@ -109,7 +115,8 @@ def command(session, path, args):
     status = session.status()
     if status["stopped"] or status["busy"]:
         raise PermissionError("session unavailable")
-    package, preview = _preview(session, path, args["project"], args.get("page", 1))
+    previous = status.get("batch")
+    package, preview = _preview(session, path, args["project"], args.get("page", 1), previous)
     if op == "preview":
         return preview
     tasks = args["tasks"]
@@ -118,5 +125,6 @@ def command(session, path, args):
             or any(type(t) is not str for t in tasks) or len(tasks) != len(set(tasks))
             or not set(tasks) <= {entry["task"] for entry in preview["items"]}):
         raise PermissionError("stale or unauthorized selection")
-    session.wake(package, tasks, confirmed=True, project=args["project"])
+    session.wake(package, tasks, confirmed=True, project=args["project"],
+                 preview=preview["preview"], previous=previous)
     return session.status()

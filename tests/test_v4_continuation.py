@@ -483,6 +483,39 @@ class SessionPanel(OwnerFixture):
         self.web(dict(wake, tasks=tasks[1:2], preview=data["preview"]), expected=400, action="ownerSession")
         self.assertEqual(self.core.path.read_bytes(), before)
 
+    def test_recover_wake_before_claim_even_if_ledger_did_not_change(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        owner = self.enterContext(OwnerSession(self.core.path, revision="a"*40,
+                                  principal=Principal("host", "local", max_budget_units=4)))
+        self.http.remote_access.app.owner_session = owner
+        tasks = [item["task"] for item in Continuation.ready_batch(self)][:2]
+        def run(op, status=200, **kwargs):
+            return self.web(dict(operation=op, **kwargs), expected=status, action="ownerSession")
+        first = run("preview", project=None)["preview"]
+        ref = dict(tasks=tasks, project=None, preview=first)
+        lookup = dict(ref, session=owner.identity)
+        run("locate_wake", 400, **lookup)
+        before = self.core.path.read_bytes()
+        with patch("cognitive_os.task_core.cpu_batch.resume", side_effect=ValueError("preflight")) as resume:
+            run("wake", confirmed=True, **ref)
+            with self.assertRaises(ValueError):
+                owner._current.result(timeout=5)
+            batch = run("status")["batch"]
+            self.assertEqual(run("locate_wake", **lookup), dict(batch=batch, session=owner.identity))
+            for change in (dict(tasks=tasks[::-1]), dict(project="2"*32), dict(session="1"*32),
+                           dict(preview="0"*64), dict(confirmed=True)):
+                run("locate_wake", 400, **{**lookup, **change})
+            run("wake", 400, confirmed=True, **ref)
+            fresh = run("preview", project=None)["preview"]
+            self.assertNotEqual(fresh, first)
+            with self.assertRaisesRegex(PermissionError, "batch changed"):
+                owner.wake({}, tasks, confirmed=True, preview=first, previous=None)
+            self.assertEqual(resume.call_count, 1)
+        self.assertEqual(self.core.path.read_bytes(), before)
+        run("wake", confirmed=True, **dict(ref, preview=fresh))
+        self.assertEqual(owner._current.result(timeout=10)["review"], tasks)
+        run("locate_wake", 400, **lookup)
+
     def test_owner_only_preview_is_pinned_to_session_ledger_scope_and_budget(self):
         from cognitive_os.task_core.owner_session import OwnerSession
         from cognitive_os import studio_server

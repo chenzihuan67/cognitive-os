@@ -86,8 +86,21 @@ def main():
                     expect(panel).to_contain_text("不要超过剩余预算")
                     checks.nth(2).uncheck()
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    wakes = []
+                    def lose(route):
+                        args = route.request.post_data_json.get("args", {})
+                        if args.get("operation") != "wake":
+                            route.continue_()
+                            return
+                        wakes.append(args)
+                        assert route.fetch().ok
+                        route.abort()
+                    page.route("**/api", lose)
                     page.once("dialog", lambda d: d.accept())
                     click("续领所选计算")
+                    expect(page.locator("#connection")).to_contain_text("已找回同一批勾选记录，未重发")
+                    assert len(wakes) == 1
+                    page.unroute("**/api", lose)
                     assert started.wait(8)
                     expect(panel).to_contain_text("正在处理选中任务")
                     click("核对最近一批状态")

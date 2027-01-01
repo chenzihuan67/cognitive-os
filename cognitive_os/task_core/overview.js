@@ -3553,6 +3553,7 @@ function ownerSessionPanel(list, state, project) {
   if (state.reason) card.append(el("small", reasons[state.reason] || "请核对上批状态。"));
   list.append(card);
   if (state.batch && state.batch_project === project) {
+    card.dataset.batch = state.batch;
     const report = el("div", "", "row");
     report.setAttribute("aria-live", "polite");
     card.append(el("small", "只核对本次会话最近勾选任务的当前账本状态。不会续领或自动验收，重开宿主后请查任务清单。"));
@@ -3729,13 +3730,24 @@ function ownerSessionPanel(list, state, project) {
           return;
         }
         if (!window.confirm("确认续领所选 " + tasks.length + " 项？关闭页面不会停止已提交的批次。")) return;
+        const ref = {tasks, project, preview:data.preview};
+        let recovered;
         try {
-          await call({operation:"wake", tasks, project, page, preview:data.preview, confirmed:true});
-          await reload();
+          await call({operation:"wake", ...ref, page, confirmed:true});
         } catch {
           selection.replaceChildren();
-          message.textContent = "未确认续领。请刷新核对任务、会话和预算，不会自动重发。";
+          try {
+            const found = await call({operation:"locate_wake", ...ref, session:state.session});
+            if (found.session !== state.session || !/^[a-f0-9]{32}$/.test(found.batch)) throw Error();
+            recovered = found.batch;
+          } catch {
+            message.textContent = "未确认续领。请刷新核对任务、会话和预算，不会自动重发。";
+            return;
+          }
         }
+        await reload();
+        if (recovered && rows.querySelector("#ownerSession")?.dataset.batch === recovered)
+          status.textContent = "已找回同一批勾选记录，未重发。请核对最近一批状态，勾选不代表已经执行。";
       });
     } catch {
       message.textContent = "无法核对可续领计算，请刷新。";
