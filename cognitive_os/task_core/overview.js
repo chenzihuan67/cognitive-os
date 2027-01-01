@@ -1696,6 +1696,13 @@ async function reload() {
             && Number.isSafeInteger(progress.total)) {
           item.textContent += " · " + progress.completed + " / " + progress.total + " 字节";
         }
+        if (["unknown", "cancel_requested"].includes(task.state)) {
+          const last = task.installation.last_download;
+          const amount = last && Number.isSafeInteger(last.completed) && Number.isSafeInteger(last.total)
+            ? last.completed + " / " + last.total + " 字节" : "未知";
+          item.append(el("small", "上次阶段 · " + (stages[progress.phase] || "未知") +
+            "。最近下载记录 · " + amount + "。未确认停止，请先核对引擎。记录不代表可续传或已经安装。"));
+        }
       }
       if (data.workbench && nextStepHints[task.state]) {
         item.append(el("small", nextStepHints[task.state]));

@@ -10,7 +10,7 @@ from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 
 from cognitive_os import ship
-from cognitive_os.task_core import Core, inspection, installation as install
+from cognitive_os.task_core import Core, Request, digest, inspection, installation as install
 from init_instance import initialize
 
 
@@ -104,6 +104,28 @@ def main():
             row(models[0]).get_by_role("button", name="撤销许可").click()
             expect(row(models[0])).to_contain_text("未许可")
             assert not install.permissions(core.path)[models[0]]["allowed"]
+
+            # A separate host workflow shares the task ledger, never the synthetic catalog grants.
+            core.workflow("owner", "host_pull", "recovery", "pull")
+            until = int(time.time()) + 120
+            task = core.submit("owner", "partial", Request("host_pull", install.CAPABILITY,
+                               "test", digest(b"test"), until))
+            pin = digest(b"fixture")
+            core.authorize("owner", task, "observer", pin, until)
+            ticket = core.claim(task, "observer", pin)
+            assert core.dispatch(ticket, "observer", pin, b"test", "fixture")
+            report = install.reporter(core, ticket)
+            report("downloading", 110, 200)
+            report("engine_verifying")
+            core.lost(ticket)
+            page.set_viewport_size({"width": 320, "height": 820})
+            page.reload()
+            unknown = page.locator("article").filter(has_text=task).filter(has_text="recovery · 结果待核实")
+            expect(unknown).to_contain_text("上次阶段 · 引擎核验中")
+            expect(unknown).to_contain_text("最近下载记录 · 110 / 200 字节")
+            expect(unknown).to_contain_text("记录不代表可续传或已经安装")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert core.resources("owner")
         finally:
             browser.close()
     print("V4_CATALOG_BROWSER_OK")

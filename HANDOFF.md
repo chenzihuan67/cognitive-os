@@ -955,6 +955,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 03,04,14,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-04c · 核验中断后的下载记录
+
+阶段切换、流结束或断开前补记因限频未落盘的已知总量，仅回查同任务同尝试同授权版本的下载观察。未知与待取消在任务页分列最近阶段和历史字节，明确不可推断已安装、引擎停机或可续传。test_a3_ollama_bridge、test_task_migration、test_task_install_writes、test_v4_queue 64 通过，回环断流重开核实 110/200 与租约仍占用。Chromium v4_catalog 320px 重开与 JS 411 通过。未证明强杀进程前最后字节落盘或真实续传。
+
+关联原需求 30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 8c0eacbd27ed45ed6a9ea7d361f0cae6d74bb5cc。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 04 排查重开后的下载进度展示与恢复。
+上一笔已回读提交 d1ce66e999e373742686211f1b4a2c9610064161。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 03 登记队列的清单传递与停发竞争。

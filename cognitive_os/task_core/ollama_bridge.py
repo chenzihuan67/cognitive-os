@@ -209,6 +209,14 @@ class OllamaBridge:
             conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
             saw_success = False
             counts = {}
+            pending = None
+
+            def flush_download():
+                nonlocal pending
+                if pending is not None:
+                    report("downloading", *pending, flush=True)
+                    pending = None
+
             try:
                 body = json.dumps({"model": model, "stream": True}).encode("utf-8")
                 conn.request("POST", "/api/pull", body, {"Content-Type": "application/json"})
@@ -237,18 +245,22 @@ class OllamaBridge:
                         if (isinstance(layer, str) and layer in sizes and type(total) is int
                                 and total == sizes[layer] and type(completed) is int and 0 <= completed <= total):
                             counts[layer] = max(counts.get(layer, 0), completed)
-                            report("downloading", sum(counts.values()), sum(sizes.values()))
+                            pending = sum(counts.values()), sum(sizes.values())
+                            report("downloading", *pending)
                         elif not counts:
                             report("downloading")
                     elif st in ("verifying sha256 digest", "writing manifest"):
+                        flush_download()
                         report("engine_verifying")
                     elif st == "success":
                         saw_success = True
+                        flush_download()
                         report("download_complete")
                     if hook is not None:
                         hook(ticket, session, st)
             finally:
                 conn.close()
+                flush_download()
             if not saw_success:
                 raise ValueError("pull stream ended without success")
             self._verify_model_digest(model, expected_digest)

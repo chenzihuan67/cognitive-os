@@ -45,13 +45,13 @@ def reporter(core, ticket):
     last = None
     tick = 0
 
-    def record(phase, completed=None, total=None):
+    def record(phase, completed=None, total=None, *, flush=False):
         nonlocal last, tick
         value = observation(phase, completed, total)
         now = time.monotonic()
         if last == value:
             return
-        if (last and phase == last["phase"] and now - tick < 1 and
+        if (not flush and last and phase == last["phase"] and now - tick < 1 and
                 last["completed"] and completed != total):
             return
         with core._transaction() as db:
@@ -68,13 +68,21 @@ def reporter(core, ticket):
 
 def status(db, row):
     state = row["state"]
-    current = db.execute("""SELECT e.receipt_ref FROM events e JOIN attempts a ON a.id=e.attempt
-        WHERE e.task=? AND e.attempt=? AND a.revision=? AND e.kind='install_progress'
-        ORDER BY e.seq DESC LIMIT 1""", (row["id"], row["current_attempt"], row["revision"])).fetchone()
-    progress = observation(**json.loads(current[0])) if current else {}
+    records = db.execute("""SELECT e.receipt_ref FROM events e JOIN attempts a ON a.id=e.attempt
+        WHERE e.task=? AND e.attempt=? AND a.task=e.task AND a.revision=? AND e.kind='install_progress'
+        ORDER BY e.seq DESC""", (row["id"], row["current_attempt"], row["revision"]))
+    progress, last_download = {}, None
+    for raw, in records:
+        value = observation(**json.loads(raw))
+        if not progress:
+            progress = value
+        if value["phase"] == "downloading" and value["total"] is not None:
+            last_download = value
+            break
     phase = progress.get("phase", state) if state == "running" else state
     # Even accepted task output isn't installation history or an active model grant.
     return {"id": row["id"], "state": state, "phase": phase, "progress": progress,
+            "last_download": last_download,
             "needs_review": state in ("unknown", "review", "cancel_requested"),
             "attempt": row["current_attempt"], "revision": row["revision"]}
 

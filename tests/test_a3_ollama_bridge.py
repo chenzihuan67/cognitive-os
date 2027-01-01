@@ -256,6 +256,25 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertIsNone(self.bridge.pull_task(reopened, task, model=self.model, expected_digest=self.digest,
                                                 input_bytes=spec, manifest_bytes=raw, expected_size=200))
 
+    def test_last_partial_bytes_survive_throttling_and_engine_check_disconnect(self):
+        layer = {"digest": "sha256:" + "2"*64, "size": 180,
+                 "mediaType": "application/vnd.ollama.image.model"}
+        raw = json.dumps({"config": {"digest": "sha256:" + "1"*64, "size": 20}, "layers": [layer]}).encode()
+        self.digest = self.state.tag_digest = digest(raw)
+        task, spec = self._ready_pull("partial")
+        self.state.pull_mode = "layers"
+        self.state.lines = [dict(status="pulling layer", digest=layer["digest"], total=180, completed=n)
+                            for n in (10, 42, 21, 110)]
+        self.state.lines.append(dict(status="verifying sha256 digest"))
+        with self.assertRaisesRegex(ValueError, "without success"):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                  input_bytes=spec, manifest_bytes=raw, expected_size=200)
+        snapshot, = inspection.jobs(Core(self.config, "owner").path, installs_only=True)
+        self.assertEqual(snapshot["phase"], "unknown")
+        self.assertEqual(snapshot["progress"], dict(phase="engine_verifying", completed=None, total=None))
+        self.assertEqual(snapshot["last_download"], dict(phase="downloading", completed=110, total=200))
+        self.assertTrue(engine_busy(self.core.path))
+
     def test_unpinned_layer_bytes_are_not_a_model_percentage(self):
         task, spec = self._ready_pull("phase_only")
         self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest, input_bytes=spec)
