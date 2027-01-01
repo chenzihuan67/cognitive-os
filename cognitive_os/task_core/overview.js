@@ -1760,8 +1760,10 @@ async function documentsPanel(list) {
     container.append(wrapper);
     return field;
   }
-  const {documents, pdf_offered:pdfOffered, docx_offered:docxOffered, xlsx_offered:xlsxOffered} = await post({operation:"list", summary:true});
+  const {documents, png_offered:pngOffered, pdf_offered:pdfOffered, docx_offered:docxOffered, xlsx_offered:xlsxOffered} = await post({operation:"list", summary:true});
   function locationName(location) {
+    if (location.kind === "ocr_candidate") return "OCR 候选 · " + location.language +
+      " · 行 " + location.line + " · 原图像素框 " + location.bbox.join(", ");
     if (location.sheet) return "工作表 " + location.sheet + " · 行 " + location.row;
     if (location.block) return "正文块 " + location.block + (location.row ? " · 表格行 " + location.row : " · 段落");
     if (location.page) return "第 " + location.page + " 页";
@@ -1803,7 +1805,8 @@ async function documentsPanel(list) {
   const version = input(fields, "资料版本");
   version.value = "v1";
   const file = input(fields, "选择文件", "file");
-  file.accept = ".txt,.md,.csv" + (pdfOffered ? ",.pdf" : "") + (docxOffered ? ",.docx" : "") + (xlsxOffered ? ",.xlsx" : "");
+  file.accept = ".txt,.md,.csv" + (pngOffered ? ",.png" : "") + (pdfOffered ? ",.pdf" : "") + (docxOffered ? ",.docx" : "") + (xlsxOffered ? ",.xlsx" : "");
+  if (pngOffered) card.append(el("small", "可选已核准的 PNG，仅长期保留。识别文字须与预先指定的独立转录一致，请另行核对原图。"));
   if (xlsxOffered) card.append(el("small", "宿主已核准的 XLSX 仅支持长期存储。仅核对可见工作表中的简单行，公式按文本读取，原件包含隐藏表。"));
   if (docxOffered) card.append(el("small", "宿主已核准的 DOCX 仅支持长期存储。只核对正文普通段落和简单表格，不含页眉页脚、图片和批注。"));
   if (pdfOffered) card.append(el("small", "可另选宿主已核准的文本 PDF，仅长期存储。逐页核对文字，不含扫描识别与版式保证。"));
@@ -1826,7 +1829,7 @@ async function documentsPanel(list) {
     const selected = file.files[0];
     const kind = selected?.name.split(".").pop().toLowerCase();
     const valid = value => /^[a-zA-Z0-9_-]{1,80}$/.test(value);
-    const approvedBinary = (pdfOffered && kind === "pdf") || (docxOffered && kind === "docx") || (xlsxOffered && kind === "xlsx");
+    const approvedBinary = (pngOffered && kind === "png") || (pdfOffered && kind === "pdf") || (docxOffered && kind === "docx") || (xlsxOffered && kind === "xlsx");
     if (approvedBinary && retention.value !== "long_term") {
       status.textContent = kind.toUpperCase() + " 仅支持长期存储，请核对保留方式。";
       return;
@@ -3283,9 +3286,9 @@ async function documentsPanel(list) {
     const encode = text => new TextEncoder().encode(text);
     if (await sha(encode(result.envelope)) !== doc.input_hash) throw Error();
     const original = JSON.parse(result.envelope);
-    const bytes = ["pdf", "docx", "xlsx"].includes(original.kind) ? Uint8Array.from(atob(original[original.kind + "_base64"]), c => c.charCodeAt(0))
+    const bytes = ["pdf", "docx", "xlsx", "png"].includes(original.kind) ? Uint8Array.from(atob(original[original.kind + "_base64"]), c => c.charCodeAt(0))
       : encode(original.text);
-    if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf", "docx", "xlsx"].includes(doc.kind) ||
+    if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf", "docx", "xlsx", "png"].includes(doc.kind) ||
         bytes.length !== result.size || await sha(bytes) !== result.content_digest) throw Error();
     return {bytes, digest:result.content_digest, text:original.text};
   }
@@ -3486,6 +3489,7 @@ async function documentsPanel(list) {
     row.dataset.docState = doc.state;
     row.append(el("strong", doc.source_label + " · " + doc.version + " · " + modes[doc.retention]),
       el("small", (labels[doc.state] || doc.state) + " · " + task.slice(0,8)));
+    if (doc.kind === "png") row.append(el("small", "PNG · OCR 候选只供辅助核对，不证明内容属实。"));
     if (doc.refused_digest) {
       if (!doc.parser_rejected) row.append(el("small", "本人已拒收，结果不参与检索或学习。"));
       if (doc.originals_cleared) {
@@ -3541,13 +3545,23 @@ async function documentsPanel(list) {
         const item = await post({operation:"inspect", task});
         if (item.state !== "review" || item.artifact_digest !== doc.artifact_digest) throw Error();
         preview.replaceChildren();
+        let matched = true;
+        if (item.kind === "png") {
+          const lines = item.units.map(unit => unit.text);
+          const reference = item.png_evidence.reference;
+          matched = lines.length > 0 && await sha(new TextEncoder().encode(lines.join("\n"))) === reference.transcript;
+          preview.append(el("small", "原图 SHA-256 " + item.png_evidence.source),
+            el("small", "独立转录 SHA-256 " + reference.transcript),
+            el("strong", matched ? "候选文字与独立转录一致，请对照原图核实。" :
+              "没有可核对的文字或与独立转录不符，不能收录。"));
+        }
         showUnits(preview, item.units, "解析预览");
         if (item.units.length > 20) preview.append(el("small", "验收或拒绝针对这份资料的全部结果，请独立核对完整原件。"));
         button(preview, "收起解析预览", () => preview.replaceChildren());
         const count = input(preview, "独立核对条数", "number");
         const decide = accept => changeDoc({operation:"review", task, attempt:item.attempt,
           artifact_digest:item.artifact_digest, accept, expected_units:accept ? value(count) : 0, confirmed:true});
-        button(preview, doc.retention === "pure_delegation" ? "确认代办结果" : "确认收录", () => decide(true));
+        if (matched) button(preview, doc.retention === "pure_delegation" ? "确认代办结果" : "确认收录", () => decide(true));
         button(preview, "拒绝结果", () => decide(false));
       });
       row.append(preview);

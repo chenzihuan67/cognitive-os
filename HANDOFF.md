@@ -1987,6 +1987,12 @@ png_text 复用旧受限进程，固定语言数据摘要，保留像素范围�
 
 关联原需求 01,02,06,07,08,09,10,15,16,17,19,23,41,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-30j / 58g · 核准 PNG 预览与复开
+
+[A10 演练](docs/research/E3-WINDOWS-3090-HANDOFF-A10.md) 增加 --trusted-png 和 --ocr-data。预览标明 OCR 候选、像素位置、来源和转录摘要，错版不显示收录。test_v4_lab 4 项通过。Chromium v4_png_text 用 OCR venv 加 layout 环境的 Playwright，三个进程覆盖错版拒收、英文原生识别、无许可复开、检索及下载逐字节一致。v4_lab_documents 四进程三格式回归通过。非图像创作，未接实机。
+
+关联原需求 02,06,07,08,09,10,15,17,19,33,34,41,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 fe20c23e45f863e271f1f5f28d62ba7438f3637f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30/58 在隔离宿主按原件与独立转录显式启用 OCR，复测界面。
+上一笔已回读提交 0817c24a934883c2de36f54e20a5757082af0610。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30/52 多语与错字拒收验证。

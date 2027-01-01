@@ -111,3 +111,17 @@ selection=(--task "$TASK" --port "$PORT" --attempt "$ATTEMPT" --receipt "$RECEIP
 本进程只接入这个标签，启动时重新只读核版。打开终端给出的私有链接，手选模型，使用公开合成文字，每轮分别登记、授权、执行、验收，再点引用追问。不要记录会话链接。按回车关闭后许可不能复用，账本保留决定摘要及对话历史。新决定会改变授权代次，不能沿用旧代次直接追问。
 
 另一终端如需撤权，用同一实例和标签重新定义上面的命令数组，核对当前 decision 与启动时显示的决定摘要一致，将它填入 CURRENT。执行 `"${inventory[@]}" revoke "${selection[@]}" --previous "$CURRENT"`。撤权无需引擎响应，不能中止已发请求。刷新确认无可选标签。此命令只作实验演练，不启用远程访问、真实模型或付费服务。自动复验用 `STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_local_model`。
+
+## 附录 · 30j / 58g 已核准合成 PNG 的识别与原件核对
+
+仅用于 Linux 隔离实验。使用仓库的 requirements-ocr-lab.txt 与 Playwright 测试环境。按 28g 准备固定版本的三语公开 traineddata，DATA 指向只含该三份数据的绝对目录。进程限制不能隔离恶意输入，只允许事先核准的合成 PNG。限定 256 KiB、800 万像素及长期留存。图片及结果留在实验目录，拒收也不会自动删除原件。
+
+启动前独立取得原件的 SHA-256 和已知正确转录的 SHA-256。文字按行使用 UTF-8，无 BOM，行间 LF，末尾不加换行。禁止用待核验输出制作参考。LANGUAGE 只接受 eng、chi_sim 或 jpn。本次新增路径实际核过英文单行，不推断中文、日文及其他版式精度。
+
+```bash
+python -B -m tests.v4_lab --new "$LAB" --ocr-data "$DATA" --trusted-png "$IMAGE_SHA" "$LANGUAGE" "$TEXT_SHA"
+```
+
+在资料与引用里登记样本，分别授权、执行、预览。核对参考摘要、原图像素框、每行文字及总条数后再收录。参考不符只能拒收。该检查不证明参考本身可靠或句中主张属实。关闭后以同一提交运行 `python -B -m tests.v4_lab --reopen "$LAB"`，不得出现 PNG 输入许可。检索已采纳文字，核对原件摘要并下载比对原件。图像创作入口仍为预留。
+
+自动演练使用 DejaVu Sans 合成样本。设置 V4_TEST_TESSDATA 和 STUDIO_CHROMIUM_EXECUTABLE 后分别运行 `python -B -m unittest tests.test_v4_png_text` 和 `python -B -m tests_browser.v4_png_text`。需要浏览器依赖时，应与原生 OCR 环境隔离核对依赖版本。缺少可选依赖而跳过的测试不能计为通过。

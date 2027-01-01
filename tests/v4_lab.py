@@ -72,7 +72,13 @@ def document_offers(specs):
 
 
 @contextmanager
-def serve(root, *, create, butler, documents=()):
+def serve(root, *, create, butler, documents=(), trusted_png=None, ocr_data=None):
+    if (trusted_png is None) != (ocr_data is None):
+        raise ValueError("请同时提供 PNG、语言、参考转录摘要和固定语言包目录")
+    offer = None
+    if trusted_png is not None:
+        from cognitive_os.task_core.png_text import Offer
+        offer = Offer(*trusted_png, directory=ocr_data)
     offers = document_offers(documents)
     revision = base_revision()
     directory = prepare(root, create=create, revision=revision)
@@ -81,6 +87,7 @@ def serve(root, *, create, butler, documents=()):
         if remote is not None or http.server_address[0] != "127.0.0.1":
             raise PermissionError("需要纯本机工作台")
         app = http.remote_access.app
+        app.trusted_png = offer
         for kind, hashes in offers.items():
             setattr(app, "trusted_" + kind + "_digests", hashes)
         with OwnerSession(app.path, revision=revision, principal=Principal("lab", "local")) as owner:
@@ -97,17 +104,20 @@ def serve(root, *, create, butler, documents=()):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--new", type=Path, help="create a new lab outside the checkout")
     group.add_argument("--reopen", type=Path, help="reopen this lab at the same base revision")
     parser.add_argument("--butler", action="store_true", help="offer manually selected local calculations")
     parser.add_argument("--trusted-document", action="append", default=[], metavar="TYPE=SHA256",
                         help="allow one approved synthetic pdf, docx or xlsx for this process only (repeatable)")
+    parser.add_argument("--trusted-png", nargs=3, metavar=("PNG_SHA256", "LANG", "TRANSCRIPT_SHA256"),
+                        help="one approved synthetic PNG and independent LF-separated line digest")
+    parser.add_argument("--ocr-data", type=Path, help="absolute path to qualified public language data")
     args = parser.parse_args()
     try:
         with serve(args.new or args.reopen, create=args.new is not None, butler=args.butler,
-                   documents=args.trusted_document) as url:
+                   documents=args.trusted_document, trusted_png=args.trusted_png, ocr_data=args.ocr_data) as url:
             print("仅限获准合成资料。实例保留在磁盘。不要分享会话链接。", flush=True)
             print(url, flush=True)
             input("按回车退出，已派发计算可能继续至结束。")

@@ -34,6 +34,12 @@ class Lab(unittest.TestCase):
                     self.fail("invalid offer accepted")
             self.assertFalse(self.lab.exists())
 
+    def test_incomplete_ocr_offer_creates_nothing(self):
+        for opts in (dict(trusted_png=("0"*64, "eng", "1"*64)), dict(ocr_data=self.root)):
+            with self.assertRaises(ValueError), serve(self.lab, create=True, butler=False, **opts):
+                self.fail("incomplete offer")
+            self.assertFalse(self.lab.exists())
+
     def test_exclusive_session_reopen_and_separate_links(self):
         with serve(self.lab, create=True, butler=False) as first:
             with self.assertRaises(ValueError), serve(self.lab, create=False, butler=True):
