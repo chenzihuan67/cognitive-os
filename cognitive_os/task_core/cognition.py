@@ -832,10 +832,19 @@ def _next_example(path, item, args):
             continue
         priority = 0 if None not in (a, b) else 1 if a != b else 2
         choices.append((priority, hit["input_hash"], hit["index"], key))
-    result = dict(candidate=None, eligible=len(choices), sample_digest=stamp,
+    rank = 1
+    if "rank" in args or "pool_digest" in args:
+        from . import integer
+        rank = args.get("rank")
+        integer(rank, 1, len(choices))
+        if args.get("pool_digest") != stamp:
+            raise PermissionError("candidate pool changed")
+    result = dict(candidate=None, eligible=len(choices), sample_digest=stamp, pool_digest=stamp, rank=rank,
                   automatic_application=False)
     if choices:
-        priority, _, _, key = min(choices)
+        priority, _, _, key = sorted(choices)[rank - 1]
+        if rank > 1:
+            result["sample_digest"] = digest(json.dumps([stamp, rank, key]).encode())
         result.update(candidate=hits[key], reason=("disagree", "one_uncertain", "both_uncertain")[priority])
     with inspection.selecting(path):
         for record in (item, goal):
@@ -1089,7 +1098,8 @@ def command(path, args):
         extra["start_sample"] = ("labels", "confirmed", "reason")
         extra["trial_alias"] = ("labels", "sample_digest")
         extra["save_alias"] = ("labels", "sample_digest", "confirmed", "reason")
-        _fields(args, "id", "expected", *extra.get(op, ()))
+        _fields(args, "id", "expected", *extra.get(op, ()),
+                optional=("rank", "pool_digest") if op in ("next_example", "label_example") else ())
         item = read_entry(path, args["id"])
         citation = item.get("citation")
         if not citation or item["entry_digest"] != args["expected"]:

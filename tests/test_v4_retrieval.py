@@ -750,6 +750,27 @@ class Retrieval(unittest.TestCase):
         self.accept("changed", "IR cat doglongalphas")
         with self.assertRaises(PermissionError):
             self.post(**first)
+        initial = self.post(**cmd)
+        second = dict(cmd, rank=2, pool_digest=initial["pool_digest"])
+        alternative = self.post(**second)
+        self.assertEqual(alternative["candidate"]["source_label"], "held")
+        self.assertEqual(alternative["rank"], 2)
+        self.assertNotEqual(alternative["sample_digest"], initial["sample_digest"])
+        self.assertEqual(self.post(**cmd), initial)
+        for invalid in (dict(rank=True), dict(rank=3), dict(rank=0), dict(pool_digest=first["sample_digest"])):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(**dict(second, **invalid))
+        alternate_label = dict(first, rank=2, pool_digest=initial["pool_digest"],
+                               sample_digest=alternative["sample_digest"])
+        with self.assertRaises(PermissionError):
+            self.post(**dict(alternate_label, sample_digest=initial["sample_digest"]))
+        from tests.probe_v4_continuity import restore
+        archive = self.root / "before-choice"
+        anchor = instance_archive.build(self.config.parent, archive)
+        other = CoreWorkspace(restore(self.root, archive, anchor, "alternative").path)
+        chosen = other.local_request("sourceNote", alternate_label)
+        self.assertEqual(chosen["feedback"]["labels"][-1]["task"], first["task"])
+        self.assertNotIn(initial["candidate"]["task"], str(chosen["feedback"]))
         selected = decision()
         updated = self.post(**selected)
         self.assertEqual(updated["feedback"]["labels"][:-1], labels)
