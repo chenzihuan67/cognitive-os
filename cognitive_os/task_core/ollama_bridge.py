@@ -82,6 +82,7 @@ class OllamaBridge:
         self.host = host
         self.port = port
         self.timeout = timeout
+        self._chat_grants = {}
 
     def _request_json(self, method, path, payload=None):
         conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
@@ -428,9 +429,9 @@ class OllamaBridge:
 
     def chat(self, model, expected_digest, messages, *, before_send):
         """Caller owns the existing turn lease. Never perform a second claim."""
-        identifier(model)
+        from .pull_permission import exact_tag
         check_hash(expected_digest)
-        tag = model + ":latest"
+        tag = exact_tag(model) if ":" in model else identifier(model) + ":latest"
 
         self._verify_model_digest(tag, expected_digest)
         if not self._absent(tag, expected_digest):

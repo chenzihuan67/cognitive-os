@@ -429,7 +429,7 @@ async function dialoguePanel(list) {
   card.id = "dialoguePanel";
   card.append(
     el("strong", "AI 对话 · 统一内核受控会话"),
-    el("small", "此处使用隔离合成模型。每轮单独授权执行，采纳后才能引用追问。")
+    el("small", "隔离工作台。每轮单独授权执行，采纳后才能引用追问。")
   );
   const mres = await request("dialogueTask", {operation: "models"});
   const hres = await request("dialogueTask", {operation: "history"});
@@ -454,7 +454,11 @@ async function dialoguePanel(list) {
     const select = el("select", "");
     select.id = "dialogueModelSelect";
     select.setAttribute("aria-label", "选择许可模型");
-    const autoOpt = el("option", "自动选模 (" + models[0] + ")");
+    const automatic = models.find(name => !name.includes(":"));
+    if (models.some(name => name.includes(":")))
+      card.append(el("small", "宿主临时许可的带标签模型仅可手选。服务重启后须重新许可。"));
+    const autoOpt = el("option", automatic ? "自动选模 (" + automatic + ")" : "请手选带标签模型");
+    autoOpt.disabled = !automatic;
     autoOpt.value = "__auto__";
     select.append(autoOpt);
     for (const m of models) {
@@ -528,7 +532,7 @@ async function dialoguePanel(list) {
     button(card, "登记对话轮次", async () => {
       const text = promptInput.value.trim();
       const chosen = select.value;
-      if (!text || (chosen !== "__auto__" && !models.includes(chosen))) {
+      if (!text || (chosen === "__auto__" ? !automatic : !models.includes(chosen))) {
         status.textContent = "请填写对话内容并确认可用模型。";
         return;
       }

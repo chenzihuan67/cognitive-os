@@ -113,17 +113,17 @@ def _read(target, expected):
     return data
 
 
-def permitted_models(path):
-    if not installation.enabled(path):
-        return {}
-    return {
-        model: rec for model, rec in installation.permissions(path).items()
-        if rec.get("allowed") is True and rec.get("generation")
-    }
+def permitted_models(path, *, engine=None):
+    from .pull_permission import live
+    allowed = live(path, engine)
+    if installation.enabled(path):
+        allowed.update({model: rec for model, rec in installation.permissions(path).items()
+                        if rec.get("allowed") is True and rec.get("generation")})
+    return allowed
 
 
-def select_model(path, *, mode, model=None):
-    allowed = permitted_models(path)
+def select_model(path, *, mode, model=None, engine=None):
+    allowed = permitted_models(path, engine=engine)
     if not allowed:
         raise PermissionError("no permitted local model available")
     if mode == "manual":
@@ -131,14 +131,17 @@ def select_model(path, *, mode, model=None):
             raise PermissionError("requested model is not permitted")
         chosen = model
     elif mode == "auto":
-        chosen = sorted(allowed)[0]
+        automatic = sorted(name for name in allowed if ":" not in name)
+        if not automatic:
+            raise PermissionError("exact pull requires manual selection")
+        chosen = automatic[0]
     else:
         raise ValueError("selection mode must be manual or auto")
     return chosen, allowed[chosen]
 
 
-def require_permission(path, info):
-    record = permitted_models(path).get(info["model"])
+def require_permission(path, info, *, engine=None):
+    record = permitted_models(path, engine=engine).get(info["model"])
     if (not record or not info["generation"] or record.get("generation") != info["generation"]
             or record["receipt_digest"] != info["model_receipt"]):
         raise PermissionError("model permission changed")
@@ -149,7 +152,7 @@ def turn_pin(model, receipt_digest):
     return digest(f"dialogue-turn-v1:{model}:{receipt_digest}".encode("utf-8"))
 
 
-def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent_task=None, deadline=None):
+def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent_task=None, deadline=None, engine=None):
     if not isinstance(core, Core) or core.owner != OWNER or not enabled(core.path):
         raise PermissionError("isolated dialogue workflow not enabled")
     if not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
@@ -165,7 +168,7 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
         parent_info = inspect_turn(core.path, parent_task)
         if parent_info["state"] != "accepted" or parent_info["thread_id"] != thread_id:
             raise PermissionError("parent turn must be accepted in the same thread")
-    chosen_model, permission = select_model(core.path, mode=mode, model=model)
+    chosen_model, permission = select_model(core.path, mode=mode, model=model, engine=engine)
     # B3 also allows cross-model task dependencies. They never grant context transfer.
     if parent_task is not None and parent_info["model"] == chosen_model:
         if (parent_info["generation"] != permission["generation"]
@@ -185,7 +188,7 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
     deps = (parent_task,) if parent_task else ()
     with selecting(core.path):
         require_permission(core.path, {"model": chosen_model, "generation": permission["generation"],
-                                       "model_receipt": permission["receipt_digest"]})
+                                       "model_receipt": permission["receipt_digest"]}, engine=engine)
         task = core.submit(OWNER, "dlg_" + request_id, Request(
             FLOW, CAPABILITY, ref, ref, deadline, dependencies=deps, parent=parent_task,
         ))
@@ -213,7 +216,13 @@ def read_turn(db, path, task):
             or body["selection_mode"] not in ("manual", "auto")):
         raise ValueError("unbound turn specification")
     identifier(body["thread_id"])
-    identifier(body["model"])
+    if type(body["model"]) is str and ":" in body["model"]:
+        from .pull_permission import exact_tag
+        exact_tag(body["model"])
+        if body["selection_mode"] != "manual":
+            raise ValueError("manual selection required")
+    else:
+        identifier(body["model"])
     info = {
         "task": task,
         "state": row["state"],
@@ -246,18 +255,18 @@ def read_turn(db, path, task):
     return info
 
 
-def authorize_turn(core, task, *, fingerprint, pin, until, confirmed):
+def authorize_turn(core, task, *, fingerprint, pin, until, confirmed, engine=None):
     info = inspect_turn(core.path, task)
     if confirmed is not True or fingerprint != info["fingerprint"] or pin != info["pin"]:
         raise PermissionError("approval mismatch")
     # Re-check model permission before authorizing.
     with selecting(core.path):
-        require_permission(core.path, info)
+        require_permission(core.path, info, engine=engine)
         core.authorize(OWNER, task, NODE, info["pin"], until, initial_fingerprint=info["fingerprint"])
     return inspect_turn(core.path, task)
 
 
-def execute_turn(core, task, *, runner, messages=None, expected_revision=None):
+def execute_turn(core, task, *, runner, messages=None, expected_revision=None, engine=None):
     """Execute an authorized dialogue turn under gpu.text.v1 leases using an explicit runner."""
     if not callable(runner):
         raise ValueError("runner callable required")
@@ -265,7 +274,7 @@ def execute_turn(core, task, *, runner, messages=None, expected_revision=None):
     if info["revision"] < 1 or info["state"] not in ("queued", "waiting_resource"):
         raise PermissionError("turn execution refused")
     # Re-verify model permission right before claiming GPU.
-    require_permission(core.path, info)
+    require_permission(core.path, info, engine=engine)
     with readonly(core.path) as db:
         _, spec = fetch(db, task)
     prompt_bytes = _read(_obj_path(core.path, "prompts", spec["input_ref"]), spec["input_hash"])
@@ -276,7 +285,7 @@ def execute_turn(core, task, *, runner, messages=None, expected_revision=None):
     session = uuid4().hex
     with selecting(core.path):
         try:
-            require_permission(core.path, info)
+            require_permission(core.path, info, engine=engine)
         except (OSError, ValueError):
             core.cancel(OWNER, task)
             raise
@@ -286,7 +295,7 @@ def execute_turn(core, task, *, runner, messages=None, expected_revision=None):
         reply_text = runner(info)
         if not isinstance(reply_text, str) or not reply_text.strip():
             raise ValueError("runner returned empty reply")
-        require_permission(core.path, info)
+        require_permission(core.path, info, engine=engine)
         output = json.dumps({
             "thread_id": info["thread_id"],
             "model": info["model"],
@@ -296,7 +305,7 @@ def execute_turn(core, task, *, runner, messages=None, expected_revision=None):
         }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         _store(core.path, _obj_path(core.path, "replies", ticket.attempt), output)
         with selecting(core.path):
-            require_permission(core.path, info)
+            require_permission(core.path, info, engine=engine)
             core.completed(ticket, NODE, info["pin"], session, ticket.attempt, output)
         return inspect_turn(core.path, task)
     except Exception:
@@ -304,7 +313,7 @@ def execute_turn(core, task, *, runner, messages=None, expected_revision=None):
         raise
 
 
-def review_turn(core, task, *, attempt, artifact_digest, accept, confirmed):
+def review_turn(core, task, *, attempt, artifact_digest, accept, confirmed, engine=None):
     info = inspect_turn(core.path, task)
     if (info["state"] != "review" or confirmed is not True or type(accept) is not bool
             or attempt != info["attempt"] or artifact_digest != info["artifact_digest"]):
@@ -315,7 +324,7 @@ def review_turn(core, task, *, attempt, artifact_digest, accept, confirmed):
     }, sort_keys=True).encode())
     with selecting(core.path):
         if accept:
-            require_permission(core.path, info)
+            require_permission(core.path, info, engine=engine)
         core.review(OWNER, task, attempt, out_bytes,
                     criteria_ref="dialogue_turn_v1", evidence_hash=evidence, accept=accept)
     return inspect_turn(core.path, task)
@@ -407,7 +416,7 @@ def command(path, args, *, engine=None):
         return _compare(path, args["refs"])
     if op == "models":
         _fields(args)
-        allowed = permitted_models(path)
+        allowed = permitted_models(path, engine=engine)
         return {"models": sorted(allowed), "executable": type(engine) is OllamaBridge,
                 "generations": {name: rec["generation"] for name, rec in allowed.items()}}
     if op == "history":
@@ -423,7 +432,7 @@ def command(path, args, *, engine=None):
             mode=args.get("mode", "auto"),
             model=args.get("model"),
             parent_task=args.get("parent_task"),
-            deadline=args.get("deadline"),
+            deadline=args.get("deadline"), engine=engine,
         )
     if op == "inspect":
         _fields(args, "task")
@@ -445,7 +454,7 @@ def command(path, args, *, engine=None):
                     or min(info["deadline"], info.get("until", info["deadline"])) <= time.time()):
                 raise PermissionError("inactive or stale turn")
             messages = context_messages(path, info, db=db, summary=summary)
-        permission = require_permission(path, info)
+        permission = require_permission(path, info, engine=engine)
         signature = digest(json.dumps(messages, sort_keys=True).encode())
         if op == "preview":
             return dict(summary, messages=messages, context_digest=signature, model=info["model"])
@@ -454,28 +463,28 @@ def command(path, args, *, engine=None):
 
         def run(current):
             def before_send():
-                require_permission(path, current)
+                require_permission(path, current, engine=engine)
                 active = inspect_turn(path, current["task"])
                 if active["state"] != "running" or time.time() >= active["until"]:
                     raise PermissionError("inactive turn")
             return engine.chat(current["model"], permission["manifest_hash"], messages, before_send=before_send)
 
         result = execute_turn(core, args["task"], runner=run, messages=messages,
-                              expected_revision=args["revision"])
+                              expected_revision=args["revision"], engine=engine)
         return result or inspect_turn(path, args["task"])
     if op == "authorize":
         _fields(args, "task", "fingerprint", "pin", "until", "confirmed")
         return authorize_turn(
             core, args["task"],
             fingerprint=args["fingerprint"], pin=args["pin"],
-            until=args["until"], confirmed=args["confirmed"],
+            until=args["until"], confirmed=args["confirmed"], engine=engine,
         )
     if op == "review":
         _fields(args, "task", "attempt", "artifact_digest", "accept", "confirmed")
         return review_turn(
             core, args["task"],
             attempt=args["attempt"], artifact_digest=args["artifact_digest"],
-            accept=args["accept"], confirmed=args["confirmed"],
+            accept=args["accept"], confirmed=args["confirmed"], engine=engine,
         )
     if op == "cancel":
         _fields(args, "task", "confirmed")

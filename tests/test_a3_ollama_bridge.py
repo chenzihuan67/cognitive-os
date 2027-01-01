@@ -35,6 +35,7 @@ class _FakeOllamaState:
         self.pulled = []
         self.interrupt_model = None
         self.residents = []
+        self.chat_models = []
 
 
 def _make_handler(state):
@@ -103,6 +104,10 @@ def _make_handler(state):
                     self.wfile.write((json.dumps(item) + "\n").encode())
                     self.wfile.flush()
                 return
+            if self.path == "/api/chat":
+                state.chat_models.append(req["model"])
+                return self._send_json(200, {"model": req["model"], "done": True,
+                                             "message": {"role": "assistant", "content": "synthetic reply"}})
             if self.path == "/api/generate":
                 state.keep_alive = req.get("keep_alive")
                 if state.infer_mode == "wrong_model":
@@ -596,6 +601,83 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertEqual(result["state"], "failed")
         self.assertEqual(self.state.requests, [])
         self.assertFalse(self.state.deleted)
+
+
+    def _accepted_pull(self):
+        from cognitive_os.task_core import dialogue, pull_permission
+        self.core.workflow("owner", dialogue.FLOW, dialogue.PROJECT, dialogue.GOAL)
+        task, payload = self._ready_pull("chat_pull")
+        state = self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                      input_bytes=payload)
+        args = dict(model=self.model, attempt=state["current_attempt"], expected_digest=self.digest,
+                    receipt_digest=self.core.result("owner", task)["digest"], confirmed=True)
+        with self.assertRaises(PermissionError):
+            pull_permission.decide(self.core, self.bridge, task=task, **args, previous=None, allowed=True)
+        self.bridge.review_pull(self.core, task, **args, accept=True)
+        return dict(args, task=task)
+
+    def test_accepted_exact_tag_needs_separate_live_permission(self):
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import dialogue, pull_permission
+        grant = self._accepted_pull()
+
+        def post(op, **kw):
+            return dialogue.command(self.core.path, dict(operation=op, **kw), engine=self.bridge)
+
+        self.assertEqual(post("models")["models"], [])
+        self.state.requests.clear()
+        for bad in (dict(receipt_digest="0"*64), dict(expected_digest="1"*64), dict(confirmed=1),
+                    dict(attempt="wrong"), dict(model="other:1b"), dict(model="other:cloud")):
+            with self.assertRaises((PermissionError, ValueError)):
+                pull_permission.decide(self.core, self.bridge, previous=None, allowed=True, **dict(grant, **bad))
+        self.assertFalse(self.state.requests)
+        token = pull_permission.decide(self.core, self.bridge, previous=None, allowed=True, **grant)
+        self.assertEqual([self.model], post("models")["models"])
+        self.assertEqual(pull_permission.version(self.core.path, self.model), token)
+        fresh = OllamaBridge(port=self.bridge.port)
+        self.assertFalse(dialogue.permitted_models(self.core.path, engine=fresh))
+        common = dict(prompt="public example", thread_id="thread", deadline=self.until)
+        with self.assertRaises(PermissionError):
+            post("submit", request="1"*32, **common)
+        parent = None
+        for request in ("2"*32, "3"*32):
+            item = post("submit", request=request, mode="manual", model=self.model, parent_task=parent, **common)
+            ref = dict(task=item["task"], fingerprint=item["fingerprint"])
+            issued = post("authorize", **ref, until=self.until, pin=item["pin"], confirmed=True)
+            view = post("preview", **ref, revision=issued["revision"])
+            self.assertEqual(len(view["messages"]), 3 if parent else 1)
+            pending = post("execute", **ref, revision=issued["revision"], confirmed=True,
+                           context_digest=view["context_digest"])
+            accepted = post("review", task=item["task"], attempt=pending["attempt"], accept=True,
+                            artifact_digest=pending["artifact_digest"], confirmed=True)
+            self.assertEqual(accepted["state"], "accepted")
+            parent = item["task"]
+        self.assertEqual(self.state.chat_models, [self.model]*2)
+        self.assertNotIn("/api/pull", self.state.requests)
+        archive = self.root/"copy"
+        anchor = instance_archive.build(self.config.parent, archive)
+        instance_archive.build(archive, self.root/"replay", anchor)
+        self.state.requests.clear()
+        pull_permission.decide(self.core, fresh, previous=token, allowed=False, **grant)
+        self.assertFalse(post("models")["models"])
+        self.assertFalse(self.state.requests)
+        with self.assertRaises(PermissionError):
+            pull_permission.decide(self.core, self.bridge, previous=token, allowed=True, **grant)
+        self.assertFalse(self.state.requests)
+        self.assertEqual(len(post("history")["turns"]), 2)
+
+    def test_revoke_during_tag_recheck_cannot_revive_grant(self):
+        from cognitive_os.task_core import dialogue, pull_permission
+        grant = self._accepted_pull()
+        token = pull_permission.decide(self.core, self.bridge, previous=None, allowed=True, **grant)
+        def revoke():
+            self.state.on_tags = None
+            pull_permission.decide(self.core, self.bridge, previous=token, allowed=False, **grant)
+        self.state.on_tags = revoke
+        with self.assertRaises(PermissionError):
+            pull_permission.decide(self.core, self.bridge, previous=token, allowed=True, **grant)
+        self.assertFalse(dialogue.permitted_models(self.core.path, engine=self.bridge))
+        self.assertNotIn("/api/chat", self.state.requests)
 
 
 if __name__ == "__main__":

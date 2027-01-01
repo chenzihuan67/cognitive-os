@@ -5,7 +5,7 @@
 |路径|V4 任务编号|可复查的隔离证据|切换前必须补齐|
 |---|---|---|---|
 |A 首次打开|01,02,12,45,46,47,48,49|tests_browser.v4_projects、tests_browser.v4_drafts 核对项目入口和刷新，tests_browser.b8_eight_journeys 核对预留入口|从空实例和既有实例分别打开，换页、退出、重开后比对草稿，核对真实键盘和触屏。会话草稿不跨进程|
-|B 对话|06,07,08,47,49|tests_browser.v4_dialogue、tests_browser.v4_compare 核对上下文与选模，tests.test_a3_ollama_bridge 回环驻留与退出|核对多模态仍禁用。先打通安装到许可，核对真实模型摘要和切换，显存不足保留原文，撤权后旧引用不能重发|
+|B 对话|06,07,08,47,49|tests_browser.v4_dialogue、tests_browser.v4_compare 核对上下文与选模，tests.test_a3_ollama_bridge 回环驻留与退出、tests_browser.v4_pull_permission 精确标签临时许可|核对多模态仍禁用。先确认实机宿主的独立授权与撤销入口，核对真实模型摘要和切换，显存不足保留原文，撤权后旧引用不能重发|
 |C 下载恢复|03,04,05,07,15,16,43,52|tests_browser.v4_catalog 断线重开与未确认提示，tests.test_a3_ollama_bridge 核对清单、停发、五标签回环和租约，tests_browser.v4_idle 测宿主短窗|补测引擎暂停时空闲功耗。五个真实授权模型从下载到验收，断线及重开先核对原尝试。缺独占存储证明禁止清理，需证明共享原件未动|
 |D 成果|02,09,10,12,44,46,49|tests_browser.v4_csv 撤回后按历史版续修与下载，tests_browser.v4_projects 计算结果原单定位，tests.test_v4_telemetry 任务计量|核对导出耗时和任务归属。跨项目原单定位到导出全程，独立复算与撤回。图片、视频和音频需各自真实成品，静帧不能替代视频生成|
 |E 资产|09,26,27,28,29,30,31,32,33,37,50,51,53,62|tests_browser.v4_documents、tests_browser.v4_pdf_text、tests.probe_v4_continuity 核对引用、可信文本 PDF 和冷备，tests.test_v4_mcp_client 限本机接口|验证外部工具默认不可读取私人资料。在获准独立副本逐类核对权限、来源、冲突、撤回、派生件和保留时限，确认旧备份边界，禁用未授权资料|
