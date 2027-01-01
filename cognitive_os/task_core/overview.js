@@ -1768,7 +1768,8 @@ async function dialoguePanel(list) {
         status.textContent = "请先核对已有草稿或引用，未覆盖输入。";
         return;
       }
-      chatDraft.model = select.value = turn.model;
+      select.value = turn.model;
+      select.dispatchEvent(new Event("change"));
       chatDraft.text = promptInput.value = turn.prompt;
       if (parent) chatDraft.parent = {task:parent.task, thread_id:parent.thread_id,
         model:parent.model, generation:parent.generation};
@@ -2024,7 +2025,7 @@ async function dialoguePanel(list) {
         const target = card.querySelector("#dialogueModelSelect");
         const editor = card.querySelector("#dialoguePromptInput");
         target.value = other.value;
-        target.onchange();
+        target.dispatchEvent(new Event("change"));
         chatDraft.text = editor.value = turn.prompt;
         editor.focus();
         status.textContent = "仅复制了原问题，请核对文字和模型。修改内容后可能无法同题对照。";
@@ -3026,18 +3027,32 @@ async function documentsPanel(list, revisions) {
   if (documents.some(d => d.state === "accepted" && d.retention === "temporary_study" && d.originals_cleared)) {
     studyFinder(card);
     const workspace = list.querySelector("#dialoguePanel");
-    if (workspace) writingStudy.set(workspace, panel => studyFinder(panel, true));
+    if (workspace) {
+      writingStudy.set(workspace, panel => studyFinder(panel, "writing"));
+      const prompt = workspace.querySelector("#dialoguePromptInput");
+      if (prompt && !prompt.readOnly) {
+        const box = studyFinder(workspace, "dialogue");
+        prompt.parentElement.after(box);
+        workspace.querySelector("#dialogueModelSelect").addEventListener("change", () => {
+          box.dispatchEvent(new Event("clear-study"));
+          box.open = false;
+        });
+      }
+    }
     card.addEventListener("retire-study", () => {
       for (const box of rows.querySelectorAll("[data-study-finder]")) box.dispatchEvent(new Event("clear-study"));
     });
   }
-  function studyFinder(container, writing=false) {
+  function studyFinder(container, context="library") {
+    const dialogue = context === "dialogue";
+    const writing = context === "writing";
     const study = el("details", "");
     study.dataset.studyFinder = "";
-    study.append(el("summary", writing ? "写作时参考清场经验" : "查找已清场的学习经验"),
+    study.append(el("summary", dialogue ? "提问时参考清场经验" : writing ? "写作时参考清场经验" : "查找已清场的学习经验"),
       el("small", "仅按保留的抽象经验查找。经验由本人填写，不能作为原件引用。"));
     if (writing) study.append(el("small", "仅在此处查阅，不读取正文，不加入作品、附件或模型输入。收起即隐藏。"));
-    const phrase = input(study, writing ? "写作参考经验关键词" : "经验原文关键词", "search");
+    if (dialogue) study.append(el("small", "仅在本机查阅，不读取问题或添加到对话。切换模型会清空查阅内容。"));
+    const phrase = input(study, dialogue ? "提问参考经验关键词" : writing ? "写作参考经验关键词" : "经验原文关键词", "search");
     const hits = el("div", "");
     hits.setAttribute("aria-live", "polite");
     let serial = 0;
@@ -3090,6 +3105,7 @@ async function documentsPanel(list, revisions) {
     button(study, "查找经验", () => findStudy());
     study.append(hits);
     container.append(study);
+    return study;
   }
   const goalsPanel = el("details", "");
   goalsPanel.id = "ownerGoals";

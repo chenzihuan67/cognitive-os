@@ -1,4 +1,4 @@
-"""Owner-requested local recall beside two synthetic writing drafts after clearance."""
+"""Local recall beside synthetic questions and writing drafts after clearance."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
@@ -16,7 +16,6 @@ def main():
         note = "先核对原件，再判断是否引用。"
         docs.clear_originals(env.core, task, abstract_note=note, confirmed=True)
         replies = [answer(env, model) for model in (MODEL, OTHER)]
-        env.app.dialogue_engine = None
         browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
         try:
             page = browser.new_page(viewport={"width":320, "height":840})
@@ -27,6 +26,59 @@ def main():
             def record(req):
                 if req.method == "POST" and req.url.endswith("/api"):
                     captured.append(req.post_data_json["args"])
+            dialogue = page.locator("#dialoguePanel")
+            prompt = dialogue.get_by_label("对话内容")
+            model = dialogue.get_by_label("选择许可模型")
+            question = "怎样复核材料"
+            prompt.fill(question)
+            title = dialogue.get_by_text("提问时参考清场经验", exact=True)
+            area = title.locator("..")
+            phrase = area.get_by_label("提问参考经验关键词")
+            page.on("request", record)
+            for name in (MODEL, OTHER):
+                model.select_option(name)
+                expect(phrase).to_have_value("")
+                expect(area).not_to_contain_text(note)
+                title.press("Enter")
+                phrase.fill("核对")
+                area.get_by_role("button", name="查找经验").press("Enter")
+                expect(area).to_contain_text("经验匹配 1 条")
+                expect(area).not_to_contain_text(note)
+                area.get_by_role("button", name="查看这条经验").press("Enter")
+                expect(area).to_contain_text(note)
+                expect(prompt).to_have_value(question)
+                expect(model).to_have_value(name)
+            page.remove_listener("request", record)
+            assert [c["operation"] for c in captured] == ["find_study_notes", "recall_study"] * 2
+            assert question not in str(captured) and note not in str(captured)
+            assert len(env.calls) == 2 and env.core.path.read_bytes() == before
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            captured.clear()
+            page.on("request", record)
+            dialogue.get_by_role("button", name="登记对话轮次").click()
+            expect(prompt).to_have_value("")
+            page.remove_listener("request", record)
+            submitted, = [c for c in captured if c.get("operation") == "submit"]
+            assert submitted["prompt"] == question and submitted["model"] == OTHER
+            assert note not in str(submitted) and "temporary-original-143" not in str(submitted)
+            captured.clear()
+            title.click()
+            phrase.fill("核对")
+            area.get_by_role("button", name="查找经验").click()
+            area.get_by_role("button", name="查看这条经验").click()
+            expect(area).to_contain_text(note)
+            source_turn = dialogue.locator('[data-dialogue-task="' + replies[1]["task"] + '"]')
+            source_turn.get_by_text("同题另选模型", exact=True).click()
+            source_turn.get_by_label("同题目标模型").select_option(MODEL)
+            source_turn.get_by_role("button", name="复制原问题到新草稿").click()
+            expect(model).to_have_value(MODEL)
+            expect(prompt).to_have_value("同一问题")
+            expect(area).not_to_contain_text(note)
+            expect(phrase).to_have_value("")
+            env.app.dialogue_engine = None
+            page.reload()
+            expect(dialogue.get_by_text("提问时参考清场经验", exact=True)).to_have_count(0)
+            before = env.core.path.read_bytes()
             drafts = []
             for ref in replies:
                 turn = page.locator('[data-dialogue-task="' + ref["task"] + '"]')
