@@ -2672,6 +2672,28 @@ async function documentsPanel(list, revisions) {
       await reload();
     });
   }
+  const penalties = {missed:"漏掉", false_positive:"误中"};
+  function costDetails(target) {
+    const box = el("details", "");
+    box.append(el("summary", "误中或漏掉的代价更高时，选法会变吗？"),
+      el("small", "分别把一种错误计 2 分，另一种错误和不确定各计 1 分，正确计 0 分。总分低者优先，同分选双字。仅供比较，未应用到检索。"));
+    target.append(box);
+    return box;
+  }
+  function compareCosts(target, result) {
+    const box = costDetails(target);
+    for (const [penalty, name] of Object.entries(penalties)) {
+      const {method, costs} = result.selection_costs[penalty];
+      box.append(el("p", name + "计双倍 · 已存标注逐份留出，双字 " + costs.bigrams +
+        " 分，完整词串 " + costs.words + " 分。" + (method === result.selected ? "仍选" : "改选") +
+        (method === "words" ? "完整词串" : "双字") + "。"));
+      if (result.results) {
+        const r = result.results[method];
+        box.append(el("small", "用这个方法另测，正确 " + r.correct + "，误中 " + r.false_positive +
+          "，漏掉 " + r.missed + "，不确定 " + r.uncertain + "。"));
+      }
+    }
+  }
   function showEvaluation(outcome, score, reviewed, evaluation) {
     if (score.cases.length !== reviewed.length) throw Error();
     const names = {words:"完整词串", bigrams:"双字"};
@@ -2682,6 +2704,7 @@ async function documentsPanel(list, revisions) {
         "/" + score.training + " · 另测正确 " + r.correct + "，误中 " + r.false_positive +
         "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
     }
+    compareCosts(outcome, score);
     outcome.append(el("p", "将另测原文当作草稿片段试算 " + (score.evaluated - score.editor_skipped) +
       " 份，超过 1000 字跳过 " + score.editor_skipped + " 份。仅核对本次样本，不能代表实际写作准确率。"));
     const editorNames = {nearest:"近邻", bayes:"朴素贝叶斯", advice:"草稿建议"};
@@ -3937,6 +3960,13 @@ async function documentsPanel(list, revisions) {
                 report.append(el("p", label + " · " + Object.entries(metrics).map(([k, name]) =>
                   name + " " + score.counts[key][k]).join("，")));
               }
+              const alternatives = costDetails(report);
+              for (const [penalty, name] of Object.entries(penalties)) {
+                const w = score.weighted[penalty];
+                const counts = Object.entries(metrics).map(([k, label]) => label + " " + w.counts[k]);
+                alternatives.append(el("p", name + "计双倍 · " + w.changed + " 轮换了方法。按同一代价计算留出结果，原选法 " +
+                  w.default_loss + " 分，加权选法 " + w.loss + " 分。"), el("small", counts.join("，")));
+              }
               for (const [i, trial] of score.cases.entries()) {
                 if (trial.position !== i) throw Error();
                 const counts = trial.inner_correct;
@@ -3946,6 +3976,12 @@ async function documentsPanel(list, revisions) {
                     "，完整词串正确 " + counts.words + "。本轮选择" + (trial.method === "words" ? "完整词串" : "双字") +
                     "，判定" + (trial.predicted === null ? "不确定" : trial.predicted ? "相关" : "误中") +
                     "，本人标注" + (selected[i].relevant ? "相关" : "误中") + "。"));
+                for (const [penalty, name] of Object.entries(penalties)) {
+                  const {method, costs} = trial.selection_costs[penalty];
+                  fold.append(el("small", name + "计双倍 · 其余样本双字 " + costs.bigrams + " 分，完整词串 " +
+                    costs.words + " 分。选择" + (method === "words" ? "完整词串" : "双字") +
+                    "，本轮结果为" + metrics[trial.outcomes[method]] + "。"));
+                }
                 const source = el("div", "");
                 button(fold, "核对本轮留出原件", async () => {
                   source.replaceChildren();
@@ -4015,6 +4051,7 @@ async function documentsPanel(list, revisions) {
             reused.append(el("small", "已存标注选出" + method + "。逐份留出 " + result.samples +
               " 份，双字正确 " + correct.bigrams + "，完整词串正确 " + correct.words +
               "，同分选双字。留出结果用于选法，不能代替独立另测。未更改检索。"));
+            compareCosts(reused, result);
             const verdict = value => value === undefined ? "特征重复，不判断" :
               value === null ? "不确定" : value ? "可能相关" : "可能误中";
             for (const r of [...result.rows, ...result.words_only]) {

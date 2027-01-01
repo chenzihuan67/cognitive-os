@@ -76,6 +76,8 @@ def main():
                 expect(panel).to_contain_text("草稿建议判定")
                 compare = panel.get_by_role("button", name="与上一版标注同批对比")
                 expect(compare).to_have_count(0)
+                panel.get_by_text("误中或漏掉的代价更高时，选法会变吗？", exact=True).press("Enter")
+                expect(panel).to_contain_text("用这个方法另测")
                 panel.get_by_text("另测汇总与复核", exact=True).click()
                 page.once("dialog", lambda d: d.accept())
                 with page.expect_download() as saved:
@@ -97,6 +99,8 @@ def main():
                 reuse = panel.get_by_role("button", name="用已存标注核对当前资料")
                 reuse.press("Enter")
                 expect(panel).to_contain_text("待核对 23 处 · 第 1 / 2 页")
+                panel.get_by_text("误中或漏掉的代价更高时，选法会变吗？", exact=True).press("Enter")
+                expect(panel).to_contain_text("漏掉计双倍 · 已存标注逐份留出")
                 advance = panel.get_by_role("button", name="下一页待核对资料")
                 advance.press("Enter")
                 expect(panel).to_contain_text("待核对 23 处 · 第 2 / 2 页")

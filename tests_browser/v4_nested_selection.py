@@ -32,8 +32,13 @@ def main():
                 run.press("Enter")
                 expect(panel).to_contain_text("共 6 轮")
                 expect(panel).to_contain_text("固定完整词串 · 正确 6")
+                panel.get_by_text("误中或漏掉的代价更高时，选法会变吗？", exact=True).press("Enter")
+                expect(panel).to_contain_text("按同一代价计算留出结果")
+                expect(panel).to_contain_text("误中计双倍")
+                expect(panel).to_contain_text("漏掉计双倍")
                 panel.locator("summary").filter(has_text="第 1 条 ·").press("Enter")
                 expect(panel).to_contain_text("其余 5 份逐份留出")
+                expect(panel).to_contain_text("本轮结果为")
                 check = panel.get_by_role("button", name="核对本轮留出原件")
                 check.press("Enter")
                 first = sample["additional"][0]["text"]
