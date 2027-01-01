@@ -2695,6 +2695,12 @@ fa40a0a 上父版原件损坏仍能续版，冷备两版对象各读取两次。
 
 关联原需求 02,03,06,07,08,09,10,15,16,26,37,40，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-05i / 23w / 63g · 恢复清理失联时的接力与只读复查
+
+R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败。通用校验把临时标记当作永久停机原因。现仅限已失败或撤销的安装当前尝试，逐项匹配清理事件及唯一标记。未决时冷备、升级、再次删除继续阻止。61dd36b 独立副本仅替换 archive.py，原 A3 49 项通过。当前 A3、task_migration、v4_handoff 100 项含孤立标记拒绝及 Chromium v4_cleanup_history 通过。均为模拟服务，R30 首跑失败保留，不证明真实库存。
+
+关联原需求 02,07,08,16,20,21,24,30,35,37,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 61dd36b70c0db1f4243ad6af855764896c089675。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。R30 在 61dd36b 发现清理待复查标记被当作错误原因，优先修复并补验。
+上一笔已回读提交 bc483bef2a6156f5decce648eb3ff134e1bf84f2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对清理请求和停机证据的先后及 R30 首跑结果。

@@ -229,7 +229,15 @@ def validate_task(db, row, owner, slots):
                             and state in ("review", "cancelled"))
             else:
                 require(attempt["phase"] in ("failed", "cancelled") and not artifact)
-        require(attempt["error"] == (stop["source"] if attempt["phase"] == "failed" else None))
+        if attempt["error"] == "ollama_cleanup_pending":
+            # Live handoff and read-only reconciliation share this validator.
+            # Cold copies still refuse any pending cleanup at validate() entry.
+            from .inspection import cleanup_pending
+            require(request.capability == "model.install.v1" and state in ("failed", "cancelled")
+                    and row["current_attempt"] == attempt["id"] and stop
+                    and cleanup_pending(db) == (task, attempt["id"]))
+        else:
+            require(attempt["error"] == (stop["source"] if attempt["phase"] == "failed" else None))
         _attempt_history(db, row, attempt, stop, review)
         leases = db.execute("SELECT resource,released FROM leases WHERE attempt=?", (attempt["id"],)).fetchall()
         keys = {r[0] for r in leases}

@@ -1039,6 +1039,18 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertFalse(engine_busy(self.core.path))
         self.assertEqual(self.state.deleted, [self.model])
 
+    def test_cleanup_marker_requires_its_exact_request_in_live_validation(self):
+        from cognitive_os.task_core import archive
+        args = self.stopped_target()
+        with self.core._transaction() as db:
+            import sqlite3
+            db.row_factory = sqlite3.Row
+            row = db.execute("SELECT * FROM tasks WHERE id=?", (args["task"],)).fetchone()
+            db.execute("UPDATE attempts SET error='ollama_cleanup_pending' WHERE id=?", (args["attempt"],))
+            with self.assertRaises(ValueError):
+                archive.validate_task(db, row, self.core.owner, self.core.slots)
+        self.assertEqual(self.state.deleted, [])
+
     def test_missing_delete_response_holds_restart_then_read_only_reconcile(self):
         from cognitive_os import ship_update
         args = self.stopped_target()
