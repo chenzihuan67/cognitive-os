@@ -1597,6 +1597,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 21,32,39,40,42,44,45，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-05f / 04j · 安装原单回查清理结果
+
+工作台在同一只读事务中按任务和尝试显示清理未决、当时复查仍有标签或未见标签。不会把历史库存当作当前状态或声称共享文件已删除。没有新增删除入口。tests.test_a3_ollama_bridge、test_v4_queue、test_t4_workbench、test_a8_update_recovery_faults 共 50 项，node --check 和 Chromium v4_cleanup_history 320px 通过。合成回环模拟删除丢回执，宿主只读复查后刷新对应原单，只有一次 DELETE。无真实引擎或独占存储实测。
+
+关联原需求 21,30,33,34,36,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 f9ec48e701a59540598be8b77c8031c1c6067669。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 05 任务级清理状态与 R18 修复后独立复验。
+上一笔已回读提交 022d131935249ef624b686c355d4493145638505。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R18 及配对修复后独立交付复验。

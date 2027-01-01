@@ -786,6 +786,11 @@ class A3OllamaBridgeTests(unittest.TestCase):
                                   evidence_hash=digest(b"synthetic-stop"), verified_stopped=True)
         return dict(task=task, attempt=attempt, model=self.model, exclusive_store=lambda *a: nullcontext(self.digest))
 
+    def assert_cleanup_status(self, args, outcome):
+        rows = inspection.workspace_snapshot(self.core.path)["tasks"]
+        installation = next(row["installation"] for row in rows if row["id"] == args["task"])
+        self.assertEqual(installation["cleanup_history"], [dict(attempt=args["attempt"], outcome=outcome)])
+
     def test_missing_delete_response_holds_restart_then_read_only_reconcile(self):
         from cognitive_os import ship_update
         args = self.stopped_target()
@@ -803,6 +808,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
         summary = inspection.workbench_summary(self.core.path)
         self.assertIn(args["task"], summary["handoff"]["unresolved_ids"])
         self.assertIn("ollama_cleanup", summary["pause_reasons"])
+        self.assert_cleanup_status(args, "pending")
         self.assertTrue(handoff.build_package(self.core.path, revision_ref="test")["unresolved"])
         with self.assertRaises((ValueError, PermissionError)):
             instance_archive.build(self.config.parent, self.root / "pending-cleanup")
@@ -820,6 +826,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.state.inventory = {}
         result = self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
         self.assertFalse(result["present"])
+        self.assert_cleanup_status(args, "absent")
         record = self.core.attempt_record("owner", args["task"], args["attempt"])
         self.assertEqual(record["error"], "owner_verified_stop")
         self.assertFalse(engine_busy(self.core.path))
@@ -834,6 +841,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertTrue(engine_busy(self.core.path))
         result = self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
         self.assertTrue(result["present"])
+        self.assert_cleanup_status(args, "retained")
         self.assertFalse(inspection.unresolved(self.core.path))
         from cognitive_os import instance_archive
         anchor = instance_archive.build(self.config.parent, self.root / "settled")

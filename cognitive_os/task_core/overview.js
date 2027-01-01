@@ -3191,6 +3191,12 @@ async function reload() {
             && Number.isSafeInteger(progress.total)) {
           item.textContent += " · " + progress.completed + " / " + progress.total + " 字节";
         }
+        for (const cleanup of task.installation.cleanup_history || []) {
+          const outcomes = {pending:"结果未确认，请由宿主核实停止并只读复查库存，勿再次删除。",
+            retained:"当时复查仍有该标签，不代表当前库存。",
+            absent:"当时复查未见该标签，不代表共享文件已删除。"};
+          item.append(el("small", "清理尝试 " + cleanup.attempt + " · " + outcomes[cleanup.outcome]));
+        }
         if (["unknown", "cancel_requested"].includes(task.state)) {
           const last = task.installation.last_download;
           const amount = last && Number.isSafeInteger(last.completed) && Number.isSafeInteger(last.total)

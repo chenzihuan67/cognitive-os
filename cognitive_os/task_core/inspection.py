@@ -229,7 +229,7 @@ def cleanup_marker(db):
     return tuple(rows[0]) if rows else None
 
 
-def cleanup_pending(db):
+def cleanup_pending(db, *, outcomes=None):
     """Replay named Ollama cleanup requests without reading files or contacting the engine."""
     active = None
     seen = set()
@@ -245,7 +245,11 @@ def cleanup_pending(db):
                 raise ValueError("repeated cleanup request")
             active = (task, attempt)
             seen.add(attempt)
+            if outcomes is not None:
+                outcomes.setdefault(task, []).append(dict(attempt=attempt, outcome="pending"))
         elif kind in ("ollama_cleanup_absent", "ollama_cleanup_retained") and active == (task, attempt):
+            if outcomes is not None:
+                outcomes[task][-1]["outcome"] = kind.removeprefix("ollama_cleanup_")
             active = None
         else:
             raise ValueError("inconsistent cleanup result")
@@ -344,7 +348,11 @@ def workspace_snapshot(path):
     from . import projects, telemetry
     with readonly(path) as db:
         rows = _jobs(db, details=True, installs_only=False)
-        summary = _summary(path, db)
+        outcomes = {}
+        summary = _summary(path, db, cleanup_outcomes=outcomes)
+        for row in rows:
+            if row["id"] in outcomes:
+                row["installation"]["cleanup_history"] = outcomes[row["id"]]
         enabled = {room["id"] for room in summary["rooms"] if room["enabled"]}
         writes = "cpu_difference" in enabled
         listing = projects.listing_snapshot(db) if writes else []
@@ -353,7 +361,7 @@ def workspace_snapshot(path):
             "projects": listing, "remote_configurable": False, "workbench": summary}
 
 
-def _summary(path, db):
+def _summary(path, db, *, cleanup_outcomes=None):
     from . import cpu, dialogue, document_domain, installation, nodes, telemetry
 
     def enabled(module):
@@ -388,7 +396,7 @@ def _summary(path, db):
         ).fetchall()
     ]
     pause_reasons = []
-    pending = cleanup_pending(db)
+    pending = cleanup_pending(db, outcomes=cleanup_outcomes)
     if pending:
         pause_reasons.append("ollama_cleanup")
         unresolved_ids.append(pending[0])
