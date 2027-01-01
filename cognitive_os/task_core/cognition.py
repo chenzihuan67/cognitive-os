@@ -93,10 +93,13 @@ def _verify_edits(body):
         if _seal({**original, "edits": edits})["entry_digest"] != history[0]["digest"]:
             raise ValueError("status does not bind revised note")
     for index, edit in enumerate(edits):
-        if (type(edit) is not dict or set(edit) != {"previous", "content", "reason", "at_ns"}
+        if (type(edit) is not dict or set(edit) - {"feedback"} != {"previous", "content", "reason", "at_ns"}
                 or type(edit["content"]) is not str or type(edit["reason"]) is not str
                 or not 1 <= len(edit["reason"].strip()) <= 512 or type(edit["at_ns"]) is not int):
             raise ValueError("invalid revision")
+        original.pop("feedback", None)
+        if "feedback" in edit:
+            original["feedback"] = edit["feedback"]
         original["content"] = edit["content"]
         if index:
             original["edits"] = edits[:index]
@@ -104,11 +107,11 @@ def _verify_edits(body):
             raise ValueError("broken revision history")
 
 
-def _revise(path, item, args):
+def _revise(path, item, args, *, feedback=None):
     content, reason = args["content"], args["reason"]
     if item["status"] != "active" or args["confirmed"] is not True:
         raise PermissionError("active note and explicit confirmation required")
-    if (type(content) is not str or not content.strip() or content.strip() == item["content"]
+    if (type(content) is not str or not content.strip() or (content.strip() == item["content"] and feedback is None)
             or len(content.encode()) > MAX_BODY_BYTES or type(reason) is not str
             or not 1 <= len(reason.strip()) <= 512):
         raise ValueError("changed content and reason required")
@@ -116,6 +119,10 @@ def _revise(path, item, args):
     expected = body.pop("entry_digest")
     body["edits"] = [*body.get("edits", []), dict(previous=expected, content=item["content"],
                                                  reason=reason.strip(), at_ns=time.time_ns())]
+    if "feedback" in body:
+        body["edits"][-1]["feedback"] = body.pop("feedback")
+    if feedback is not None:
+        body["feedback"] = feedback
     body["content"] = content.strip()
     _verify_edits(body)
     return _write_record(path, item["id"], _seal(body), expected=expected)
@@ -275,15 +282,22 @@ def _compare(path, item):
                 duplicate_documents=duplicates, rule_digest=item["entry_digest"], automatic_application=False)
 
 
-def _trial(path, item, labels, sample_digest):
-    """One explicit nearest-neighbour experiment. No saved fit or automatic filtering."""
-    from . import integer
+def _trial(path, item, labels, sample_digest, *, reuse=False):
+    """Rebuild the classifier from verified local examples. Never filter automatically."""
     comparison = _compare(path, item)
-    if sample_digest != comparison["sample_digest"]:
+    if not reuse and sample_digest != comparison["sample_digest"]:
         raise PermissionError("comparison changed")
     if comparison["truncated"] or type(labels) is not list or not 4 <= len(labels) <= 20:
         raise ValueError("need a bounded complete sample")
     hits = {(h["task"], h["index"]): h for h in comparison["additional"]}
+    result = _classify(item, hits, labels)
+    if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+        raise PermissionError("suggestion changed")
+    return result
+
+
+def _classify(item, hits, labels):
+    from . import integer
     alias = item["retrieval"]["alias"].casefold()
 
     def features(text):
@@ -338,9 +352,8 @@ def _trial(path, item, labels, sample_digest):
             metric = ("uncertain" if outcome is None else "correct" if truth == outcome
                       else "missed" if truth else "false_positive")
             counts[metric] += 1
-        rows.append(dict(task=key[0], index=key[1], predicted=outcome, held_out=key in training))
-    if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
-        raise PermissionError("suggestion changed")
+        rows.append(dict(task=key[0], index=key[1], predicted=outcome, held_out=key in training,
+                         source_label=hit["source_label"], location=hit["location"], text=hit["text"]))
     return dict(counts, baseline_false_positive=len(training)-positives, samples=len(training),
                 rows=rows, automatic_application=False)
 
@@ -394,14 +407,28 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "trial_alias"):
+    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["trial_alias"] = ("labels", "sample_digest")
+        extra["save_alias"] = ("labels", "sample_digest", "confirmed", "reason")
         _fields(args, "id", "expected", *extra.get(op, ()))
         item = read_entry(path, args["id"])
         citation = item.get("citation")
         if not citation or item["entry_digest"] != args["expected"]:
             raise PermissionError("stale or unrelated entry")
+        if op == "save_alias":
+            if args["confirmed"] is not True:
+                raise PermissionError("explicit long-term storage required")
+            _trial(path, item, args["labels"], args["sample_digest"])
+            feedback = dict(method="bigrams_v1", labels=args["labels"])
+            if item.get("feedback") == feedback:
+                raise ValueError("unchanged feedback")
+            return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
+        if op == "reuse_alias":
+            saved = item.get("feedback", {})
+            if saved.get("method") != "bigrams_v1":
+                raise PermissionError("no active saved feedback")
+            return _trial(path, item, saved["labels"], None, reuse=True)
         if op == "trial_alias":
             return _trial(path, item, args["labels"], args["sample_digest"])
         if op == "compare_alias":
@@ -434,6 +461,35 @@ def verify_archive(db, path):
         if any(link not in records or link == item["id"] for link in item["contradicts"]):
             raise ValueError("missing conflict evidence")
         task = item["task_id"]
+        for version in [item, *item.get("edits", [])]:
+            if "feedback" not in version:
+                continue
+            saved = version["feedback"]
+            if (not item.get("retrieval") or not item.get("edits") or type(saved) is not dict
+                    or set(saved) != {"method", "labels"} or saved["method"] != "bigrams_v1"
+                    or type(saved["labels"]) is not list or not 4 <= len(saved["labels"]) <= 20):
+                raise ValueError("invalid saved retrieval trial")
+            seen = {item["citation"]["content_digest"]}
+            hits = {}
+            for label in saved["labels"]:
+                if type(label) is not dict or "task" not in label or "index" not in label:
+                    raise ValueError("invalid saved label")
+                identifier(label["task"])
+                record = docs.read_record(db, path, *fetch(db, label["task"]))
+                index = label["index"]
+                integer(index, 0, len(record.get("units", ())) - 1)
+                raw = docs._read(docs._obj_path(path, "inputs", record["input_hash"]), record["input_hash"])
+                identity = digest(json.loads(raw)["text"].encode())
+                unit = record["units"][index]
+                text = unit["text"].casefold()
+                if (record["retention"] != "long_term" or record["state"] != "accepted" or identity in seen
+                        or item["retrieval"]["term"].casefold() in text
+                        or item["retrieval"]["alias"].casefold() not in text):
+                    raise ValueError("unbound saved label")
+                seen.add(identity)
+                hits[label["task"], index] = dict(artifact_digest=record["artifact_digest"], text=unit["text"],
+                                                   source_label=record["source_label"], location=unit["location"])
+            _classify(item, hits, saved["labels"])
         if "retrieval" in item and (not item.get("citation") or item["kind"] != "interpretation"):
             raise ValueError("unbound search suggestion")
         if task is None:

@@ -1039,6 +1039,7 @@ async function documentsPanel(list) {
       edits.forEach((edit, index) => {
         history.append(el("small", "第 " + (index + 1) + " 版 · 已替换"),
           el("p", edit.content), el("small", "修订理由 · " + edit.reason));
+        if (edit.feedback) history.append(el("small", "旧版标注 " + edit.feedback.labels.length + " 条，已停用。"));
       });
       row.append(history);
     }
@@ -1073,6 +1074,30 @@ async function documentsPanel(list) {
       if (note.status === "active") {
         const view = el("div", "");
         view.setAttribute("aria-live", "polite");
+        if (note.feedback) {
+          const reused = el("div", "");
+          const selected = note.feedback.labels;
+          row.append(el("small", "已长期保存 " + selected.length + " 条标注。修订正文会停用这组标注，旧版仍保留。"));
+          button(row, "用已存标注核对当前资料", async () => {
+            reused.replaceChildren();
+            let result;
+            try {
+              result = await request("sourceNote", {operation:"reuse_alias", ...ref});
+            } catch {
+              reused.textContent = "未能复用。请重新核查记录状态、原件及样本是否超出对照范围。";
+              return;
+            }
+            reused.append(el("small", "本次按已存标注计算，未更改检索。未标注结果需独立核实。"));
+            for (const r of result.rows) {
+              const saved = selected.find(l => l.task === r.task && l.index === r.index);
+              const label = saved ? (saved.relevant ? "已标相关" : "已标误中") : "未标注";
+              const verdict = r.predicted === null ? "不确定" : r.predicted ? "可能相关" : "可能误中";
+              reused.append(el("small", r.source_label + " · " + locationName(r.location) + " · " +
+                label + " · " + (r.held_out ? "留出核对" : "预测") + " · " + verdict), el("p", r.text));
+            }
+          });
+          row.append(reused);
+        }
         button(row, "对照其他长期资料", async () => {
           view.replaceChildren();
           const data = await request("sourceNote", {operation:"compare_alias", ...ref});
@@ -1105,7 +1130,7 @@ async function documentsPanel(list) {
           }
           if (feedback.length >= 4) {
             const outcome = el("div", "");
-            view.append(el("small", "每份原件只选一条，相关和误中各至少两份。按相邻字符相似度试算，逐份排除自身后验证。标注不保存，不改日常检索。"));
+            view.append(el("small", "每份原件只选一条，相关和误中各至少两份。按相邻字符相似度试算，逐份排除自身后验证。试算不保存标注，不改日常检索。"));
             let revision = 0;
             for (const {control} of feedback) control.onchange = () => {
               revision++;
@@ -1141,6 +1166,18 @@ async function documentsPanel(list) {
                   hit.source_label + " · " + locationName(hit.location) + " · " + verdict));
               }
               outcome.append(el("small", "未标注预测不计入正确数。同一原件其他条目及重复特征不另作预测。"));
+              if (edits.length >= 32) return;
+              const why = input(outcome, "标注保存理由");
+              const agree = input(outcome, "确认长期保存标注和来源引用，保留旧版本", "checkbox");
+              button(outcome, "保存本次标注", async () => {
+                if (!agree.checked || !why.value.trim() || revision !== snapshot) {
+                  status.textContent = "请填写理由并确认长期保存。";
+                  return;
+                }
+                await request("sourceNote", {operation:"save_alias", ...ref, labels,
+                  sample_digest:data.sample_digest, reason:why.value.trim(), confirmed:true});
+                await reload();
+              });
             });
             view.append(outcome);
           }

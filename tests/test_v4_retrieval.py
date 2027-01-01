@@ -122,3 +122,53 @@ class Retrieval(unittest.TestCase):
         self.post(operation="status", **ref, new_status="retracted", reason="撤回", confirmed=True)
         with self.assertRaises(PermissionError):
             trial(labels)
+
+    def test_frozen_labels_transfer_to_later_documents_then_exit(self):
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("ranking query", "ranking retrieval", "红外信号", "红外光谱")):
+            self.accept(f"doc{i}", "IR " + text)
+        snapshot = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="ranking" in h["text"]) for h in snapshot["additional"]]
+        args = dict(operation="save_alias", labels=labels, sample_digest=snapshot["sample_digest"],
+                    reason="日后试算", **ref)
+        with self.assertRaises(PermissionError):
+            self.post(**args, confirmed=False)
+        saved = self.post(**args, confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.post(**args, confirmed=True)
+        plus = self.accept("later", "IR ranking update")
+        minus = self.accept("noise", "IR 红外图谱")
+        self.accept("tmp", "IR ranking temp", "temporary_study")
+        self.app = CoreWorkspace(self.core.path)
+        ref["expected"] = saved["entry_digest"]
+        result = self.post(operation="reuse_alias", **ref)
+        self.assertEqual({r["task"]: r["predicted"] for r in result["rows"] if not r["held_out"]},
+                         {plus: True, minus: False})
+        pkg = self.root / "cold"
+        anchor = instance_archive.build(self.config.parent, pkg)
+        from tests.probe_v4_continuity import restore
+        restored = restore(self.root, pkg, anchor, "copy").path
+        packed = self.root / "copy" / "data" / self.core.path.relative_to(self.config.parent)
+        with self.assertRaises(PermissionError):
+            CoreWorkspace(packed).local_request("sourceNote", dict(operation="reuse_alias", **ref))
+        self.assertEqual(CoreWorkspace(restored).local_request("sourceNote", dict(operation="reuse_alias", **ref)),
+                         result)
+        import json
+        from cognitive_os.task_core import cognition
+        changed = cognition.read_entry(restored, rule["id"])
+        changed.pop("entry_digest")
+        changed["feedback"]["labels"][0]["artifact_digest"] = "0" * 64
+        cognition._record_path(restored, rule["id"]).write_text(json.dumps(cognition._seal(changed)))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.root / "copy-live", self.root / "bad")
+        updated = self.post(operation="revise", **ref, content="重新核对", reason="改变解释", confirmed=True)
+        self.assertNotIn("feedback", updated)
+        self.assertEqual(updated["edits"][-1]["feedback"], saved["feedback"])
+        for version in [saved, updated]:
+            with self.assertRaises(PermissionError):
+                self.post(operation="reuse_alias", id=rule["id"], expected=version["entry_digest"])
+        self.post(operation="status", id=rule["id"], expected=updated["entry_digest"],
+                  new_status="retired", reason="停止", confirmed=True)
+        instance_archive.build(self.config.parent, self.root / "retired")
