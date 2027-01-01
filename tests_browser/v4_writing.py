@@ -186,6 +186,34 @@ def main():
             expect(library).to_contain_text("无法核对两轮成果")
             expect(library.locator("mark")).to_have_count(0)
             expect(editor).to_have_value("本页编辑待保存")
+            fourth = env.post("writing_list", **ref)["head"]
+            mixed = "原文\r\n第二段\r第三段\n🧭"
+            fifth = env.post("writing_save", **ref, text=mixed, previous=fourth,
+                             previous_withdrawn=False, confirmed=True)
+            page.reload()
+            click("打开文字成果")
+            expect(editor).to_have_value("原文\n第二段\n第三段\n🧭")
+            expect(row).to_contain_text("原样另存保留原换行")
+            click("保存文字新版本")
+            expect(row).to_contain_text("未提交新版本")
+            assert env.post("writing_list", **ref)["head"] == fifth["id"]
+            lookup()
+            prompts = []
+            page.once("dialog", lambda d: (prompts.append(d.message), d.dismiss()))
+            click("暂存当前编辑")
+            assert "统一为 LF" in prompts[0]
+            editor.fill("另一个方向")
+            click("保存文字新版本", True)
+            expect(row).to_contain_text("文字成果 · 6 版")
+            click("读取第 5 版")
+            expect(row).to_contain_text("从第 5 版继续编辑")
+            click("打开文字成果")
+            expect(row).to_contain_text("已恢复本页未保存文字")
+            click("保存文字新版本", True)
+            expect(row).to_contain_text("文字成果 · 7 版")
+            with page.expect_download() as exact:
+                click("下载第 7 版正文")
+            assert exact.value.path().read_bytes() == mixed.encode()
             assert len(env.calls) == 2
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 800})

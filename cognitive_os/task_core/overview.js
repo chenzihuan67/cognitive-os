@@ -1028,13 +1028,24 @@ function writingEditor(row, turn) {
     editor.rows = 6;
     editor.cols = 20;
     editor.setAttribute("aria-label", "成果正文");
-    editor.value = original;
-    editor.oninput = () => writingDrafts.set(turn.task, {base, text:editor.value});
+    // A textarea exposes only LF. Preserve the source until the user edits it.
+    let sourceText, displayed;
+    const ending = el("small", "");
+    const bodyText = () => editor.value === displayed ? sourceText : editor.value;
+    function loadBody(text) {
+      sourceText = text;
+      editor.value = text;
+      displayed = editor.value;
+      ending.textContent = text === displayed ? "" :
+        "原文含 CR 或 CRLF 换行。原样另存保留原换行，编辑后或跨页暂存统一为 LF。";
+    }
+    loadBody(original);
+    editor.oninput = () => writingDrafts.set(turn.task, {base, text:bodyText()});
     const notice = el("small", saved !== undefined ? "已恢复本页未保存文字，请核对最新版本。" :
       withdrawn ? "最新版已撤回，当前从原回复重新起草。" : "保留原回复。修改仅用于文字成果。");
     if (receipt) notice.textContent = receipt + notice.textContent;
     notice.setAttribute("aria-live", "polite");
-    panel.replaceChildren(el("strong", "文字成果 · " + versions.length + " 版"), notice, editor,
+    panel.replaceChildren(el("strong", "文字成果 · " + versions.length + " 版"), notice, ending, editor,
       el("small", "最多 32 KiB。未暂存的编辑仅留本页，重载即清除。撤回停用本版读取、下载和续修。保留历史，已保存的衍生版本及下载文件不受影响。"));
     const stash = el("details", "");
     const controls = el("div", "", "row");
@@ -1060,7 +1071,8 @@ function writingEditor(row, turn) {
               message.textContent = "请填写正文，最多 32 KiB。";
               return;
             }
-            if (!confirm("将当前编辑暂存到本机服务内存？同一工作台会话可取回。")) return;
+            if (!confirm((bodyText() !== text ? "暂存会把原文换行统一为 LF。" : "") +
+                "将当前编辑暂存到本机服务内存？同一工作台会话可取回。")) return;
             try {
               await use("save", {text, based_on:base});
               await checkEdit();
@@ -1082,7 +1094,7 @@ function writingEditor(row, turn) {
               }
               if (edit.based_on && !versions.some(v => v.id === edit.based_on && !v.withdrawn)) throw Error();
               base = edit.based_on;
-              editor.value = edit.text;
+              loadBody(edit.text);
               editor.dispatchEvent(new Event("input"));
               notice.textContent = "已取回暂存编辑，尚未另存为版本。";
               message.textContent = "";
@@ -1118,7 +1130,11 @@ function writingEditor(row, turn) {
         notice.textContent = "草稿所用版本已撤回。请读取有效版本或放弃本页编辑。";
         return;
       }
-      const text = editor.value;
+      const text = bodyText();
+      if (head && !withdrawn && base === head && !saved && text === original) {
+        notice.textContent = "正文与打开时的最新版相同，未提交新版本。";
+        return;
+      }
       if (!text.trim() || new TextEncoder().encode(text).length > 32768) {
         notice.textContent = "请填写正文，最多 32 KiB。";
         return;
@@ -1176,7 +1192,7 @@ function writingEditor(row, turn) {
         if (writingDrafts.has(turn.task) && !confirm("替换当前未保存的编辑？")) return;
         const data = await read(v.id);
         if (before !== editor.value || !editor.isConnected) return;
-        editor.value = data.text;
+        loadBody(data.text);
         base = v.id;
         editor.dispatchEvent(new Event("input"));
         notice.textContent = "从" + label + "继续编辑，保存将新增版本。";
