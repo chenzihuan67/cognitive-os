@@ -368,7 +368,7 @@ function finishNavigation(list) {
   for (const [id, label] of [
     ["writingLibrary", "文字成果查找"], ["projectPicker", "计算项目管理"], ["projectResults", "已验收计算"],
     ["ownerSession", "本机计算管家"], ["ownerGoals", "长期目标管理"],
-    ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
+    ["noteFinder", "查找有效记录"], ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
     ["deviceHistory", "设备采样记录"],
   ]) {
     const destination = list.querySelector("#" + id);
@@ -1412,6 +1412,52 @@ async function documentsPanel(list) {
   if (notes.length) card.append(el("strong", "我的记录与来源"));
   const available = notes.filter(n => n.status === "active");
   const noteRows = new Map();
+  if (available.length) {
+    const finder = el("details", "");
+    finder.id = "noteFinder";
+    finder.append(el("summary", "查找有效记录"), el("small", "查当前正文，区分大小写。只列有效记录，定位时重新核对来源。"));
+    const field = input(finder, "有效记录关键词", "search");
+    field.maxLength = 80;
+    field.autocomplete = "off";
+    const kind = options(finder, "筛选记录类型", {all:"全部类型", ...noteKinds});
+    const hits = el("div", "", "row");
+    hits.setAttribute("aria-live", "polite");
+    let serial = 0;
+    finder.oninput = () => { serial++; hits.replaceChildren(); };
+    const byKey = new Map(available.map(n => [n.id, n]));
+    async function search(page=1, snapshot) {
+      const stamp = ++serial;
+      hits.replaceChildren();
+      try {
+        const result = await request("sourceNote", {operation:"find_notes", query:field.value,
+          kind:kind.value, page, snapshot});
+        if (stamp !== serial) return;
+        if (!result.items.every(r => byKey.get(r.id)?.entry_digest === r.expected)) throw Error();
+        hits.append(el("small", "匹配有效记录 " + result.total + " 条 · 第 " + page + "/" + result.pages + " 页"));
+        if (page > 1) button(hits, "上一页记录", () => search(page-1, result.snapshot));
+        if (page < result.pages) button(hits, "下一页记录", () => search(page+1, result.snapshot));
+        for (const ref of result.items) {
+          const n = byKey.get(ref.id);
+          const row = el("div", "", "row");
+          row.append(el("small", noteKinds[n.kind] + " · " + n.source_ref + " · " + n.content.slice(0,64)));
+          button(row, "核对并定位记录", async () => {
+            try {
+              await request("sourceNote", {operation:"source", ...ref});
+              if (stamp === serial) focusSection(noteRows.get(n.id));
+            } catch {
+              if (stamp === serial) hits.textContent = "来源或记录已变化，请刷新后重查。";
+            }
+          });
+          hits.append(row);
+        }
+      } catch {
+        if (stamp === serial) hits.textContent = "请填写关键词。记录变化后请刷新重查。";
+      }
+    }
+    button(finder, "检索有效正文", () => search());
+    finder.append(hits);
+    card.append(finder);
+  }
   if (available.some(note => note.retrieval)) {
     const box = el("details", "");
     box.id = "aliasDirectory";

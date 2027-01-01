@@ -619,6 +619,37 @@ def _label_example(path, item, args):
                    feedback=dict(method="bigrams_v1", labels=labels, goal=goal))
 
 
+def _find_notes(path, args):
+    """Search live cited bodies. Never persist a second index or return old text."""
+    from . import integer
+    from ..file_retrieval import query_text, matches
+    query = query_text(args["query"])
+    page = args.get("page", 1)
+    integer(page)
+    kind = args.get("kind", "all")
+    if kind not in ("all", "fact", "interpretation", "opinion"):
+        raise ValueError("unknown note type")
+
+    def catalog():
+        with inspection.selecting(path):
+            return [n for n in reversed(list_entries(path, status="active"))
+                    if n.get("citation") and kind in ("all", n["kind"])]
+
+    notes = catalog()
+    refs = [dict(id=n["id"], expected=n["entry_digest"]) for n in notes]
+    stamp = digest(json.dumps([query, kind, refs], sort_keys=True).encode())
+    if (page != 1 or "snapshot" in args) and args.get("snapshot") != stamp:
+        raise PermissionError("note selection changed")
+    indices, _ = matches([dict(text=n["content"]) for n in notes], query)
+    pages = max(1, (len(indices)+19)//20)
+    if page > pages:
+        raise ValueError("invalid note page")
+    if notes != catalog():
+        raise PermissionError("notes changed during search")
+    return dict(items=[refs[i] for i in indices[(page-1)*20:page*20]],
+                total=len(indices), pages=pages, snapshot=stamp)
+
+
 def command(path, args):
     """Local owner notes only. No free-form provenance, arbitrary task or auto-promotion."""
     from . import document_domain as docs
@@ -632,6 +663,9 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
+    if op == "find_notes":
+        _fields(args, "query", optional=("kind", "page", "snapshot"))
+        return _find_notes(path, args)
     if op == "resolve_alias":
         from ..goal_binding import exact_aliases
         _fields(args, "query")
@@ -798,6 +832,8 @@ def command(path, args):
             if docs.inspect(path, item["task_id"])["retention"] != "long_term":
                 raise PermissionError("long term source required")
             return _revise(path, item, args)
+        if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+            raise PermissionError("note changed during source lookup")
         return source
     raise ValueError("unknown note operation")
 

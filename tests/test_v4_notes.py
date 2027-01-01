@@ -86,6 +86,35 @@ class OwnerNotes(unittest.TestCase):
             with self.assertRaises(ValueError):
                 instance_archive.build(self.config.parent, self.root / f"invalid{i}")
 
+    def test_search_active_notes_pages_literals_and_concurrent_changes(self):
+        from unittest.mock import patch
+        from cognitive_os import file_retrieval
+        source = self.prepare()
+        notes = [self.post(dict(source, content=f'月 "OR" * {i}')) for i in range(21)]
+        self.post(dict(source, content="月", kind="opinion"))
+        query = dict(operation="find_notes", query='月 "OR" *', kind="interpretation")
+        result = self.post(query)
+        self.assertEqual((result["total"], result["pages"], len(result["items"])), (21, 2, 20))
+        self.assertEqual(self.post(dict(query, query="月", kind="opinion"))["total"], 1)
+        self.assertEqual(self.post(dict(query, query="or"))["total"], 0)
+        last = dict(query, page=2, snapshot=result["snapshot"])
+        ref, = self.post(last)["items"]
+        self.assertEqual(ref, dict(id=notes[0]["id"], expected=notes[0]["entry_digest"]))
+        for bad in (dict(last, query="月"), dict(last, kind="all"), dict(query, page=2),
+                    dict(query, page=False), dict(query, kind="owner_goal"), dict(query, query=" ")):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(bad)
+        matches = file_retrieval.matches
+        def withdraw(*a):
+            self.post(dict(operation="status", **ref, new_status="retracted", reason="changed", confirmed=True))
+            return matches(*a)
+        with patch.object(file_retrieval, "matches", withdraw), self.assertRaises(PermissionError):
+            self.post(query)
+        with self.assertRaises(PermissionError):
+            self.post(last)
+        self.assertEqual(self.post(query)["total"], 20)
+        self.assertEqual(self.post(dict(query, query="月", kind="all"))["total"], 21)
+
     def test_no_persistent_note_from_temporary(self):
         with self.assertRaises(PermissionError):
             self.post(self.prepare("temporary_study"))

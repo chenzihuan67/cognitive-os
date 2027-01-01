@@ -1275,6 +1275,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 03,07,08,09,14,34,37,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-40c · 从工作台查找有效记录
+
+按本人核实的事实、解释或意见筛选，字面匹配当前有效正文，按新到旧每页 20 条。沿用旧检索的内存 FTS5 与短查询直接匹配。命中只返回记录及版本引用，两次核对选择集，定位前回查原件并再核对版本。无持久索引，撤回和跨页换版拒绝。test_v4_notes、test_v4_retrieval、test_v4_goals 共 31 项、JS 411、Chromium v4_documents 通过，覆盖并发撤回、跨页、特殊字符和键盘定位。大库和跨项目仍待验。
+
+关联原需求 03,06,07,09,15,33,34,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 d30a782f621df670db3895987ae36fb7f861f6ba。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 40 有效记录正文检索与来源定位，以及 60/61 独立回归。
+上一笔已回读提交 62d53deb7ffff32d21fb72a9f60d97623266a48a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/61 固定 R13 结果及 18/20 官方离线契约核对。
