@@ -3984,7 +3984,7 @@ function ownerSessionPanel(list, state, project) {
     card.dataset.batch = state.batch;
     const report = el("div", "", "row");
     report.setAttribute("aria-live", "polite");
-    card.append(el("small", "只核对本次会话最近勾选任务的当前账本状态。不会续领或自动验收，重开宿主后请查任务清单。"));
+    card.append(el("small", "只核对本次会话最近勾选任务的当前账本状态。不会续领或自动验收，重开宿主前可下载勾选清单，稍后只读核对。"));
     button(card, "核对最近一批状态", async () => {
       report.replaceChildren();
       try {
@@ -4016,6 +4016,62 @@ function ownerSessionPanel(list, state, project) {
     });
     card.append(report);
   }
+  const references = el("details", "");
+  references.append(el("summary", "跨会话查勾选清单"),
+    el("small", "在新批次覆盖或关闭宿主前下载。清单未加密，只含格式、任务编号和摘要。重开后请在原项目核对，仅显示当前账本状态。摘要不证明来源或派发，不会续领或验收。"));
+  const feedback = el("div", "", "row");
+  feedback.setAttribute("aria-live", "polite");
+  const scope = {session:state.session, project, confirmed:true};
+  if (state.batch && state.batch_project === project) {
+    button(references, "下载最近勾选清单", async () => {
+      if (!confirm("下载最近勾选的任务编号与摘要？副本未加密，请仅在本人设备保管。")) return;
+      feedback.replaceChildren();
+      try {
+        const data = await call({...scope, operation:"selection_refs", batch:state.batch});
+        if (!references.isConnected) return;
+        const link = el("a", "");
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:"application/json"}));
+        link.download = "selection-" + data.digest.slice(0,12) + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      } catch {
+        feedback.textContent = "无法确认最近勾选，请刷新核对。";
+      }
+    });
+  }
+  const picker = el("input", "");
+  picker.type = "file";
+  picker.setAttribute("aria-label", "选择勾选清单");
+  references.append(picker);
+  picker.accept = ".json";
+  picker.onchange = () => feedback.replaceChildren();
+  button(references, "只读核对清单原单", async () => {
+    feedback.replaceChildren();
+    const file = picker.files[0];
+    try {
+      if (!file || !file.size || file.size > 4096) throw Error();
+      const raw = await file.text();
+      const data = JSON.parse(raw);
+      if (data.schema !== "owner-selection:1" || JSON.stringify(data) !== raw ||
+          Object.keys(data).sort().join() !== "digest,schema,tasks" ||
+          !Array.isArray(data.tasks) || !data.tasks.length || data.tasks.length > 64 ||
+          data.tasks.some(t => typeof t !== "string" || !/^[a-f0-9]{32}$/.test(t)) ||
+          typeof data.digest !== "string" || !/^[a-f0-9]{64}$/.test(data.digest)) throw Error();
+      if (picker.files[0] !== file || !references.isConnected) return;
+      const report = await call({...scope, operation:"inspect_refs", tasks:data.tasks, digest:data.digest});
+      if (picker.files[0] !== file || !references.isConnected) return;
+      if (!report.read_only || report.digest !== data.digest || report.items.length !== data.tasks.length ||
+          report.items.some((t,i) => t.task !== data.tasks[i])) throw Error();
+      feedback.append(el("strong", "清单原单 " + report.items.length + " 项 · 本次查询时"));
+      for (const t of report.items) {
+        feedback.append(el("small", t.task + " · " + (labels[t.state] || "状态待核对")));
+      }
+    } catch {
+      if (picker.files[0] === file) feedback.textContent = "清单无法核对，请检查文件、项目和当前会话。";
+    }
+  });
+  references.append(feedback);
+  card.append(references);
   const checkpoint = el("details", "");
   const token = el("input", "");
   token.setAttribute("aria-label", "默认接力包摘要");

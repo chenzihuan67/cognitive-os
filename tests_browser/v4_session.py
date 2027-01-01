@@ -1,5 +1,6 @@
 """Manual selection and stop while a disposable local calculation is in progress."""
 from contextlib import ExitStack
+import json
 import os
 from threading import Event
 from unittest.mock import patch
@@ -144,6 +145,13 @@ def main():
             expect(page.locator("[data-state=review]")).to_have_count(1)
             expect(page.locator("[data-state=queued]")).to_have_count(3)
             assert not env.core.resources("owner")
+            panel.get_by_text("跨会话查勾选清单", exact=True).click()
+            page.once("dialog", lambda d: d.accept())
+            with page.expect_download() as copy:
+                click("下载最近勾选清单")
+            refs = copy.value.path().read_bytes()
+            assert json.loads(refs)["tasks"] == [item["task"] for item in items[:2]]
+            assert set(json.loads(refs)) == {"schema", "tasks", "digest"}
             # A new host session for the same principal inherits the prior charge.
             env.http.remote_access.app.owner_session = stack.enter_context(OwnerSession(
                 env.core.path, revision="f"*40, principal=Principal("test", "local", max_budget_units=1)))
@@ -154,6 +162,22 @@ def main():
             expect(panel).to_contain_text("未能复核最新接力包，未下载")
             page.reload()
             panel.get_by_text("核对本机接力包", exact=True).click()
+            panel.get_by_text("跨会话查勾选清单", exact=True).click()
+            picker = panel.get_by_label("选择勾选清单")
+            before = env.core.path.read_bytes()
+            picker.set_input_files(dict(name="refs.json", mimeType="application/json", buffer=refs))
+            click("只读核对清单原单")
+            expect(panel).to_contain_text("清单原单 2 项")
+            expect(panel).to_contain_text(items[0]["task"] + " · 待验收")
+            expect(panel).to_contain_text(items[1]["task"] + " · 已排队")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            bad = refs.replace(items[0]["task"].encode(), items[2]["task"].encode())
+            picker.set_input_files(dict(name="bad.json", mimeType="application/json", buffer=bad))
+            expect(panel).not_to_contain_text("清单原单 2 项")
+            click("只读核对清单原单")
+            expect(panel).to_contain_text("清单无法核对")
+            assert before == env.core.path.read_bytes()
+            panel.get_by_text("跨会话查勾选清单", exact=True).click()
             token.fill(checkpoint.decode())
             click("核对已有摘要")
             expect(panel).to_contain_text("本次核对一致")
