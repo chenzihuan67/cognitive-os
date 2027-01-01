@@ -10,7 +10,7 @@ import math
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Thread, enumerate as threads
 import time
 
 from playwright.sync_api import expect, sync_playwright
@@ -25,6 +25,27 @@ def counters():
         lines = Path("/proc/self", file).read_text().splitlines()
         return int(next(line.split()[1] for line in lines if line.startswith(name + ":")))
     return read("status", "VmRSS"), read("io", "write_bytes")
+
+
+def scheduled_ns(thread):
+    """Linux sum_exec_runtime of one known thread in this disposable process."""
+    assert thread.is_alive()
+    path = Path("/proc/self/task", str(thread.native_id), "schedstat")
+    try:
+        value = int(path.read_text().split()[0])
+    except (FileNotFoundError, PermissionError):
+        return None
+    assert thread.is_alive()
+    # Some kernels expose a stub even when per-thread accounting is disabled.
+    return value if value > 0 else None
+
+
+def thread_delta(before, thread):
+    after = scheduled_ns(thread)
+    if before is None or after is None:
+        return None
+    assert after >= before
+    return round((after - before) / 1e6, 6)
 
 
 def browser_cpu(session):
@@ -128,6 +149,7 @@ def main():
         polls = 0
         if args.panel:
             from tests.v4_lab import LAB_POLL_SECONDS
+        if extended:
             original_actions = http.service_actions
 
             def count_poll():
@@ -150,7 +172,7 @@ def main():
                 nonlocal page_requests
                 page_requests += 1
 
-            if args.panel:
+            if extended:
                 page.on("request", count_request)
             page.goto(url)
             expect(page.get_by_label("被减数")).to_be_visible()
@@ -159,6 +181,8 @@ def main():
             page.wait_for_timeout(2000)
             assert requests > 0
             windows = []
+            if extended:
+                worker, = [t for t in threads() if t.name.startswith("owner-local_")]
             for _ in range(3):
                 connections = requests
                 initial_requests = page_requests
@@ -166,6 +190,8 @@ def main():
                 rss, writes = counters()
                 if extended:
                     before = browser_cpu(session)
+                    worker_start = scheduled_ns(worker)
+                    server_start = scheduled_ns(thread)
                 start = time.monotonic_ns()
                 cpu_start = time.process_time_ns()
                 main_start = time.thread_time_ns()
@@ -179,13 +205,14 @@ def main():
                                     single_core_pct=round(100 * used / elapsed, 4),
                                     rss_kib=[rss, rss_end], write_bytes=writes_end - writes,
                                     connections=requests - connections))
-                if args.panel:
+                if extended:
                     assert page_requests == initial_requests
                     windows[-1].update(server_cycles=polls-initial_polls,
+                                       owner_worker_ms=thread_delta(worker_start, worker),
+                                       server_thread_ms=thread_delta(server_start, thread),
                                        page_requests=page_requests-initial_requests,
                                        main_thread_ms=round(main_used / 1e6, 3),
                                        other_threads_ms=round((used-main_used) / 1e6, 3))
-                if extended:
                     browser_ms = delta(before, browser_cpu(session))
                     windows[-1].update(chromium_cpu_ms=browser_ms,
                                        chromium_single_core_pct=None if browser_ms is None else
