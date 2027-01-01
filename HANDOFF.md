@@ -1615,6 +1615,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 03,08,12,16,17,37,39,41,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-37j / 40e · 已清场经验独立停用
+
+本人查看后可确认停用，逐次核对原任务、输入及成果摘要、经验文字摘要和清场记录。当前版详情、列表及检索不再返回已停用正文，冷备保留原始核验记录并单列停用数。历史程序、已打开页面和旧副本可能仍显示内容，非物理擦除。tests.test_v4_clearance、test_b4_documents_assets、test_v4_sources、test_v4_portability、test_v4_csv 共 36 项，node --check 和 Chromium v4_documents 通过。覆盖取消确认、记录失败回滚、旧快照、重放、损坏退役记录与恢复核对。
+
+关联原需求 02,03,08,12,14,17,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c63d75cb7b4d0b1ddcc673ec8c6fa1a98fe15734。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37、40 经验查看和使用范围，核查跨用途引用与退出。
+上一笔已回读提交 61cc40ebcbfa123da8a0f8d6d78823980892ca2c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 39、15 目标登记与独立分支断线后的重复提交。

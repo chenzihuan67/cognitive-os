@@ -31,6 +31,46 @@ class Clearance(unittest.TestCase):
     def clear(self, info):
         return docs.clear_originals(self.core, info["task"], abstract_note="verify source first", confirmed=True)
 
+    def test_study_retirement_is_bound_to_cleared_note_and_replayed_on_restore(self):
+        from cognitive_os.task_core import digest
+        from tests.probe_v4_cold_replay import rehearse
+        first = self.create()
+        args = dict(operation="study_note", task=first["task"], input_hash=first["input_hash"],
+                    artifact_digest=first["artifact_digest"])
+        retire = dict(args, operation="retire_study", note_digest=digest(b"verify source first"), confirmed=True)
+        def command(**changes):
+            return docs.command(self.core.path, dict(retire, **changes))
+        with self.assertRaises(PermissionError):
+            command()
+        self.clear(first)
+        for invalid in (dict(note_digest="0"*64), dict(input_hash="0"*64),
+                        dict(artifact_digest="0"*64), dict(confirmed=1)):
+            with self.assertRaises(PermissionError):
+                command(**invalid)
+        with patch.object(docs, "event", side_effect=OSError), self.assertRaises(OSError):
+            command()
+        self.assertEqual(docs.command(self.core.path, args)["note"], "verify source first")
+        search = docs.find_study_notes(self.core.path, "verify")
+        self.assertTrue(command()["retired"])
+        with self.assertRaises(PermissionError):
+            command()
+        with self.assertRaises(PermissionError):
+            docs.find_study_notes(self.core.path, "verify", snapshot=search["snapshot"])
+        self.assertEqual(docs.find_study_notes(self.core.path, "verify")["total"], 0)
+        self.assertNotIn("verify source first", str(docs.list_documents(self.core.path)))
+        self.assertNotIn("abstract_note", self.clear(first))
+        package = self.root / "retired"
+        anchor = instance_archive.build(self.config.parent, package)
+        counts = rehearse(package, anchor)["counts"]
+        self.assertEqual((counts["retired_studies"], counts["study_abstracts"]), (1, 0))
+        with self.assertRaises(PermissionError):
+            docs.study_note(package/"data"/instance_archive.TASK_CORE, first["task"],
+                            input_hash=first["input_hash"], artifact_digest=first["artifact_digest"])
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET receipt_ref=? WHERE kind='study_retired'", ("0"*64,))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "broken")
+
     def test_only_finished_studies_searchable_by_explicit_phrase(self):
         def find(query="VERIFY source", **kw):
             return docs.command(self.core.path, dict(operation="find_study_notes", query=query, **kw))

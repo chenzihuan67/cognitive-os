@@ -212,6 +212,14 @@ def read_record(db, path, row, spec):
     marker = _obj_path(path, "abstracts", task)
     proof = db.execute("""SELECT receipt_ref,kind FROM events WHERE task=?
                           AND kind IN ('study_clearance','delegation_clearance','refusal_clearance')""", (task,)).fetchall()
+    retired = db.execute("""SELECT receipt_ref,attempt,seq FROM events
+                            WHERE task=? AND kind='study_retired'""", (task,)).fetchall()
+    if retired:
+        if (len(retired) != 1 or len(proof) != 1 or proof[0][1] != "study_clearance"
+                or retired[0][0] != proof[0][0] or retired[0][1] is not None
+                or not db.execute("SELECT 1 FROM events WHERE task=? AND kind='study_clearance' AND seq<?",
+                                  (task, retired[0][2])).fetchone()):
+            raise ValueError("invalid study retirement")
     if row["state"] == "failed":
         rejected = db.execute("SELECT evidence_hash FROM stops WHERE attempt=? AND source='parser_rejected'",
                               (row["current_attempt"],)).fetchone()
@@ -248,6 +256,8 @@ def read_record(db, path, row, spec):
         payload = _read(marker, proof[0][0])
         body = json.loads(payload)
         mode = "pure_delegation" if proof[0][1] == "delegation_clearance" else "temporary_study"
+        if mode == "temporary_study" and _study_record(body, body["abstract_note"]) != payload:
+            raise ValueError("invalid study record")
         if mode == "pure_delegation" and _delegation_record(body) != payload:
             raise ValueError("unexpected delegated content")
         if (body["task"] != task or body["retention"] != mode
@@ -274,7 +284,11 @@ def read_record(db, path, row, spec):
     if artifact:
         info["artifact_digest"] = artifact["digest"]
         if proof or legacy:
-            if info["retention"] == "temporary_study":
+            if retired:
+                if pending:
+                    raise ValueError("retired study has surviving originals")
+                info["study_retired"] = True
+            elif info["retention"] == "temporary_study":
                 info["abstract_note"] = body["abstract_note"]
         elif not pending:
             extracted = json.loads(_read(output, artifact["digest"]))
@@ -467,7 +481,7 @@ def find_study_notes(path, query, *, page=1, snapshot=None):
         for task, receipt in db.execute(
                 "SELECT task, receipt_ref FROM events WHERE kind='study_clearance' ORDER BY seq DESC"):
             info = read_record(db, path, *fetch(db, task))
-            if info["retention"] != "temporary_study" or not info["originals_cleared"]:
+            if info["retention"] != "temporary_study" or not info["originals_cleared"] or info.get("study_retired"):
                 continue
             note = info["abstract_note"]
             if digest(_study_record(info, note)) != receipt:
@@ -494,7 +508,7 @@ def study_note(path, task, *, input_hash, artifact_digest):
         info = inspect(path, task)
         if (info["state"] != "accepted" or info["retention"] != "temporary_study"
                 or info["input_hash"] != input_hash or info["artifact_digest"] != artifact_digest
-                or not (info["originals_cleared"] or info["clearance_pending"])):
+                or info.get("study_retired") or not (info["originals_cleared"] or info["clearance_pending"])):
             raise PermissionError("no retained study note")
         marker = plain(_obj_path(path, "abstracts", task))
         if not marker.is_file() or marker.stat().st_nlink != 1 or marker.stat().st_size > 16384:
@@ -1055,6 +1069,19 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         _fields(args, "task", "input_hash", "artifact_digest", "confirmed")
         return clear_delegation(core, args["task"], input_hash=args["input_hash"],
                                 artifact_digest=args["artifact_digest"], confirmed=args["confirmed"])
+    if op == "retire_study":
+        _fields(args, "task", "input_hash", "artifact_digest", "note_digest", "confirmed")
+        task = identifier(args["task"])
+        with selecting(path), core._transaction() as db:
+            db.row_factory = sqlite3.Row
+            info = read_record(db, path, *fetch(db, task))
+            if (args["confirmed"] is not True or info["state"] != "accepted" or not info["originals_cleared"]
+                    or "abstract_note" not in info or info["input_hash"] != args["input_hash"]
+                    or info["artifact_digest"] != args["artifact_digest"]
+                    or digest(info["abstract_note"].encode()) != args["note_digest"]):
+                raise PermissionError("confirmed active study required")
+            event(db, task, "study_retired", receipt=digest(_study_record(info, info["abstract_note"])))
+        return dict(task=task, retired=True)
     if op == "find_study_notes":
         _fields(args, "query", optional=("page", "snapshot"))
         return find_study_notes(path, args["query"], page=args.get("page", 1), snapshot=args.get("snapshot"))

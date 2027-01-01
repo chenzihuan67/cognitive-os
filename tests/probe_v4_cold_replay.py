@@ -17,8 +17,10 @@ def counts(path):
         writings, _ = writing.history(db, path)
         tables = results.history(db, path, verify=True)
         documents = []
+        retired = 0
         for row in db.execute("SELECT * FROM tasks WHERE workflow=?", (docs.FLOW,)):
             record = docs.read_record(db, path, row, json.loads(row["spec"]))
+            retired += int(record.get("study_retired", False))
             documents.append((record["originals_cleared"], "abstract_note" in record))
     entries = cognition.list_entries(path)
     goals = [e for e in entries if e["kind"] == "owner_goal"]
@@ -28,7 +30,7 @@ def counts(path):
 
     return dict(tasks=by_state, writing=versions(writings), csv=versions(tables),
                 documents=len(documents), cleared=sum(clear for clear, _ in documents),
-                study_abstracts=sum(clear and note for clear, note in documents),
+                retired_studies=retired, study_abstracts=sum(clear and note for clear, note in documents),
                 goals=len(goals), retired_goals=sum(g["status"] == "retired" for g in goals),
                 other_entries=len(entries)-len(goals))
 

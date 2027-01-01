@@ -2845,7 +2845,9 @@ async function documentsPanel(list) {
     if (doc.retention === "temporary_study" && doc.state === "accepted") {
       const saved = () => post({operation:"study_note", task, input_hash:doc.input_hash,
         artifact_digest:doc.artifact_digest});
-      if (doc.originals_cleared) {
+      if (doc.study_retired) {
+        row.append(el("small", "已清场，经验已停用。当前版本不再展示或检索，历史记录仍保留。"));
+      } else if (doc.originals_cleared) {
         row.append(el("small", "本次资料已清场，保留抽象记录及核验摘要。其他任务的副本不受影响。"));
         const retained = el("p", "");
         button(row, "查看保留的经验", async () => {
@@ -2853,6 +2855,12 @@ async function documentsPanel(list) {
           const data = await saved();
           if (!data.recorded || !data.cleared) throw Error();
           retained.textContent = data.note;
+          const noteDigest = await sha(new TextEncoder().encode(data.note));
+          button(retained, "停用这条经验", async () => {
+            if (!confirm("停止本版本的查看和检索？本操作不可撤销。保留历史核验记录，旧版程序、已有副本及已打开的页面仍可能显示内容。")) return;
+            await changeDoc({operation:"retire_study", task, input_hash:doc.input_hash,
+              artifact_digest:doc.artifact_digest, note_digest:noteDigest, confirmed:true});
+          });
         });
         button(row, "收起保留的经验", async () => { retained.textContent = ""; });
         row.append(retained);
