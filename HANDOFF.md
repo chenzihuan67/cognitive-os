@@ -1245,6 +1245,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 07,11,13,14,15，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-25g / 47g · 停止后按原勾选范围查账
+
+宿主只在会话内保留最近一次选择与批次号。工作台可按需核对当前项目这一批的统一账本状态，读取前后复核批次，拒绝旧会话、错项目和任意加项。停止后仅允许查账，已勾选不代表已派发。重开宿主须查任务清单。test_v4_continuation、test_v4_lab、test_v4_budget、test_v4_handoff 共 27 项、JS 411、Chromium v4_session 通过，320 像素实测运行中、停止后待验收与未派发并存。限本机差值计算。
+
+关联原需求 16,23,27,28,29,30,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 6024a29389dbdd7e7cafb9932f9a578355889746。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25/47 当前会话最近批次按项目核对及停止后追踪。
+上一笔已回读提交 66bb47ffe5c458b63334a1d7431b6df21bcad7f0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 03/04 队列快照和恢复边界检查。

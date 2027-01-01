@@ -55,6 +55,16 @@ def command(session, path, args):
     if op == "status":
         _fields(args)
         return session.status()
+    if op == "progress":
+        _fields(args, "session", "project", "batch")
+        if args["session"] != session.identity:
+            raise PermissionError("session changed")
+        project, batch = args["project"], args["batch"]
+        selected = session.selection(batch, project)
+        with inspection.readonly(path) as db:
+            items = [cpu.inspect(path, task, project=project, db=db, identity_only=True) for task in selected]
+        session.selection(batch, project)
+        return dict(batch=batch, items=items)
     if op == "preview":
         _fields(args, "project", optional=("page",))
     elif op == "wake":

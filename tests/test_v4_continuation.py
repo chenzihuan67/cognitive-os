@@ -190,7 +190,11 @@ print(json.dumps(cpu_batch.resume(inspection.existing(Path(sys.argv[1])), json.l
             with patch.object(inspection, "readonly", wraps=inspection.readonly) as read:
                 time.sleep(0.1)
                 read.assert_not_called()
+            first_batch = session.status()["batch"]
+            self.assertEqual(session.selection(first_batch, None), tuple(ids[:2]))
             again = session.wake(finished["checkpoint"], ids[2:], confirmed=True)
+            with self.assertRaises(PermissionError):
+                session.selection(first_batch, None)
             self.assertEqual(again.result(timeout=10)["reason"], "budget")
             session.stop()
             with self.assertRaises(PermissionError):
@@ -305,6 +309,16 @@ class SessionPanel(OwnerFixture):
         run("wake", 400, **args)
         self.assertTrue(run("stop", session=current.identity, confirmed=True)["stopped"])
         run("preview", 400, project=None)
+        batch = run("status")["batch"]
+        progress = dict(session=current.identity, batch=batch, project=None)
+        before = self.core.path.read_bytes()
+        receipt = run("progress", **progress)
+        self.assertEqual(receipt, dict(batch=batch, items=[dict(task=ids[0], state="review")]))
+        self.assertEqual(self.core.path.read_bytes(), before)
+        for bad in (dict(tasks=ids), dict(session=older), dict(project="a"*32), dict(batch="b"*32)):
+            run("progress", 400, **{**progress, **bad})
+        attach()
+        run("progress", 400, **progress)
         self.assertEqual(self.core.status("owner", ids[0])["state"], "review")
         self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
 
@@ -330,6 +344,11 @@ class SessionPanel(OwnerFixture):
         self.web(dict(command, project=second), action="ownerSession", expected=400)
         self.web(dict(command, tasks=[selected[first]]), action="ownerSession")
         self.assertEqual(owner._current.result(timeout=10)["review"], [selected[first]])
+        progress = dict(operation="progress", session=owner.identity, batch=owner.status()["batch"], project=first)
+        for project in (second, None):
+            self.web(dict(progress, project=project), action="ownerSession", expected=400)
+        self.assertEqual(self.web(progress, action="ownerSession")["items"],
+                         [dict(task=selected[first], state="review")])
         self.assertIsNone(self.core.status("owner", selected[second])["current_attempt"])
 
     def test_preview_page_after_sixty_four_is_bound_to_selection_and_authority(self):

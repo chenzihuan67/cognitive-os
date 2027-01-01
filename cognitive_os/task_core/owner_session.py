@@ -25,6 +25,7 @@ class OwnerSession:
         self._lock = Lock()
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="owner-local")
         self._current = None
+        self._batch = None
 
     @property
     def identity(self):
@@ -52,19 +53,33 @@ class OwnerSession:
                     reason = "recheck"
                 else:
                     reason = future.result()["reason"]
-            return dict(session=self._identity, stopped=self._stopped.is_set(), busy=busy, reason=reason)
+            status = dict(session=self._identity, stopped=self._stopped.is_set(), busy=busy, reason=reason)
+            if self._batch is not None:
+                status.update(batch=self._batch[0], batch_project=self._batch[1])
+            return status
+
+    def selection(self, batch, project):
+        """Only the last in-memory selection. Never infer execution from a wakeup."""
+        with self._lock:
+            if self._batch is None or self._batch[:2] != (batch, project):
+                raise PermissionError("batch or scope changed")
+            return self._batch[2]
 
     def wake(self, package, tasks, *, confirmed, project=None):
         if confirmed is not True or type(tasks) is not list or not 1 <= len(tasks) <= 64:
             raise PermissionError("explicit local selection required")
+        selected = list(tasks)
+        if any(type(task) is not str for task in selected):
+            raise ValueError("invalid task reference")
         with self._lock:
             if self._stopped.is_set() or self._current is not None and not self._current.done():
                 raise PermissionError("session stopped or busy")
             frozen = json.loads(handoff._canonical(package))
             self._current = self._pool.submit(
-                cpu_batch.resume, self._path, frozen, list(tasks), project=project,
+                cpu_batch.resume, self._path, frozen, selected, project=project,
                 principal=self._principal, expected_revision=self._revision, confirmed=True,
                 stop=self._stopped.is_set, stop_event=self._stopped)
+            self._batch = (uuid4().hex, project, tuple(selected))
             return self._current
 
     def stop(self):

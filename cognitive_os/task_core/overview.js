@@ -2266,6 +2266,23 @@ function ownerSessionPanel(list, state, project) {
   if (state.busy) card.append(el("small", "已派发的任务仍可能完成，请刷新核对。"));
   if (state.reason) card.append(el("small", reasons[state.reason] || "请核对上批状态。"));
   list.append(card);
+  if (state.batch && state.batch_project === project) {
+    const report = el("div", "", "row");
+    report.setAttribute("aria-live", "polite");
+    card.append(el("small", "只核对本次会话最近勾选任务的当前账本状态。不会续领或自动验收，重开宿主后请查任务清单。"));
+    button(card, "核对最近一批状态", async () => {
+      report.replaceChildren();
+      try {
+        const data = await call({operation:"progress", session:state.session, batch:state.batch, project});
+        if (state.batch !== data.batch) throw Error();
+        report.append(el("strong", "最近勾选 " + data.items.length + " 项 · 本次查询时"));
+        for (const item of data.items) report.append(el("small", item.task + " · " + (labels[item.state] || "状态待核对")));
+      } catch {
+        report.textContent = "无法确认这批任务，可能已更换批次或会话。请刷新后核对。";
+      }
+    });
+    card.append(report);
+  }
   if (state.stopped) return;
   async function preview(page) {
     selection.replaceChildren();
