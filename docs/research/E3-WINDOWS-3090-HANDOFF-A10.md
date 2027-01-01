@@ -14,7 +14,7 @@
 | E 私人资产与冷备 | 06–10,17,18,41 | `tests.test_instance_archive` + `tests.test_a8_update_recovery_faults` | 实机私人文档迁移、Windows 文件锁与冷备还原 |
 | F 多节点、MCP 与接力 | 18,23,25,27–31 | `tests.test_a4_nodes_acp` + `tests.test_a5_handoff` + `tests.test_task_mcp` | 真实原生 Codex/Antigravity 节点、私有 Secure MCP Tunnel、跨账号实机接力 |
 | G 学习与持续成长 | 01–04,09,11–14,17 | 保留既有研究与独立失败案例，不假接入 | 真实模型长期未见样本对照与清场边界 |
-| H 性能、升级与回退 | 01,02,24–26,29,38–46 | `tests.test_ship_studio_hold` + `tests.test_a8_update_recovery_faults` + 246 项冻结回归 | 真实 3090 `nvidia-smi` 功耗/吞吐采样、Windows 签名更新与回退 |
+| H 性能、升级与回退 | 01,02,24–26,29,38–46 | `tests.test_ship_studio_hold` + `tests.test_a8_update_recovery_faults` + [R11 隔离回归](V4-R11.md) 与 tests.test_ship_recovery 回退竞争 | 真实 3090 `nvidia-smi` 功耗/吞吐采样、Windows 签名更新与回退 |
 
 ## 2. Windows / RTX 3090 分权限验收条件
 
@@ -22,14 +22,22 @@
 
 ### 第一档（隔离临时文件与只读硬件查询）
 
-Windows 10/11、Python 3.12、Node 22 或相容版本、RTX 3090 驱动和 nvidia-smi。记录实际版本、提交、退出码、失败及跳过，保留脱敏证据。
+Windows 10/11、Node 22 或相容版本、RTX 3090 驱动和 nvidia-smi。Python 3.12 可用于隔离测试。Windows 集成工作室更新要求管理进程使用 Python 3.13 或更高版本，见 ship_update.needs_newer_windows_python。版本不足时保留当前选择，不尝试切换。记录实际版本、提交、退出码、失败及跳过，保留脱敏证据。
 
 ~~~powershell
-python -B -m unittest -v tests.test_v4_portability tests.test_inventory tests.test_task_migration.Cli.test_simultaneous_initialization_chooses_one_authority tests.test_studio_launch tests.test_task_core tests.test_t1b_isolated_verification tests.test_a8_update_recovery_faults
-python -B -m cognitive_os.cli inventory
+python -B -m tests.probe_v4_a10
+python -B -m unittest -v tests.test_v4_a10 tests.test_v4_portability tests.test_inventory tests.test_task_migration.Cli.test_simultaneous_initialization_chooses_one_authority tests.test_studio_launch tests.test_task_core tests.test_t1b_isolated_verification tests.test_a8_update_recovery_faults
 ~~~
 
-Windows 控制台用例须实际运行。在含中文及空格目录中通过 msvcrt.locking 只允许一个任务权威建库。锁持有进程退出后同一内核能重开，旧队列不能共存，冷备恢复后能读到原工作流。Linux spawn 仅为排练。inventory 需实际核对 RTX 3090 型号、显存与温度，缺测值写未知。模拟 CSV 仅验证解析。
+无参数预检只回报平台和当前解释器版本，不打开实例或调用硬件工具。另获硬件查询授权后，在可信环境执行下列命令。先核对本地 nvidia-smi 的来源，不把含本机路径的完整 inventory 输出放入项目。
+
+~~~powershell
+python -B -m tests.probe_v4_a10 --probe-nvidia
+~~~
+
+仅列出符合 RTX 3090 名称的设备序号、标准型号、驱动版本、总显存、空闲显存和温度。未找到目标或采样失败时退出码为 1。存在匹配设备仍可能缺字段，null 记未知。多卡逐一核实，需独立确认引擎实际使用的设备。version_only 只表示当前解释器通过版本条件，不能替代管理进程版本核对。退出码 0 不代表实机通过，输出始终保留 E3 未验。
+
+Windows 控制台用例须实际运行。在含中文及空格目录中通过 msvcrt.locking 只允许一个任务权威建库。锁持有进程退出后同一内核能重开，旧队列不能共存，冷备恢复后能读到原工作流。Linux spawn 仅为排练。硬件查询需实际核对 RTX 3090 型号、显存与温度，缺测值写未知。模拟 CSV 仅验证解析。
 
 ### 第二档（本机 Ollama 与 RTX 3090，当前阻塞）
 

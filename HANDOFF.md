@@ -1155,6 +1155,12 @@ R9 独立远端克隆 2eca247，差异检查干净，核心267、旧版287、JS4
 
 关联原需求 24,26,29,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-57b / 58c / 61c · A10 最小披露预检
+
+更新八路径前置证据至 R11 和后续专项。区分隔离测试与 Windows 集成更新管理进程 3.13+ 门槛。tests.probe_v4_a10 默认不读设备，另行授权的 Windows 参数才查询 nvidia-smi，仅保留匹配型号与白名单字段，不含本机路径，不判定 E3。Linux 3.12.14 默认实跑 unsupported_host、not_run，Windows 和设备返回值均模拟，未探测真实设备。七组 49 项通过、Windows 控制台 1 跳过，47×64 与八路径预检通过。
+
+关联原需求 24,26,39,41,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ddc12df1882bf312165619caebb414119b19c268。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 57/58 核对 A10 Windows 运行时与最小披露硬件预检。
+上一笔已回读提交 fe48a4140f2e0557e46cc0cb40457fad8f904e57。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 45/46 工作台跨区定位与键盘导航。
