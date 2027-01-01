@@ -193,10 +193,17 @@ def unresolved_snapshot(path, db):
         return True
     if db.execute("""SELECT 1 FROM attempts a LEFT JOIN stops s ON s.attempt=a.id
         WHERE s.attempt IS NULL OR s.at!=a.ended OR a.phase NOT IN ('review','failed','cancelled')
-        OR s.source NOT IN ('driver_completed','not_sent','owner_verified_stop')
+        OR s.source NOT IN ('driver_completed','not_sent','owner_verified_stop','parser_rejected')
         OR (s.source='driver_completed') != (a.phase='review')
         OR length(s.evidence_hash)!=64 OR s.evidence_hash GLOB '*[^0-9a-f]*' LIMIT 1""").fetchone():
         raise ValueError("missing stop evidence")
+    for task, attempt, pin, session, ref, node, flow, proof in db.execute("""
+            SELECT a.task,a.id,a.pin,a.session_ref,a.input_hash,a.node,t.workflow,s.evidence_hash
+            FROM stops s JOIN attempts a ON a.id=s.attempt JOIN tasks t ON t.id=a.task
+            WHERE s.source='parser_rejected'"""):
+        if (flow != docs.FLOW or node != docs.NODE or not session
+                or proof != docs.rejection_digest(task, attempt, pin, session, ref)):
+            raise ValueError("invalid parser exit")
     # Keep the update gate metadata-only. The archive reader checks the
     # exact capability, session and receipt against the full event trail.
     slots = db.execute("SELECT slots FROM authority").fetchone()[0]

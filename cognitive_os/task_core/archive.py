@@ -110,9 +110,15 @@ def validate_task(db, row, owner, slots):
             source = stop["source"]
             matching = [tuple(r) for r in db.execute(
                 """SELECT kind,receipt_ref FROM events WHERE task=? AND attempt=?
-                AND kind IN ('driver_completed','owner_verified_stop','not_sent')""", (task, attempt["id"]))]
+                AND kind IN ('driver_completed','owner_verified_stop','not_sent','parser_rejected')""", (task, attempt["id"]))]
             require(matching == [(source, stop["evidence_hash"])])
             require((source == "not_sent") == (attempt["session_ref"] is None))
+            if source == "parser_rejected":
+                from . import document_domain as docs
+                require(row["workflow"] == docs.FLOW and request.capability == docs.CAPABILITY
+                        and attempt["node"] == docs.NODE and attempt["session_ref"]
+                        and stop["evidence_hash"] == docs.rejection_digest(
+                            task, attempt["id"], attempt["pin"], attempt["session_ref"], attempt["input_hash"]))
             if source == "not_sent":
                 require(stop["evidence_hash"] == row["fingerprint"])
             artifact = db.execute("SELECT task,origin,version,digest FROM artifacts WHERE attempt=?",

@@ -92,6 +92,15 @@ def main():
             expect(version.get_by_role("button")).to_have_count(0)
             expect(panel.get_by_role("button", name="下载已收录原件")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            source.write_text('id,amount\n"broken', encoding="utf-8")
+            panel.get_by_label("选择文件").set_input_files(source)
+            panel.get_by_label("来源代号").fill("incomplete")
+            for label in ("登记资料", "授权本机解析", "执行解析"):
+                click(label)
+            failed = panel.locator("[data-doc-state=failed]")
+            expect(failed).to_contain_text("解析进程已退出，未收录")
+            expect(failed.get_by_role("button")).to_have_count(0)
+            assert not core.resources("owner")
         finally:
             browser.close()
     print("V4_CSV_BROWSER_OK")

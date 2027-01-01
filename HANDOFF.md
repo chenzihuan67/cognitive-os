@@ -893,6 +893,12 @@ test_v4_pdf_text、A9、V4 来源/笔记/检索/CSV/清场、B4 和旧 file_layo
 
 关联原需求 06,07,09,10,15,34,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-52a · 解析失败与未知效果分离
+
+固定本机解析进程已由管道驱动 wait 回收、退出码 1 且无标准输出时，记录绑定任务、尝试、版本、会话和输入的 parser_rejected 证据。释放租约并标明未收录，不产生结果。真实缺引号 CSV 触发失败后冷备重开，错证据拒绝；传输超时仍未知且保留租约。布局 venv 运行 PDF、旧布局、来源、A9、B4、内核、交接、传输、A8 共 59 项，迁移 7/7、R2_TO_V4_OK、JS 411、Chromium v4_csv 通过。旧解析器程序摘要已变化，旧授权不沿用。
+
+关联原需求 10,23,30,37,41，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 7f00a460b2c18c549894f4571982baec9116955d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 52 项解析器明确退出与未知效果的区分和冷备核查。
+上一笔已回读提交 6943eb654f5d17343896cbd2bcebeb21117af5b4。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 50 项处理尚未派发的旧解析器授权和过期恢复。

@@ -122,3 +122,45 @@ class Sources(unittest.TestCase):
         self.assertEqual([d["task"] for d in documents], tasks)
         self.assertEqual(opened.call_count, 2)
         self.assertTrue(all("units" in d for d in documents))
+
+    def test_worker_reject_is_terminal_and_cold_verifiable_but_timeout_is_unknown(self):
+        from unittest.mock import patch
+        from cognitive_os import instance_archive, worker_transport
+        from cognitive_os.task_core import inspection
+
+        def prepare(key):
+            item = self.post("submit", request=key*32, kind="csv", text='a,b\n"broken',
+                             source_label="demo", version=key, deadline=self.until)
+            self.post("authorize", task=item["task"], fingerprint=item["fingerprint"],
+                      pin=item["pin"], until=self.until, confirmed=True)
+            return item["task"]
+
+        first = prepare("1")
+        failed = self.post("execute", task=first)
+        self.assertTrue(failed["parser_rejected"])
+        self.assertEqual(failed["state"], "failed")
+        self.assertEqual(self.core.attempt_record("owner", first, failed["attempt"])["stop_source"],
+                         "parser_rejected")
+        self.assertFalse(inspection.unresolved(self.path))
+        self.assertEqual(docs.search(self.path, "broken"), [])
+        with self.assertRaises(PermissionError):
+            self.post("execute", task=first)
+        root = self.path.parent.parent
+        anchor = instance_archive.build(root, root.parent / "cold")
+        instance_archive.build(root.parent / "cold", root.parent / "copy", anchor)
+        with self.core._transaction() as db:
+            proof, = db.execute("SELECT evidence_hash FROM stops").fetchone()
+            db.execute("UPDATE stops SET evidence_hash=?", ("0"*64,))
+        with self.assertRaises(ValueError):
+            inspection.unresolved(self.path)
+        with self.assertRaises(ValueError):
+            instance_archive.build(root, root.parent / "invalid")
+        with self.core._transaction() as db:
+            db.execute("UPDATE stops SET evidence_hash=?", (proof,))
+        second = prepare("2")
+        with patch.object(worker_transport, "run_worker", side_effect=worker_transport.WorkerTimeout()), \
+                self.assertRaisesRegex(ValueError, "timed out"):
+            self.post("execute", task=second)
+        self.assertEqual(self.core.status("owner", second)["state"], "unknown")
+        self.assertTrue(inspection.unresolved(self.path))
+        self.assertEqual(len(self.core.resources("owner")), 1)

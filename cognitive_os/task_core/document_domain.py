@@ -233,6 +233,10 @@ def read_record(db, path, row, spec):
                 retention=body.get("retention", "long_term"), source_label=body.get("source_label", "inline_sample"),
                 version=body.get("version", "v1"), originals_cleared=bool(proof) and not pending,
                 clearance_pending=pending, input_hash=spec["input_hash"], pin=parser_pin(body["kind"]))
+    if row["state"] == "failed":
+        info["parser_rejected"] = bool(db.execute(
+            "SELECT 1 FROM stops WHERE attempt=? AND source='parser_rejected'",
+            (row["current_attempt"],)).fetchone())
     if info["retention"] == "temporary_study":
         info["clearance_revision"] = _clearance_revision(db, task)
         info["discardable"] = pending and not proof and not legacy and artifact is not None
@@ -262,6 +266,25 @@ def authorize(core, task, *, fingerprint, pin, until, confirmed):
     return inspect(core.path, task)
 
 
+def rejection_digest(task, attempt, pin, session, input_hash):
+    """Only the fixed local parser driver can attest an observed process exit."""
+    return digest(json.dumps([NODE, task, attempt, pin, session, input_hash, 1],
+                             separators=(",", ":")).encode())
+
+
+def _record_rejection(core, ticket, pin, session):
+    with core._transaction() as db:
+        db.row_factory = sqlite3.Row
+        row, spec, active = core._worker(db, ticket)
+        if (row["workflow"] != FLOW or spec["capability"] != CAPABILITY
+                or row["state"] not in ("running", "cancel_requested")
+                or (active["node"], active["pin"], active["session_ref"]) != (NODE, pin, session)):
+            raise PermissionError("unbound parser exit")
+        receipt = rejection_digest(ticket.task, ticket.attempt, pin, session, active["input_hash"])
+        core._end(db, ticket.task, ticket.attempt, "cancelled" if row["revoked"] else "failed",
+                  "parser_rejected", receipt)
+
+
 def execute(core, task, *, trusted_pdfs=None):
     _check_enabled(core)
     info = inspect(core.path, task)
@@ -284,10 +307,14 @@ def execute(core, task, *, trusted_pdfs=None):
     try:
         envelope = json.loads(raw_env)
         data = original_bytes(envelope)
-        units = file_parsers.worker_extract(envelope["kind"], data)
-        extra = {}
-        if envelope["kind"] == "pdf":
-            extra["pdf_evidence"] = pdf_text.observe(data, lambda: core.dispatch_current(ticket, NODE, pin))
+        try:
+            units = file_parsers.worker_extract(envelope["kind"], data)
+            extra = {}
+            if envelope["kind"] == "pdf":
+                extra["pdf_evidence"] = pdf_text.observe(data, lambda: core.dispatch_current(ticket, NODE, pin))
+        except file_parsers.ParserRejected:
+            _record_rejection(core, ticket, pin, session)
+            return inspect(core.path, task)
         output = json.dumps({
             "kind": envelope["kind"],
             "retention": envelope.get("retention", "long_term"),

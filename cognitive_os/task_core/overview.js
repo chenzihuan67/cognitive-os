@@ -1306,6 +1306,9 @@ async function documentsPanel(list) {
     row.dataset.docState = doc.state;
     row.append(el("strong", doc.source_label + " · " + doc.version + " · " + modes[doc.retention]),
       el("small", (labels[doc.state] || doc.state) + " · " + task.slice(0,8)));
+    if (doc.parser_rejected) {
+      row.append(el("small", "解析进程已退出，未收录。请核对文件格式、大小与解析环境，再单独登记。"));
+    }
     if (doc.state === "waiting_authorization") {
       button(row, "授权本机解析", () => changeDoc({operation:"authorize", task, confirmed:true,
         fingerprint:doc.fingerprint, pin:doc.pin, until:doc.deadline}));

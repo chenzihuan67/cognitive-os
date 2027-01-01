@@ -36,6 +36,10 @@ COVERAGE = {
 }
 
 
+class ParserRejected(ValueError):
+    """A bounded synchronous worker exited with code 1 and no output."""
+
+
 def check(condition, message):
     if not condition:
         raise ValueError(message)
@@ -190,6 +194,8 @@ def worker_extract(kind, body, *, timeout=15):
             raise ValueError("parser timed out") from None
         except WorkerTransportError:
             raise ValueError("parser transport rejected document") from None
+        if result.returncode == 1 and not result.stdout:
+            raise ParserRejected("parser rejected document or exceeded budget")
         check(result.returncode==0 and len(result.stdout)<=MAX_RESPONSE, "parser rejected document or exceeded budget")
         units=json.loads(result.stdout)
         check(type(units) is list and len(units)<=MAX_UNITS and

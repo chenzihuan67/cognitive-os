@@ -37,6 +37,9 @@ def run_layout_worker(req,mode):
                             input=payload,cwd=tmp,env=env,timeout=20,stdout_limit=layout.MAX_RESPONSE)
         except WorkerTransportError:
             raise ValueError("layout worker transport rejected document") from None
+    if proc.returncode == 1 and not proc.stdout:
+        from .file_parsers import ParserRejected
+        raise ParserRejected("layout worker rejected document")
     require(proc.returncode==0,"layout worker rejected document")
     return json.loads(proc.stdout)
 
