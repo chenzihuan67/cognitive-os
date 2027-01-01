@@ -21,6 +21,23 @@ def sample():
 
 
 class Receipt(unittest.TestCase):
+    def test_spacing_is_explicit_and_never_changes_amounts_or_latin_boundaries(self):
+        with self.assertRaises(ValueError):
+            png.reference("eng", "a"*64, join_cjk=True)
+        raw = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"+b"\0\0\0\x10"*2
+        def check(text, wanted):
+            ref = png.reference("jpn", digest(wanted.encode()), join_cjk=True)
+            result = dict(width=16, height=16, engine="fixture",
+                          lines=[dict(text=text, bbox=[1, 2, 4, 6], engine_confidence=88)])
+            units = png._units(result, ref)
+            png.verify(raw, units, dict(result=result, reference=ref, source=digest(raw)), ref)
+            return units[0]
+        self.assertNotIn("spacing", check("会 議", "会 議")["location"])
+        self.assertEqual(check("会 議", "会議")["location"]["spacing"], "cjk_v1")
+        for text, wanted in (("会 議", "会期"), ("1 0 円", "10 円"), ("A B", "AB"), ("会　議", "会議")):
+            with self.assertRaises(ValueError):
+                check(text, wanted)
+
     def test_bounds_and_pins(self):
         self.assertEqual(len(png.pin()), 64)
         for lang, sha in (("en", "0"*64), ("eng", "unknown")):
@@ -118,6 +135,33 @@ class UnifiedPNG(unittest.TestCase):
             self.assertNotIn(str(DATA), str(self.post(operation="original", confirmed=True, **ref)))
             anchor = instance_archive.build(self.config.parent, self.root / "cold")
             instance_archive.build(self.root / "cold", self.root / "restore", anchor)
+
+    def test_spacing_opt_in_keeps_raw_and_scopes_reference(self):
+        from base64 import b64encode
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import document_domain as docs
+        for i, language in enumerate(("chi_sim", "jpn"), 2):
+            raw, original = archived_sample(language)
+            self.args.update(request=str(i)*32, png_base64=b64encode(raw).decode())
+            offer = png.Offer(digest(raw), language, digest(original.encode()), Path(DATA), join_cjk=True)
+            task = self.prepare(offer)
+            self.app.trusted_png = png.Offer(offer.source, language, offer.transcript, offer.directory)
+            with self.assertRaises(PermissionError):
+                self.post(operation="execute", task=task, revision=1)
+            self.app.trusted_png = offer
+            result = self.post(operation="execute", task=task, revision=1)
+            self.assertEqual(result["units"][0]["text"], original)
+            self.review(result, True)
+            hit, = docs.search(self.core.path, original)
+            evidence = docs.cite(self.core.path, task, index=hit["index"], input_hash=hit["input_hash"],
+                                 artifact_digest=hit["artifact_digest"])
+            observed = result["png_evidence"]["result"]["lines"][0]["text"]
+            if original != observed:
+                self.assertEqual(evidence["ocr_raw"], observed)
+                self.assertEqual(evidence["location"]["spacing"], "cjk_v1")
+            self.assertEqual(evidence["original"], original)
+        anchor = instance_archive.build(self.config.parent, self.root / "cold")
+        instance_archive.build(self.root / "cold", self.root / "restore", anchor)
 
     def test_changed_offer_then_wrong_reference_cannot_enter_search(self):
         from cognitive_os.task_core import document_domain as docs

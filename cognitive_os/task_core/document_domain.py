@@ -121,9 +121,7 @@ def original_bytes(envelope):
         data = base64.b64decode(envelope["png_base64"], validate=True)
         reader = _reader("png")
         reader.dimensions(data)
-        ref = envelope["ocr_reference"]
-        if reader.reference(ref["language"], ref["transcript"]) != ref:
-            raise ValueError("invalid PNG reference")
+        reader.checked_reference(envelope["ocr_reference"])
         return data
     if envelope["kind"] in OFFICE:
         if "text" in envelope or envelope["retention"] != "long_term":
@@ -886,7 +884,10 @@ def cite(path, task, *, index, input_hash, artifact_digest):
             original = lines[position - 1]
             if original != unit["text"]:
                 raise ValueError("line mismatch")
-        return dict(task=task, location=unit["location"], source_label=doc["source_label"],
+        raw_ocr = {}
+        if doc["kind"] == "png" and "spacing" in unit["location"]:
+            raw_ocr["ocr_raw"] = doc["png_evidence"]["result"]["lines"][index]["text"]
+        return dict(task=task, location=unit["location"], source_label=doc["source_label"], **raw_ocr,
                     version=doc["version"], original=original, content_digest=digest(content),
                     input_hash=input_hash, artifact_digest=artifact_digest)
 

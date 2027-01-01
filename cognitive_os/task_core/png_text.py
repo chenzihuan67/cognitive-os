@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+import re
 import struct
 import sys
 
@@ -32,38 +33,70 @@ def dimensions(raw):
     return width, height
 
 
-def reference(language, transcript):
+def reference(language, transcript, *, join_cjk=False):
     check_hash(transcript)
     if language not in ocr_worker.DATA:
         raise ValueError("unqualified OCR language")
-    return dict(language=language, transcript=transcript, traineddata=ocr_worker.DATA[language][1])
+    if type(join_cjk) is not bool or join_cjk and language not in ("chi_sim", "jpn"):
+        raise ValueError("invalid OCR spacing policy")
+    ref = dict(language=language, transcript=transcript, traineddata=ocr_worker.DATA[language][1])
+    if join_cjk:
+        ref["spacing"] = "cjk_v1"
+    return ref
 
 
-def _units(result, language):
+def checked_reference(ref):
+    if type(ref) is not dict or ref != reference(ref.get("language"), ref.get("transcript"),
+                                                join_cjk="spacing" in ref):
+        raise ValueError("invalid OCR reference")
+    return ref
+
+
+_CJK = "一-鿿ぁ-ゖァ-ヺー々"
+_GAP = re.compile(f"(?<=[{_CJK}]) +(?=[{_CJK}。、，！？])")
+
+
+def _text_digest(lines):
+    return digest("\n".join(lines).encode())
+
+
+def _units(result, expected):
     file_ocr.validate_response(result, "png", None)
     if not result["engine"].strip():
         raise ValueError("missing OCR engine")
-    return [dict(text=line["text"], location=dict(kind="ocr_candidate", language=language,
-                 line=i, bbox=line["bbox"])) for i, line in enumerate(result["lines"], 1)]
+    lines = [line["text"] for line in result["lines"]]
+    selected = lines
+    if "spacing" in expected and _text_digest(lines) != expected["transcript"]:
+        joined = [_GAP.sub("", text) for text in lines]
+        if _text_digest(joined) == expected["transcript"]:
+            selected = joined
+    units = []
+    for i, line in enumerate(result["lines"]):
+        location = dict(kind="ocr_candidate", language=expected["language"], line=i+1, bbox=line["bbox"])
+        if selected[i] != lines[i]:
+            location["spacing"] = "cjk_v1"
+        units.append(dict(text=selected[i], location=location))
+    return units
 
 
 def observe(raw, expected, directory):
     dimensions(raw)
-    if expected != reference(expected["language"], expected["transcript"]) or not available():
+    checked_reference(expected)
+    if not available():
         raise PermissionError("qualified OCR reference and lab required")
     result = file_ocr.worker_extract("png", raw, expected["language"], directory)
-    units = _units(result, expected["language"])
+    units = _units(result, expected)
     return units, dict(source=digest(raw), reference=expected, result=result)
 
 
 def verify(raw, units, evidence, expected):
     """Replay receipts without native parsing. A transcript match cannot prove a claim."""
+    checked_reference(expected)
     if (type(evidence) is not dict or set(evidence) != {"source", "reference", "result"}
-            or evidence["source"] != digest(raw) or expected != evidence["reference"]
-            or expected != reference(expected["language"], expected["transcript"])):
+            or evidence["source"] != digest(raw) or expected != evidence["reference"]):
         raise ValueError("different OCR source or reference")
     result = evidence["result"]
-    observed = _units(result, expected["language"])
+    observed = _units(result, expected)
     if not observed or units != observed or dimensions(raw) != (result["width"], result["height"]):
         raise ValueError("invalid OCR units")
     for unit in units:
@@ -81,9 +114,10 @@ class Offer:
     language: str
     transcript: str
     directory: Path
+    join_cjk: bool = False
 
     def expected(self):
-        return reference(self.language, self.transcript)
+        return reference(self.language, self.transcript, join_cjk=self.join_cjk)
 
     def __post_init__(self):
         check_hash(self.source)
