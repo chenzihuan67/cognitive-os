@@ -41,6 +41,12 @@ def _accepted(db, record):
     task, model, manifest = record["task"], record["model"], record["manifest_hash"]
     row, spec = fetch(db, task)
     attempt = row["current_attempt"]
+    if db.execute("SELECT 1 FROM attempts WHERE id=? AND node=?", (attempt, "local-ollama-inventory")).fetchone():
+        from .inventory_recovery import validate
+        validate(db, row, spec, model, manifest)
+        if attempt != record["attempt"] or Core._artifact(db, task, row)["digest"] != record["receipt_digest"]:
+            raise PermissionError("wrong recovered model receipt")
+        return
     if (row["state"] != "accepted" or row["workflow"] != "ollama_install_v1"
             or spec["capability"] != "model.install.v1" or attempt != record["attempt"]
             or spec["input_hash"] != digest(json.dumps({"model": model, "digest": manifest}, sort_keys=True).encode())):

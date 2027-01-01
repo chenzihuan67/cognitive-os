@@ -683,5 +683,80 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertNotIn("/api/chat", self.state.requests)
 
 
+    def _stopped_recovery(self):
+        from cognitive_os.task_core import inventory_recovery as inventory
+        self.state.pull_mode = "truncated"
+        task, source = self._ready_pull("interrupted")
+        with self.assertRaisesRegex(ValueError, "without success"):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest, input_bytes=source)
+        self.core = Core(self.config, "owner")
+        previous = self.core.status("owner", task)["current_attempt"]
+        old = self.core.attempt_record("owner", task, previous)
+        self.interrupted_task = task
+        args = dict(previous=previous, model=self.model, expected_digest=self.digest, deadline=self.until)
+        self.state.requests.clear()
+        with self.assertRaises(PermissionError):
+            inventory.submit(self.core, "recover", **args)
+        self.core.confirm_stopped("owner", task, previous, session=old["session_ref"],
+                                  evidence_hash=digest(b"verified synthetic stop"), verified_stopped=True)
+        with self.assertRaises(PermissionError):
+            inventory.submit(self.core, "recover", **dict(args, model="wrong:1b"))
+        info = inventory.submit(self.core, "recover", **args)
+        self.assertEqual(inventory.submit(self.core, "recover", **args), info)
+        self.assertEqual(self.core.status("owner", task)["state"], "failed")
+        self.core.authorize("owner", info["task"], inventory.NODE, info["pin"], self.until,
+                            initial_fingerprint=info["fingerprint"])
+        self.assertFalse(self.state.requests)
+        return dict(task=info["task"], model=self.model, expected_digest=self.digest, confirmed=True)
+
+    def test_rediscover_after_disconnect_is_not_another_pull(self):
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import dialogue, inventory_recovery as inventory, pull_permission
+        args = self._stopped_recovery()
+        task = args["task"]
+        self.state.inventory = {}
+        with self.assertRaises(UnconfirmedVersion):
+            inventory.execute(self.core, self.bridge, **args, revision=1)
+        self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+        self.state.inventory = {self.model: self.digest}
+        result = inventory.execute(self.core, self.bridge, **args, revision=1)
+        self.assertEqual(result["state"], "review")
+        args.update(attempt=result["current_attempt"], receipt_digest=self.core.result("owner", task)["digest"])
+        self.state.inventory = {self.model: "0"*64}
+        with self.assertRaises(UnconfirmedVersion):
+            inventory.review(self.core, self.bridge, **args, accept=True)
+        with self.assertRaises(PermissionError):
+            self.bridge.review_pull(self.core, **args, accept=True)
+        self.state.inventory = {self.model: self.digest}
+        reopened = Core(self.config, "owner")
+        self.assertEqual(inventory.review(reopened, self.bridge, **args, accept=True)["state"], "accepted")
+        reopened.workflow("owner", dialogue.FLOW, dialogue.PROJECT, dialogue.GOAL)
+        self.assertFalse(dialogue.permitted_models(reopened.path, engine=self.bridge))
+        pull_permission.decide(reopened, self.bridge, **args, previous=None, allowed=True)
+        self.assertIn(self.model, dialogue.permitted_models(reopened.path, engine=self.bridge))
+        self.assertEqual(self.state.requests, ["/api/tags"]*6)
+        self.assertFalse(self.state.deleted)
+        reopened.cancel("owner", self.interrupted_task)
+        archive = self.root/"copy"
+        anchor = instance_archive.build(self.config.parent, archive)
+        instance_archive.build(archive, self.root/"cold", anchor)
+        with reopened._transaction() as db:
+            db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", ("0"*64, args["attempt"]))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root/"broken")
+        with self.assertRaises(ValueError):
+            dialogue.permitted_models(reopened.path, engine=self.bridge)
+
+    def test_changed_inventory_inside_lease_blocks_without_post(self):
+        from cognitive_os.task_core import inventory_recovery as inventory
+        args = self._stopped_recovery()
+        self.state.snapshots = [{"models": [dict(name=self.model, digest=self.digest)]}, {"models": []}]
+        with self.assertRaises(UnconfirmedVersion):
+            inventory.execute(self.core, self.bridge, **args, revision=1)
+        self.assertTrue(engine_busy(self.core.path))
+        self.assertEqual(self.core.status("owner", args["task"])["state"], "unknown")
+        self.assertEqual(self.state.requests, ["/api/tags"]*2)
+
+
 if __name__ == "__main__":
     unittest.main()
