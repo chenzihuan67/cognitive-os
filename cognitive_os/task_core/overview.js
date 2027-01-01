@@ -886,8 +886,11 @@ function termCheck(review, prompt, saved, model) {
             const pair = await request("sourceNote", {operation:"compare_draft", id:note.id,
               expected:note.entry_digest, previous:previous.previous, draft, confirmed:true});
             if (serial !== stamp || fragment() !== draft || (!writing && chatDraft.pending)) return;
-            result.append(el("small", "上一版建议 · " + draftAdvice(note, pair.before)),
-              el("small", "当前版建议 · " + draftAdvice(note, pair.after)),
+            result.append(el("small", "上一版建议 · " + draftAdvice(note, pair.before)));
+            draftNeighbors(result, note, pair.before, "核对上一版近邻依据", previous);
+            result.append(el("small", "当前版建议 · " + draftAdvice(note, pair.after)));
+            draftNeighbors(result, note, pair.after, "核对当前版近邻依据");
+            result.append(
               el("small", "建议变化无法证明准确率提升，需另选独立样本验证。"));
           } catch {
             if (serial === stamp && fragment() === draft)
@@ -2497,9 +2500,11 @@ function locationName(location) {
   return location.record ? "记录 " + location.record : "行 " + location.line;
 }
 
-function draftNeighbors(container, note, trial) {
+function draftNeighbors(container, note, trial, title="核对草稿近邻依据", previous=null) {
+  const labels = previous ? previous.feedback.labels : note.feedback.labels;
+  const version = previous ? note.edits.length : (note.edits?.length || 0) + 1;
   const evidence = el("details", "");
-  evidence.append(el("summary", "核对草稿近邻依据"),
+  evidence.append(el("summary", title),
     el("small", "去掉别名后，各组列出最相似的并列原件。分数是共同双字数除以双方去重后的双字总数。两组同分时近邻不判断。这里只解释近邻，不代表贝叶斯权重。"));
   const source = el("div", "");
   let serial = 0;
@@ -2514,18 +2519,20 @@ function draftNeighbors(container, note, trial) {
     if (!matches.length) evidence.append(el("small", name + "组无共同双字"));
     for (const {position, common, total} of matches) {
       const relevant = key === "relevant";
-      if (!Number.isInteger(position) || note.feedback.labels[position]?.relevant !== relevant) throw Error();
+      if (!Number.isInteger(position) || labels[position]?.relevant !== relevant) throw Error();
       button(evidence, "草稿" + name + "组第 " + (position+1) + " 条 · " + common + "/" + total, async () => {
         const stamp = ++serial;
         const current = () => evidence.isConnected && evidence.open && stamp === serial;
         source.replaceChildren();
         try {
-          const row = await request("sourceNote", {operation:"review_label", id:note.id,
-            expected:note.entry_digest, position});
+          const op = previous ? {operation:"past_label", version, previous:previous.previous} :
+            {operation:"review_label"};
+          const row = await request("sourceNote", {...op, id:note.id, expected:note.entry_digest, position});
           if (!current()) return;
+          if (previous && (!row.read_only || row.previous !== previous.previous || row.version !== version)) throw Error();
           if (row.position !== position || row.relevant !== relevant) throw Error();
           const c = row.citation;
-          source.append(el("strong", name + " · " + c.source_label + " · " + c.version + " · " + locationName(c.location)),
+          source.append(el("strong", "第 " + version + " 版 · " + name + " · " + c.source_label + " · " + c.version + " · " + locationName(c.location)),
             el("p", JSON.stringify(c.original)));
         } catch {
           if (!current()) return;

@@ -44,7 +44,7 @@ def main():
                 panel.get_by_role("button", name=name, exact=True).click()
             panel.get_by_text("发送前用本机标注核对用词").click()
             choose.select_option(rule["id"])
-            question = "IR ranking today"
+            question = "IR ranking text today"
             prompt.fill(question)
             before = env.core.path.read_bytes()
             for model in (MODEL, OTHER):
@@ -60,6 +60,12 @@ def main():
                 click("对比两版提问建议")
                 expect(panel).to_contain_text("上一版建议 ·")
                 expect(panel).to_contain_text("当前版建议 ·")
+                for title, group, version in (("上一版", "误中", 2), ("当前版", "相关", 3)):
+                    panel.get_by_text("核对" + title + "近邻依据", exact=True).click()
+                    panel.get_by_role("button", name="草稿" + group + "组第 5 条").press("Enter")
+                    focused = panel.locator("div:focus")
+                    expect(focused).to_contain_text(f"第 {version} 版 · {group}")
+                    expect(focused).to_contain_text("IR ranking text")
                 expect(prompt).to_have_value(question)
                 expect(selection).to_have_value(model)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -93,6 +99,9 @@ def main():
             click("对比两版选段建议")
             expect(row).to_contain_text("上一版建议 ·")
             expect(row).to_contain_text("当前版建议 ·")
+            row.get_by_text("核对上一版近邻依据", exact=True).click()
+            row.get_by_role("button", name="草稿误中组第 5 条").press("Enter")
+            expect(row.locator("div:focus")).to_contain_text("第 2 版 · 误中")
             expect(editor).to_have_value(text)
             editor.fill(question)
             expect(row).not_to_contain_text("当前版建议 ·")
