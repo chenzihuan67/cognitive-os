@@ -1216,6 +1216,35 @@ async function documentsPanel(list) {
               revision++;
               outcome.replaceChildren();
             };
+            if (note.feedback) {
+              view.append(el("small", "独立评估只标未用于训练的原件，每份一条。只用已存标注逐份留出选方法，正确数相同沿用双字。请在查看预测前标注。"));
+              button(view, "评估已存标注的两种方法", async () => {
+                outcome.replaceChildren();
+                const snapshot = revision;
+                const evaluation = feedback.filter(f => f.control.value !== "skip").map(({hit, control}) => ({
+                  task:hit.task, index:hit.index, artifact_digest:hit.artifact_digest, relevant:control.value === "yes"
+                }));
+                if (!evaluation.length || evaluation.some(l => note.feedback.labels.some(t => t.task === l.task))) {
+                  outcome.textContent = "请只标注未参与训练的原件，至少一份。";
+                  return;
+                }
+                try {
+                  const score = await request("sourceNote", {operation:"evaluate_alias", ...ref,
+                    evaluation, sample_digest:data.sample_digest});
+                  if (snapshot !== revision) return;
+                  const names = {words:"完整词串", bigrams:"双字"};
+                  outcome.replaceChildren(el("p", "已存标注选出" + names[score.selected] +
+                    "，另测 " + score.evaluated + " 份。未保存评估标注，未切换日常检索。"));
+                  for (const [method, r] of Object.entries(score.results)) {
+                    outcome.append(el("small", names[method] + " · 留出正确 " + r.selection_correct +
+                      "/" + score.training + " · 另测正确 " + r.correct + "，误中 " + r.false_positive +
+                      "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
+                  }
+                } catch {
+                  if (snapshot === revision) outcome.textContent = "请重新对照，排除重复原件、相同上下文或已撤回的标注。";
+                }
+              });
+            }
             button(view, "试算本次标注", async () => {
               const snapshot = revision;
               const labels = feedback.filter(f => f.control.value !== "skip").map(({hit, control}) => ({

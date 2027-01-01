@@ -923,6 +923,12 @@ offline_receipts.compare 对照独立留存的清单摘要，核对任务、请�
 
 关联原需求 18,20,25，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-34d · 旧标注选择检索方法，另用独立原件评分
+
+资料页可比较双字和完整词串两种近邻方法，按已存标注逐份留出正确数选择，同分保留双字。另测原件不参与选法，两种特征均排除重复、同一原件与无效标注，结果按正确、误中、漏掉、不确定列出。test_v4_retrieval 6 通过，合成用例反转另测标签后完整词串仍入选、另测从 2 对降至 0 对。node --check、隔离 Chromium v4_documents 通过，修改标注清除旧评分。不自动采纳，不证明同源改写独立、长期收益、通用元学习或模型训练。
+
+关联原需求 09,11,14，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 37ef964e769026d52ea6be4a5ef4f7a401bbf3f7。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34 检索学习的独立留出评估。
+上一笔已回读提交 96eda61626ff55ca0ce2fd9680150e116ad21bd0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R8 独立复核，覆盖近期授权、解析、驾驶舱与认知变更。

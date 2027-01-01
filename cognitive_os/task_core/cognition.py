@@ -282,7 +282,7 @@ def _compare(path, item):
                 duplicate_documents=duplicates, rule_digest=item["entry_digest"], automatic_application=False)
 
 
-def _trial(path, item, labels, sample_digest, *, reuse=False):
+def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None):
     """Rebuild the classifier from verified local examples. Never filter automatically."""
     comparison = _compare(path, item)
     if not reuse and sample_digest != comparison["sample_digest"]:
@@ -291,17 +291,48 @@ def _trial(path, item, labels, sample_digest, *, reuse=False):
         raise ValueError("need a bounded complete sample")
     hits = {(h["task"], h["index"]): h for h in comparison["additional"]}
     result = _classify(item, hits, labels)
+    if evaluation is not None:
+        result = _evaluate(item, hits, labels, evaluation, result)
+
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
     return result
 
 
-def _classify(item, hits, labels):
+def _evaluate(item, hits, labels, evaluation, baseline):
+    """Select using saved labels only. Never feed evaluation labels back into fitting."""
+    words = _classify(item, hits, labels, whole_words=True)
+    selected = "words" if words["correct"] > baseline["correct"] else "bigrams"
+    if type(evaluation) is not list or not 1 <= len(evaluation) <= len(hits)-len(labels):
+        raise ValueError("missing evaluation documents")
+    # Validate both representations, including cross-set duplicate features and documents.
+    for mode in (False, True):
+        _classify(item, hits, labels + evaluation, whole_words=mode, validate_only=True)
+    results = {}
+    for method, trial in (("bigrams", baseline), ("words", words)):
+        predictions = {(r["task"], r["index"]): r["predicted"] for r in trial["rows"] if not r["held_out"]}
+        counts = dict(correct=0, missed=0, false_positive=0, uncertain=0)
+        for label in evaluation:
+            value = predictions[label["task"], label["index"]]
+            counts[_metric(value, label["relevant"])] += 1
+        results[method] = dict(counts, selection_correct=trial["correct"])
+    return dict(selected=selected, results=results, training=len(labels), evaluated=len(evaluation),
+                automatic_application=False)
+
+
+def _metric(outcome, truth):
+    return ("uncertain" if outcome is None else "correct" if truth == outcome
+            else "missed" if truth else "false_positive")
+
+
+def _classify(item, hits, labels, *, whole_words=False, validate_only=False):
     from . import integer
     alias = item["retrieval"]["alias"].casefold()
 
     def features(text):
         words = re.findall(r"\w+", text.casefold().replace(alias, " "))
+        if whole_words:
+            return set(words)
         return {word[i:i+2] for word in words for i in range(len(word)-1)}
 
     training = {}
@@ -327,6 +358,9 @@ def _classify(item, hits, labels):
     if min(positives, len(training) - positives) < 2:
         raise ValueError("need two examples of each class")
 
+    if validate_only:
+        return
+
     def predict(key, tokens):
         best = {True: 0, False: 0}
         for ref, (sample, relevant) in training.items():
@@ -349,9 +383,7 @@ def _classify(item, hits, labels):
         outcome = predict(key, tokens)
         if key in training:
             truth = training[key][1]
-            metric = ("uncertain" if outcome is None else "correct" if truth == outcome
-                      else "missed" if truth else "false_positive")
-            counts[metric] += 1
+            counts[_metric(outcome, truth)] += 1
         rows.append(dict(task=key[0], index=key[1], predicted=outcome, held_out=key in training,
                          source_label=hit["source_label"], location=hit["location"], text=hit["text"]))
     return dict(counts, baseline_false_positive=len(training)-positives, samples=len(training),
@@ -429,8 +461,9 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias"):
+    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        extra["evaluate_alias"] = ("evaluation", "sample_digest")
         extra["trial_alias"] = ("labels", "sample_digest")
         extra["save_alias"] = ("labels", "sample_digest", "confirmed", "reason")
         _fields(args, "id", "expected", *extra.get(op, ()))
@@ -446,10 +479,14 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op == "reuse_alias":
+        if op in ("reuse_alias", "evaluate_alias"):
             saved = item.get("feedback", {})
             if saved.get("method") != "bigrams_v1":
                 raise PermissionError("no active saved feedback")
+            if op == "evaluate_alias":
+                if type(args["evaluation"]) is not list:
+                    raise ValueError("invalid evaluation")
+                return _trial(path, item, saved["labels"], args["sample_digest"], evaluation=args["evaluation"])
             return _trial(path, item, saved["labels"], None, reuse=True)
         if op == "trial_alias":
             return _trial(path, item, args["labels"], args["sample_digest"])

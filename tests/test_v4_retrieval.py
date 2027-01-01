@@ -172,3 +172,38 @@ class Retrieval(unittest.TestCase):
         self.post(operation="status", id=rule["id"], expected=updated["entry_digest"],
                   new_status="retired", reason="停止", confirmed=True)
         instance_archive.build(self.config.parent, self.root / "retired")
+
+    def test_select_on_frozen_feedback_then_score_disjoint_documents(self):
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("cat longalpha", "cat longbeta", "dog longalphas", "dog longbetas")):
+            self.accept(f"train{i}", "IR " + text)
+        def label(hit):
+            return dict(task=hit["task"], index=hit["index"], artifact_digest=hit["artifact_digest"],
+                        relevant="cat" in hit["text"])
+        sample = self.post(operation="compare_alias", **ref)
+        train = list(map(label, sample["additional"]))
+        saved = self.post(operation="save_alias", labels=train, sample_digest=sample["sample_digest"],
+                          reason="冻结", confirmed=True, **ref)
+        ref["expected"] = saved["entry_digest"]
+        self.accept("new", "IR cat fresh")
+        self.accept("other", "IR dog recent")
+        snapshot = self.post(operation="compare_alias", **ref)
+        test = [label(h) for h in snapshot["additional"] if not h["source_label"].startswith("train")]
+
+        def evaluate(rows):
+            return self.post(operation="evaluate_alias", evaluation=rows, **ref,
+                             sample_digest=snapshot["sample_digest"])
+        result = evaluate(test)
+        self.assertEqual(result["selected"], "words")
+        self.assertEqual(result["results"]["words"]["correct"], 2)
+        flipped = evaluate([dict(row, relevant=not row["relevant"]) for row in test])
+        self.assertEqual(flipped["selected"], "words")
+        self.assertEqual(flipped["results"]["words"]["correct"], 0)
+        self.assertEqual(flipped["results"]["words"]["selection_correct"], 4)
+        for rows in ([train[0]], [test[0]]*2, [], None, [dict(test[0], relevant=1)]):
+            with self.assertRaises(ValueError):
+                evaluate(rows)
+        self.accept("later", "IR cat update")
+        with self.assertRaises(PermissionError):
+            evaluate(test)
