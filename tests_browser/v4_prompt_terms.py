@@ -90,6 +90,36 @@ def main():
             expect(choose).to_have_count(0)
             assert len(env.calls) == 2 and env.calls[-1]["model"] == OTHER + ":latest"
             assert env.calls[-1]["messages"] == [{"role": "user", "content": question}]
+            click("打开文字成果")
+            editor.fill("独立保存文字")
+            page.once("dialog", lambda d: d.accept())
+            click("保存文字新版本")
+            expect(row).to_contain_text("文字成果 · 1 版")
+            editor.fill("未保存文字")
+            download = "下载第 1 版和所选参考资料"
+            click(download)
+            expect(row).to_contain_text("请先在资料区勾选")
+            click("为第 1 版勾选参考资料")
+            selected = page.locator("#selectedRecall").get_by_role("checkbox")
+            expect(selected).to_be_focused()
+            selected.check()
+            page.get_by_role("button", name="返回文字成果第 1 版").press("Enter")
+            expect(row.locator("[data-writing-version]")).to_be_focused()
+            expect(row).to_contain_text("已勾选 1 条记录")
+            page.once("dialog", lambda d: d.accept())
+            with page.expect_download() as saved_file:
+                click(download)
+            from hashlib import sha256
+            raw = saved_file.value.path().read_bytes()
+            expect(row).to_contain_text(sha256(raw).hexdigest())
+            text = raw.decode()
+            for value in ("独立保存文字", "私有测试解释", "信息检索 又称 IR", "本人解释"):
+                assert value in text
+            for value in ("未保存文字", "ranking", "红外信号", "同一问题"):
+                assert value not in text
+            expect(editor).to_have_value("未保存文字")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert len(env.calls) == 2
         finally:
             browser.close()
     print("V4_PROMPT_TERMS_OK")

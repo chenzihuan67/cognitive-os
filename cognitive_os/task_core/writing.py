@@ -127,16 +127,47 @@ def compare_turns(path, args):
     return dict(versions=packets, same_input=contexts[0] == contexts[1])
 
 
+def _with_sources(path, ref, excerpts):
+    from . import cognition
+    body = json.loads(dialogue._read(_object(path, ref), ref))
+    records = json.loads(excerpts["payload"])["records"]
+    lines = [f"文字成果 · 第 {body['number']} 版", f"版本 SHA-256 {ref}", "",
+             body["text"], "", f"本人选附的参考资料 · {len(records)} 条",
+             "所附记录仅供对照，不证明正文正确，也不表示生成时使用过这些资料。",
+             "摘录副本 SHA-256 " + excerpts["digest"]]
+    kinds = {"fact": "事实记录", "interpretation": "解释", "opinion": "意见"}
+    for index, record in enumerate(records, 1):
+        note = cognition.read_entry(path, record["ref"]["id"])
+        if note["status"] != "active" or note["entry_digest"] != record["ref"]["expected"]:
+            raise PermissionError("note changed during export")
+        source = record["source"]
+        location = json.dumps(source["location"], ensure_ascii=False, sort_keys=True)
+        lines.extend(["", f"[{index}] {source['source_label']} · {source['version']} · {location}",
+                      "本人" + kinds[record["kind"]] + "  " + json.dumps(record["content"], ensure_ascii=False),
+                      "原文片段  " + json.dumps(source["original"], ensure_ascii=False),
+                      "记录版本 SHA-256 " + note["entry_digest"],
+                      "原件 SHA-256 " + source["content_digest"]])
+    payload = "\n".join(lines) + "\n"
+    return dict(payload=payload, digest=digest(payload.encode()), version=ref, count=len(records))
+
+
 def command(core, args):
     op, path = args["operation"], core.path
     write = op in ("writing_save", "writing_withdraw")
-    extra = {"writing_compare": ("left", "right"),
+    extra = {"writing_export": ("id", "refs", "confirmed"),
+             "writing_compare": ("left", "right"),
              "writing_list": (), "writing_read": ("id",), "writing_save": ("previous", "previous_withdrawn", "text", "confirmed"),
              "writing_withdraw": ("id", "confirmed")}
     _fields(args, "task", "artifact_digest", *extra[op], optional=("based_on",) if op == "writing_save" else ())
-    if write and args["confirmed"] is not True:
+    if (write or op == "writing_export") and args["confirmed"] is not True:
         raise PermissionError("explicit owner decision required")
     task = args["task"]
+    if op == "writing_export":
+        from . import cognition
+        check_hash(args["id"])
+        # Resolve citations before taking the selection lock, then recheck all
+        # note versions under the same lock as the writing withdrawal check.
+        excerpts = cognition.command(path, dict(operation="note_bundle", refs=args["refs"], confirmed=True))
     with selecting(path), (core._transaction() if write else readonly(path)) as db:
         db.row_factory = sqlite3.Row
         turn = dialogue.read_turn(db, path, task)
@@ -173,6 +204,8 @@ def command(core, args):
         ref = args["id"]
         if ref not in versions or versions[ref]["withdrawn"]:
             raise PermissionError("writing unavailable")
+        if op == "writing_export":
+            return _with_sources(path, ref, excerpts)
         if op == "writing_withdraw":
             event(db, task, WITHDRAW, receipt=ref)
             return dict(withdrawn=ref)

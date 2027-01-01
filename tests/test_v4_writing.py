@@ -18,6 +18,52 @@ class Writing(unittest.TestCase):
     def post(self, **args):
         return self.env.app.local_request("dialogueTask", args)
 
+    def test_export_saved_writing_with_current_selected_excerpts_only(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import cognition, document_domain as docs
+        from tests.test_v4_retrieval import Retrieval
+        env = self.env
+        env.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        Retrieval.accept(env, "source", "relevant line\nexcluded line", units=2)
+        hit, = docs.search(env.core.path, "relevant")
+        def create(content):
+            note = cognition.command(env.core.path, dict(operation="record", kind="opinion",
+                content=content, confirmed=True,
+                **{k: hit[k] for k in ("task", "index", "input_hash", "artifact_digest")}))
+            return dict(id=note["id"], expected=note["entry_digest"])
+        refs = [create("first view"), create("second view")]
+        create("excluded note")
+        first = self.post(**self.body)["id"]
+        second = self.post(**dict(self.body, previous=first, text="excluded revision"))["id"]
+        env.app.dialogue_engine = None
+        query = dict(operation="writing_export", **self.ref, id=first, refs=refs, confirmed=True)
+        before = env.core.path.read_bytes()
+        response = self.post(**query)
+        self.assertEqual(self.post(**dict(query, refs=refs[::-1])), response)
+        self.assertEqual(env.core.path.read_bytes(), before)
+        text = response["payload"]
+        self.assertEqual(digest(text.encode()), response["digest"])
+        for value in (first, self.body["text"], "first view", "second view", "本人意见", "relevant line"):
+            self.assertIn(value, text)
+        for value in ("excluded", "同一问题", second):
+            self.assertNotIn(value, text)
+        for bad in (dict(confirmed=1), dict(refs=[]), dict(refs=refs*2), dict(artifact_digest="0"*64)):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(**dict(query, **bad))
+        self.post(operation="writing_withdraw", id=first, confirmed=True, **self.ref)
+        with self.assertRaises(PermissionError):
+            self.post(**query)
+        command = cognition.command
+        def change(path, args):
+            result = command(path, args)
+            if args["operation"] == "note_bundle":
+                command(path, dict(operation="revise", **refs[0], confirmed=True,
+                                   content="changed", reason="correction"))
+            return result
+        with patch.object(cognition, "command", change), self.assertRaisesRegex(PermissionError, "note changed"):
+            self.post(**dict(query, id=second))
+        self.assertEqual(len(env.calls), 1)
+
     def test_compare_requires_two_live_versions_from_same_receipt(self):
         a = self.post(**self.body)["id"]
         b = self.post(**dict(self.body, previous=a, text="other"))["id"]

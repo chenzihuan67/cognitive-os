@@ -577,11 +577,15 @@ function workbenchPanel(list, wb, tasks) {
   list.append(panel);
 }
 
+async function sha(data) {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function verifyWriting(turn, id, packet) {
   const bytes = new TextEncoder().encode(packet.payload);
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   const data = JSON.parse(packet.payload);
-  if (packet.digest !== id || Array.from(hash, x => x.toString(16).padStart(2, "0")).join("") !== id ||
+  if (packet.digest !== id || await sha(bytes) !== id ||
       data.source.task !== turn.task || data.source.artifact_digest !== turn.artifact_digest) throw Error();
   return data;
 }
@@ -610,6 +614,7 @@ function showWritingDiff(result, bodies) {
 
 const writingDrafts = new Map();
 const writingTerms = new WeakMap();
+const writingSources = new WeakMap();
 
 function options(parent, name, values) {
   const field = el("select", "");
@@ -794,6 +799,10 @@ function writingEditor(row, turn) {
       writingDrafts.delete(turn.task);
       await open();
     });
+    const sources = writingSources.get(row.closest("#dialoguePanel"));
+    if (sources && versions.some(v => !v.withdrawn)) {
+      panel.append(el("small", "可前往资料区勾选 1–8 条记录，再返回下载已保存版本与原文片段。不会改变正文或发给模型。"));
+    }
     comparison(versions);
     for (const v of [...versions].reverse()) {
       const label = "第 " + v.number + " 版";
@@ -821,6 +830,47 @@ function writingEditor(row, turn) {
         link.download = "writing-" + turn.task.slice(0, 8) + "-v" + v.number + ".txt";
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
+      if (sources) button(block, "为" + label + "勾选参考资料", () => {
+        sources.back.replaceChildren();
+        button(sources.back, "返回文字成果" + label, () => {
+          if (!block.isConnected || !block.dataset.writingVersion) {
+            sources.back.textContent = "原版本视图已变，请重新打开文字成果。";
+            return;
+          }
+          focusSection(block);
+          notice.textContent = "已勾选 " + sources.picks.filter(p => p.check.checked).length + " 条记录，请核对版本后下载。";
+        });
+        focusSection(sources.box);
+        sources.box.querySelector("input").focus();
+      });
+      if (sources) button(block, "下载" + label + "和所选参考资料", async () => {
+        const picked = () => sources.picks.filter(p => p.check.checked).map(p => p.note);
+        const notes = picked();
+        if (!notes.length || notes.length > 8) {
+          notice.textContent = "请先在资料区勾选 1–8 条有效记录。";
+          return;
+        }
+        const refs = notes.map(n => ({id:n.id, expected:n.entry_digest}));
+        const names = notes.map(n => n.source_ref + " · " + n.citation.version + " · " + n.id.slice(0,8));
+        if (!confirm("下载已保存的" + label + "和以下记录及原文片段？不含未保存编辑。副本未加密，撤回不影响副本。\n" +
+            names.join("\n"))) return;
+        try {
+          const packet = await call("export", {id:v.id, refs, confirmed:true});
+          const bytes = new TextEncoder().encode(packet.payload);
+          if (packet.version !== v.id || packet.count !== notes.length || await sha(bytes) !== packet.digest)
+            throw Error();
+          const live = picked();
+          if (!block.isConnected || live.length !== notes.length || live.some((n,i) => n !== notes[i])) throw Error();
+          const link = el("a", "");
+          link.href = URL.createObjectURL(new Blob([bytes], {type:"text/plain;charset=utf-8"}));
+          link.download = "writing-" + turn.task.slice(0,8) + "-v" + v.number + "-sources.txt";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+          notice.textContent = label + "和参考资料副本 SHA-256 " + packet.digest;
+        } catch {
+          notice.textContent = "未能核对所选记录、原件或文字版本。请保存编辑后刷新核对。";
+        }
       });
       button(block, "撤回" + label, async () => {
         if (!confirm("停用" + label + "的读取与下载？已下载的文件仍会保留。")) return;
@@ -2398,6 +2448,12 @@ async function documentsPanel(list) {
       note:n, check:input(box, "选择记录 " + (i+1) + " · " + n.source_ref + " · " + n.citation.version +
         " · " + noteKinds[n.kind] + " · " + n.content.slice(0, 44), "checkbox")
     }));
+    const dialogueCard = list.querySelector("#dialoguePanel");
+    if (dialogueCard) {
+      const back = el("div", "");
+      box.append(back);
+      writingSources.set(dialogueCard, {box, picks, back});
+    }
     const text = input(box, "查找字词", "search");
     text.maxLength = 80;
     const output = el("div", "");
@@ -3143,10 +3199,6 @@ async function documentsPanel(list) {
     }
     library.ontoggle = phrase.oninput = mode.onchange = state.onchange = () => renderIndex();
     card.insertBefore(library, fields);
-  }
-  async function sha(data) {
-    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-    return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
   }
   async function checkedResult(item) {
     const checked = await post({operation:"result_download", id:item.id});
