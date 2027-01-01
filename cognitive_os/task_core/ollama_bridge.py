@@ -14,7 +14,7 @@ from uuid import uuid4
 from types import SimpleNamespace
 
 from . import Core, check_hash, digest, event, fetch, identifier, inspection, installation, integer
-from ..ollama_adapter import decode_object, delete_receipt, require_complete
+from ..ollama_adapter import decode_object, delete_receipt, pulling_layer, require_complete
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_digest, catalog_key
 
 PULL_NODE = "local-ollama-installer"
@@ -381,9 +381,10 @@ class OllamaBridge:
                     layer = chunk.get("digest")
                     if saw_success:
                         raise ValueError("unexpected data after terminal status")
-                    check_stream(isinstance(st, str) and (st.startswith("pulling") or st in (
-                        "verifying sha256 digest", "writing manifest", "success")))
-                    if isinstance(st, str) and st.startswith("pulling") and st != "pulling manifest":
+                    downloading = pulling_layer(st, layer)
+                    check_stream(downloading or st in (
+                        "pulling manifest", "verifying sha256 digest", "writing manifest", "success"))
+                    if downloading:
                         if (isinstance(layer, str) and layer in sizes and type(total) is int
                                 and total == sizes[layer] and type(completed) is int and 0 <= completed <= total):
                             counts[layer] = max(counts.get(layer, 0), completed)

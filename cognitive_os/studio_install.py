@@ -148,7 +148,8 @@ def pull(name):
                 success = True
                 continue
             digest, total, completed = row.get("digest"), row.get("total"), row.get("completed")
-            if (isinstance(digest,str) and digest in sizes and type(total) is int
+            if (ollama_adapter.pulling_layer(row.get("status"), digest)
+                    and isinstance(digest,str) and digest in sizes and type(total) is int
                     and total == sizes[digest] and type(completed) is int
                     and 0 <= completed <= total):
                 counts[digest] = max(completed,counts.get(digest,0))

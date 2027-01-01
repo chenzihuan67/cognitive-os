@@ -381,6 +381,27 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertEqual(self.core.status("owner", task)["state"], "cancel_requested")
         self.assertTrue(engine_busy(self.core.path))
 
+    def test_unrecognized_pull_prefix_never_renews_or_reports_a_download(self):
+        from unittest.mock import patch
+        task, raw = self._ready_pull("prefix")
+        layer = "sha256:" + "a"*64
+        self.state.pull_mode = "layers"
+        self.state.lines = [dict(status=s, digest=layer, total=100, completed=42) for s in (
+            "pullingError", "pulling ", "pulling failed", "pulling bbbbbbbbbbbb", "pulling aaaaaaaaaaaa",
+            "pulling aaaaaaaaaaaa", "pulling")]
+        observed = []
+        def observe(*args):
+            state = inspection.jobs(self.core.path, installs_only=True)[0]
+            observed.append((renew.call_count, state["phase"]))
+        with patch("cognitive_os.task_core.ollama_bridge.monotonic", side_effect=range(8)), \
+                patch.object(self.core, "heartbeat", wraps=self.core.heartbeat) as renew:
+            with self.assertRaisesRegex(ValueError, "without success"):
+                self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                      input_bytes=raw, hook=observe)
+        self.assertEqual(observed, [(0, "manifest_check")]*4 + [(n, "downloading") for n in (1, 2, 3)])
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+        self.assertTrue(engine_busy(self.core.path))
+
     def test_nonprogress_does_not_postpone_lease_refresh_on_valid_pull(self):
         from unittest.mock import patch
         task, raw = self._ready_pull("mixed")

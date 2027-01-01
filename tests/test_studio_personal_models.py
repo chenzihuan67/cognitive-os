@@ -426,7 +426,9 @@ class LocalModels(unittest.TestCase):
         sizes={"sha256:"+"a"*64:100,"sha256:"+"b"*64:10}
         a,b=sizes
         rows=[
-            dict(status="pulling",digest=a,total=100,completed=10),
+            dict(status="pullingError",digest=a,total=100,completed=81),
+            dict(status="pulling bbbbbbbbbbbb",digest=a,total=100,completed=72),
+            dict(status="pulling aaaaaaaaaaaa",digest=a,total=100,completed=10),
             dict(status="pulling",digest=a,total=100,completed=8),
             dict(status="pulling",digest=a,total=101,completed=101),
             dict(status="pulling",digest="sha256:"+"c"*64,total=1000,completed=999),

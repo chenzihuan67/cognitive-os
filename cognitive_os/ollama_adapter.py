@@ -209,6 +209,17 @@ def _completion(result, expected):
     return reported, answer
 
 
+def pulling_layer(status, layer):
+    if status in ("pulling", "pulling layer"):
+        return True
+    if not isinstance(status, str) or not isinstance(layer, str):
+        return False
+    # A short layer name must agree with the digest on this same frame.
+    match = re.fullmatch(r"pulling (?:sha256:)?([a-f0-9]{12}|[a-f0-9]{64})", status)
+    return bool(match and re.fullmatch(r"sha256:[a-f0-9]{64}", layer)
+                and layer[7:].startswith(match[1]))
+
+
 def engine_counter(value):
     """Exact JSON integers for counts and nanosecond durations, also in browser views."""
     return value if type(value) is int and 0 <= value < 2**53 else None
