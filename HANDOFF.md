@@ -867,6 +867,12 @@ generate 与 chat 都请求 keep_alive=0。发送前检查 /api/ps，拒绝挤�
 
 关联原需求 06,07,10,15,34,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-27b / 28b · 旧工作流和记忆候选复验与定向回忆
+
+独立 venv 按 docs/evidence/memory/linux-wheel-hashes.json 的 packages 69 份固定版本与摘要安装，pip check 通过，test_file_memory 与 test_file_workflow 共 23/23（含 LangGraph 检查点、重开、撤回、进程异常）。复用旧 file_retrieval.matches 和记忆候选全选集复核做法，不带入另一任务或知识账本。资料页选择 1–8 条有效记录，核对每份来源与当前版本，再区分记录与原文的字面命中。并发撤回即使零命中也拒绝整组，改选清除旧结果，不发送模型。笔记、检索、清场、来源、B4、C2/C7/C9 共 25 项、JS 411、Chromium v4_documents 通过。未接语义模型，未证长期记忆质量。
+
+关联原需求 03,06,07,09,14,34,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 0abef91c1e62b640bba5a7a36f213bf977cf4652。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 27/28 核查旧记忆及工作流候选和定向回忆。
+上一笔已回读提交 0ef327ae5a4be280fae0221a7d8299c8fe71b030。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37 项核查临时清场后摘要的可见性与重试。

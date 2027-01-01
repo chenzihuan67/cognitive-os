@@ -161,3 +161,30 @@ class OwnerNotes(unittest.TestCase):
                                 right=dict(id=a["id"], expected=a["entry_digest"])))
         self.assertFalse(result["same_content"])
         self.assertEqual([s["original"] for s in result["sources"]], ["second report", "observation 2026"])
+
+    def test_recall_selection_rechecked_even_when_query_misses(self):
+        from unittest.mock import patch
+        a = self.post(self.prepare())
+        b = self.post(dict(self.prepare(request="e"*32, body=b"other 2026"), content="2026"))
+        self.post(self.prepare(request="f"*32, body=b"excluded 2026"))
+        refs = [dict(id=n["id"], expected=n["entry_digest"]) for n in (b, a)]
+        cmd = dict(operation="recall", refs=refs, query="2026")
+        data = self.post(cmd)
+        self.assertEqual([h["ref"] for h in data["hits"]], refs)
+        self.assertEqual([h["fields"] for h in data["hits"]], [["note", "source"], ["source"]])
+        self.assertFalse(data["automatic_application"] or data["claim_truth_verified"])
+        self.assertEqual(self.post(dict(cmd, query="OTHER"))["hits"], [])
+        for bad in [[], refs*2, refs*5, [dict(refs[0], content="fake")]]:
+            with self.assertRaises(ValueError):
+                self.post(dict(cmd, refs=bad))
+        original = docs.cite
+        def withdraw(path, task, **opts):
+            if task == a["task_id"]:
+                self.post(dict(operation="status", **refs[0], new_status="retracted",
+                               confirmed=True, reason="stopped"))
+            return original(path, task, **opts)
+        with patch.object(docs, "cite", withdraw), self.assertRaises(PermissionError):
+            self.post(dict(cmd, query="no match"))
+        refs[0]["expected"] = cognition.read_entry(self.core.path, b["id"])["entry_digest"]
+        with self.assertRaises(PermissionError):
+            self.post(cmd)

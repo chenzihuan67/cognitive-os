@@ -371,21 +371,43 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
-    if op == "compare_notes":
-        _fields(args, "left", "right")
-        refs = (args["left"], args["right"])
-        if any(type(ref) is not dict or set(ref) != {"id", "expected"} for ref in refs):
-            raise ValueError("two exact note references required")
-        if refs[0]["id"] == refs[1]["id"]:
-            raise ValueError("select two different notes")
-        # cite() holds its own selection lock. Recheck both notes together
-        # afterwards so a revision during the second lookup invalidates the pair.
+    if op in ("compare_notes", "recall"):
+        if op == "compare_notes":
+            _fields(args, "left", "right")
+            refs = [args["left"], args["right"]]
+        else:
+            from ..file_retrieval import matches, query_text
+            _fields(args, "refs", "query")
+            query = query_text(args["query"])
+            refs = args["refs"]
+        if (type(refs) is not list or not 1 <= len(refs) <= 8
+                or any(type(r) is not dict or set(r) != {"id", "expected"} or type(r["id"]) is not str
+                       for r in refs) or len({r["id"] for r in refs}) != len(refs)):
+            raise ValueError("distinct exact note references required")
+        # Recheck the entire selection after cite() releases its individual locks.
         sources = [command(path, dict(operation="source", **ref)) for ref in refs]
         with inspection.selecting(path):
             notes = [read_entry(path, ref["id"]) for ref in refs]
             if any(note["entry_digest"] != ref["expected"] for note, ref in zip(notes, refs)):
                 raise PermissionError("notes changed during comparison")
-        return {"sources": sources, "same_content": sources[0]["content_digest"] == sources[1]["content_digest"]}
+            if op == "compare_notes":
+                return {"sources": sources, "same_content": sources[0]["content_digest"] == sources[1]["content_digest"]}
+            if any(note["status"] != "active" for note in notes):
+                raise PermissionError("only active notes can be recalled")
+        units = []
+        for i, (note, source) in enumerate(zip(notes, sources)):
+            units.append(dict(text=note["content"], index=i, field="note"))
+            original = source["original"]
+            for text in original if type(original) is list else [original]:
+                units.append(dict(text=text, index=i, field="source"))
+        indices, backend = matches(units, query)
+        fields = {}
+        for index in indices:
+            unit = units[index]
+            fields.setdefault(unit["index"], set()).add(unit["field"])
+        hits = [dict(ref=refs[i], kind=notes[i]["kind"], content=notes[i]["content"], source=sources[i],
+                     fields=sorted(fields[i])) for i in range(len(refs)) if i in fields]
+        return dict(hits=hits, backend=backend, automatic_application=False, claim_truth_verified=False)
     if op in ("record", "suggest_alias"):
         _fields(args, "task", "index", "input_hash", "artifact_digest", "kind", "content", "confirmed",
                 *(("term", "alias") if op == "suggest_alias" else ()))

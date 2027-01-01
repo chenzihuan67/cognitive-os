@@ -982,6 +982,53 @@ async function documentsPanel(list) {
   card.append(goalsPanel);
   const {notes} = await request("sourceNote", {operation:"list"});
   if (notes.length) card.append(el("strong", "我的记录与来源"));
+  const available = notes.filter(n => n.status === "active");
+  if (available.length) {
+    const box = el("details", "");
+    box.id = "selectedRecall";
+    box.append(el("summary", "查找选中记录及其原文"), el("small",
+      "选择 1–8 条有效记录，按原文精确匹配，区分大小写。结果仅供核对，不会发给模型。"));
+    const picks = available.map((n, i) => ({
+      note:n, check:input(box, "选择记录 " + (i+1) + " · " + n.source_ref + " · " + n.citation.version +
+        " · " + noteKinds[n.kind] + " · " + n.content.slice(0, 44), "checkbox")
+    }));
+    const text = input(box, "查找字词", "search");
+    text.maxLength = 80;
+    const output = el("div", "");
+    output.setAttribute("aria-live", "polite");
+    let version = 0;
+    box.addEventListener("input", () => {
+      version++;
+      output.replaceChildren();
+    });
+    button(box, "仅查所选", async () => {
+      const snapshot = ++version;
+      const refs = picks.filter(p => p.check.checked).map(({note}) => ({id:note.id, expected:note.entry_digest}));
+      output.replaceChildren();
+      if (!refs.length || refs.length > 8 || !text.value.trim()) {
+        output.textContent = "请选择 1–8 条有效记录并填写查找字词。";
+        return;
+      }
+      let data;
+      try {
+        data = await request("sourceNote", {operation:"recall", refs, query:text.value});
+      } catch {
+        if (version === snapshot) output.textContent = "未能核对全部选择。请刷新检查记录版本和原件。";
+        return;
+      }
+      if (version !== snapshot) return;
+      output.append(el("small", "命中 " + data.hits.length + " / " + refs.length + " 条所选记录"));
+      for (const hit of data.hits) {
+        const src = hit.source;
+        const labels = hit.fields.map(f => f === "note" ? "记录" : "原文").join("和");
+        output.append(el("strong", noteKinds[hit.kind] + " · " + labels + "匹配"),
+          el("p", hit.content), el("small", src.source_label + " · " + src.version + " · " + locationName(src.location)),
+          el("p", JSON.stringify(src.original)), el("p", "原件 SHA-256 " + src.content_digest));
+      }
+    });
+    box.append(output);
+    card.append(box);
+  }
   if (notes.length > 1) {
     const box = el("div", "", "row");
     box.append(el("strong", "对照两条记录与原文"),
