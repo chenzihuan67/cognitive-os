@@ -1095,23 +1095,65 @@ function writingEditor(row, turn) {
         focusSection(sources.box);
         sources.box.querySelector("input").focus();
       });
-      if (sources) button(block, "下载" + label + "和所选参考资料", async () => {
+      const verify = el("details", "");
+      verify.append(el("summary", "核对" + label + "的本地副本"),
+        el("small", "仅在浏览器逐字节比较。请选择曾下载的正文或带参考资料的文件。后者需先勾选相同记录。不会上传文件或覆盖编辑。"));
+      const file = el("input", "");
+      file.type = "file";
+      file.setAttribute("aria-label", "选择" + label + "的本地副本");
+      const verdict = el("small", "");
+      verdict.setAttribute("aria-live", "polite");
+      file.onchange = () => { verdict.textContent = ""; };
+      verify.append(file);
+      async function compareFile(withNotes) {
+        const copy = file.files[0];
+        verdict.textContent = "";
+        if (!copy || !copy.size || copy.size > 2*1024*1024) {
+          verdict.textContent = "请选择不超过 2 MiB 的非空副本。";
+          return;
+        }
+        if (withNotes) return withSources(copy);
+        try {
+          const expected = new TextEncoder().encode((await read(v.id)).text);
+          await compareBytes(copy, expected);
+        } catch {
+          if (copy === file.files[0]) verdict.textContent = "无法核对文件或已保存的版本，请检查撤回状态。";
+        }
+      }
+      async function compareBytes(copy, bytes, valid = () => true) {
+        const local = new Uint8Array(await copy.arrayBuffer());
+        if (copy !== file.files[0] || !block.isConnected) return;
+        if (!valid()) throw Error();
+        verdict.textContent = local.length === bytes.length && bytes.every((b,i) => local[i] === b)
+          ? "副本与本次重建结果逐字节一致。" : "副本不一致，请核对版本、所选记录及文件内容。";
+      }
+      button(verify, "仅核对正文副本", () => compareFile(false));
+      if (sources) button(verify, "核对带参考资料的副本", () => compareFile(true));
+      verify.append(verdict);
+      block.append(verify);
+      if (sources) button(block, "下载" + label + "和所选参考资料", () => withSources(null));
+      async function withSources(copy) {
+        const output = copy ? verdict : notice;
         const picked = () => sources.picks.filter(p => p.check.checked).map(p => p.note);
         const notes = picked();
         if (!notes.length || notes.length > 8) {
-          notice.textContent = "请先在资料区勾选 1–8 条有效记录。";
+          output.textContent = "请先在资料区勾选 1–8 条有效记录。";
           return;
         }
         const refs = notes.map(n => ({id:n.id, expected:n.entry_digest}));
         const names = notes.map(n => n.source_ref + " · " + n.citation.version + " · " + n.id.slice(0,8) +
           (n.citation.location.kind === "ocr_candidate" ? " · OCR 候选文字，含原始识别行" : ""));
-        if (!confirm("下载已保存的" + label + "和以下记录及来源摘录？不含未保存编辑。副本未加密，撤回不影响副本。\n" +
+        if (!confirm((copy ? "在本机核对已保存的" : "下载已保存的") + label + "和以下记录及来源摘录？不含未保存编辑。副本未加密，撤回不影响副本。\n" +
             names.join("\n"))) return;
         try {
           const packet = await call("export", {id:v.id, refs, confirmed:true});
           const bytes = new TextEncoder().encode(packet.payload);
           if (packet.version !== v.id || packet.count !== notes.length || await sha(bytes) !== packet.digest)
             throw Error();
+          if (copy) return await compareBytes(copy, bytes, () => {
+            const now = picked();
+            return now.length === notes.length && now.every((n,i) => n === notes[i]);
+          });
           const live = picked();
           if (!block.isConnected || live.length !== notes.length || live.some((n,i) => n !== notes[i])) throw Error();
           const link = el("a", "");
@@ -1119,11 +1161,12 @@ function writingEditor(row, turn) {
           link.download = "writing-" + turn.task.slice(0,8) + "-v" + v.number + "-sources.txt";
           link.click();
           setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-          notice.textContent = label + "和参考资料副本 SHA-256 " + packet.digest;
+          output.textContent = label + "和参考资料副本 SHA-256 " + packet.digest;
         } catch {
-          notice.textContent = "未能核对所选记录、原件或文字版本。请保存编辑后刷新核对。";
+          if (copy && copy !== file.files[0]) return;
+          output.textContent = "未能核对所选记录、原件或文字版本。请保存编辑后刷新核对。";
         }
-      });
+      }
       button(block, "撤回" + label, async () => {
         if (!confirm("停用" + label + "的读取与下载？已下载的文件仍会保留。")) return;
         await call("withdraw", {id:v.id, confirmed:true});

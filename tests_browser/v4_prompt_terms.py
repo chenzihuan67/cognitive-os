@@ -137,6 +137,21 @@ def main():
             expect(editor).to_have_value("未保存文字")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert len(env.calls) == 2
+            row.get_by_text("核对第 1 版的本地副本", exact=True).click()
+            copy = row.get_by_label("选择第 1 版的本地副本")
+            sent = []
+            page.on("request", lambda r: sent.append(r.post_data or "") if r.method == "POST" else None)
+            for packet, refs in ((b"local-only-check", True), (raw, True), ("独立保存文字".encode(), False),
+                                 ("独立保存文字\n".encode(), False)):
+                copy.set_input_files(dict(name="local-only-check.txt", mimeType="text/plain", buffer=packet))
+                if refs:
+                    page.once("dialog", lambda d: d.accept())
+                click("核对带参考资料的副本" if refs else "仅核对正文副本")
+                same = packet in (raw, "独立保存文字".encode())
+                expect(row).to_contain_text("逐字节一致" if same else "副本不一致")
+                expect(editor).to_have_value("未保存文字")
+            assert len(sent) == 4 and all("local-only-check" not in body and "独立保存文字" not in body for body in sent)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             active = note(operation="start_sample", id=rule["id"], expected=stopped["entry_digest"],
                           labels=labels, reason="新建标注", confirmed=True)
             for model in (MODEL, OTHER):
