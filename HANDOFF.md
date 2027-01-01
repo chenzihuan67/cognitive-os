@@ -1423,6 +1423,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 02,06,08,12,17,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-27f / 60m / 61f · R15 远端独立副本扩展回归
+
+[V4-R15](docs/research/V4-R15.md) 固定 b258121，核心 340、旧版 287、扩展 299、旧工作区 167、资料库 73、旧管家与框架 95、知识 12、JS 411、迁移 7、Chromium 21 套及另三条文档路径通过。811a200 起另验，暂缓切换。
+
+关联原需求 06,08,15,23,32,33,34,40,42,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 811a200ee15538b644c3f42ad8ff7da472613749。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37/40 已清场经验单独查找，并回读 R15 独立回归。
+上一笔已回读提交 a633f731e57df3853e6d712c42d78ac77fe4ecb7。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37/40 已清场经验的主动检索及原件隔离。
