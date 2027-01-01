@@ -6,7 +6,7 @@ import sys
 
 from cognitive_os.task_core.offline_receipts import CODEX_REVISION
 from tests.test_v4_offline_receipts import codex_fixture, codex_full, codex_metered
-from tests.test_v4_terminal import codex_terminal
+from tests.test_v4_terminal import codex_terminal, LIMIT_CODES
 
 
 PINNED = {
@@ -27,6 +27,7 @@ def main(folder):
              "turn/completed": "TurnCompleted"}
     count = 0
     for message in codex_fixture() + codex_full() + codex_metered() + [
+            *(codex_terminal(code=k) for k in LIMIT_CODES if k != "usageLimitExceeded"),
             codex_terminal(), codex_terminal(code="rateLimitExceeded"), codex_terminal("interrupted", None),
             codex_terminal(code={"httpConnectionFailed": {}}),
             codex_terminal(code={"responseStreamConnectionFailed": {"httpStatusCode": 503}}),
@@ -44,6 +45,10 @@ def main(folder):
         if message["method"] == "turn/completed":
             error = message["params"]["turn"].get("error") or {}
             code = error.get("codexErrorInfo")
+            if isinstance(code, str):
+                enums = schema["definitions"]["CodexErrorInfo"]["anyOf"]
+                if not any(code in b.get("enum", []) for b in enums):
+                    raise ValueError("unrecognized named error")
             if isinstance(code, dict):
                 # The generic fallback accepts arbitrary objects. Pin the named branch too.
                 branch, = (b for b in schema["definitions"]["CodexErrorInfo"]["anyOf"]

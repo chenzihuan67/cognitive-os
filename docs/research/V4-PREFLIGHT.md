@@ -144,9 +144,11 @@ python3 -B -m tests.probe_v4_cold_replay --offline-research-copy "$PACKAGE" "$AN
 python3 -B -S -m cognitive_os.task_core.offline_terminal --digest "$DIGEST" < "$TERMINAL"
 ```
 
-Codex 的 binding 仅含 protocol（codex）、thread_id 和 turn_id。event 只接受固定 v2 的 turn/completed 失败或中断子集，itemsView 为 notLoaded。固定 schema 探针共验 26 条，含七条异常。对 HTTP 连接失败、流连接失败、流断开和重试耗尽四个对象分别校验命名分支。即使 HTTP 为 200，流断开仍不接受文本。支持范围见 tests/test_v4_terminal.py。输出只用于说明本条终态，退出码 0 表示诊断成立。它不验证投递、实际费用、未载入操作、任务完成或停止，不释放租约，也不重试或切换账号。正式文本核对仍拒收这些记录。
+Codex 的 binding 仅含 protocol（codex）、thread_id 和 turn_id。event 只接受固定 v2 的 turn/completed 失败或中断子集，itemsView 为 notLoaded。固定 schema 探针共验 31 条，含十二条异常。对 HTTP 连接失败、流连接失败、流断开和重试耗尽四个对象分别校验命名分支。即使 HTTP 为 200，流断开仍不接受文本。支持范围见 tests/test_v4_terminal.py。输出只用于说明本条终态，退出码 0 表示诊断成立。它不验证投递、实际费用、未载入操作、任务完成或停止，不释放租约，也不重试或切换账号。正式文本核对仍拒收这些记录。
 
-Claude 的 binding 仅含 protocol（claude）、session_id、prompt_id、result_uuid。event 为单条 SDK result，核对唯一用户消息和结果编号。只识别约定子集中的 aborted_streaming、aborted_tools、max_turns、api_error（可缺少 HTTP 状态）和带 4xx/5xx 状态的错误。即便 subtype 为 success，is_error 为真时仍按错误处理。固定 SDK 探针通过消息解析器验证六条合成异常样本的字段，不代表真实 CLI 的全部输出形式。结果事件不能单独证明使用了哪个模型。
+Claude 的 binding 仅含 protocol（claude）、session_id、prompt_id、result_uuid。event 为单条 SDK result，核对唯一用户消息和结果编号。只识别约定子集中的 aborted_streaming、aborted_tools、max_turns、无终止原因与 HTTP 错误码的 error_max_budget_usd、api_error（可缺少 HTTP 状态）和带 4xx/5xx 状态的错误。即便 subtype 为 success，is_error 为真时仍按错误处理。固定 SDK 探针通过消息解析器验证七条合成异常样本的字段，不代表真实 CLI 的全部输出形式。结果事件不能单独证明使用了哪个模型。
+
+两端预算终止统一标记 budget_or_usage_limit。limit_code 保留指定的六种 Codex 限额代码之一或 Claude 查询预算终止类型。只提示核查原有授权和额度，实际扣费未知，不能据此恢复派发。
 
 ## 资料目录与检索的内存复核
 

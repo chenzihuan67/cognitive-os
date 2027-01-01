@@ -42,7 +42,40 @@ def claude_envelope(event, **changes):
     return encode([dict(binding=binding, event=event)])
 
 
+def claude_budget():
+    event = claude_terminal("max_turns")
+    del event["terminal_reason"]
+    return dict(event, subtype="error_max_budget_usd")
+
+
+LIMIT_CODES = ("sessionBudgetExceeded", "usageLimitExceeded", "apiKeySpendLimitExceeded",
+               "projectSpendLimitExceeded", "organizationSpendLimitExceeded", "gatewaySpendLimitExceeded")
+
+
 class Terminal(unittest.TestCase):
+    def test_budget_failures_only_report_the_fixed_provider_code(self):
+        for code in LIMIT_CODES:
+            report = check(envelope(codex_terminal(code=code)))
+            self.assertEqual((report["category"], report["limit_code"]), ("budget_or_usage_limit", code))
+            self.assertIsNone(report["actual_cost"])
+            self.assertFalse(report["automatic_retry"] or report["text_accepted"])
+            with self.assertRaises(ValueError):
+                check(envelope(codex_terminal("interrupted", code)))
+        event = claude_budget()
+        result = check(claude_envelope(event))
+        self.assertEqual(result["limit_code"], "error_max_budget_usd")
+        self.assertEqual(result["category"], "budget_or_usage_limit")
+        self.assertIsNone(result["actual_cost"])
+        self.assertFalse(result["automatic_retry"] or result["text_accepted"] or result["stop_verified"])
+        self.assertNotIn("private", str(result))
+        with self.assertRaises(ValueError):
+            replay.claude(encode([claude_identified()[0], event]), session_id="session",
+                          prompt_id=PROMPT, model="fixture")
+        for bad in (dict(terminal_reason="max_turns"), dict(terminal_reason="aborted_tools"),
+                    dict(is_error=False), dict(api_error_status=429), dict(total_cost_usd=0)):
+            with self.assertRaises(ValueError):
+                check(claude_envelope(dict(event, **bad)))
+
     def test_claude_cancellation_limits_and_api_error_never_count_as_answer(self):
         for reason in ("aborted_tools", "aborted_streaming", "max_turns", "completed"):
             event = claude_terminal(reason)

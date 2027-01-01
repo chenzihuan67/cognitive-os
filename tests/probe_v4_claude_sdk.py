@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from cognitive_os.task_core.offline_receipts import CLAUDE_REVISION
 from tests.test_v4_offline_receipts import claude_fixture, claude_identified, claude_metered, encode
 
-from tests.test_v4_terminal import claude_terminal
+from tests.test_v4_terminal import claude_budget, claude_terminal
 
 FILES = {
     "_errors.py": "3ea0d39326f9cd3b4789e4fcebb2573a55ee2c403d0dac9bfe1a4d06c9bd7a4b",
@@ -31,6 +31,8 @@ assert metered.usage["input_tokens"] == 30 and summary.usage["input_tokens"] == 
 assert summary.model_usage["fixture"]["cacheReadInputTokens"] == 12
 assert summary.model_usage["fixture"]["webSearchRequests"] == 0
 assert all(isinstance(r, ResultMessage) and r.uuid == "result-event" for r in failures)
+limit = failures.pop()
+assert limit.subtype == "error_max_budget_usd" and limit.is_error and limit.terminal_reason is None
 assert [r.terminal_reason for r in failures] == ["aborted_streaming","aborted_tools","max_turns","completed","api_error","api_error"]
 assert failures[-3].api_error_status == 429 and failures[-3].is_error and failures[-3].subtype == "success"
 assert failures[-2].api_error_status is None and failures[-2].is_error
@@ -52,7 +54,7 @@ def main(source):
                        input=encode(claude_fixture() + claude_identified() + claude_metered() +
                                     [claude_terminal(r) for r in ("aborted_streaming", "aborted_tools",
                                                                   "max_turns", "completed", "api_error")] +
-                                    [dict(claude_terminal("api_error"), api_error_status=529)]),
+                                    [dict(claude_terminal("api_error"), api_error_status=529), claude_budget()]),
                        timeout=10, check=True)
     print("CLAUDE_SDK_FIXTURE_OK", CLAUDE_REVISION)
 

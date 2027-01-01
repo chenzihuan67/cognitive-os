@@ -2263,6 +2263,12 @@ compare_draft 要求本人确认相邻两版，核对各自原始证据，使用
 
 关联原需求 02,06,07,08,09,15,16,17,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-18g / 20g / 22e · 区分离线预算终止类型
+
+六种 Codex 限额代码按固定 schema 枚举核对，和中断状态冲突拒绝。Claude 按固定 SDK 解析 error_max_budget_usd 合成结果，额外状态冲突拒绝。仅报告限定代码，费用未知，不接受正文、不切换主体、不重试。固定 Codex 31 条和 SDK 解析探针（含七条异常）通过，终态与离线回执 25 项通过，未接触实际账户。
+
+关联原需求 02,15,16,18,23,24,25,27,28,30,37,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 bec211279d2cd6722c47d698ffc89b4cbc4107ef。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18/20/22 固定官方离线契约的预算终止核验。
+上一笔已回读提交 4e03f70adcda940bee45d46bf152f3672985a848。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核统一任务与旧入口长任务执行、未决效果的交接依据。

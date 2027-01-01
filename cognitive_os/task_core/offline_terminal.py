@@ -45,6 +45,7 @@ def codex(event, binding):
             require(status is None or type(status) is int and 100 <= status <= 599)
         elif code in ("sessionBudgetExceeded", "usageLimitExceeded", "apiKeySpendLimitExceeded",
                     "projectSpendLimitExceeded", "organizationSpendLimitExceeded", "gatewaySpendLimitExceeded"):
+            require(result["status"] == "failed")
             category = "budget_or_usage_limit"
         elif code in ("rateLimitExceeded", "contextWindowExceeded", "unauthorized", "modelNotFound"):
             category = code
@@ -72,6 +73,9 @@ def claude(event, binding):
     reason = event.get("terminal_reason")
     api = event.get("api_error_status")
     subtype = event.get("subtype")
+    if subtype == "error_max_budget_usd":
+        require(event["is_error"] and api is None and reason is None)
+        return CLAUDE_REVISION, "failed", "budget_or_usage_limit"
     if api is not None:
         # The pinned SDK documents API failures even with subtype=success.
         require(type(api) is int and 400 <= api <= 599 and subtype == "success"
@@ -98,9 +102,13 @@ def diagnose(raw, expected_digest):
     require(protocol in ("codex", "claude"))
     parser = codex if protocol == "codex" else claude
     revision, status, category = parser(event, binding)
-    return dict(protocol=protocol, revision=revision, status=status, category=category, offline=True,
+    report = dict(protocol=protocol, revision=revision, status=status, category=category, offline=True,
                 text_accepted=False, stop_verified=False, delivery_verified=False, actual_cost=None,
                 authority="none", automatic_retry=False)
+    if category == "budget_or_usage_limit":
+        report["limit_code"] = (event["subtype"] if protocol == "claude" else
+                                event["params"]["turn"]["error"]["codexErrorInfo"])
+    return report
 
 
 def main():
