@@ -928,7 +928,75 @@ function writingEditor(row, turn) {
     if (receipt) notice.textContent = receipt + notice.textContent;
     notice.setAttribute("aria-live", "polite");
     panel.replaceChildren(el("strong", "文字成果 · " + versions.length + " 版"), notice, editor,
-      el("small", "最多 32 KiB。未保存文字仅留本页，重载即清除。撤回停用本版读取、下载和续修。保留历史，已保存的衍生版本及下载文件不受影响。"));
+      el("small", "最多 32 KiB。未暂存的编辑仅留本页，重载即清除。撤回停用本版读取、下载和续修。保留历史，已保存的衍生版本及下载文件不受影响。"));
+    const stash = el("details", "");
+    const controls = el("div", "", "row");
+    const message = el("small", "");
+    message.setAttribute("aria-live", "polite");
+    stash.append(el("summary", "跨页面暂存文字编辑"),
+      el("small", "同一工作台服务只暂存一份成果编辑。刷新或重新打开本轮后可取回，服务关闭即失效。保存新版本不会自动清除暂存。"));
+    async function checkEdit() {
+      controls.replaceChildren();
+      message.textContent = "";
+      try {
+        const slot = await request("writingDraft", {operation:"status"});
+        const use = (operation, extra={}) => request("writingDraft", {operation, revision:slot.revision,
+          task:turn.task, artifact_digest:turn.artifact_digest, confirmed:true, ...extra});
+        const uncertain = () => {
+          controls.replaceChildren();
+          message.textContent = "暂存状态未确认，请重新查看。本页文字未替换。";
+        };
+        if (!slot.task) {
+          button(controls, "暂存当前编辑", async () => {
+            const text = editor.value;
+            if (!text.trim() || new TextEncoder().encode(text).length > 32768) {
+              message.textContent = "请填写正文，最多 32 KiB。";
+              return;
+            }
+            if (!confirm("将当前编辑暂存到本机服务内存？同一工作台会话可取回。")) return;
+            try {
+              await use("save", {text, based_on:base});
+              await checkEdit();
+              if (editor.value !== text) message.textContent = "暂存的是提交时的文字，后续编辑未暂存。";
+            } catch { uncertain(); }
+          });
+        } else if (slot.task !== turn.task) {
+          message.textContent = "已有其他轮次的暂存编辑。请在任务 " + slot.task + " 的文字成果中核对或清除。";
+        } else {
+          controls.append(el("small", "本轮有暂存编辑。"));
+          button(controls, "恢复本轮暂存编辑", async () => {
+            const before = writingDrafts.get(turn.task);
+            if (!confirm("用暂存文字替换当前编辑框？未保存的更改会丢失，已存版本不变。")) return;
+            try {
+              const edit = await use("restore");
+              if (!editor.isConnected || before !== writingDrafts.get(turn.task)) {
+                message.textContent = "读取期间输入已变化，已保留当前编辑。";
+                return;
+              }
+              if (edit.based_on && !versions.some(v => v.id === edit.based_on && !v.withdrawn)) throw Error();
+              base = edit.based_on;
+              editor.value = edit.text;
+              editor.dispatchEvent(new Event("input"));
+              notice.textContent = "已取回暂存编辑，尚未另存为版本。";
+              message.textContent = "";
+              editor.focus();
+            } catch {
+              message.textContent = "无法恢复，请重新核对暂存与来源版本。撤回的来源不能续修。";
+            }
+          });
+          button(controls, "清除本轮暂存编辑", async () => {
+            if (!confirm("清除本轮在本机服务内存中的暂存编辑？不会清空当前编辑框。")) return;
+            try {
+              await use("clear");
+              await checkEdit();
+            } catch { uncertain(); }
+          });
+        }
+      } catch { message.textContent = "暂时无法核对会话暂存。"; }
+    }
+    button(stash, "查看编辑暂存状态", checkEdit);
+    stash.append(controls, message);
+    panel.append(stash);
     writingStudy.get(row.closest("#dialoguePanel"))?.(panel);
     const rules = writingTerms.get(row.closest("#dialoguePanel"));
     if (rules?.length) {

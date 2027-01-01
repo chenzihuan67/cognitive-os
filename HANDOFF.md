@@ -2251,6 +2251,12 @@ compare_draft 要求本人确认相邻两版，核对各自原始证据，使用
 
 关联原需求 02,07,15,16,23,30,32,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10r / 46f / 47w · 成果编辑跨页面取回
+
+本人可在单轮文字成果中核对、暂存、恢复或清除未定稿编辑。回读期间有新输入则保留，来源已撤回拒绝恢复，清除不改编辑框。320 像素 Chromium v4_writing、v4_drafts、v4_prompt_terms 及 JS 语法通过。未写入浏览器持久存储，重开只限同一工作台服务，服务关闭前请另存正式版本。
+
+关联原需求 02,07,15,16,30,32,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 fed94ec5d67a0bfbebef24a4bb5d8e7ad061e604。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续在文字成果入口提供会话内暂存与恢复，处理延迟读取。
+上一笔已回读提交 ca36297618258504bc246c2b223ca072c33a0b04。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对已下载的文字与参考资料副本是否和本机现有证据一致。
