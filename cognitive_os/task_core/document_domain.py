@@ -430,7 +430,6 @@ def cite(path, task, *, index, input_hash, artifact_digest):
 
 def csv_totals(path, task, *, input_hash, artifact_digest):
     """Read-only grouped view of verified long-term CSV records, not a new approval."""
-    from ..studio_tools import report
     with selecting(path):
         doc = inspect(path, task)
         if (doc["state"] != "accepted" or doc["kind"] != "csv" or doc["retention"] != "long_term"
@@ -438,6 +437,12 @@ def csv_totals(path, task, *, input_hash, artifact_digest):
                 or not doc.get("units")):
             raise PermissionError("accepted long-term CSV required")
         raw = _read(_obj_path(path, "inputs", input_hash), input_hash)
+    return _totals(doc, raw)
+
+
+def _totals(doc, raw):
+    from ..studio_tools import report
+    task, input_hash, artifact_digest = doc["task"], doc["input_hash"], doc["artifact_digest"]
     content = json.loads(raw)["text"].encode()
     # The original Studio calculator reads raw bytes. Independently group the
     # accepted parser's logical records, including missing values and signed sums.
@@ -484,6 +489,9 @@ def command(path, args):
     core = _owner_core(path)
     op = args.get("operation")
     from .control import _fields
+    if op in ("result_list", "result_save", "result_withdraw", "result_download"):
+        from . import results
+        return results.command(core, args)
     if op == "original":
         _fields(args, "task", "input_hash", "artifact_digest", "confirmed")
         if args["confirmed"] is not True:

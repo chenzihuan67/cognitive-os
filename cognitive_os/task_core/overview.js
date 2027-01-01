@@ -1036,6 +1036,39 @@ async function documentsPanel(list) {
     card.append(row);
   }
   const {documents} = await post({operation:"list", summary:true});
+  const {versions} = await post({operation:"result_list"});
+  const sources = new Map(documents.map(doc => [doc.task, doc]));
+  function versionName(item) {
+    const source = sources.get(item.task);
+    return "成果 " + item.series.slice(0, 10) + " · 第 " + item.number + " 版 · " +
+      source.source_label + " · " + source.version;
+  }
+  if (versions.length) {
+    card.append(el("strong", "已保存的汇总成果"),
+      el("small", "撤回仅停止本机提供该版下载，保留原件和历史。已下载的副本不受影响。"));
+    for (const item of versions.slice().reverse()) {
+      const row = el("div", "", "row");
+      row.dataset.resultId = item.id;
+      row.append(el("strong", versionName(item)), el("small", item.withdrawn ? "已撤回" :
+        item.latest ? "最新版" : "历史版"), el("small", "版本摘要 " + item.id));
+      if (!item.withdrawn) {
+        button(row, "下载此版", async () => {
+          const checked = await post({operation:"result_download", id:item.id});
+          if (checked.digest !== item.id) throw Error();
+          const link = el("a", "");
+          link.download = "result-" + item.series.slice(0, 16) + "-v" + item.number + ".json";
+          link.href = URL.createObjectURL(new Blob([checked.payload], {type:"application/json"}));
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        });
+        button(row, "撤回此版", async () => {
+          if (window.confirm(versionName(item) + "。撤回后该版不可恢复，确认撤回？"))
+            await changeDoc({operation:"result_withdraw", id:item.id, confirmed:true});
+        });
+      }
+      card.append(row);
+    }
+  }
   for (const doc of documents) {
     const task = doc.task;
     const row = el("div", "", "row");
@@ -1114,6 +1147,20 @@ async function documentsPanel(list) {
           totals.append(detail);
         }
         totals.append(el("small", "汇总文件摘要 " + result.digest));
+        const choices = {"":"新建独立成果"};
+        for (const item of versions) {
+          if (item.latest && !item.withdrawn && item.report_digest !== result.digest)
+            choices[item.id] = "接续 " + versionName(item);
+        }
+        const previous = options(totals, "成果版本归属", choices);
+        button(totals, "保存为成果版本", async () => {
+          if (!previous.value && versions.some(v => v.report_digest === result.digest && !v.previous)) {
+            status.textContent = "该汇总已登记过独立成果，请核对版本历史。";
+            return;
+          }
+          await changeDoc({operation:"result_save", task, report_digest:result.digest,
+            previous:previous.value || null, confirmed:true});
+        });
         button(totals, "下载汇总 JSON", async () => {
           const checked = await post(query);
           if (checked.digest !== result.digest || checked.payload !== result.payload) throw Error();

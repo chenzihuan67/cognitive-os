@@ -59,6 +59,26 @@ def main():
             assert result["rows"][1]["known_sum"] == "9007199254740995"
             assert result["content_digest"] == digest(DATA.encode()) == digest(source.read_bytes())
             assert result["task"] == panel.locator("[data-doc-state=accepted]").get_attribute("data-document")
+            click("保存为成果版本")
+            version = panel.locator("[data-result-id]")
+            expect(version).to_contain_text("第 1 版")
+            page.reload()
+            with page.expect_download() as saved:
+                click("下载此版")
+            data = saved.value.path().read_bytes()
+            assert json.loads(data)["report"] == result
+            assert digest(data) == version.get_attribute("data-result-id")
+            page.once("dialog", lambda d: d.dismiss())
+            click("撤回此版")
+            expect(version).to_contain_text("最新版")
+            page.once("dialog", lambda d: d.accept())
+            click("撤回此版")
+            expect(version).to_contain_text("已撤回")
+            page.reload()
+            expect(version).to_contain_text("已撤回")
+            expect(version.get_by_role("button")).to_have_count(0)
+            expect(panel.get_by_role("button", name="下载已收录原件")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()
     print("V4_CSV_BROWSER_OK")

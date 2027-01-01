@@ -15,6 +15,7 @@ DATA = '\ufeffid,amount\r\n"x,y",9007199254740993\r\n"x,y",2\r\nz,-5\r\nz,5\r\nz
 class Totals(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory()))
+        self.root = root
         self.core = Core(initialize(root / "lab"), "owner")
         self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
 
@@ -63,3 +64,69 @@ class Totals(unittest.TestCase):
         invalid = self.prepare("id,amount\na,1.5\n")
         with self.assertRaises(ValueError):
             docs.command(self.core.path, invalid)
+
+    def save(self, data, previous=None):
+        ref = self.prepare(data)
+        totals = docs.command(self.core.path, ref)
+        return dict(operation="result_save", task=ref["task"], previous=previous,
+                    report_digest=totals["digest"], confirmed=True)
+
+    def test_result_race_withdrawal_and_cold_copy(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import results, inspection
+
+        def post(args):
+            return docs.command(self.core.path, args)
+
+        first = self.save(DATA)
+        for bad in (dict(confirmed=1), dict(report_digest="0"*64), dict(path="/tmp")):
+            with self.assertRaises((PermissionError, ValueError)):
+                post({**first, **bad})
+        head = post(first)["id"]
+        with self.assertRaises(PermissionError):
+            post(first)
+        choices = [self.save(DATA.replace("9007199254740993", str(i)), head) for i in range(2)]
+
+        def race(args):
+            try:
+                return post(args)
+            except PermissionError:
+                return None
+
+        with ThreadPoolExecutor(2) as pool:
+            winner, = filter(None, pool.map(race, choices))
+        self.assertEqual(winner["number"], 2)
+        get = dict(operation="result_download", id=winner["id"])
+        payload = post(get)["payload"]
+        self.assertEqual(json.loads(payload)["previous"], head)
+        self.assertEqual(digest(payload.encode()), winner["id"])
+        post(dict(operation="result_withdraw", id=head, confirmed=True))
+        with self.assertRaises(PermissionError):
+            post(dict(get, id=head))
+        self.assertEqual(post(get)["payload"], payload)
+        self.assertEqual(docs.inspect(self.core.path, first["task"])["state"], "accepted")
+        copy = self.root / "cold"
+        config = self.core.path.parent.parent
+        anchor = instance_archive.build(config, copy)
+        dest = self.root / "restore"
+        instance_archive.build(copy, dest, anchor)
+        path = dest / "data" / self.core.path.relative_to(config)
+        with inspection.readonly(path) as db:
+            archive = results.history(db, path, verify=True)
+        self.assertTrue(archive[head]["withdrawn"])
+        self.assertEqual(archive[winner["id"]]["series"], head)
+        post(dict(operation="result_withdraw", id=winner["id"], confirmed=True))
+        with self.assertRaises(PermissionError):
+            post(dict(first, previous=winner["id"]))
+        results._object(self.core.path, winner["id"]).write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            instance_archive.build(config, self.root / "invalid")
+
+    def test_failed_event_has_no_visible_version(self):
+        args = self.save(DATA)
+        with patch("cognitive_os.task_core.results.event", side_effect=OSError("fixture")):
+            with self.assertRaises(OSError):
+                docs.command(self.core.path, args)
+        self.assertFalse(docs.command(self.core.path, dict(operation="result_list"))["versions"])
+        self.assertEqual(docs.command(self.core.path, args)["number"], 1)

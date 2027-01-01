@@ -48,7 +48,8 @@ def validate(db, path):
                 record = document_domain.read_record(db, path, row, json.loads(row["spec"]))
                 require(not record["clearance_pending"])
         validate_install_permissions(db, path)
-        from . import cognition
+        from . import cognition, results
+        results.history(db, path, verify=True)
         cognition.verify_archive(db, path)
         from .nodes import budget_entries
         budget_entries(db)
