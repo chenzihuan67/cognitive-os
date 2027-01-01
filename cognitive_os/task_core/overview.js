@@ -4034,21 +4034,22 @@ async function documentsPanel(list, revisions) {
                 note.retrieval.alias + " · " + note.id.slice(0, 8), () => focusSection(row));
             }
           }
-          async function changeFeedback(operation, args, message, consent) {
+          async function changeFeedback(operation, args, message, consent, lookup=args) {
             let receipt;
             try {
               await request("sourceNote", {operation, ...args, confirmed:true});
             } catch {
               consent.checked = false;
-              const correct = operation === "correct_label";
-              const label = correct ? "改判" : "停用";
+              const [label, checkOp] = {correct_label:["改判", "check_correction"],
+                stop_feedback:["停用", "check_feedback_stop"], label_example:["补标", "check_goal_label"]}[operation];
               message.textContent = label + "未确认，正在只读核对。";
               try {
-                const check = await request("sourceNote", {...args,
-                  operation:correct ? "check_correction" : "check_feedback_stop"});
+                const check = await request("sourceNote", {...lookup, operation:checkOp});
                 if (check.read_only !== true || check.id !== note.id || check.previous !== args.expected ||
                     check.version !== edits.length + 2 || !Number.isInteger(check.later) || check.later < 0) throw Error();
-                receipt = "已核对第 " + check.version + " 版标注" + label + "，后续修订 " + check.later + " 次。未重发。";
+                const title = operation === "label_example" ? "已核对补标结果 · 第 " + check.version + " 版" :
+                  "已核对第 " + check.version + " 版标注" + label;
+                receipt = title + "，后续修订 " + check.later + " 次。未重发。";
               } catch {
                 message.textContent = label + "未确认。理由保留在本页，请核对历史后再操作。未重发。";
                 return;
@@ -4358,19 +4359,14 @@ async function documentsPanel(list, revisions) {
                   }
                   target.disabled = focus.disabled = relevance.disabled = reason.disabled = consent.disabled = true;
                   try {
-                    await request("sourceNote", {operation:"label_example", ...ref, ...position,
-                      goal:g.id, goal_digest:g.entry_digest, focus:focus.value.trim(),
-                      sample_digest:result.sample_digest, task:hit.task, index:hit.index,
-                      artifact_digest:hit.artifact_digest, relevant:relevance.value === "yes",
-                      confirmed:true, reason:reason.value.trim()});
-                  } catch {
-                    consent.checked = false;
-                    message.textContent = "补标未确认。请刷新核对目标、样本和最新标注，不会自动重试。";
-                    return;
+                    const decision = {...ref, goal:g.id, goal_digest:g.entry_digest, task:hit.task,
+                      index:hit.index, artifact_digest:hit.artifact_digest, relevant:relevance.value === "yes",
+                      reason:reason.value.trim()};
+                    await changeFeedback("label_example", {...decision, ...position,
+                      focus:focus.value.trim(), sample_digest:result.sample_digest}, message, consent, decision);
                   } finally {
                     target.disabled = focus.disabled = relevance.disabled = reason.disabled = consent.disabled = false;
                   }
-                  await reload();
                 });
                 review.append(message);
               });

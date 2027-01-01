@@ -1135,6 +1135,9 @@ def _feedback_receipt(path, args):
     from .control import _fields
     correcting = args["operation"] == "check_correction"
     extra = ("position", "relevant", "content_digest") if correcting else ()
+    appending = args["operation"] == "check_goal_label"
+    if appending:
+        extra = ("task", "index", "artifact_digest", "relevant", "goal", "goal_digest")
     _fields(args, "id", "expected", "reason", *extra)
     check_hash(args["expected"])
     reason = args["reason"]
@@ -1150,7 +1153,26 @@ def _feedback_receipt(path, args):
         if (not saved or edit["reason"] != reason.strip() or after["content"] != edit["content"]
                 or item["status"] != "active"):
             break
-        if correcting:
+        if appending:
+            # Match the saved decision, not the volatile ranking or search window.
+            from . import owner_goals
+            if type(args["index"]) is not int or type(args["relevant"]) is not bool:
+                break
+            label = {k: args[k] for k in ("task", "index", "artifact_digest", "relevant")}
+            goal = dict(id=args["goal"], digest=args["goal_digest"])
+            labels = [*saved["labels"], label]
+            if after.get("feedback") != dict(method=CELL_METHOD, labels=labels, goal=goal):
+                break
+            history = read_entry(path, goal["id"]).get("goal_history", [])
+            if not any(step["action"] != "exit" and
+                       owner_goals._entry(goal["id"], history[:n])["entry_digest"] == goal["digest"]
+                       for n, step in enumerate(history, 1)):
+                break
+            _rule_source(path, item)
+            with inspection.readonly(path) as db:
+                hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
+            _classify(item, hits, labels, validate_only=True)
+        elif correcting:
             check_hash(args["content_digest"])
             pos = args["position"]
             past = _review_label(path, item, dict(operation="past_label", version=version,
@@ -1217,7 +1239,7 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
-    if op in ("check_correction", "check_feedback_stop"):
+    if op in ("check_correction", "check_feedback_stop", "check_goal_label"):
         return _feedback_receipt(path, args)
     if op == "find_notes":
         _fields(args, "query", optional=("kind", "page", "snapshot"))

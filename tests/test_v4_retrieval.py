@@ -1081,7 +1081,18 @@ class Retrieval(unittest.TestCase):
         self.assertEqual(chosen["feedback"]["labels"][-1]["task"], first["task"])
         self.assertNotIn(initial["candidate"]["task"], str(chosen["feedback"]))
         selected = decision()
+        lookup = {k: v for k, v in selected.items() if k not in ("confirmed", "sample_digest", "focus")}
+        lookup["operation"] = "check_goal_label"
+        with self.assertRaises(PermissionError):
+            self.post(**lookup)
         updated = self.post(**selected)
+        receipt = self.post(**lookup)
+        self.assertEqual(receipt, dict(id=rule["id"], previous=saved["entry_digest"],
+                                       version=3, later=0, read_only=True))
+        for wrong in (dict(relevant=True), dict(relevant=0), dict(index=False), dict(goal_digest="0"*64),
+                      dict(task=first["task"]), dict(reason="不是这次"), dict(confirmed=True)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(**dict(lookup, **wrong))
         self.assertEqual(updated["feedback"]["labels"][:-1], labels)
         self.assertIs(updated["feedback"]["labels"][-1]["relevant"], False)
         self.assertEqual(updated["edits"][-1]["feedback"], saved["feedback"])
@@ -1113,6 +1124,7 @@ class Retrieval(unittest.TestCase):
                 self.post(**dict(stop_args, **wrong))
         self.assertEqual(cognition.read_entry(self.core.path, rule["id"]), updated)
         stopped = self.post(**stop_args)
+        self.assertEqual(self.post(**lookup), dict(receipt, later=1))
         for key in ("status", "content", "citation", "retrieval"):
             self.assertEqual(stopped[key], updated[key])
         self.assertNotIn("feedback", stopped)
