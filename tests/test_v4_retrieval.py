@@ -447,6 +447,51 @@ class Retrieval(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.post(**cmd)
 
+    def test_correct_one_saved_label_when_library_exceeds_comparison_limit(self):
+        from unittest.mock import patch
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("ranking index", "ranking query", "红外信号", "红外光谱", "ranking text")):
+            self.accept(f"train{i}", "IR " + text)
+        sample = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant=h["source_label"] in ("train0", "train1")) for h in sample["additional"]]
+        saved = self.post(operation="save_alias", labels=labels, sample_digest=sample["sample_digest"],
+                          reason="待复核", confirmed=True, **ref)
+        self.accept("large", "\n".join("IR text " + str(i) for i in range(21)), units=21)
+        ref["expected"] = saved["entry_digest"]
+        self.assertTrue(self.post(operation="compare_alias", **ref)["truncated"])
+        sources = [h["source_label"] for h in sample["additional"]]
+        pos = sources.index("train4")
+        inspect = dict(operation="review_label", position=pos, **ref)
+        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated scan")):
+            review = self.post(**inspect)
+            self.assertTrue(review["can_flip"])
+            self.assertEqual(review["citation"]["original"], "IR ranking text")
+            change = dict(inspect, operation="correct_label", reason="标反了", confirmed=True,
+                          content_digest=review["citation"]["content_digest"], relevant=True)
+            for bad in (dict(confirmed=1), dict(relevant=1), dict(relevant=False), dict(position=True),
+                        dict(position=-1), dict(content_digest="0"*64), dict(reason=" ")):
+                with self.assertRaises((ValueError, PermissionError)):
+                    self.post(**dict(change, **bad))
+            other = self.post(**dict(inspect, position=sources.index("train0")))
+            self.assertFalse(other["can_flip"])
+            with self.assertRaises(ValueError):
+                self.post(**dict(change, position=other["position"], relevant=False,
+                                 content_digest=other["citation"]["content_digest"]))
+            new = self.post(**change)
+            self.assertEqual(new["edits"][-1]["feedback"], saved["feedback"])
+            labels[pos]["relevant"] = True
+            self.assertEqual(new["feedback"]["labels"], labels)
+            for stale in (change, inspect):
+                with self.assertRaises(PermissionError):
+                    self.post(**stale)
+        from tests.probe_v4_continuity import restore
+        package = self.root / "corrected"
+        anchor = instance_archive.build(self.config.parent, package)
+        self.app = CoreWorkspace(restore(self.root, package, anchor, "copy").path)
+        self.assertTrue(self.post(**dict(inspect, expected=new["entry_digest"]))["relevant"])
+
     def test_explicit_goal_label_replay_exit_and_cold_archive(self):
         from unittest.mock import patch
         from cognitive_os.task_core import cognition

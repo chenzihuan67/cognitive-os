@@ -2146,7 +2146,17 @@ async function documentsPanel(list) {
         history.append(el("small", "第 " + (index + 1) + " 版 · 已替换"),
           el("p", edit.content), el("small", "修订理由 · " + edit.reason));
         if (edit.restored_from) history.append(el("small", "第 " + (index + 2) + " 版正文恢复自第 " + edit.restored_from + " 版"));
-        if (edit.feedback) history.append(el("small", "旧版标注 " + edit.feedback.labels.length + " 条，已停用。"));
+        if (edit.feedback) {
+          history.append(el("small", "旧版标注 " + edit.feedback.labels.length + " 条，已停用。"));
+          const next = (edits[index+1] || note).feedback?.labels || [];
+          for (const old of edit.feedback.labels) {
+            const same = next.find(v => v.task === old.task && v.index === old.index &&
+              v.artifact_digest === old.artifact_digest);
+            if (same && same.relevant !== old.relevant)
+              history.append(el("small", "任务 " + old.task + " · 提取序号 " + (old.index+1) +
+                (old.relevant ? " · 相关改为误中" : " · 误中改为相关")));
+          }
+        }
       });
       row.append(history);
     }
@@ -2258,6 +2268,53 @@ async function documentsPanel(list) {
                 note.retrieval.alias + " · " + note.id.slice(0, 8), () => focusSection(row));
             }
           }
+          const reviewLabels = el("details", "");
+          reviewLabels.append(el("summary", "逐条复核已存标注"),
+            el("small", "只查这组已存原件。改判保留旧版、补标目标和其余标注，不会改动原件或自动更新检索。"));
+          const position = options(reviewLabels, "选择已存标注", Object.fromEntries(selected.map((v, i) =>
+            [String(i), "第 " + (i+1) + " 条 · " + (v.relevant ? "相关" : "误中") + " · " + v.task.slice(0,8)])));
+          const preview = el("div", "", "row");
+          preview.setAttribute("aria-live", "polite");
+          let serialLabel = 0;
+          position.onchange = () => { serialLabel++; preview.replaceChildren(); };
+          button(reviewLabels, "核对这条标注的原件", async () => {
+            const stamp = ++serialLabel;
+            const chosen = {position:Number(position.value), ...ref};
+            preview.replaceChildren();
+            const result = await request("sourceNote", {operation:"review_label", ...chosen});
+            if (serialLabel !== stamp) return;
+            const cited = result.citation;
+            preview.append(el("strong", cited.source_label + " · " + cited.version + " · " + locationName(cited.location)),
+              el("p", JSON.stringify(cited.original)), el("small", "原件 SHA-256 " + cited.content_digest));
+            if (!result.can_flip || edits.length >= 32) {
+              preview.append(el("small", !result.can_flip ? "改判后同类不足两份。可补标或停用整组。" : "修订已满。"));
+              return;
+            }
+            const reason = input(preview, "改判理由");
+            const consent = input(preview, "已核对原件，确认改判为" + (result.relevant ? "误中" : "相关"), "checkbox");
+            reason.oninput = () => { consent.checked = false; };
+            const message = el("small", "");
+            button(preview, "保存单条改判", async () => {
+              if (stamp !== serialLabel || !consent.checked || !reason.value.trim() || [...reason.value.trim()].length > 512) {
+                message.textContent = "请填写 1 到 512 字的改判理由并确认。";
+                return;
+              }
+              position.disabled = reason.disabled = consent.disabled = true;
+              try {
+                await request("sourceNote", {operation:"correct_label", ...chosen, relevant:!result.relevant,
+                  content_digest:cited.content_digest, reason:reason.value.trim(), confirmed:true});
+              } catch {
+                message.textContent = "改判未确认。请刷新核对最新标注和理由，不会自动重发。";
+                return;
+              } finally {
+                position.disabled = reason.disabled = consent.disabled = false;
+              }
+              await reload();
+            });
+            preview.append(message);
+          });
+          reviewLabels.append(preview);
+          row.append(reviewLabels);
           if (edits.length < 32) {
             const stop = el("details", "");
             stop.append(el("summary", "单独停用这组标注"), el("small",

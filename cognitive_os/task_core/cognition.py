@@ -723,6 +723,36 @@ def _label_example(path, item, args):
                    feedback=dict(method=CELL_METHOD, labels=labels, goal=goal))
 
 
+def _review_label(path, item, args):
+    """Resolve or correct one frozen example without resampling unrelated documents."""
+    from . import document_domain as docs, integer
+    _rule_source(path, item)
+    saved = item["feedback"]
+    labels = list(saved["labels"])
+    pos = args["position"]
+    integer(pos, 0, len(labels)-1)
+    label = labels[pos]
+    with inspection.readonly(path) as db:
+        hits = _frozen_hits(db, path, item, labels, method=saved["method"])
+    _classify(item, hits, labels, validate_only=True)
+    identity = hits[label["task"], label["index"]]["content_digest"]
+    source = docs.inspect(path, label["task"])
+    citation = docs.cite(path, label["task"], index=label["index"], input_hash=source["input_hash"],
+                         artifact_digest=label["artifact_digest"])
+    if (citation["content_digest"] != identity
+            or read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]):
+        raise PermissionError("label or source changed")
+    if args["operation"] == "review_label":
+        return dict(citation=citation, relevant=label["relevant"], position=pos,
+                    can_flip=sum(other["relevant"] == label["relevant"] for other in labels) > 2)
+    if (args["confirmed"] is not True or type(args["relevant"]) is not bool
+            or args["relevant"] == label["relevant"] or args["content_digest"] != identity):
+        raise PermissionError("confirmed correction to this source required")
+    labels[pos] = dict(label, relevant=args["relevant"])
+    _classify(item, hits, labels, validate_only=True)
+    return _revise(path, item, dict(args, content=item["content"]), feedback=dict(saved, labels=labels))
+
+
 def _find_notes(path, args):
     """Search live cited bodies. Never persist a second index or return old text."""
     from . import integer
@@ -877,8 +907,10 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "next_example", "label_example"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "next_example", "label_example", "review_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        extra["review_label"] = ("position",)
+        extra["correct_label"] = ("position", "relevant", "content_digest", "confirmed", "reason")
         extra["stop_feedback"] = ("reason", "confirmed")
         extra["restore_note"] = ("target", "reason", "confirmed")
         extra["next_example"] = ("goal", "goal_digest", "focus")
@@ -905,10 +937,12 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "next_example", "label_example"):
+        if op in ("reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "next_example", "label_example", "review_label", "correct_label"):
             saved = item.get("feedback", {})
             if saved.get("method") not in SAVED_METHODS:
                 raise PermissionError("no active saved feedback")
+            if op in ("review_label", "correct_label"):
+                return _review_label(path, item, args)
             if op == "label_example":
                 return _label_example(path, item, args)
             if op == "next_example":
