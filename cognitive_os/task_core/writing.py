@@ -1,0 +1,97 @@
+"""Version owner-edited text separately from the original accepted dialogue receipt."""
+import json
+import sqlite3
+
+from . import check_hash, dialogue, digest, event
+from .control import _fields
+from .document_domain import _write
+from .inspection import readonly, selecting
+
+SAVE = "writing_saved"
+WITHDRAW = "writing_withdrawn"
+
+
+def _object(path, ref):
+    check_hash(ref)
+    return dialogue._obj_path(path, "writing", ref)
+
+
+def _encode(turn, previous, number, text):
+    if type(text) is not str or not text.strip() or len(text.encode()) > 32768 or "\x00" in text:
+        raise ValueError("expected 1–32768 bytes of text")
+    source = {k: turn[k] for k in ("task", "artifact_digest", "model_receipt", "model")}
+    data = dict(schema="dialogue-writing:1", source=source, number=number, previous=previous,
+                text=text, edited=text != turn["reply"])
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2).encode()
+
+
+def history(db, path, task=None):
+    query = "SELECT task,kind,receipt_ref,attempt FROM events WHERE kind IN (?,?)"
+    params = (SAVE, WITHDRAW)
+    if task is not None:
+        query += " AND task=?"
+        params += (task,)
+    heads, versions, sources = {}, {}, {}
+    for key, kind, ref, attempt in db.execute(query+" ORDER BY seq", params):
+        if attempt is not None:
+            raise ValueError("invalid writing attempt")
+        if kind == WITHDRAW:
+            old = versions.get(ref)
+            if not old or old["task"] != key or old["withdrawn"]:
+                raise ValueError("invalid writing withdrawal")
+            old["withdrawn"] = True
+            continue
+        if key not in sources:
+            sources[key] = dialogue.read_turn(db, path, key)
+        turn = sources[key]
+        if turn["state"] != "accepted" or ref in versions:
+            raise ValueError("invalid writing origin")
+        raw = dialogue._read(_object(path, ref), ref)
+        body = json.loads(raw)
+        previous = heads.get(key)
+        number = versions[previous]["number"]+1 if previous else 1
+        if raw != _encode(turn, previous, number, body["text"]):
+            raise ValueError("writing chain mismatch")
+        heads[key] = ref
+        versions[ref] = dict(task=key, id=ref, number=number, edited=body["edited"], withdrawn=False)
+    return versions, heads
+
+
+def command(core, args):
+    op, path = args["operation"], core.path
+    write = op in ("writing_save", "writing_withdraw")
+    extra = {"writing_list": (), "writing_read": ("id",), "writing_save": ("previous", "previous_withdrawn", "text", "confirmed"),
+             "writing_withdraw": ("id", "confirmed")}
+    _fields(args, "task", "artifact_digest", *extra[op])
+    if write and args["confirmed"] is not True:
+        raise PermissionError("explicit owner decision required")
+    task = args["task"]
+    with selecting(path), (core._transaction() if write else readonly(path)) as db:
+        db.row_factory = sqlite3.Row
+        turn = dialogue.read_turn(db, path, task)
+        if turn["state"] != "accepted" or turn["artifact_digest"] != args["artifact_digest"]:
+            raise PermissionError("accepted reply required")
+        versions, heads = history(db, path, task)
+        head = heads.get(task)
+        if op == "writing_list":
+            return dict(head=head, versions=list(versions.values()))
+        if op == "writing_save":
+            if args["previous"] != head or args["previous_withdrawn"] is not bool(head and versions[head]["withdrawn"]):
+                raise PermissionError("stale writing head")
+            if head and not versions[head]["withdrawn"]:
+                current = json.loads(dialogue._read(_object(path, head), head))
+                if args["text"] == current["text"]:
+                    raise ValueError("unchanged text")
+            number = len(versions)+1
+            data = _encode(turn, head, number, args["text"])
+            ref = digest(data)
+            _write(_object(path, ref), data)
+            event(db, task, SAVE, receipt=ref)
+            return dict(id=ref, number=number)
+        ref = args["id"]
+        if ref not in versions or versions[ref]["withdrawn"]:
+            raise PermissionError("writing unavailable")
+        if op == "writing_withdraw":
+            event(db, task, WITHDRAW, receipt=ref)
+            return dict(withdrawn=ref)
+        return dict(payload=dialogue._read(_object(path, ref), ref).decode(), digest=ref)

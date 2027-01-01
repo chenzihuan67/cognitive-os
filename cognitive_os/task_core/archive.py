@@ -52,7 +52,8 @@ def validate(db, path):
                                        WHERE t.state='accepted' AND a.node=?""", (inventory_recovery.NODE,)):
             inventory_recovery.validate(db, recovered, json.loads(recovered["spec"]))
         validate_install_permissions(db, path)
-        from . import cognition, results
+        from . import cognition, results, writing
+        writing.history(db, path)
         results.history(db, path, verify=True)
         cognition.verify_archive(db, path)
         from .nodes import budget_entries

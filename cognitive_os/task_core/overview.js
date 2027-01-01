@@ -424,6 +424,92 @@ function workbenchPanel(list, wb, tasks) {
   list.append(panel);
 }
 
+const writingDrafts = new Map();
+function writingEditor(row, turn) {
+  const panel = el("div", "", "row");
+  const call = (operation, args={}) => request("dialogueTask",
+    {operation:"writing_" + operation, task:turn.task, artifact_digest:turn.artifact_digest, ...args});
+  async function read(id) {
+    const packet = await call("read", {id});
+    const bytes = new TextEncoder().encode(packet.payload);
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const data = JSON.parse(packet.payload);
+    if (packet.digest !== id || Array.from(hash, x => x.toString(16).padStart(2, "0")).join("") !== id ||
+        data.source.task !== turn.task || data.source.artifact_digest !== turn.artifact_digest) throw Error();
+    return data;
+  }
+  async function open() {
+    const {versions, head} = await call("list");
+    const withdrawn = !!versions.at(-1)?.withdrawn;
+    const saved = writingDrafts.get(turn.task);
+    const original = saved ?? (head && !withdrawn ? (await read(head)).text : turn.reply);
+    const editor = el("textarea", "");
+    editor.rows = 6;
+    editor.cols = 20;
+    editor.setAttribute("aria-label", "成果正文");
+    editor.value = original;
+    editor.oninput = () => writingDrafts.set(turn.task, editor.value);
+    const notice = el("small", saved !== undefined ? "已恢复本页未保存文字，请核对最新版本。" :
+      withdrawn ? "最新版已撤回，当前从原回复重新起草。" : "保留原回复。修改仅用于文字成果。");
+    notice.setAttribute("aria-live", "polite");
+    panel.replaceChildren(el("strong", "文字成果 · " + versions.length + " 版"), notice, editor,
+      el("small", "最多 32 KiB。未保存文字仅留本页，重载即清除。撤回停用本版下载，保留历史，已下载文件不受影响。"));
+    button(panel, "保存文字新版本", async () => {
+      const text = editor.value;
+      if (!text.trim() || new TextEncoder().encode(text).length > 32768) {
+        notice.textContent = "请填写正文，最多 32 KiB。";
+        return;
+      }
+      if (!confirm("另存第 " + (versions.length+1) + " 版文字成果？不会发送给模型。")) return;
+      editor.disabled = true;
+      try {
+        await call("save", {previous:head, previous_withdrawn:withdrawn, text, confirmed:true});
+        writingDrafts.delete(turn.task);
+        await open();
+      } catch {
+        notice.textContent = "保存未确认。请重新打开文字成果核对最新版本，检查正文是否有变化。";
+      } finally { editor.disabled = false; }
+    });
+    button(panel, "放弃本页编辑", async () => {
+      if (!confirm("清除这一轮的未保存编辑？")) return;
+      writingDrafts.delete(turn.task);
+      await open();
+    });
+    for (const v of [...versions].reverse()) {
+      const label = "第 " + v.number + " 版";
+      const block = el("div", "", "row");
+      block.append(el("small", label + (v.edited ? " · 本人编辑" : " · 原回复") +
+        (v.withdrawn ? " · 已撤回" : "") + " · " + v.id.slice(0, 12)));
+      panel.append(block);
+      if (v.withdrawn) continue;
+      button(block, "读取" + label, async () => {
+        const before = editor.value;
+        if (writingDrafts.has(turn.task) && !confirm("替换当前未保存的编辑？")) return;
+        const data = await read(v.id);
+        if (before !== editor.value || !editor.isConnected) return;
+        editor.value = data.text;
+        writingDrafts.set(turn.task, data.text);
+        notice.textContent = "从" + label + "继续编辑，保存将新增版本。";
+      });
+      button(block, "下载" + label + "正文", async () => {
+        const data = await read(v.id);
+        const link = el("a", "");
+        link.href = URL.createObjectURL(new Blob([data.text], {type:"text/plain;charset=utf-8"}));
+        link.download = "writing-" + turn.task.slice(0, 8) + "-v" + v.number + ".txt";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
+      button(block, "撤回" + label, async () => {
+        if (!confirm("停用" + label + "的读取与下载？已下载的文件仍会保留。")) return;
+        await call("withdraw", {id:v.id, confirmed:true});
+        await open();
+      });
+    }
+  }
+  button(row, "打开文字成果", open);
+  row.append(panel);
+}
+
 async function dialoguePanel(list) {
   const card = el("article", "", "card");
   card.id = "dialoguePanel";
@@ -634,6 +720,7 @@ async function dialoguePanel(list) {
     if (!current(turn) && ["accepted", "queued", "waiting_resource", "waiting_authorization", "review"].includes(turn.state)) {
       row.append(el("small", "原模型许可已失效。历史保留，请用当前许可新建对话。"));
     }
+    if (turn.state === "accepted") writingEditor(row, turn);
     if (turn.state === "accepted" && current(turn)) {
       button(row, "引用追问", async () => {
         chatDraft.parent = {task:turn.task, thread_id:turn.thread_id, model:turn.model, generation:turn.generation};

@@ -1,0 +1,76 @@
+from concurrent.futures import ThreadPoolExecutor
+import json
+import unittest
+
+from cognitive_os import instance_archive
+from cognitive_os.task_core import dialogue, digest, writing
+from tests.test_v4_compare import answer, enable_pair, lab, MODEL, OTHER
+
+
+class Writing(unittest.TestCase):
+    def setUp(self):
+        self.env = self.enterContext(lab())
+        enable_pair(self.env)
+        self.ref = answer(self.env, MODEL)
+        self.body = dict(operation="writing_save", **self.ref, previous=None, previous_withdrawn=False,
+                         text="独立正文\n第 2 行", confirmed=True)
+
+    def post(self, **args):
+        return self.env.app.local_request("dialogueTask", args)
+
+    def test_no_pending_wrong_origin_or_cross_task(self):
+        waiting = answer(self.env, OTHER, accept=False)
+        for bad in (waiting, dict(confirmed=1), dict(artifact_digest="f"*64),
+                    dict(text=" "), dict(text="文"*11000), dict(previous_withdrawn=0)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(**dict(self.body, **bad))
+        saved = self.post(**self.body)
+        second = answer(self.env, OTHER)
+        for op in ("writing_read", "writing_withdraw"):
+            with self.assertRaises(PermissionError):
+                self.post(operation=op, **second, id=saved["id"],
+                          **({"confirmed": True} if op == "writing_withdraw" else {}))
+        self.assertFalse(self.post(operation="writing_list", **second)["versions"])
+
+    def test_edit_concurrency_withdrawal_cold_reopen_and_tampering(self):
+        self.env.app.dialogue_engine = None
+        saved = self.post(**self.body)
+        def edit(text):
+            try:
+                return self.post(**dict(self.body, text=text, previous=saved["id"]))
+            except PermissionError:
+                return None
+        with ThreadPoolExecutor(2) as pool:
+            winner, = filter(None, pool.map(edit, ("second", "competing")))
+        self.assertEqual(winner["number"], 2)
+        self.post(operation="writing_withdraw", **self.ref, id=winner["id"], confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.post(operation="writing_read", **self.ref, id=winner["id"])
+        with self.assertRaises(PermissionError):
+            self.post(**dict(self.body, previous=winner["id"], text="stale"))
+        third = self.post(**dict(self.body, previous=winner["id"], previous_withdrawn=True))
+        self.assertEqual(third["number"], 3)
+        read = dict(operation="writing_read", **self.ref, id=third["id"])
+        exported = self.post(**read)
+        self.assertEqual(digest(exported["payload"].encode()), third["id"])
+        body = json.loads(exported["payload"])
+        self.assertEqual(body["text"], self.body["text"])
+        self.assertTrue(body["edited"])
+        self.assertNotIn("prompt", body)
+        self.assertEqual(body["source"]["artifact_digest"], self.ref["artifact_digest"])
+        self.env.close_http()
+        package = self.env.root/"cold"
+        anchor = instance_archive.build(self.env.config.parent, package)
+        restored = self.env.root/"restored"
+        instance_archive.build(package, restored, anchor)
+        import shutil
+        live = self.env.root/"live"
+        shutil.copytree(restored/"data", live)
+        path = live/self.env.core.path.relative_to(self.env.config.parent)
+        self.assertEqual(dialogue.command(path, read), exported)
+        self.assertEqual(len(self.env.calls), 1)
+        writing._object(self.env.core.path, saved["id"]).write_bytes(b"tampered")
+        with self.assertRaises(ValueError):
+            self.post(**read)
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.env.config.parent, self.env.root/"bad")

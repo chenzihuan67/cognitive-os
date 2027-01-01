@@ -416,6 +416,9 @@ def command(path, args, *, engine=None):
         raise ValueError("invalid command")
     core = _owner_core(path)
     op = args.get("operation")
+    if op in ("writing_list", "writing_read", "writing_save", "writing_withdraw"):
+        from . import writing
+        return writing.command(core, args)
     if op == "compare":
         _fields(args, "refs")
         return _compare(path, args["refs"])
