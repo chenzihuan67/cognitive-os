@@ -2317,6 +2317,12 @@ result_compare 在同一只读快照逐版核对原件、验收记录与成果�
 
 关联原需求 07,10,15,16,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-60y / 61q · R26 独立副本五组回归
+
+[复现记录](docs/research/V4-R26.md) 固定 2ba7c2f，核心 423、旧版 287、JS 411、迁移 7、Chromium 30 套、双 TLS 及离线探针通过。保留 lifespan 警告。48db8b3 起分项另验。新增记录命令通过 Bash 语法检查，tests.test_v4_preflight 两项通过。实装仍暂缓。
+
+关联原需求 07,15,16,20,23,30,32,37,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 b41b54f796638dbe4ed2ec46ff5445535c307464。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。登记 R26 固定提交及实装前边界，继续核对真实功能缺口。
+上一笔已回读提交 22e59921e4335cd9f1f79ca20391601d0f321074。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对学习评估、目标退出及经验复用中的实际缺口。
