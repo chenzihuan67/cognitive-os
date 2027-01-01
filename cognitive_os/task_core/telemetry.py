@@ -73,6 +73,24 @@ def gpu_snapshot(path, limit=50):
     return info
 
 
+def recent_runs(db, limit):
+    """Lease wall time includes waiting for stop confirmation, not just computation."""
+    integer(limit, 1, 200)
+    runs = []
+    now = time.time_ns()
+    for row in db.execute("""
+            SELECT a.id,a.task,a.node,a.phase,a.started,a.ended,s.at AS stopped,t.state AS task_state
+            FROM attempts a JOIN tasks t ON t.id=a.task LEFT JOIN stops s ON s.attempt=a.id
+            ORDER BY a.rowid DESC LIMIT ?""", (limit,)):
+        start, end = row["started"], row["ended"]
+        valid = (type(start) is int and type(end) is int and 0 < start <= end <= now
+                 and end == row["stopped"])
+        runs.append(dict(attempt=row["id"], task=row["task"], node=row["node"], phase=row["phase"],
+                         task_state=row["task_state"], started_ns=start, ended_ns=end,
+                         elapsed_ms=round((end-start)/1e6, 3) if valid else None))
+    return runs
+
+
 def query(path, *, limit=50):
     """Versioned read-only telemetry query usable by both Studio Workbench and MCP."""
     integer(limit, 1, 200)
@@ -92,22 +110,8 @@ def query(path, *, limit=50):
                 WHERE l.released IS NULL ORDER BY l.resource"""
             ).fetchall()
         ]
-        recent_runs = [
-            {
-                "attempt": r["id"],
-                "task": r["task"],
-                "node": r["node"],
-                "phase": r["phase"],
-                "started_ns": r["started"],
-                "ended_ns": r["ended"],
-                "elapsed_ms": None if r["ended"] is None else round((r["ended"] - r["started"]) / 1e6, 3),
-            }
-            for r in db.execute(
-                """SELECT id, task, node, phase, started, ended
-                FROM attempts ORDER BY rowid DESC LIMIT ?""",
-                (limit,),
-            ).fetchall()
-        ]
+        attempts = recent_runs(db, limit)
+        unresolved = inspection.unresolved_snapshot(path, db)
     gpu = gpu_snapshot(path, limit)
     return {
         "schema": SCHEMA,
@@ -123,9 +127,9 @@ def query(path, *, limit=50):
         "tasks": {
             "by_state": by_state,
             "by_capability": by_capability,
-            "unresolved": inspection.unresolved(path),
+            "unresolved": unresolved,
             "active_leases": active_leases,
-            "recent_runs": recent_runs,
+            "recent_runs": attempts,
             "gpu_attribution": "unknown",
         },
     }

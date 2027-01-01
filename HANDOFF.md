@@ -905,6 +905,12 @@ test_v4_pdf_text、A9、V4 来源/笔记/检索/CSV/清场、B4 和旧 file_layo
 
 关联原需求 02,10,23,30,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-44b · 驾驶舱最近尝试与时长
+
+工作台最近十次尝试和性能查询共用计算逻辑，分别在同一次只读事务内核对状态、租约和未解决效果。记录领取至确认停止的墙钟时长，区分尝试交回结果与任务当前验收状态。运行中、未来或倒退时间显示未知，不换算单任务算力或成本。telemetry、T4、B5/B7、budget、MCP 两组共 17 项、JS 411、Chromium v4_projects 通过。
+
+关联原需求 23,24,26,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 6f983b48ab9e99c271dea1569fb43d7c147c42c9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 41/44 单次读取一致性与驾驶舱任务耗时。
+上一笔已回读提交 a43f562ea6a0c2ecb12025880a1297ef16a897a6。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 43 项宿主、已唤醒的管家和独立 Chromium 开页空闲实测。

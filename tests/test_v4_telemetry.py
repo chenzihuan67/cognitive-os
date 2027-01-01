@@ -80,3 +80,26 @@ class Telemetry(unittest.TestCase):
         self.assertEqual(len(gpu["current"]), 4)
         self.assertIsNone(gpu["power_w"])
         self.assertEqual(perf["tasks"]["gpu_attribution"], "unknown")
+
+    def test_single_authority_read_and_clock_regression(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import cpu, inspection
+        self.core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        item = cpu.command(self.core.path, dict(operation="submit", request="a"*32, values=[7, 2],
+                                                 deadline=self.now+900))
+        auth = cpu.command(self.core.path, dict(operation="authorize", task=item["task"], confirmed=True,
+                                                fingerprint=item["fingerprint"], pin=item["pin"], until=self.now+900))
+        cpu.command(self.core.path, dict(operation="execute", task=item["task"], revision=auth["revision"],
+                                         fingerprint=item["fingerprint"]))
+        with patch.object(inspection, "readonly", wraps=inspection.readonly) as read:
+            data = telemetry.query(self.core.path)
+            self.assertEqual(read.call_count, 1)
+        run, = data["tasks"]["recent_runs"]
+        self.assertFalse(data["tasks"]["unresolved"])
+        self.assertGreaterEqual(run["elapsed_ms"], 0)
+        self.assertEqual(inspection.workbench_summary(self.core.path)["metrics"]["recent_runs"], [run])
+        with patch("time.time_ns", return_value=run["ended_ns"]-1):
+            self.assertIsNone(telemetry.query(self.core.path)["tasks"]["recent_runs"][0]["elapsed_ms"])
+        with self.core._transaction() as db:
+            db.execute("UPDATE attempts SET started=ended+1000000000")
+        self.assertIsNone(inspection.workbench_summary(self.core.path)["metrics"]["recent_runs"][0]["elapsed_ms"])

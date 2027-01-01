@@ -237,6 +237,8 @@ def workbench_summary(path):
     with readonly(path) as db:
         slots = db.execute("SELECT slots FROM authority").fetchone()[0]
         budget = nodes.budget_history(db)
+        runs = telemetry.recent_runs(db, 10)
+        blocked = unresolved_snapshot(path, db)
         rows = db.execute("SELECT id, state FROM tasks ORDER BY rowid").fetchall()
         by_state = {}
         pending_review_ids = []
@@ -258,7 +260,7 @@ def workbench_summary(path):
             ).fetchall()
         ]
     pause_reasons = []
-    if unresolved(path):
+    if blocked:
         pause_reasons.append("unresolved_tasks")
     if by_state.get("waiting_authorization"):
         pause_reasons.append("waiting_authorization")
@@ -272,6 +274,7 @@ def workbench_summary(path):
         "metrics": {
             "gpu": telemetry.gpu_snapshot(path),
             "host_budget": budget,
+            "recent_runs": runs,
             "cost": {"status": "unknown", "budget_unit": "local_attempts"},
         },
         "handoff": {

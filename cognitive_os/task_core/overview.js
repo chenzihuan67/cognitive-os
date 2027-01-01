@@ -322,6 +322,21 @@ function workbenchPanel(list, wb, tasks) {
       (device?.stale && device.latest ? "（已过期）" : "") + " · 单任务 GPU 消耗未知"),
     el("small", "成果库：已验收 " + acceptedCount + " 项 · 待验收 " + reviewCount + " 项")
   );
+  const runs = wb.metrics?.recent_runs;
+  if (runs?.length) {
+    const history = el("details", "");
+    history.id = "attemptTiming";
+    history.append(el("summary", "任务耗时 · 最近 " + runs.length + " 次尝试"),
+      el("small", "从领取到确认停止的时间，可能包含等待。未结束或时钟异常时不显示时长。"));
+    for (const run of runs) {
+      const elapsed = Number.isFinite(run.elapsed_ms) ? run.elapsed_ms + " 毫秒" : "时长未知";
+      const phase = run.phase === "review" ? "已交回结果" : labels[run.phase] || run.phase;
+      history.append(el("p", run.node + " · 本次尝试 " + phase + " · " + elapsed),
+        el("small", "任务 " + run.task + " · 当前" + (labels[run.task_state] || run.task_state)),
+        el("small", "尝试 " + run.attempt));
+    }
+    panel.append(history);
+  }
   const budget = wb.metrics?.host_budget;
   if (budget?.status === "recorded") {
     const details = el("details", "");
