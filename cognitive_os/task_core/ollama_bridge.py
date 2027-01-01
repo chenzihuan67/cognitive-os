@@ -14,6 +14,7 @@ from uuid import uuid4
 from types import SimpleNamespace
 
 from . import Core, check_hash, digest, fetch, identifier, inspection, installation, integer
+from .offline_receipts import decode_frame
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_digest, catalog_key
 
 PULL_NODE = "local-ollama-installer"
@@ -44,8 +45,8 @@ def _layer_sizes(raw, expected_digest, expected_size):
     integer(expected_size)
     if type(raw) is not bytes or digest(raw) != expected_digest:
         raise ValueError("unverified pull manifest")
-    data = json.loads(raw)
-    if not isinstance(data, dict) or type(data.get("layers")) is not list or "config" not in data:
+    data = decode_frame(raw)
+    if type(data.get("layers")) is not list or "config" not in data:
         raise ValueError("invalid manifest")
     sizes = {}
     try:
@@ -97,12 +98,10 @@ class OllamaBridge:
                 raise ValueError(f"Ollama HTTP {resp.status}")
             if len(raw) > MAX_BODY_BYTES:
                 raise ValueError("Ollama response exceeds limit")
-            if not raw:
-                return {}
-            data = json.loads(raw)
-            if type(data) is not dict:
-                raise ValueError("unexpected Ollama response")
-            return data
+            # Bounded read(n) may return valid JSON before the declared body ends.
+            if resp.length not in (None, 0):
+                raise ValueError("incomplete Ollama response")
+            return decode_frame(raw) if raw else {}
         finally:
             conn.close()
 
@@ -257,11 +256,12 @@ class OllamaBridge:
                         break
                     if len(line) > MAX_LINE_BYTES:
                         raise ValueError("pull stream line too large")
-                    text = line.strip()
-                    if not text:
+                    if not line.endswith(b"\n"):
+                        raise ValueError("incomplete pull frame")
+                    if not line.strip():
                         continue
-                    chunk = json.loads(text)
-                    if type(chunk) is not dict or "error" in chunk:
+                    chunk = decode_frame(line)
+                    if "error" in chunk:
                         raise ValueError("pull stream reported error")
                     st = chunk.get("status", "")
                     total = chunk.get("total")
@@ -283,14 +283,16 @@ class OllamaBridge:
                     elif st == "success":
                         saw_success = True
                         flush_download()
-                        report("download_complete")
                     if hook is not None:
                         hook(ticket, session, st)
+                if resp.length not in (None, 0):
+                    raise ValueError("incomplete pull body")
             finally:
                 conn.close()
                 flush_download()
             if not saw_success:
                 raise ValueError("pull stream ended without success")
+            report("download_complete")
             self._verify_model_digest(model, expected_digest)
             report("model_check")
             receipt = _pull_receipt(ticket.attempt, model, expected_digest)

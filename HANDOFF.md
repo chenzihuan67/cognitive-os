@@ -1389,6 +1389,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 15,21,22,33,34,35,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-04h / 07i · Ollama 回环传输不完整不交回
+
+新增 5 个 HTTP 反例均先复现，重复库存字段曾触发 POST、末行断开与双状态曾误认拉取成功、有效 JSON 但少于声明字节数的拉取及生成曾进复核。严格解码库存、清单、生成与 NDJSON，读完整体后才记下载完成，异常按未知保留资源。回环 A3、对话、目录、离线回执 66 项及 Chromium v4_pull_permission 通过。无真实权重或真实引擎，待 E3。
+
+关联原需求 15,20,21,22,35,36,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 1f0f576fc37f3e2d9697a879f4849562ed9611ab。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 04/07 核查回环 Ollama 队列的原单恢复及版本校验。
+上一笔已回读提交 ef19c79bef70e0c233d8866dd1ff25cf5d121bbb。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 01/04 旧模型入口同类传输核查。

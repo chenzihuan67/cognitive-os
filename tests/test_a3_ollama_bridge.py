@@ -25,6 +25,7 @@ class _FakeOllamaState:
     def __init__(self, expected_digest):
         self.expected_digest = expected_digest
         self.pull_mode = "ok"
+        self.raw = {}
         self.tag_digest = expected_digest
         self.infer_mode = "ok"
         self.deleted = []
@@ -55,8 +56,20 @@ def _make_handler(state):
             self.end_headers()
             self.wfile.write(raw)
 
+        def override(self):
+            if self.path not in state.raw:
+                return False
+            raw, missing = state.raw[self.path]
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(raw) + missing))
+            self.end_headers()
+            self.wfile.write(raw)
+            return True
+
         def do_GET(self):
             state.requests.append(self.path)
+            if self.override():
+                return
             if self.path == "/api/ps":
                 return self._send_json(200, state.residents.pop(0) if state.residents else {"models": []})
             if self.path != "/api/tags":
@@ -74,6 +87,8 @@ def _make_handler(state):
         def do_POST(self):
             state.requests.append(self.path)
             req = self._json()
+            if self.override():
+                return
             if self.path == "/api/pull":
                 if state.inventory is not None:
                     state.pulled.append(req["model"])
@@ -328,6 +343,42 @@ class A3OllamaBridgeTests(unittest.TestCase):
         records = [json.loads(e[4]) for e in self.core.events("owner", task) if e[2] == "install_progress"]
         self.assertIn("engine_verifying", [r["phase"] for r in records])
         self.assertTrue(all(r["total"] is None for r in records))
+
+    def test_duplicate_inventory_before_pull_never_posts(self):
+        task, raw = self._ready_pull("ambiguous_tags")
+        self.state.raw["/api/tags"] = (b'{"models":null,"models":[]}', 0)
+        with self.assertRaises(ValueError):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest, input_bytes=raw)
+        self.assertEqual(self.state.requests, ["/api/tags"])
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+
+    def interrupted_success(self, body, missing):
+        task, raw = self._ready_pull("partial_success")
+        self.state.raw["/api/pull"] = (body, missing)
+        with self.assertRaises(ValueError):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest, input_bytes=raw)
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+        self.assertTrue(engine_busy(self.core.path))
+        self.assertEqual(self.state.requests, ["/api/tags", "/api/pull"])
+
+    def test_short_body_after_success(self):
+        self.interrupted_success(b'{"status":"success"}\n', 8)
+
+    def test_undelimited_success(self):
+        self.interrupted_success(b'{"status":"success"}', 0)
+
+    def test_ambiguous_success(self):
+        self.interrupted_success(b'{"status":"error","status":"success"}\n', 0)
+
+    def test_short_generation_body_even_when_json_parses(self):
+        task, prompt = self._ready_infer("short_body")
+        body = json.dumps(dict(model=self.model, response="synthetic", done=True)).encode()
+        self.state.raw["/api/generate"] = (body, 5)
+        with self.assertRaises(ValueError):
+            self.bridge.infer_task(self.core, task, model=self.model, expected_digest=self.digest, prompt_bytes=prompt)
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+        self.assertTrue(engine_busy(self.core.path))
+        self.assertEqual(self.state.requests.count("/api/generate"), 1)
 
     def test_first_install_requires_exact_postflight(self):
         task, spec = self._ready_pull("first")
