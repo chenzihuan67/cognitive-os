@@ -49,6 +49,9 @@ class Sources(unittest.TestCase):
         with self.core._transaction() as db:
             valid, = db.execute("SELECT evidence_hash FROM reviews WHERE attempt=?", (attempt,)).fetchone()
             db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", (wrong, attempt))
+        from cognitive_os.task_core import control
+        with self.assertRaisesRegex(ValueError, "unbound document acceptance"):
+            control.command(self.path, dict(operation="review_history", task=task))
         with self.assertRaisesRegex(ValueError, "unbound document acceptance"):
             docs.search(self.path, "first")
         with self.assertRaises(ValueError):
@@ -62,6 +65,9 @@ class Sources(unittest.TestCase):
         self.assertEqual(docs.inspect(self.path, task), info)
         self.assertTrue(docs.clear_originals(self.core, task, abstract_note="check sources",
                                              confirmed=True)["originals_cleared"])
+        history = control.command(self.path, dict(operation="review_history", task=task))
+        self.assertEqual(history["decisions"][0]["verdict"], "accepted")
+        self.assertNotIn("check sources", str(history))
 
     def test_conflicting_versions_and_cross_source_rejection(self):
         first = "\ufeff# Release\r\n\r\nStatus = accepted\r\n"

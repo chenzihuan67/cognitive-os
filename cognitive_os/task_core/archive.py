@@ -31,34 +31,7 @@ def validate(db, path):
                 require([r[0] for r in seals] == ([current["seal"]] if current["state"] == "closed" else []))
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
-            from . import cpu, dialogue, installation, document_domain
-            if row["workflow"] == cpu.FLOW or row["workflow"] in project_flows:
-                validate_difference(db, row, path)
-            elif row["workflow"] == installation.FLOW:
-                validate_install(db, row, path)
-            elif row["workflow"] == dialogue.FLOW:
-                turn = dialogue.read_turn(db, path, row["id"])
-                if turn.get("context_digest") is not None:
-                    history = dialogue.context_messages(path, turn, db=db)
-                    require(digest(json.dumps(history, sort_keys=True).encode()) == turn["context_digest"])
-                # Refusals are not visible as accepted replies, but any original
-                # still tracked by an artifact must match its recorded digest.
-                for art in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
-                    require(art["artifact_ref"] == art["attempt"])
-                    dialogue._read(dialogue._obj_path(path, "replies", art["attempt"]), art["digest"])
-            elif row["workflow"] == document_domain.FLOW:
-                record = document_domain.read_record(db, path, row, json.loads(row["spec"]))
-                require(not record["clearance_pending"])
-                # read_record verifies the visible result or its committed clearance.
-                # A refused result is hidden but still belongs to the cold copy.
-                for art in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
-                    require(art["artifact_ref"] == art["attempt"])
-                    if (art["attempt"] == row["current_attempt"]
-                            and (row["state"] in ("review", "accepted") or (
-                                record["originals_cleared"] and record.get("refused_digest") == art["digest"]))):
-                        continue
-                    document_domain._read(document_domain._obj_path(path, "outputs", art["attempt"]),
-                                          art["digest"])
+            validate_domain(db, row, path, project_flows)
         from . import inventory_recovery
         for recovered in db.execute("""SELECT t.* FROM tasks t JOIN attempts a ON a.id=t.current_attempt
                                        WHERE t.state='accepted' AND a.node IN (?,?)""",
@@ -79,6 +52,38 @@ def validate(db, path):
         raise ValueError("damaged task archive") from exc
     finally:
         db.row_factory = old
+
+
+def validate_domain(db, row, path, project_flows):
+    """Recheck available domain evidence on the caller's snapshot. Never return private bytes."""
+    from . import cpu, dialogue, installation, document_domain
+    if row["workflow"] == cpu.FLOW or row["workflow"] in project_flows:
+        validate_difference(db, row, path)
+    elif row["workflow"] == installation.FLOW:
+        validate_install(db, row, path)
+    elif row["workflow"] == dialogue.FLOW:
+        turn = dialogue.read_turn(db, path, row["id"])
+        if turn.get("context_digest") is not None:
+            history = dialogue.context_messages(path, turn, db=db)
+            require(digest(json.dumps(history, sort_keys=True).encode()) == turn["context_digest"])
+        # Refusals are not visible as accepted replies, but any original
+        # still tracked by an artifact must match its recorded digest.
+        for art in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
+            require(art["artifact_ref"] == art["attempt"])
+            dialogue._read(dialogue._obj_path(path, "replies", art["attempt"]), art["digest"])
+    elif row["workflow"] == document_domain.FLOW:
+        record = document_domain.read_record(db, path, row, json.loads(row["spec"]))
+        require(not record["clearance_pending"])
+        # read_record verifies the visible result or its committed clearance.
+        # A refused result is hidden but still belongs to the cold copy.
+        for art in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
+            require(art["artifact_ref"] == art["attempt"])
+            if (art["attempt"] == row["current_attempt"]
+                    and (row["state"] in ("review", "accepted") or (
+                        record["originals_cleared"] and record.get("refused_digest") == art["digest"]))):
+                continue
+            document_domain._read(document_domain._obj_path(path, "outputs", art["attempt"]),
+                                  art["digest"])
 
 
 def validate_task(db, row, owner, slots):

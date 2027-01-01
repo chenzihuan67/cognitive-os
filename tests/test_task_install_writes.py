@@ -567,7 +567,9 @@ class ReviewPermissionsArchiveAndCleanup(SyntheticInstallFixture):
         grant()
         with self.core._transaction() as db:
             db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", ("1"*64, attempt))
+        from cognitive_os.task_core import control
         for action in (grant, lambda: installation.permissions(self.core.path),
+                       lambda: control.command(self.core.path, dict(operation="review_history", task=task)),
                        lambda: instance_archive.build(self.config.parent, self.root / "altered")):
             with self.assertRaises(ValueError):
                 action()

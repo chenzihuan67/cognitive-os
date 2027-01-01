@@ -175,6 +175,7 @@ class B3UnifiedDialogueTests(unittest.TestCase):
 
     def test_decision_for_another_turn_cannot_seed_context_or_pass_cold_validation(self):
         from cognitive_os import instance_archive
+        from cognitive_os.task_core import control
         self._install_and_permit("51"*16, "synthetic_qwen_tiny")
         for accept in (True, False):
             turn = dialogue.submit_turn(self.core, request_id=("52" if accept else "53")*16,
@@ -190,6 +191,8 @@ class B3UnifiedDialogueTests(unittest.TestCase):
                 wrong = digest(json.dumps(dict(task="0"*32, attempt=attempt,
                     artifact_digest=result["artifact_digest"], accept=accept), sort_keys=True).encode())
                 db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", (wrong, attempt))
+            with self.assertRaisesRegex(ValueError, "unbound dialogue decision"):
+                control.command(self.core.path, dict(operation="review_history", task=task))
             with self.assertRaisesRegex(ValueError, "unbound dialogue decision"):
                 dialogue.history(self.core.path)
             with self.assertRaises(ValueError):

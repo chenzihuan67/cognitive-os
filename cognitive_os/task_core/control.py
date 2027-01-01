@@ -52,7 +52,8 @@ def command(path, args):
         raise ValueError("invalid command")
     op = args.get("operation")
     if op == "review_history":
-        from .archive import validate_task
+        from .archive import validate_domain, validate_task
+        from . import projects
         _fields(args, "task")
         task = _task_id(args["task"])
         _check_live_root(path)
@@ -61,7 +62,12 @@ def command(path, args):
             row = db.execute("SELECT * FROM tasks WHERE id=?", (task,)).fetchone()
             if row is None:
                 raise ValueError("unknown task")
-            return dict(task=task, state=row["state"], decisions=validate_task(db, row, owner, slots))
+            decisions = validate_task(db, row, owner, slots)
+            if decisions:
+                scopes = {projects.flow(r[0]) for r in db.execute(
+                    "SELECT project FROM workflows WHERE id=? AND goal_ref=?", (row["workflow"], projects.GOAL))}
+                validate_domain(db, row, path, scopes)
+            return dict(task=task, state=row["state"], decisions=decisions)
     if op == "events":
         _fields(args, "task", optional=("limit", "cursor"))
         task = _task_id(args["task"])

@@ -109,7 +109,9 @@ class Projects(unittest.TestCase):
                   expected=47, accept=True, confirmed=True)
         with self.core._transaction() as db:
             db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", ("1"*64, item["attempt"]))
-        for check in (self.close, lambda: self.post("inspect", task=task),
+        def history():
+            return self.app.local_request("taskControl", dict(operation="review_history", task=task))
+        for check in (self.close, history, lambda: self.post("inspect", task=task),
                       lambda: instance_archive.build(self.config.parent, self.root / "broken")):
             with self.assertRaisesRegex(ValueError, "calculation acceptance mismatch"):
                 check()
