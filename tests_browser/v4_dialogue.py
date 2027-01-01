@@ -53,6 +53,13 @@ def main():
             click("撤销轮次")
             panel.locator("[data-dialogue-state=cancelled]").wait_for()
             assert prompt.input_value() == "过期文字" and old["task"] and not env.calls
+            env.regrant()
+            click("登记对话轮次")
+            panel.get_by_text("登记时的模型或许可已变更", exact=False).wait_for()
+            assert prompt.input_value() == "过期文字" and not env.calls
+            click("登记对话轮次")
+            assert not panel.locator("[data-dialogue-state=waiting_authorization]").count()
+            click("新对话")
             submit("第一轮")
             page.reload()
             panel.get_by_text("回执 第一轮", exact=True).wait_for()

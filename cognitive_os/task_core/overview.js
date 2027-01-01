@@ -483,7 +483,14 @@ async function dialoguePanel(list) {
     }
     select.value = chatDraft.model;
     promptInput.value = chatDraft.text;
+    const staleSelection = () => chatDraft.pending?.selection &&
+      (!current(chatDraft.pending.selection) ||
+       (chatDraft.pending.mode === "auto" && chatDraft.pending.selection.model !== automatic));
     function updateHint() {
+      if (staleSelection()) {
+        hint.textContent = "登记时的模型或许可已变更。请先核对轮次，确认未登记后点“新对话”保留文字并重新选模。";
+        return;
+      }
       if (chatDraft.parent && !current(chatDraft.parent)) {
         hint.textContent = "引用所用许可已变更。请点“新对话”保留草稿并取消引用。";
         return;
@@ -536,6 +543,11 @@ async function dialoguePanel(list) {
         status.textContent = "请填写对话内容并确认可用模型。";
         return;
       }
+      if (staleSelection()) {
+        updateHint();
+        return;
+      }
+      const selected = chosen === "__auto__" ? automatic : chosen;
       const parent = chatDraft.parent;
       if (parent && !current(parent)) {
         updateHint();
@@ -544,6 +556,7 @@ async function dialoguePanel(list) {
       if (!chatDraft.pending) chatDraft.pending = {
         operation: "submit", request: crypto.randomUUID().replaceAll("-", ""),
         thread_id: parent ? parent.thread_id : crypto.randomUUID().replaceAll("-", ""),
+        selection:{model:selected, generation:mres.generations[selected]},
         prompt: text, mode: chosen === "__auto__" ? "auto" : "manual",
         ...(chosen === "__auto__" ? {} : {model:chosen}),
         ...(parent ? {parent_task:parent.task} : {}),

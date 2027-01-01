@@ -123,6 +123,20 @@ class DialogueHTTP(unittest.TestCase):
                          until=self.env.until, confirmed=True)
         return dict(task=auth["task"], fingerprint=auth["fingerprint"], revision=auth["revision"], confirmed=True)
 
+    def test_previously_displayed_permission_cannot_bind_to_new_task(self):
+        selection = dict(model=MODEL, generation=self.post("models")["generations"][MODEL])
+        self.env.regrant()
+        args = dict(request="1"*32, thread_id="alpha", prompt="public", deadline=self.env.until)
+        current = dict(model=MODEL, generation=self.post("models")["generations"][MODEL])
+        for mode in (dict(mode="auto"), dict(mode="manual", model=MODEL)):
+            for bad in (None, selection, dict(current, model="other"), dict(current, extra=True)):
+                self.post("submit", 400, **args, **mode, selection=bad)
+        self.assertEqual(self.post("history")["turns"], [])
+        item = self.post("submit", **args, selection=current)
+        self.assertEqual(item, self.post("submit", **args, selection=current))
+        self.assertEqual(item["generation"], current["generation"])
+        self.assertFalse(self.env.calls)
+
     def test_host_only_engine_and_two_round_receipts(self):
         execute = self.ready()
         self.post("execute", 400, **execute)

@@ -639,6 +639,9 @@ class A3OllamaBridgeTests(unittest.TestCase):
         common = dict(prompt="public example", thread_id="thread", deadline=self.until)
         with self.assertRaises(PermissionError):
             post("submit", request="1"*32, **common)
+        with self.assertRaises(PermissionError):
+            post("submit", request="1"*32, mode="manual", model=self.model, **common)
+        common["selection"] = dict(model=self.model, generation=post("models")["generations"][self.model])
         parent = None
         for request in ("2"*32, "3"*32):
             item = post("submit", request=request, mode="manual", model=self.model, parent_task=parent, **common)

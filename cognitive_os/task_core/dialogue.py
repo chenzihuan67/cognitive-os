@@ -152,7 +152,8 @@ def turn_pin(model, receipt_digest):
     return digest(f"dialogue-turn-v1:{model}:{receipt_digest}".encode("utf-8"))
 
 
-def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent_task=None, deadline=None, engine=None):
+def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent_task=None, deadline=None,
+                engine=None, selection=None):
     if not isinstance(core, Core) or core.owner != OWNER or not enabled(core.path):
         raise PermissionError("isolated dialogue workflow not enabled")
     if not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
@@ -169,6 +170,10 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
         if parent_info["state"] != "accepted" or parent_info["thread_id"] != thread_id:
             raise PermissionError("parent turn must be accepted in the same thread")
     chosen_model, permission = select_model(core.path, mode=mode, model=model, engine=engine)
+    # Earlier synthetic callers had no selection receipt. Exact tags always require one.
+    if selection is not None or ":" in chosen_model:
+        if selection != {"model": chosen_model, "generation": permission["generation"]}:
+            raise PermissionError("displayed model or permission changed")
     # B3 also allows cross-model task dependencies. They never grant context transfer.
     if parent_task is not None and parent_info["model"] == chosen_model:
         if (parent_info["generation"] != permission["generation"]
@@ -423,7 +428,9 @@ def command(path, args, *, engine=None):
         _fields(args, optional=("thread_id",))
         return {"turns": history(path, args.get("thread_id"))}
     if op == "submit":
-        _fields(args, "request", "thread_id", "prompt", "deadline", optional=("mode", "model", "parent_task"))
+        _fields(args, "request", "thread_id", "prompt", "deadline", optional=("mode", "model", "parent_task", "selection"))
+        if "selection" in args and type(args["selection"]) is not dict:
+            raise ValueError("invalid model selection")
         return submit_turn(
             core,
             request_id=args["request"],
@@ -432,7 +439,7 @@ def command(path, args, *, engine=None):
             mode=args.get("mode", "auto"),
             model=args.get("model"),
             parent_task=args.get("parent_task"),
-            deadline=args.get("deadline"), engine=engine,
+            deadline=args.get("deadline"), engine=engine, selection=args.get("selection"),
         )
     if op == "inspect":
         _fields(args, "task")
