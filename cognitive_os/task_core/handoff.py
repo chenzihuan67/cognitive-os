@@ -6,6 +6,7 @@ session tokens, or private raw payloads. A successor account can recover safely
 solely from tasks.sqlite3 + this verified package without the previous account's
 final chat reply.
 """
+from functools import cache
 from hashlib import sha256
 import json
 import re
@@ -25,7 +26,7 @@ def build_package(path, *, revision_ref, blockers=(), next_step=""):
     return package
 
 
-def _next_action(db, row, spec, now):
+def _next_action(db, row, spec, now, current_pin):
     state = row["state"]
     if state in inspection.ACTIVE:
         return "needs_stop_verification"
@@ -35,10 +36,16 @@ def _next_action(db, row, spec, now):
         return "expired_tasks"
     if state == "waiting_authorization":
         return "needs_authorization"
-    grant = db.execute("SELECT valid_until,fingerprint FROM grants WHERE task=? AND revision=?",
+    grant = db.execute("SELECT valid_until,fingerprint,node,pin FROM grants WHERE task=? AND revision=?",
                        (row["id"], row["revision"])).fetchone()
     if (state not in ("queued", "waiting_resource") or row["revoked"] or not grant
             or grant["fingerprint"] != row["fingerprint"] or grant["valid_until"] <= now):
+        return "needs_authorization"
+    # Like expiry, a driver replacement changes the live projection, never
+    # the sender's sealed metadata. Other nodes have their own driver checks.
+    from . import local
+    if (grant["node"] == local.NODE and spec["capability"] == local.CAPABILITY
+            and grant["pin"] != current_pin()):
         return "needs_authorization"
     deps = set(spec["dependencies"])
     if spec["parent"]:
@@ -81,6 +88,8 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
         from .nodes import budget_entries
         budget_entries(db)
         authority = authority_digest(db)
+        from . import local
+        current_pin = cache(local.pin)  # read at most once for this snapshot
         now = time.time()
         rows = db.execute("SELECT * FROM tasks ORDER BY rowid").fetchall()
         for row in rows:
@@ -110,7 +119,7 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
                     "reviewer": rev["reviewer"],
                 })
             elif state not in ("failed", "cancelled"):
-                actions[_next_action(db, row, spec, now)].append(row["id"])
+                actions[_next_action(db, row, spec, now, current_pin)].append(row["id"])
                 pending_pool.append({
                     "task": row["id"],
                     "workflow": row["workflow"],

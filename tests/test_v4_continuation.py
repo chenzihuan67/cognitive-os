@@ -76,6 +76,33 @@ class Continuation(OwnerFixture):
                        stop=lambda: False, expected_revision="1"*40)
         return cpu_batch.resume(self.core.path, package, ids, **{**options, **kwargs})
 
+    def test_checkpoint_projects_live_program_change_without_granting_or_charging(self):
+        from cognitive_os.task_core import handoff
+        ids = [entry["task"] for entry in self.ready_batch()]
+        package = self.checkpoint()
+        old = local.pin()
+        with patch.object(local, "pin", return_value="a"*64) as pin:
+            status = handoff.verify_package(self.core.path, package, expected_revision="1"*40)
+            self.assertEqual(status["resumable_tasks"], [])
+            self.assertEqual(status["needs_authorization"], ids)
+            self.assertEqual(pin.call_count, 1)
+            self.assertEqual(package, self.checkpoint())
+            with self.assertRaises(PermissionError):
+                self.resume(package, ids[:1])
+            info = cpu.inspect(self.core.path, ids[0])
+            self.assertEqual((info["revision"], info["attempt"]), (1, None))
+            self.web(dict(operation="renew", task=ids[0], previous_pin=old, pin=info["pin"],
+                          fingerprint=info["fingerprint"], revision=1, until=self.until, confirmed=True))
+            fresh = self.checkpoint()
+            status = handoff.verify_package(self.core.path, fresh, expected_revision="1"*40)
+            self.assertEqual(status["resumable_tasks"], ids[:1])
+            self.assertEqual(status["needs_authorization"], ids[1:])
+            with self.assertRaises(ValueError):
+                self.resume(package, ids[:1])
+            result = self.resume(fresh, ids[:1])
+            self.assertEqual(result["budget"]["used"], 1)
+            self.assertEqual(result["review"], ids[:1])
+
     def test_reopened_handoff_stop_resume_and_budget(self):
         from cognitive_os.task_core import handoff
         ids = [item["task"] for item in self.ready_batch()]
