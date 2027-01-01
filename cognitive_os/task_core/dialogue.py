@@ -209,11 +209,38 @@ def inspect_turn(path, task):
         return read_turn(db, path, task)
 
 
+def _review_evidence(task, attempt, artifact_digest, accept):
+    return digest(json.dumps({
+        "task": task, "attempt": attempt, "artifact_digest": artifact_digest, "accept": accept,
+    }, sort_keys=True).encode())
+
+
+def _check_decision(db, row):
+    attempt = row["current_attempt"]
+    if not attempt or row["state"] not in ("accepted", "failed", "cancelled"):
+        return
+    decision = db.execute("""SELECT r.*,a.digest AS output,a.task AS target FROM reviews r
+                              LEFT JOIN artifacts a ON a.attempt=r.attempt WHERE r.attempt=?""",
+                          (attempt,)).fetchone()
+    accepted = row["state"] == "accepted"
+    if not decision and not accepted:
+        if row["state"] == "failed" and db.execute(
+                "SELECT 1 FROM artifacts WHERE attempt=?", (attempt,)).fetchone():
+            raise ValueError("missing dialogue refusal")
+        return  # Cancellation before review and stops without a reply have no decision.
+    if (not decision or decision["criteria_ref"] != "dialogue_turn_v1" or decision["reviewer"] != OWNER
+            or decision["target"] != row["id"] or decision["output"] != decision["digest"]
+            or decision["verdict"] != ("accepted" if accepted else "failed")
+            or decision["evidence_hash"] != _review_evidence(row["id"], attempt, decision["digest"], accepted)):
+        raise ValueError("unbound dialogue decision")
+
+
 def read_turn(db, path, task):
     """Read one authenticated receipt using the caller's live or cold snapshot."""
     row, spec = fetch(db, task)
     if row["workflow"] != FLOW or spec["capability"] != CAPABILITY:
         raise PermissionError("outside dialogue workflow")
+    _check_decision(db, row)
     body = json.loads(_read(_obj_path(path, "prompts", spec["input_ref"]), spec["input_hash"]))
     if (spec["workflow"] != FLOW or spec["input_ref"] != spec["input_hash"]
             or body["parent_task"] != spec["parent"]
@@ -342,9 +369,7 @@ def review_turn(core, task, *, attempt, artifact_digest, accept, confirmed, engi
             or attempt != info["attempt"] or artifact_digest != info["artifact_digest"]):
         raise PermissionError("review mismatch")
     out_bytes = _read(_obj_path(core.path, "replies", attempt), artifact_digest)
-    evidence = digest(json.dumps({
-        "task": task, "attempt": attempt, "artifact_digest": artifact_digest, "accept": accept,
-    }, sort_keys=True).encode())
+    evidence = _review_evidence(task, attempt, artifact_digest, accept)
     with selecting(core.path):
         if accept:
             require_permission(core.path, info, engine=engine)

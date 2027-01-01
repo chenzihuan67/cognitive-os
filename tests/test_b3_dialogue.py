@@ -173,6 +173,35 @@ class B3UnifiedDialogueTests(unittest.TestCase):
         self.assertEqual(len(self.core.resources("owner")), 2)
         self.assertNotIn("reply", dialogue.inspect_turn(self.core.path, info["task"]))
 
+    def test_decision_for_another_turn_cannot_seed_context_or_pass_cold_validation(self):
+        from cognitive_os import instance_archive
+        self._install_and_permit("51"*16, "synthetic_qwen_tiny")
+        for accept in (True, False):
+            turn = dialogue.submit_turn(self.core, request_id=("52" if accept else "53")*16,
+                                        thread_id="test", prompt="same", mode="auto", deadline=self.until)
+            self.approve(turn)
+            task = turn["task"]
+            result = dialogue.execute_turn(self.core, task, runner=lambda _: "same")
+            attempt = result["attempt"]
+            dialogue.review_turn(self.core, task, attempt=attempt, artifact_digest=result["artifact_digest"],
+                                 confirmed=True, accept=accept)
+            with self.core._transaction() as db:
+                valid, = db.execute("SELECT evidence_hash FROM reviews WHERE attempt=?", (attempt,)).fetchone()
+                wrong = digest(json.dumps(dict(task="0"*32, attempt=attempt,
+                    artifact_digest=result["artifact_digest"], accept=accept), sort_keys=True).encode())
+                db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", (wrong, attempt))
+            with self.assertRaisesRegex(ValueError, "unbound dialogue decision"):
+                dialogue.history(self.core.path)
+            with self.assertRaises(ValueError):
+                instance_archive.build(self.config.parent, self.root / f"broken{accept}")
+            if accept:
+                with self.assertRaisesRegex(ValueError, "unbound dialogue decision"):
+                    dialogue.submit_turn(self.core, request_id="54"*16, thread_id="test", prompt="next",
+                                         mode="auto", parent_task=task, deadline=self.until)
+            with self.core._transaction() as db:
+                db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", (valid, attempt))
+        self.assertTrue(instance_archive.build(self.config.parent, self.root / "decisions"))
+
     def test_stale_submit_and_stale_review(self):
         info, toggle = self.prepare_turn(False)
         toggle(False)
