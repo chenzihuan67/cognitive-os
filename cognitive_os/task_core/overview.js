@@ -306,6 +306,7 @@ const nextStepHints = {
 };
 
 const pauseLabels = {
+  ollama_cleanup: "模型清理结果未确认。请由宿主核实停止并只读复查库存，勿再次删除。",
   unresolved_tasks: "存在未确认结束任务（阻止升级）",
   waiting_authorization: "存在待授权任务",
   waiting_resource: "存在等待资源任务",

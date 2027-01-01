@@ -13,8 +13,8 @@ from time import sleep
 from uuid import uuid4
 from types import SimpleNamespace
 
-from . import Core, check_hash, digest, fetch, identifier, inspection, installation, integer
-from ..ollama_adapter import decode_object, require_complete
+from . import Core, check_hash, digest, event, fetch, identifier, inspection, installation, integer
+from ..ollama_adapter import decode_object, delete_receipt, require_complete
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_digest, catalog_key
 
 PULL_NODE = "local-ollama-installer"
@@ -68,11 +68,25 @@ def _pull_receipt(attempt, model, expected_digest):
 
 
 def engine_busy(path):
-    """Read-only check whether tasks.sqlite3 holds any GPU or Ollama engine lease."""
+    """Read-only check for a GPU lease or unconfirmed Ollama cleanup."""
     with inspection.readonly(path) as db:
-        return bool(db.execute(
+        return bool(inspection.cleanup_pending(db) or db.execute(
             "SELECT 1 FROM leases WHERE released IS NULL AND resource IN ('gpu:0','engine:ollama') LIMIT 1"
         ).fetchone())
+
+
+def _record_cleanup(db, task, attempt, pin, outcome):
+    # A stopped attempt's original error is derived from its immutable stop.
+    # The update supervisor can only read metadata, never the event payload.
+    phase, error, source = db.execute(
+        "SELECT a.phase,a.error,s.source FROM attempts a JOIN stops s ON a.id=s.attempt WHERE a.id=?",
+        (attempt,)).fetchone()
+    previous = source if phase == "failed" else None
+    marker = "ollama_cleanup_pending"
+    if error != (previous if outcome == "requested" else marker):
+        raise ValueError("unexpected stopped attempt metadata")
+    db.execute("UPDATE attempts SET error=? WHERE id=?", (marker if outcome == "requested" else previous, attempt))
+    event(db, task, "ollama_cleanup_" + outcome, attempt, pin)
 
 
 class OllamaBridge:
@@ -99,6 +113,8 @@ class OllamaBridge:
             if len(raw) > MAX_BODY_BYTES:
                 raise ValueError("Ollama response exceeds limit")
             require_complete(resp)
+            if method == "DELETE":
+                return delete_receipt(raw)
             return decode_object(raw) if raw else {}
         finally:
             conn.close()
@@ -437,15 +453,43 @@ class OllamaBridge:
             with inspection.readonly(core.path) as db:
                 guard(db)
             self._verify_model_digest(model, expected_digest)
-            # The inventory round trip can race a local admission. Serialize the
-            # final decision with durable claims while the store remains exclusive.
+            # Persist intent before dispatch. If the process dies, neither a
+            # missing response nor a new caller may send this DELETE again.
             with core._transaction() as db:
                 db.row_factory = sqlite3.Row
                 guard(db)
+                if inspection.cleanup_pending(db) or db.execute(
+                        "SELECT 1 FROM events WHERE kind='ollama_cleanup_requested' AND attempt=?",
+                        (attempt,)).fetchone():
+                    raise PermissionError("cleanup pending or already requested")
+                _record_cleanup(db, task, attempt, rec["pin"], "requested")
+            with core._transaction() as db:
+                db.row_factory = sqlite3.Row
+                guard(db)
+                if inspection.cleanup_pending(db) != (task, attempt):
+                    raise PermissionError("cleanup changed")
                 result = self._request_json("DELETE", "/api/delete", {"name": model})
-                if result:
-                    raise ValueError("unexpected cleanup response")
+                if result or self._verify_model_digest(model, expected_digest, allow_absent=True):
+                    raise ValueError("cleanup not confirmed")
+                _record_cleanup(db, task, attempt, rec["pin"], "absent")
         return {"deleted": True, "model": model, "task": task, "attempt": attempt}
+
+    def reconcile_cleanup(self, core, task, attempt, *, model, confirmed_stopped, exclusive_store):
+        """Host attests the previous operation stopped. Only inspect the exact tag, never retry."""
+        if not isinstance(core, Core) or confirmed_stopped is not True or not callable(exclusive_store):
+            raise PermissionError("verified stop and isolated store required")
+        identifier(task)
+        identifier(attempt)
+        with exclusive_store(self.host, self.port, task, attempt, model) as expected_digest:
+            pin = pull_pin(model, expected_digest)
+            with core._transaction() as db:
+                db.row_factory = sqlite3.Row
+                if inspection.cleanup_pending(db) != (task, attempt):
+                    raise PermissionError("no matching pending cleanup")
+                installation._cleanup_evidence(core, db, task, attempt, PULL_NODE, pin)
+                present = self._verify_model_digest(model, expected_digest, allow_absent=True)
+                _record_cleanup(db, task, attempt, pin, "retained" if present else "absent")
+        return {"present": present, "model": model, "task": task, "attempt": attempt}
 
     def chat(self, model, expected_digest, messages, *, before_send):
         """Caller owns the existing turn lease. Never perform a second claim."""

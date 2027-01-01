@@ -13,7 +13,9 @@ def require(condition):
 
 def validate(db, path):
     """Check more than SQLite integrity: an orphaned operation must stay protected."""
+    from .inspection import cleanup_pending
     verify(db)
+    require(not cleanup_pending(db))
     old = db.row_factory
     db.row_factory = sqlite3.Row
     try:

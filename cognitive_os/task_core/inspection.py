@@ -221,8 +221,44 @@ def update_unresolved(path):
         return unresolved_snapshot(path, db, metadata_only=True)
 
 
+def cleanup_marker(db):
+    """Metadata-only projection in the same transaction as the cleanup events."""
+    rows = db.execute("SELECT task,id FROM attempts WHERE error='ollama_cleanup_pending' LIMIT 2").fetchall()
+    if len(rows) > 1:
+        raise ValueError("overlapping cleanups")
+    return tuple(rows[0]) if rows else None
+
+
+def cleanup_pending(db):
+    """Replay named Ollama cleanup requests without reading files or contacting the engine."""
+    active = None
+    seen = set()
+    for task, attempt, kind, receipt, node, pin, ended, origin in db.execute(
+            """SELECT e.task,e.attempt,e.kind,e.receipt_ref,a.node,a.pin,a.ended,a.task
+               FROM events e LEFT JOIN attempts a ON a.id=e.attempt
+               WHERE e.kind GLOB 'ollama_cleanup_*' ORDER BY e.seq"""):
+        if (node != "local-ollama-installer" or origin != task or ended is None
+                or receipt != pin):
+            raise ValueError("unbound cleanup record")
+        if kind == "ollama_cleanup_requested":
+            if active or attempt in seen:
+                raise ValueError("repeated cleanup request")
+            active = (task, attempt)
+            seen.add(attempt)
+        elif kind in ("ollama_cleanup_absent", "ollama_cleanup_retained") and active == (task, attempt):
+            active = None
+        else:
+            raise ValueError("inconsistent cleanup result")
+    if active != cleanup_marker(db):
+        raise ValueError("inconsistent cleanup marker")
+    return active
+
+
 def unresolved_snapshot(path, db, *, metadata_only=False):
     """Share the caller's read transaction with package projections."""
+    pending = cleanup_marker(db) if metadata_only else cleanup_pending(db)
+    if pending:
+        return True
     for state, in db.execute("SELECT DISTINCT state FROM tasks"):
         if state not in STATES:
             raise ValueError("unknown task state")
@@ -349,6 +385,10 @@ def _summary(path, db):
         ).fetchall()
     ]
     pause_reasons = []
+    pending = cleanup_pending(db)
+    if pending:
+        pause_reasons.append("ollama_cleanup")
+        unresolved_ids.append(pending[0])
     if blocked:
         pause_reasons.append("unresolved_tasks")
     if by_state.get("waiting_authorization"):

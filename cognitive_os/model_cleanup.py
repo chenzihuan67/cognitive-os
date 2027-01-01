@@ -97,7 +97,10 @@ def _delete(name):
         conn.request('DELETE','/api/delete',json.dumps({'model':name}),{'Content-Type':'application/json'})
         response=conn.getresponse()
         need(response.status==200,'删除回执未确认。')
-        need(len(response.read(65537))<=65536,'删除回执异常。')
+        raw = response.read(65537)
+        need(len(raw) <= 65536, '删除回执异常。')
+        ollama_adapter.require_complete(response)
+        ollama_adapter.delete_receipt(raw)
 
 
 def _absence(root,name,pin,raw,*,allow_named=False):

@@ -227,6 +227,10 @@ class Core:
         with self._transaction() as db:
             db.row_factory = sqlite3.Row
             row, spec = fetch(db, task)
+            if row["state"] == "failed":
+                from .inspection import cleanup_pending
+                if cleanup_pending(db) == (task, row["current_attempt"]):
+                    raise PermissionError("cleanup still pending")
             if expected_revision is not None:
                 integer(expected_revision)
                 if row["revision"] != expected_revision or row["state"] not in ("queued", "waiting_resource"):
@@ -291,6 +295,10 @@ class Core:
         if not resources:
             free = [f"cpu:{n}" for n in range(self.slots) if f"cpu:{n}" not in held]
             resources = free[:1]
+        if "gpu:0" in resources:
+            from .inspection import cleanup_pending
+            if cleanup_pending(db):
+                held.add("gpu:0")
         if not resources or held.intersection(resources):
             if row["state"] != "waiting_resource":
                 db.execute("UPDATE tasks SET state='waiting_resource' WHERE id=?", (task,))

@@ -67,6 +67,13 @@ def decode_object(raw):
     return result
 
 
+def delete_receipt(raw):
+    """A named delete has no payload. Inventory is verified independently."""
+    if raw and raw.strip() != b"null" and decode_object(raw):
+        raise ValueError("unexpected cleanup response")
+    return {}
+
+
 def require_complete(response):
     # HTTPResponse.read(n) can return fewer bytes without raising IncompleteRead.
     if getattr(response, "length", None) not in (None, 0):

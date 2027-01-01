@@ -137,7 +137,9 @@ def _make_handler(state):
         def do_DELETE(self):
             req = self._json()
             if self.path == "/api/delete":
-                state.deleted.append(req.get("name"))
+                state.deleted.append(req.get("name", req.get("model")))
+                if self.override():
+                    return
                 return self._send_json(200, {})
             self._send_json(404, {"error": "not found"})
 
@@ -164,10 +166,10 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.bridge = OllamaBridge("127.0.0.1", self.server.server_address[1])
 
-    def _ready_pull(self, req_id):
+    def _ready_pull(self, req_id, *, max_attempts=1):
         spec = json.dumps({"model": self.model, "digest": self.digest}, sort_keys=True).encode()
         task = self.core.submit("owner", req_id, Request(
-            "ollama_install_v1", "model.install.v1", "pull_" + req_id, digest(spec), self.until))
+            "ollama_install_v1", "model.install.v1", "pull_" + req_id, digest(spec), self.until, max_attempts=max_attempts))
         self.core.authorize("owner", task, PULL_NODE, pull_pin(self.model, self.digest), self.until)
         return task, spec
 
@@ -592,6 +594,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
                                              confirmed=True, exclusive_store=isolated)
         self.assertFalse(self.state.deleted)
         self.state.tag_digest = self.digest
+        self.state.snapshots = [{"models": [dict(name=self.model, digest=self.digest)]}, {"models": []}]
         self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model,
                                          confirmed=True, exclusive_store=isolated)
         self.assertEqual(self.state.deleted, [self.model])
@@ -756,6 +759,89 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertFalse(dialogue.permitted_models(self.core.path, engine=self.bridge))
         self.assertNotIn("/api/chat", self.state.requests)
 
+
+    def test_legacy_delete_ack_requires_complete_body_without_errors(self):
+        from unittest.mock import patch
+        from cognitive_os import model_cleanup, ollama_adapter
+        model = next(iter(model_cleanup.LOCAL_TEXT))
+        with patch.object(ollama_adapter, "PORT", self.server.server_address[1]):
+            for body, missing in ((b'{}', 2), (b'{"error":"busy"}', 0), (b'{', 0)):
+                self.state.raw["/api/delete"] = (body, missing)
+                with self.assertRaises(ValueError):
+                    model_cleanup._delete(model)
+            for body in (b"", b"null", b"{}"):
+                self.state.raw["/api/delete"] = (body, 0)
+                model_cleanup._delete(model)
+        self.assertEqual(self.state.deleted, [model]*6)
+
+    def stopped_target(self):
+        from contextlib import nullcontext
+        task, raw = self._ready_pull("stopped_target", max_attempts=2)
+        self.state.pull_mode = "truncated"
+        with self.assertRaises(ValueError):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest, input_bytes=raw)
+        attempt = self.core.status("owner", task)["current_attempt"]
+        rec = self.core.attempt_record("owner", task, attempt)
+        self.core.confirm_stopped("owner", task, attempt, session=rec["session_ref"],
+                                  evidence_hash=digest(b"synthetic-stop"), verified_stopped=True)
+        return dict(task=task, attempt=attempt, model=self.model, exclusive_store=lambda *a: nullcontext(self.digest))
+
+    def test_missing_delete_response_holds_restart_then_read_only_reconcile(self):
+        from cognitive_os import ship_update
+        args = self.stopped_target()
+        self.state.raw["/api/delete"] = (b"{}", 5)
+        with self.assertRaises(ValueError):
+            self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        self.core = Core(self.config, "owner", slots=1)
+        self.assertTrue(engine_busy(self.core.path))
+        self.assertTrue(inspection.unresolved(self.core.path))
+        self.assertEqual(ship_update.update_hold(self.config), "unresolved_tasks")
+        with self.assertRaisesRegex(PermissionError, "cleanup still pending"):
+            self.core.authorize("owner", args["task"], PULL_NODE, pull_pin(self.model, self.digest), self.until)
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import handoff
+        summary = inspection.workbench_summary(self.core.path)
+        self.assertIn(args["task"], summary["handoff"]["unresolved_ids"])
+        self.assertIn("ollama_cleanup", summary["pause_reasons"])
+        self.assertTrue(handoff.build_package(self.core.path, revision_ref="test")["unresolved"])
+        with self.assertRaises((ValueError, PermissionError)):
+            instance_archive.build(self.config.parent, self.root / "pending-cleanup")
+        with self.assertRaises(PermissionError):
+            self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        task, prompt = self._ready_infer("during_cleanup")
+        self.assertIsNone(self.bridge.infer_task(self.core, task, model=self.model,
+                                                expected_digest=self.digest, prompt_bytes=prompt))
+        with self.assertRaises(PermissionError):
+            self.bridge.reconcile_cleanup(self.core, confirmed_stopped=False, **args)
+        self.state.tag_digest = "0"*64
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+        self.assertTrue(inspection.update_unresolved(self.core.path))
+        self.state.inventory = {}
+        result = self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+        self.assertFalse(result["present"])
+        record = self.core.attempt_record("owner", args["task"], args["attempt"])
+        self.assertEqual(record["error"], "owner_verified_stop")
+        self.assertFalse(engine_busy(self.core.path))
+        self.assertFalse(inspection.update_unresolved(self.core.path))
+        self.assertEqual(self.state.deleted, [self.model])
+        self.assertNotIn("/api/generate", self.state.requests)
+
+    def test_delete_success_but_tag_remains_no_replay(self):
+        args = self.stopped_target()
+        with self.assertRaises(ValueError):
+            self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        self.assertTrue(engine_busy(self.core.path))
+        result = self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+        self.assertTrue(result["present"])
+        self.assertFalse(inspection.unresolved(self.core.path))
+        from cognitive_os import instance_archive
+        anchor = instance_archive.build(self.config.parent, self.root / "settled")
+        self.assertTrue(instance_archive.build(self.root / "settled", self.root / "restored", anchor))
+        for _ in range(2):
+            with self.assertRaises(PermissionError):
+                self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        self.assertEqual(self.state.deleted, [self.model])
 
     def _stopped_recovery(self):
         from cognitive_os.task_core import inventory_recovery as inventory
