@@ -41,6 +41,34 @@ def answer(env, model, prompt="同一问题", *, accept=True, parent=None):
 
 
 class Compare(unittest.TestCase):
+    def test_same_question_different_history_remains_ineligible(self):
+        with lab() as env:
+            enable_pair(env)
+            a = answer(env, MODEL, "历史原文")
+            b = answer(env, OTHER, "历史原文")
+            left = answer(env, MODEL, parent=a["task"])
+            right = answer(env, OTHER, parent=b["task"])
+            blank = answer(env, OTHER)
+            pending = answer(env, OTHER, accept=False)
+            env.app.dialogue_engine = None
+            before = env.core.path.read_bytes()
+            env.post("compare", 400, refs=[left, right])
+            report = env.post("different_history", refs=[left, right])
+            self.assertFalse(report["comparable"])
+            self.assertEqual(report["common_tail"], 1)
+            self.assertEqual([r["preceding_role"] for r in report["turns"]], ["assistant"]*2)
+            self.assertEqual([r["messages"] for r in report["turns"]], [3, 3])
+            self.assertNotIn("历史原文", str(report))
+            short = env.post("different_history", refs=[blank, right])
+            self.assertIsNone(short["turns"][0]["preceding_role"])
+            for refs in ([a, b], [a, left], [left, pending], [left, dict(right, artifact_digest="0"*64)]):
+                env.post("different_history", 400, refs=refs)
+            self.assertEqual(len(env.calls), 6)
+            self.assertEqual(before, env.core.path.read_bytes())
+            attempt = env.post("inspect", task=a["task"])["attempt"]
+            dialogue._obj_path(env.core.path, "replies", attempt).write_bytes(b"bad")
+            env.post("different_history", 400, refs=[left, right])
+
     def test_same_input_only_verified_replies_no_dispatch(self):
         with lab() as env:
             enable_pair(env)

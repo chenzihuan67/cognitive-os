@@ -2077,6 +2077,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 15,23,27,30,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06t / 08g · 同问不同历史的输入核对
+
+最后问题完全相同而上下文不同的两份已采纳回执可独立核验各自历史，返回从末尾连续相同的消息数及前一条角色和截断标记，不带对话正文。不同历史仍拒绝同题评比。test_v4_compare、test_v4_dialogue、test_b3_dialogue 共 22 项通过，覆盖双模型各自追问、无历史、未采纳、摘要失配、祖先损坏、调用与账本不变。
+
+关联原需求 02,07,15,20,22,23,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 3fcd93671f5e9a04b73c8a704349310cb483beb6。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06/08 核查多轮同题对照的实际可达性。
+上一笔已回读提交 26bfce35c85eee9abe8013c9d5083be59fc54cca。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06/08 在工作台说明同问未能对照的原因。

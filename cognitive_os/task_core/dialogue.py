@@ -450,16 +450,37 @@ def _accepted_context(db, path, ref):
     return item, messages, summary
 
 
-def _compare(path, refs):
-    """Compare two already accepted replies without sending either to another model."""
+def _verified_pair(path, refs):
     if type(refs) is not list or len(refs) != 2 or not enabled(path):
         raise ValueError("two dialogue references required")
-    pair = []
     with readonly(path) as db:
-        for ref in refs:
-            item, messages, _ = _accepted_context(db, path, ref)
-            pair.append(item)
-    a, b = pair
+        return [_accepted_context(db, path, ref) for ref in refs]
+
+
+def _different_history(path, refs):
+    """Explain why two matching final questions do not qualify for same-input comparison."""
+    pair = _verified_pair(path, refs)
+    (a, left, _), (b, right, _) = pair
+    if a["prompt"] != b["prompt"] or a["context_digest"] == b["context_digest"]:
+        raise ValueError("identical question and distinct contexts required")
+    common = 0
+    for x, y in zip(reversed(left), reversed(right)):
+        if x != y:
+            break
+        common += 1
+    turns = []
+    for item, messages, summary in pair:
+        prior = messages[:-common]
+        turns.append(dict(task=item["task"], model=item["model"], messages=len(messages),
+                          context_digest=item["context_digest"], omitted=summary["omitted"],
+                          preceding_role=prior[-1]["role"] if prior else None))
+    return dict(turns=turns, common_tail=common, comparable=False)
+
+
+def _compare(path, refs):
+    """Compare two already accepted replies without sending either to another model."""
+    (a, messages, _), (b, _, _) = _verified_pair(path, refs)
+    pair = (a, b)
     if a["model"] == b["model"] or a["context_digest"] != b["context_digest"]:
         raise ValueError("different models and identical context required")
     keys = ("task", "attempt", "model", "model_receipt", "artifact_digest", "reply")
@@ -491,6 +512,9 @@ def command(path, args, *, engine=None):
         with readonly(path) as db:
             item, messages, summary = _accepted_context(db, path, args["ref"])
         return dict(summary, task=item["task"], messages=messages, context_digest=item["context_digest"])
+    if op == "different_history":
+        _fields(args, "refs")
+        return _different_history(path, args["refs"])
     if op == "compare":
         _fields(args, "refs")
         return _compare(path, args["refs"])
