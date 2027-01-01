@@ -207,7 +207,7 @@ def _revise(path, item, args, *, feedback=None, goal=None):
 
 def record_entry(path, *, kind, content, source_ref, status="active",
                  task_id=None, artifact_digest=None, contradicts=(), supersedes=None,
-                 confirmed=False, citation=None, retrieval=None, request=None):
+                 confirmed=False, citation=None, retrieval=None, request=None, lookup_only=False):
     """Record a typed cognitive entry. Promoting to fact or abstract_experience requires confirmed=True."""
     if kind not in KINDS:
         raise ValueError("unsupported cognitive kind")
@@ -264,20 +264,29 @@ def record_entry(path, *, kind, content, source_ref, status="active",
         body["citation"] = citation
     if retrieval is not None:
         body["retrieval"] = retrieval
+    if not lookup_only:
+        try:
+            return _write_record(path, entry_id, _seal(body))
+        except _EntryExists:
+            if request is None:
+                raise
+    elif request is None:
+        raise ValueError("missing decision reference")
     try:
-        return _write_record(path, entry_id, _seal(body))
-    except _EntryExists:
-        if request is None:
-            raise
         existing = read_entry(path, entry_id)
-        first = existing["entry_digest"]
-        if existing.get("edits"):
-            first = existing["edits"][0]["previous"]
-        elif existing.get("status_history"):
-            first = existing["status_history"][0]["digest"]
-        if _seal(dict(body, created_ns=existing["created_ns"]))["entry_digest"] != first:
-            raise PermissionError("note request already bound to another decision")
-        return existing
+    except FileNotFoundError as exc:
+        raise ValueError("original decision unavailable") from exc
+    first = existing["entry_digest"]
+    if existing.get("edits"):
+        first = existing["edits"][0]["previous"]
+    elif existing.get("status_history"):
+        first = existing["status_history"][0]["digest"]
+    if _seal(dict(body, created_ns=existing["created_ns"]))["entry_digest"] != first:
+        raise PermissionError("note request already bound to another decision")
+    if lookup_only:
+        return dict(id=entry_id, status=existing["status"], read_only=True,
+                    revisions=len(existing.get("edits", [])))
+    return existing
 
 
 def transition_status(path, entry_id, *, new_status, reason, confirmed, expected=None, peer=None):
@@ -1029,6 +1038,13 @@ def command(path, args):
         hits = [dict(ref=refs[i], kind=notes[i]["kind"], content=notes[i]["content"], source=sources[i],
                      fields=sorted(fields[i])) for i in range(len(refs)) if i in fields]
         return dict(hits=hits, backend=backend, automatic_application=False, claim_truth_verified=False)
+    lookup_only = op == "lookup_note"
+    if lookup_only:
+        _fields(args, "decision")
+        args = args["decision"]
+        if type(args) is not dict or not args.get("request") or args.get("operation") not in ("record", "suggest_alias"):
+            raise ValueError("exact registration decision required")
+        op = args["operation"]
     if op in ("record", "suggest_alias"):
         _fields(args, "task", "index", "input_hash", "artifact_digest", "kind", "content", "confirmed",
                 *(("term", "alias") if op == "suggest_alias" else ()), optional=("request",))
@@ -1047,7 +1063,8 @@ def command(path, args):
                 raise PermissionError("only interpretive suggestions from text")
             rule = dict(term=args["term"], alias=args["alias"])
             _terms(rule, result["original"])
-        return record_entry(path, retrieval=rule, request=args.get("request"), task_id=task, artifact_digest=result["artifact_digest"],
+        return record_entry(path, retrieval=rule, request=args.get("request"), lookup_only=lookup_only,
+                            task_id=task, artifact_digest=result["artifact_digest"],
                             source_ref=result["source_label"], kind=args["kind"], content=args["content"],
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],

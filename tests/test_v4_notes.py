@@ -40,6 +40,12 @@ class OwnerNotes(unittest.TestCase):
         for bad in (None, False, "a"*31, "F"*32):
             with self.assertRaises(ValueError):
                 self.post(dict(args, request=bad))
+        def lookup(decision):
+            return self.post(dict(operation="lookup_note", decision=decision))
+        for invalid in (args, dict(args, operation="goal_create"), dict(args, request=None)):
+            with self.assertRaises(ValueError):
+                lookup(invalid)
+        self.assertEqual(self.post(dict(operation="list"))["notes"], [])
         with ThreadPoolExecutor(2) as pool:
             first, second = pool.map(self.post, (args, args))
         self.assertEqual(first, second)
@@ -48,6 +54,9 @@ class OwnerNotes(unittest.TestCase):
         for changed in (alias, other, dict(args, kind="fact"), dict(args, content="different")):
             with self.assertRaises(PermissionError):
                 self.post(changed)
+            with self.assertRaises(PermissionError):
+                lookup(changed)
+        self.assertEqual(lookup(args), dict(id=first["id"], status="active", revisions=0, read_only=True))
         alias["request"] = "5"*32
         rule = self.post(alias)
         self.assertEqual(rule, self.post(alias))
@@ -57,6 +66,8 @@ class OwnerNotes(unittest.TestCase):
         for note, payload in ((changed, args), (rule, alias)):
             final = self.post(dict(operation="status", id=note["id"], expected=note["entry_digest"],
                                    new_status="retracted", reason="withdrawn", confirmed=True))
+            self.assertEqual(lookup(payload), dict(id=note["id"], status="retracted", read_only=True,
+                                                   revisions=int(payload == args)))
             self.assertEqual(final, self.post(payload))
         self.assertEqual(len(self.post(dict(operation="list"))["notes"]), 2)
 

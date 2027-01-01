@@ -2101,6 +2101,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 02,03,04,07,14,30,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-32f / 47s · 引用记录失联后只读核对
+
+用上次记录或别名解释的完整决定、原请求编号与原文证据重建首版摘要。不存在不写入，错来源、内容、类型和别名不通过，修订和撤回后只返回现状与修订次数。test_v4_notes、test_v4_sources 和 test_v4_retrieval 共 45 项通过。
+
+关联原需求 02,03,07,09,14,30,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 fdfae295082b5e68743923547d25e4323850bc4e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/61 记录 R24，审查同类原始编号与重开恢复。
+上一笔已回读提交 98b3a50c44ec63450eaa9db4ece36b8b7562d5a1。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 32/40 原件表单失联核对。
