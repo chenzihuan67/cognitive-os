@@ -967,6 +967,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-61b · 八路径逐项前置核对
+
+原前置表未列 19 个任务，路径内原需求有 10 处没有相交的任务。更新至 7219c7c，区分 R8 初测与修复后复测。probe_v4_preflight、test_v4_preflight 通过，新增重复编号、单路径丢失原要求映射及整项漏列反例。检查范围覆盖 47、64 和八路径，未判定语义等价或实机通过。
+
+关联原需求 43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 b59b4dc71f1fd5a5afeadccbdd5e8ac648c8e354。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 61 逐项核对八路径与任务映射，更新实装前证据。
+上一笔已回读提交 7219c7c6f9ea60504b2df6af681809ae0f9eedbf。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 01/11 旧入口等价及同一权威核查。

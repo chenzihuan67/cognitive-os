@@ -63,6 +63,7 @@ def cross_check(read, original, prior, pool):
                 expected.add((key, tag))
     if not actual or actual != expected:
         raise ValueError("handoff and cumulative evidence disagree")
+    return rows
 
 
 def check(read, exists):
@@ -73,7 +74,7 @@ def check(read, exists):
         raise ValueError("incomplete requirement or task register")
     if any(original[k][1] != prior[k][1] for k in original):
         raise ValueError("requirement renamed")
-    cross_check(read, original, prior, pool)
+    cross = cross_check(read, original, prior, pool)
     journeys, handoff, preflight = [
         table(read(file), r"[A-H] .+", 4) for file in (
             "PRODUCT-JOURNEY-ACCEPTANCE.zh-CN.md", "research/E3-WINDOWS-3090-HANDOFF-A10.md",
@@ -81,6 +82,7 @@ def check(read, exists):
     if any(rows.keys() != set("ABCDEFGH") for rows in (journeys, handoff, preflight)):
         raise ValueError("incomplete journey register")
     covered = set()
+    tasks = set()
     for key, row in journeys.items():
         linked = set()
         for part in handoff[key][1].split(","):
@@ -89,11 +91,18 @@ def check(read, exists):
         if linked != set(row[1].split(",")) or not linked <= original.keys():
             raise ValueError("journey requirements differ " + key)
         covered.update(linked)
-        if not set(preflight[key][1].split(",")) <= pool.keys():
-            raise ValueError("unknown task " + key)
+        scope = preflight[key][1].split(",")
+        if scope != sorted(set(scope)) or not set(scope) <= pool.keys():
+            raise ValueError("unknown, duplicated or unordered tasks " + key)
+        tasks.update(scope)
+        for requirement in linked:
+            if not set(scope).intersection(cross[requirement][2].split(",")):
+                raise ValueError("requirement without a task on journey " + key + "/" + requirement)
         modules = re.findall(r"tests(?:_browser)?\.\w+", preflight[key][2])
         if not modules or not all(exists(module.replace(".", "/") + ".py") for module in modules):
             raise ValueError("missing evidence module " + key)
+    if tasks != ids(64):
+        raise ValueError("tasks missing from journeys")
     if covered != ids(47):
         raise ValueError("requirements missing from journeys")
     return "V4_PREFLIGHT_LINKS_OK requirements=47 tasks=64 journeys=8 E3=UNVERIFIED"

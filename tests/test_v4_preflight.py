@@ -25,6 +25,9 @@ class Preflight(unittest.TestCase):
                 ("V4-R1-47.md", "|47|", "|46|"),
                 ("V4-R1-47.md", "|01|", "|01|改名"),
                 ("V4-64.md", "|64|", "|65|"),
+                ("V4-PREFLIGHT.md", "|01,02,", "|01,01,02,"),
+                ("V4-PREFLIGHT.md", "06,07,08,47,49|", "06,07,08,47|"),
+                ("V4-PREFLIGHT.md", ",63,64|", ",63|"),
                 ("V4-PREFLIGHT.md", "|A 首次", "|Z 首次"),
                 ("V4-PREFLIGHT.md", "|01,02,", "|99,02,"),
                 ("E3-WINDOWS-3090-HANDOFF-A10.md", "32–34", "32–33")):
