@@ -3,7 +3,7 @@ import json
 import sys
 
 from . import check_hash, digest, identifier
-from .offline_receipts import CODEX_REVISION, _nonnegative_int64, decode_frame, require
+from .offline_receipts import CLAUDE_REVISION, CODEX_REVISION, _nonnegative_int64, decode_frame, require
 
 
 LIMIT = 256 * 1024
@@ -46,6 +46,36 @@ def codex(event, binding):
     return CODEX_REVISION, result["status"], category
 
 
+def claude(event, binding):
+    require(set(binding) == {"protocol", "session_id", "prompt_id", "result_uuid"})
+    session, prompt, result = (identifier(binding[k]) for k in ("session_id", "prompt_id", "result_uuid"))
+    require(result != prompt and event.get("uuid") == result and event.get("session_id") == session
+            and event.get("user_message_uuid") == prompt and event.get("user_message_uuids") == [prompt])
+    require(set(event) <= {"type", "subtype", "is_error", "uuid", "session_id", "user_message_uuid",
+                           "user_message_uuids", "terminal_reason", "stop_reason", "duration_ms",
+                           "duration_api_ms", "num_turns", "api_error_status", "result", "errors"})
+    require(event.get("type") == "result" and type(event.get("is_error")) is bool
+            and event.get("stop_reason") is None)
+    for key in ("duration_ms", "duration_api_ms", "num_turns"):
+        _nonnegative_int64(event.get(key))
+    require(event.get("result") is None or type(event["result"]) is str)
+    if event.get("errors") is not None:
+        require(type(event["errors"]) is list and all(type(e) is str for e in event["errors"]))
+    reason = event.get("terminal_reason")
+    api = event.get("api_error_status")
+    subtype = event.get("subtype")
+    if api is not None:
+        # The pinned SDK documents API failures even with subtype=success.
+        require(type(api) is int and 400 <= api <= 599 and subtype == "success"
+                and event["is_error"] and reason in (None, "completed"))
+        return CLAUDE_REVISION, "failed", "http_" + str(api)
+    if reason in ("aborted_streaming", "aborted_tools"):
+        require(subtype in ("success", "error_during_execution"))
+        return CLAUDE_REVISION, "interrupted", reason
+    require(reason == "max_turns" and subtype == "error_max_turns" and event["is_error"])
+    return CLAUDE_REVISION, "failed", "max_turns"
+
+
 def diagnose(raw, expected_digest):
     check_hash(expected_digest)
     require(type(raw) is bytes and 0 < len(raw) <= LIMIT and digest(raw) == expected_digest)
@@ -54,8 +84,9 @@ def diagnose(raw, expected_digest):
     binding, event = envelope["binding"], envelope["event"]
     require(type(binding) is dict and type(event) is dict)
     protocol = binding.get("protocol")
-    require(protocol == "codex")
-    revision, status, category = codex(event, binding)
+    require(protocol in ("codex", "claude"))
+    parser = codex if protocol == "codex" else claude
+    revision, status, category = parser(event, binding)
     return dict(protocol=protocol, revision=revision, status=status, category=category, offline=True,
                 text_accepted=False, stop_verified=False, delivery_verified=False, actual_cost=None,
                 authority="none", automatic_retry=False)

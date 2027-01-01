@@ -1813,6 +1813,12 @@ generate 与 chat 在驻留检查返回后、实际发送正文前再次核对�
 
 关联原需求 02,18,23,25,30,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-20e / 21g · Claude 单条错误终态
+
+新增固定 Python SDK 解析器四条异常合成样本，核对会话、唯一用户消息与结果事件编号。区分流式取消、工具取消、轮次上限和 subtype 为 success 但 is_error 为真的 HTTP 错误。不据此断言停机、生成模型、费用或投递。异常与双回执 21 项通过，两项固定上游探针通过。
+
+关联原需求 02,18,23,25,30,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c9c763915238b042fb1cccb246d393aa7d4a3806。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 20/21 Claude SDK 取消和错误终态单独核对。
+上一笔已回读提交 02126f284b2b6fe547eb83a5ab5c65b8569a93ea。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 10/08 跨轮次文字成果比较，核对版本撤回和原稿保护。

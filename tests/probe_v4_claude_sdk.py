@@ -8,6 +8,8 @@ from tempfile import TemporaryDirectory
 from cognitive_os.task_core.offline_receipts import CLAUDE_REVISION
 from tests.test_v4_offline_receipts import claude_fixture, claude_identified, claude_metered, encode
 
+from tests.test_v4_terminal import claude_terminal
+
 FILES = {
     "_errors.py": "3ea0d39326f9cd3b4789e4fcebb2573a55ee2c403d0dac9bfe1a4d06c9bd7a4b",
     "types.py": "5dcaca342ec4b858ad73e13b5eff2d8444a6569c0adcaada1f2836b091f1ebc9",
@@ -19,7 +21,7 @@ import json, sys
 sys.path.insert(0, ".")
 from sdk._internal.message_parser import parse_message
 from sdk.types import AssistantMessage, ResultMessage, TextBlock
-a, b, identified, result, metered, summary = [parse_message(json.loads(line)) for line in sys.stdin.buffer]
+a, b, identified, result, metered, summary, *failures = [parse_message(json.loads(line)) for line in sys.stdin.buffer]
 assert isinstance(a, AssistantMessage) and isinstance(b, ResultMessage)
 assert isinstance(a.content[0], TextBlock) and a.content[0].text == b.result
 assert a.session_id == b.session_id and a.user_message_uuids == b.user_message_uuids
@@ -28,6 +30,9 @@ assert result.total_cost_usd == 0.25 and result.user_message_uuids == identified
 assert metered.usage["input_tokens"] == 30 and summary.usage["input_tokens"] == 100
 assert summary.model_usage["fixture"]["cacheReadInputTokens"] == 12
 assert summary.model_usage["fixture"]["webSearchRequests"] == 0
+assert all(isinstance(r, ResultMessage) and r.uuid == "result-event" for r in failures)
+assert [r.terminal_reason for r in failures] == ["aborted_streaming","aborted_tools","max_turns","completed"]
+assert failures[-1].api_error_status == 429 and failures[-1].is_error and failures[-1].subtype == "success"
 assert b.terminal_reason == 'completed' and b.is_error is False
 """
 
@@ -42,7 +47,10 @@ def main(source):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         subprocess.run([sys.executable, "-I", "-B", "-S", "-c", CHECK], cwd=folder,
-                       input=encode(claude_fixture() + claude_identified() + claude_metered()), timeout=10, check=True)
+                       input=encode(claude_fixture() + claude_identified() + claude_metered() +
+                                    [claude_terminal(r) for r in ("aborted_streaming", "aborted_tools",
+                                                                  "max_turns", "completed")]),
+                       timeout=10, check=True)
     print("CLAUDE_SDK_FIXTURE_OK", CLAUDE_REVISION)
 
 

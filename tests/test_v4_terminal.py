@@ -4,7 +4,7 @@ import sys
 import unittest
 
 from cognitive_os.task_core import digest, offline_receipts as replay, offline_terminal as terminal
-from tests.test_v4_offline_receipts import codex_fixture, encode
+from tests.test_v4_offline_receipts import PROMPT, claude_identified, codex_fixture, encode
 
 
 def codex_terminal(status="failed", code="usageLimitExceeded"):
@@ -24,7 +24,50 @@ def check(raw):
     return terminal.diagnose(raw, digest(raw))
 
 
+def claude_terminal(reason):
+    event = claude_identified()[-1]
+    event.pop("total_cost_usd")
+    event.update(terminal_reason=reason, stop_reason=None, result="synthetic private detail",
+                 is_error=reason in ("max_turns", "completed"))
+    if reason == "completed":
+        event["api_error_status"] = 429
+    if reason == "max_turns":
+        event["subtype"] = "error_max_turns"
+    return event
+
+
+def claude_envelope(event, **changes):
+    binding = dict(protocol="claude", session_id="session", prompt_id=PROMPT, result_uuid="result-event")
+    binding.update(changes)
+    return encode([dict(binding=binding, event=event)])
+
+
 class Terminal(unittest.TestCase):
+    def test_claude_cancellation_limits_and_api_error_never_count_as_answer(self):
+        for reason in ("aborted_tools", "aborted_streaming", "max_turns", "completed"):
+            event = claude_terminal(reason)
+            report = check(claude_envelope(event))
+            self.assertEqual(report["category"], "http_429" if reason == "completed" else reason)
+            self.assertEqual(report["status"], "interrupted" if reason.startswith("aborted") else "failed")
+            self.assertFalse(report["text_accepted"] or report["stop_verified"] or report["automatic_retry"])
+            self.assertNotIn("private", str(report))
+            self.assertNotIn(PROMPT, str(report))
+            with self.assertRaises(ValueError):
+                replay.claude(encode([claude_identified()[0], event]), session_id="session",
+                              prompt_id=PROMPT, model="fixture")
+
+    def test_claude_conflicts_are_not_classified(self):
+        event = claude_terminal("completed")
+        for bad in (dict(user_message_uuids=[PROMPT, "extra"]), dict(api_error_status=True),
+                    dict(api_error_status=201), dict(api_error_status=None), dict(is_error=False),
+                    dict(terminal_reason="aborted_tools"), dict(duration_ms=-1), dict(stop_reason="end_turn"),
+                    dict(deferred_tool_use={}), dict(errors=[1]), dict(uuid="other")):
+            with self.assertRaises(ValueError):
+                check(claude_envelope(dict(event, **bad)))
+        with self.assertRaises(ValueError):
+            check(claude_envelope(claude_terminal("aborted_streaming"), session_id="other"))
+
+
     def test_codex_diagnostics_never_emit_a_receipt(self):
         for status, code, category in (("failed", "usageLimitExceeded", "budget_or_usage_limit"),
                                         ("failed", "rateLimitExceeded", "rateLimitExceeded"),
