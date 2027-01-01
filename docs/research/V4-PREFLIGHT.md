@@ -43,6 +43,20 @@ python3 -B -m unittest tests.test_v4_lab
 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab
 ~~~
 
+### 按原件核准实验文档
+
+在独立的 requirements-layout-lab.txt 环境中核实合成样本的类型、内容及 SHA-256。启动或重开时可重复传入 `--trusted-document pdf=小写摘要`，格式可为 pdf、docx、xlsx。摘要必须为原件字节的 64 位小写十六进制值，不要填写路径或实际私人资料。例中 PDF_SHA256 由操作者依据已核准的样本设置。
+
+~~~sh
+python3 -B -m tests.v4_lab --reopen ../v4-owner-lab --trusted-document "pdf=$PDF_SHA256"
+~~~
+
+许可仅对本次本机进程有效。每份文件仍需在资料页登记、授权、执行并核对后收录。无核准时不能解析，即使同格式的其他文件已有许可。已收录的原件保留在实验目录，撤销解析许可不会撤回原件。只支持受信文本 PDF、简单 DOCX 和可见 XLSX 工作表，解析器无完整系统沙箱。可用安装了 Playwright 的同一布局实验环境执行以下四进程检查。
+
+~~~sh
+STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab_documents
+~~~
+
 ### 旧命令连接统一内核（仅隔离实例）
 
 - `python3 -B -m cognitive_os.cli cancel INSTANCE TASK --unified` 仅请求撤销。已派发的工作在核实前仍占用资源。

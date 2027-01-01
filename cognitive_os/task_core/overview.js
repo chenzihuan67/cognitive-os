@@ -2461,6 +2461,8 @@ async function documentsPanel(list) {
     if (waiting || queued) {
       if (doc.deadline <= Date.now()/1000) {
         row.append(el("small", "资料任务已过期。请重新核对文件并登记。"));
+      } else if (doc.host_offered === false) {
+        row.append(el("small", "本次工作台未核准这份原件或缺少固定版解析依赖。请核实原件摘要和启动选项。"));
       } else if (doc.kind === "xlsx" && !xlsxOffered) {
         row.append(el("small", "宿主未提供 XLSX 解析许可或缺少解析依赖。"));
       } else if (doc.kind === "docx" && !docxOffered) {

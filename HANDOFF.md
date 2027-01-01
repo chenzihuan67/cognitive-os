@@ -1489,6 +1489,12 @@ b10862f，独立 venv 按 requirements-ocr-lab.txt 安装 wheel，pip check 通�
 
 关联原需求 06,07,10,30,37,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-30g / 50k / 58d · 可复开实验工作台按原件授权
+
+tests.v4_lab 启动可重复指定 --trusted-document 格式=摘要，限明确核准的合成 PDF、DOCX、XLSX，默认空，不继承上次许可。登记、展示可操作性、授权、续授和执行按具体原件核实。详见 [V4-PREFLIGHT](docs/research/V4-PREFLIGHT.md)。固定布局环境 16 项、JS 411 和 tests_browser.v4_lab_documents 四进程 Chromium 通过，重开时同格式错误摘要拒绝，三种原件逐字节回取核对。无系统级沙箱保证，未启用扫描件。
+
+关联原需求 02,06,07,10,15,17,32,34,41,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 b10862f0fa978b67ed6495c59afc5a8fcd0c01d5。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续将现有 PDF、DOCX、XLSX 摘要授权接入可复开实验工作台，避免只能由测试进程内设置。
+上一笔已回读提交 85ac98f0dfe7ead70c2a3a6ebcbd4d333b0631fa。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对拒绝后的恢复与独立复核路径、旧资料处理能力。

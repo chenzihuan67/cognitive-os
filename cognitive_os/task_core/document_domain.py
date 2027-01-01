@@ -795,6 +795,17 @@ def _totals(doc, raw):
     return dict(payload=payload, digest=digest(payload.encode()))
 
 
+def _offered(path, doc, offers):
+    kind = doc["kind"]
+    if kind not in BINARY:
+        return True
+    if not offers[kind] or not _reader(kind).available():
+        return False
+    ref = doc["input_hash"]
+    envelope = json.loads(_read(_obj_path(path, "inputs", ref), ref))
+    return digest(original_bytes(envelope)) in offers[kind]
+
+
 def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), trusted_xlsx=frozenset()):
     if type(args) is not dict:
         raise ValueError("invalid command")
@@ -817,6 +828,7 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             raise PermissionError("Office file not offered by host")
         return _submit(core, args["request"], kind=kind, content_bytes=data, deadline=args["deadline"],
                        source_label=args["source_label"], version=args["version"], retention="long_term")
+    offers = {"pdf": trusted_pdfs, "docx": trusted_docx, "xlsx": trusted_xlsx}
     if op == "submit_pdf":
         _fields(args, "request", "source_label", "version", "deadline", "pdf_base64")
         encoded = args["pdf_base64"]
@@ -881,6 +893,8 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             documents = list_documents(path)
             references = Counter(doc["input_hash"] for doc in documents)
             for doc in documents:
+                if doc["kind"] in BINARY and doc["state"] in ("waiting_authorization", "queued", "waiting_resource"):
+                    doc["host_offered"] = _offered(path, doc, offers)
                 for key in ("units", "abstract_note", "pdf_evidence", "docx_evidence", "xlsx_evidence"):
                     doc.pop(key, None)
                 count = references[doc["input_hash"]]
@@ -912,6 +926,8 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         return inspect(path, args["task"])
     if op == "authorize":
         _fields(args, "task", "fingerprint", "pin", "until", "confirmed")
+        if not _offered(path, inspect(path, args["task"]), offers):
+            raise PermissionError("host does not offer this source")
         return authorize(
             core, args["task"],
             fingerprint=args["fingerprint"], pin=args["pin"],
@@ -921,6 +937,8 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         _fields(args, "task", "fingerprint", "previous_pin", "pin", "until", "revision", "confirmed")
         info = inspect(path, args["task"])
         integer(args["revision"])
+        if not _offered(path, info, offers):
+            raise PermissionError("host does not offer this source")
         if (args["confirmed"] is not True or info["state"] not in ("queued", "waiting_resource")
                 or info["attempt"] is not None or args["previous_pin"] != info["approved_pin"]
                 or info["approved_pin"] == info["pin"] and info["until"] > time.time()

@@ -25,6 +25,15 @@ class Lab(unittest.TestCase):
             prepare(self.lab, create=False, revision="a"*40)
         self.assertFalse(state.exists())
 
+    def test_unsupported_or_unavailable_offer_creates_nothing(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import pdf_text
+        for spec in ("pdf=*", "exe="+"0"*64, "pdf="+"a"*63, "docx="+"A"*64, "pdf="+"0"*64):
+            with patch.object(pdf_text, "available", return_value=False), self.assertRaises(ValueError):
+                with serve(self.lab, create=True, butler=False, documents=[spec]):
+                    self.fail("invalid offer accepted")
+            self.assertFalse(self.lab.exists())
+
     def test_exclusive_session_reopen_and_separate_links(self):
         with serve(self.lab, create=True, butler=False) as first:
             with self.assertRaises(ValueError), serve(self.lab, create=False, butler=True):

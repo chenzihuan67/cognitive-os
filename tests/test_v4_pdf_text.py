@@ -72,6 +72,11 @@ class TextPDF(unittest.TestCase):
         with self.assertRaises(PermissionError):
             app.local_request("documentTask", dict(args, pdf_base64=base64.b64encode(self.raw+b"x").decode()))
         info = app.local_request("documentTask", args)
+        app.trusted_pdf_digests = frozenset(["0"*64])
+        with self.assertRaises(PermissionError):
+            app.local_request("documentTask", dict(operation="authorize", task=info["task"],
+                              fingerprint=info["fingerprint"], pin=info["pin"], until=self.until, confirmed=True))
+        self.assertEqual(docs.inspect(self.core.path, info["task"])["revision"], 0)
         docs.authorize(self.core, info["task"], fingerprint=info["fingerprint"], pin=info["pin"],
                        until=self.until, confirmed=True)
         app.trusted_pdf_digests = frozenset()

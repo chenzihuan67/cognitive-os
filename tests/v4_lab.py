@@ -55,8 +55,25 @@ def prepare(root, *, create, revision):
     return directory
 
 
+def document_offers(specs):
+    """Only the operator sets exact, process-local sample digests."""
+    allowed = {kind: set() for kind in document_domain.BINARY}
+    for spec in specs:
+        if type(spec) is not str or not re.fullmatch(r"(pdf|docx|xlsx)=[0-9a-f]{64}", spec):
+            raise ValueError("请使用格式=小写 SHA-256 指定已核准样本")
+        kind, sha = spec.split("=")
+        if sha in allowed[kind]:
+            raise ValueError("请勿重复指定同一份样本")
+        allowed[kind].add(sha)
+    for kind, hashes in allowed.items():
+        if hashes and not document_domain._reader(kind).available():
+            raise ValueError("缺少 " + kind.upper() + " 固定版解析依赖")
+    return {kind: frozenset(hashes) for kind, hashes in allowed.items()}
+
+
 @contextmanager
-def serve(root, *, create, butler):
+def serve(root, *, create, butler, documents=()):
+    offers = document_offers(documents)
     revision = base_revision()
     directory = prepare(root, create=create, revision=revision)
     with ship.workspaces(directory, directory.parent, remote_port=0, observe_performance=False) as workspace:
@@ -64,6 +81,8 @@ def serve(root, *, create, butler):
         if remote is not None or http.server_address[0] != "127.0.0.1":
             raise PermissionError("需要纯本机工作台")
         app = http.remote_access.app
+        for kind, hashes in offers.items():
+            setattr(app, "trusted_" + kind + "_digests", hashes)
         with OwnerSession(app.path, revision=revision, principal=Principal("lab", "local")) as owner:
             if butler:
                 app.owner_session = owner
@@ -83,9 +102,12 @@ def main():
     group.add_argument("--new", type=Path, help="create a new lab outside the checkout")
     group.add_argument("--reopen", type=Path, help="reopen this lab at the same base revision")
     parser.add_argument("--butler", action="store_true", help="offer manually selected local calculations")
+    parser.add_argument("--trusted-document", action="append", default=[], metavar="TYPE=SHA256",
+                        help="allow one approved synthetic pdf, docx or xlsx for this process only (repeatable)")
     args = parser.parse_args()
     try:
-        with serve(args.new or args.reopen, create=args.new is not None, butler=args.butler) as url:
+        with serve(args.new or args.reopen, create=args.new is not None, butler=args.butler,
+                   documents=args.trusted_document) as url:
             print("仅限获准合成资料。实例保留在磁盘。不要分享会话链接。", flush=True)
             print(url, flush=True)
             input("按回车退出，已派发计算可能继续至结束。")
