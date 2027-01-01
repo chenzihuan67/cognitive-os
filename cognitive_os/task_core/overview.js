@@ -3176,11 +3176,18 @@ async function documentsPanel(list, revisions) {
         status.textContent = "请填写目标相关内容和理由，每项最多 512 字，并勾选本人确认。";
         return;
       }
+      const dirty = item && editable && (content.value !== item.content || rule.value !== current.exit_rule);
+      if (action === "restore" && dirty &&
+          !window.confirm("恢复第 " + values.restore + " 版将舍弃修订栏中未保存的目标和退出条件。确认继续？")) {
+        consent.checked = false;
+        return;
+      }
       if (action === "exit") {
         const impact = goalImpact.get(item.id);
         if (!window.confirm("退出目标「" + item.content + "」后只保留历史。按本页加载时的记录，有效直接分支 " +
             impact.branches.length + " 个，上次补标关联此目标的有效记录 " + impact.records.length +
-            " 条。退出不会连带退出分支或停用标注。确认退出？")) {
+            " 条。退出不会连带退出分支或停用标注。" +
+            (dirty ? "修订栏中未保存的目标和退出条件将被舍弃。" : "") + "确认退出？")) {
           consent.checked = false;
           return;
         }
@@ -3265,7 +3272,19 @@ async function documentsPanel(list, revisions) {
           versions[i+1] = "第 " + (i+1) + " 版 · " + step.content.slice(0, 32);
       });
       const version = options(row, "目标旧版", versions);
-      version.onchange = () => { consent.checked = false; };
+      const preview = el("div", "", "row");
+      preview.setAttribute("aria-live", "polite");
+      function compareGoal() {
+        const step = history[Number(version.value)-1];
+        preview.replaceChildren(el("strong", "恢复预览 · 取自第 " + version.value + " 版"),
+          el("small", "与已保存的第 " + history.length + " 版对照。恢复会新增一版，保留现有历史。"),
+          el("p", (step.content === current.content ? "目标不变 · " : "目标改为 · ") + step.content),
+          el("p", (step.exit_rule === current.exit_rule ? "退出条件不变 · " : "退出条件改为 · ") + step.exit_rule),
+          el("small", "当时的理由 · " + step.reason));
+      }
+      row.append(preview);
+      compareGoal();
+      version.onchange = () => { consent.checked = false; compareGoal(); };
       button(row, "恢复目标与退出条件", () => decide("restore", {restore:Number(version.value)}));
     }
     if (item) button(row, "退出目标", () => decide("exit"));

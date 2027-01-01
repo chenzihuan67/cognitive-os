@@ -94,6 +94,16 @@ def main():
             adjust("新增依据", "保存目标修订")
             expect(page.locator("#connection")).to_contain_text("已核对目标第 2 版，后续变更 0 次。未重发")
             expect(active).to_contain_text("当前目标 · 读三份资料")
+            expect(active).to_contain_text("目标改为 · 读两份资料")
+            expect(active).to_contain_text("退出条件改为 · 原件齐全")
+            expect(active).to_contain_text("当时的理由 · 核对来源")
+            active.get_by_label("修订目标").fill("未保存的方向")
+            page.once("dialog", lambda d: d.dismiss())
+            adjust("范围回退", "恢复目标与退出条件")
+            expect(active.get_by_label("修订目标")).to_have_value("未保存的方向")
+            expect(active.get_by_label("确认本人调整此目标")).not_to_be_checked()
+            assert changes == ["goal_edit", "goal_check_change"]
+            page.once("dialog", lambda d: d.accept())
             page.route("**/api", lose, times=1)
             adjust("范围回退", "恢复目标与退出条件")
             expect(page.locator("#connection")).to_contain_text("已核对目标第 3 版，后续变更 0 次。未重发")
@@ -177,6 +187,30 @@ def main():
             expect(finder.get_by_role("button", name="目标匹配")).to_have_count(1)
             query.fill("")
             expect(finder).to_contain_text("匹配 13 个版本 · 第 1/2 页")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            title = "保留完整方向" * 9
+            goal = app.local_request("sourceNote", dict(operation="goal_create", confirmed=True,
+                content=title, exit_rule="第一批", reason="起点"))
+            for text, rule in ((title + "第二版", "第二批"), (title, "第二批")):
+                goal = app.local_request("sourceNote", dict(operation="goal_edit", id=goal["id"],
+                    expected=goal["entry_digest"], confirmed=True, content=text, exit_rule=rule, reason="调整"))
+            page.set_viewport_size({"width":320, "height":840})
+            page.reload()
+            box.locator("summary").first.click()
+            active = both.filter(has_text="当前目标 · " + title)
+            expect(active).to_contain_text("目标不变 · " + title)
+            expect(active).to_contain_text("退出条件改为 · 第一批")
+            consent = active.get_by_label("确认本人调整此目标")
+            consent.check()
+            active.get_by_label("目标旧版").select_option("2")
+            expect(consent).not_to_be_checked()
+            expect(active).to_contain_text("退出条件不变 · 第二批")
+            expect(active).to_contain_text("目标改为 · " + title + "第二版")
+            active.get_by_label("修订退出条件").fill("未提交的条件")
+            page.once("dialog", cancel_exit)
+            adjust("核对退出", "退出目标")
+            assert "未保存" in prompts[-1]
+            expect(active.get_by_label("修订退出条件")).to_have_value("未提交的条件")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not core.resources("owner")
         finally:
