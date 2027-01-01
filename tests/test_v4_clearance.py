@@ -95,3 +95,31 @@ class Clearance(unittest.TestCase):
         self.assertFalse(docs.search(self.core.path, "3245"))
         self.assertTrue(self.clear(info)["originals_cleared"])
         self.assertFalse(inspection.unresolved(self.core.path))
+
+    def test_orphan_marker_requires_review_and_explicit_reconfirmation(self):
+        info = self.create()
+        args = dict(operation="study_note", task=info["task"], input_hash=info["input_hash"],
+                    artifact_digest=info["artifact_digest"])
+        with self.assertRaises(PermissionError):
+            docs.command(self.core.path, args)
+        with patch.object(docs, "event", side_effect=OSError("interruption")), self.assertRaises(OSError):
+            self.clear(info)
+        self.assertEqual(docs.command(self.core.path, args),
+                         dict(note="verify source first", recorded=False, cleared=False))
+        self.assertTrue(docs._obj_path(self.core.path, "inputs", info["input_hash"]).exists())
+        with self.assertRaises(PermissionError):
+            docs.command(self.core.path, dict(args, input_hash="0"*64))
+        with self.assertRaises(PermissionError):
+            docs.clear_originals(self.core, info["task"], abstract_note="verify source first", confirmed=False)
+        self.assertTrue(self.clear(info)["originals_cleared"])
+        self.assertEqual(docs.command(self.core.path, args),
+                         dict(note="verify source first", recorded=True, cleared=True))
+
+    def test_full_original_in_abstract_refused_before_writing(self):
+        info = self.create()
+        for text in ("only-in-raw-3245", "Study ONLY-IN-RAW- 3245 end"):
+            with self.assertRaisesRegex(ValueError, "full original"):
+                docs.clear_originals(self.core, info["task"], abstract_note=text, confirmed=True)
+        self.assertFalse(docs._obj_path(self.core.path, "abstracts", info["task"]).exists())
+        self.assertEqual(len(docs.search(self.core.path, "3245")), 1)
+        self.assertTrue(self.clear(info)["originals_cleared"])

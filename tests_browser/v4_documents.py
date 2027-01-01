@@ -2,6 +2,7 @@
 from contextlib import ExitStack
 import json
 import os
+from unittest.mock import patch
 import time
 from uuid import uuid4
 from pathlib import Path
@@ -69,10 +70,27 @@ def main():
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 860})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            panel.get_by_label("保留的抽象经验").fill(original.decode("utf-8-sig"))
+            panel.get_by_label("确认移除本次原件和解析全文").check()
+            click("清场并保留摘要")
+            expect(page.locator("#connection")).to_contain_text("检查摘要是否包含完整原文")
             panel.get_by_label("保留的抽象经验").fill("先核对原件")
+            panel.get_by_label("确认移除本次原件和解析全文").check()
+            with patch.object(docs, "event", side_effect=OSError("interrupted")):
+                click("清场并保留摘要")
+                expect(panel.get_by_label("确认移除本次原件和解析全文")).not_to_be_checked()
+            page.reload()
+            click("取回中断时的摘要")
+            expect(panel.get_by_label("保留的抽象经验")).to_have_value("先核对原件")
+            expect(panel).to_contain_text("未找到完整清场回执")
             panel.get_by_label("确认移除本次原件和解析全文").check()
             click("清场并保留摘要")
             expect(panel).to_contain_text("已清场")
+            page.reload()
+            click("查看保留的经验")
+            expect(panel).to_contain_text("先核对原件")
+            click("收起保留的经验")
+            expect(panel).not_to_contain_text("先核对原件")
             panel.get_by_label("检索已验收资料").fill("公开样本")
             click("检索原文")
             expect(panel).to_contain_text("没有匹配的已验收资料")

@@ -1423,15 +1423,56 @@ async function documentsPanel(list) {
       });
       row.append(totals);
     }
-    if (doc.originals_cleared) row.append(el("small", "已清场，仅保留抽象记录及核验摘要。"));
-    else if (doc.retention === "temporary_study" && doc.state === "accepted") {
-      const note = input(row, "保留的抽象经验");
-      const consent = input(row, "确认移除本次原件和解析全文", "checkbox");
-      if (doc.clearance_pending) row.append(el("small", "清场未完成，请再次核实同一摘要后继续。"));
-      button(row, "清场并保留摘要", async () => {
-        if (!consent.checked || !note.value.trim()) throw Error();
-        await changeDoc({operation:"clear_originals", task, abstract_note:note.value, confirmed:true});
-      });
+    if (doc.retention === "temporary_study" && doc.state === "accepted") {
+      const saved = () => post({operation:"study_note", task, input_hash:doc.input_hash,
+        artifact_digest:doc.artifact_digest});
+      if (doc.originals_cleared) {
+        row.append(el("small", "已清场，仅保留抽象记录及核验摘要。"));
+        const retained = el("p", "");
+        button(row, "查看保留的经验", async () => {
+          retained.textContent = "";
+          const data = await saved();
+          if (!data.recorded || !data.cleared) throw Error();
+          retained.textContent = data.note;
+        });
+        button(row, "收起保留的经验", async () => { retained.textContent = ""; });
+        row.append(retained);
+      } else {
+        const note = el("textarea", "");
+        note.setAttribute("aria-label", "保留的抽象经验");
+        note.placeholder = "保留的抽象经验";
+        note.maxLength = 2048;
+        row.append(el("small", "请用自己的话总结，避免照抄。清场只移除本次资料的原件和解析全文，不影响外部文件或已有备份。"), note);
+        const consent = input(row, "确认移除本次原件和解析全文", "checkbox");
+        note.oninput = () => { consent.checked = false; };
+        let recovered;
+        if (doc.clearance_pending) {
+          note.readOnly = true;
+          const notice = el("small", "清场未完成。请先取回摘要，核对后重新确认。");
+          row.append(notice);
+          button(row, "取回中断时的摘要", async () => {
+            consent.checked = false;
+            const data = await saved();
+            if (data.cleared) return reload();
+            note.value = recovered = data.note;
+            notice.textContent = data.recorded ? "已核对清场记录。继续将移除剩余原件。" :
+              "未找到完整清场回执。请独立核对这份摘要，重新确认才会清场。";
+          });
+        }
+        button(row, "清场并保留摘要", async () => {
+          const text = recovered ?? note.value;
+          if (!consent.checked || !text.trim()) {
+            status.textContent = "请先核对抽象经验，再确认清场。";
+            return;
+          }
+          try {
+            await changeDoc({operation:"clear_originals", task, abstract_note:text, confirmed:true});
+          } catch {
+            consent.checked = false;
+            status.textContent = "清场未确认。请检查摘要是否包含完整原文，刷新核对状态后再继续。";
+          }
+        });
+      }
     }
     card.append(row);
   }

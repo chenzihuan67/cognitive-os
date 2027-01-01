@@ -302,6 +302,38 @@ def review(core, task, *, attempt, artifact_digest, expected_units, accept, conf
     return inspect(core.path, task)
 
 
+def _study_record(info, note):
+    if type(note) is not str or not 1 <= len(note.strip()) <= 2048:
+        raise ValueError("abstract_note required")
+    record = {k: info[k] for k in ("task", "kind", "retention", "source_label", "version",
+                                   "input_hash", "artifact_digest")}
+    record["abstract_note"] = note.strip()
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def study_note(path, task, *, input_hash, artifact_digest):
+    """Return only the chosen abstract. An orphan marker is never a deletion permit."""
+    with selecting(path):
+        info = inspect(path, task)
+        if (info["state"] != "accepted" or info["retention"] != "temporary_study"
+                or info["input_hash"] != input_hash or info["artifact_digest"] != artifact_digest
+                or not (info["originals_cleared"] or info["clearance_pending"])):
+            raise PermissionError("no retained study note")
+        marker = plain(_obj_path(path, "abstracts", task))
+        if not marker.is_file() or marker.stat().st_nlink != 1 or marker.stat().st_size > 16384:
+            raise ValueError("invalid study marker")
+        payload = marker.read_bytes()
+        note = json.loads(payload)["abstract_note"]
+        if _study_record(info, note) != payload:
+            raise ValueError("mismatched study marker")
+        with readonly(path) as db:
+            proof = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='study_clearance'",
+                               (task,)).fetchone()
+        if proof and proof[0] != digest(payload):
+            raise ValueError("clearance receipt mismatch")
+        return dict(note=note, recorded=bool(proof), cleared=info["originals_cleared"])
+
+
 def clear_originals(core, task, *, abstract_note, confirmed):
     """Explicit owner clearance of temporary_study originals, keeping only abstract experience."""
     _check_enabled(core)
@@ -314,17 +346,7 @@ def clear_originals(core, task, *, abstract_note, confirmed):
         raise PermissionError("only accepted temporary_study assets can be cleared")
     if info["retention"] != "temporary_study":
         raise PermissionError("originals clearance only allowed for temporary_study retention")
-    rec = {
-        "task": task,
-        "kind": info["kind"],
-        "retention": info["retention"],
-        "source_label": info["source_label"],
-        "version": info["version"],
-        "input_hash": info["input_hash"],
-        "artifact_digest": info["artifact_digest"],
-        "abstract_note": abstract_note.strip(),
-    }
-    encoded = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    encoded = _study_record(info, abstract_note)
     marker = _obj_path(core.path, "abstracts", task)
     originals = [(_obj_path(core.path, "inputs", info["input_hash"]), info["input_hash"]),
                  (_obj_path(core.path, "outputs", info["attempt"]), info["artifact_digest"])]
@@ -340,7 +362,12 @@ def clear_originals(core, task, *, abstract_note, confirmed):
             for item, expected in originals:
                 missing_legacy_input = info["clearance_pending"] and "abstract_note" in info and item == originals[0][0]
                 if (not proof and not missing_legacy_input) or item.exists() or item.is_symlink():
-                    _read(item, expected)
+                    raw = _read(item, expected)
+                    if not proof and item == originals[0][0]:
+                        original = json.loads(raw)["text"].removeprefix("\ufeff")
+                        compact = "".join(original.split()).casefold()
+                        if compact and compact in "".join(abstract_note.split()).casefold():
+                            raise ValueError("abstract contains the full original")
             _write(marker, encoded)
             if not proof:
                 # Commit the exact owner decision before either unlink. Any
@@ -569,6 +596,10 @@ def command(path, args):
             attempt=args["attempt"], artifact_digest=args["artifact_digest"],
             expected_units=args["expected_units"], accept=args["accept"], confirmed=args["confirmed"],
         )
+    if op == "study_note":
+        _fields(args, "task", "input_hash", "artifact_digest")
+        return study_note(path, args["task"], input_hash=args["input_hash"],
+                          artifact_digest=args["artifact_digest"])
     if op == "clear_originals":
         _fields(args, "task", "abstract_note", "confirmed")
         return clear_originals(core, args["task"], abstract_note=args["abstract_note"], confirmed=args["confirmed"])
