@@ -56,6 +56,13 @@ def main():
             adjust("范围回退", "恢复目标与退出条件")
             expect(active).to_contain_text("目标历史 · 3 条")
             expect(active.get_by_label("修订退出条件")).to_have_value("原件齐全")
+            active.get_by_label("修订目标").fill("核对反例")
+            active.get_by_label("修订退出条件").fill("完成复核")
+            page.once("dialog", lambda d: d.accept())
+            adjust("第二方向", "另立独立目标")
+            expect(active).to_have_count(2)
+            both = active
+            active = both.filter(has_text="当前目标 · 读两份资料")
             page.once("dialog", lambda d: d.dismiss())
             adjust("核对完毕", "退出目标")
             expect(active).to_have_count(1)
@@ -68,6 +75,13 @@ def main():
             expect(box.get_by_text("恢复第 1 版", exact=False)).to_be_visible()
             expect(box.get_by_text("已退出 · 读两份资料")).to_be_visible()
             expect(active).to_have_count(0)
+            active = both
+            expect(active).to_have_count(1)
+            expect(active).to_contain_text("分自「读两份资料」第 3 版。原目标已退出")
+            expect(active.get_by_label("修订退出条件")).to_have_value("完成复核")
+            page.once("dialog", lambda d: d.accept())
+            adjust("第二方向结束", "退出目标")
+            expect(box.locator("[data-goal-state=retired]")).to_have_count(2)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not core.resources("owner")
         finally:

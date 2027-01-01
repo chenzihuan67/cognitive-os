@@ -84,3 +84,44 @@ class Goals(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.change(item, "edit", content="overflow", exit_rule="end")
         self.assertEqual(self.change(item, "exit")["status"], "retired")
+
+    def test_branch_uses_exact_live_parent_and_has_independent_exit(self):
+        parent = self.post(self.create)
+        with self.assertRaises(ValueError):
+            self.change(parent, "branch", content=parent["content"], exit_rule="new")
+        child = self.change(parent, "branch", content="核对另一种解释", exit_rule="完成独立复核")
+        origin = child["goal_history"][0]["parent"]
+        self.assertEqual(origin, dict(id=parent["id"], version=1, digest=parent["entry_digest"]))
+        edited = self.change(parent, "edit", content="更新", exit_rule="完成")
+        for stale in (parent, self.change(edited, "exit")):
+            with self.assertRaises(PermissionError):
+                self.change(stale, "branch", content="过期", exit_rule="结束")
+        branch = self.change(child, "branch", content="再分支", exit_rule="独立退出")
+        self.change(child, "exit")
+        self.assertEqual(cognition.read_entry(self.core.path, branch["id"]), branch)
+        self.assertFalse(self.app.snapshot()["tasks"])
+        instance_archive.build(self.config.parent, self.root / "fork")
+        child = cognition.read_entry(self.core.path, child["id"])
+        child.pop("entry_digest")
+        child["goal_history"][0]["parent"]["digest"] = "0"*64
+        child["goal_history"] = child["goal_history"][:1]
+        child["status"] = "active"
+        cognition._record_path(self.core.path, child["id"]).write_text(json.dumps(cognition._seal(child)))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "wrong-parent")
+
+    def test_parent_changes_between_preview_and_branch_write(self):
+        from unittest.mock import patch
+        first = self.post(self.create)
+        write = cognition._write_record
+
+        def intercept(*args, **kwargs):
+            if kwargs.get("parent"):
+                self.change(first, "exit")
+            return write(*args, **kwargs)
+
+        with patch.object(cognition, "_write_record", side_effect=intercept):
+            with self.assertRaisesRegex(PermissionError, "before branching"):
+                self.change(first, "branch", content="新方向", exit_rule="复核")
+        only, = self.post(dict(operation="goal_list"))["goals"]
+        self.assertEqual(only["status"], "retired")

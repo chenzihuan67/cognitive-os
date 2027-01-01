@@ -966,7 +966,14 @@ async function documentsPanel(list) {
         el("small", "退出条件 · " + current.exit_rule));
       const log = el("details", "");
       log.append(el("summary", "目标历史 · " + history.length + " 条"));
-      const actions = {create:"登记", edit:"修订", restore:"恢复", exit:"退出"};
+      const parent = history[0].parent;
+      if (parent) {
+        const original = goals.find(g => g.id === parent.id);
+        row.append(el("small", "分自「" + original.goal_history[parent.version - 1].content +
+          "」第 " + parent.version + " 版。原目标" + (original.status === "retired" ? "已退出" : "仍有效") +
+          "，两个目标独立调整和退出。"));
+      }
+      const actions = {create:"登记", branch:"分支", edit:"修订", restore:"恢复", exit:"退出"};
       history.forEach((step, i) => log.append(el("p", [
         "第 " + (i+1) + " 版", actions[step.action] + (step.restore ? "第 " + step.restore + " 版" : ""),
         step.content, "退出条件 " + step.exit_rule, "理由 " + step.reason].join(" · "))));
@@ -999,6 +1006,16 @@ async function documentsPanel(list) {
     }
     if (editable) button(row, item ? "保存目标修订" : "登记目标", () =>
       decide(item ? "edit" : "create", {content:content.value.trim(), exit_rule:rule.value.trim()}));
+    if (item && editable) {
+      button(row, "另立独立目标", async () => {
+        if (content.value.trim() === item.content) {
+          status.textContent = "请在修订目标栏输入不同方向，再另立目标。";
+          return;
+        }
+        if (window.confirm("以当前第 " + history.length + " 版为来源另立目标，原目标保持不变。两者需分别退出。确认另立？"))
+          await decide("branch", {content:content.value.trim(), exit_rule:rule.value.trim()});
+      });
+    }
     if (item && editable && history.length > 1) {
       const versions = {};
       history.forEach((step, i) => {

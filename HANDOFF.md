@@ -949,6 +949,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 11,13,14,15,30,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-39b · 目标分支与独立退出
+
+本人从当前版本另立不同方向，记录来源编号、版次和摘要。落盘前在同一排他锁内复核来源，原目标修订或退出不改已有分支。读取及冷备逐层核验历史前缀。test_v4_goals、test_c2_c7_c9_workflow_cognition、test_v4_notes、test_v4_retrieval 共22项通过，含预览后退出竞争、两层分支、篡改拒绝；JS 411、Chromium v4_goals 独立退出与重开通过。手动分支不代表自主发展，未派发任务。
+
+关联原需求 03,04,14,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 39f72ee34e680790457ba28fd8e51a47d0a7d4d8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 39 目标分化与可退出的认知发展。
+上一笔已回读提交 8c0eacbd27ed45ed6a9ea7d361f0cae6d74bb5cc。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 04 排查重开后的下载进度展示与恢复。

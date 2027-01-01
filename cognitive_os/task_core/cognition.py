@@ -32,12 +32,14 @@ def _record_path(path, entry_id):
     return _store_dir(path) / (entry_id + ".json")
 
 
-def _write_record(path, entry_id, record, *, expected=None):
+def _write_record(path, entry_id, record, *, expected=None, parent=None):
     raw = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     target = _record_path(path, entry_id)
     with inspection.selecting(path):
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         plain(target.parent)
+        if parent is not None and read_entry(path, parent["id"])["entry_digest"] != parent["digest"]:
+            raise PermissionError("goal changed before branching")
         if expected is not None:
             if read_entry(path, entry_id)["entry_digest"] != expected:
                 raise PermissionError("stale entry update")
@@ -53,6 +55,14 @@ def _write_record(path, entry_id, record, *, expected=None):
 
 
 def read_entry(path, entry_id):
+    record = _read_single(path, entry_id)
+    if record["kind"] == "owner_goal":
+        from .owner_goals import verify_lineage
+        verify_lineage(record, lambda key: _read_single(path, key))
+    return record
+
+
+def _read_single(path, entry_id):
     target = plain(_record_path(path, entry_id))
     info = target.stat()
     if not target.is_file() or info.st_nlink != 1:

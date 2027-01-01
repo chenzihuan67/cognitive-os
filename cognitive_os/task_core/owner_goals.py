@@ -2,7 +2,7 @@
 import time
 from uuid import uuid4
 
-from . import cognition, integer
+from . import check_hash, cognition, integer
 from .control import _fields
 
 
@@ -27,14 +27,21 @@ def verify(record):
         raise ValueError("invalid goal history")
     previous = None
     for index, step in enumerate(history):
-        if type(step) is not dict or set(step) != {
-                "action", "content", "exit_rule", "reason", "at_ns", "previous", "restore"}:
+        fields = {"action", "content", "exit_rule", "reason", "at_ns", "previous", "restore"}
+        if type(step) is dict and not index and step.get("action") == "branch":
+            fields.add("parent")
+            ref = step.get("parent")
+            if type(ref) is not dict or set(ref) != {"id", "version", "digest"} or type(ref["id"]) is not str:
+                raise ValueError("invalid goal origin")
+            integer(ref["version"], 1, 64)
+            check_hash(ref["digest"])
+        if type(step) is not dict or set(step) != fields:
             raise ValueError("invalid goal step")
         if any(_text(step[k]) != step[k] for k in ("content", "exit_rule", "reason")):
             raise ValueError("noncanonical goal text")
         integer(step["at_ns"])
         action = step["action"]
-        allowed = ("create",) if not index else ("edit", "restore", "exit")
+        allowed = ("create", "branch") if not index else ("edit", "restore", "exit")
         if (step["previous"] != previous or action not in allowed or (index == 64 and action != "exit")
                 or (action == "exit" and index != len(history)-1)):
             raise ValueError("invalid goal transition")
@@ -54,6 +61,23 @@ def verify(record):
         raise ValueError("inconsistent owner goal")
 
 
+def verify_lineage(record, read):
+    seen = {record["id"]}
+    while ref := record["goal_history"][0].get("parent"):
+        if ref["id"] in seen:
+            raise ValueError("cyclic goal origin")
+        seen.add(ref["id"])
+        try:
+            record = read(ref["id"])
+        except FileNotFoundError as exc:
+            raise ValueError("missing goal origin") from exc
+        history = record.get("goal_history", [])[:ref["version"]]
+        if (record["kind"] != "owner_goal" or len(history) != ref["version"]
+                or history[-1]["action"] == "exit"
+                or _entry(ref["id"], history)["entry_digest"] != ref["digest"]):
+            raise ValueError("wrong goal origin")
+
+
 def command(path, args):
     op = args["operation"]
     if op == "goal_list":
@@ -62,6 +86,7 @@ def command(path, args):
     action = op.removeprefix("goal_")
     fields = {"create": ("content", "exit_rule"), "edit": ("content", "exit_rule"),
               "restore": ("restore",), "exit": ()}
+    fields["branch"] = fields["create"]
     if action not in fields:
         raise ValueError("unknown goal action")
     _fields(args, "reason", "confirmed", *fields[action], *(() if action == "create" else ("id", "expected")))
@@ -77,6 +102,12 @@ def command(path, args):
         if item["kind"] != "owner_goal" or item["status"] != "active" or previous != args["expected"]:
             raise PermissionError("stale, exited or unrelated goal")
         history = item["goal_history"]
+    parent = None
+    if action == "branch":
+        if _text(args["content"]) == item["content"]:
+            raise ValueError("branch requires a distinct direction")
+        parent = dict(id=key, version=len(history), digest=previous)
+        key, history, previous = uuid4().hex, [], None
     source = args
     if action == "restore":
         integer(args["restore"], 1, len(history))
@@ -85,6 +116,8 @@ def command(path, args):
         source = history[-1]
     step = dict(action=action, content=_text(source["content"]), exit_rule=_text(source["exit_rule"]),
                 reason=_text(args["reason"]), restore=args.get("restore"), previous=previous, at_ns=time.time_ns())
+    if parent:
+        step["parent"] = parent
     record = _entry(key, [*history, step])
     verify(record)
-    return cognition._write_record(path, key, record, expected=previous)
+    return cognition._write_record(path, key, record, expected=previous, parent=parent)
