@@ -100,6 +100,52 @@ class Transport(unittest.TestCase):
         self.assertEqual(self.core.status("owner", self.task)["state"], "unknown")
         self.assertTrue(self.core.resources("owner"))
 
+    def test_revoked_before_spawn_does_not_start_peer(self):
+        from unittest.mock import patch
+        with patch.object(self.core, "dispatch_current", return_value=False), \
+                patch("asyncio.create_subprocess_exec") as launch:
+            with self.assertRaises(PermissionError):
+                self.execute("ok")
+            launch.assert_not_called()
+        self.assertFalse(self.trace.exists())
+        self.assertEqual(self.core.status("owner", self.task)["state"], "unknown")
+        self.assertTrue(self.core.resources("owner"))
+
+    def test_cancel_after_initialization_blocks_remote_session(self):
+        from unittest.mock import patch
+        import asyncio
+        from cognitive_os.task_core import offline_receipts
+        spawn = asyncio.create_subprocess_exec
+        writes = []
+
+        async def track_writes(*args, **kwargs):
+            process = await spawn(*args, **kwargs)
+            send = process.stdin.write
+
+            def track(frame):
+                writes.append(json.loads(frame)["method"])
+                return send(frame)
+
+            process.stdin.write = track
+            return process
+
+        decode = offline_receipts.decode_frame
+
+        def cancel_on_initialize(line):
+            response = decode(line)
+            if response.get("id") == 1:
+                self.core.cancel("owner", self.task)
+            return response
+
+        with patch.object(offline_receipts, "decode_frame", side_effect=cancel_on_initialize), \
+                patch.object(asyncio, "create_subprocess_exec", side_effect=track_writes):
+            with self.assertRaises(PermissionError):
+                self.execute("ok")
+        self.assertEqual(writes, ["initialize"])
+        self.assertEqual(self.trace.read_text().splitlines(), ["initialize"])
+        self.assertEqual(self.core.status("owner", self.task)["state"], "cancel_requested")
+        self.assertTrue(self.core.resources("owner"))
+
     def test_version_prevents_prompt(self):
         self.rejected("version")
         self.assertEqual(self.trace.read_text().splitlines(), ["initialize"])

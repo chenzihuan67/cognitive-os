@@ -426,6 +426,8 @@ class ACPStdioDriver(NodeDriver):
             return asyncio.run(self._run(cwd, session, input_bytes.decode("utf-8"), current))
 
     async def _run(self, cwd, session, prompt, current):
+        if not current():
+            raise PermissionError("ACP launch revoked")
         proc = await asyncio.create_subprocess_exec(
             *self.argv, cwd=cwd, env=self._clean_env(), stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=65536)
@@ -443,6 +445,10 @@ class ACPStdioDriver(NodeDriver):
         from .offline_receipts import decode_frame
 
         async def send(method, params, rid=None):
+            # A cancellation notification is still needed after authority expires.
+            # Recheck each outbound request, including creation of a remote session.
+            if rid is not None and not current():
+                raise PermissionError("ACP dispatch revoked")
             message = {"jsonrpc": "2.0", "method": method, "params": params}
             if rid is not None:
                 message["id"] = rid
@@ -502,8 +508,6 @@ class ACPStdioDriver(NodeDriver):
         peer = (await response(2)).get("sessionId")
         if not isinstance(peer, str) or not peer.strip() or len(peer) > 256:
             raise ValueError("invalid ACP session")
-        if not current():
-            raise PermissionError("ACP dispatch revoked")
         await send("session/prompt", {"sessionId": peer, "prompt": [{"type": "text", "text": prompt}]}, 3)
         result = await response(3)
         if result.get("stopReason") != "end_turn":
