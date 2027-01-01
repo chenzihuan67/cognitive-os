@@ -2,7 +2,7 @@
 import json
 import time
 
-from . import cpu, digest, handoff, inspection, integer, local, projects, workflow_dag
+from . import cpu, digest, fetch, handoff, inspection, integer, local, projects, workflow_dag
 from .control import _fields
 from .nodes import NodeRegistry
 from .owner_session import OwnerSession
@@ -102,6 +102,31 @@ def command(session, path, args):
             raise PermissionError("session changed")
         batch = session.locate_wake(args["preview"], args["tasks"], args["project"])
         return dict(batch=batch, session=session.identity)
+    if op in ("selection_refs", "inspect_refs"):
+        # User-held references carry no admission rights or proof of dispatch.
+        exporting = op == "selection_refs"
+        _fields(args, "session", "project", "confirmed", *(("batch",) if exporting else ("tasks", "digest")))
+        if args["session"] != session.identity or args["confirmed"] is not True:
+            raise PermissionError("explicit local reference check required")
+        project = args["project"]
+        if exporting:
+            selected = list(session.selection(args["batch"], project))
+        else:
+            selected = args["tasks"]
+        if (type(selected) is not list or not 1 <= len(selected) <= 64
+                or any(type(t) is not str for t in selected) or len(set(selected)) != len(selected)):
+            raise ValueError("invalid calculation references")
+        with inspection.readonly(path) as db:
+            items = [cpu.inspect(path, task, project=project, db=db, identity_only=True) for task in selected]
+            specs = [fetch(db, task)[0]["fingerprint"] for task in selected]
+        binding = ["owner-selection:1", project, selected, specs]
+        checksum = digest(json.dumps(binding, separators=(",", ":")).encode())
+        if exporting:
+            session.selection(args["batch"], project)
+            return dict(schema=binding[0], tasks=selected, digest=checksum)
+        if args["digest"] != checksum:
+            raise PermissionError("reference mismatch")
+        return dict(items=items, digest=checksum, read_only=True)
     if op == "progress":
         _fields(args, "session", "project", "batch")
         if args["session"] != session.identity:

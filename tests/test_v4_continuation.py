@@ -569,7 +569,22 @@ class SessionPanel(OwnerFixture):
         self.assertEqual(self.core.path.read_bytes(), before)
         for bad in (dict(tasks=ids), dict(session=older), dict(project="a"*32), dict(batch="b"*32)):
             run("progress", 400, **{**progress, **bad})
-        attach()
+        refs = run("selection_refs", confirmed=True, **progress)
+        self.assertEqual(set(refs), {"schema", "tasks", "digest"})
+        self.assertEqual(refs["tasks"], ids[:1])
+        run("selection_refs", 400, confirmed=1, **progress)
+        reopened = attach()
+        run("selection_refs", 400, confirmed=True, **progress)
+        lookup = dict(session=reopened.identity, project=None, confirmed=True,
+                      tasks=refs["tasks"], digest=refs["digest"])
+        self.assertEqual(run("inspect_refs", **lookup),
+                         dict(items=receipt["items"], digest=refs["digest"], read_only=True))
+        for bad in (dict(session=current.identity), dict(tasks=ids), dict(tasks=ids[:1]*2),
+                    dict(confirmed=1), dict(tasks=[]), dict(digest="0"*64), dict(batch=batch)):
+            run("inspect_refs", 400, **{**lookup, **bad})
+        run("wake", 400, **lookup)
+        self.assertIsNone(reopened._current)
+        self.assertEqual(self.core.path.read_bytes(), before)
         run("progress", 400, **progress)
         self.assertEqual(self.core.status("owner", ids[0])["state"], "review")
         self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
@@ -647,6 +662,12 @@ class SessionPanel(OwnerFixture):
             self.web(dict(progress, project=project), action="ownerSession", expected=400)
         self.assertEqual(self.web(progress, action="ownerSession")["items"],
                          [dict(task=selected[first], state="review")])
+        refs = self.web(dict(progress, operation="selection_refs", confirmed=True), action="ownerSession")
+        lookup = dict(operation="inspect_refs", session=owner.identity, confirmed=True,
+                      tasks=refs["tasks"], digest=refs["digest"])
+        for project in (None, second):
+            self.web(dict(lookup, project=project), action="ownerSession", expected=400)
+        self.assertTrue(self.web(dict(lookup, project=first), action="ownerSession")["read_only"])
         self.assertIsNone(self.core.status("owner", selected[second])["current_attempt"])
 
     def test_preview_page_after_sixty_four_is_bound_to_selection_and_authority(self):
