@@ -76,7 +76,7 @@ STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab_
 - `python3 -B -m cognitive_os.cli enqueue --unified INSTANCE PROJECT` 从标准输入读取 request、values、deadline。项目用 cpu_lab 或已登记的项目编号，request 用稳定的 32 位小写十六进制编号。提交只进入待授权。不要追加可执行文件或命令参数。
 - 在本机交互终端使用 `python3 -B -m cognitive_os.cli dashboard --unified INSTANCE`，INSTANCE 指已有实验实例的 instance.toml。仅在本人终端展示会话地址，不要分享。也可加 `--open` 直接在本机浏览器打开，不打印地址。复用工作台独占锁与现有任务账本，只开动态环回端口，不启动旧控制台、真实模型、远程访问、管家或设备采样。操作结束后按 Ctrl+C 关闭。
 - 在工作台核对原单并授权。执行 `python3 -B -m cognitive_os.cli work-once --unified INSTANCE` 时传入该任务的 task、revision 和 fingerprint。具名项目同时传 project 编号。只执行这一个获准任务，独立验收仍由本人完成。
-- 用 `jobs` 查看当前状态。原有旧实例调用方式保留。统一模式不创建旧账本，不支持通用命令执行。
+- 用 `jobs` 查看当前状态。验收后可用 `task-review INSTANCE TASK --unified` 复核决定。Linux 通过 `STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_dashboard` 在一次性实例交替核对两个工作台进程与独立命令行。原有旧实例调用方式保留。统一模式不创建旧账本，不支持通用命令执行。
 
 ### 接力进程核对两份离线记录
 

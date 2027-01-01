@@ -2143,6 +2143,12 @@ dashboard --unified 限已有统一实例配置，沿用本机工作台独占和
 
 关联原需求 02,15,16,23,32,33,34,37,41,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-01i / 11l · 独立终端与 Chromium 同原单复验
+
+Linux 伪终端在含中文空格的隔离目录启动两次 dashboard --unified。CLI 同编号登记两次，首个 Chromium 核对授权，独立 CLI 执行并确认重复执行未派发，关闭后新工作台验收 47，CLI jobs 和 task-review 复核。v4_dashboard 通过，账本仅一次尝试、一条验收、未创建旧库。仅固定差值，非完整旧功能等价或 Windows 验收。
+
+关联原需求 02,15,16,23,30,32,33,34,37,41,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 179c755131b081a128de448d87a902298b1a1ecc。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 01/11 独立终端与 Chromium 同一原单跨入口验收。
+上一笔已回读提交 7b7d201e411e300df4306304991c4a1d90ec3c55。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 02/10 结项后差值成果查找与导出核查。
