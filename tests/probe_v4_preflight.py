@@ -94,6 +94,10 @@ def check(read, exists):
         scope = preflight[key][1].split(",")
         if scope != sorted(set(scope)) or not set(scope) <= pool.keys():
             raise ValueError("unknown, duplicated or unordered tasks " + key)
+        # Text comparisons and document parsers can support requirement 19
+        # without verifying that unavailable workspaces remain disabled.
+        if linked & {"19", "47"} and "49" not in scope:
+            raise ValueError("missing reserved workspace check " + key)
         tasks.update(scope)
         for requirement in linked:
             if not set(scope).intersection(cross[requirement][2].split(",")):
