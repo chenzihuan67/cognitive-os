@@ -709,6 +709,60 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertFalse(self.state.requests)
         return dict(task=info["task"], model=self.model, expected_digest=self.digest, confirmed=True)
 
+    def test_present_head_explicitly_switches_to_read_only_on_same_task(self):
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import dialogue, inventory_recovery as inventory, pull_permission
+        items = self._batch()
+        head = items[0]
+        task, model = head["task"], head["model"]
+        self.state.inventory[model] = self.digest
+        blocked = self.bridge.pull_selected(self.core, items, confirmed=True, stop=lambda: False)
+        self.assertEqual(blocked["reason"], "already_present")
+        args = dict(task=task, model=model, expected_digest=self.digest, confirmed=True)
+        grant = dict(args, fingerprint=head["fingerprint"], revision=head["revision"], until=self.until)
+        for bad in (dict(confirmed=1), dict(revision=2), dict(fingerprint="0"*64),
+                    dict(model=items[1]["model"]), dict(expected_digest="1"*64)):
+            with self.assertRaises((ValueError, PermissionError)):
+                inventory.authorize_existing(self.core, **{**grant, **bad})
+        rev = inventory.authorize_existing(self.core, **grant)
+        with self.assertRaises(PermissionError):
+            inventory.authorize_existing(self.core, **grant)
+        with self.assertRaises(PermissionError):
+            self.bridge.pull_selected(self.core, [dict(head, revision=rev)], confirmed=True, stop=lambda: False)
+        self.assertEqual(self.state.requests, ["/api/tags"])
+        self.state.inventory.clear()
+        with self.assertRaises(UnconfirmedVersion):
+            inventory.execute(self.core, self.bridge, revision=rev, **args)
+        self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+        self.state.inventory[model] = self.digest
+        state = inventory.execute(self.core, self.bridge, revision=rev, **args)
+        self.assertEqual(state["state"], "review")
+        args.update(attempt=state["current_attempt"], receipt_digest=self.core.result("owner", task)["digest"])
+        with self.assertRaises(PermissionError):
+            self.bridge.review_pull(self.core, **args, accept=True)
+        self.state.inventory[model] = "0"*64
+        with self.assertRaises(UnconfirmedVersion):
+            inventory.review(self.core, self.bridge, **args, accept=True)
+        self.state.inventory[model] = self.digest
+        reopened = Core(self.config, "owner")
+        self.assertEqual(inventory.review(reopened, self.bridge, **args, accept=True)["state"], "accepted")
+        reopened.workflow("owner", dialogue.FLOW, dialogue.PROJECT, dialogue.GOAL)
+        self.assertFalse(dialogue.permitted_models(reopened.path, engine=self.bridge))
+        pull_permission.decide(reopened, self.bridge, **args, previous=None, allowed=True)
+        self.assertIn(model, dialogue.permitted_models(reopened.path, engine=self.bridge))
+        self.assertEqual(set(self.state.requests), {"/api/tags"})
+        self.assertFalse(self.state.pulled)
+        archive = self.root / "existing"
+        anchor = instance_archive.build(self.config.parent, archive)
+        instance_archive.build(archive, self.root / "cold", anchor)
+        tail = self.bridge.pull_selected(reopened, items[1:], confirmed=True, stop=lambda: False)
+        self.assertEqual(tail["review"], [item["task"] for item in items[1:]])
+        self.assertEqual(self.state.pulled, [item["model"] for item in items[1:]])
+        with reopened._transaction() as db:
+            db.execute("UPDATE grants SET pin=? WHERE task=? AND revision=1", ("0"*64, task))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "broken")
+
     def test_rediscover_after_disconnect_is_not_another_pull(self):
         from cognitive_os import instance_archive
         from cognitive_os.task_core import dialogue, inventory_recovery as inventory, pull_permission

@@ -49,7 +49,8 @@ def validate(db, path):
                 require(not record["clearance_pending"])
         from . import inventory_recovery
         for recovered in db.execute("""SELECT t.* FROM tasks t JOIN attempts a ON a.id=t.current_attempt
-                                       WHERE t.state='accepted' AND a.node=?""", (inventory_recovery.NODE,)):
+                                       WHERE t.state='accepted' AND a.node IN (?,?)""",
+                                    (inventory_recovery.NODE, inventory_recovery.EXISTING)):
             inventory_recovery.validate(db, recovered, json.loads(recovered["spec"]))
         validate_install_permissions(db, path)
         from . import cognition, results, writing

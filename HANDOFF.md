@@ -1257,6 +1257,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 20,21,23,30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-04f / 07h · 队首已有精确版本时沿用原任务只读核验
+
+受信宿主可在 already_present 后由本人确认，以原任务指纹和未用授权版本改授库存检查。派发前后及独立验收核对精确标签、摘要和原授权，未派发前缺失不自动拉取，推理另授。回环五项中首项只 GET，重开验收后重选其余四项才 POST。原授权摘要损坏拒绝冷备。test_a3_ollama_bridge、test_v4_queue、test_v4_dialogue、test_instance_archive、test_v4_preflight 共 58 项、迁移 7 项和 Chromium v4_pull_permission 通过。[步骤](docs/research/V4-PREFLIGHT.md) 仅供隔离宿主，未接真实模型中心，未验证实机续传。
+
+关联原需求 20,21,23,30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a16628bd4087320cc9e0d6fd23838714d8806edc。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 04/07 盘点已有精确标签时的无重复拉取处理。
+上一笔已回读提交 127f6f162eec5dcaf36b91922f6fae1292e3f48a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06/47 追问切换时的未确认草稿保护。

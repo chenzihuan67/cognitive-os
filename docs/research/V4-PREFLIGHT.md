@@ -6,7 +6,7 @@
 |---|---|---|---|
 |A 首次打开|01,02,12,45,46,47,48,49|tests_browser.v4_projects、tests_browser.v4_drafts 核对项目入口和刷新，tests_browser.b8_eight_journeys 核对预留入口|从空实例和既有实例分别打开，换页、退出、重开后比对草稿，核对真实键盘和触屏。会话草稿不跨进程|
 |B 对话|06,07,08,47,49|tests_browser.v4_dialogue、tests_browser.v4_compare 核对上下文、多行原问题和另选模型，tests.test_a3_ollama_bridge 回环驻留与退出、tests_browser.v4_pull_permission 精确标签临时许可|核对多模态仍禁用。先确认实机宿主的独立授权与撤销入口，核对真实模型摘要和切换，显存不足保留原文，撤权后旧引用不能重发|
-|C 下载恢复|03,04,05,07,15,16,43,52|tests_browser.v4_catalog 断线重开与未确认提示，tests.test_a3_ollama_bridge 核对清单、停发、五标签回环、停止证明及断线后只读库存核查，tests_browser.v4_idle 测宿主短窗|补测引擎暂停时空闲功耗。五个真实授权模型从下载到验收，断线及重开先核对原尝试。缺独占存储证明禁止清理，需证明共享原件未动|
+|C 下载恢复|03,04,05,07,15,16,43,52|tests_browser.v4_catalog 断线重开与未确认提示，tests.test_a3_ollama_bridge 核对清单、停发、五标签回环、队首已存在时原单改为只读检查、停止证明及断线后只读库存核查，tests_browser.v4_idle 测宿主短窗|补测引擎暂停时空闲功耗。五个真实授权模型从下载到验收，断线及重开先核对原尝试。缺独占存储证明禁止清理，需证明共享原件未动|
 |D 成果|02,09,10,12,44,46,49|tests_browser.v4_writing 文字续修来源、并发撤回、tests_browser.v4_csv 撤回后按历史版续修与下载，tests_browser.v4_projects 计算结果原单定位，tests.test_v4_telemetry 任务计量|核对导出耗时和任务归属。跨项目原单定位到导出全程，独立复算与撤回。图片、视频和音频需各自真实成品，静帧不能替代视频生成|
 |E 资产|09,26,27,28,29,30,31,32,33,37,50,51,53,62|tests_browser.v4_documents、tests_browser.v4_pdf_text、tests.probe_v4_continuity 核对引用、并发修订、可信文本 PDF、DOCX、XLSX、摘录副本和冷备，tests.test_v4_mcp_client 限本机接口|验证外部工具默认不可读取私人资料。在获准独立副本逐类核对权限、来源、冲突、撤回、派生件和保留时限，确认旧备份边界，禁用未授权资料|
 |F 管家|11,13,14,15,17,18,19,20,21,22,23,24,25,26,43,50|tests.test_v4_continuation、tests.test_v4_budget、tests.test_v4_offline_receipts、tests.test_v4_mcp_client 核对本机接力、提交期间停止、预算和离线回执，tests_browser.v4_idle --session 测两次唤醒|核实官方客户端、实际资源与费用归属、停止和未知效果。空闲要覆盖浏览器与受管引擎，跨设备接续另验|
@@ -48,3 +48,7 @@ STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab
 - `python3 -B -m cognitive_os.cli cancel INSTANCE TASK --unified` 仅请求撤销。已派发的工作在核实前仍占用资源。
 - `python3 -B -m cognitive_os.cli mark-interrupted INSTANCE TASK --unified --confirm-worker-stopped` 仅限所有者在外部独立核实本次执行确已停止后使用。标准输入为不超过 4096 字节的 JSON 对象，字段限 `attempt`、`session`、`evidence_hash` 和布尔值 `verified_stopped`。使用同一尝试的执行会话标识及真实停止证据的 SHA-256。不得输入账户凭据。无证据时保持待核实，禁止仅凭超时、页面关闭或终端断开确认。
 - 两条命令均不创建账本。未带 `--unified` 时保持旧实例语义，拒绝混用。可运行 `python3 -B -m unittest tests.test_task_migration.Cli` 核查正例、错误证据、重复确认与无旧账本回退。
+
+### 队首标签已经存在时的核对
+
+仅限有本机受信桥接器的隔离宿主。批次返回 `already_present` 时保留原任务，核对精确标签、清单摘要、任务指纹和原授权版本。本人同意后调用 `inventory_recovery.authorize_existing` 把未使用的拉取授权替换为只读库存授权。使用返回的新版本显式调用 `inventory_recovery.execute`，仅查询库存，缺失或换版不自动改回下载。派发后状态不明仍先核实停止。重开后通过 `inventory_recovery.review` 独立核对并验收，再根据需要另授推理许可。尾项须重新选取。可用 `python3 -B -m unittest tests.test_a3_ollama_bridge.A3OllamaBridgeTests.test_present_head_explicitly_switches_to_read_only_on_same_task` 在本地回环复查。未接入真实模型中心。
