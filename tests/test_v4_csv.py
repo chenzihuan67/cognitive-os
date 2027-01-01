@@ -147,6 +147,8 @@ class Totals(unittest.TestCase):
         copy = self.root / "cold"
         config = self.core.path.parent.parent
         anchor = instance_archive.build(config, copy)
+        from tests.probe_v4_cold_replay import rehearse
+        self.assertEqual(rehearse(copy, anchor)["counts"]["csv"], dict(total=2, withdrawn=1))
         dest = self.root / "restore"
         instance_archive.build(copy, dest, anchor)
         path = dest / "data" / self.core.path.relative_to(config)

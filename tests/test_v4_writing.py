@@ -120,6 +120,9 @@ class Writing(unittest.TestCase):
         self.env.close_http()
         package = self.env.root/"cold"
         anchor = instance_archive.build(self.env.config.parent, package)
+        from tests.probe_v4_cold_replay import rehearse
+        observed = rehearse(package, anchor)["counts"]
+        self.assertEqual(observed["writing"], dict(total=3, withdrawn=1))
         restored = self.env.root/"restored"
         instance_archive.build(package, restored, anchor)
         import shutil

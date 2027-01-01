@@ -67,6 +67,9 @@ class Goals(unittest.TestCase):
             self.change(final, "restore", restore=2)
         pkg = self.root / "backup"
         anchor = instance_archive.build(self.config.parent, pkg)
+        from tests.probe_v4_cold_replay import rehearse
+        observed = rehearse(pkg, anchor)["counts"]
+        self.assertEqual((observed["goals"], observed["retired_goals"]), (1, 1))
         dest = self.root / "copy"
         instance_archive.build(pkg, dest, anchor)
         path = dest / "data" / self.core.path.relative_to(self.config.parent)

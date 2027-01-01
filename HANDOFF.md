@@ -1609,6 +1609,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 15,21,32,37,39,40,42,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-53d / 58e · 统一冷备恢复演练
+
+[启动方法](docs/research/V4-PREFLIGHT.md) 复用已有离线冷备，在一次性目录按独立摘要恢复，重新核对原包和恢复副本，只输出统计。test_v4_portability、test_v4_csv、test_v4_goals、test_v4_writing、test_v4_clearance 共 34 项通过。覆盖原件变更、错误锚点、文字与 CSV 撤回、目标退出、两份纯代办清场零学习摘要、一份临时学习清场一份摘要、临时目录退出清理。新建空白实验实例另用两个真实命令串联通过。没有激活、启动服务或实机操作。
+
+关联原需求 03,08,12,16,17,37,39,41,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 b6b280ef687d4af60b47a1d9fc78be676cffe6e7。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 53、58 增加可独立运行的隔离冷备恢复核对，不启动服务。
+上一笔已回读提交 c63d75cb7b4d0b1ddcc673ec8c6fa1a98fe15734。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37、40 经验查看和使用范围，核查跨用途引用与退出。

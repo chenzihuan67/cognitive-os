@@ -166,6 +166,9 @@ class Clearance(unittest.TestCase):
         package = self.root / "backup"
         anchor = instance_archive.build(self.config.parent, package)
         instance_archive.build(package, self.root / "copy", anchor)
+        from tests.probe_v4_cold_replay import rehearse
+        observed = rehearse(package, anchor)["counts"]
+        self.assertEqual((observed["documents"], observed["cleared"], observed["study_abstracts"]), (2, 2, 0))
         for f in package.rglob("*"):
             if f.is_file():
                 self.assertNotIn(self.args["content_bytes"], f.read_bytes())
@@ -205,6 +208,9 @@ class Clearance(unittest.TestCase):
         package = self.root / "backup"
         anchor = instance_archive.build(self.config.parent, package)
         instance_archive.build(package, self.root / "copy", anchor)
+        from tests.probe_v4_cold_replay import rehearse
+        observed = rehearse(package, anchor)["counts"]
+        self.assertEqual((observed["documents"], observed["cleared"], observed["study_abstracts"]), (1, 1, 1))
         for f in package.rglob("*"):
             if f.is_file():
                 self.assertNotIn(self.args["content_bytes"], f.read_bytes())

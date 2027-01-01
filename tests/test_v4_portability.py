@@ -36,6 +36,37 @@ class PortableAuthority(unittest.TestCase):
         self.config = initialize(self.root / "临时 工作区")
         self.ctx = multiprocessing.get_context("spawn")
 
+    def test_offline_rehearsal_command_checks_anchor_and_leaves_no_restored_tree(self):
+        import json
+        import subprocess
+        import sys
+        from cognitive_os.task_core import cognition
+        core = Core(self.config, "owner")
+        cognition.record_entry(core.path, kind="opinion", content="private fixture only",
+                               source_ref="fixture", confirmed=True)
+        package = self.root / "演练 副本"
+        anchor = instance_archive.build(self.config.parent, package)
+        before = set(self.root.iterdir())
+
+        def run(value):
+            result = subprocess.run([sys.executable, "-B", "-m", "tests.probe_v4_cold_replay",
+                                     "--offline-research-copy", str(package), value],
+                                    capture_output=True, timeout=20)
+            self.assertNotIn(b"private fixture", result.stdout + result.stderr)
+            self.assertNotIn(str(package).encode(), result.stdout + result.stderr)
+            self.assertEqual(set(self.root.iterdir()), before)
+            return result
+
+        result = run(anchor)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertFalse(report["activated"])
+        self.assertEqual(report["counts"]["other_entries"], 1)
+        self.assertTrue(report["restored_copy_checked"])
+        self.assertEqual(run("0"*64).returncode, 1)
+        (package / "data" / "instance.toml").write_bytes(b"changed")
+        self.assertEqual(run(anchor).returncode, 1)
+
     def test_process_race_unicode_and_spaces(self):
         with self.ctx.Manager() as manager, ProcessPoolExecutor(2, mp_context=self.ctx) as pool:
             gate = manager.Barrier(2)

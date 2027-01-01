@@ -104,3 +104,19 @@ python3 -B -S -m cognitive_os.task_core.offline_receipts \
 每侧可另带完整 event_refs，Codex 使用 client_turn_id、root_turn_id、item_id，Claude 使用 assistant_uuid、result_uuid。缺少该组时对应回执 event_refs_checked 为 false。格式及样本以 tests/test_v4_offline_receipts.py 为准。
 
 退出码 0 仅表示记录可核对。检查 same_text 判断文本是否一致。一致也不代表真实投递或内容正确。delivery_verified 固定为 false，费用未知，无领取或验收权限。核对失败时无标准输出，先用新的账本状态检查任务变更，不自动执行。
+
+### 统一任务冷备恢复演练
+
+在一次性 Linux 研发副本用获准合成样本演练。关闭实验宿主及其他写入进程，检查没有未决执行或清场，再用原有离线工具备份。LAB 指实验根目录，PACKAGE 指仓库及实例以外、尚不存在的新目录。保留上级目录可用空间，演练会在备份旁生成一份等大的临时副本。
+
+```bash
+python3 -B -m cognitive_os.instance_archive --offline-research-copy backup "$LAB/workspace" "$PACKAGE"
+```
+
+独立保管原输出的 sha256 值，复查时将该值提供为 ANCHOR。不要用待核对副本自算的摘要代替原记录。
+
+```bash
+python3 -B -m tests.probe_v4_cold_replay --offline-research-copy "$PACKAGE" "$ANCHOR"
+```
+
+工具复用现有恢复、清单比对和原件语义验证，重读临时副本的任务状态、文字和 CSV 版本及撤回数、资料与清场数、临时学习摘要数、目标及退出数和其他认知记录数。原包及临时副本均需通过最终核对。正常退出删除临时副本，无激活和服务启动。核对失败返回非零，不能据此放行。只输出汇总，仍须与持有人的预期逐项对照。恢复演练不证明跨机可用、永久擦除、模型许可可继承或真实学习效果。
