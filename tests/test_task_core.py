@@ -128,6 +128,31 @@ class Execution(Fixture):
         self.core.confirm_stopped(actor, ticket.task, ticket.attempt, session=session,
                                   evidence_hash=digest(b"owner record"), verified_stopped=verified)
 
+    def test_regressed_clock_does_not_replace_heartbeat_or_release_live_attempt(self):
+        ticket = self.start()
+        snapshot = self.core.resources(OWNER)
+        latest = time.time_ns()
+        with patch("time.time_ns", return_value=latest):
+            self.assertTrue(self.core.heartbeat(ticket))
+        current = self.core.resources(OWNER)
+        self.assertEqual(len(current), len(snapshot))
+        self.assertTrue(all(row[3] == latest for row in current))
+        with patch("time.time_ns", return_value=latest-1):
+            self.assertFalse(self.core.heartbeat(ticket))
+            self.assertEqual(self.core.resources(OWNER), current)
+            self.assertEqual(self.reopen().recover(OWNER, latest), 0)
+            with self.assertRaises(ValueError):
+                self.core.completed(ticket, NODE, PIN, "session", "out", b"answer")
+        self.assertEqual(self.core.status(OWNER, ticket.task)["state"], "running")
+        self.assertEqual(self.core.resources(OWNER), current)
+        self.core.lost(ticket)
+        with patch("time.time_ns", return_value=latest-1), self.assertRaises(ValueError):
+            self.stop(ticket)
+        self.assertEqual(self.core.status(OWNER, ticket.task)["state"], "unknown")
+        self.assertEqual(self.core.resources(OWNER), current)
+        self.stop(ticket)
+        self.assertFalse(self.core.resources(OWNER))
+
     def test_cancel_before_and_after_dispatch(self):
         task = self.add("early")
         ticket = self.core.claim(task, NODE, PIN)

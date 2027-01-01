@@ -384,8 +384,18 @@ class Core:
         event(db, task, state, attempt)
 
     @staticmethod
+    def _lease_clock_ok(db, attempt, now):
+        from .inspection import valid_heartbeat
+        rows = db.execute("""SELECT a.started,l.heartbeat,l.released FROM attempts a
+                             JOIN leases l ON a.id=l.attempt WHERE a.id=?""", (attempt,)).fetchall()
+        return bool(rows) and all(released is None and valid_heartbeat(started, stamp, now)
+                                  for started, stamp, released in rows)
+
+    @staticmethod
     def _end(db, task, attempt, state, source, evidence_hash):
         now = time.time_ns()
+        if not Core._lease_clock_ok(db, attempt, now):
+            raise ValueError("lease clock or release changed before stop")
         db.execute("INSERT INTO stops VALUES(?,?,?,?)", (attempt, source, evidence_hash, now))
         db.execute("UPDATE attempts SET phase=?,ended=?,error=? WHERE id=?",
                    (state, now, source if state == "failed" else None, attempt))
@@ -438,8 +448,11 @@ class Core:
             row, _, _ = self._worker(db, ticket)
             if row["state"] not in ("running", "admitted"):
                 return False
+            now = time.time_ns()
+            if not self._lease_clock_ok(db, ticket.attempt, now):
+                return False
             db.execute("UPDATE leases SET heartbeat=? WHERE attempt=? AND released IS NULL",
-                       (time.time_ns(), ticket.attempt))
+                       (now, ticket.attempt))
             return True
 
     def lost(self, ticket):
