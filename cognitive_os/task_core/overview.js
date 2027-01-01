@@ -1177,6 +1177,33 @@ async function documentsPanel(list) {
             }
           });
           row.append(reused);
+          const editor = el("div", "", "row");
+          editor.append(el("small", "把已存检索标注用于草稿消歧。仅本机试算，不保存草稿、不改正文。请勿输入敏感资料。"));
+          const sample = input(editor, "含别名的草稿片段");
+          sample.maxLength = 1000;
+          sample.autocomplete = "off";
+          sample.spellcheck = false;
+          const advice = el("p", "");
+          advice.setAttribute("aria-live", "polite");
+          sample.oninput = () => { advice.textContent = ""; };
+          button(editor, "核对草稿用词", async () => {
+            const text = sample.value;
+            advice.textContent = "";
+            try {
+              const r = await request("sourceNote", {operation:"check_draft", ...ref, draft:text});
+              if (sample.value !== text) return;
+              const label = v => v === null ? "不确定" : v ? "相关" : "可能另有所指";
+              const hints = {expand:"可考虑写出全称「" + note.retrieval.term + "」，请核实。",
+                other_meaning:"可能另有所指，建议注明实际含义。", clarify:"证据不足或判断不一，请自行澄清。"};
+              advice.textContent = "近邻：" + label(r.nearest) + "。朴素贝叶斯：" + label(r.bayes) +
+                "。匹配 " + r.overlap + "/" + r.total + " 个双字特征，低于四分之一只提示澄清。" + hints[r.advice];
+            } catch {
+              if (sample.value === text) advice.textContent = "请使用含别名、不含全称的新上下文，并核对标注是否仍有效。";
+            }
+          });
+          button(editor, "清空草稿片段", async () => { sample.value = ""; advice.textContent = ""; });
+          editor.append(advice);
+          row.append(editor);
         }
         button(row, "对照其他长期资料", async () => {
           view.replaceChildren();

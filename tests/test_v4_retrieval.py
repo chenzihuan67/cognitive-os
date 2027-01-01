@@ -207,3 +207,39 @@ class Retrieval(unittest.TestCase):
         self.accept("later", "IR cat update")
         with self.assertRaises(PermissionError):
             evaluate(test)
+
+    def test_transfer_to_draft_without_copying_or_rewriting(self):
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("ranking index", "ranking query", "红外信号", "红外光谱")):
+            self.accept(f"train{i}", "IR " + text)
+        snapshot = self.post(operation="compare_alias", **ref)
+        train = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                      relevant="ranking" in h["text"]) for h in snapshot["additional"]]
+        def check(draft):
+            return self.post(operation="check_draft", draft=draft, **ref)
+        with self.assertRaises(PermissionError):
+            check("IR ranking draft")
+        saved = self.post(operation="save_alias", labels=train, sample_digest=snapshot["sample_digest"],
+                          reason="核对用词", confirmed=True, **ref)
+        ref["expected"] = saved["entry_digest"]
+        marker = "draftonly98765"
+        before = self.post(operation="list")
+        for text, verdict, expected in (("ranking today", True, "expand"), ("红外相机", False, "other_meaning"),
+                                        ("猫咪", None, "clarify")):
+            result = check("IR " + text)
+            self.assertEqual((result["nearest"], result["bayes"], result["advice"]), (verdict, verdict, expected))
+            self.assertNotIn(marker, str(result))
+            self.assertFalse(result["automatic_application"])
+        incidental = check("IR 猫咪 " + marker)
+        self.assertNotIn(marker, str(incidental))
+        self.assertTrue(incidental["nearest"] and incidental["bayes"])
+        self.assertEqual(incidental["advice"], "clarify")
+        for bad in ("IR", "IR ranking index", None, "无别名", "IR 信息检索", "IR "*334):
+            with self.assertRaises(ValueError):
+                check(bad)
+        self.assertEqual(self.post(operation="list"), before)
+        self.assertFalse(any(marker.encode() in f.read_bytes() for f in self.root.rglob("*") if f.is_file()))
+        self.post(operation="status", **ref, new_status="retired", reason="停用", confirmed=True)
+        with self.assertRaises(PermissionError):
+            check("IR ranking today")

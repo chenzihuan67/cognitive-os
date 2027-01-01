@@ -282,7 +282,7 @@ def _compare(path, item):
                 duplicate_documents=duplicates, rule_digest=item["entry_digest"], automatic_application=False)
 
 
-def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None):
+def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None, draft=None):
     """Rebuild the classifier from verified local examples. Never filter automatically."""
     comparison = _compare(path, item)
     if not reuse and sample_digest != comparison["sample_digest"]:
@@ -290,7 +290,7 @@ def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None):
     if comparison["truncated"] or type(labels) is not list or not 4 <= len(labels) <= 20:
         raise ValueError("need a bounded complete sample")
     hits = {(h["task"], h["index"]): h for h in comparison["additional"]}
-    result = _classify(item, hits, labels)
+    result = _classify(item, hits, labels, draft=draft)
     if evaluation is not None:
         result = _evaluate(item, hits, labels, evaluation, result)
 
@@ -325,7 +325,29 @@ def _metric(outcome, truth):
             else "missed" if truth else "false_positive")
 
 
-def _classify(item, hits, labels, *, whole_words=False, validate_only=False):
+def _draft_check(training, tokens):
+    """One-shot editor advice. No network, persistent adaptation or prompt generation."""
+    from collections import Counter
+    from math import fsum, log, isclose
+    if not tokens or any(tokens == sample for sample, _ in training.values()):
+        raise ValueError("provide a distinct draft with context")
+    counts = {True: Counter(), False: Counter()}
+    for sample, relevant in training.values():
+        counts[relevant].update(sample)
+    vocabulary = set(counts[True]) | set(counts[False])
+    observed = sorted(tokens & vocabulary)
+    # Equal class priors, Laplace smoothing, one observation per distinct bigram.
+    def likelihood(label):
+        bag = counts[label]
+        denominator = sum(bag.values()) + len(vocabulary)
+        return fsum(log((bag[token] + 1) / denominator) for token in observed)
+
+    scores = {label: likelihood(label) for label in counts}
+    bayes = None if isclose(scores[True], scores[False]) else scores[True] > scores[False]
+    return bayes, len(observed)
+
+
+def _classify(item, hits, labels, *, whole_words=False, validate_only=False, draft=None):
     from . import integer
     alias = item["retrieval"]["alias"].casefold()
 
@@ -371,6 +393,21 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False):
         if best[True] == best[False]:
             return None
         return best[True] > best[False]
+
+    if draft is not None:
+        if (type(draft) is not str or not 1 <= len(draft) <= 1000 or alias not in draft.casefold()
+                or item["retrieval"]["term"].casefold() in draft.casefold()):
+            raise ValueError("ambiguous alias required")
+        tokens = frozenset(features(draft))
+        bayes, overlap = _draft_check(training, tokens)
+        nearest = predict((None, None), tokens)
+        # Guard against incidental fragments in otherwise unrelated draft text.
+        # A conservative editor policy, not a calibrated confidence estimate.
+        enough = 4 * overlap >= len(tokens)
+        advice = ("expand" if nearest else "other_meaning") if (
+            enough and nearest is not None and nearest == bayes) else "clarify"
+        return dict(nearest=nearest, bayes=bayes, overlap=overlap, total=len(tokens), advice=advice,
+                    automatic_application=False)
 
     counts = dict(correct=0, missed=0, false_positive=0, uncertain=0)
     rows = []
@@ -461,8 +498,9 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias"):
+    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias", "check_draft"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        extra["check_draft"] = ("draft",)
         extra["evaluate_alias"] = ("evaluation", "sample_digest")
         extra["trial_alias"] = ("labels", "sample_digest")
         extra["save_alias"] = ("labels", "sample_digest", "confirmed", "reason")
@@ -479,10 +517,14 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias"):
+        if op in ("reuse_alias", "evaluate_alias", "check_draft"):
             saved = item.get("feedback", {})
             if saved.get("method") != "bigrams_v1":
                 raise PermissionError("no active saved feedback")
+            if op == "check_draft":
+                if type(args["draft"]) is not str:
+                    raise ValueError("text required")
+                return _trial(path, item, saved["labels"], None, reuse=True, draft=args["draft"])
             if op == "evaluate_alias":
                 if type(args["evaluation"]) is not list:
                     raise ValueError("invalid evaluation")
