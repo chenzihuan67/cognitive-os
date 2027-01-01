@@ -89,6 +89,33 @@ class Sources(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.post("cite", **ref)
 
+    def test_single_document_search_binds_pages_even_when_all_hits_are_in_one_source(self):
+        from unittest.mock import patch
+        first = self.accepted("txt", "\n".join(f"hit {i}" for i in range(21)), "a", 21)
+        second = self.accepted("txt", "other source", "b", 1, "long_term")
+        third = self.accepted("txt", "hit excluded", "c", 1, "pure_delegation")
+        def ref(task):
+            doc = docs.inspect(self.path, task)
+            return {k: doc[k] for k in ("task", "input_hash", "artifact_digest")}
+        args = dict(query="hit", **ref(first))
+        global_page = self.post("search_page", query="hit")
+        before = self.path.read_bytes()
+        with patch.object(docs, "_records", side_effect=AssertionError("unrelated scan")):
+            page = self.post("search_document", **args)
+            self.assertEqual(page["matches"], global_page["matches"])
+            self.assertNotEqual(page["snapshot"], global_page["snapshot"])
+            last, = self.post("search_document", page=2, snapshot=page["snapshot"], **args)["matches"]
+            self.assertEqual(self.post("cite", **self.ref(last))["original"], "hit 20")
+            self.assertEqual(self.post("search_document", query="hit", **ref(second))["total"], 0)
+        for bad in (dict(task=second), ref(third), dict(input_hash="0"*64), dict(artifact_digest="0"*64),
+                    dict(page=2, snapshot=global_page["snapshot"]), dict(page=2)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post("search_document", **dict(args, **bad))
+        self.assertEqual(self.path.read_bytes(), before)
+        self.post("clear_originals", task=first, abstract_note="only general experience", confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.post("search_document", **args)
+
     def test_browse_all_hits_rejects_changes_and_cleared_sources(self):
         first = self.accepted("txt", "\n".join(f"hit {i}" for i in range(41)), "4", 41)
         self.accepted("txt", "hit excluded", "5", 1, "pure_delegation")

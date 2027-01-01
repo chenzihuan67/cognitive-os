@@ -788,11 +788,11 @@ def table_cells(kind, unit):
     return cells
 
 
-def _matches(path, query):
+def _matches(path, query, *, document=None):
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 200:
         raise ValueError("invalid search query")
     needle = query.strip().casefold()
-    for doc in _records(path):
+    for doc in (_records(path) if document is None else (document,)):
         if doc["state"] != "accepted" or doc["retention"] == "pure_delegation":
             continue
         for index, unit in enumerate(doc.get("units", ())):
@@ -829,19 +829,26 @@ def search(path, query, *, limit=20):
 
 
 def search_page(path, query, *, page=1, snapshot=None):
+    return _match_page(path, query, page, snapshot, None)
+
+
+def _match_page(path, query, page, snapshot, document):
     """Stable page boundaries without caching search text or retaining cleared hits."""
     integer(page)
     size = 20
     start = (page-1)*size
     matches, sources = [], []
     count = 0
-    for hit in _matches(path, query):
+    for hit in _matches(path, query, document=document):
         if not sources or hit["task"] != sources[-1][0]:
             sources.append((hit["task"], hit["input_hash"], hit["artifact_digest"]))
         if start <= count < start+size:
             matches.append(hit)
         count += 1
-    stamp = digest(json.dumps([query, size, sources, count]).encode())
+    binding = [query, size, sources, count]
+    if document is not None:
+        binding.extend(["single", document["task"], document["input_hash"], document["artifact_digest"]])
+    stamp = digest(json.dumps(binding).encode())
     if (snapshot is not None or page != 1) and snapshot != stamp:
         raise PermissionError("search results changed")
     pages = max(1, (count+size-1)//size)
@@ -988,6 +995,17 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         if op == "recall_study" and not (result["recorded"] and result["cleared"]):
             raise PermissionError("committed clearance required for reuse")
         return result
+    if op == "search_document":
+        _fields(args, "task", "input_hash", "artifact_digest", "query", optional=("page", "snapshot"))
+        if path is None or existing(path.parent.parent / "instance.toml") != path:
+            raise PermissionError("isolated authority required")
+        with selecting(path):
+            doc = inspect(path, args["task"])
+            if (doc["state"] != "accepted" or doc["retention"] == "pure_delegation"
+                    or doc["originals_cleared"] or doc["clearance_pending"]
+                    or doc["input_hash"] != args["input_hash"] or doc["artifact_digest"] != args["artifact_digest"]):
+                raise PermissionError("selected document unavailable")
+            return _match_page(path, args["query"], args.get("page", 1), args.get("snapshot"), doc)
     if op == "check_retirement":
         _fields(args, "task", "input_hash", "artifact_digest", "note_digest")
         task = identifier(args["task"])
