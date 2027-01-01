@@ -497,7 +497,7 @@ function deviceHistory(panel, gpu) {
       output.replaceChildren();
     }
     resource.onchange = metric.onchange = clear;
-    async function load(before) {
+    async function load(before, newer = null) {
       const stamp = ++version;
       const args = {resource:resource.value, metric:metric.value, limit:12};
       if (before !== undefined) args.before = before;
@@ -516,7 +516,12 @@ function deviceHistory(panel, gpu) {
             "未检测到设备" : sample.value === null ? "此设备或指标缺测" : format({...sample, unit:data.unit});
           output.append(el("small", new Date(sample.stamp * 1000).toLocaleString() + " · " + reading));
         }
-        if (data.next_before !== null) button(output, "更早采样", () => load(data.next_before));
+        if (newer) button(output, "返回较新采样", () => load(newer.before, newer.parent));
+        if (data.next_before !== null) {
+          // Keep the page boundary, never cache readings across a same-second correction.
+          const cursor = {before:before ?? data.samples[0].stamp + 1, parent:newer};
+          button(output, "更早采样", () => load(data.next_before, cursor));
+        }
         if (before !== undefined && query.open && details.open) focusSection(output);
       } catch {
         if (version === stamp) output.textContent = "未能核对该指标，请检查采样库并重查。";

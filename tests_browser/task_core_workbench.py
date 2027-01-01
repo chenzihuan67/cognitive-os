@@ -113,8 +113,27 @@ def main():
                     details.get_by_role("button", name="更早采样").press("Enter")
                     details.get_by_text("功耗 · 有读数 4/4 次采样 · 本页最低 0 W，最高 3 W").wait_for()
                     assert details.locator("div:focus").count() == 1
+                    # A new top reading must not shift the return page. Corrections must appear.
+                    stamp = int(time.time())
+                    sample["devices"][0]["power_w"] = 99
+                    meter.collect_once()
+                    back = details.get_by_role("button", name="返回较新采样")
+                    back.press("Enter")
+                    details.get_by_text("功耗 · 有读数 11/12 次采样 · 本页最低 4 W，最高 13.5 W").wait_for()
+                    assert not back.count()
+                    read.click()
+                    details.get_by_text("功耗 · 有读数 11/12 次采样 · 本页最低 5 W，最高 99 W").wait_for()
+                    details.get_by_role("button", name="更早采样").press("Enter")
+                    back.wait_for()
+                    sample["devices"][0]["power_w"] = 77
+                    meter.collect_once()
+                    back.press("Enter")
+                    details.get_by_text("功耗 · 有读数 11/12 次采样 · 本页最低 5 W，最高 77 W").wait_for()
+                    details.get_by_role("button", name="更早采样").press("Enter")
+                    back.wait_for()
                     resource.select_option("gpu:1:<em>second</em>")
-                    assert not details.get_by_text("4/4 次采样", exact=False).count()
+                    assert not back.count()
+                    assert not details.get_by_text("5/5 次采样", exact=False).count()
                     read.click()
                     details.get_by_text("功耗 · 有读数 0/12 次采样", exact=False).wait_for()
                     assert not details.locator("em").count()

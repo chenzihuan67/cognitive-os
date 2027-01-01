@@ -6,6 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 import unittest
+from unittest.mock import patch
 
 from cognitive_os import performance
 from cognitive_os.task_core import Core, telemetry
@@ -70,6 +71,19 @@ class Telemetry(unittest.TestCase):
             db.execute("UPDATE observations SET label='wrong' WHERE stamp=?", (self.stamp,))
         with self.assertRaises(ValueError):
             listing()
+
+    def test_device_cursor_cannot_bypass_clock_or_retention(self):
+        self.meter.collect_once()
+        args = dict(resource="gpu:0:synthetic", metric="gpu.power", limit=1)
+        def stamps(now, before):
+            with patch.object(telemetry.time, "time", return_value=now):
+                result = telemetry.request(self.core.path, dict(args, before=before))
+            return [item["stamp"] for item in result["samples"]]
+        end = self.stamp + performance.RETENTION
+        self.assertEqual(stamps(self.stamp-1, end), [])
+        self.assertEqual(stamps(self.stamp, self.stamp), [])
+        self.assertEqual(stamps(end, self.stamp+1), [self.stamp])
+        self.assertEqual(stamps(end+1, self.stamp+1), [])
 
     def test_device_series_probe_pages_keep_gaps_and_zero(self):
         self.meter.collect_once()

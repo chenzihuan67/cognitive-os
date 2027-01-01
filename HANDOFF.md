@@ -2425,6 +2425,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 24,26,29,31,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-44l / 48m · 设备历史可返回较新采样
+
+在 320 像素 Chromium 用键盘往返。新采样进入后返回仍以原页首为界，同秒修正从 99 W 变为 77 W 时回读新值，切换设备清掉返回入口。只保存时间边界，不冻结历史。tests.test_v4_telemetry 8 项通过，覆盖未来时钟和恰好七天的边界，tests_browser.task_core_workbench 通过。隔离合成采样，无实机功耗结论。
+
+关联原需求 24,26,29,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 be7e460527e4a21eeb8763ccf6550a270c8982d9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核性能查询时钟边界、连续翻页及主工作台交互缺口。
+上一笔已回读提交 79d4c0a90aac512f0577ffa8d70df1747fee808e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续检查资料修订过程中刷新导致的输入丢失及升级回归。
