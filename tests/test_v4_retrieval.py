@@ -401,6 +401,26 @@ class Retrieval(unittest.TestCase):
             self.post(**next_label)
         self.assertEqual(cognition.read_entry(self.core.path, rule["id"]), updated)
         self.assertTrue(instance_archive.build(self.config.parent, self.root/"reviewed"))
+        stop_args = dict(operation="stop_feedback", id=rule["id"], expected=updated["entry_digest"],
+                         reason="退出本次训练", confirmed=True)
+        for wrong in (dict(confirmed=1), dict(confirmed=False), dict(expected=saved["entry_digest"]),
+                      dict(reason=" "), dict(reason="a"*513), dict(content="replacement")):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(**dict(stop_args, **wrong))
+        self.assertEqual(cognition.read_entry(self.core.path, rule["id"]), updated)
+        stopped = self.post(**stop_args)
+        for key in ("status", "content", "citation", "retrieval"):
+            self.assertEqual(stopped[key], updated[key])
+        self.assertNotIn("feedback", stopped)
+        self.assertEqual(stopped["edits"][-1]["feedback"], updated["feedback"])
+        current = dict(id=rule["id"], expected=stopped["entry_digest"])
+        for action in (stop_args, dict(stop_args, **current), dict(operation="reuse_alias", **current),
+                       dict(operation="check_draft", draft="IR", **current), dict(next_label, **current)):
+            with self.assertRaises(PermissionError):
+                self.post(**action)
+        self.assertTrue(self.post(operation="compare_alias", **current))
+        anchor = instance_archive.build(self.config.parent, self.root/"stopped")
+        self.assertTrue(instance_archive.build(self.root/"stopped", self.root/"reopened", anchor))
         goal_file = cognition._record_path(self.core.path, goal["id"])
         goal_file.rename(self.root / "detached")
         with self.assertRaisesRegex(ValueError, "learning goal"):

@@ -177,7 +177,12 @@ def _revise(path, item, args, *, feedback=None, goal=None):
     content, reason = args["content"], args["reason"]
     if item["status"] != "active" or args["confirmed"] is not True:
         raise PermissionError("active note and explicit confirmation required")
-    if (type(content) is not str or not content.strip() or (content.strip() == item["content"] and feedback is None)
+    stopping = args.get("operation") == "stop_feedback"
+    if stopping and (not item.get("feedback") or not item.get("retrieval") or feedback is not None
+                     or content != item["content"]):
+        raise PermissionError("no saved labels to stop")
+    if (type(content) is not str or not content.strip()
+            or (content.strip() == item["content"] and feedback is None and not stopping)
             or len(content.encode()) > MAX_BODY_BYTES or type(reason) is not str
             or not 1 <= len(reason.strip()) <= 512):
         raise ValueError("changed content and reason required")
@@ -771,8 +776,9 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias", "check_draft", "next_example", "label_example"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "next_example", "label_example"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        extra["stop_feedback"] = ("reason", "confirmed")
         extra["restore_note"] = ("target", "reason", "confirmed")
         extra["next_example"] = ("goal", "goal_digest", "focus")
         extra["label_example"] = extra["next_example"] + (
@@ -786,6 +792,8 @@ def command(path, args):
         citation = item.get("citation")
         if not citation or item["entry_digest"] != args["expected"]:
             raise PermissionError("stale or unrelated entry")
+        if op == "stop_feedback":
+            return _revise(path, item, dict(args, content=item["content"]))
         if op == "save_alias":
             if args["confirmed"] is not True:
                 raise PermissionError("explicit long-term storage required")

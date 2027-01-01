@@ -1905,6 +1905,33 @@ async function documentsPanel(list) {
           const reused = el("div", "");
           const selected = note.feedback.labels;
           row.append(el("small", "已长期保存 " + selected.length + " 条标注。修订正文会停用这组标注，旧版仍保留。"));
+          if (note.feedback.goal) {
+            const goal = goals.find(g => g.id === note.feedback.goal.id);
+            const state = !goal ? "无法核对" : goal.status === "retired" ? "已退出" :
+              goal.entry_digest === note.feedback.goal.digest ? "仍有效" : "已调整";
+            row.append(el("small", "上次补标所用目标" + state + "。目标变更或退出不会自动删除或停用已保存的标注。"));
+          }
+          if (edits.length < 32) {
+            const stop = el("details", "");
+            stop.append(el("summary", "单独停用这组标注"), el("small",
+              "仅停止本记录的标注复用与补标。保留正文、原件、检索别名、目标和历史。以后可重新标注。"));
+            const reason = input(stop, "停用标注理由");
+            const consent = input(stop, "确认停用全部 " + selected.length + " 条标注", "checkbox");
+            reason.oninput = () => { consent.checked = false; };
+            const message = el("small", "");
+            message.setAttribute("aria-live", "polite");
+            button(stop, "停用已存标注", async () => {
+              if (!consent.checked || !reason.value.trim() || [...reason.value.trim()].length > 512) {
+                message.textContent = "请填写 1 到 512 字的停用理由并确认。";
+                return;
+              }
+              await request("sourceNote", {operation:"stop_feedback", ...ref,
+                reason:reason.value.trim(), confirmed:true});
+              await reload();
+            });
+            stop.append(message);
+            row.append(stop);
+          } else row.append(el("small", "修订已满，无法单独停用标注。可通过变更记录状态停用整条记录。"));
           button(row, "用已存标注核对当前资料", async () => {
             reused.replaceChildren();
             let result;
