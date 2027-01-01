@@ -276,6 +276,35 @@ class Core:
                 return ticket
             return None
 
+    def _held(self, db, only=None):
+        """An incomplete lease set is not evidence of a free slot."""
+        from .inspection import ACTIVE
+        held = set()
+        groups = {}
+        args = (only,) if only is not None else ()
+        leases = "SELECT attempt,resource,generation FROM leases WHERE released IS NULL"
+        for attempt, key, generation in db.execute(leases + (" AND attempt=?" if args else ""), args):
+            integer(generation)
+            held.add(key)
+            groups.setdefault(attempt, set()).add(key)
+        active = """SELECT a.id,a.phase,a.revision,t.state,t.current_attempt,t.revision,t.spec,t.fingerprint
+                    FROM attempts a LEFT JOIN tasks t ON t.id=a.task WHERE a.ended IS NULL"""
+        for attempt, phase, revision, state, current, grant, body, fingerprint in db.execute(
+                active + (" AND a.id=?" if args else ""), args):
+            if (phase not in ACTIVE or phase != state or attempt != current or revision != grant
+                    or not isinstance(body, str) or digest(body.encode()) != fingerprint):
+                raise ValueError("unbound active attempt")
+            required = RESOURCES.get(json.loads(body).get("capability"))
+            keys = groups.pop(attempt, set())
+            if required == ():
+                if len(keys) != 1 or not keys <= {f"cpu:{n}" for n in range(self.slots)}:
+                    raise ValueError("invalid CPU slot")
+            elif not required or keys != set(required):
+                raise ValueError("incomplete active lease group")
+        if groups or (only is not None and not held):
+            raise ValueError("unbound active lease")
+        return held
+
     def _claim(self, db, task, node, pin, *, capability=None, expected_revision=None,
                node_capabilities=None, node_limit=None):
         db.row_factory = sqlite3.Row
@@ -312,7 +341,7 @@ class Core:
         if any(fetch(db, dep)[0]["state"] != "accepted" for dep in dependencies):
             return None
         resources = RESOURCES[spec["capability"]]
-        held = {r[0] for r in db.execute("SELECT resource FROM leases WHERE released IS NULL")}
+        held = self._held(db)
         if not resources:
             free = [f"cpu:{n}" for n in range(self.slots) if f"cpu:{n}" not in held]
             resources = free[:1]
@@ -391,8 +420,8 @@ class Core:
         return bool(rows) and all(released is None and valid_heartbeat(started, stamp, now)
                                   for started, stamp, released in rows)
 
-    @staticmethod
-    def _end(db, task, attempt, state, source, evidence_hash):
+    def _end(self, db, task, attempt, state, source, evidence_hash):
+        self._held(db, attempt)
         now = time.time_ns()
         if not Core._lease_clock_ok(db, attempt, now):
             raise ValueError("lease clock or release changed before stop")
@@ -415,6 +444,7 @@ class Core:
     def _dispatch(self, db, ticket, node, pin, data, session):
         db.row_factory = sqlite3.Row
         row, spec, active = self._worker(db, ticket)
+        self._held(db, ticket.attempt)
         if row["state"] != "admitted":
             raise ValueError("already dispatched or stopped")
         try:
@@ -434,6 +464,7 @@ class Core:
         with self._transaction(False) as db:
             db.row_factory = sqlite3.Row
             row, _, active = self._worker(db, ticket)
+            self._held(db, ticket.attempt)
             if row["state"] != "running" or (active["node"], active["pin"]) != (node, pin):
                 return False
             try:
@@ -448,6 +479,7 @@ class Core:
             row, _, _ = self._worker(db, ticket)
             if row["state"] not in ("running", "admitted"):
                 return False
+            self._held(db, ticket.attempt)
             now = time.time_ns()
             if not self._lease_clock_ok(db, ticket.attempt, now):
                 return False

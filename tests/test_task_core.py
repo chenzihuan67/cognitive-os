@@ -153,6 +153,32 @@ class Execution(Fixture):
         self.stop(ticket)
         self.assertFalse(self.core.resources(OWNER))
 
+    def test_missing_live_lease_cannot_open_a_second_lane_or_authorize_send(self):
+        task = self.add("first", TEXT)
+        other = self.add("other", INSTALL)
+        ticket = self.core.claim(task, NODE, PIN)
+        with self.core._transaction() as db:
+            db.execute("DELETE FROM leases WHERE attempt=?", (ticket.attempt,))
+        with self.assertRaises(ValueError):
+            self.reopen().claim(other, NODE, PIN)
+        with self.assertRaises(ValueError):
+            self.core.dispatch(ticket, NODE, PIN, b"sample", "session")
+        self.assertEqual(self.core.status(OWNER, task)["state"], "admitted")
+        self.assertEqual(self.core.status(OWNER, other)["state"], "queued")
+
+    def test_partial_lease_does_not_allow_heartbeat_or_completion(self):
+        ticket = self.start()
+        with self.core._transaction() as db:
+            db.execute("DELETE FROM leases WHERE resource='gpu:0'")
+        with self.assertRaises(ValueError):
+            self.core.heartbeat(ticket)
+        with self.assertRaises(ValueError):
+            self.core.dispatch_current(ticket, NODE, PIN)
+        with self.assertRaises(ValueError):
+            self.core.completed(ticket, NODE, PIN, "session", "out", b"answer")
+        self.assertEqual(self.core.status(OWNER, ticket.task)["state"], "running")
+        self.assertEqual(len(self.core.resources(OWNER)), 1)
+
     def test_cancel_before_and_after_dispatch(self):
         task = self.add("early")
         ticket = self.core.claim(task, NODE, PIN)
