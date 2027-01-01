@@ -589,7 +589,7 @@ def unresolved(instance, *, control_gpu_only=False):
     path = inspection.existing(instance)
     if path is not None:
         # No legacy companion may start engine work in a core instance.
-        return control_gpu_only or inspection.unresolved(path)
+        return control_gpu_only or inspection.update_unresolved(path)
     for filename,query in (('studio.sqlite3',"SELECT 1 FROM tasks WHERE state IN ('running','unknown') LIMIT 1"),
                            ('jobs.sqlite3',None)):
         if control_gpu_only and filename != 'jobs.sqlite3':

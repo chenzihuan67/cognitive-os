@@ -159,12 +159,18 @@ def jobs(path, *, details=False, installs_only=False):
 
 
 def unresolved(path):
-    """Read only execution metadata, never task inputs, model tags or workspace data."""
+    """Verify execution state including local parser receipts, without reading task payloads."""
     with readonly(path) as db:
         return unresolved_snapshot(path, db)
 
 
-def unresolved_snapshot(path, db):
+def update_unresolved(path):
+    """Update checks must not inspect engine identities, sessions or input hashes."""
+    with readonly(path) as db:
+        return unresolved_snapshot(path, db, metadata_only=True)
+
+
+def unresolved_snapshot(path, db, *, metadata_only=False):
     """Share the caller's read transaction with package projections."""
     for state, in db.execute("SELECT DISTINCT state FROM tasks"):
         if state not in STATES:
@@ -197,13 +203,20 @@ def unresolved_snapshot(path, db):
         OR (s.source='driver_completed') != (a.phase='review')
         OR length(s.evidence_hash)!=64 OR s.evidence_hash GLOB '*[^0-9a-f]*' LIMIT 1""").fetchone():
         raise ValueError("missing stop evidence")
-    for task, attempt, pin, session, ref, node, flow, proof in db.execute("""
-            SELECT a.task,a.id,a.pin,a.session_ref,a.input_hash,a.node,t.workflow,s.evidence_hash
-            FROM stops s JOIN attempts a ON a.id=s.attempt JOIN tasks t ON t.id=a.task
-            WHERE s.source='parser_rejected'"""):
-        if (flow != docs.FLOW or node != docs.NODE or not session
-                or proof != docs.rejection_digest(task, attempt, pin, session, ref)):
-            raise ValueError("invalid parser exit")
+    if db.execute("""SELECT 1 FROM stops s JOIN attempts a ON a.id=s.attempt
+            LEFT JOIN tasks t ON t.id=a.task WHERE s.source='parser_rejected'
+            AND (t.workflow IS NOT ? OR s.evidence_hash=?
+                 OR (a.phase='failed' AND a.error IS NOT s.source)
+                 OR (a.phase='cancelled' AND a.error IS NOT NULL)) LIMIT 1""", (docs.FLOW, "0"*64)).fetchone():
+        raise ValueError("invalid parser exit metadata")
+    if not metadata_only:
+        for task, attempt, pin, session, ref, node, flow, proof in db.execute("""
+                SELECT a.task,a.id,a.pin,a.session_ref,a.input_hash,a.node,t.workflow,s.evidence_hash
+                FROM stops s JOIN attempts a ON a.id=s.attempt JOIN tasks t ON t.id=a.task
+                WHERE s.source='parser_rejected'"""):
+            if (flow != docs.FLOW or node != docs.NODE or not session
+                    or proof != docs.rejection_digest(task, attempt, pin, session, ref)):
+                raise ValueError("invalid parser exit")
     # Keep the update gate metadata-only. The archive reader checks the
     # exact capability, session and receipt against the full event trail.
     slots = db.execute("SELECT slots FROM authority").fetchone()[0]

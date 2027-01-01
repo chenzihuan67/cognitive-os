@@ -935,6 +935,12 @@ offline_receipts.compare 对照独立留存的清单摘要，核对任务、请�
 
 关联原需求 07,08,15,16,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-54b / 55b · 更新检查恢复元数据边界
+
+R8 ae09225 核心 248 中 1 失败，单独复现 UpdateHold.test_no_engine_payload_access_or_writes。52a 新增的回执重算查询即使没有解析记录也会申请读取节点、版本、会话及输入摘要。更新入口改用只读元数据检查，保留结束、租约、工作流、停止类型、错误状态与摘要格式核对；完整绑定仍由常规 unresolved 与冷备验证。无记录与确有解析拒绝均用 SQLite 授权器验证禁读列、无写入，错误状态或全零证据阻塞。test_task_migration、test_v4_sources、test_a8_update_recovery_faults、test_ship_studio_hold 46 项和迁移 7/7 通过。未执行更新。
+
+关联原需求 02,30,37,39,41，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ae092253bfcc172c86054501e2ef3a9ad2eae72e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 54 修复更新门禁，跟进 R8。
+上一笔已回读提交 062b40a2ab9391aad34d9ef6178c127fb5722cbb。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续独立副本复验核心并汇总 R8，随后 36 跨用途评估。

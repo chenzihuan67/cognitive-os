@@ -417,7 +417,29 @@ class UpdateHold(Instance):
             db.execute("UPDATE leases SET released=1 WHERE attempt=?", (ticket.attempt,))
         self.assertEqual(self.hold(), "state_unavailable")
 
+    def test_update_after_parser_rejection_still_reads_only_metadata(self):
+        from cognitive_os.task_core import document_domain as docs
+        import time
+        self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        until = int(time.time()) + 600
+        info = docs.submit(self.core, "c"*32, kind="csv", content_bytes=b'a,b\n"broken',
+                           deadline=until, source_label="bad")
+        docs.authorize(self.core, info["task"], fingerprint=info["fingerprint"], pin=info["pin"],
+                       until=until, confirmed=True)
+        self.assertTrue(docs.execute(self.core, info["task"])["parser_rejected"])
+        self.assert_metadata_only()
+        with self.core._transaction() as db:
+            db.execute("UPDATE attempts SET error=NULL")
+        self.assertEqual(self.hold(), "state_unavailable")
+        with self.core._transaction() as db:
+            db.execute("UPDATE attempts SET error='parser_rejected'")
+            db.execute("UPDATE stops SET evidence_hash=?", ("0"*64,))
+        self.assertEqual(self.hold(), "state_unavailable")
+
     def test_no_engine_payload_access_or_writes(self):
+        self.assert_metadata_only()
+
+    def assert_metadata_only(self):
         import sqlite3
         from unittest.mock import patch
         connect = sqlite3.connect
