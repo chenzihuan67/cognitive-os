@@ -102,7 +102,7 @@ def main():
             adjust("范围回退", "恢复目标与退出条件")
             expect(active.get_by_label("修订目标")).to_have_value("未保存的方向")
             expect(active.get_by_label("确认本人调整此目标")).not_to_be_checked()
-            assert changes == ["goal_edit", "goal_check_change"]
+            assert changes == ["goal_edit", "goal_check_change"], changes
             page.once("dialog", lambda d: d.accept())
             page.route("**/api", lose, times=1)
             adjust("范围回退", "恢复目标与退出条件")
@@ -140,7 +140,7 @@ def main():
             expect(page.locator("#connection")).to_contain_text("已核对目标第 4 版，后续变更 0 次。未重发")
             assert len(impacts) == 1 and len(impacts[0]["branches"]) == 1 and not impacts[0]["records"]
             assert changes == ["goal_edit", "goal_check_change", "goal_restore", "goal_check_change",
-                               "goal_exit", "goal_check_change"]
+                               "goal_exit", "goal_check_change"], changes
             expect(box.locator("[data-goal-state=retired]")).to_have_count(1)
             page.reload()
             box.locator("summary").first.click()
@@ -211,6 +211,48 @@ def main():
             adjust("核对退出", "退出目标")
             assert "未保存" in prompts[-1]
             expect(active.get_by_label("修订退出条件")).to_have_value("未提交的条件")
+            consent.check()
+            box.get_by_label("新目标", exact=True).fill("异步登记")
+            box.get_by_label("退出条件", exact=True).fill("核对完成")
+            box.get_by_label("登记理由", exact=True).fill("另一条")
+            box.get_by_label("确认本人登记目标").check()
+            page.route("**/api", lose, times=1)
+            box.get_by_role("button", name="登记目标", exact=True).click()
+            expect(page.locator("#connection")).to_contain_text("本页保留请求编号")
+            request_id = sent[-1]
+            other = both.filter(has_text="当前目标 · 阅读 Book 6")
+            other.get_by_label("修订目标").fill("已核对 Book 6")
+            other.get_by_label("调整理由").fill("保存另一条")
+            other.get_by_label("确认本人调整此目标").check()
+            other.get_by_role("button", name="保存目标修订").click()
+            expect(box).to_contain_text("当前目标 · 已核对 Book 6")
+            expect(active.get_by_label("修订退出条件")).to_have_value("未提交的条件")
+            expect(active.get_by_label("调整理由")).to_have_value("核对退出")
+            expect(active.get_by_label("目标旧版")).to_have_value("2")
+            expect(consent).not_to_be_checked()
+            expect(box.get_by_label("新目标", exact=True)).to_have_value("异步登记")
+            box.get_by_role("button", name="只读核对上次登记").press("Enter")
+            expect(box).to_contain_text("已核对上次登记，未重发")
+            box.get_by_label("确认本人登记目标").check()
+            box.get_by_role("button", name="登记目标", exact=True).click()
+            expect(box.get_by_label("新目标", exact=True)).to_have_value("")
+            assert sent[-2:] == [request_id, request_id]
+            expect(both.filter(has_text="当前目标 · 异步登记")).to_have_count(1)
+            page.once("dialog", cancel_exit)
+            page.locator("#overviewRefresh").press("Enter")
+            assert "目标或记录输入" in prompts[-1]
+            expect(active.get_by_label("修订目标")).to_be_focused()
+            expect(active.get_by_label("修订退出条件")).to_have_value("未提交的条件")
+            app.local_request("sourceNote", dict(operation="goal_edit", id=goal["id"],
+                expected=goal["entry_digest"], confirmed=True, content=title, exit_rule="其他页决定", reason="并发"))
+            box.get_by_label("新目标", exact=True).fill("检查版本")
+            box.get_by_label("退出条件", exact=True).fill("独立核实")
+            box.get_by_label("登记理由", exact=True).fill("重新打开")
+            box.get_by_label("确认本人登记目标").check()
+            box.get_by_role("button", name="登记目标", exact=True).click()
+            expect(active.get_by_label("修订退出条件")).to_have_value("其他页决定")
+            expect(active.get_by_label("调整理由")).to_have_value("")
+            expect(page.get_by_text("部分记录版本已变化", exact=False)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not core.resources("owner")
         finally:

@@ -3169,7 +3169,48 @@ async function documentsPanel(list, revisions) {
     const lookup = el("div", "");
     lookup.setAttribute("aria-live", "polite");
     row.append(lookup);
+    const draftId = "goal:" + (item?.id ?? "new");
+    const draft = revisions.get(draftId);
+    const initialContent = content?.value;
+    const initialRule = rule?.value;
     let pendingGoal;
+    function showLookup(check) {
+      lookup.replaceChildren(el("small", "上次未确认的" + (item ? "分支" : "登记") + " · " + check.content +
+        " · 退出条件 " + check.exit_rule + " · 理由 " + check.reason));
+      const result = el("small", "");
+      button(lookup, "只读核对上次登记", async () => {
+        result.textContent = "";
+        try {
+          const found = await request("sourceNote", check);
+          if (!found.read_only) throw Error();
+          result.textContent = "已核对上次登记，未重发。目标 " + found.id.slice(0,8) + " · " +
+            (found.status === "retired" ? "已退出" : "有效") + " · 共 " + found.versions +
+            " 版。核对的是上次提交，未保存后续输入。";
+        } catch {
+          result.textContent = "未能确认上次登记。请先核对目标清单，不要据此重复登记。";
+        }
+      });
+      lookup.append(result);
+    }
+    if (draft && draft.digest === item?.entry_digest) {
+      if (editable) {
+        content.value = draft.content;
+        rule.value = draft.rule;
+      }
+      reason.value = draft.reason;
+      pendingGoal = draft.pendingGoal;
+      if (pendingGoal?.check) showLookup(pendingGoal.check);
+      goalsPanel.open = true;
+      row.append(el("small", "已保留本页目标输入，未提交。请重新核对并确认。"));
+      revisions.delete(draftId);
+    }
+    const anchor = content || reason;
+    revisionChecks.set(anchor, () => {
+      if (!pendingGoal && !reason.value && content?.value === initialContent && rule?.value === initialRule)
+        return null;
+      return {id:draftId, digest:item?.entry_digest, content:content?.value, rule:rule?.value,
+        reason:reason.value, pendingGoal, version:row.querySelector("select")?.value};
+    });
     async function decide(action, values={}) {
       if (!consent.checked || [reason.value, ...Object.values(values)].some(v =>
         !String(v).trim() || [...String(v).trim()].length > 512)) {
@@ -3214,22 +3255,8 @@ async function documentsPanel(list, revisions) {
         if (payload.request) {
           const check = {operation:"goal_lookup", action, ...ref, ...values,
             reason:payload.reason, request:payload.request};
-          lookup.replaceChildren(el("small", "上次未确认的" + (item ? "分支" : "登记") + " · " + check.content +
-            " · 退出条件 " + check.exit_rule + " · 理由 " + check.reason));
-          const result = el("small", "");
-          button(lookup, "只读核对上次登记", async () => {
-            result.textContent = "";
-            try {
-              const found = await request("sourceNote", check);
-              if (!found.read_only) throw Error();
-              result.textContent = "已核对上次登记，未重发。目标 " + found.id.slice(0,8) + " · " +
-                (found.status === "retired" ? "已退出" : "有效") + " · 共 " + found.versions +
-                " 版。核对的是上次提交，未保存后续输入。";
-            } catch {
-              result.textContent = "未能确认上次登记。请先核对目标清单，不要据此重复登记。";
-            }
-          });
-          lookup.append(result);
+          pendingGoal.check = check;
+          showLookup(check);
           status.textContent = "目标登记未确认，未自动重发。本页保留请求编号，原样重试不会重复登记。刷新后请先核对目标清单。";
           return;
         }
@@ -3248,6 +3275,7 @@ async function documentsPanel(list, revisions) {
       } finally {
         for (const field of row.querySelectorAll("input,select")) field.disabled = false;
       }
+      revisionChecks.delete(anchor);
       await reload();
       const fresh = document.getElementById("ownerGoals");
       if (fresh) fresh.open = true;
@@ -3272,6 +3300,7 @@ async function documentsPanel(list, revisions) {
           versions[i+1] = "第 " + (i+1) + " 版 · " + step.content.slice(0, 32);
       });
       const version = options(row, "目标旧版", versions);
+      if (draft?.digest === item.entry_digest && Object.hasOwn(versions, draft.version)) version.value = draft.version;
       const preview = el("div", "", "row");
       preview.setAttribute("aria-live", "polite");
       function compareGoal() {
@@ -5814,7 +5843,7 @@ function stopReview(item, task) {
 
 function pendingRevisions() {
   const edits = new Map();
-  for (const field of rows.querySelectorAll("textarea")) {
+  for (const field of [...rows.querySelectorAll("textarea"), ...rows.querySelectorAll("input")]) {
     const edit = revisionChecks.get(field)?.();
     if (edit) edits.set(field, edit);
   }
@@ -6024,8 +6053,10 @@ async function reload(discard = false) {
 refresh.addEventListener("click", () => {
   if (busy || refresh.disabled) return;
   const edits = [...pendingRevisions().keys()];
+  const goals = edits.some(field => field.closest("#ownerGoals"));
   if (edits.length && !window.confirm("刷新会清空 " + edits.length +
-      " 处记录修订输入。取消可返回第一处核对正文和理由。仍要刷新吗？")) {
+      (goals ? " 处目标或记录输入，含可能需要核对的登记编号。" : " 处记录修订输入。") +
+      "取消可返回第一处核对。仍要刷新吗？")) {
     const field = edits[0];
     for (let node = field.parentElement; node && node !== rows; node = node.parentElement)
       if (node.tagName === "DETAILS") node.open = true;
