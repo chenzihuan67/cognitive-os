@@ -298,6 +298,22 @@ class Driver(Fixture):
         self.core.authorize(OWNER, task, local.NODE, local.pin(), self.until)
         return task
 
+    def test_local_pin_failure_after_claim_rolls_back_before_any_store(self):
+        from cognitive_os.task_core import local
+        task = self.schedule()
+        before = self.core.events(OWNER, task)
+        measured = local.pin()
+        with patch.object(local, "pin", side_effect=[measured, OSError("measurement unavailable")]):
+            with self.assertRaises(OSError):
+                local.execute(self.core, task, [37, 9], self.fail)
+        self.assertEqual(self.reopen().events(OWNER, task), before)
+        self.assertFalse(self.reopen().resources(OWNER))
+        with patch.object(local, "pin", side_effect=[measured, digest(b"changed")]):
+            self.assertIsNone(local.execute(self.core, task, [37, 9], self.fail))
+        self.assertEqual(self.reopen().status(OWNER, task)["state"], "failed")
+        self.assertEqual(self.reopen().events(OWNER, task)[-2][2], "not_sent")
+        self.assertFalse(self.reopen().resources(OWNER))
+
     def test_actual_local_work_with_reopen_and_readback(self):
         from cognitive_os.task_core import local
         task = self.schedule()

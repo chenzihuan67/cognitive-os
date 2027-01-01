@@ -199,13 +199,13 @@ class Execution(OwnerFixture):
         from unittest.mock import patch
         from cognitive_os.task_core import local
         execute = self.ready()
-        original = Core.claim
+        original = Core.claim_dispatch
 
         def renew(core, task, node, pin, **kwargs):
             self.core.authorize(cpu.OWNER, task, node, pin, self.until)
             return original(core, task, node, pin, **kwargs)
 
-        with patch.object(Core, "claim", renew), patch.object(local, "calculate", wraps=local.calculate) as run:
+        with patch.object(Core, "claim_dispatch", renew), patch.object(local, "calculate", wraps=local.calculate) as run:
             self.web(execute, 400)
             run.assert_not_called()
         status = self.core.status(cpu.OWNER, execute["task"])

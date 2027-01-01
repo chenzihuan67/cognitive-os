@@ -2383,6 +2383,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 10,16,21,23,30,35,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-11o / 15f / 52l · 差值与对话执行前复核失败不再消耗尝试
+
+修复前两个注入用例均失败，差值第二次测量读错遗留 admitted，对话许可读取失败产生领取与取消事件。差值二次测量纳入事务，读错回滚，实测摘要不同仍记 not_sent。对话在许可变更共用锁内重新核对，随后领取分派同笔提交，发送前仍核对。test_task_core、test_v4_dialogue、test_task_writes、test_b3_dialogue、test_v4_compare、test_v4_nodes、test_v4_budget、test_v4_continuation 共 97 项通过，含审批版本竞争。
+
+关联原需求 02,16,22,23,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 d59f5e9ab06ab59df347c0f6aeb17aee7720c27b。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核差值和对话的双重执行校验与事务边界。
+上一笔已回读提交 65916b527da0f13b6060e63375888abe2cb49f2d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。启动 R27 独立综合回归，并继续复核接力、远程协议及失败恢复。

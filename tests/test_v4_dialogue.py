@@ -197,17 +197,30 @@ class DialogueHTTP(unittest.TestCase):
                              ancestors=[str(i) for i in range(count//2, 0, -1)],
                              cutoff="turns" if count == 17 else "bytes"))
 
+    def test_permission_read_failure_does_not_consume_or_cancel_the_turn(self):
+        self.env.app.dialogue_engine = self.env.engine
+        task = self.ready()["task"]
+        core = self.env.core
+        before = core.events(dialogue.OWNER, task)
+        with patch.object(dialogue, "require_permission", side_effect=[{}, OSError("read failed")]):
+            with self.assertRaises(OSError):
+                dialogue.execute_turn(core, task, runner=self.fail, engine=self.env.engine)
+        self.assertEqual(core.events(dialogue.OWNER, task), before)
+        self.assertEqual(self.post("inspect", task=task)["state"], "queued")
+        self.assertFalse(core.resources(dialogue.OWNER))
+        self.assertFalse(self.env.calls)
+
     def test_revision_replaced_before_claim(self):
         self.env.app.dialogue_engine = self.env.engine
         step = self.ready()
         data = self.post("inspect", task=step["task"])
-        claim = Core.claim
+        claim = Core.claim_dispatch
 
         def renew(core, task, *args, **kwargs):
             core.authorize(dialogue.OWNER, task, dialogue.NODE, data["pin"], self.env.until)
             return claim(core, task, *args, **kwargs)
 
-        with patch.object(Core, "claim", renew):
+        with patch.object(Core, "claim_dispatch", renew):
             self.post("execute", 400, **step)
         self.assertEqual(self.post("inspect", task=step["task"])["revision"], 2)
         self.assertFalse(self.env.calls)

@@ -323,18 +323,15 @@ def execute_turn(core, task, *, runner, messages=None, expected_revision=None, e
     with readonly(core.path) as db:
         _, spec = fetch(db, task)
     prompt_bytes = _read(_obj_path(core.path, "prompts", spec["input_ref"]), spec["input_hash"])
-    ticket = core.claim(task, NODE, info["pin"], capability=CAPABILITY,
-                        expected_revision=info["revision"] if expected_revision is None else expected_revision)
-    if ticket is None:
-        return None
     session = uuid4().hex
     with selecting(core.path):
-        try:
-            require_permission(core.path, info, engine=engine)
-        except (OSError, ValueError):
-            core.cancel(OWNER, task)
-            raise
-        if not core.dispatch(ticket, NODE, info["pin"], prompt_bytes, session):
+        # Permission updates take the same host lock. Do not cancel another
+        # worker's attempt if this check fails before we claim anything.
+        require_permission(core.path, info, engine=engine)
+        revision = info["revision"] if expected_revision is None else expected_revision
+        ticket = core.claim_dispatch(task, NODE, info["pin"], data=prompt_bytes, session=session,
+                                     capability=CAPABILITY, expected_revision=revision)
+        if ticket is None:
             return None
     try:
         from .. import performance
