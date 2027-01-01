@@ -146,8 +146,15 @@ def _verify_edits(body):
     """Replay the immutable prefixes of a cited note before any status changes."""
     original = dict(body)
     edits = original.pop("edits")
-    if not original.get("citation") or type(edits) is not list or not 1 <= len(edits) <= 32:
+    if not original.get("citation") or type(edits) is not list or not 1 <= len(edits) <= 33:
         raise ValueError("invalid note history")
+    # An existing note may have used all 32 revisions to save feedback.
+    # Reserve one final transition solely for withdrawing those labels.
+    if len(edits) == 33:
+        last = edits[-1]
+        if (type(last) is not dict or not last.get("feedback") or not body.get("retrieval")
+                or "restored_from" in last or "feedback" in body or last.get("content") != body["content"]):
+            raise ValueError("final revision reserved for stopping feedback")
     if original["status"] != "active":
         history = original.pop("status_history", [])
         if not history or history[0]["status"] != "active":

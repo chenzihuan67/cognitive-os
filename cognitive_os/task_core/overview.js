@@ -4133,10 +4133,11 @@ async function documentsPanel(list, revisions) {
           });
           audit.append(report);
           row.append(audit);
-          if (edits.length < 32) {
+          {
             const stop = el("details", "");
             stop.append(el("summary", "单独停用这组标注"), el("small",
-              "仅停止本记录的标注复用与补标。保留正文、原件、检索别名、目标和历史。以后可重新标注。"));
+              "仅停止本记录的标注复用与补标。保留正文、原件、检索别名、目标和历史。" +
+              (edits.length >= 31 ? "本记录停用后将没有修订空间，无法在本记录重新标注。" : "以后可重新标注。")));
             const reason = input(stop, "停用标注理由");
             const consent = input(stop, "确认停用全部 " + selected.length + " 条标注", "checkbox");
             reason.oninput = () => { consent.checked = false; };
@@ -4156,7 +4157,7 @@ async function documentsPanel(list, revisions) {
             });
             stop.append(message);
             row.append(stop);
-          } else row.append(el("small", "修订已满，无法单独停用标注。可通过变更记录状态停用整条记录。"));
+          }
           async function showReuse(page=1, snapshot) {
             reused.replaceChildren();
             let result;

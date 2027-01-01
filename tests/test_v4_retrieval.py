@@ -152,6 +152,47 @@ class Retrieval(unittest.TestCase):
         with self.assertRaises(PermissionError):
             trial(labels)
 
+    def filled_note(self):
+        note = self.post(**self.args)
+        for i in range(31):
+            note = self.post(operation="revise", id=note["id"], expected=note["entry_digest"],
+                             content=f"核对技术语境 {i}", confirmed=True, reason="复查")
+        return note
+
+    def test_stop_feedback_survives_full_revision_history(self):
+        from cognitive_os.task_core import cognition
+        note = self.filled_note()
+        for i, text in enumerate(("ranking query", "ranking retrieval", "红外信号", "红外光谱")):
+            self.accept(f"doc{i}", "IR " + text)
+        ref = dict(id=note["id"], expected=note["entry_digest"])
+        sample = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="ranking" in h["text"]) for h in sample["additional"]]
+        saved = self.post(operation="start_sample", labels=labels, reason="试算", confirmed=True, **ref)
+        ref["expected"] = saved["entry_digest"]
+        with self.assertRaises(ValueError):
+            self.post(operation="revise", content="普通改写", confirmed=True, reason="检查上限", **ref)
+        stopped = self.post(operation="stop_feedback", confirmed=True, reason="停止", **ref)
+        self.assertEqual(len(stopped["edits"]), 33)
+        self.assertEqual(stopped["content"], saved["content"])
+        self.assertNotIn("feedback", stopped)
+        self.assertEqual(stopped["status"], "active")
+        check = self.post(operation="check_feedback_stop", reason="停止", **ref)
+        self.assertEqual((check["version"], check["later"]), (34, 0))
+        ref["expected"] = stopped["entry_digest"]
+        with self.assertRaises(PermissionError):
+            self.post(operation="reuse_alias", page=1, **ref)
+        with self.assertRaises(ValueError):
+            self.post(operation="start_sample", labels=labels, reason="不得恢复", confirmed=True, **ref)
+        past = self.post(operation="past_label", version=33, position=0, previous=saved["entry_digest"], **ref)
+        self.assertEqual(past["relevant"], labels[0]["relevant"])
+        cold = self.root / "full-history"
+        anchor = instance_archive.build(self.config.parent, cold)
+        instance_archive.build(cold, self.root / "restored", anchor)
+        for change in (dict(content="改写"), dict(feedback=saved["feedback"])):
+            with self.assertRaises(ValueError):
+                cognition._verify_edits(dict(stopped, **change))
+
     def test_frozen_labels_transfer_to_later_documents_then_exit(self):
         rule = self.post(**self.args)
         ref = dict(id=rule["id"], expected=rule["entry_digest"])

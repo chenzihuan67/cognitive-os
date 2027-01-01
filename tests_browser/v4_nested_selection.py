@@ -11,7 +11,7 @@ def main():
     env = Retrieval()
     try:
         env.setUp()
-        note = env.post(**env.args)
+        note = env.filled_note()
         ref = dict(id=note["id"], expected=note["entry_digest"])
         for i, prefix in enumerate(("cat", "dog")):
             for word in ("longalpha", "longbeta", "longgamma"):
@@ -24,7 +24,8 @@ def main():
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
             try:
-                page = browser.new_page(viewport={"width": 320, "height": 830})
+                context = browser.new_context(viewport={"width": 320, "height": 830})
+                page = context.new_page()
                 page.goto(env.origin + "#" + env.key)
                 panel = page.locator("#documentPanel")
                 panel.get_by_text("检验选择方法的表现", exact=True).press("Enter")
@@ -63,8 +64,17 @@ def main():
                 toggle.press("Enter")
                 why.press("Enter")
                 assert env.post(operation="list")["notes"][0]["entry_digest"] == saved["entry_digest"]
-                env.post(operation="stop_feedback", id=note["id"], expected=saved["entry_digest"],
-                         confirmed=True, reason="停用")
+                other = page.context.new_page()
+                other.goto(env.origin + "#" + env.key)
+                second = other.locator("#documentPanel")
+                second.get_by_text("单独停用这组标注", exact=True).press("Enter")
+                expect(second).to_contain_text("无法在本记录重新标注")
+                second.get_by_label("停用标注理由").fill("停止复用")
+                second.get_by_label("确认停用全部 6 条标注").check()
+                second.get_by_role("button", name="停用已存标注").press("Enter")
+                expect(second).to_contain_text("修订历史 · 当前第 34 版")
+                expect(second).not_to_contain_text("已长期保存 6 条标注")
+                other.close()
                 peer.press("Enter")
                 expect(panel.locator("div:focus")).to_contain_text("标注或原件未核对")
                 expect(panel.locator("div:focus")).not_to_contain_text(sample["additional"][pos]["text"])
