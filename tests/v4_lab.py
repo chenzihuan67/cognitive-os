@@ -1,0 +1,97 @@
+"""Local research workbench for approved synthetic examples only. No real engine."""
+import argparse
+from contextlib import contextmanager
+from pathlib import Path
+import re
+import subprocess
+from threading import Thread
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, cpu, dialogue, document_domain, inspection, installation
+from cognitive_os.task_core.nodes import Principal
+from cognitive_os.task_core.owner_session import OwnerSession
+from cognitive_os.vault_candidate import plain
+from init_instance import initialize
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = (cpu, installation, dialogue, document_domain)
+
+
+def base_revision():
+    revision = subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT,
+                                       text=True, timeout=10).strip()
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("需要明确的开发提交")
+    return revision
+
+
+def prepare(root, *, create, revision):
+    root = root.absolute()
+    if (root == ROOT or ROOT in root.parents or root in ROOT.parents
+            or root.name.casefold() in ("data", "unverified") or root.resolve() != root):
+        raise ValueError("请指定仓库外独立实验目录")
+    plain(root.parent)
+    marker = root / "V4-LAB"
+    directory = root / "workspace"
+    expected = ("isolated-v4-lab-v1 " + revision + "\n").encode("ascii")
+    if create:
+        root.mkdir(mode=0o700)
+        core = Core(initialize(directory), "owner")
+        for module in WORKFLOWS:
+            core.workflow("owner", module.FLOW, module.PROJECT, module.GOAL)
+        with marker.open("xb") as stream:
+            stream.write(expected)
+    if (not plain(marker).is_file() or marker.stat().st_nlink != 1 or marker.read_bytes() != expected):
+        raise ValueError("实验实例或开发提交不匹配")
+    config = plain(directory / "instance.toml")
+    if not config.is_file() or config.stat().st_nlink != 1 or config.read_bytes() != b"schema_version = 1\n":
+        raise ValueError("非空白实验配置")
+    path = plain(directory / ".cognitive-os" / "tasks.sqlite3")
+    if not all(module.enabled(path) for module in WORKFLOWS):
+        raise ValueError("实验工作流不完整")
+    with inspection.readonly(path) as db:
+        if inspection.verify(db) != ("owner", 1):
+            raise ValueError("实验权威不匹配")
+    return directory
+
+
+@contextmanager
+def serve(root, *, create, butler):
+    revision = base_revision()
+    directory = prepare(root, create=create, revision=revision)
+    with ship.workspaces(directory, directory.parent, remote_port=0, observe_performance=False) as workspace:
+        http, url, remote, _ = workspace
+        if remote is not None or http.server_address[0] != "127.0.0.1":
+            raise PermissionError("需要纯本机工作台")
+        app = http.remote_access.app
+        with OwnerSession(app.path, revision=revision, principal=Principal("lab", "local")) as owner:
+            if butler:
+                app.owner_session = owner
+            thread = Thread(target=http.serve_forever, args=(0.05,))
+            thread.start()
+            try:
+                yield url
+            finally:
+                owner.stop()
+                http.shutdown()
+                thread.join()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--new", type=Path, help="create a new lab outside the checkout")
+    group.add_argument("--reopen", type=Path, help="reopen this lab at the same base revision")
+    parser.add_argument("--butler", action="store_true", help="offer manually selected local calculations")
+    args = parser.parse_args()
+    try:
+        with serve(args.new or args.reopen, create=args.new is not None, butler=args.butler) as url:
+            print("仅限获准合成资料。实例保留在磁盘。不要分享会话链接。", flush=True)
+            print(url, flush=True)
+            input("按回车退出，已派发计算可能继续至结束。")
+    except (KeyboardInterrupt, EOFError):
+        pass
+
+
+if __name__ == "__main__":
+    main()

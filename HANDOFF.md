@@ -997,6 +997,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 23,24,26,27,28,30，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-12b / 58b · 空白实验工作台与跨进程重开
+
+[本机隔离工作台](docs/research/V4-PREFLIGHT.md) 提供 tests.v4_lab 启动方式。新建专用目录、同基线重开、会话互斥，默认关闭管家且不挂载真实模型或外部服务。test_v4_lab、test_v4_portability、test_v4_preflight 共5通过。Chromium v4_lab 在中文空格目录，两次独立进程及浏览器上下文核实 320px 登记目标、提交授权执行、退出、按原编号重开、独立验收和历史。只限合成实验，Git 基线标记不能证明完整性；非 Windows、真实用途或全路径 E3。发现默认差值任务验收后缺下载，接续修复。
+
+关联原需求 05,15,16,27,32,33,38,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 96619459bffb72885bb107c459a3b6ff5ceecc31。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 12/58 合并隔离工作台启动及跨进程复开验收。
+上一笔已回读提交 c79a4c735dda7de09e7569ad5bf05c3d99ec2ad9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 10 默认差值成果导出，核对项目及全局访问边界。

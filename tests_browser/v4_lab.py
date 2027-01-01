@@ -1,0 +1,82 @@
+"""Cold reopen the manual research launcher, with a new browser profile and server process."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+from subprocess import PIPE, Popen
+import sys
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import expect, sync_playwright
+
+
+@contextmanager
+def opened(browser, lab, mode, *args):
+    with Popen([sys.executable, "-B", "-m", "tests.v4_lab", mode, str(lab), *args],
+               stdin=PIPE, stdout=PIPE, text=True) as child:
+        try:
+            assert "仅限获准合成资料" in child.stdout.readline()
+            url = child.stdout.readline().strip()
+            assert url.startswith("http://127.0.0.1:") and "/#" in url
+            page = browser.new_page(viewport={"width": 320, "height": 840})
+            page.set_default_timeout(10000)
+            page.goto(url)
+            expect(page.get_by_label("被减数")).to_be_visible()
+            yield page
+            page.close()
+        finally:
+            try:
+                child.communicate("\n", timeout=15)
+            except Exception:
+                child.kill()
+                child.wait()
+                raise
+        assert child.returncode == 0
+
+
+def main():
+    with TemporaryDirectory() as root, sync_playwright() as pw:
+        lab = Path(root) / "空白 实验"
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            with opened(browser, lab, "--new", "--butler") as page:
+                expect(page.locator("#ownerSession")).to_be_visible()
+                expect(page.locator("#dialoguePanel")).to_contain_text("当前无已许可模型")
+                expect(page.locator("#modelCenterPanel")).to_be_visible()
+                goals = page.locator("#ownerGoals")
+                goals.locator("summary").first.click()
+                goals.get_by_label("新目标").fill("复核样本")
+                goals.get_by_label("退出条件", exact=True).fill("完成计算")
+                goals.get_by_label("登记理由").fill("独立复核")
+                goals.get_by_label("确认本人登记目标").check()
+                goals.get_by_role("button", name="登记目标").click()
+                expect(goals).to_contain_text("当前目标 · 复核样本")
+                page.get_by_label("被减数").fill("84")
+                page.get_by_label("减数", exact=True).fill("37")
+                page.get_by_role("button", name="提交差值计算").click()
+                for action in ("确认授权一次", "执行已授权计算"):
+                    page.get_by_role("button", name="核对计算", exact=True).click()
+                    page.get_by_role("button", name=action, exact=True).click()
+                pending = page.locator("[data-state=review]")
+                expect(pending).to_have_count(1)
+                task = pending.get_attribute("data-calculation")
+                assert task
+            with opened(browser, lab, "--reopen") as page:
+                expect(page.locator("#ownerSession")).to_have_count(0)
+                goals = page.locator("#ownerGoals")
+                goals.locator("summary").first.click()
+                expect(goals).to_contain_text("当前目标 · 复核样本")
+                expect(page.locator("[data-state=review]")).to_have_attribute("data-calculation", task)
+                page.get_by_role("button", name="核对计算", exact=True).click()
+                page.get_by_label("独立核算的预期值").fill("47")
+                page.get_by_role("button", name="确认验收", exact=True).click()
+                expect(page.locator("[data-state=accepted]")).to_have_attribute("data-calculation", task)
+                page.get_by_role("button", name="查看验收历史").click()
+                expect(page.get_by_text("授权第 1 版 · 验收通过")).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            browser.close()
+    print("V4_LAB_REOPEN_OK")
+
+
+if __name__ == "__main__":
+    main()
