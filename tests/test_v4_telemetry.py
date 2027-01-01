@@ -81,6 +81,32 @@ class Telemetry(unittest.TestCase):
         self.assertIsNone(gpu["power_w"])
         self.assertEqual(perf["tasks"]["gpu_attribution"], "unknown")
 
+    def test_older_task_outside_recent_window_without_device_probe(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import cpu
+        self.core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        tasks = []
+        for i in range(11):
+            item = cpu.command(self.core.path, dict(operation="submit", request=f"{i:032x}", values=[9, i],
+                                                     deadline=self.now+900))
+            auth = cpu.command(self.core.path, dict(operation="authorize", task=item["task"], confirmed=True,
+                                                    fingerprint=item["fingerprint"], pin=item["pin"], until=self.now+900))
+            tasks.append(cpu.command(self.core.path, dict(operation="execute", task=item["task"],
+                             revision=auth["revision"], fingerprint=item["fingerprint"])))
+        first = tasks[0]["task"]
+        self.assertNotIn(first, str(telemetry.query(self.core.path, limit=10)["tasks"]["recent_runs"]))
+        before = self.core.path.read_bytes()
+        with patch.object(telemetry, "gpu_snapshot", side_effect=AssertionError("not device scope")):
+            result = self.app.local_request("performanceQuery", dict(task=first))
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["recent_runs"][0]["attempt"], tasks[0]["attempt"])
+        self.assertNotIn("device", result)
+        self.assertNotIn("values", str(result))
+        self.assertEqual(self.core.path.read_bytes(), before)
+        for bad in (dict(task=None), dict(task="missing"), dict(task=first, limit=True), dict(task=first, role="host")):
+            with self.assertRaises(ValueError):
+                self.app.local_request("performanceQuery", bad)
+
     def test_single_authority_read_and_clock_regression(self):
         from unittest.mock import patch
         from cognitive_os.task_core import cpu, inspection

@@ -39,6 +39,9 @@ class OfficialClient(unittest.TestCase):
                 reply = await app.call_tool("task_core_list_jobs", args)
                 self.assertEqual(json.loads(reply[0].text), expected)
                 self.assertIs(expected["truncated"], more)
+                task = expected["tasks"][0]["id"]
+                timing = await app.call_tool("task_core_performance", dict(task=task))
+                self.assertEqual(json.loads(timing[0].text), self.app.local_request("performanceQuery", dict(task=task)))
                 args = dict(cursor=expected["next_cursor"])
         asyncio.run(check())
 
@@ -80,6 +83,11 @@ class OfficialClient(unittest.TestCase):
             result = self.app.local_request("cpuTask", dict(operation="execute", task=task, revision=61,
                                                             fingerprint=owner["fingerprint"]))
             self.assertEqual(result["result"], 47)
+            self.assertIn("task", available["task_core_performance"].inputSchema["properties"])
+            timing = await client.call_tool("task_core_performance", dict(task=task))
+            self.assertEqual(timing.structuredContent, self.app.local_request("performanceQuery", dict(task=task)))
+            self.assertEqual(timing.structuredContent["recent_runs"][0]["attempt"], result["attempt"])
+            self.assertNotIn(other["task"], str(timing.structuredContent))
             receipt = await client.call_tool("task_core_receipt", {"task": task})
             self.assertEqual(receipt.structuredContent["digest"], result["artifact_digest"])
             events = []

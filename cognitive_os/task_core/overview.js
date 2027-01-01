@@ -392,6 +392,16 @@ function finishNavigation(list) {
   }
 }
 
+function appendRunTimes(history, runs) {
+  for (const run of runs) {
+    const elapsed = Number.isFinite(run.elapsed_ms) ? run.elapsed_ms + " 毫秒" : "时长未知";
+    const phase = run.phase === "review" ? "已交回结果" : labels[run.phase] || run.phase;
+    history.append(el("p", run.node + " · 本次尝试 " + phase + " · " + elapsed),
+      el("small", "任务 " + run.task + " · 当前" + (labels[run.task_state] || run.task_state)),
+      el("small", "尝试 " + run.attempt));
+  }
+}
+
 function workbenchPanel(list, wb, tasks) {
   const panel = el("article", "", "card");
   const nodes = Array.isArray(wb.nodes) && wb.nodes.length
@@ -427,13 +437,7 @@ function workbenchPanel(list, wb, tasks) {
     history.id = "attemptTiming";
     history.append(el("summary", "任务耗时 · 最近 " + runs.length + " 次尝试"),
       el("small", "从领取到确认停止的时间，可能包含等待。未结束或时钟异常时不显示时长。"));
-    for (const run of runs) {
-      const elapsed = Number.isFinite(run.elapsed_ms) ? run.elapsed_ms + " 毫秒" : "时长未知";
-      const phase = run.phase === "review" ? "已交回结果" : labels[run.phase] || run.phase;
-      history.append(el("p", run.node + " · 本次尝试 " + phase + " · " + elapsed),
-        el("small", "任务 " + run.task + " · 当前" + (labels[run.task_state] || run.task_state)),
-        el("small", "尝试 " + run.attempt));
-    }
+    appendRunTimes(history, runs);
     panel.append(history);
   }
   const budget = wb.metrics?.host_budget;
@@ -2587,6 +2591,25 @@ async function reload() {
           item.append(el("small", "上次阶段 · " + (stages[progress.phase] || "未知") +
             "。最近下载记录 · " + amount + "。未确认停止，请先核对引擎。记录不代表可续传或已经安装。"));
         }
+      }
+      if (data.workbench && task.current_attempt) {
+        const timing = el("div", "", "row");
+        timing.setAttribute("aria-live", "polite");
+        button(item, "查看本任务耗时", async () => {
+          timing.replaceChildren();
+          try {
+            const data = await request("performanceQuery", {task:task.id});
+            if (data.scope !== "task" || data.task !== task.id || data.state !== task.state ||
+                data.recent_runs[0]?.attempt !== task.current_attempt ||
+                data.recent_runs.some(r => r.task !== task.id || r.task_state !== task.state)) throw Error();
+            timing.append(el("small", "本任务共 " + data.count + " 次尝试。耗时从领取到确认停止，包含等待。单任务 GPU 和实际费用未知。"));
+            appendRunTimes(timing, data.recent_runs);
+            button(timing, "收起本任务耗时", async () => timing.replaceChildren());
+          } catch {
+            timing.textContent = "任务已改变或耗时未能核对，请刷新。";
+          }
+        });
+        item.append(timing);
       }
       if (data.workbench && nextStepHints[task.state]) {
         item.append(el("small", nextStepHints[task.state]));

@@ -1311,6 +1311,12 @@ Codex v2 单答复离线子集同时核对 full 与 notLoaded、线程轮次、�
 
 关联原需求 18,23,26,29,31,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-26e / 44f · 按任务回查尝试耗时
+
+工作台任务卡、MCP 标准输入输出与 FastMCP 共用按任务查询。仅取原账本内指定任务的尝试、总数和时长，不查整机读数，不回显输入或推断成本。界面复核任务现状与最近尝试编号。test_v4_telemetry、test_v4_mcp_client、test_task_mcp、test_t4_workbench、test_b5_b7_telemetry_collab 共 18 项，JS 411、Chromium task_core_workbench 通过。含第 11 项以前的尝试、320 像素键盘操作。MCP 注解警告仍在。
+
+关联原需求 15,23,24,26,31,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 6fb52486351f6817c334229107938594ab5f0aae。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 26/44 任务状态和使用者可复核的监控查询。
+上一笔已回读提交 c0a92c9e7c639851c42fa9f99ee82d0006d8aca0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 46/48 资料和任务控件触屏、键盘与小视口实测。

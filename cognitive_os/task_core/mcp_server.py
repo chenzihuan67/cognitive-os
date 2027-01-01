@@ -117,10 +117,11 @@ def _tool_specs(allow_cpu_submit):
         },
         {
             "name": "task_core_performance",
-            "description": "Versioned read-only telemetry query (observed vs unknown GPU/cost/task metrics).",
+            "description": "Read observed telemetry. With task, return only its latest attempts and total count. Task GPU use and cost are unknown.",
             "inputSchema": {
                 "type": "object",
-                "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 200}},
+                "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 200},
+                               "task": {"type": "string"}},
                 "additionalProperties": False,
             },
         },
@@ -211,9 +212,7 @@ class TaskCoreMCPServer:
                 raise ValueError("unexpected arguments")
             return handoff.build_package(self.path, revision_ref=arguments["revision_ref"])
         if name == "task_core_performance":
-            if not set(arguments) <= {"limit"}:
-                raise ValueError("unexpected arguments")
-            return telemetry.query(self.path, limit=arguments.get("limit", 50))
+            return telemetry.request(self.path, arguments)
         if name == "task_core_cpu_inspect":
             if set(arguments) != {"task"}:
                 raise ValueError("unexpected arguments")
@@ -262,8 +261,11 @@ class TaskCoreMCPServer:
             return self.call_tool("task_core_handoff", {"revision_ref": revision_ref})
 
         @fastmcp_app.tool()
-        def task_core_performance(limit: int = 50) -> dict:
-            return self.call_tool("task_core_performance", {"limit": limit})
+        def task_core_performance(limit: int = 50, task: str | None = None) -> dict:
+            args = {"limit": limit}
+            if task is not None:
+                args["task"] = task
+            return self.call_tool("task_core_performance", args)
 
         @fastmcp_app.tool()
         def task_core_cpu_inspect(task: str) -> dict:

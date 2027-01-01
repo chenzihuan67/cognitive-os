@@ -12,7 +12,7 @@ import time
 
 from .. import performance
 
-from . import inspection, integer
+from . import fetch, identifier, inspection, integer
 from ..vault_candidate import plain
 
 SCHEMA = "cognitive-os-telemetry:1"
@@ -73,15 +73,16 @@ def gpu_snapshot(path, limit=50):
     return info
 
 
-def recent_runs(db, limit):
+def recent_runs(db, limit, *, task=None):
     """Lease wall time includes waiting for stop confirmation, not just computation."""
     integer(limit, 1, 200)
     runs = []
     now = time.time_ns()
-    for row in db.execute("""
+    condition, params = ("WHERE a.task=?", (task, limit)) if task is not None else ("", (limit,))
+    for row in db.execute(f"""
             SELECT a.id,a.task,a.node,a.phase,a.started,a.ended,s.at AS stopped,t.state AS task_state
             FROM attempts a JOIN tasks t ON t.id=a.task LEFT JOIN stops s ON s.attempt=a.id
-            ORDER BY a.rowid DESC LIMIT ?""", (limit,)):
+            {condition} ORDER BY a.rowid DESC LIMIT ?""", params):
         start, end = row["started"], row["ended"]
         valid = (type(start) is int and type(end) is int and 0 < start <= end <= now
                  and end == row["stopped"])
@@ -89,6 +90,26 @@ def recent_runs(db, limit):
                          task_state=row["task_state"], started_ns=start, ended_ns=end,
                          elapsed_ms=round((end-start)/1e6, 3) if valid else None))
     return runs
+
+
+def request(path, args):
+    """The optional task scope returns its attempts only, without device observations."""
+    if type(args) is not dict or not set(args) <= {"limit", "task"}:
+        raise ValueError("unexpected performance query")
+    limit = args.get("limit", 50)
+    if "task" not in args:
+        return query(path, limit=limit)
+    task = args["task"]
+    identifier(task)
+    integer(limit, 1, 200)
+    with inspection.readonly(path) as db:
+        row, _ = fetch(db, task)
+        if row["state"] not in inspection.STATES:
+            raise ValueError("invalid task state")
+        runs = recent_runs(db, limit, task=task)
+        count = db.execute("SELECT count(*) FROM attempts WHERE task=?", (task,)).fetchone()[0]
+        return dict(schema=SCHEMA, scope="task", task=task, state=row["state"], count=count,
+                    recent_runs=runs, gpu_attribution="unknown", cost="unknown")
 
 
 def query(path, *, limit=50):

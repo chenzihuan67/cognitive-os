@@ -44,10 +44,8 @@ class CoreWorkspace:
             return command(self.path, args, trusted_pdfs=self.trusted_pdf_digests,
                            trusted_docx=self.trusted_docx_digests, trusted_xlsx=self.trusted_xlsx_digests)
         if action == "performanceQuery":
-            from .telemetry import query
-            if type(args) is not dict or not set(args) <= {"limit"}:
-                raise ValueError("unexpected performanceQuery args")
-            return query(self.path, limit=args.get("limit", 50))
+            from .telemetry import request
+            return request(self.path, args)
         if action == "handoffAction":
             from . import handoff
             if type(args) is not dict:
