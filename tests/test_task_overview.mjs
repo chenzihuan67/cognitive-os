@@ -8,9 +8,16 @@ const source = name => readFileSync(new URL("../cognitive_os/" + name, import.me
 const html = source("studio.html");
 const script = source("task_core/overview.js");
 
-function element() {
+function element(tag) {
   return {
-    children: [], dataset: {},
+    tag, children: [], dataset: {}, attributes: {},
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    querySelectorAll(selector) {
+      assert.match(selector, /^[a-z]+$/);
+      const descendants = node => node.children.flatMap(child =>
+        [...(child.tag === selector ? [child] : []), ...descendants(child)]);
+      return descendants(this);
+    },
     replaceChildren(...nodes) { this.children = nodes; },
     append(...nodes) { this.children.push(...nodes); },
     addEventListener(event, callback) { this[event] = callback; }

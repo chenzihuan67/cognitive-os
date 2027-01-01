@@ -2527,6 +2527,12 @@ inspect_pull_selection 在一个只读快照中绑定原顺序、授权版、指
 
 关联原需求 02,16,23,27,28,30,35,36,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-63f · R28 工作台简化 DOM 失配
+
+R28 在 0308139 首跑 JS 409 通过、3 失败。独立 git archive 再现三处 rows.querySelectorAll 缺失，补齐测试 DOM 标签、子树查找及属性写入，保留旧断言。只改夹具后同一副本 JS 412 全过，补跑被中断的资料分配探针通过。开发树含任务事件页也通过全部 412 项。未改变产品代码，首跑失败保留。
+
+关联原需求 15,32,33,34,40,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 7082761494cf746a52ce68916c3671701dbd250c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续落地 R28 简化 DOM 的兼容修复，复核首跑失败与当前开发版。
+上一笔已回读提交 91457cb81e1ab5a2aa26b4335a0ddfc965b571c5。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对分批接力中首项派发后每项输入和授权绑定，等待 R28 浏览器与 TLS 结果。
