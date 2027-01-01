@@ -60,17 +60,43 @@ def main():
                     # Real collector file, synthetic probe. Zero differs from a failed reading.
                     sample = dict(status="ok", devices=[dict(index=0, name="fixture", utilization_percent=0,
                                                              power_w=13.5)])
-                    meter = performance.Performance(core.path.with_name("performance-v1.sqlite3"), probe=lambda: sample)
+                    stamp = int(time.time()) - 3
+                    meter = performance.Performance(core.path.with_name("performance-v1.sqlite3"),
+                                                    probe=lambda: sample, clock=lambda: stamp)
                     meter.collect_once()
                     page.locator("#overviewRefresh").click()
                     page.get_by_text("设备功耗：13.5 W", exact=False).wait_for(timeout=5000)
                     assert page.get_by_text("GPU 指标：0%", exact=False).is_visible()
+                    sample["devices"].append(dict(index=1, name="<em>second</em>", memory_total_mib=2048,
+                                                  memory_free_mib=512, temperature_c=45))
+                    stamp += 1
+                    meter.collect_once()
+                    page.locator("#overviewRefresh").click()
+                    details = page.locator("#deviceHistory")
+                    details.get_by_text("gpu:1:<em>second</em>").wait_for(state="attached", timeout=5000)
+                    summary = details.locator("summary").first
+                    summary.focus()
+                    summary.press("Enter")
+                    assert details.get_by_text("利用率 0% · 功耗 13.5 W", exact=False).is_visible()
+                    assert details.get_by_text("利用率 未知 · 功耗 未知 · 温度 45 °C · 显存已用 1536 MiB",
+                                               exact=False).is_visible()
+                    assert not details.locator("em").count()
+                    assert page.get_by_text("设备功耗：未知", exact=False).is_visible()
+                    page.set_viewport_size({"width":320, "height":820})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    stamp += 1
                     sample["status"] = "probe_failed"
                     meter.collect_once()
                     page.locator("#overviewRefresh").click()
                     page.get_by_text("设备功耗：未知", exact=False).wait_for(timeout=5000)
                     assert page.get_by_text("GPU 指标：未知", exact=False).is_visible()
 
+                    details.get_by_text("GPU 分设备采样 · 采样失败").click(timeout=5000)
+                    assert not details.locator("strong").count()
+                    details.get_by_text("历史有效读数 · 8 条").click(timeout=5000)
+                    assert details.get_by_text("gpu:1:<em>second</em> · 温度 45 °C", exact=False).is_visible()
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    page.set_viewport_size({"width":1280, "height":800})
                     page.wait_for_selector("text=提交差值计算", timeout=10000)
                     inputs = page.locator("#workspaceRows input")
                     inputs.nth(0).fill("84")

@@ -312,6 +312,47 @@ const pauseLabels = {
   pending_review: "存在待独立验收任务",
 };
 
+function deviceHistory(panel, gpu) {
+  if (!gpu?.latest) return;
+  const details = el("details", "");
+  details.id = "deviceHistory";
+  const current = gpu.available && !gpu.stale ? gpu.current : [];
+  const status = gpu.stale ? "时间异常或已过期" : gpu.latest.status === "probe_failed" ? "采样失败" :
+    gpu.latest.status === "not_found" ? "未检测到设备" : current.length ? "刷新时有读数" : "无读数";
+  details.append(el("summary", "GPU 分设备采样 · " + status),
+    el("small", "按设备序号与名称区分。刷新时读取已有记录，不触发采样。整卡读数不能归到单个任务。"));
+  const groups = new Map();
+  for (const item of current) {
+    if (!groups.has(item.resource)) groups.set(item.resource, new Map());
+    groups.get(item.resource).set(item.metric, item);
+  }
+  const fields = {"gpu.utilization":"利用率", "gpu.power":"功耗", "gpu.temperature":"温度",
+    "gpu.memory.used":"显存已用", "gpu.memory.free":"显存空闲", "gpu.memory.total":"显存总量"};
+  function format(item) {
+    if (!item || !Number.isFinite(item.value)) return "未知";
+    const suffix = item.unit === "percent" ? "%" : item.unit === "C" ? " °C" : " " + item.unit;
+    return item.value + suffix;
+  }
+  for (const [resource, metrics] of groups) {
+    const block = el("div", "", "row");
+    block.append(el("strong", resource), el("p", Object.entries(fields)
+      .map(([metric, title]) => title + " " + format(metrics.get(metric))).join(" · ")));
+    details.append(block);
+  }
+  const history = (gpu.observations || []).filter(item => !groups.size || item.stamp !== gpu.latest.stamp);
+  if (history.length) {
+    const past = el("details", "");
+    past.append(el("summary", "历史有效读数 · " + history.length + " 条"),
+      el("small", "最近 50 条指标中排除上方读数。同一时刻可能有多条，缺测不补零。"));
+    for (const item of history) {
+      past.append(el("p", new Date(item.stamp*1000).toLocaleString() + " · " + item.resource + " · " +
+        fields[item.metric] + " " + format(item)));
+    }
+    details.append(past);
+  }
+  panel.append(details);
+}
+
 function workbenchPanel(list, wb, tasks) {
   const panel = el("article", "", "card");
   const nodes = Array.isArray(wb.nodes) && wb.nodes.length
@@ -340,6 +381,7 @@ function workbenchPanel(list, wb, tasks) {
       (device?.stale && device.latest ? "（已过期）" : "") + " · 单任务 GPU 消耗未知"),
     el("small", "成果库：已验收 " + acceptedCount + " 项 · 待验收 " + reviewCount + " 项")
   );
+  deviceHistory(panel, device);
   const runs = wb.metrics?.recent_runs;
   if (runs?.length) {
     const history = el("details", "");
