@@ -1,6 +1,7 @@
 """Official Python MCP client over local stdio, no credential or remote endpoint."""
 import asyncio
 import importlib.util
+import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -21,6 +22,25 @@ class OfficialClient(unittest.TestCase):
         self.core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
         self.app = CoreWorkspace(self.core.path)
         self.args = dict(request="8"*32, deadline=int(time.time())+1200, values=[55, 8])
+
+    def test_in_process_fastmcp_uses_same_listing_cursor(self):
+        from mcp.server.fastmcp import FastMCP
+        from cognitive_os.task_core.mcp_server import TaskCoreMCPServer
+        app = FastMCP("offline")
+        server = TaskCoreMCPServer(self.config)
+        server.bind_fastmcp(app)
+        for key in ("1", "2"):
+            self.app.local_request("cpuTask", dict(self.args, operation="submit", request=key*32))
+
+        async def check():
+            args = {"limit": 1}
+            for more in (True, False):
+                expected = server.call_tool("task_core_list_jobs", args)
+                reply = await app.call_tool("task_core_list_jobs", args)
+                self.assertEqual(json.loads(reply[0].text), expected)
+                self.assertIs(expected["truncated"], more)
+                args = dict(cursor=expected["next_cursor"])
+        asyncio.run(check())
 
     def test_official_session_readonly_events_and_receipt(self):
         asyncio.run(self.exercise(False))
@@ -47,6 +67,13 @@ class OfficialClient(unittest.TestCase):
             if submit:
                 self.assertEqual(submitted.structuredContent, owner)
             self.assertEqual(owner["state"], "waiting_authorization")
+            self.assertIn("cursor", available["task_core_list_jobs"].inputSchema["properties"])
+            other = self.app.local_request("cpuTask", dict(self.args, operation="submit", request="9"*32))
+            first = (await client.call_tool("task_core_list_jobs", {"limit":1})).structuredContent
+            self.assertEqual(first["tasks"][0]["id"], task)
+            page = (await client.call_tool("task_core_list_jobs", {"cursor":first["next_cursor"]})).structuredContent
+            self.assertEqual(page["tasks"][0]["id"], other["task"])
+            self.assertIsNone(page["next_cursor"])
             self.assertFalse(self.core.resources("owner"))
             for _ in range(61):
                 self.core.authorize("owner", task, "local-difference", owner["pin"], self.args["deadline"])

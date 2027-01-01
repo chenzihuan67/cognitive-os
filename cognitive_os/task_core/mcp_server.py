@@ -14,6 +14,7 @@ Strict boundaries:
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 
 from . import control, cpu, handoff, inspection, installation, integer, telemetry
@@ -52,11 +53,12 @@ def _tool_specs(allow_cpu_submit):
     tools = [
         {
             "name": "task_core_list_jobs",
-            "description": "Bounded read-only list of tasks in the host-selected isolated task_core instance.",
+            "description": "Read tasks in registration order. Pass next_cursor with the same filter to continue. New tasks wait for a fresh listing. Each page reads current states.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "installs_only": {"type": "boolean"},
+                    "cursor": {"type": "string", "maxLength": 74},
                     "limit": {"type": "integer", "minimum": 1, "maximum": 100},
                 },
                 "additionalProperties": False,
@@ -146,7 +148,9 @@ def _tool_specs(allow_cpu_submit):
 class TaskCoreMCPServer:
     def __init__(self, instance_config, *, allow_cpu_submit=False):
         self.instance = Path(instance_config)
-        self.allow_cpu_submit = bool(allow_cpu_submit)
+        if type(allow_cpu_submit) is not bool:
+            raise ValueError("explicit boolean submission policy required")
+        self.allow_cpu_submit = allow_cpu_submit
         path = inspection.existing(self.instance)
         if path is None:
             raise ValueError("missing isolated task_core authority")
@@ -156,18 +160,33 @@ class TaskCoreMCPServer:
         if type(arguments) is not dict:
             raise ValueError("invalid tool arguments")
         if name == "task_core_list_jobs":
-            if not set(arguments) <= {"installs_only", "limit"}:
+            if not set(arguments) <= {"installs_only", "limit", "cursor"}:
                 raise ValueError("unexpected arguments")
             installs_only = arguments.get("installs_only", False)
             if type(installs_only) is not bool:
                 raise ValueError("installs_only must be boolean")
             limit = arguments.get("limit", 100)
             integer(limit, 1, 100)
+            scope = "installs" if installs_only else "all"
+            cursor = arguments.get("cursor")
+            if "cursor" in arguments and (type(cursor) is not str or
+                    not re.fullmatch(scope + r":[0-9a-f]{32}:[0-9a-f]{32}", cursor)):
+                raise ValueError("invalid listing cursor")
             items = inspection.jobs(self.path, details=not installs_only, installs_only=installs_only)
+            start, end = 0, len(items)
+            if cursor:
+                _, after, last = cursor.split(":")
+                positions = {item["id"]: i for i, item in enumerate(items)}
+                if after not in positions or last not in positions or positions[after] >= positions[last]:
+                    raise ValueError("listing range unavailable")
+                start, end = positions[after]+1, positions[last]+1
+            page = items[start:min(end, start+limit)]
+            more = start+len(page) < end
             return {
-                "tasks": items[:limit],
-                "count": len(items),
-                "truncated": len(items) > limit,
+                "tasks": page,
+                "count": end,
+                "truncated": more,
+                "next_cursor": f"{scope}:{page[-1]['id']}:{items[end-1]['id']}" if more else None,
                 "read_only": not self.allow_cpu_submit,
             }
         if name == "task_core_status":
@@ -225,8 +244,11 @@ class TaskCoreMCPServer:
     def bind_fastmcp(self, fastmcp_app):
         """Attach allowlisted tools to an official mcp.server.fastmcp.FastMCP instance."""
         @fastmcp_app.tool()
-        def task_core_list_jobs(installs_only: bool = False, limit: int = 100) -> dict:
-            return self.call_tool("task_core_list_jobs", {"installs_only": installs_only, "limit": limit})
+        def task_core_list_jobs(installs_only: bool = False, limit: int = 100, cursor: str | None = None) -> dict:
+            args = {"installs_only": installs_only, "limit": limit}
+            if cursor is not None:
+                args["cursor"] = cursor
+            return self.call_tool("task_core_list_jobs", args)
 
         @fastmcp_app.tool()
         def task_core_status() -> dict:

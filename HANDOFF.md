@@ -1191,6 +1191,12 @@ R9 独立远端克隆 2eca247，差异检查干净，核心267、旧版287、JS4
 
 关联原需求 15,20,24,26,36,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-26b / 11d · MCP 超过百项的任务列表
+
+task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cursor 可继续读取。以首次列表最后任务为边界，各页取当前状态，后加任务下一轮查看。拒绝错筛选、倒序和缺失锚点；提交开关只收布尔。101 项末页、取消和迟到登记实测。40 项通过，新增官方 FastMCP 进程内适配验证后 8 项复验通过，含官方 stdio 两种模式。SDK 有 lifespan 注解警告，无服务启动或远程验证。当前仍扫描全表。
+
+关联原需求 18,23,25,26,30,31，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 83f3d419a25b63f6bdcf701a18dfe75888b9d540。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 26/11 MCP 超过 100 个任务的后续读取及统一状态。
+上一笔已回读提交 f3e363cd266c3efcfb572afc91f1fe8cc49ce2bd。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 11/26 统一 MCP 状态读取时点。

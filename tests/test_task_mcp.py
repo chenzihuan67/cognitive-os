@@ -36,6 +36,34 @@ class TaskCoreMCPTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
 
+    def test_listing_101_tasks_keeps_original_end_and_reads_current_state(self):
+        from cognitive_os.task_core.mcp_server import TaskCoreMCPServer
+        for invalid in ("false", 1, None):
+            with self.assertRaises(ValueError):
+                TaskCoreMCPServer(self.config, allow_cpu_submit=invalid)
+        server = TaskCoreMCPServer(self.config)
+        def submit(i):
+            return cpu.command(self.core.path, dict(operation="submit", request=f"{i:032x}",
+                               values=[i, 1], deadline=self.until))["task"]
+        tasks = [submit(i) for i in range(101)]
+        def listing(**args):
+            return server.call_tool("task_core_list_jobs", args)
+        first = listing()
+        self.assertEqual([t["id"] for t in first["tasks"]], tasks[:100])
+        cursor = first["next_cursor"]
+        self.core.cancel("owner", tasks[-1])
+        late = submit(101)
+        page = listing(cursor=cursor)
+        self.assertEqual(page["count"], 101)
+        self.assertIsNone(page["next_cursor"])
+        self.assertFalse(page["truncated"])
+        self.assertEqual([(t["id"],t["state"]) for t in page["tasks"]], [(tasks[-1], "cancelled")])
+        self.assertEqual(listing(cursor=listing()["next_cursor"])["tasks"][-1]["id"], late)
+        for bad in (dict(cursor=cursor, installs_only=True), dict(cursor=True), dict(cursor=""),
+                    dict(cursor=f"all:{late}:{tasks[0]}"), dict(cursor=f"all:{late}:"+"0"*32)):
+            with self.assertRaises(ValueError):
+                listing(**bad)
+
     def test_stdio_handshake_readonly_projection_and_injection_rejection(self):
         # Create one CPU task and one accepted+permitted synthetic install.
         cpu_info = cpu.command(self.core.path, {
