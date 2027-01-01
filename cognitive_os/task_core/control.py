@@ -5,9 +5,10 @@ operate on the exact same tasks.sqlite3 authority, task IDs, and resource leases
 Never accepts host paths, actor identities, shell commands, or remote URLs.
 """
 import re
+import sqlite3
 import time
 
-from . import Core, check_hash, identifier, integer, installation
+from . import Core, check_hash, fetch, identifier, integer, installation
 from .inspection import existing, readonly
 
 
@@ -46,11 +47,43 @@ def _task_id(value):
     return value
 
 
+def _recovery_target(db, task, attempt):
+    row, _ = fetch(db, task)
+    if row["current_attempt"] != attempt or row["state"] not in ("admitted", "running"):
+        raise ValueError("attempt changed")
+    low, high = db.execute("""SELECT min(l.heartbeat),max(l.heartbeat) FROM attempts a
+        JOIN leases l ON l.attempt=a.id WHERE a.id=? AND a.task=? AND a.phase=?
+        AND a.revision=? AND a.ended IS NULL AND l.released IS NULL""",
+        (attempt, task, row["state"], row["revision"])).fetchone()
+    integer(high)
+    if low != high or high > time.time_ns():
+        raise ValueError("inconsistent heartbeat")
+    return dict(task=task, attempt=attempt, state=row["state"], heartbeat_ns=str(high)), row["fingerprint"]
+
+
 def command(path, args):
     """Unified owner lifecycle commands: events, attempt_record, result, recover, confirm_stopped, cancel."""
     if type(args) is not dict:
         raise ValueError("invalid command")
     op = args.get("operation")
+    if op == "recovery_target":
+        _fields(args, "task", "attempt")
+        _check_live_root(path)
+        with readonly(path) as db:
+            return _recovery_target(db, _task_id(args["task"]), _task_id(args["attempt"]))[0]
+    if op == "recover_one":
+        _fields(args, "task", "attempt", "state", "heartbeat_ns", "confirmed")
+        if args["confirmed"] is not True:
+            raise PermissionError("recovery confirmation required")
+        task, attempt = _task_id(args["task"]), _task_id(args["attempt"])
+        core, owner = _open_core(path)
+        with core._transaction() as db:
+            db.row_factory = sqlite3.Row
+            target, fingerprint = _recovery_target(db, task, attempt)
+            if target["state"] != args["state"] or target["heartbeat_ns"] != args["heartbeat_ns"]:
+                raise ValueError("recheck active attempt")
+            core._recover_attempt(db, task, attempt, target["state"], fingerprint)
+            return dict(task=task, attempt=attempt, state="failed" if target["state"] == "admitted" else "unknown")
     if op == "review_history":
         from .archive import validate_domain, validate_task
         from . import projects

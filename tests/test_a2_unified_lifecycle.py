@@ -92,6 +92,41 @@ class A2UnifiedLifecycleTests(unittest.TestCase):
         self.assertEqual(self.core.status(owner, task)["state"], "unknown")
         self.assertTrue(self.core.resources(owner))
 
+    def test_targeted_recovery_checks_heartbeat_and_dispatch_while_other_task_stays_live(self):
+        from cognitive_os.task_core import local
+        owner = installation.OWNER
+        item = installation.submit(self.core, "fa"*16, self.manifest, self.until)
+        task = item["task"]
+        installation.authorize(self.core, task, fingerprint=item["fingerprint"], pin=item["pin"],
+                               until=self.until, confirmed=True)
+        ticket = self.core.claim(task, installation.NODE, item["pin"], capability=installation.CAPABILITY)
+        other = cpu.command(self.core.path, dict(operation="submit", request="bc"*16, values=[7,2],
+                                                 deadline=self.until))
+        cpu.command(self.core.path, dict(operation="authorize", task=other["task"], pin=other["pin"],
+                    fingerprint=other["fingerprint"], confirmed=True, until=self.until))
+        cpu_ticket = self.core.claim(other["task"], local.NODE, local.pin(), capability=local.CAPABILITY)
+        def preview(t):
+            before = self.core.path.read_bytes()
+            result = self.web("taskControl", dict(operation="recovery_target", task=t.task, attempt=t.attempt))
+            self.assertEqual(before, self.core.path.read_bytes())
+            return dict(result, operation="recover_one", confirmed=True)
+        old = preview(ticket)
+        for bad in (dict(confirmed=1), dict(task=cpu_ticket.task), dict(attempt=cpu_ticket.attempt),
+                    dict(heartbeat_ns=int(old["heartbeat_ns"]))):
+            self.web("taskControl", dict(old, **bad), expect=400)
+        self.assertTrue(self.core.heartbeat(ticket))
+        self.web("taskControl", old, expect=400)
+        fresh = preview(ticket)
+        self.assertTrue(self.core.dispatch(ticket, installation.NODE, item["pin"],
+                                           installation.encode_manifest(self.manifest), "fe"*16))
+        self.web("taskControl", fresh, expect=400)
+        running = preview(ticket)
+        self.assertEqual(self.cli("task-control", running)["state"], "unknown")
+        self.web("taskControl", running, expect=400)
+        self.assertEqual(self.core.status(owner, cpu_ticket.task)["state"], "admitted")
+        self.assertEqual(self.web("taskControl", preview(cpu_ticket))["state"], "failed")
+        self.assertEqual({r[2] for r in self.core.resources(owner)}, {ticket.attempt})
+
     def test_shared_task_control_events_recover_and_confirm_stopped_across_cli_and_studio(self):
         # Create an install task that fails mid-staging -> unknown with leases held.
         inst = installation.submit(self.core, "a2" * 16, self.manifest, self.until)

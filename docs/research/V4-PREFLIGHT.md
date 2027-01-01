@@ -80,6 +80,8 @@ STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab_
 
 ### 隔离实例按心跳时间恢复
 
+只需要核对一项时，优先使用 task-control 或 taskControl 的 recovery_target，传 task 和 attempt。独立排查后如需中断该尝试，保留返回的四个字段，增加 operation 取 recover_one 和 confirmed 取 true。心跳、阶段或尝试变化时须重新查看。已派发会转为未知并保留资源，未派发会按失败结束。不会重发或解除未知租约。
+
 只在本人核实需要恢复后使用 `python3 -B -m cognitive_os.cli task-control INSTANCE` 或工作台 taskControl。输入字段为 operation 取 recover、confirmed 取 true，以及 stale_before_ns。后者使用已核对的 Unix 纳秒时间十进制字符串，禁止未来值，避免浏览器数值舍入。该操作覆盖整个实例。只处理最后一次心跳严格早于截止线的在途任务。未派发的按未发送失败，已派发的转为未知并保留租约，需另行核对停止证据。省略截止线沿用旧行为，按调用时刻核对全部在途任务，可能影响活跃任务。
 
 ### 接力进程核对两份离线记录

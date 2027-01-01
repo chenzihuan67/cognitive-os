@@ -438,12 +438,17 @@ class Core:
                 AND t.state IN ('admitted','running') GROUP BY t.id HAVING max(l.heartbeat)<?""",
                               (stale_before_ns,)).fetchall()
             for task, attempt, state, fingerprint in rows:
-                if state == "admitted":
-                    # Dispatch hasn't committed; any racing dispatch now fails.
-                    self._end(db, task, attempt, "failed", "not_sent", fingerprint)
-                else:
-                    self._transition(db, task, attempt, "unknown")
+                self._recover_attempt(db, task, attempt, state, fingerprint)
             return len(rows)
+
+    def _recover_attempt(self, db, task, attempt, state, fingerprint):
+        if state == "admitted":
+            # Dispatch hasn't committed; any racing dispatch now fails.
+            self._end(db, task, attempt, "failed", "not_sent", fingerprint)
+        elif state == "running":
+            self._transition(db, task, attempt, "unknown")
+        else:
+            raise ValueError("not an active attempt")
 
     def cancel(self, actor, task):
         self._owner(actor)
