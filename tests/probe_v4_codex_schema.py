@@ -1,0 +1,42 @@
+"""Pass the pinned upstream schema/json/v2 directory. No account or service."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+
+from cognitive_os.task_core.offline_receipts import CODEX_REVISION
+from tests.test_v4_offline_receipts import codex_fixture
+
+
+PINNED = {
+    "AgentMessageDeltaNotification.json": "996e6c0ea65e57bed5a00f410b94381fe5ebf804333e5d00c2b6e6d47e5c55f6",
+    "ItemCompletedNotification.json": "b99b263a2206f95bf5c855cff14801766d8c9582bea490a305e8d206210ac54a",
+    "ItemStartedNotification.json": "df84d35dcdc3b47b880f36a0a64f11f9bbd8bfb35ff51702d4c83c1440384f75",
+    "TurnCompletedNotification.json": "e33a54e8eeffe85292f32ef070180eda3ce846cf71c393966f81a1f72cf52ec1",
+    "TurnStartedNotification.json": "519e6a7b10f26ac8974e3f7b49a3c11a0163c507be96842c62590d1f25b49435"
+}
+
+
+def main(folder):
+    from jsonschema import Draft7Validator
+    names = {"turn/started": "TurnStarted", "item/started": "ItemStarted",
+             "item/agentMessage/delta": "AgentMessageDelta", "item/completed": "ItemCompleted",
+             "turn/completed": "TurnCompleted"}
+    count = 0
+    for message in codex_fixture():
+        path = folder / (names[message["method"]] + "Notification.json")
+        raw = path.read_bytes().rstrip()
+        if sha256(raw).hexdigest() != PINNED[path.name]:
+            raise ValueError("unexpected schema revision")
+        schema = json.loads(raw)
+        Draft7Validator.check_schema(schema)
+        validator = Draft7Validator(schema)
+        validator.validate(message["params"])
+        if validator.is_valid({}):
+            raise ValueError("schema accepted empty params")
+        count += 1
+    print("CODEX_V2_FIXTURE_OK", CODEX_REVISION, count)
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

@@ -773,6 +773,12 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 关联原需求 18,23,25,28,30,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-18a · Codex app-server v2 官方离线通知
+
+固定 [openai/codex cfbdbdcc4a6308425c91e70d30fca332f1bdd530](https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/codex-rs/app-server-protocol/schema)，从 typescript/ServerNotification.ts 核对方法，python3 -B -m tests.probe_v4_codex_schema <schema/json/v2目录> 以 jsonschema 4.26.0、五个固定文件摘要和 Draft 7 验证六条合成通知，含 delta 两条，空参数反例拒绝。tests.test_v4_offline_receipts、v4_nodes、v4_acp 共12/12。仅回放单条纯文本最终答复的通知切片，核对线程、轮次、项、分片一致及结束状态，只返回摘要；不是握手、整场解析、真实连接、账户资格或费用证据。
+
+关联原需求 18,25,31,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c8647d413d391171e923e53d5422471a163c4df5。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。接续 18/20，固定官方来源后仅验离线协议，不启动真实客户端。
+上一笔已回读提交 be3e223fe02b3e3c1586a0a1ff551740b13d2e67。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。接续 20，按 Anthropic 官方 SDK 单独验证 Claude Code 离线消息。
