@@ -1293,6 +1293,12 @@ Codex v2 单答复离线子集同时核对 full 与 notLoaded、线程轮次、�
 
 关联原需求 18,23,25,30,31,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-21b / 23e · 双节点离线对照核实交接包原任务
+
+宿主调用 offline_receipts.compare_checkpoint，独立提供交接包摘要、完整开发版本及清单摘要。回放后按任务编号和请求字节摘要查验本机权威快照。并发撤销、错任务、换请求或过期快照拒绝，已验收任务保留自己的成果。仅返回摘要与本机状态，不推断节点身份、真实投递、费用或内容正确。test_v4_offline_receipts、test_v4_handoff、test_v4_continuation、test_a5_handoff 共 32 项及双固定版本离线探针通过。
+
+关联原需求 16,18,23,25,30,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 14e180a75d24810770987e89eae919269eb78d66。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 21/23 离线对读与统一任务请求核对。
+上一笔已回读提交 7f928754ee112a9fc4707c389d878cfb1cb836b2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 11/01 旧入口与统一权威核实和 26 只读查询。

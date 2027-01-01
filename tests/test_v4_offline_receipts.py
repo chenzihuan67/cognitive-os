@@ -203,3 +203,81 @@ class Comparison(unittest.TestCase):
                     self.right.replace(b'"text":', b'"tool": {}, "text":')):
             with self.assertRaises(ValueError):
                 replay.claude(raw, session_id="session", prompt_id=PROMPT, model="fixture")
+
+
+class CheckpointComparison(unittest.TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import time
+        from init_instance import initialize
+        from cognitive_os.task_core import Core, Request, handoff
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.core = Core(initialize(root / "lab"), "owner")
+        self.core.workflow("owner", "flow", "project", "goal")
+        self.request = b"isolated sample"
+        self.task = self.core.submit("owner", "check", Request(
+            "flow", "cpu.digest.v1", "fixture", digest(self.request), int(time.time())+600))
+        raw = encode(codex_fixture())
+        other = encode(claude_identified())
+        self.spec = dict(task=self.task, request_digest=digest(self.request),
+                         codex=dict(thread_id="thread", turn_id="turn", node="a", transcript_digest=digest(raw)),
+                         claude=dict(session_id="session", prompt_id=PROMPT, model="fixture",
+                                     node="b", transcript_digest=digest(other)))
+        package = handoff.build_package(self.core.path, revision_ref="b"*40, next_step="private hint")
+        self.args = dict(codex_raw=raw, claude_raw=other, package=package,
+                         package_digest=package["package_digest"], expected_revision="b"*40)
+
+    def check(self, **changes):
+        spec = dict(self.spec, **changes.pop("fields", {}))
+        request = changes.pop("request", self.request)
+        manifest = encode([spec])
+        return replay.compare_checkpoint(self.core.path, request, manifest=manifest, expected_digest=digest(manifest),
+                                         **{**self.args, **changes})
+
+    def test_task_input_and_independent_pins_required_even_for_identical_replies(self):
+        before = self.core.path.read_bytes()
+        result = self.check()
+        self.assertTrue(result["same_text"])
+        self.assertFalse(result["automatic_acceptance"] or result["delivery_verified"])
+        self.assertEqual((result["state"], result["authority"]), ("waiting_authorization", "none"))
+        for marker in ("private hint", "isolated sample", PROMPT, "合成回复"):
+            self.assertNotIn(marker, str(result))
+        for bad in (dict(fields=dict(task="other")), dict(expected_revision=None), dict(expected_revision="c"*40),
+                    dict(package_digest="0"*64), dict(request=b"other", fields=dict(request_digest=digest(b"other")))):
+            with self.assertRaises(ValueError):
+                self.check(**bad)
+        self.assertEqual(self.core.path.read_bytes(), before)
+
+    def test_cancellation_during_replay_invalidates_match(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import handoff
+        parse = replay.claude
+        def cancel(*a, **kw):
+            self.core.cancel("owner", self.task)
+            return parse(*a, **kw)
+        with patch.object(replay, "claude", cancel), self.assertRaises(ValueError):
+            self.check()
+        newer = handoff.build_package(self.core.path, revision_ref="b"*40)
+        with self.assertRaises(ValueError):
+            self.check(package=newer, package_digest=newer["package_digest"])
+
+    def test_previously_reviewed_task_keeps_its_own_artifact(self):
+        import time
+        from cognitive_os.task_core import handoff
+        pin = digest(b"local")
+        self.core.authorize("owner", self.task, "worker", pin, int(time.time())+120)
+        ticket = self.core.claim(self.task, "worker", pin)
+        self.core.dispatch(ticket, "worker", pin, self.request, "session")
+        output = b"independent artifact"
+        self.core.completed(ticket, "worker", pin, "session", ticket.attempt, output)
+        self.core.review("owner", self.task, ticket.attempt, output, criteria_ref="check",
+                         evidence_hash=digest(b"review"), accept=True)
+        with self.assertRaises(ValueError):
+            self.check()
+        updated = handoff.build_package(self.core.path, revision_ref="b"*40)
+        result = self.check(package=updated, package_digest=updated["package_digest"])
+        self.assertEqual(result["state"], "accepted")
+        self.assertFalse(result["automatic_acceptance"])
+        self.assertEqual(self.core.result("owner", self.task)["digest"], digest(output))

@@ -203,3 +203,26 @@ def compare(request, *, codex_raw, claude_raw, manifest, expected_digest):
     return dict(manifest_digest=expected_digest, receipts=[left, right],
                 same_text=left["text_digest"] == right["text_digest"],
                 offline=True, delivery_verified=False, actual_cost=None)
+
+
+def compare_checkpoint(path, request, *, codex_raw, claude_raw, manifest, expected_digest,
+                       package, package_digest, expected_revision):
+    """Correlate an archived pair with one task in the pinned local ledger. No live client."""
+    import re
+    from . import handoff
+    require(type(expected_revision) is str and re.fullmatch(r"[0-9a-f]{40}", expected_revision))
+    require(type(package) is dict and type(package_digest) is str and package.get("package_digest") == package_digest)
+    # Keep the bytes pinned while replaying. Rebuild the authority last so a
+    # competing cancellation, review or grant cannot leave a stale match.
+    frozen = json.loads(handoff._canonical(package))
+    require(frozen["package_digest"] == package_digest)
+    result = compare(request, codex_raw=codex_raw, claude_raw=claude_raw,
+                     manifest=manifest, expected_digest=expected_digest)
+    task = frames(manifest)[0]["task"]
+    handoff.verify_package(path, frozen, expected_revision=expected_revision)
+    entries = [entry for section in ("pending_pool", "completed_evidence")
+               for entry in frozen[section] if entry["task"] == task]
+    require(len(entries) == 1 and entries[0]["input_hash"] == digest(request))
+    entry = entries[0]
+    return dict(result, package_digest=package_digest, fingerprint=entry["fingerprint"],
+                state=entry.get("state", "accepted"), authority="none", automatic_acceptance=False)
