@@ -1197,6 +1197,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 18,23,25,26,30,31，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-11e / 26c · MCP 同一时点核对任务与租约
+
+先复现读取中途领取后返回无未决任务却存在活动租约。现状态、租约、工作流和安装许可共用一次权威只读事务，目录许可及事件也共用快照。升级门禁另查并标明 independent_recheck，不把展示值当许可。Python 79 通过，补空路径保护与单独门禁断言后重跑竞争和 Chromium 目录通过。仍限本机，文件与数据库不具跨存储原子性。
+
+关联原需求 21,23,25,26,30,39，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 f3e363cd266c3efcfb572afc91f1fe8cc49ce2bd。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 11/26 统一 MCP 状态读取时点。
+上一笔已回读提交 55d6bedb7dedb79d667a40760ac2759828199312。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 09/29 资料检索越过前 20 条，换词及清场后核对结果。

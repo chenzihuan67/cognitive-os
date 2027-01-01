@@ -41,12 +41,20 @@ def tunnel_readiness_check(*, bind_host, allow_cpu_submit=False, credential_in_c
     }
 
 
-def _active_leases(path):
+def _status(path):
     with inspection.readonly(path) as db:
-        rows = db.execute("""SELECT l.resource, l.generation, l.attempt, a.task, a.node, a.phase
+        def enabled(module):
+            return inspection.workflow_enabled(path, module.OWNER, module.FLOW, module.PROJECT, module.GOAL, db=db)
+        installs = enabled(installation)
+        perms = installation.permission_snapshot(path, db) if installs else {}
+        leases = db.execute("""SELECT l.resource, l.generation, l.attempt, a.task, a.node, a.phase
             FROM leases l JOIN attempts a ON a.id=l.attempt
-            WHERE l.released IS NULL ORDER BY l.resource""").fetchall()
-        return [dict(row) for row in rows]
+            WHERE l.released IS NULL ORDER BY l.resource""")
+        return dict(active_leases=[dict(row) for row in leases],
+                    unresolved=inspection.unresolved_snapshot(path, db),
+                    cpu_workflow_enabled=enabled(cpu), install_workflow_enabled=installs,
+                    install_permissions={key: {"task": rec["task"], "allowed": rec["allowed"]}
+                                         for key, rec in perms.items()})
 
 
 def _tool_specs(allow_cpu_submit):
@@ -192,20 +200,11 @@ class TaskCoreMCPServer:
         if name == "task_core_status":
             if arguments:
                 raise ValueError("unexpected arguments")
-            perms = {}
-            if installation.enabled(self.path):
-                perms = {
-                    model: {"task": rec["task"], "allowed": rec["allowed"]}
-                    for model, rec in installation.permissions(self.path).items()
-                }
-            return {
-                "unresolved": inspection.unresolved(self.path),
-                "update_hold": ship_update.update_hold(self.instance),
-                "active_leases": _active_leases(self.path),
-                "cpu_workflow_enabled": cpu.enabled(self.path),
-                "install_workflow_enabled": installation.enabled(self.path),
-                "install_permissions": perms,
-            }
+            snapshot = _status(self.path)
+            # Update readiness also consults independent stores. Never use
+            # the displayed snapshot as permission to change a selection.
+            return dict(snapshot, update_hold=ship_update.update_hold(self.instance),
+                        update_hold_scope="independent_recheck")
         if name == "task_core_events":
             if not {"task"} <= set(arguments) <= {"task", "limit", "cursor"}:
                 raise ValueError("unexpected arguments")

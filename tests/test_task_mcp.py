@@ -36,6 +36,29 @@ class TaskCoreMCPTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
 
+    def test_late_claim_does_not_split_unresolved_from_active_leases(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import mcp_server, local
+        server = mcp_server.TaskCoreMCPServer(self.config)
+        info = cpu.command(self.core.path, dict(operation="submit", request="a"*32,
+                          values=[23, 10], deadline=self.until))
+        self.core.authorize("owner", info["task"], local.NODE, info["pin"], self.until)
+        check = mcp_server.ship_update.update_hold
+
+        def late(config):
+            self.assertIsNotNone(self.core.claim(info["task"], local.NODE, info["pin"]))
+            return check(config)
+
+        with patch.object(mcp_server.ship_update, "update_hold", late):
+            result = server.call_tool("task_core_status", {})
+        self.assertFalse(result["unresolved"])
+        self.assertEqual(result["active_leases"], [])
+        self.assertEqual(result["update_hold"], "unresolved_tasks")
+        self.assertEqual(result["update_hold_scope"], "independent_recheck")
+        current = server.call_tool("task_core_status", {})
+        self.assertTrue(current["unresolved"])
+        self.assertEqual(current["active_leases"][0]["task"], info["task"])
+
     def test_listing_101_tasks_keeps_original_end_and_reads_current_state(self):
         from cognitive_os.task_core.mcp_server import TaskCoreMCPServer
         for invalid in ("false", 1, None):

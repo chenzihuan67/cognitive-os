@@ -458,7 +458,14 @@ def verify_permission_file(db, path, file_path):
 
 
 def permissions(path):
-    if not enabled(path):
+    if path is None:
+        raise PermissionError("isolated install workflow not enabled")
+    with readonly(path) as db:
+        return permission_snapshot(path, db)
+
+
+def permission_snapshot(path, db):
+    if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
         raise PermissionError("isolated install workflow not enabled")
     perm_dir = path.parent / "install-v1" / "permissions"
     if not perm_dir.exists() and not perm_dir.is_symlink():
@@ -467,10 +474,9 @@ def permissions(path):
     if not perm_dir.is_dir():
         raise ValueError("invalid permissions directory")
     result = {}
-    with readonly(path) as db:
-        for entry in sorted(perm_dir.iterdir()):
-            record = verify_permission_file(db, path, entry)
-            result[record["model"]] = record
+    for entry in sorted(perm_dir.iterdir()):
+        record = verify_permission_file(db, path, entry)
+        result[record["model"]] = record
     return result
 
 
@@ -585,7 +591,7 @@ def catalog_status(path):
     if not enabled(path):
         raise PermissionError("isolated install workflow not enabled")
     with selecting(path), readonly(path) as decisions:
-        perms = permissions(path)
+        perms = permission_snapshot(path, decisions)
         revisions = {key: _decision(decisions, key) for key, _ in SYNTHETIC_CATALOG}
     by_model = {}
     residues = {}
