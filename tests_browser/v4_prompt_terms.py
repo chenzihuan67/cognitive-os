@@ -20,12 +20,16 @@ def main():
                     confirmed=True, term="信息检索", alias="IR",
                     **{k: hit[k] for k in ("task", "index", "input_hash", "artifact_digest")})
         labels = []
-        for i, text in enumerate(("ranking query", "ranking web", "红外信号", "红外光谱")):
+        for i, text in enumerate(("ranking query", "ranking web", "红外信号", "红外光谱", "ranking text")):
             task = Retrieval.accept(env, f"sample{i}", "IR " + text)
             record = docs.inspect(env.core.path, task)
             labels.append(dict(task=task, index=0, artifact_digest=record["artifact_digest"], relevant=i < 2))
         saved = note(operation="start_sample", id=rule["id"], expected=rule["entry_digest"],
                      labels=labels, reason="词义核对", confirmed=True)
+        previous = dict(id=rule["id"], expected=saved["entry_digest"], position=4)
+        label = note(operation="review_label", **previous)
+        saved = note(operation="correct_label", **previous, relevant=True,
+                     content_digest=label["citation"]["content_digest"], confirmed=True, reason="修正合成判断")
         accepted = answer(env, MODEL)
         browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
         try:
@@ -45,9 +49,14 @@ def main():
             before = env.core.path.read_bytes()
             for model in (MODEL, OTHER):
                 selection.select_option(model)
+                expect(panel).not_to_contain_text("当前版建议 ·")
                 expect(panel).not_to_contain_text("本机试算 ·")
                 click("核对输入框用词")
                 expect(panel).to_contain_text("可考虑写出全称")
+                page.once("dialog", lambda dialog: dialog.accept())
+                click("对比两版提问建议")
+                expect(panel).to_contain_text("上一版建议 ·")
+                expect(panel).to_contain_text("当前版建议 ·")
                 expect(prompt).to_have_value(question)
                 expect(selection).to_have_value(model)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -71,8 +80,16 @@ def main():
             editor.evaluate("(el,n) => el.setSelectionRange(0,n)", len(question))
             click("核对选段用词")
             expect(row).to_contain_text("可考虑写出全称")
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            click("对比两版选段建议")
+            expect(row).not_to_contain_text("上一版建议 ·")
+            page.once("dialog", lambda dialog: dialog.accept())
+            click("对比两版选段建议")
+            expect(row).to_contain_text("上一版建议 ·")
+            expect(row).to_contain_text("当前版建议 ·")
             expect(editor).to_have_value(text)
             editor.fill(question)
+            expect(row).not_to_contain_text("当前版建议 ·")
             expect(row).not_to_contain_text("本机试算 ·")
             assert len(env.calls) == 1 and env.core.path.read_bytes() == before
             stopped = note(operation="stop_feedback", id=rule["id"], expected=saved["entry_digest"],

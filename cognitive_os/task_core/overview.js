@@ -776,6 +776,25 @@ function termCheck(review, prompt, saved, model) {
         expected:note.entry_digest, draft});
       if (serial !== stamp || fragment() !== draft) return;
       result.textContent = "本机试算 · " + draftAdvice(note, trial);
+      const previous = note.edits?.at(-1);
+      if (note.feedback.method === "bigrams_cells_v1" && previous?.feedback?.method === note.feedback.method) {
+        button(result, writing ? "对比两版选段建议" : "对比两版提问建议", async () => {
+          if (serial !== stamp || fragment() !== draft || (!writing && chatDraft.pending)) return;
+          if (!confirm("用上一版与当前版标注在本机重新核对同一段文字？不恢复旧标注，不保存或发送文字给模型。")) return;
+          result.replaceChildren();
+          try {
+            const pair = await request("sourceNote", {operation:"compare_draft", id:note.id,
+              expected:note.entry_digest, previous:previous.previous, draft, confirmed:true});
+            if (serial !== stamp || fragment() !== draft || (!writing && chatDraft.pending)) return;
+            result.append(el("small", "上一版建议 · " + draftAdvice(note, pair.before)),
+              el("small", "当前版建议 · " + draftAdvice(note, pair.after)),
+              el("small", "建议变化无法证明准确率提升，需另选独立样本验证。"));
+          } catch {
+            if (serial === stamp && fragment() === draft)
+              result.textContent = "无法核对两版建议。请检查标注是否仍有效、片段是否与任一版训练样本重复。";
+          }
+        });
+      }
     } catch {
       if (serial === stamp && fragment() === draft)
         result.textContent = "请核对标注是否仍有效，文字需包含别名且不含全称。未发送。";
