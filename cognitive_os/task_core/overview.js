@@ -369,7 +369,7 @@ function finishNavigation(list) {
   for (const [id, label] of [
     ["writingLibrary", "文字成果查找"], ["projectPicker", "计算项目管理"], ["projectResults", "已验收计算"],
     ["ownerSession", "本机计算管家"], ["ownerGoals", "长期目标管理"],
-    ["noteFinder", "查找有效记录"], ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
+    ["documentIndex", "资料目录"], ["noteFinder", "查找有效记录"], ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
     ["deviceHistory", "设备采样记录"],
   ]) {
     const destination = list.querySelector("#" + id);
@@ -2345,6 +2345,65 @@ async function documentsPanel(list) {
   }
   const {versions} = await post({operation:"result_list"});
   const sources = new Map(documents.map(doc => [doc.task, doc]));
+  if (documents.length) {
+    const library = el("details", "");
+    library.id = "documentIndex";
+    library.append(el("summary", "资料目录 · " + documents.length + " 项"),
+      el("small", "按本页快照查找登记信息，包括待处理和已清场任务。这里只定位，不读取原件或恢复已撤回成果。"));
+    const phrase = input(library, "代号、版本或任务编号", "search");
+    const mode = options(library, "筛选保留方式", {all:"全部保留方式", ...modes});
+    const state = options(library, "筛选收录进度", {all:"全部进度", active:"已收录且未清场",
+      cleared:"已清场", pending:"清场未完成", other:"尚未收录"});
+    const output = el("div", "");
+    output.setAttribute("aria-live", "polite");
+    library.append(output);
+    const stage = doc => doc.clearance_pending ? "pending" : doc.originals_cleared ? "cleared" :
+      doc.state === "accepted" ? "active" : "other";
+    const links = new Map(documents.map(d => [d.task, []]));
+    for (const note of notes) {
+      links.get(note.task_id)?.push(["定位记录 · " + noteStates[note.status] + " · " +
+        noteKinds[note.kind] + " · " + note.id.slice(0,8), () => focusSection(noteRows.get(note.id))]);
+    }
+    for (const v of versions) {
+      links.get(v.task)?.push(["定位成果第 " + v.number + " 版 · " + (v.withdrawn ? "已撤回" :
+        v.latest ? "最新版" : "历史版") + " · " + v.series.slice(0,8),
+        () => focusSection(card.querySelector('[data-result-id="' + v.id + '"]'))]);
+    }
+    function renderIndex(page=0, move=false) {
+      output.replaceChildren();
+      if (!library.open) return;
+      const needle = phrase.value.trim().toLowerCase();
+      const found = documents.filter(d =>
+        (mode.value === "all" || d.retention === mode.value) &&
+        (state.value === "all" || stage(d) === state.value) &&
+        [d.source_label, d.version, d.task].some(value => value.toLowerCase().includes(needle))).reverse();
+      const nav = el("div", "", "row");
+      nav.append(el("strong", "匹配资料 " + found.length + " 项 · 第 " + (page+1) + "/" +
+        Math.max(1, Math.ceil(found.length / 10)) + " 页"));
+      if (page) button(nav, "上一页资料", () => renderIndex(page-1, true));
+      if ((page+1)*10 < found.length) button(nav, "下一页资料", () => renderIndex(page+1, true));
+      output.append(nav);
+      for (const d of found.slice(page*10, page*10+10)) {
+        const row = el("div", "", "row");
+        const progress = stage(d) === "cleared" ? "已清场" : stage(d) === "pending" ?
+          "清场未完成" : labels[d.state] || d.state;
+        row.append(el("strong", d.source_label + " · " + d.version + " · " + d.kind.toUpperCase()),
+          el("small", modes[d.retention] + " · " + progress + " · " + d.task));
+        button(row, "定位资料任务", () => focusSection(card.querySelector('[data-document="' + d.task + '"]')));
+        const refs = links.get(d.task);
+        if (refs.length) {
+          const related = el("details", "");
+          related.append(el("summary", "关联记录与成果 · " + refs.length));
+          for (const [label, go] of refs) button(related, label, go);
+          row.append(related);
+        }
+        output.append(row);
+      }
+      if (move) focusSection(nav);
+    }
+    library.ontoggle = phrase.oninput = mode.onchange = state.onchange = () => renderIndex();
+    card.insertBefore(library, fields);
+  }
   function versionName(item) {
     const source = sources.get(item.task);
     return "成果 " + item.series.slice(0, 10) + " · 第 " + item.number + " 版 · " +

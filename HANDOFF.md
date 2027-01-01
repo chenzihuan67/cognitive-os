@@ -1471,6 +1471,12 @@ python3 -B -m tests.probe_v4_continuity 通过。用 b137022 写入合成实例�
 
 关联原需求 02,03,04,08,11,13,14,20,40，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-09d / 45f / 62d · 资料目录与关联记录及成果定位
+
+在本页元数据中按来源代号、版本、任务编号查找，按保留方式和收录、清场进度组合筛选，每页 10 条。按任务定位对应记录、成果历史或已撤回版本，不提供额外下载或恢复授权。JS 411 和 Chromium tests_browser.v4_documents、v4_csv、v4_delegation 通过，含 11 条纯代办翻页、清场筛选、键盘定位与撤回后不可下载。
+
+关联原需求 06,07,15,16,17,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 02cfaa38664c80a22fd2ab2172404554379abe84。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R16 与修复后独立回归核对、资料工作及资产连续性。
+上一笔已回读提交 c6029407ccccd068786c04652e823a3d27f39bc1。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续记录 R16 两个独立版本与未核旧模块。

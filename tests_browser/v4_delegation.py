@@ -109,6 +109,23 @@ def main():
             expect(old).to_contain_text("共 2 个任务引用同一份临时原件")
             expect(old.get_by_role("button", name="清场并保留摘要")).to_have_count(0)
             assert not inspection.unresolved(env.core.path)
+            for i in range(11):
+                docs.submit(env.core, f"{1000+i:032x}", kind="txt", content_bytes=b"not-listed",
+                            retention="pure_delegation", deadline=env.until, source_label=f"sample_{i}")
+            page.reload()
+            library = panel.locator("#documentIndex")
+            library.locator("summary").first.click()
+            library.get_by_label("代号、版本或任务编号").fill("sample_")
+            expect(library).to_contain_text("匹配资料 11 项 · 第 1/2 页")
+            library.get_by_role("button", name="下一页资料").press("Enter")
+            expect(library).to_contain_text("第 2/2 页")
+            expect(library).to_contain_text("sample_0")
+            expect(library).not_to_contain_text("not-listed")
+            library.get_by_role("button", name="上一页资料").click()
+            expect(library).to_contain_text("sample_10")
+            library.get_by_label("筛选收录进度").select_option("cleared")
+            expect(library).to_contain_text("匹配资料 0 项")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()
 

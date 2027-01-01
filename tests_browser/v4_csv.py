@@ -123,6 +123,16 @@ def main():
             page.reload()
             latest = panel.locator("[data-result-id]").filter(has_text="第 3 版")
             expect(latest).to_contain_text("取自第 1 版")
+            library = panel.locator("#documentIndex")
+            library.locator("summary").first.click()
+            library.get_by_label("代号、版本或任务编号").fill(item["task"])
+            expect(library).to_contain_text("匹配资料 1 项")
+            library.get_by_role("button", name="定位资料任务").click()
+            expect(panel.locator('[data-document="' + item["task"] + '"]')).to_be_focused()
+            library.get_by_text("关联记录与成果 · 1").click()
+            library.get_by_role("button", name="定位成果第 2 版 · 已撤回").click()
+            expect(version).to_be_focused()
+            library.locator("summary").first.click()
             with page.expect_download() as restored:
                 latest.get_by_text("下载此版").click()
             assert json.loads(restored.value.path().read_bytes())["report"] == result
