@@ -3,7 +3,10 @@
 No background service, untrusted program selection, approval or automatic review.
 One unit per dispatched attempt under the host's fixed principal and time window.
 """
-from . import cpu, integer, local, projects, workflow_dag
+import json
+import re
+
+from . import cpu, handoff, integer, local, projects, workflow_dag
 from .nodes import NodeDriver, NodeRegistration, NodeRegistry, Principal, QuotaExhaustedError
 
 
@@ -17,6 +20,28 @@ class _Difference(NodeDriver):
 
 
 def run(path, selected, *, principal, confirmed, stop, project=None):
+    return _run(path, selected, principal, confirmed, stop, project, None)
+
+
+def resume(path, package, selected_ids, *, expected_revision, principal, confirmed, stop, project=None):
+    """Host-only. A sender cannot choose the local revision, budget, or tasks."""
+    if type(expected_revision) is not str or not re.fullmatch("[a-f0-9]{40}", expected_revision):
+        raise ValueError("host must pin a full revision")
+    if (type(selected_ids) is not list or not 1 <= len(selected_ids) <= 64
+            or any(type(t) is not str for t in selected_ids) or len(set(selected_ids)) != len(selected_ids)):
+        raise ValueError("explicit unique selection required")
+    frozen = json.loads(handoff._canonical(package))
+    status = handoff.verify_package(path, frozen, expected_revision=expected_revision)
+    if status["unresolved"] or frozen["blockers"] or not set(selected_ids) <= set(status["resumable_tasks"]):
+        raise PermissionError("checkpoint not ready for selected work")
+    by_id = {item["task"]: item for item in frozen["pending_pool"]}
+    selected = [{k: by_id[t][k] for k in ("task", "revision", "fingerprint")} for t in selected_ids]
+    result = _run(path, selected, principal, confirmed, stop, project, frozen["authority_digest"])
+    return dict(result, previous_digest=frozen["package_digest"],
+                checkpoint=handoff.build_package(path, revision_ref=expected_revision))
+
+
+def _run(path, selected, principal, confirmed, stop, project, checkpoint):
     """Trusted host supplies the policy and a stop signal, not client data."""
     if (confirmed is not True or type(principal) is not Principal or principal.billing_scope != "local_free"
             or principal.provider != "local" or not callable(stop)):
@@ -56,7 +81,8 @@ def run(path, selected, *, principal, confirmed, stop, project=None):
             break
         try:
             result = driver.execute_task(core, task, input_bytes=local.encode(info["values"]),
-                                         capability=local.CAPABILITY, expected_revision=pending[task])
+                                         capability=local.CAPABILITY, expected_revision=pending[task],
+                                         checkpoint=checkpoint)
         except QuotaExhaustedError:
             reason = "budget"
             break
@@ -64,4 +90,8 @@ def run(path, selected, *, principal, confirmed, stop, project=None):
             reason = "not_claimed"
             break
         review.append(task)
+        if checkpoint is not None:
+            # Own admissions change the digest. Retain the live unresolved-work
+            # check and per-task revision checks on subsequent claims.
+            checkpoint = ""
     return dict(review=review, reason=reason, budget=registry.quota_status(principal.principal_id))

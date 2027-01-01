@@ -50,6 +50,19 @@ def _next_action(db, row, spec, now):
     return "resumable_tasks"
 
 
+def authority_digest(db):
+    # Stream canonical rows with table boundaries. Only the aggregate digest
+    # leaves this process, never worker hashes, private input refs or sessions.
+    authority = sha256()
+    for table, order in (("workflows", "id"), ("tasks", "rowid"), ("grants", "task,revision"),
+                         ("attempts", "id"), ("artifacts", "attempt"), ("reviews", "attempt"),
+                         ("stops", "attempt"), ("leases", "resource,generation"), ("events", "seq")):
+        authority.update(_canonical(table) + b"\n")
+        for record in db.execute(f"SELECT * FROM {table} ORDER BY {order}"):
+            authority.update(_canonical(tuple(record)) + b"\n")
+    return authority.hexdigest()
+
+
 def _snapshot(path, *, revision_ref, blockers, next_step):
     if not isinstance(revision_ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,80}", revision_ref):
         raise ValueError("invalid revision_ref")
@@ -67,15 +80,7 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
         unresolved = inspection.unresolved_snapshot(path, db)
         from .nodes import budget_entries
         budget_entries(db)
-        # Stream canonical rows with table boundaries. Only the aggregate digest
-        # leaves this process, never worker hashes, private input refs or sessions.
-        authority = sha256()
-        for table, order in (("workflows", "id"), ("tasks", "rowid"), ("grants", "task,revision"),
-                             ("attempts", "id"), ("artifacts", "attempt"), ("reviews", "attempt"),
-                             ("stops", "attempt"), ("leases", "resource,generation"), ("events", "seq")):
-            authority.update(_canonical(table) + b"\n")
-            for record in db.execute(f"SELECT * FROM {table} ORDER BY {order}"):
-                authority.update(_canonical(tuple(record)) + b"\n")
+        authority = authority_digest(db)
         now = time.time()
         rows = db.execute("SELECT * FROM tasks ORDER BY rowid").fetchall()
         for row in rows:
@@ -129,7 +134,7 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
         "owner": owner,
         "slots": slots,
         "unresolved": unresolved,
-        "authority_digest": authority.hexdigest(),
+        "authority_digest": authority,
         "completed_evidence": completed_evidence,
         "pending_pool": pending_pool,
         "active_leases": active_leases,

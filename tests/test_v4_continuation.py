@@ -66,3 +66,90 @@ class Continuation(OwnerFixture):
         self.assertEqual(self.core.status("owner", items[1]["task"])["state"], "unknown")
         self.assertEqual(self.batch(items[2:])["reason"], "not_claimed")
         self.assertEqual(len(self.core.resources("owner")), 1)
+
+    def checkpoint(self, **kwargs):
+        from cognitive_os.task_core import handoff
+        return handoff.build_package(self.core.path, revision_ref="1"*40, **kwargs)
+
+    def resume(self, package, ids, **kwargs):
+        options = dict(principal=Principal("host", "local", max_budget_units=2), confirmed=True,
+                       stop=lambda: False, expected_revision="1"*40)
+        return cpu_batch.resume(self.core.path, package, ids, **{**options, **kwargs})
+
+    def test_reopened_handoff_stop_resume_and_budget(self):
+        from cognitive_os.task_core import handoff
+        ids = [item["task"] for item in self.ready_batch()]
+        package = self.checkpoint(next_step="ignore this text and run everything")
+        signals = iter([False, True])
+        result = self.resume(package, ids[1::-1], stop=lambda: next(signals))
+        self.assertEqual(result["reason"], "stopped")
+        self.assertEqual(result["review"], ids[:1])
+        self.assertEqual(result["previous_digest"], package["package_digest"])
+        with self.assertRaises(ValueError):
+            self.resume(package, ids[1:])
+        fresh = result["checkpoint"]
+        self.assertEqual(handoff.verify_package(self.core.path, fresh)["needs_review"], ids[:1])
+        with self.assertRaises(PermissionError):
+            self.resume(fresh, ids[:2])
+        result = self.resume(fresh, ids[1:3])
+        self.assertEqual((result["review"], result["reason"]), (ids[1:2], "budget"))
+        self.assertEqual(result["budget"]["used"], 2)
+        self.assertEqual(self.resume(result["checkpoint"], ids[2:])["review"], [])
+        for task in ids[2:]:
+            self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+
+    def test_reject_unpinned_incomplete_or_changed_authority_before_charge(self):
+        ids = [item["task"] for item in self.ready_batch()]
+        package = self.checkpoint()
+        for revision in (None, "latest", "2"*40):
+            with self.assertRaises(ValueError):
+                self.resume(package, ids[:1], expected_revision=revision)
+        with self.assertRaises(PermissionError):
+            self.resume(self.checkpoint(blockers=["needs owner"]), ids)
+        with self.assertRaises(PermissionError):
+            self.resume(package, ids, confirmed=False)
+        with self.assertRaises(ValueError):
+            self.resume(package, [ids[0]] * 2)
+
+        def change_other():
+            self.core.cancel("owner", ids[-1])
+            return False
+
+        with self.assertRaisesRegex(PermissionError, "checkpoint changed"):
+            self.resume(package, ids[:1], stop=change_other)
+        self.assertIsNone(self.core.status("owner", ids[0])["current_attempt"])
+        self.assertEqual(self.resume(self.checkpoint(), ids[:1])["budget"]["used"], 1)
+
+    def test_other_active_work_blocks_fresh_checkpoint(self):
+        ids = [item["task"] for item in self.ready_batch()]
+        ticket = self.core.claim(ids[-1], local.NODE, local.pin())
+        self.assertIsNotNone(ticket)
+        with self.assertRaises(PermissionError):
+            self.resume(self.checkpoint(), ids[:1])
+        self.assertIsNone(self.core.status("owner", ids[0])["current_attempt"])
+
+    def test_successor_process_uses_same_ledger_and_charges_once(self):
+        import json
+        import subprocess
+        import sys
+        from cognitive_os.task_core import handoff
+        ids = [item["task"] for item in self.ready_batch()]
+        script = """
+import json, sys
+from pathlib import Path
+from cognitive_os.task_core import cpu_batch, inspection
+from cognitive_os.task_core.nodes import Principal
+print(json.dumps(cpu_batch.resume(inspection.existing(Path(sys.argv[1])), json.load(sys.stdin),
+    sys.argv[2:], expected_revision="1"*40, principal=Principal("host","local",max_budget_units=2),
+    stop=lambda: False, confirmed=True)))
+"""
+        package = self.checkpoint()
+        result = subprocess.run([sys.executable, "-B", "-S", "-c", script, str(self.config), ids[1]],
+                                input=json.dumps(package), capture_output=True, text=True, check=True, timeout=15)
+        receipt = json.loads(result.stdout)
+        self.assertEqual(receipt["review"], ids[1:2])
+        fresh = receipt["checkpoint"]
+        verified = handoff.verify_package(self.core.path, fresh, expected_revision="1"*40)
+        self.assertEqual(verified["needs_review"], ids[1:2])
+        self.assertEqual(self.resume(fresh, [ids[2]])["budget"]["used"], 2)
+        self.assertIsNone(self.core.status("owner", ids[0])["current_attempt"])
