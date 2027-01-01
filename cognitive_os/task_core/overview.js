@@ -1811,6 +1811,41 @@ async function documentsPanel(list) {
       await reload();
     });
   }
+  function showEvaluation(outcome, score, reviewed, evaluation) {
+    if (score.cases.length !== reviewed.length) throw Error();
+    const names = {words:"完整词串", bigrams:"双字"};
+    outcome.replaceChildren(el("p", "已存标注选出" + names[score.selected] +
+      "，另测 " + score.evaluated + " 份。未保存评估标注，未切换日常检索。"));
+    for (const [method, r] of Object.entries(score.results)) {
+      outcome.append(el("small", names[method] + " · 留出正确 " + r.selection_correct +
+        "/" + score.training + " · 另测正确 " + r.correct + "，误中 " + r.false_positive +
+        "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
+    }
+    outcome.append(el("p", "将另测原文当作草稿片段试算 " + (score.evaluated - score.editor_skipped) +
+      " 份，超过 1000 字跳过 " + score.editor_skipped + " 份。仅核对本次样本，不能代表实际写作准确率。"));
+    const editorNames = {nearest:"近邻", bayes:"朴素贝叶斯", advice:"草稿建议"};
+    for (const [method, r] of Object.entries(score.editor)) {
+      outcome.append(el("small", editorNames[method] + " · 正确 " + r.correct +
+        "，误中 " + r.false_positive + "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
+    }
+    const metrics = {correct:"正确", missed:"漏掉", false_positive:"误中", uncertain:"不确定"};
+    for (const [i, {hit, control}] of reviewed.entries()) {
+      const item = el("div", "", "row");
+      const title = hit.source_label + " · " + hit.version + " · " + locationName(hit.location);
+      const scores = score.cases[i];
+      item.append(el("strong", title + " · 本次标注" + (evaluation[i].relevant ? "相关" : "误中")));
+      for (const group of [names, editorNames]) {
+        if (group === editorNames && !scores.advice) {
+          item.append(el("small", "超过 1000 字，未试算草稿。"));
+          continue;
+        }
+        item.append(el("small", Object.entries(group).map(([key, name]) =>
+          name + "判定" + metrics[scores[key]]).join(" · ")));
+      }
+      button(item, "返回标注 " + title, () => control.focus());
+      outcome.append(item);
+    }
+  }
   const sampleBox = el("details", "");
   const sample = new Map();
   let sampleRule;
@@ -1825,7 +1860,7 @@ async function documentsPanel(list) {
         if (!sampleRule.value) {
           sampleBox.open = true;
           sampleRule.focus();
-          message.textContent = "请先在上方选择要训练的别名。";
+          message.textContent = "请先在上方选择要训练或另测的别名。";
           return;
         }
         if (sample.has(citation.content_digest) || sample.size >= 20) {
@@ -2120,23 +2155,34 @@ async function documentsPanel(list) {
   if (notes.length) card.append(el("strong", "我的记录与来源"));
   const available = notes.filter(n => n.status === "active");
   const trainable = available.filter(n => n.retrieval && !n.feedback && (n.edits || []).length < 32);
-  if (trainable.length) {
+  const sampleRules = [...trainable, ...available.filter(n => n.retrieval && n.feedback)];
+  if (sampleRules.length) {
     sampleBox.hidden = false;
-    sampleBox.append(el("summary", "手选原件建立标注组"), el("small",
-      "先选解释，再检索原文、核对原件并暂选判断。只选包含别名且不含原词的长期资料，排除定义原件。相关和误中各至少两份，最多 20 份，原件和上下文须不同。刷新会清空暂选。"));
+    sampleBox.append(el("summary", "手选原件建立标注组或另测"), el("small",
+      "先选解释，再检索原文、核对原件并暂选判断。只选包含别名且不含原词的长期资料，排除定义原件，最多 20 份，原件和上下文须不同。新建时相关和误中各至少两份。另测只排除当前训练组，过往用过的样本仍可能混入，请自行核实来源。刷新会清空暂选。"));
     const choices = {"":"请选择解释"};
-    for (const n of trainable) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term +
+    for (const n of sampleRules) choices[n.id] = (n.feedback ? "另测 · " : "新建 · ") + n.retrieval.alias + " · " + n.retrieval.term +
       " · " + n.content.slice(0,32) + " · " + n.id.slice(0,8);
     sampleRule = options(sampleBox, "手选样本对应的解释", choices);
     const entries = el("div", "", "row");
     sampleBox.append(entries);
-    const reason = input(sampleBox, "手选样本理由");
-    const consent = input(sampleBox, "确认长期保存手选判断及来源引用", "checkbox");
-    const message = el("small", "");
+    const training = el("div", "", "fields");
+    const testing = el("div", "", "fields");
+    sampleBox.append(training, testing);
+    const reason = input(training, "手选样本理由");
+    const consent = input(training, "确认长期保存手选判断及来源引用", "checkbox");
+    const message = el("div", "");
     message.setAttribute("aria-live", "polite");
     reason.oninput = () => { consent.checked = false; };
-    sampleRule.onchange = () => { consent.checked = false; reason.value = ""; message.textContent = ""; };
+    const chosen = () => sampleRules.find(n => n.id === sampleRule.value);
+    const selectedLabels = () => [...sample.values()].map(({hit, relevant}) =>
+      ({task:hit.task, index:hit.index, artifact_digest:hit.artifact_digest, relevant}));
+    const reviewed = [];
+    sampleRule.onchange = () => { reason.value = ""; renderSample(); };
     renderSample = () => {
+      training.hidden = !chosen() || !!chosen().feedback;
+      testing.hidden = !chosen()?.feedback;
+      reviewed.length = 0;
       sampleRule.disabled = sample.size > 0;
       for (const notice of results.querySelectorAll("[data-sample-notice]")) notice.textContent = "";
       entries.replaceChildren();
@@ -2149,15 +2195,31 @@ async function documentsPanel(list) {
         row.append(el("small", (relevant ? "相关" : "误中") + " · " + hit.source_label + " · " +
           hit.version + " · " + locationName(hit.location)), el("p", hit.text));
         button(row, "移除暂选 " + hit.source_label, () => { sample.delete(digest); renderSample(); });
+        reviewed.push({hit, control:row.querySelector("button")});
         entries.append(row);
       }
       entries.prepend(el("small", "暂选相关 " + positives + " 份 · 误中 " + (sample.size-positives) + " 份"));
     };
     button(sampleBox, "清空暂选样本", () => { sample.clear(); reason.value = ""; renderSample(); });
-    button(sampleBox, "保存手选标注组", async () => {
+    button(testing, "另测暂选原件", async () => {
+      const note = chosen();
+      const evaluation = selectedLabels();
+      if (!note?.feedback || !evaluation.length) {
+        message.textContent = "请另选至少一份未参与当前训练的原件。";
+        return;
+      }
+      message.replaceChildren();
+      try {
+        const score = await request("sourceNote", {operation:"evaluate_sample", id:note.id,
+          expected:note.entry_digest, evaluation});
+        showEvaluation(message, score, reviewed, evaluation);
+      } catch {
+        message.textContent = "另测未完成，请排除定义、训练或重复原件，检查上下文和标注版本。";
+      }
+    });
+    button(training, "保存手选标注组", async () => {
       const note = trainable.find(n => n.id === sampleRule.value);
-      const labels = [...sample.values()].map(({hit, relevant}) =>
-        ({task:hit.task, index:hit.index, artifact_digest:hit.artifact_digest, relevant}));
+      const labels = selectedLabels();
       const yes = labels.filter(l => l.relevant).length;
       if (!note || Math.min(yes, labels.length-yes) < 2 || !consent.checked ||
           !reason.value.trim() || [...reason.value.trim()].length > 512) {
@@ -2888,39 +2950,7 @@ async function documentsPanel(list) {
                   const score = await request("sourceNote", {operation:"evaluate_alias", ...ref,
                     evaluation, sample_digest:data.sample_digest});
                   if (snapshot !== revision) return;
-                  if (score.cases.length !== reviewed.length) throw Error();
-                  const names = {words:"完整词串", bigrams:"双字"};
-                  outcome.replaceChildren(el("p", "已存标注选出" + names[score.selected] +
-                    "，另测 " + score.evaluated + " 份。未保存评估标注，未切换日常检索。"));
-                  for (const [method, r] of Object.entries(score.results)) {
-                    outcome.append(el("small", names[method] + " · 留出正确 " + r.selection_correct +
-                      "/" + score.training + " · 另测正确 " + r.correct + "，误中 " + r.false_positive +
-                      "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
-                  }
-                  outcome.append(el("p", "将另测原文当作草稿片段试算 " + (score.evaluated - score.editor_skipped) +
-                    " 份，超过 1000 字跳过 " + score.editor_skipped + " 份。仅核对本次样本，不能代表实际写作准确率。"));
-                  const editorNames = {nearest:"近邻", bayes:"朴素贝叶斯", advice:"草稿建议"};
-                  for (const [method, r] of Object.entries(score.editor)) {
-                    outcome.append(el("small", editorNames[method] + " · 正确 " + r.correct +
-                      "，误中 " + r.false_positive + "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
-                  }
-                  const metrics = {correct:"正确", missed:"漏掉", false_positive:"误中", uncertain:"不确定"};
-                  for (const [i, {hit, control}] of reviewed.entries()) {
-                    const item = el("div", "", "row");
-                    const title = hit.source_label + " · " + hit.version + " · " + locationName(hit.location);
-                    const scores = score.cases[i];
-                    item.append(el("strong", title + " · 本次标注" + (evaluation[i].relevant ? "相关" : "误中")));
-                    for (const group of [names, editorNames]) {
-                      if (group === editorNames && !scores.advice) {
-                        item.append(el("small", "超过 1000 字，未试算草稿。"));
-                        continue;
-                      }
-                      item.append(el("small", Object.entries(group).map(([key, name]) =>
-                        name + "判定" + metrics[scores[key]]).join(" · ")));
-                    }
-                    button(item, "返回标注 " + title, () => control.focus());
-                    outcome.append(item);
-                  }
+                  showEvaluation(outcome, score, reviewed, evaluation);
                 } catch {
                   if (snapshot === revision) outcome.textContent = "请重新对照，排除重复原件、相同上下文或已撤回的标注。";
                 }

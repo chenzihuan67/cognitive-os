@@ -353,11 +353,15 @@ def _example_text(record, unit, method=CELL_METHOD):
     return unit["text"] if cells is None else "\n".join(cells)
 
 
-def _frozen_hits(db, path, item, labels, *, method):
+def _frozen_hits(db, path, item, labels, *, method, evaluation=None):
     """Resolve exactly the saved sources for live use and cold validation alike."""
     from . import document_domain as docs, fetch, integer
     if type(labels) is not list or not 4 <= len(labels) <= 20:
         raise ValueError("invalid saved sample size")
+    if evaluation is not None:
+        if type(evaluation) is not list or not 1 <= len(evaluation) <= 20:
+            raise ValueError("invalid evaluation sample size")
+        labels = labels + evaluation
     seen = {item["citation"]["content_digest"]}
     hits = {}
     for label in labels:
@@ -954,7 +958,7 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "evaluate_sample", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["past_label"] = ("version", "previous", "position")
         extra["review_label"] = ("position",)
@@ -968,6 +972,7 @@ def command(path, args):
         extra["evaluate_hit"] = (*extra["check_hit"], "relevant")
         extra["append_hit"] = (*extra["evaluate_hit"], "content_digest", "confirmed", "reason")
         extra["check_draft"] = ("draft",)
+        extra["evaluate_sample"] = ("evaluation",)
         extra["evaluate_alias"] = ("evaluation", "sample_digest")
         extra["start_sample"] = ("labels", "confirmed", "reason")
         extra["trial_alias"] = ("labels", "sample_digest")
@@ -991,7 +996,7 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
+        if op in ("reuse_alias", "evaluate_alias", "evaluate_sample", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
             saved = item.get("feedback", {})
             if saved.get("method") not in SAVED_METHODS:
                 raise PermissionError("no active saved feedback")
@@ -1007,6 +1012,17 @@ def command(path, args):
                 if type(args["draft"]) is not str:
                     raise ValueError("text required")
                 return _trial(path, item, saved["labels"], None, reuse=True, draft=args["draft"])
+            if op == "evaluate_sample":
+                _rule_source(path, item)
+                labels, evaluation = saved["labels"], args["evaluation"]
+                if evaluation is None:
+                    raise ValueError("missing evaluation")
+                with inspection.readonly(path) as db:
+                    hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD, evaluation=evaluation)
+                score = _evaluate(item, hits, labels, evaluation, _classify(item, hits, labels))
+                if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+                    raise PermissionError("suggestion changed")
+                return score
             if op == "evaluate_alias":
                 if type(args["evaluation"]) is not list:
                     raise ValueError("invalid evaluation")

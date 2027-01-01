@@ -496,6 +496,40 @@ class Retrieval(unittest.TestCase):
             self.assertTrue(check["nearest"])
             self.assertFalse(check["automatic_application"])
 
+    def test_evaluate_selection_disjoint_from_current_sample_in_large_library(self):
+        from unittest.mock import patch
+        rule = self.post(**self.args)
+        self.accept("many", "\n".join(f"IR extra{i}" for i in range(21)), units=21)
+        rows = []
+        for i, text in enumerate(("ranking index", "ranking query", "红外信号", "红外光谱",
+                                  "ranking today", "红外感应", "ranking query", "ranking today",
+                                  "today ranking", "temporary")):
+            task = self.accept(f"doc{i}", "IR " + text, "temporary_study" if i == 9 else "long_term")
+            doc = docs.inspect(self.core.path, task)
+            rows.append(dict(task=task, index=0, artifact_digest=doc["artifact_digest"], relevant=i in (0, 1, 4)))
+        saved = self.post(operation="start_sample", id=rule["id"], expected=rule["entry_digest"],
+                          reason="先定训练组", confirmed=True, labels=rows[:4])
+        ref = dict(id=rule["id"], expected=saved["entry_digest"])
+        def score(evaluation):
+            return self.post(operation="evaluate_sample", evaluation=evaluation, **ref)
+        with patch.object(docs, "_records", side_effect=AssertionError("unrelated scan")):
+            test = rows[4:6]
+            result = score(test)
+            self.assertEqual((result["training"], result["evaluated"]), (4, 2))
+            self.assertEqual(result["results"]["bigrams"]["correct"], 2)
+            self.assertNotIn("ranking", str(result))
+            self.assertFalse(result["automatic_application"])
+            flipped = score([dict(r, relevant=not r["relevant"]) for r in test])
+            self.assertEqual(result["selected"], flipped["selected"])
+            self.assertEqual(flipped["results"]["bigrams"]["correct"], 0)
+            for bad in (None, [], test*11, [rows[1]], [rows[6]], [rows[9]], test+[rows[7]], test+[rows[8]],
+                        [dict(test[0], artifact_digest="0"*64)], [dict(test[0], relevant=1)]):
+                with self.assertRaises((ValueError, PermissionError)):
+                    score(bad)
+            self.post(operation="stop_feedback", reason="停止", confirmed=True, **ref)
+            with self.assertRaises(PermissionError):
+                score(test)
+
     def test_add_from_independent_original_after_library_outgrows_comparison(self):
         from unittest.mock import patch
         from tests.probe_v4_continuity import restore

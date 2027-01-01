@@ -1861,6 +1861,12 @@ generate 与 chat 在驻留检查返回后、实际发送正文前再次核对�
 
 关联原需求 02,11,13,14,15,16,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-34n / 36i · 大资料库手选另测
+
+已有训练组可以另选 1 至 20 份长期原件核对检索及草稿判断。只读已选来源，核对当前组与另测之间的原件字节、上下文、回执和状态，另测判断不参与选法或长期保存。tests.test_v4_retrieval 17 项通过，翻转判断改变得分但选法不变。Chromium v4_sample 覆盖整库超限、混入训练拒绝、两份逐例评分与返回，v4_documents 原有对照路径通过，JS 语法通过。此版未排除历史训练原件，不证明现实泛化或 E3。
+
+关联原需求 03,07,11,13,14,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 89ff2279f4b28431bb08773ab232bde4ed716ff6。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34/36 大库手选独立验证与训练原件隔离。
+上一笔已回读提交 55e151cbcad84872c1b12acd1de00cb55da5af3f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34/35 核对同一解释旧版训练原件，防止停用重建后混入另测。
