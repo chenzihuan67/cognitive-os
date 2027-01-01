@@ -242,12 +242,14 @@ class Assets:
             where = ' FROM assets a WHERE trash=?'
             args = (trash,)
             if query:
-                where += ' AND instr(lower(name||format||sha),lower(?))'
+                # A match must stay within the filename, format or canonical hex digest.
+                where += (' AND (instr(lower(name),lower(?2)) OR instr(lower(format),lower(?2))'
+                          ' OR instr(sha,lower(?2)))')
                 args += (query,)
             db.execute('BEGIN')
             total = db.execute('SELECT count(*)'+where,args).fetchone()[0]
             rows = db.execute('SELECT a.*, (SELECT count(*) FROM assets b WHERE b.sha=a.sha) refs'
-                              +where+' ORDER BY created DESC,rowid DESC LIMIT 40 OFFSET ?', (*args,offset))
+                              +where+' ORDER BY created DESC,rowid DESC LIMIT 40 OFFSET ?', (*args,offset)) if offset < total else ()
             items = [dict(r) for r in rows]
             for r in items:
                 r['versions'] = db.execute('SELECT count(DISTINCT sha) FROM assets WHERE name=? AND source=?',

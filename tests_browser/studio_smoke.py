@@ -65,6 +65,20 @@ def test(page,app):
                 gate.set()
         rows=page.locator("#assetRows")
         expect(rows).to_contain_text("结构异常")
+        rows.get_by_label("全选本页").check()
+        query=page.locator("#assetQuery")
+        # Check synchronously before the debounce can run.
+        assert query.evaluate("""input => {
+            input.value = "safetensorsSafeTensors";
+            input.dispatchEvent(new Event("input", {bubbles:true}));
+            return !document.querySelector("#assetRows article, #assetRows button, #assetPages button");
+        }""")
+        expect(rows).to_contain_text("没有匹配项")
+        query.fill("候选")
+        expect(rows).to_contain_text(source.name)
+        expect(rows.get_by_label("全选本页")).not_to_be_checked()
+        query.fill("")
+        expect(rows).to_contain_text(source.name)
         check_width(page)
         rows.get_by_role("button",name="移入回收站",exact=True).click()
         expect(rows).to_contain_text("尚未登记")

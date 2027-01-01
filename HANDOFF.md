@@ -1531,6 +1531,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,23,25,27,30,33,34,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-45g · 旧模型资产按单字段筛选并清除旧勾选
+
+复现 ggufgguf 跨文件名和格式误命中，及更改关键词后等待 200 ms 期间旧批量按钮仍可用。现分开匹配名称、格式和摘要，跳过空页读取，输入即撤销旧结果显示和翻页，作废旧查询响应。tests.test_model_assets、test_studio_personal_models、test_studio 共 238 项，JS 411 项，tests_browser.studio_smoke 覆盖从重试到筛选、移入回收站与恢复。合成 model_asset_benchmark 验证 128 MiB，100001 项空查询及 sample-123 的 12 次中位数约 50、162 ms。负载不同，不推断加速比。未用真实模型。
+
+关联原需求 15,21,33,34,37,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 187d8d7e49b363eaf0f5477daa209fea7fa65d68。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R17 回归，复核旧交付探针超时，检查模型资产大目录。
+上一笔已回读提交 66e559ffe1b63a85db007fdb3c3c301278f57c3d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续落档 R17 与八路径前置条件。

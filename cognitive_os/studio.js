@@ -3780,5 +3780,11 @@ bind($("remoteAssetStart"),()=>remoteUploadOperation(async()=>{
 }));
 $("assetQuery").oninput=()=>{
   clearTimeout(assetSearch);
-  assetSearch=setTimeout(()=>{assetOffset=0;assetList().catch(problem)},200);
+  clearTimeout(assetTimer);
+  ++assetSeq;
+  assetOffset=0;
+  $("assetRows").replaceChildren();
+  $("assetPages").replaceChildren();
+  $("assetCount").textContent="正在筛选…";
+  assetSearch=setTimeout(()=>assetList().catch(problem),200);
 };

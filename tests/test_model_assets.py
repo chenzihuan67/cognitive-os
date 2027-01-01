@@ -48,6 +48,18 @@ class ModelAssets(unittest.TestCase):
         self.runjob('import',token=self.select(*(paths or [self.file])))
         return self.a.page()['items'][0]
 
+    def test_search_matches_one_asset_field_at_a_time(self):
+        row = self.add()
+        for query in ("模型.GGUF", "gGuF", row["sha"].upper()):
+            self.assertEqual(self.a.page(query=query)["total"], 1)
+        for query in ("ggufgguf", "GGUF"+row["sha"][:8], "%", "_"):
+            self.assertEqual(self.a.page(query=query)["total"], 0, query)
+        self.runjob("trash", ident=[row["id"]])
+        self.assertEqual(self.a.page(query="模型")["items"], [])
+        self.assertEqual(self.a.page(True, query="ggufgguf")["total"], 0)
+        self.assertEqual(self.a.page(True, query="模型", offset=1)["items"], [])
+        self.assertEqual(self.a.page(True, query="模型")["total"], 1)
+
     def test_shared_and_last_delete(self):
         b = self.root/'other.gguf'
         b.write_bytes(self.file.read_bytes())
