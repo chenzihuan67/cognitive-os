@@ -25,10 +25,7 @@ def validate(db, path):
         for project, in db.execute("SELECT project FROM workflows WHERE goal_ref=?", (projects.GOAL,)):
             project_flows.add(projects.flow(project))
             current = projects.summary(db, project)
-            for task, in db.execute("SELECT id FROM tasks WHERE workflow=?", (projects.flow(project),)):
-                seals = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='project_closed'",
-                                   (task,)).fetchall()
-                require([r[0] for r in seals] == ([current["seal"]] if current["state"] == "closed" else []))
+            projects.verify_seals(db, current)
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
             validate_domain(db, row, path, project_flows)

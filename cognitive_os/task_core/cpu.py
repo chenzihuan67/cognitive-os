@@ -127,8 +127,16 @@ def command(path, args):
     from . import local
     if type(args) is not dict:
         raise ValueError("invalid command")
-    core = owner_core(path)
     operation = args.get("operation")
+    if operation == "check_project":
+        fields(args, "project", "seal")
+        if path is None or existing(path.parent.parent / "instance.toml") != path:
+            raise PermissionError("isolated authority required")
+        with readonly(path) as db:
+            if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
+                raise PermissionError("isolated owner workflow required")
+            return projects.checked_summary(db, path, args["project"], args["seal"])
+    core = owner_core(path)
     if operation in ("create_project", "projects", "close_project"):
         return projects.command(core, args)
     project = None

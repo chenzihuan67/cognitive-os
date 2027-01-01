@@ -134,9 +134,43 @@ function projectPicker(list, projects, tasks) {
           status.textContent = "此项目仍有未提交的计算，请先提交或清空输入。";
           return;
         }
-        if (draft || !window.confirm("结项后该项目只读，仍可找回已验收成果。确认结项？")) return;
-        await request("cpuTask", {operation:"close_project", project:selected.project, seal:selected.seal, confirmed:true});
+        if (draft) {
+          status.textContent = "请先核对待确认的计算请求。";
+          return;
+        }
+        const ref = {project:selected.project, seal:selected.seal};
+        const matches = reply => reply?.seal === ref.seal && reply.project === ref.project &&
+          reply.tasks === selected.tasks && reply.accepted === selected.accepted;
+        async function check() {
+          const current = await request("cpuTask", {operation:"check_project", ...ref});
+          if (!matches(current)) throw Error();
+          return current.state;
+        }
+        try {
+          if (await check() !== "open") throw Error();
+        } catch {
+          status.textContent = "未发起结项。请刷新核对项目状态、任务和验收凭据。";
+          return;
+        }
+        if (draft || calculationInputs.has(selected.project) ||
+            !window.confirm("已核对 " + selected.tasks + " 项，其中验收 " + selected.accepted +
+              " 项。结项后该项目只读，仍可找回已验收成果。确认结项？")) return;
+        let recovered = false;
+        try {
+          const reply = await request("cpuTask", {operation:"close_project", ...ref, confirmed:true});
+          if (!matches(reply) || reply.state !== "closed") throw Error();
+        } catch {
+          try {
+            if (await check() !== "closed") throw Error();
+            recovered = true;
+          } catch {
+            status.textContent = "结项未确认。请刷新核对项目和验收凭据，未自动重发。";
+            return;
+          }
+        }
         await reload();
+        if (recovered && rows.querySelector("#projectPicker")?.dataset.projectState === "closed")
+          status.textContent = "已核对同一项目及验收凭据，确认已结项，未重发。";
       });
     }
   } else if (projects.length) {
@@ -144,7 +178,7 @@ function projectPicker(list, projects, tasks) {
     query.inputMode = "text";
     const filter = el("select", "");
     filter.setAttribute("aria-label", "计算项目状态");
-    for (const name of ["全部项目", "需要处理", "可以结项", "已结项"]) filter.append(el("option", name));
+    for (const name of ["全部项目", "需要处理", "待核对结项", "已结项"]) filter.append(el("option", name));
     const results = el("div", "", "row");
     const summary = el("small", "");
     summary.setAttribute("aria-live", "polite");
@@ -161,7 +195,7 @@ function projectPicker(list, projects, tasks) {
       results.replaceChildren();
       let count = 0;
       for (const p of projects) {
-        const state = p.state === "closed" ? "已结项" : (p.blocked.length || calculationInputs.has(p.project)) ? "需要处理" : "可以结项";
+        const state = p.state === "closed" ? "已结项" : (p.blocked.length || calculationInputs.has(p.project)) ? "需要处理" : "待核对结项";
         if (filter.selectedIndex && filter.value !== state) continue;
         if (!p.project.includes(term) && !scopes.has(p.project)) continue;
         count++;

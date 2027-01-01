@@ -64,9 +64,29 @@ def listing_snapshot(db):
         "SELECT project FROM workflows WHERE goal_ref=? ORDER BY rowid", (GOAL,))]
 
 
+def verify_seals(db, current):
+    expected = [current["seal"]] if current["state"] == "closed" else []
+    for task, in db.execute("SELECT id FROM tasks WHERE workflow=?", (flow(current["project"]),)):
+        seals = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='project_closed'", (task,))
+        if [r[0] for r in seals] != expected:
+            raise ValueError("inconsistent project closure")
+
+
+def checked_summary(db, path, project, seal):
+    from .archive import validate_difference, validate_task
+    current = summary(db, project)
+    if current["blocked"] or current["seal"] != seal:
+        raise PermissionError("stale or incomplete project")
+    verify_seals(db, current)
+    owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
+    for row in db.execute("SELECT * FROM tasks WHERE workflow=?", (flow(project),)):
+        validate_task(db, row, owner, slots)
+        validate_difference(db, row, path)
+    return current
+
+
 def command(core, args):
     from . import cpu
-    from .archive import validate_difference, validate_task
     if core.owner != cpu.OWNER or not cpu.enabled(core.path):
         raise PermissionError("isolated owner workflow required")
     operation = args["operation"]
@@ -84,14 +104,12 @@ def command(core, args):
             db.execute("INSERT OR IGNORE INTO workflows VALUES(?,?,?,1,'open')", (workflow, project, GOAL))
             return summary(db, project)
         cpu.fields(args, "project", "seal", "confirmed")
-        current = summary(db, project)
-        if operation != "close_project" or current["blocked"] or current["seal"] != args["seal"]:
-            raise PermissionError("stale or incomplete project")
+        if operation != "close_project":
+            raise PermissionError("invalid project operation")
+        current = checked_summary(db, core.path, project, args["seal"])
         if current["state"] == "closed":
             return current
-        for row in db.execute("SELECT * FROM tasks WHERE workflow=?", (workflow,)):
-            validate_task(db, row, core.owner, core.slots)
-            validate_difference(db, row, core.path)
-            event(db, row["id"], "project_closed", receipt=current["seal"])
+        for task, in db.execute("SELECT id FROM tasks WHERE workflow=?", (workflow,)):
+            event(db, task, "project_closed", receipt=current["seal"])
         db.execute("UPDATE workflows SET state='closed' WHERE id=?", (workflow,))
         return summary(db, project)

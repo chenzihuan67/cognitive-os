@@ -101,6 +101,43 @@ class Projects(unittest.TestCase):
         anchor = instance_archive.build(self.config.parent, self.root / "backup")
         instance_archive.build(self.root / "backup", self.root / "restore", anchor)
 
+    def test_check_and_repeated_closure_require_valid_receipts_without_new_events(self):
+        from unittest.mock import patch
+        item = self.ready()
+        task = item["task"]
+        done = self.post("execute", task=task, revision=1, fingerprint=item["fingerprint"])
+        self.post("review", task=task, attempt=done["attempt"], artifact_digest=done["artifact_digest"],
+                  expected=47, accept=True, confirmed=True)
+        seal = self.summary()["seal"]
+        def check():
+            return self.post("check_project", seal=seal)
+        with patch.object(cpu, "owner_core", side_effect=AssertionError("read must not open a writer")):
+            self.assertEqual(check()["state"], "open")
+            with self.assertRaises(PermissionError):
+                self.post("check_project", seal=self.empty["seal"])
+        with self.core._transaction() as db:
+            from cognitive_os.task_core import event
+            event(db, task, "project_closed", receipt=seal)
+        for call in (check, self.close):
+            with self.assertRaisesRegex(ValueError, "project closure"):
+                call()
+        with self.core._transaction() as db:
+            db.execute("DELETE FROM events WHERE kind='project_closed'")
+        self.assertEqual(self.close(), check())
+        self.assertEqual(self.close(), check())
+        output = cpu.object_path(self.core.path, done["attempt"])
+        output.write_bytes(b"48")
+        for call in (check, self.close):
+            with self.assertRaises(ValueError):
+                call()
+        output.write_bytes(b"47")
+        with self.core._transaction() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM events WHERE kind='project_closed'").fetchone()[0], 1)
+            db.execute("UPDATE events SET receipt_ref=? WHERE kind='project_closed'", ("0"*64,))
+        for call in (check, self.close, lambda: instance_archive.build(self.config.parent, self.root / "broken")):
+            with self.assertRaisesRegex(ValueError, "project closure"):
+                call()
+
     def test_wrong_review_cannot_close_or_supply_a_result(self):
         done = self.ready()
         task = done["task"]

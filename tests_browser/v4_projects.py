@@ -73,9 +73,28 @@ def main():
             expect(timing).to_contain_text("已交回结果")
             expect(timing).to_contain_text("当前已验收")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            closings = []
+            def lose(route):
+                payload = route.request.post_data_json
+                if payload["args"].get("operation") != "close_project":
+                    route.continue_()
+                    return
+                closings.append(payload["args"])
+                if len(closings) == 2:
+                    assert route.fetch().ok
+                route.abort()
+            page.route("**/api", lose)
+            page.once("dialog", lambda dialog: dialog.accept())
+            click("核对并结项")
+            expect(page.locator("#connection")).to_contain_text("结项未确认")
+            expect(picker).to_have_attribute("data-project-state", "open")
+            assert len(closings) == 1
             page.once("dialog", lambda dialog: dialog.accept())
             click("核对并结项")
             expect(picker).to_have_attribute("data-project-state", "closed")
+            expect(page.locator("#connection")).to_contain_text("确认已结项，未重发")
+            assert len(closings) == 2 and closings[0] == closings[1]
+            page.unroute("**/api", lose)
             assert not page.locator("#cpuPanel").count()
             click("新建计算项目")
             expect(picker).to_have_attribute("data-project-state", "open")
@@ -131,7 +150,7 @@ def main():
             for project in peers:
                 expect(picker.get_by_role("button", name="进入项目 " + project, exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            state_filter.select_option(label="可以结项")
+            state_filter.select_option(label="待核对结项")
             expect(picker).to_contain_text(peers[0])
             expect(picker).not_to_contain_text(peers[1])
             query.fill(task.upper())
