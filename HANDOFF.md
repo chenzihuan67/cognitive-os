@@ -2365,6 +2365,12 @@ tests.test_v4_compare、tests.test_v4_dialogue 与 A3 精确标签独立许可�
 
 关联原需求 01,03,07,08,20,22,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06y / 36n · 两模型都可用时主动换模型续谈
+
+在已采纳轮次手选另一个模型，重验来源和目标许可后，只向空草稿复制这一轮问答。不会自动发出或沿用旧授权。tests_browser.v4_transfer 在 320 像素验证同模型拒绝、保护草稿、两轮后换模型单独登记与授权、空父轮及仅发一条本人编辑后的消息。v4_local_model、v4_compare 同过。仅合成回环文本接续，未证明真实模型学习迁移。
+
+关联原需求 01,03,07,13,15,20,22,30,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 1d8c22c772bc323ec2c96cd0ca5c534d46cc49f2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续支持原模型仍可用时，明确改选另一模型后沿用已采纳问答草稿。
+上一笔已回读提交 de57f985328d0e0bafa75ec004cdf7bc4763b700。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核本机节点在领取与分派之间中断时的任务与资源一致性。

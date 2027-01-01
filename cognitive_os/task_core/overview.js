@@ -1876,16 +1876,21 @@ async function dialoguePanel(list) {
       });
       row.append(replay);
     }
-    if (turn.state === "accepted" && turn.context_digest && models.length && !current(turn)) {
+    if (turn.state === "accepted" && turn.context_digest && models.length &&
+        (!current(turn) || models.some(model => model !== turn.model))) {
       const transfer = el("details", "");
-      transfer.append(el("summary", "换许可后沿用这轮问答"),
-        el("small", "先在上方手选目标模型。仅将这一轮的原问题和已采纳回复复制为可编辑文字，不带更早上下文。请核对引用内容，再决定是否登记。"));
+      transfer.append(el("summary", current(turn) ? "换模型沿用这轮问答" : "换许可后沿用这轮问答"),
+        el("small", "先在上方手选目标模型。仅将这一轮的原问题和已采纳回复复制为可编辑文字。回复可能引用旧内容。不会另附更早轮次。请核对引用内容，再决定是否登记。"));
       button(transfer, "复制问答到空白草稿", async () => {
         const editor = card.querySelector("#dialoguePromptInput");
         const select = card.querySelector("#dialogueModelSelect");
         const model = select.value;
         if (!models.includes(model)) {
           status.textContent = "请先手选目标模型。";
+          return;
+        }
+        if (current(turn) && model === turn.model) {
+          status.textContent = "请手选其他许可模型。同一模型可用引用追问。";
           return;
         }
         const free = () => editor.isConnected && !editor.value && !chatDraft.text &&
