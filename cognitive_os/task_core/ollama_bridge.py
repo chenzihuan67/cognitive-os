@@ -8,11 +8,12 @@ Core resource leases on uncertain outcomes until explicit owner confirm_stopped.
 from http.client import HTTPConnection, HTTPException
 import json
 import re
+from time import sleep
 from uuid import uuid4
 from types import SimpleNamespace
 
 from . import Core, check_hash, digest, fetch, identifier, inspection, installation, integer
-from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_key
+from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_digest, catalog_key
 
 PULL_NODE = "local-ollama-installer"
 INFER_NODE = "local-ollama-inference"
@@ -285,6 +286,37 @@ class OllamaBridge:
                     evidence_hash=evidence, accept=accept)
         return core.status(core.owner, task)
 
+    def _absent(self, model, expected_digest):
+        """A different tag for the same bytes still counts as resident."""
+        live = self._request_json("GET", "/api/ps")
+        if "error" in live or type(live.get("models")) is not list:
+            raise UnconfirmedVersion("unverified residency")
+        seen = set()
+        found = False
+        for row in live["models"]:
+            if type(row) is not dict:
+                raise UnconfirmedVersion("invalid runner")
+            key = catalog_key(row.get("name"))
+            pin = catalog_digest(row.get("digest"))
+            if (not pin or not key or key in seen or key != catalog_key(row.get("model", row["name"]))
+                    or type(row.get("size_vram")) is not int or row["size_vram"] < 0):
+                raise UnconfirmedVersion("ambiguous runner")
+            if key == catalog_key(model) and pin != expected_digest:
+                raise UnconfirmedVersion("resident version differs")
+            seen.add(key)
+            found |= pin == expected_digest
+        return not found
+
+    def _released(self, model, expected_digest):
+        # Ollama may finish generating before it drops the runner. Never resend.
+        for delay in (0, 0.1, 0.2, 0.4, 0.8, 1.5):
+            if delay:
+                sleep(delay)
+            if self._absent(model, expected_digest):
+                self._verify_model_digest(model, expected_digest)
+                return
+        raise UnconfirmedVersion("runner still resident")
+
     def infer_task(self, core, task, *, model, expected_digest, prompt_bytes):
         """Run pinned local Ollama /api/generate under gpu.text.v1 leases, stopping at review."""
         if not isinstance(core, Core) or type(prompt_bytes) is not bytes:
@@ -300,9 +332,13 @@ class OllamaBridge:
             self._verify_model_digest(model, expected_digest)
             if not core.dispatch_current(ticket, INFER_NODE, pin):
                 raise PermissionError("inference no longer authorized")
+            if not self._absent(model, expected_digest):
+                raise UnconfirmedVersion("refuse to displace a pre-existing runner")
+            if not core.dispatch_current(ticket, INFER_NODE, pin):
+                raise PermissionError("inference no longer authorized")
             prompt = prompt_bytes.decode("utf-8")
             resp = self._request_json("POST", "/api/generate", {
-                "model": model, "prompt": prompt, "stream": False,
+                "model": model, "prompt": prompt, "stream": False, "keep_alive": 0,
             })
             if resp.get("model") != model:
                 raise UnconfirmedModel("engine returned mismatched model")
@@ -311,6 +347,7 @@ class OllamaBridge:
                     or not isinstance(text, str) or not text.strip()):
                 raise IncompleteText("incomplete generation response")
             self._verify_model_digest(model, expected_digest)
+            self._released(model, expected_digest)
             output = json.dumps({
                 "model": model,
                 "digest": expected_digest,
@@ -358,6 +395,8 @@ class OllamaBridge:
         tag = model + ":latest"
 
         self._verify_model_digest(tag, expected_digest)
+        if not self._absent(tag, expected_digest):
+            raise UnconfirmedVersion("refuse to displace a pre-existing runner")
         before_send()
         response = self._request_json("POST", "/api/chat", {
             "model": tag, "messages": messages, "stream": False, "keep_alive": 0,
@@ -369,4 +408,5 @@ class OllamaBridge:
                 or type(message.get("content")) is not str or not message["content"].strip()):
             raise IncompleteText("incomplete chat receipt")
         self._verify_model_digest(tag, expected_digest)
+        self._released(tag, expected_digest)
         return message["content"]

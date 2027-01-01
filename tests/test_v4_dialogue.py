@@ -63,6 +63,11 @@ def lab():
                 self.wfile.write(data)
 
             def do_GET(self):
+                if self.path == "/api/ps":
+                    if env.fault == "runner" and env.calls:
+                        return self.send_json({"models": [{"name": "alias", "size_vram": 0,
+                                                           "digest": env.tags[env.calls[-1]["model"]]}]})
+                    return self.send_json({"models": []})
                 assert self.path == "/api/tags"
                 wrong = env.fault == "before" or (env.fault == "after" and env.calls)
                 self.send_json({"models": [{"name": tag, "digest": "0"*64 if wrong else pin}
@@ -213,6 +218,11 @@ class DialogueHTTP(unittest.TestCase):
 
     def test_replaced_while_running(self):
         self.check_fault("after")
+
+    def test_chat_residency_uncertain_keeps_leases_without_resending(self):
+        with patch("cognitive_os.task_core.ollama_bridge.sleep"):
+            self.check_fault("runner")
+        self.assertEqual(self.env.calls[0]["keep_alive"], 0)
 
     def test_incomplete(self):
         self.check_fault("partial")

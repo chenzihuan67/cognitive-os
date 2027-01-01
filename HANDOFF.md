@@ -853,6 +853,12 @@ v4_dialogue 页面刷新时一次 BrokenPipeError。47c 先复现提交后回包
 
 关联原需求 15,23,30,32,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-07c / 16a · 本机推理驻留与退出核对
+
+generate 与 chat 都请求 keep_alive=0。发送前检查 /api/ps，拒绝挤掉已驻留的同一模型或同摘要别名。完整回复后重查标签，按旧 Studio 的等待节奏只读查询驻留，目标消失后再核版本。持续驻留、名称冲突、无效回报或退出时换版进入未知，保留租约，不重发或强制卸载。A3、V4 对话与对照、B3、A8 共 36 项及 Chromium v4_dialogue、v4_compare 通过。回环不能证明真实进程退出、显存归还或其他应用不会同时访问。
+
+关联原需求 20,21,24,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 f2d39f5fc8cbd2c5f314fd0666e4e92b487d9b40。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 07/16 引擎驻留退出回环核对。
+上一笔已回读提交 ab4303ee7e534a31d42bd7edd65b89eff40dd3c8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 27/28 旧资料解析和检索成果复验与迁入。

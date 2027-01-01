@@ -34,6 +34,7 @@ class _FakeOllamaState:
         self.inventory = None
         self.pulled = []
         self.interrupt_model = None
+        self.residents = []
 
 
 def _make_handler(state):
@@ -55,6 +56,8 @@ def _make_handler(state):
 
         def do_GET(self):
             state.requests.append(self.path)
+            if self.path == "/api/ps":
+                return self._send_json(200, state.residents.pop(0) if state.residents else {"models": []})
             if self.path != "/api/tags":
                 return self._send_json(404, {})
             if state.on_tags:
@@ -101,6 +104,7 @@ def _make_handler(state):
                     self.wfile.flush()
                 return
             if self.path == "/api/generate":
+                state.keep_alive = req.get("keep_alive")
                 if state.infer_mode == "wrong_model":
                     return self._send_json(200, {"model": "other:1b", "response": "hi", "done": True})
                 if state.infer_mode == "incomplete":
@@ -290,6 +294,8 @@ class A3OllamaBridgeTests(unittest.TestCase):
                             call(self.core, task, model=self.model, expected_digest=self.digest, **kwargs)
                         expected = ["/api/tags"]
                         if after:
+                            if not pull:
+                                expected.append("/api/ps")
                             expected.extend(["/api/pull" if pull else "/api/generate", "/api/tags"])
                         self.assertEqual(self.state.requests, expected)
                         status = self.core.status("owner", task)
@@ -299,6 +305,53 @@ class A3OllamaBridgeTests(unittest.TestCase):
                         rec = self.core.attempt_record("owner", task, attempt)
                         self.core.confirm_stopped("owner", task, attempt, session=rec["session_ref"],
                                                   evidence_hash=digest(b"fixture stopped"), verified_stopped=True)
+
+    def test_runner_exit_waits_without_replay_and_never_unloads_other_models(self):
+        from unittest.mock import patch
+        empty = {"models": []}
+        row = dict(name="library/" + self.model, digest="sha256:" + self.digest.upper(), size_vram=0)
+        resident = {"models": [row]}
+        other = {"models": [dict(row, name="other", digest="1"*64)]}
+        self.state.residents = [empty, resident, resident, other]
+        task, prompt = self._ready_infer("delayed")
+        with patch("cognitive_os.task_core.ollama_bridge.sleep") as wait:
+            result, _ = self.bridge.infer_task(self.core, task, model=self.model,
+                                               expected_digest=self.digest, prompt_bytes=prompt)
+        self.assertEqual(result["state"], "review")
+        self.assertEqual(wait.call_count, 2)
+        self.assertEqual(self.state.keep_alive, 0)
+        self.assertEqual(self.state.requests.count("/api/generate"), 1)
+        self.assertFalse(self.state.deleted)
+        self.assertFalse(engine_busy(self.core.path))
+
+    def test_catalog_changed_before_release_keeps_leases(self):
+        good = dict(name=self.model, digest=self.digest)
+        self.state.snapshots = [{"models": [good]}, {"models": [good]},
+                                {"models": [dict(good, digest="0"*64)]}]
+        task, prompt = self._ready_infer("exit_changed")
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.infer_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                   prompt_bytes=prompt)
+        self.assertTrue(engine_busy(self.core.path))
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+        self.assertEqual(self.state.requests.count("/api/generate"), 1)
+
+    def test_unverified_or_preexisting_runner_blocks_generation(self):
+        for i, live in enumerate([{}, {"models": [None]}, {"models": [
+                dict(name="other", digest=self.digest, size_vram=0)]},
+                {"models": [dict(name=self.model, digest="0"*64, size_vram=100)]}]):
+            self.state.residents = [live]
+            task, prompt = self._ready_infer(f"busy{i}")
+            with self.assertRaises(UnconfirmedVersion):
+                self.bridge.infer_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                       prompt_bytes=prompt)
+            status = self.core.status("owner", task)
+            self.assertEqual(status["state"], "unknown")
+            attempt = status["current_attempt"]
+            rec = self.core.attempt_record("owner", task, attempt)
+            self.core.confirm_stopped("owner", task, attempt, session=rec["session_ref"],
+                                      evidence_hash=digest(b"fixture stopped"), verified_stopped=True)
+        self.assertNotIn("/api/generate", self.state.requests)
 
     def test_revoked_during_version_check(self):
         task, prompt = self._ready_infer("revoked")
