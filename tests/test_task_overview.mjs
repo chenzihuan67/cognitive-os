@@ -63,6 +63,7 @@ test("CPU controls require separate gestures and bind the review to the observed
   const calls = [];
   let state;
   let lost = true;
+  let deadline = 1;
   const fetch = async (_url, options) => {
     const {action, args} = JSON.parse(options.body);
     if (action === "snapshot") return {ok:true, json:async () => ({read_only:false, cpu_difference:true,
@@ -71,7 +72,7 @@ test("CPU controls require separate gestures and bind the review to the observed
     const states = {submit:"waiting_authorization", authorize:"queued", execute:"review", review:"accepted"};
     state = states[args.operation] || state;
     if (lost) { lost=false; throw Error("lost response"); }
-    return {ok:true, json:async () => ({task:"t", state, values:[84,37], deadline:1780000000,
+    return {ok:true, json:async () => ({task:"t", state, values:[84,37], deadline, approved_pin:"version", until:deadline,
       fingerprint:"spec", pin:"version", revision:1, attempt:"one", artifact_digest:"output", result:47})};
   };
   await runInNewContext(script, {document, fetch, location:{hash:"#fixture"}, sessionStorage:{},
@@ -86,12 +87,16 @@ test("CPU controls require separate gestures and bind the review to the observed
   await click("提交差值计算");
   await click("提交差值计算");
   assert.deepEqual(calls[0], calls[1]);
+  await click("核对计算");
+  assert.ok(controls().some(node => node.textContent?.includes("任务已过截止时间")));
+  assert.ok(!controls().some(node => node.textContent === "确认授权一次"));
+  deadline = calls[0].deadline;
   for (const label of ["确认授权一次","执行已授权计算","确认验收"]) {
     await click("核对计算");
     if (label === "确认验收") inputs().at(-1).value = "47";
     await click(label);
   }
-  assert.deepEqual(calls.map(c => c.operation), ["submit","submit","inspect","authorize","inspect",
+  assert.deepEqual(calls.map(c => c.operation), ["submit","submit","inspect","inspect","authorize","inspect",
     "execute","inspect","review"]);
   assert.deepEqual(calls.at(-1), {operation:"review", task:"t", attempt:"one",
     artifact_digest:"output", expected:47, accept:true, confirmed:true});

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from unittest.mock import patch
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -45,7 +46,22 @@ def main():
                                   ("review", "确认验收")):
                 page.locator(f"[data-state={state}]").wait_for()
                 assert picker.get_by_text("核对并结项").count() == 0
+                if state == "waiting_authorization":
+                    with patch("cognitive_os.task_core.local.pin", return_value="f"*64):
+                        click("核对计算")
+                        click(action)
+                        page.locator("[data-state=queued]").wait_for()
+                    continue
                 click("核对计算")
+                if state == "queued":
+                    expect(page.get_by_text("本机计算程序已换版", exact=True)).to_be_visible()
+                    assert not page.get_by_role("button", name=action).count()
+                    page.once("dialog", lambda dialog: dialog.dismiss())
+                    click("重新授权本次计算")
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    click("重新授权本次计算")
+                    expect(page.get_by_role("button", name="重新授权本次计算")).to_have_count(0)
+                    click("核对计算")
                 if state == "review":
                     page.get_by_label("独立核算的预期值").fill("47")
                 click(action)

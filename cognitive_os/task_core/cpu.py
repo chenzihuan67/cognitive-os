@@ -162,6 +162,17 @@ def command(path, args):
             raise PermissionError("approval mismatch")
         core.authorize(OWNER, task, local.NODE, info["pin"], args["until"],
                        initial_fingerprint=info["fingerprint"])
+    elif operation == "renew":
+        fields(args, "task", "fingerprint", "previous_pin", "pin", "until", "revision", "confirmed")
+        integer(args["revision"])
+        if (args["confirmed"] is not True or info["state"] not in ("queued", "waiting_resource")
+                or info["attempt"] is not None or args["previous_pin"] != info["approved_pin"]
+                or info["approved_pin"] == info["pin"] and info["until"] > time.time()
+                or info["pin"] != args["pin"] or info["fingerprint"] != args["fingerprint"]
+                or info["revision"] != args["revision"]):
+            raise PermissionError("calculation renewal refused")
+        core.authorize(OWNER, task, local.NODE, info["pin"], args["until"],
+                       expected_revision=args["revision"])
     elif operation == "execute":
         fields(args, "task", "revision", "fingerprint")
         integer(args["revision"])

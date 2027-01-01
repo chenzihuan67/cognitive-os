@@ -175,3 +175,54 @@ class Projects(unittest.TestCase):
             self.assertEqual(snapshot["tasks"][0]["state"], state)
             self.assertEqual(snapshot["workbench"]["handoff"]["by_state"], {state: 1})
             self.assertEqual(snapshot["projects"][0]["blocked"], blocked)
+
+    def test_renew_after_early_expiry_only_before_deadline(self):
+        from unittest.mock import patch
+        item = self.post("submit", **self.submit)
+        grant = dict(task=item["task"], fingerprint=item["fingerprint"], pin=item["pin"], confirmed=True)
+        self.post("authorize", **grant, until=self.deadline-300)
+        request = dict(grant, revision=1, previous_pin=item["pin"], until=self.deadline)
+        with self.assertRaises(PermissionError):
+            self.post("renew", **request)
+        with patch("time.time", return_value=self.deadline):
+            with self.assertRaises(PermissionError):
+                self.post("renew", **request)
+        with patch("time.time", return_value=self.deadline-200):
+            for bad in (dict(confirmed=1), dict(pin="0"*64), dict(previous_pin="0"*64),
+                        dict(fingerprint="0"*64), dict(revision=2)):
+                with self.assertRaises(PermissionError):
+                    self.post("renew", **dict(request, **bad))
+            renewed = self.post("renew", **request)
+        self.assertEqual(renewed["revision"], 2)
+        self.assertIsNone(renewed["attempt"])
+        with self.assertRaises(PermissionError):
+            self.post("execute", task=item["task"], fingerprint=item["fingerprint"], revision=1)
+        self.assertTrue(self.post("execute", task=item["task"], fingerprint=item["fingerprint"],
+                                  revision=2)["executed"])
+        with self.assertRaises(PermissionError):
+            self.post("renew", **dict(request, revision=2))
+
+    def test_competing_replacements_do_not_issue_two_grants(self):
+        from threading import Barrier
+        from unittest.mock import patch
+        with patch("cognitive_os.task_core.local.pin", return_value="f"*64):
+            item = self.ready()
+        current = self.post("inspect", task=item["task"])
+        barrier = Barrier(2)
+        original = Core.authorize
+
+        def race(*args, **kwargs):
+            barrier.wait(timeout=10)
+            return original(*args, **kwargs)
+
+        def renew(_):
+            try:
+                return self.post("renew", task=item["task"], fingerprint=item["fingerprint"], revision=1,
+                                 previous_pin=item["pin"], pin=current["pin"], confirmed=True,
+                                 until=self.deadline)["revision"]
+            except PermissionError:
+                return 0
+
+        with patch.object(Core, "authorize", race), ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(pool.map(renew, range(2))), [0, 2])
+        self.assertIsNone(self.post("inspect", task=item["task"])["attempt"])

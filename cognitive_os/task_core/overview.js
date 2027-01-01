@@ -250,12 +250,27 @@ function detail(item, id, project) {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });
     }
+    const pending = ["queued","waiting_resource"].includes(info.state);
+    const now = Math.floor(Date.now()/1000);
+    if ((pending || info.state === "waiting_authorization") && info.deadline <= now) {
+      area.append(el("small", "任务已过截止时间，请撤销后重新登记。"));
+      return;
+    }
     if (info.state === "waiting_authorization") {
       area.append(el("small", "程序 " + info.pin + " · 截止 " + new Date(info.deadline*1000).toLocaleString()));
       button(area, "确认授权一次", () => send("authorize", {pin:info.pin,
         until:info.deadline, fingerprint:info.fingerprint, confirmed:true}));
     }
-    if (["queued","waiting_resource"].includes(info.state)) {
+    if (pending && (info.approved_pin !== info.pin || info.until <= now)) {
+      area.append(el("strong", info.approved_pin !== info.pin ? "本机计算程序已换版" : "计算授权已过期"),
+        el("small", "原程序 " + info.approved_pin + " · 原许可截止 " + new Date(info.until*1000).toLocaleString()),
+        el("small", "当前程序 " + info.pin + " · 新许可截止 " + new Date(info.deadline*1000).toLocaleString()));
+      if (!info.attempt) button(area, "重新授权本次计算", () => {
+        if (window.confirm("确认所示程序和期限，仅重新授权计算 " + expression + "？此操作不会执行。"))
+          return send("renew", {revision:info.revision, previous_pin:info.approved_pin, pin:info.pin,
+            until:info.deadline, fingerprint:info.fingerprint, confirmed:true});
+      });
+    } else if (pending) {
       button(area, "执行已授权计算", () => send("execute", {
         revision:info.revision, fingerprint:info.fingerprint}), "primary");
     }
