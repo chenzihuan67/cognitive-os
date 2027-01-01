@@ -52,6 +52,46 @@ def main():
             assert last["state"] == "accepted" and last["thread_id"] != accepted["thread_id"]
             assert len(env.calls) == 3
             assert env.calls[-1]["messages"] == [dict(role="user", content=text + "独立复核")]
+            prior = answer(env, MODEL, prompt="不带早期文字" + "甲"*3800)
+            part = "🪴仅此一段"
+            long = answer(env, MODEL, prompt="不要附上原题" + "乙"*2100 + part + "不要尾部", parent=prior["task"])
+            reply = env.post("history")["turns"][-1]["reply"]
+            assert len(reply.encode()) > 16384
+            page.reload()
+            target.select_option(OTHER)
+            original = panel.locator('[data-dialogue-task="' + long["task"] + '"]')
+            original.get_by_text("换模型沿用这轮问答").click()
+            original.get_by_role("button", name="复制问答到空白草稿").press("Enter")
+            expect(page.locator("#connection")).to_contain_text("未截断原文")
+            expect(editor).to_have_value("")
+            original.get_by_text("只沿用回复中的选段").press("Enter")
+            source = original.get_by_label("从已采纳回复选取文字")
+            expect(source).to_have_value(reply)
+            clip = original.get_by_role("button", name="复制回复选段到空白草稿")
+            select = "(n, text) => { const i = n.value.indexOf(text); n.setSelectionRange(i, i+text.length); }"
+            source.evaluate("n => { const i=n.value.indexOf('🪴'); n.setSelectionRange(i,i+1); }")
+            clip.press("Enter")
+            expect(page.locator("#connection")).to_contain_text("选择完整文字")
+            source.evaluate(select, part)
+            def change(route):
+                assert route.request.post_data_json["args"]["operation"] == "accepted_context"
+                response = route.fetch()
+                source.evaluate(select, "不要尾部")
+                route.fulfill(response=response)
+            page.route("**/api", change, times=1)
+            clip.press("Enter")
+            expect(page.locator("#connection")).to_contain_text("选段已改变")
+            expect(editor).to_have_value("")
+            source.evaluate(select, part)
+            clip.press("Enter")
+            expect(editor).to_be_focused()
+            text = editor.input_value()
+            offset = reply.encode().index(part.encode())
+            assert f"字节偏移 {offset}，长度 {len(part.encode())} 字节" in text
+            assert part in text and long["artifact_digest"] in text
+            assert not any(v in text for v in ("不要附上原题", "不要尾部", "不带早期文字"))
+            assert len(env.calls) == len(env.post("history")["turns"]) == 5
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()
     print("V4_TRANSFER_BROWSER_OK")
