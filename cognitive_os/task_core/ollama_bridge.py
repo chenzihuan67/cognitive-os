@@ -469,4 +469,6 @@ class OllamaBridge:
             raise IncompleteText("incomplete chat receipt")
         self._verify_model_digest(tag, expected_digest)
         self._released(tag, expected_digest)
+        from ..performance import engine_response
+        engine_response(response)
         return message["content"]

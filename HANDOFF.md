@@ -1185,6 +1185,12 @@ R9 独立远端克隆 2eca247，差异检查干净，核心267、旧版287、JS4
 
 关联原需求 02,20,21,22,35,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-27d / 28e / 44e · 对话回执计量
+
+从旧 Ollama 适配器与 Studio 复用 performance.capture/engine_response。完成聊天、核验版本与退出后，回复摘要覆盖白名单整数计数和纳秒耗时，回读按本轮计算解码速度。零时长不推测吞吐，旧回执仍可读。合成双轮与冷备复读，Python 58、JS 411，Chromium 对话及对照通过，修正大整数显示精度后另跑对话通过。没有真实引擎测速，不推导账单或任务功耗。
+
+关联原需求 15,20,24,26,36,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 5d196230969f1405b0a97a77c66878e22dc7076d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 27/28/44 复用旧引擎计量并绑定每轮对话回执。
+上一笔已回读提交 83f3d419a25b63f6bdcf701a18dfe75888b9d540。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 26/11 MCP 超过 100 个任务的后续读取及统一状态。

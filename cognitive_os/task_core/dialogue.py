@@ -255,6 +255,16 @@ def read_turn(db, path, task):
         if (art["artifact_ref"] != info["attempt"] or any(
                 out_obj[k] != info[k] for k in ("thread_id", "model", "model_receipt"))):
             raise ValueError("unbound dialogue reply")
+        if "engine_fields" in out_obj:
+            from .. import performance
+            fields = out_obj["engine_fields"]
+            if (type(fields) is not dict or not fields or not fields.keys() <= performance.REQUEST_METRICS.keys()
+                    or any(type(v) is not int or not 0 <= v < 2**53 for v in fields.values())):
+                raise ValueError("invalid engine measurements")
+            measured = {}
+            with performance.capture(measured):
+                performance.engine_response(fields)
+            info["engine_metrics"] = measured
         info.update(reply=out_obj["reply"], artifact_digest=art["digest"],
                     context_digest=out_obj.get("context_digest"))
     return info
@@ -297,7 +307,14 @@ def execute_turn(core, task, *, runner, messages=None, expected_revision=None, e
         if not core.dispatch(ticket, NODE, info["pin"], prompt_bytes, session):
             return None
     try:
-        reply_text = runner(info)
+        from .. import performance
+        measured = {}
+        with performance.capture(measured):
+            reply_text = runner(info)
+        # Preserve only the original integer counters in the reply receipt.
+        # Derive throughput on read, never infer elapsed time or monetary cost.
+        fields = {key: measured[name] for key, name in performance.REQUEST_METRICS.items()
+                  if type(measured.get(name)) is int and 0 <= measured[name] < 2**53}
         if not isinstance(reply_text, str) or not reply_text.strip():
             raise ValueError("runner returned empty reply")
         require_permission(core.path, info, engine=engine)
@@ -306,6 +323,7 @@ def execute_turn(core, task, *, runner, messages=None, expected_revision=None, e
             "model": info["model"],
             "model_receipt": info["model_receipt"],
             "reply": reply_text,
+            **({"engine_fields": fields} if fields else {}),
             "context_digest": digest(json.dumps(messages, sort_keys=True).encode()) if messages else None,
         }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         _store(core.path, _obj_path(core.path, "replies", ticket.attempt), output)

@@ -80,7 +80,7 @@ def lab():
                 answer = "回执 " + " / ".join(m["content"] for m in data["messages"] if m["role"] == "user")
                 if data["model"] != MODEL + ":latest":
                     answer = "另一份" + answer
-                self.send_json({"model": data["model"], "done": env.fault != "partial",
+                self.send_json({**getattr(env, "metrics", {}), "model": data["model"], "done": env.fault != "partial",
                                 "message": {"role": "assistant", "content": answer}})
 
         http, env.url, _, _ = stack.enter_context(ship.workspaces(
@@ -242,9 +242,27 @@ class DialogueHTTP(unittest.TestCase):
     def test_incomplete(self):
         self.check_fault("partial")
 
+    def test_engine_measurements_belong_to_one_reply_only(self):
+        self.env.app.dialogue_engine = self.env.engine
+        self.env.metrics = dict(eval_count=9, eval_duration=500000000, prompt_eval_count=0,
+                                load_duration=True, total_duration=-1, prompt_eval_duration=2**53,
+                                unrelated="excluded")
+        first = self.post("execute", **self.ready())
+        self.assertEqual(first["engine_metrics"], {"task.tokens.output": 9, "task.tokens.input": 0,
+            "task.decode.duration": 500000000, "task.decode.throughput": 18.0})
+        raw = dialogue._obj_path(self.env.core.path, "replies", first["attempt"]).read_bytes()
+        self.assertEqual(digest(raw), first["artifact_digest"])
+        self.assertNotIn(b"excluded", raw)
+        self.env.metrics = dict(eval_count=10, eval_duration=0)
+        second = self.post("execute", **self.ready(2))
+        self.assertEqual(second["engine_metrics"], {"task.tokens.output": 10, "task.decode.duration": 0})
+        self.env.metrics = {}
+        self.assertNotIn("engine_metrics", self.post("execute", **self.ready(3)))
+
     def test_cold_round_trip_then_missing_reply_or_changed_prompt(self):
         from cognitive_os import instance_archive
         self.env.app.dialogue_engine = self.env.engine
+        self.env.metrics = dict(eval_count=6, eval_duration=300000000)
         first = self.post("execute", **self.ready())
         self.post("review", task=first["task"], attempt=first["attempt"], artifact_digest=first["artifact_digest"],
                   confirmed=True, accept=True)
@@ -254,7 +272,11 @@ class DialogueHTTP(unittest.TestCase):
         source = self.env.config.parent
         anchor = instance_archive.build(source, root / "backup")
         instance_archive.build(root / "backup", root / "restored", anchor)
+        import shutil
         path = self.env.core.path
+        shutil.copytree(root / "restored/data", root / "live")
+        reopened = root / "live" / path.relative_to(source)
+        self.assertEqual(dialogue.history(reopened)[0]["engine_metrics"]["task.decode.throughput"], 20)
         with self.env.core._transaction(False) as db:
             spec = json.loads(db.execute("SELECT spec FROM tasks WHERE id=?", (second["task"],)).fetchone()[0])
         prompt = dialogue._obj_path(path, "prompts", spec["input_ref"])
