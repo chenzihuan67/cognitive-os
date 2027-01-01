@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Barrier
+from threading import Barrier, Event
 import time
 import unittest
 
@@ -84,6 +84,48 @@ class NodeAdmissionTests(unittest.TestCase):
         with ThreadPoolExecutor(2) as pool:
             self.assertCountEqual(pool.map(run, ["a", "b"]), ["queued", "review"])
         self.assertEqual(reg.quota_status("p")["remaining"], 0)
+
+    def test_registration_is_serialized_with_admission(self):
+        other = Principal("other", "local")
+        entered = Event()
+
+        def register():
+            entered.set()
+            self.reg.register_principal(other)
+            self.reg.register_node(NodeRegistration("c", "other", ("cpu.digest.v1",), "local", self.pin))
+
+        with ThreadPoolExecutor(1) as pool:
+            with self.reg._lock:
+                worker = pool.submit(register)
+                self.assertTrue(entered.wait(3))
+                self.assertFalse(worker.done())
+                self.assertEqual(self.reg.nodes_for("cpu.digest.v1", principal_id="other"), [])
+            worker.result(timeout=3)
+        self.assertEqual(self.reg.principal_of("c"), other)
+        self.reg.check_and_consume("c", 2)
+        with self.assertRaises(ValueError):
+            self.reg.register_principal(other)
+        self.assertEqual(self.reg.quota_status("other")["used"], 2)
+
+    def test_invalid_local_clock_cannot_erase_usage_or_dispatch(self):
+        stamp = [100]
+        reg = NodeRegistry(clock=lambda: stamp[0])
+        reg.register_principal(Principal("p", "local", max_budget_units=2, window_seconds=60))
+        reg.register_node(NodeRegistration("a", "p", ("cpu.digest.v1",), "local", self.pin))
+        self.assertEqual(reg.check_and_consume("a")["remaining"], 1)
+        task = self.ready("clock")
+        for invalid in (float("nan"), float("inf"), 99, True):
+            stamp[0] = invalid
+            with self.assertRaises(PermissionError):
+                Echo(reg, "a").execute_task(self.core, task, input_bytes=b"x")
+            self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+        stamp[0] = 159
+        self.assertEqual(reg.quota_status("p")["used"], 1)
+        stamp[0] = 160
+        self.assertEqual(reg.quota_status("p")["used"], 0)
+        stamp[0] = 159
+        with self.assertRaises(PermissionError):
+            reg.check_and_consume("a")
 
     def test_codex_registration_does_not_speak_acp(self):
         self.reg.register_node(NodeRegistration("c", "p", ("cpu.digest.v1",), "codex_stdio", self.pin))

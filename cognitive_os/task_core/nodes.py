@@ -138,6 +138,7 @@ class NodeRegistry:
         self._budget_core = budget_core
         self._lock = RLock()
         self._clock = clock
+        self._last_stamp = None
         self._principals = {}
         self._nodes = {}
         self._usage = {}  # principal_id -> list[(timestamp, units)]
@@ -145,43 +146,41 @@ class NodeRegistry:
     def register_principal(self, principal):
         if not isinstance(principal, Principal):
             raise ValueError("expected Principal")
-        if principal.principal_id in self._principals:
-            raise ValueError("principal already registered")
-        self._principals[principal.principal_id] = principal
-        self._usage[principal.principal_id] = []
+        with self._lock:
+            if principal.principal_id in self._principals:
+                raise ValueError("principal already registered")
+            self._principals[principal.principal_id] = principal
+            self._usage[principal.principal_id] = []
 
     def register_node(self, node):
         if not isinstance(node, NodeRegistration):
             raise ValueError("expected NodeRegistration")
-        if node.principal_id not in self._principals:
-            raise ValueError("unknown principal")
-        if node.node_id in self._nodes:
-            raise ValueError("node already registered")
-        self._nodes[node.node_id] = node
+        with self._lock:
+            if node.principal_id not in self._principals:
+                raise ValueError("unknown principal")
+            if node.node_id in self._nodes:
+                raise ValueError("node already registered")
+            self._nodes[node.node_id] = node
 
     def principal_of(self, node_id):
-        node = self._nodes[node_id]
-        return self._principals[node.principal_id]
+        with self._lock:
+            return self._principals[self._nodes[node_id].principal_id]
 
     def node(self, node_id):
-        return self._nodes[node_id]
+        with self._lock:
+            return self._nodes[node_id]
 
     def nodes_for(self, capability, *, principal_id=None):
-        result = []
-        for node in self._nodes.values():
-            if capability not in node.capabilities:
-                continue
-            if principal_id is not None and node.principal_id != principal_id:
-                continue
-            result.append(node)
-        return result
+        with self._lock:
+            return [node for node in self._nodes.values() if capability in node.capabilities
+                    and (principal_id is None or node.principal_id == principal_id)]
 
     def quota_status(self, principal_id):
         with self._lock:
             if self._budget_core is not None:
                 with self._budget_core._transaction(False) as db:
                     return self._persistent_status(db, self._principals[principal_id])
-            return self._status(principal_id)
+            return self._status(principal_id, self._stamp())
 
     @staticmethod
     def _budget_key(principal):
@@ -244,9 +243,16 @@ class NodeRegistry:
                 dict(attempt=ticket.attempt, units=units), sort_keys=True, separators=(",", ":")))
             return ticket, session
 
-    def _status(self, principal_id):
-        principal = self._principals[principal_id]
+    def _stamp(self):
         now = self._clock()
+        if (type(now) not in (int, float) or not math.isfinite(now)
+                or self._last_stamp is not None and now < self._last_stamp):
+            raise PermissionError("invalid local budget clock")
+        self._last_stamp = now
+        return now
+
+    def _status(self, principal_id, now):
+        principal = self._principals[principal_id]
         cutoff = now - principal.window_seconds
         entries = [(ts, u) for ts, u in self._usage[principal_id] if ts > cutoff]
         self._usage[principal_id] = entries
@@ -279,13 +285,13 @@ class NodeRegistry:
     def _consume(self, node_id, cost_units, explicit_cost_approved, start=None):
         principal = self.principal_of(node_id)
         self._check_cost(principal, cost_units, explicit_cost_approved)
-        status = self.quota_status(principal.principal_id)
+        stamp = self._stamp()
+        status = self._status(principal.principal_id, stamp)
         if status["used"] + cost_units > status["limit"]:
             raise QuotaExhaustedError(
                 f"principal {principal.principal_id} quota exhausted ({status['used']}/{status['limit']})"
             )
         # Serialize the decision through dispatch, never across driver I/O.
-        stamp = self._clock()
         if start is not None:
             ticket = start()
             if ticket is None:
@@ -293,7 +299,7 @@ class NodeRegistry:
         self._usage[principal.principal_id].append((stamp, cost_units))
         if start is not None:
             return ticket
-        return self.quota_status(principal.principal_id)
+        return self._status(principal.principal_id, stamp)
 
 
 class NodeDriver:
