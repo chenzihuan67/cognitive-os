@@ -1317,6 +1317,12 @@ Codex v2 单答复离线子集同时核对 full 与 notLoaded、线程轮次、�
 
 关联原需求 15,23,24,26,31,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-46c / 48e · 触控尺寸与授权详情可达性
+
+Linux Chromium 粗指针模拟初始 320px 发现 37 处尺寸/位置不合测试目标，展开授权版本后目录按钮宽 449.25px。限定统一工作台单列换行，粗指针可点目标至少 44px，复选框可通过整行标签切换。v4_touch 在 320/390/820/844 宽校验初始布局，320 下点按目标确认与取消勾选、清空输入、84−37 一次授权执行并独立输入 47 验收，各步检查可见控件边界。另 task_core_workbench、b8_eight_journeys、v4_dialogue、v4_documents 和 JS 411 通过。未验实体触屏、软键盘及系统缩放。
+
+关联原需求 15,32,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c0a92c9e7c639851c42fa9f99ee82d0006d8aca0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 46/48 资料和任务控件触屏、键盘与小视口实测。
+上一笔已回读提交 29b256a2b295358ecbec520980c4a21765dadb57。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06/45 对话原文查找和追问分支定位。

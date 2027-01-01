@@ -403,3 +403,23 @@ a{color:#8cdbca;text-underline-offset:3px}
 #ownerSession { min-width:0; overflow-wrap:anywhere; padding:12px }
 #ownerSession label { display:block; margin-block:8px }
 #ownerSession input[type=checkbox] { width:auto }
+
+/* Long program revisions must wrap before they widen the whole grid. */
+#workspaceRows:has(#workbenchMenu) { overflow-wrap:anywhere; grid-template-columns:minmax(0, 1fr) }
+#workspaceRows:has(#workbenchMenu) button { white-space:normal }
+
+@media (any-pointer: coarse) {
+  #workspaceRows:has(#workbenchMenu) :is(button, summary, select, textarea, input:not([type=checkbox]), label:has(input[type=checkbox])) {
+    min-height:44px;
+    min-width:min(44px, 100%);
+    max-width:100%;
+    overflow-wrap:anywhere;
+  }
+  #workspaceRows:has(#workbenchMenu) :is(select, textarea, input:not([type=checkbox])) { font-size:16px }
+  #workspaceRows:has(#workbenchMenu) label:has(input[type=checkbox]) {
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  #workspaceRows:has(#workbenchMenu) input[type=checkbox] { flex:none; width:20px; height:20px }
+}
