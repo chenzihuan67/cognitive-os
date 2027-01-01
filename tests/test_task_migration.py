@@ -482,6 +482,45 @@ class Archive(Instance):
         self.assertEqual(restored.status("owner", self.task)["state"], "unknown")
         self.assertEqual(self.core.path.read_bytes(), original)
 
+    def test_interruption_and_cancellation_need_their_ordered_attempt_events(self):
+        ticket = self.running()
+        self.core.lost(ticket)
+        self.validate()
+        self.core.cancel("owner", self.task)
+        self.validate()
+        self.core.confirm_stopped("owner", self.task, ticket.attempt, session="session",
+                                  evidence_hash=digest(b"checked"), verified_stopped=True)
+        self.validate()
+        for kind in ("running", "revoked", "cancel_requested", "cancelled"):
+            with self.subTest(kind=kind):
+                with self.core._transaction() as db:
+                    db.execute("UPDATE events SET kind='misplaced' WHERE kind=?", (kind,))
+                with self.assertRaises(ValueError):
+                    self.validate()
+                with self.core._transaction() as db:
+                    db.execute("UPDATE events SET kind=? WHERE kind='misplaced'", (kind,))
+
+    def test_direct_cancel_does_not_require_intermediate_unknown(self):
+        ticket = self.running()
+        self.core.cancel("owner", self.task)
+        self.validate()
+        self.core.confirm_stopped("owner", self.task, ticket.attempt, session="session",
+                                  evidence_hash=digest(b"checked"), verified_stopped=True)
+        self.validate()
+
+    def test_rejected_attempt_review_before_result_cannot_be_restored(self):
+        ticket = self.running()
+        self.core.completed(ticket, "fixture", digest(b"fixture"), "session", "answer", b"output")
+        self.core.review("owner", self.task, ticket.attempt, b"output", criteria_ref="review",
+                         evidence_hash=digest(b"checked"), accept=False)
+        self.validate()
+        self.core.cancel("owner", self.task)
+        self.validate()
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET seq=100 WHERE kind='driver_completed'")
+        with self.assertRaises(ValueError):
+            self.validate()
+
     def test_partial_lease_set_fails_preflight(self):
         self.running()
         with self.core._transaction() as db:

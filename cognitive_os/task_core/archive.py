@@ -81,6 +81,36 @@ def validate_domain(db, row, path, project_flows):
     return True
 
 
+def _attempt_history(db, row, attempt, stop, review):
+    """Check the lifecycle projection even when the latest result was refused or withdrawn."""
+    trail = [tuple(r) for r in db.execute("""SELECT kind,receipt_ref FROM events
+        WHERE task=? AND attempt=? AND kind IN ('admitted','running','unknown','revoked',
+        'cancel_requested','cancelled','driver_completed','owner_verified_stop','parser_rejected',
+        'not_sent','review','accepted','failed') ORDER BY seq""", (row["id"], attempt["id"]))]
+    phase = attempt["phase"]
+    expected = [("admitted", None)]
+    sent = attempt["session_ref"] is not None
+    if sent:
+        expected.append(("running", None))
+    cancelled = phase in ("cancelled", "cancel_requested")
+    if phase == "unknown" or (stop and stop["source"] == "owner_verified_stop" and not cancelled):
+        expected.append(("unknown", None))
+    if cancelled:
+        if sent and trail[2:3] == [("unknown", None)]:
+            expected.append(("unknown", None))
+        expected.append(("revoked", None))
+        if sent:
+            expected.append(("cancel_requested", None))
+    if stop:
+        expected.extend([(stop["source"], stop["evidence_hash"]), (phase, None)])
+    if review:
+        expected.append((review["verdict"], review["digest"]))
+    if row["state"] == "cancelled" and row["current_attempt"] == attempt["id"] and not cancelled:
+        # Owner withdrew after failure, rejection, or return of an unreviewed result.
+        expected.extend([("revoked", None), ("cancelled", None)])
+    require(trail == expected)
+
+
 def validate_task(db, row, owner, slots):
     task = identifier(row["id"])
     identifier(row["request"])
@@ -187,6 +217,7 @@ def validate_task(db, row, owner, slots):
                             and state in ("review", "cancelled"))
             else:
                 require(attempt["phase"] in ("failed", "cancelled") and not artifact)
+        _attempt_history(db, row, attempt, stop, review)
         leases = db.execute("SELECT resource,released FROM leases WHERE attempt=?", (attempt["id"],)).fetchall()
         keys = {r[0] for r in leases}
         require(len(keys) == len(leases) and all(r[1] == attempt["ended"] for r in leases))
