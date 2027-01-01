@@ -2454,7 +2454,7 @@ async function documentsPanel(list) {
     row.append(el("strong", doc.source_label + " · " + doc.version + " · " + modes[doc.retention]),
       el("small", (labels[doc.state] || doc.state) + " · " + task.slice(0,8)));
     if (doc.refused_digest) {
-      row.append(el("small", "本人已拒收，结果不参与检索或学习。"));
+      if (!doc.parser_rejected) row.append(el("small", "本人已拒收，结果不参与检索或学习。"));
       if (doc.originals_cleared) {
         row.append(el("small", "拒收内容已清场，保留任务与拒收回执。"));
       } else if (doc.retention !== "long_term") {
@@ -2462,8 +2462,9 @@ async function documentsPanel(list) {
           row.append(el("small", "原件被其他任务引用，无法单独清场。"));
         } else {
           if (doc.clearance_pending) row.append(el("small", "拒收清场中断，请核对后继续。"));
-          button(row, "清除拒收内容", async () => {
-            if (!window.confirm("移除此任务的原件和被拒收的解析结果？保留任务及拒收回执，不修改既有备份。")) return;
+          button(row, doc.parser_rejected ? "清除未解析原件" : "清除拒收内容", async () => {
+            const action = doc.parser_rejected ? "移除解析失败的原件？" : "移除此任务的原件和被拒收的解析结果？";
+            if (!window.confirm(action + "保留任务及拒收回执，不修改既有备份。")) return;
             await changeDoc({operation:"clear_refused", task, attempt:doc.attempt, input_hash:doc.input_hash,
               refused_digest:doc.refused_digest, confirmed:true});
           });

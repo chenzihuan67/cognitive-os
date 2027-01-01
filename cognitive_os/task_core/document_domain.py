@@ -212,9 +212,12 @@ def read_record(db, path, row, spec):
     marker = _obj_path(path, "abstracts", task)
     proof = db.execute("""SELECT receipt_ref,kind FROM events WHERE task=?
                           AND kind IN ('study_clearance','delegation_clearance','refusal_clearance')""", (task,)).fetchall()
-    if row["state"] == "failed" and db.execute(
-            "SELECT 1 FROM reviews WHERE attempt=? AND verdict='failed'", (row["current_attempt"],)).fetchone():
-        return _refused_result(db, path, row, spec, proof)
+    if row["state"] == "failed":
+        rejected = db.execute("SELECT evidence_hash FROM stops WHERE attempt=? AND source='parser_rejected'",
+                              (row["current_attempt"],)).fetchone()
+        if rejected or db.execute("SELECT 1 FROM reviews WHERE attempt=? AND verdict='failed'",
+                                  (row["current_attempt"],)).fetchone():
+            return _refused_result(db, path, row, spec, proof, rejected)
     if any(p[1] == "refusal_clearance" for p in proof):
         raise ValueError("refusal clearance without refusal")
     artifact = None
@@ -265,10 +268,6 @@ def read_record(db, path, row, spec):
         if not grant or grant["node"] != NODE or grant["fingerprint"] != row["fingerprint"]:
             raise ValueError("parser grant mismatch")
         info.update(approved_pin=grant["pin"], until=grant["valid_until"])
-    if row["state"] == "failed":
-        info["parser_rejected"] = bool(db.execute(
-            "SELECT 1 FROM stops WHERE attempt=? AND source='parser_rejected'",
-            (row["current_attempt"],)).fetchone())
     if info["retention"] == "temporary_study":
         info["clearance_revision"] = _clearance_revision(db, task)
         info["discardable"] = pending and not proof and not legacy and artifact is not None
@@ -554,23 +553,37 @@ def _delegation_record(info):
     return json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
-def _refused_result(db, path, row, spec, proof):
-    """Recognize only a single terminal, owner-refused document receipt."""
+def _refusal_record(info, parser):
+    if not parser:
+        return _delegation_record(info)
+    keys = ("task", "kind", "retention", "source_label", "version", "input_hash", "parser_exit")
+    return json.dumps({k: info[k] for k in keys}, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _refused_result(db, path, row, spec, proof, rejected):
+    """A verified parser exit has no output. An owner refusal has an artifact."""
     from .archive import validate_task
     task, attempt = row["id"], row["current_attempt"]
     owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
     reviews = validate_task(db, row, owner, slots)
-    if (owner != OWNER or spec["max_attempts"] != 1 or len(reviews) != 1
-            or reviews[0]["verdict"] != "failed" or reviews[0]["attempt"] != attempt
-            or reviews[0]["criteria_ref"] != "document_extract_v1"):
-        raise ValueError("unverified document refusal")
-    result = reviews[0]["digest"]
-    art = db.execute("SELECT artifact_ref,origin FROM artifacts WHERE attempt=?", (attempt,)).fetchone()
-    if not art or tuple(art) != (attempt, NODE):
-        raise ValueError("unbound refused artifact")
+    if owner != OWNER or spec["max_attempts"] != 1:
+        raise ValueError("unverified refusal scope")
     inp = _obj_path(path, "inputs", spec["input_ref"])
     output = _obj_path(path, "outputs", attempt)
     marker = _obj_path(path, "abstracts", task)
+    hold = _obj_path(path, "clearance-holds", task)
+    if rejected:
+        if reviews or output.exists() or output.is_symlink():
+            raise ValueError("unexpected parser result")
+        result = rejected[0]
+    else:
+        if (len(reviews) != 1 or reviews[0]["verdict"] != "failed" or reviews[0]["attempt"] != attempt
+                or reviews[0]["criteria_ref"] != "document_extract_v1"):
+            raise ValueError("unverified document refusal")
+        result = reviews[0]["digest"]
+        art = db.execute("SELECT artifact_ref,origin FROM artifacts WHERE attempt=?", (attempt,)).fetchone()
+        if not art or tuple(art) != (attempt, NODE):
+            raise ValueError("unbound refused artifact")
     if proof:
         if len(proof) != 1 or proof[0][1] != "refusal_clearance":
             raise ValueError("unexpected refusal proof")
@@ -578,18 +591,20 @@ def _refused_result(db, path, row, spec, proof):
         body = json.loads(raw)
         if (body["retention"] not in ("temporary_study", "pure_delegation")
                 or body["task"] != task or body["input_hash"] != spec["input_hash"]
-                or body["artifact_digest"] != result or _delegation_record(body) != raw):
+                or body["parser_exit" if rejected else "artifact_digest"] != result
+                or _refusal_record(body, rejected) != raw):
             raise ValueError("incorrect refusal marker")
         pending = any(f.exists() or f.is_symlink() for f in (inp, output))
     else:
         body = json.loads(_read(inp, spec["input_hash"]))
         pending = marker.exists() or marker.is_symlink()
+    pending = pending or hold.exists() or hold.is_symlink()
     return dict(task=task, state="failed", attempt=attempt, revision=row["revision"],
                 fingerprint=row["fingerprint"], deadline=spec["deadline"], kind=body["kind"],
                 retention=body.get("retention", "long_term"), source_label=body.get("source_label", "inline_sample"),
                 version=body.get("version", "v1"), originals_cleared=bool(proof) and not pending,
                 clearance_pending=pending, input_hash=spec["input_hash"], pin=parser_pin(body["kind"]),
-                refused_digest=result)
+                refused_digest=result, parser_rejected=bool(rejected))
 
 
 def clear_refused(core, task, *, attempt, input_hash, refused_digest, confirmed):
@@ -600,8 +615,9 @@ def clear_refused(core, task, *, attempt, input_hash, refused_digest, confirmed)
             or not info.get("refused_digest") or info["refused_digest"] != refused_digest
             or info["attempt"] != attempt or info["input_hash"] != input_hash):
         raise PermissionError("explicit matching refusal required")
-    bound = dict(info, artifact_digest=refused_digest)
-    return _clear(core, bound, _delegation_record(bound), "refusal_clearance")
+    parser = info["parser_rejected"]
+    record = _refusal_record(dict(info, parser_exit=refused_digest, artifact_digest=refused_digest), parser)
+    return _clear(core, info, record, "refusal_clearance")
 
 
 def clear_delegation(core, task, *, input_hash, artifact_digest, confirmed):
@@ -632,15 +648,18 @@ def clear_originals(core, task, *, abstract_note, confirmed, revision=0):
 def _clear(core, info, encoded, decision, *, revision=None, abstract_note=None):
     task = info["task"]
     marker = _obj_path(core.path, "abstracts", task)
-    originals = [(_obj_path(core.path, "inputs", info["input_hash"]), info["input_hash"]),
-                 (_obj_path(core.path, "outputs", info["attempt"]), info["artifact_digest"])]
+    originals = [(_obj_path(core.path, "inputs", info["input_hash"]), info["input_hash"])]
+    # Without an output file the update gate needs a separate metadata-only hold.
+    hold = _obj_path(core.path, "clearance-holds", task) if info.get("parser_rejected") else None
+    if hold is None:
+        originals.append((_obj_path(core.path, "outputs", info["attempt"]),
+                          info.get("artifact_digest") or info["refused_digest"]))
     with selecting(core.path):
         with core._transaction() as db:
             if decision == "refusal_clearance":
                 db.row_factory = sqlite3.Row
                 current = read_record(db, core.path, *fetch(db, task))
-                if (not current.get("refused_digest")
-                        or dict(current, artifact_digest=current["refused_digest"]) != info):
+                if not current.get("refused_digest") or current != info:
                     raise PermissionError("refusal changed")
             if revision is not None and _clearance_revision(db, task) != revision:
                 raise PermissionError("stale clearance decision")
@@ -658,6 +677,8 @@ def _clear(core, info, encoded, decision, *, revision=None, abstract_note=None):
                     if not proof and abstract_note is not None and item == originals[0][0]:
                         original = json.loads(raw)["text"].removeprefix("\ufeff")
                         _check_abstract(original, abstract_note)
+            if hold is not None and not info["originals_cleared"]:
+                _write(hold, b"pending")
             _write(marker, encoded)
             if not proof:
                 # Commit the exact owner decision before either unlink. Any
@@ -668,6 +689,10 @@ def _clear(core, info, encoded, decision, *, revision=None, abstract_note=None):
                 _read(item, expected)
                 item.unlink()
                 syncdir(item.parent)
+        if hold is not None and (hold.exists() or hold.is_symlink()):
+            _read(hold, digest(b"pending"))
+            hold.unlink()
+            syncdir(hold.parent)
     return inspect(core.path, task)
 
 

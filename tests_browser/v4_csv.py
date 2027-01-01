@@ -166,8 +166,26 @@ def main():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             execute.click()
             expect(panel.locator("[data-doc-state=review]")).to_have_count(1)
+            panel.get_by_label("保留方式", exact=True).select_option("pure_delegation")
+            panel.get_by_label("来源代号", exact=True).fill("invalid_once")
+            panel.get_by_label("选择文件").set_input_files(source)
+            click("登记资料")
+            invalid = panel.locator("[data-document]").filter(has_text="invalid_once")
+            for label in ("授权本机解析", "执行解析"):
+                invalid.get_by_role("button", name=label, exact=True).click()
+            page.once("dialog", lambda d: d.accept())
+            invalid.get_by_role("button", name="清除未解析原件").click()
+            expect(invalid).to_contain_text("拒收内容已清场")
+            page.reload()
+            expect(invalid).to_contain_text("拒收内容已清场")
+            expect(invalid.get_by_role("button")).to_have_count(0)
         finally:
             browser.close()
+        stack.close()
+        from cognitive_os import instance_archive
+        archive = root / "cleaned"
+        anchor = instance_archive.build(config.parent, archive)
+        instance_archive.build(archive, root / "restored", anchor)
     print("V4_CSV_BROWSER_OK")
 
 

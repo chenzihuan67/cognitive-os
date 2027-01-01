@@ -510,6 +510,43 @@ class UpdateHold(Instance):
             db.execute("UPDATE leases SET released=1 WHERE attempt=?", (ticket.attempt,))
         self.assertEqual(self.hold(), "state_unavailable")
 
+    def test_input_only_clearance_interruptions_hold_updates_without_payload_reads(self):
+        from cognitive_os.task_core import document_domain as docs
+        from unittest.mock import patch
+        import time
+        self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        until = int(time.time()) + 600
+        info = docs.submit(self.core, "d"*32, kind="csv", content_bytes=b'a,b\n"broken',
+                           deadline=until, source_label="bad", retention="temporary_study")
+        docs.authorize(self.core, info["task"], fingerprint=info["fingerprint"], pin=info["pin"],
+                       until=until, confirmed=True)
+        refused = docs.execute(self.core, info["task"])
+        self.assertTrue(refused["parser_rejected"])
+        args = {k: refused[k] for k in ("task", "attempt", "input_hash", "refused_digest")}
+        def clear():
+            return docs.clear_refused(self.core, **args, confirmed=True)
+        with patch.object(docs, "event", side_effect=OSError), self.assertRaises(OSError):
+            clear()
+        self.assert_metadata_only("unresolved_tasks")
+        source = docs._obj_path(self.core.path, "inputs", args["input_hash"])
+        self.assertTrue(source.exists())
+        with patch.object(Path, "unlink", side_effect=OSError), self.assertRaises(OSError):
+            clear()
+        self.assert_metadata_only("unresolved_tasks")
+        self.assertTrue(source.exists())
+        unlink = Path.unlink
+        def stop(path):
+            if path.parent.name == "clearance-holds":
+                raise OSError("interrupted after original removed")
+            unlink(path)
+        with patch.object(Path, "unlink", stop), self.assertRaises(OSError):
+            clear()
+        self.assertFalse(source.exists())
+        self.assert_metadata_only("unresolved_tasks")
+        self.assertTrue(clear()["originals_cleared"])
+        self.assertTrue(clear()["originals_cleared"])
+        self.assert_metadata_only()
+
     def test_update_after_parser_rejection_still_reads_only_metadata(self):
         from cognitive_os.task_core import document_domain as docs
         import time
@@ -532,7 +569,7 @@ class UpdateHold(Instance):
     def test_no_engine_payload_access_or_writes(self):
         self.assert_metadata_only()
 
-    def assert_metadata_only(self):
+    def assert_metadata_only(self, expected=None):
         import sqlite3
         from unittest.mock import patch
         connect = sqlite3.connect
@@ -554,7 +591,7 @@ class UpdateHold(Instance):
 
         original = self.core.path.read_bytes()
         with patch.object(sqlite3, "connect", side_effect=observe):
-            self.assertIsNone(self.hold())
+            self.assertEqual(self.hold(), expected)
         self.assertFalse(blocked)
         self.assertEqual(self.core.path.read_bytes(), original)
         self.assert_single()

@@ -269,6 +269,9 @@ def unresolved_snapshot(path, db, *, metadata_only=False):
     from . import document_domain as docs
     for task, attempt in db.execute(
             "SELECT id,current_attempt FROM tasks WHERE workflow=?", (docs.FLOW,)):
+        hold = docs._obj_path(path, "clearance-holds", task)
+        if hold.exists() or hold.is_symlink():
+            return True
         marker = docs._obj_path(path, "abstracts", task)
         if marker.is_symlink():
             return True
