@@ -169,7 +169,13 @@ class Retrieval(unittest.TestCase):
         for version in [saved, updated]:
             with self.assertRaises(PermissionError):
                 self.post(operation="reuse_alias", id=rule["id"], expected=version["entry_digest"])
-        self.post(operation="status", id=rule["id"], expected=updated["entry_digest"],
+        restored_body = self.post(operation="restore_note", id=rule["id"], expected=updated["entry_digest"],
+                                  target=2, reason="仅恢复正文", confirmed=True)
+        self.assertEqual(restored_body["content"], saved["content"])
+        self.assertNotIn("feedback", restored_body)
+        with self.assertRaises(PermissionError):
+            self.post(operation="reuse_alias", id=rule["id"], expected=restored_body["entry_digest"])
+        self.post(operation="status", id=rule["id"], expected=restored_body["entry_digest"],
                   new_status="retired", reason="停止", confirmed=True)
         instance_archive.build(self.config.parent, self.root / "retired")
 

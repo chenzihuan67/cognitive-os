@@ -1661,6 +1661,7 @@ async function documentsPanel(list) {
       edits.forEach((edit, index) => {
         history.append(el("small", "第 " + (index + 1) + " 版 · 已替换"),
           el("p", edit.content), el("small", "修订理由 · " + edit.reason));
+        if (edit.restored_from) history.append(el("small", "第 " + (index + 2) + " 版正文恢复自第 " + edit.restored_from + " 版"));
         if (edit.feedback) history.append(el("small", "旧版标注 " + edit.feedback.labels.length + " 条，已停用。"));
       });
       row.append(history);
@@ -1678,6 +1679,31 @@ async function documentsPanel(list) {
       const conflict = el("div", "", "row");
       conflict.setAttribute("aria-live", "polite");
       let base = note;
+      let restore = null;
+      const origin = el("small", "");
+      if (edits.some(e => e.content !== note.content)) {
+        const versions = {"":"选择要恢复的正文"};
+        edits.forEach((edit, i) => {
+          if (edit.content !== note.content) versions["v"+(i+1)] = "第 " + (i+1) + " 版 · " + edit.content.slice(0,32);
+        });
+        const choice = options(form, "记录旧版正文", versions);
+        const clear = () => { restore = null; origin.textContent = ""; confirm.checked = false; };
+        content.addEventListener("input", clear);
+        choice.onchange = () => { confirm.checked = false; };
+        button(form, "载入旧版正文", async () => {
+          if (!choice.value || !base || base !== note) {
+            status.textContent = "请先选旧版。记录已变化时请保留草稿并刷新。";
+            return;
+          }
+          if (content.value !== note.content && !window.confirm("替换未保存的修订正文？")) return;
+          restore = Number(choice.value.slice(1));
+          content.value = edits[restore-1].content;
+          reason.value = "";
+          confirm.checked = false;
+          origin.textContent = "将第 " + restore + " 版正文另存为新修订，不恢复旧标注。修改文字后按普通修订保存。";
+        });
+        form.append(origin);
+      }
       for (const field of [content, reason]) field.addEventListener("input", () => { confirm.checked = false; });
       button(form, "保存修订", async () => {
         if (!base || !confirm.checked || !reason.value.trim() || !content.value.trim() ||
@@ -1689,8 +1715,9 @@ async function documentsPanel(list) {
         const body = content.value.trim();
         const why = reason.value.trim();
         try {
-          await request("sourceNote", {operation:"revise", id:note.id, expected, content:body,
-            reason:why, confirmed:true});
+          const revision = restore && base === note && body === edits[restore-1].content
+            ? {operation:"restore_note", target:restore} : {operation:"revise", content:body};
+          await request("sourceNote", {...revision, id:note.id, expected, reason:why, confirmed:true});
           if (content.value.trim() === body && reason.value.trim() === why) {
             await reload();
             return;
@@ -1717,6 +1744,8 @@ async function documentsPanel(list) {
             el("p", "请手动合并到上方草稿，核对理由后重新确认。相同正文无需重交。" +
               (latest.feedback ? "修订会停用最新标注。" : "")));
           base = latest;
+          restore = null;
+          origin.textContent = "";
           content.focus();
         });
         status.textContent += " 不会自动重交。";

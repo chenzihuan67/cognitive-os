@@ -133,6 +133,41 @@ class OwnerNotes(unittest.TestCase):
         target = restored / "data" / self.core.path.relative_to(self.config.parent)
         self.assertEqual(cognition.read_entry(target, first["id"]), final)
 
+    def test_restore_appends_only_verified_old_body_with_version_checked(self):
+        import json
+        initial = self.post(self.prepare())
+        key = initial["id"]
+        revision = self.post(dict(operation="revise", id=key, expected=initial["entry_digest"],
+                                  confirmed=True, reason="correct", content="second"))
+        args = dict(operation="restore_note", id=key, expected=revision["entry_digest"],
+                    confirmed=True, reason="reconsider", target=1)
+        for change in (dict(target=0), dict(target=2), dict(target=True), dict(reason=""),
+                       dict(confirmed=1), dict(content="injected"), dict(expected=initial["entry_digest"])):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(dict(args, **change))
+        restored = self.post(args)
+        self.assertEqual(restored["content"], initial["content"])
+        self.assertEqual(restored["edits"][-1]["restored_from"], 1)
+        self.assertEqual(restored["edits"][-1]["previous"], revision["entry_digest"])
+        with self.assertRaises(PermissionError):
+            self.post(args)
+        with self.assertRaises(ValueError):
+            self.post(dict(args, expected=restored["entry_digest"]))
+        again = self.post(dict(args, expected=restored["entry_digest"], target=2))
+        self.assertEqual(again["content"], "second")
+        final = self.post(dict(operation="status", new_status="retracted", confirmed=True,
+                               id=key, expected=again["entry_digest"], reason="stop"))
+        with self.assertRaises(PermissionError):
+            self.post(dict(args, expected=final["entry_digest"]))
+        package = self.root / "restore"
+        anchor = instance_archive.build(self.config.parent, package)
+        instance_archive.build(package, self.root / "again", anchor)
+        again.pop("entry_digest")
+        again["edits"][-1]["restored_from"] = 1
+        cognition._record_path(self.core.path, key).write_text(json.dumps(cognition._seal(again)))
+        with self.assertRaisesRegex(ValueError, "restoration"):
+            self.post(dict(operation="list"))
+
     def test_resealed_history_cannot_substitute_prior_text(self):
         import json
         first = self.post(self.prepare())

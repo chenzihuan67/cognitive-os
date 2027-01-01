@@ -152,10 +152,17 @@ def _verify_edits(body):
         if _seal({**original, "edits": edits})["entry_digest"] != history[0]["digest"]:
             raise ValueError("status does not bind revised note")
     for index, edit in enumerate(edits):
-        if (type(edit) is not dict or set(edit) - {"feedback"} != {"previous", "content", "reason", "at_ns"}
+        if (type(edit) is not dict or set(edit) - {"feedback", "restored_from"} != {"previous", "content", "reason", "at_ns"}
                 or type(edit["content"]) is not str or type(edit["reason"]) is not str
                 or not 1 <= len(edit["reason"].strip()) <= 512 or type(edit["at_ns"]) is not int):
             raise ValueError("invalid revision")
+        if "restored_from" in edit:
+            target = edit["restored_from"]
+            restored = edits[index+1] if index+1 < len(edits) else body
+            if (type(target) is not int or not 1 <= target <= index or type(restored) is not dict
+                    or restored.get("content") != edits[target-1]["content"]
+                    or restored["content"] == edit["content"] or "feedback" in restored):
+                raise ValueError("invalid restoration")
         original.pop("feedback", None)
         if "feedback" in edit:
             original["feedback"] = edit["feedback"]
@@ -178,6 +185,8 @@ def _revise(path, item, args, *, feedback=None, goal=None):
     expected = body.pop("entry_digest")
     body["edits"] = [*body.get("edits", []), dict(previous=expected, content=item["content"],
                                                  reason=reason.strip(), at_ns=time.time_ns())]
+    if "target" in args:
+        body["edits"][-1]["restored_from"] = args["target"]
     if "feedback" in body:
         body["edits"][-1]["feedback"] = body.pop("feedback")
     if feedback is not None:
@@ -728,8 +737,9 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias", "check_draft", "next_example", "label_example"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias", "check_draft", "next_example", "label_example"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        extra["restore_note"] = ("target", "reason", "confirmed")
         extra["next_example"] = ("goal", "goal_digest", "focus")
         extra["label_example"] = extra["next_example"] + (
             "task", "index", "artifact_digest", "sample_digest", "confirmed", "relevant", "reason")
@@ -779,7 +789,12 @@ def command(path, args):
         if (source["source_label"] != item["source_ref"] or any(source[k] != citation[k] for k in
                 ("version", "content_digest", "location", "artifact_digest"))):
             raise ValueError("citation mismatch")
-        if op == "revise":
+        if op in ("revise", "restore_note"):
+            if op == "restore_note":
+                target = args["target"]
+                if type(target) is not int or not 1 <= target <= len(item.get("edits", [])):
+                    raise ValueError("choose an older revision")
+                args = dict(args, content=item["edits"][target-1]["content"])
             if docs.inspect(path, item["task_id"])["retention"] != "long_term":
                 raise PermissionError("long term source required")
             return _revise(path, item, args)
