@@ -2443,6 +2443,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 03,07,14,15,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-60z / 61r · 独立副本全组复核
+
+[R27](docs/research/V4-R27.md) 固定 1ca2c40，25 组退出码零，150 模块 1753 项通过、Windows 专属 7 项跳过。JS 412、迁移 7、Chromium 主组 33、旧组 6、可选文档 2、OCR 2、双 TLS 通过。保存 Pydantic 警告及短时共享宿主数据。复查命令语法和 tests.test_v4_preflight 两项通过。52f57dd 起分项另验，八路径 E3 仍缺。
+
+关联原需求 01,02,03,07,08,11,12,13,14,15,16,17,20,21,22,23,24,25,26,27,29,30,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 5996e39047b05e01e032d8aa2bd9ed7ac789da4a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核实独立回归与任务耗时归因的证据范围。
+上一笔已回读提交 5ea607d814c12d810bbacc9e6dab2fd12a574b19。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续区分任务领取与进入运行的时间边界，核对单任务历史和异常时钟。
