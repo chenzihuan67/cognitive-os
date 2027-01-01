@@ -2413,9 +2413,52 @@ async function documentsPanel(list) {
       }
       message.replaceChildren();
       try {
-        const score = await request("sourceNote", {operation:"evaluate_sample", id:note.id,
+        const recompute = () => request("sourceNote", {operation:"evaluate_sample", id:note.id,
           expected:note.entry_digest, evaluation});
+        const score = await recompute();
         showEvaluation(message, score, reviewed, evaluation);
+        const report = el("details", "");
+        report.append(el("summary", "另测汇总与复核"), el("small",
+          "仅含汇总和证据摘要，不含原文、任务编号或逐条判断。重新选同一版解释、同一组样本和判断即可复核，顺序不限。副本未加密，仅供本人使用。"));
+        const stamp = score.report.digest;
+        const result = el("small", "");
+        report.append(el("small", "汇总 SHA-256 " + stamp));
+        const file = input(report, "选择本机另测汇总", "file");
+        file.accept = ".json";
+        file.onchange = () => { result.textContent = ""; };
+        async function verify(download) {
+          const selected = file.files[0];
+          if (!download && (!selected || !selected.size || selected.size > 16384)) {
+            result.textContent = "请选择不超过 16 KiB 的汇总副本，文件只在浏览器内核对。";
+            return;
+          }
+          if (download && !confirm("下载当前另测汇总？副本含统计和证据摘要，不含原文，未加密。")) return;
+          result.textContent = "";
+          try {
+            const fresh = await recompute();
+            const bytes = new TextEncoder().encode(fresh.report.payload);
+            if (bytes.length > 16384 || fresh.report.digest !== stamp || await sha(bytes) !== stamp ||
+                !report.isConnected || chosen() !== note || JSON.stringify(selectedLabels()) !== JSON.stringify(evaluation))
+              throw Error();
+            if (!download) {
+              const equal = await sha(new Uint8Array(await selected.arrayBuffer())) === stamp;
+              if (file.files[0] !== selected) return;
+              result.textContent = equal ? "副本与本次重算一致。" : "副本不一致，请核对解释版本、样本和判断。";
+              return;
+            }
+            const link = el("a", "");
+            link.href = URL.createObjectURL(new Blob([bytes], {type:"application/json"}));
+            link.download = "evaluation-" + stamp.slice(0,12) + ".json";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+          } catch {
+            result.textContent = "当前证据未能复核，请重新另测。";
+          }
+        }
+        button(report, "下载另测汇总", () => verify(true));
+        button(report, "重算并核对汇总", () => verify(false));
+        report.append(result);
+        message.append(report);
       } catch {
         message.textContent = "另测未完成，请排除定义、历版训练或重复原件，检查上下文和标注版本。";
       }

@@ -556,6 +556,19 @@ def _evaluate(path, item, hits, labels, evaluation, baseline):
                 editor=editor, editor_skipped=skipped, automatic_application=False)
 
 
+def _evaluation_report(item, evaluation, score):
+    """Aggregate only. Bind each held-out judgment to its own outcome regardless of UI order."""
+    pairs = sorted(zip(evaluation, score["cases"], strict=True), key=lambda pair: pair[0]["task"])
+    inputs = dict(version=item["entry_digest"], cases=pairs)
+    receipt = digest(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode())
+    report = dict(schema="owner-retrieval-evaluation:1", scope="selected_sample_only",
+                  evidence_digest=receipt, **{k: score[k] for k in (
+                      "training", "evaluated", "selected", "results", "editor",
+                      "editor_skipped", "automatic_application")})
+    payload = json.dumps(report, indent=2, sort_keys=True)
+    return dict(payload=payload, digest=digest(payload.encode()))
+
+
 def _metric(outcome, truth):
     return ("uncertain" if outcome is None else "correct" if truth == outcome
             else "missed" if truth else "false_positive")
@@ -1071,7 +1084,7 @@ def command(path, args):
                 score = _evaluate(path, item, hits, labels, evaluation, _classify(item, hits, labels))
                 if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
                     raise PermissionError("suggestion changed")
-                return score
+                return dict(score, report=_evaluation_report(item, evaluation, score))
             if op == "evaluate_alias":
                 if type(args["evaluation"]) is not list:
                     raise ValueError("invalid evaluation")

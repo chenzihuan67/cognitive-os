@@ -569,6 +569,25 @@ class Retrieval(unittest.TestCase):
             flipped = score([dict(r, relevant=not r["relevant"]) for r in test])
             self.assertEqual(result["selected"], flipped["selected"])
             self.assertEqual(flipped["results"]["bigrams"]["correct"], 0)
+            import json
+            from cognitive_os.task_core import digest
+            report = result["report"]
+            self.assertEqual(report, score(test[::-1])["report"])
+            self.assertNotEqual(report, flipped["report"])
+            from tests.probe_v4_continuity import restore
+            package = self.root / "cold"
+            anchor = instance_archive.build(self.config.parent, package)
+            restored = restore(self.root, package, anchor, "recheck")
+            replay = CoreWorkspace(restored.path).local_request(
+                "sourceNote", dict(operation="evaluate_sample", evaluation=test[::-1], **ref))
+            self.assertEqual(replay["report"], report)
+            self.assertEqual(report["digest"], digest(report["payload"].encode()))
+            decoded = json.loads(report["payload"])
+            self.assertEqual(decoded["scope"], "selected_sample_only")
+            self.assertEqual(decoded["editor"], result["editor"])
+            self.assertNotIn("cases", decoded)
+            for field in ("relevant", "ranking", "红外", *ref.values(), *(r["task"] for r in rows)):
+                self.assertNotIn(field, report["payload"])
             for bad in (None, [], test*11, [rows[1]], [rows[6]], [rows[9]], test+[rows[7]], test+[rows[8]],
                         [dict(test[0], artifact_digest="0"*64)], [dict(test[0], relevant=1)]):
                 with self.assertRaises((ValueError, PermissionError)):

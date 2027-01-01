@@ -1,4 +1,5 @@
 """Build a deliberate first training set from independently inspected local originals."""
+import json
 import os
 
 from playwright.sync_api import expect, sync_playwright
@@ -73,6 +74,19 @@ def main():
                 panel.get_by_role("button", name="另测暂选原件").click()
                 expect(panel).to_contain_text("另测 2 份。未保存评估标注")
                 expect(panel).to_contain_text("草稿建议判定")
+                panel.get_by_text("另测汇总与复核", exact=True).click()
+                page.once("dialog", lambda d: d.accept())
+                with page.expect_download() as saved:
+                    panel.get_by_role("button", name="下载另测汇总").click()
+                data = saved.value.path().read_bytes()
+                report = json.loads(data)
+                assert report["evaluated"] == 2 and "cases" not in report and b"zebra" not in data
+                picker = panel.get_by_label("选择本机另测汇总")
+                for body, expected in ((data, "副本与本次重算一致"), (data+b" ", "副本不一致")):
+                    picker.set_input_files(dict(name="report.json", mimeType="application/json", buffer=body))
+                    panel.get_by_role("button", name="重算并核对汇总").click()
+                    expect(panel).to_contain_text(expected)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 panel.get_by_role("button", name="返回标注 holdout").click()
                 expect(panel.get_by_role("button", name="移除暂选 holdout")).to_be_focused()
                 panel.get_by_role("button", name="清空暂选样本").click()
