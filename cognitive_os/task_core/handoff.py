@@ -181,16 +181,56 @@ def local_summary(path, *, revision_ref):
                 package_digest=current["package_digest"], revision_ref=revision_ref, read_only=True)
 
 
-def check_local_package(path, *, revision_ref, package_digest):
-    """Recheck a default package made by this host without transmitting the entire pool."""
+def _checked_snapshot(path, revision_ref, package_digest):
     check_hash(package_digest)
     if type(revision_ref) is not str or not re.fullmatch("[a-f0-9]{40}", revision_ref):
         raise ValueError("full revision reference required")
     current, actions = _snapshot(path, revision_ref=revision_ref, blockers=(), next_step="")
     if current["package_digest"] != package_digest:
         raise ValueError("unknown or changed handoff")
+    return current, actions
+
+
+def check_local_package(path, *, revision_ref, package_digest):
+    """Recheck a default package made by this host without transmitting the entire pool."""
+    current, actions = _checked_snapshot(path, revision_ref, package_digest)
     return dict(_projection(current, actions, True), package_digest=package_digest,
                 revision_ref=revision_ref, read_only=True)
+
+
+EVIDENCE_PAGE = 8
+
+
+def check_evidence(path, *, revision_ref, package_digest, page, confirmed):
+    """Owner-triggered local recheck of one page. No evidence bytes or ids leave this process."""
+    from . import archive, integer, projects
+    if confirmed is not True:
+        raise PermissionError("explicit local evidence read required")
+    integer(page)
+    current, actions = _checked_snapshot(path, revision_ref, package_digest)
+    total = len(current["completed_evidence"]) + len(actions["needs_review"])
+    pages = (total + EVIDENCE_PAGE - 1) // EVIDENCE_PAGE
+    if page > pages:
+        raise ValueError("evidence page unavailable")
+    with inspection.readonly(path) as db:
+        # Rebuild the digest against this exact read snapshot, including
+        # grants, leases and events outside the requested page.
+        if authority_digest(db) != current["authority_digest"]:
+            raise ValueError("authority changed before evidence check")
+        owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
+        scopes = {projects.flow(r[0]) for r in db.execute(
+            "SELECT project FROM workflows WHERE goal_ref=?", (projects.GOAL,))}
+        checked = domain = 0
+        for row in db.execute("""SELECT * FROM tasks WHERE state IN ('accepted','review')
+                                 ORDER BY rowid LIMIT ? OFFSET ?""", (EVIDENCE_PAGE, (page-1)*EVIDENCE_PAGE)):
+            archive.validate_task(db, row, owner, slots)
+            domain += int(archive.validate_domain(db, row, path, scopes))
+            checked += 1
+        if checked != min(EVIDENCE_PAGE, total-(page-1)*EVIDENCE_PAGE):
+            raise ValueError("stale page")
+    check_local_package(path, revision_ref=revision_ref, package_digest=package_digest)
+    return dict(package_digest=package_digest, page=page, pages=pages, total=total, checked=checked,
+                domain=domain, ledger_only=checked-domain, read_only=True)
 
 
 def _projection(current, actions, revision_matched):

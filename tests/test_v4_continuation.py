@@ -50,6 +50,44 @@ class Continuation(OwnerFixture):
         self.assertEqual(query("handoff_summary")["needs_authorization"], 1)
         self.assertIsNone(owner._current)
 
+    def test_handoff_local_evidence_requires_explicit_read_and_unchanged_snapshot(self):
+        from cognitive_os.task_core import handoff
+        from cognitive_os.task_core.owner_session import OwnerSession
+        items = self.ready_batch()
+        self.batch(items[:2])
+        first = self.web(dict(operation="inspect", task=items[0]["task"]))
+        self.web(dict(operation="review", task=first["task"], attempt=first["attempt"], expected=47,
+                      artifact_digest=first["artifact_digest"], confirmed=True, accept=True))
+        owner = self.enterContext(OwnerSession(self.core.path, revision="a"*40,
+                                               principal=Principal("host", "local")))
+        self.http.remote_access.app.owner_session = owner
+        owner.stop()
+        token = handoff.build_package(self.core.path, revision_ref=owner.revision)["package_digest"]
+        args = dict(operation="handoff_evidence", session=owner.identity, package_digest=token,
+                    confirmed=True, page=1)
+
+        def query(status=200, **changes):
+            return self.web(dict(args, **changes), expected=status, action="ownerSession")
+
+        before = self.core.path.read_bytes()
+        for bad in (dict(session="wrong"), dict(package_digest="0"*64), dict(confirmed=1),
+                    dict(page=True), dict(page=0), dict(page=2), dict(task=first["task"])):
+            query(400, **bad)
+        with patch.object(handoff, "EVIDENCE_PAGE", 1):
+            for page in (1, 2):
+                self.assertEqual(query(page=page), dict(package_digest=token, page=page, pages=2,
+                                 total=2, checked=1, domain=1, ledger_only=0, read_only=True))
+            output = cpu.object_path(self.core.path, first["attempt"])
+            output.write_bytes(b"changed")
+            self.assertEqual(handoff.local_summary(self.core.path, revision_ref=owner.revision)["package_digest"], token)
+            query(400)
+            self.assertEqual(query(page=2)["checked"], 1)
+            output.write_bytes(b"47")
+        self.assertEqual(self.core.path.read_bytes(), before)
+        self.assertIsNone(owner._current)
+        self.core.cancel("owner", items[3]["task"])
+        query(400)
+
     def test_budget_order_restart_and_independent_review(self):
         items = self.ready_batch()
         result = self.batch(items[2::-1])

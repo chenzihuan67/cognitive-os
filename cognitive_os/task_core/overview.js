@@ -3376,6 +3376,33 @@ function ownerSessionPanel(list, state, project) {
           " · 续领候选 " + data.resumable_tasks + "（仍需核对权限、资源和预算）"));
       if (data.unresolved) result.append(el("small", "存在未决状态，请先核对任务和清场记录。"));
       result.append(el("small", "仅保存 64 位摘要。重开后粘贴核对，不包含任务内容、执行授权或备份。"));
+      if (data.completed_count || data.needs_review) {
+        const evidence = el("div", "", "row");
+        evidence.setAttribute("aria-live", "polite");
+        result.append(el("small", "摘要只核对账本。可另行逐页复核已完成和待验收任务，读取本机差值、资料、对话、合成安装的原件或清场凭据。其他任务仅查账本，不核对现场引擎。"));
+        async function audit(page) {
+          if (!window.confirm("允许本机只读核对第 " + page + " 页证据？仅显示计数，不会派发、验收或导出内容。")) return;
+          token.disabled = true;
+          evidence.replaceChildren();
+          try {
+            const info = await call({operation:"handoff_evidence", session:state.session,
+              package_digest:data.package_digest, confirmed:true, page});
+            if (token.value !== info.package_digest || info.package_digest !== data.package_digest ||
+                !info.read_only || info.page !== page || info.total !== data.completed_count + data.needs_review ||
+                info.domain + info.ledger_only !== info.checked) throw Error();
+            evidence.append(el("small", "本次仅核对第 " + page + "/" + info.pages + " 页 · 账本及本机凭据 " +
+              info.domain + " 项 · 仅账本 " + info.ledger_only + " 项。"));
+            if (page > 1) button(evidence, "复核上一页证据", () => audit(page-1));
+            if (page < info.pages) button(evidence, "复核下一页证据", () => audit(page+1));
+          } catch {
+            evidence.textContent = "本页证据未能核对。请检查原单、回执和当前摘要。";
+          } finally {
+            token.disabled = false;
+          }
+        }
+        button(result, "复核首页证据", () => audit(1));
+        result.append(evidence);
+      }
       button(result, "下载接力摘要", async () => {
         token.disabled = true;
         try {

@@ -79,6 +79,9 @@ def validate_domain(db, row, path, project_flows):
                 continue
             document_domain._read(document_domain._obj_path(path, "outputs", art["attempt"]),
                                   art["digest"])
+    else:
+        return False
+    return True
 
 
 def validate_task(db, row, owner, slots):

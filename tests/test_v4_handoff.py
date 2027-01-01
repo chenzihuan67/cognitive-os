@@ -92,6 +92,28 @@ class CheckpointTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call("build", revision_ref="r1")
 
+    def test_local_evidence_counts_generic_receipts_and_rechecks_changed_snapshot(self):
+        from unittest.mock import patch
+        pin = digest(b"node")
+        self.core.authorize("owner", self.task, "worker", pin, self.until)
+        ticket = self.core.claim(self.task, "worker", pin)
+        self.core.dispatch(ticket, "worker", pin, b"source", "session")
+        self.core.completed(ticket, "worker", pin, "session", ticket.attempt, b"result")
+        token = self.call("build", revision_ref="a"*40)["package_digest"]
+        args = dict(revision_ref="a"*40, package_digest=token, page=1, confirmed=True)
+        report = handoff.check_evidence(self.core.path, **args)
+        self.assertEqual((report["ledger_only"], report["domain"]), (1, 0))
+        self.assertNotIn(self.task, str(report))
+        check = handoff._checked_snapshot
+
+        def changed(*pos):
+            data = check(*pos)
+            self.submit("concurrent")
+            return data
+
+        with patch.object(handoff, "_checked_snapshot", changed), self.assertRaisesRegex(ValueError, "authority changed"):
+            handoff.check_evidence(self.core.path, **args)
+
     def test_resume_projection_is_read_only_and_expiry_is_live(self):
         from unittest.mock import patch
         pin = digest(b"node")
