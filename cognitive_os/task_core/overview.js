@@ -2294,7 +2294,7 @@ function draftAdvice(note, r) {
     "。匹配 " + r.overlap + "/" + r.total + " 个双字特征，低于四分之一只提示澄清。" + hints[r.advice];
 }
 
-async function documentsPanel(list) {
+async function documentsPanel(list, revisions) {
   const card = el("article", "", "card");
   card.id = "documentPanel";
   const post = args => request("documentTask", args);
@@ -3597,13 +3597,26 @@ async function documentsPanel(list) {
       content.style.maxWidth = "100%";
       form.append(content);
       const reason = input(form, "修订理由");
-      revisionChecks.set(content, () => content.value !== note.content || reason.value !== "");
       const confirm = input(form, "已核对来源，保留旧版并修订正文", "checkbox");
       const conflict = el("div", "", "row");
       conflict.setAttribute("aria-live", "polite");
       let base = note;
       let restore = null;
       const origin = el("small", "");
+      revisionChecks.set(content, () => {
+        if (content.value === note.content && !reason.value) return null;
+        return {id:note.id, digest:base?.entry_digest, body:content.value, reason:reason.value, restore};
+      });
+      const pending = revisions.get(note.id);
+      if (pending && pending.digest === note.entry_digest) {
+        content.value = pending.body;
+        reason.value = pending.reason;
+        restore = pending.restore;
+        if (restore) origin.textContent = "正在恢复第 " + restore + " 版正文，不恢复旧标注。";
+        form.open = true;
+        form.append(el("small", "保留了同一版的本页输入，未保存。请重新核对并确认。"));
+        revisions.delete(note.id);
+      }
       if (edits.some(e => e.content !== note.content)) {
         const versions = {"":"选择要恢复的正文"};
         edits.forEach((edit, i) => {
@@ -3643,6 +3656,7 @@ async function documentsPanel(list) {
             ? {operation:"restore_note", target:restore} : {operation:"revise", content:body};
           await request("sourceNote", {...revision, id:note.id, expected, reason:why, confirmed:true});
           if (content.value.trim() === body && reason.value.trim() === why) {
+            revisionChecks.delete(content);
             await reload();
             return;
           }
@@ -5213,7 +5227,17 @@ function stopReview(item, task) {
   item.append(box);
 }
 
-async function reload() {
+function pendingRevisions() {
+  const edits = new Map();
+  for (const field of rows.querySelectorAll("textarea")) {
+    const edit = revisionChecks.get(field)?.();
+    if (edit) edits.set(field, edit);
+  }
+  return edits;
+}
+async function reload(discard = false) {
+  const revisions = new Map();
+  if (!discard) for (const edit of pendingRevisions().values()) revisions.set(edit.id, edit);
   refresh.disabled = true;
   rows.replaceChildren();
   total.textContent = "";
@@ -5254,7 +5278,10 @@ async function reload() {
       byId("workspaceSummaryHint").textContent = "仅使用已启用的本机能力。合成模型用于核对流程，不代表真实推理。";
     }
     if (dialogueRoom) await loadRoom(dialoguePanel, "dialoguePanel", "对话");
-    if (documentRoom) await loadRoom(documentsPanel, "documentPanel", "资料与引用");
+    if (documentRoom) await loadRoom(list => documentsPanel(list, revisions), "documentPanel", "资料与引用");
+    if (revisions.size && documentRoom) {
+      list.append(el("p", "部分记录版本已变化或无法核对，未带入其修订输入。"));
+    }
     const selected = enabled && Array.isArray(data.projects) ? projectPicker(list, data.projects, data.tasks) : null;
     if (enabled && data.owner_session && selected?.state !== "closed")
       ownerSessionPanel(list, data.owner_session, selected?.project || null);
@@ -5370,12 +5397,13 @@ async function reload() {
   } catch {
     status.textContent = "状态不可用，请刷新重连或从本机重新打开";
   } finally {
+    revisions.clear();
     refresh.disabled = false;
   }
 }
 refresh.addEventListener("click", () => {
   if (busy || refresh.disabled) return;
-  const edits = [...rows.querySelectorAll("textarea")].filter(field => revisionChecks.get(field)?.());
+  const edits = [...pendingRevisions().keys()];
   if (edits.length && !window.confirm("刷新会清空 " + edits.length +
       " 处记录修订输入。取消可返回第一处核对正文和理由。仍要刷新吗？")) {
     const field = edits[0];
@@ -5384,6 +5412,6 @@ refresh.addEventListener("click", () => {
     field.focus();
     return;
   }
-  return reload();
+  return reload(true);
 });
 reload();

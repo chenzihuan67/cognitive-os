@@ -40,6 +40,23 @@ def main():
                 expect(content).to_be_focused()
                 expect(content).to_have_value("甲 · 🪴 · 乙方")
                 expect(reason).to_have_value("补充称谓")
+                def add_goal(name):
+                    box = panel.locator("#ownerGoals")
+                    if not box.evaluate("node => node.open"):
+                        box.locator("summary").first.click()
+                    box.get_by_label("新目标", exact=True).fill(name)
+                    box.get_by_label("退出条件", exact=True).fill("原件齐全")
+                    box.get_by_label("登记理由", exact=True).fill("交叉检查")
+                    box.get_by_label("确认本人登记目标").check()
+                    box.get_by_role("button", name="登记目标", exact=True).click()
+                    expect(box).to_contain_text("当前目标 · " + name)
+                add_goal("核对草稿")
+                expect(content).to_be_visible()
+                expect(content).to_have_value("甲 · 🪴 · 乙方")
+                expect(reason).to_have_value("补充称谓")
+                expect(confirm).not_to_be_checked()
+                assert not page.evaluate("JSON.stringify([localStorage,sessionStorage]).includes('补充称谓')")
+                confirm.check()
                 latest = env.post(operation="revise", id=note["id"], expected=note["entry_digest"],
                                   confirmed=True, content="甲方 · 🪴 · 乙", reason="另一窗口")
                 press("保存修订")
@@ -83,6 +100,13 @@ def main():
                 expect(content).to_have_value(merged)
                 expect(confirm).not_to_be_checked()
                 assert env.post(operation="list")["notes"][0]["entry_digest"] == result["entry_digest"]
+                panel.get_by_text("修订我的记录", exact=True).click()
+                content.fill("不得自动移到另一版")
+                env.post(operation="revise", id=note["id"], expected=result["entry_digest"],
+                         confirmed=True, content="另一版", reason="同步调整")
+                add_goal("核对版本")
+                expect(content).to_have_value("另一版")
+                expect(page.locator("#workspaceRows")).to_contain_text("未带入其修订输入")
             finally:
                 browser.close()
     finally:

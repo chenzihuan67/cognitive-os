@@ -2437,6 +2437,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 03,07,14,15,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-33g / 46h · 登记目标时保留同版修订
+
+工作台内部操作重绘时只把修订输入交给同一记录、同一摘要且仍可编辑的表单。重新勾选确认，不写浏览器存储，不对变版记录自动套用。320 像素 Chromium tests_browser.v4_note_merge 和 v4_goals 通过，覆盖登记目标、并发改版、合并、手动放弃与提交后清空。换版或读取失败时无法保留原输入，未提供跨页持久草稿。
+
+关联原需求 03,07,14,15,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 2022f53178ca80f5f15c3363bf3fe622f6e5cbd9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对其他操作触发的重绘与输入保护，汇总独立回归。
+上一笔已回读提交 5996e39047b05e01e032d8aa2bd9ed7ac789da4a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核实独立回归与任务耗时归因的证据范围。
