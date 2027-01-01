@@ -2113,6 +2113,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 02,03,07,09,14,30,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-60w / 61o · R24 独立变更复核
+
+固定 9d36db5 四组首次退出零，205 项 Python、411 项 JS、迁移 7、主组 Chromium 15 套、OCR 两套各三进程及冷恢复通过。[复查命令与限制](docs/research/V4-R24.md) 覆盖相对 R23 的 13 笔提交。fdfae29 起另验，命令语法及预检单测 2 项通过。
+
+关联原需求 02,03,07,08,10,11,13,14,15,20,22,23,24,26,27,28,29,30,32,33,34,37,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ab396f7ac0c85260ee8b35cd76ae51ea277a77c2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/61 R24 独立变更复核。
+上一笔已回读提交 9ad23f3e63ae6d5a57942ce356cf4e49c07eb3a8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 44/06 按筛选结果分开查看不同模型许可的实际用量。
