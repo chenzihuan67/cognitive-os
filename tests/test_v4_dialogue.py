@@ -82,6 +82,7 @@ def lab():
                 answer = "回执 " + " / ".join(m["content"] for m in data["messages"] if m["role"] == "user")
                 if data["model"] != MODEL + ":latest":
                     answer = "另一份" + answer
+                answer = getattr(env, "replies_by_model", {}).get(data["model"], answer)
                 self.send_json({**getattr(env, "metrics", {}), "model": data["model"], "done": env.fault != "partial",
                                 "message": {"role": "assistant", "content": answer}})
 

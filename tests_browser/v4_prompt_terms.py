@@ -172,6 +172,7 @@ def main():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             active = note(operation="start_sample", id=rule["id"], expected=stopped["entry_digest"],
                           labels=labels, reason="新建标注", confirmed=True)
+            env.replies_by_model = {MODEL + ":latest": "IR ranking query today", OTHER + ":latest": "IR 红外信号设备"}
             for model in (MODEL, OTHER):
                 answer(env, model, prompt=question)
             env.app.dialogue_engine = None
@@ -185,10 +186,17 @@ def main():
             click("核对两份回复用词")
             pair = panel.get_by_text("用同一组本机标注核对两份回复", exact=True).locator("..")
             expect(pair.get_by_text("近邻：", exact=False)).to_have_count(2)
+            for model, label, text in ((MODEL, "相关", "IR ranking query"), (OTHER, "误中", "IR 红外信号")):
+                summary = pair.get_by_text("核对回复近邻依据 · " + model, exact=True)
+                summary.click()
+                summary.locator("..").get_by_role("button", name="回复" + label + "组第").first.press("Enter")
+                expect(pair.locator("div:focus")).to_contain_text(text)
+            assert env.calls[-1]["messages"] == env.calls[-2]["messages"]
             assert len(env.calls) == 4 and env.core.path.read_bytes() == before
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             choice.select_option("")
             expect(pair).not_to_contain_text("近邻：")
+            expect(pair).not_to_contain_text("IR 红外信号")
             choice.select_option(rule["id"])
             note(operation="stop_feedback", id=rule["id"], expected=active["entry_digest"],
                  reason="停止使用", confirmed=True)

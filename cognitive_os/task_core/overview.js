@@ -934,19 +934,23 @@ function replyTermCheck(output, saved, refs) {
       const pair = await request("dialogueTask", {operation:"compare", refs});
       for (const item of pair.replies) {
         if (stamp !== serial || !result.isConnected) return;
-        let advice;
+        let advice, trial;
         if ([...item.reply].length > 1000) {
           advice = "超过 1000 字，未试算。";
         } else {
           try {
-            const trial = await request("sourceNote", {operation:"check_draft", id:note.id,
+            trial = await request("sourceNote", {operation:"check_draft", id:note.id,
               expected:note.entry_digest, draft:item.reply});
             advice = draftAdvice(note, trial);
           } catch {
             advice = "未能试算，请核对标注是否仍有效，回复需含别名且不含全称。";
           }
         }
-        if (stamp === serial && result.isConnected) result.append(el("small", item.model + " · " + advice));
+        if (stamp !== serial || !result.isConnected) return;
+        const row = el("div", "");
+        row.append(el("small", item.model + " · " + advice));
+        if (trial) draftNeighbors(row, note, trial, "核对回复近邻依据 · " + item.model, null, "回复");
+        result.append(row);
       }
     } catch {
       if (stamp === serial) result.textContent = "两份回执未通过复核，请刷新后重试。";
@@ -2500,7 +2504,7 @@ function locationName(location) {
   return location.record ? "记录 " + location.record : "行 " + location.line;
 }
 
-function draftNeighbors(container, note, trial, title="核对草稿近邻依据", previous=null) {
+function draftNeighbors(container, note, trial, title="核对草稿近邻依据", previous=null, kind="草稿") {
   const labels = previous ? previous.feedback.labels : note.feedback.labels;
   const version = previous ? note.edits.length : (note.edits?.length || 0) + 1;
   const evidence = el("details", "");
@@ -2520,7 +2524,7 @@ function draftNeighbors(container, note, trial, title="核对草稿近邻依据"
     for (const {position, common, total} of matches) {
       const relevant = key === "relevant";
       if (!Number.isInteger(position) || labels[position]?.relevant !== relevant) throw Error();
-      button(evidence, "草稿" + name + "组第 " + (position+1) + " 条 · " + common + "/" + total, async () => {
+      button(evidence, kind + name + "组第 " + (position+1) + " 条 · " + common + "/" + total, async () => {
         const stamp = ++serial;
         const current = () => evidence.isConnected && evidence.open && stamp === serial;
         source.replaceChildren();

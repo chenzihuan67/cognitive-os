@@ -2809,6 +2809,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 02,03,07,09,11,13,14,15,22,33,34,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-08i / 36s · 双回复分别核对近邻依据
+
+同题同上下文的已采纳回复按各自模型标出近邻入口。合成回环固定两种词义，关掉推理服务后分别查到 ranking query 相关和红外信号误中原件。切走标注清除两份依据，停用拒绝重算。窄屏 Chromium v4_prompt_terms 核对两次请求消息一致、回查未新增推理和账本未改写，dialogue 与 compare 共 20 项、JS 412 项通过。合成 E2，不评价真实模型优劣。
+
+关联原需求 02,03,07,09,11,13,14,15,20,22,33,34,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 03db5361fd4833816eb8520ed9e8b8d5f74c852d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 36 同题双回复各自回查依据，跟踪 R31。
+上一笔已回读提交 e6dabff13d17a0d1ae1c64c4475eaa41fb7c0a1f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23 接力候选复核对话模型许可，跟踪 R31。
