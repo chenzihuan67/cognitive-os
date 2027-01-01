@@ -2415,8 +2415,34 @@ async function documentsPanel(list) {
       try {
         const recompute = () => request("sourceNote", {operation:"evaluate_sample", id:note.id,
           expected:note.entry_digest, evaluation});
+        const unchanged = () => message.isConnected && chosen() === note &&
+          JSON.stringify(selectedLabels()) === JSON.stringify(evaluation);
         const score = await recompute();
+        if (!unchanged()) return;
         showEvaluation(message, score, reviewed, evaluation);
+        const edit = note.edits?.at(-1);
+        if (edit?.feedback?.method === "bigrams_cells_v1" && note.feedback.method === edit.feedback.method) {
+          const comparison = el("div", "");
+          button(message, "与上一版标注同批对比", async () => {
+            if (!confirm("只读重算上一版和当前版标注在这批原件上的表现？不会恢复旧版或保存另测判断。")) return;
+            comparison.replaceChildren();
+            try {
+              const change = await request("sourceNote", {operation:"compare_sample", id:note.id,
+                expected:note.entry_digest, previous:edit.previous, evaluation, confirmed:true});
+              if (!unchanged() || !comparison.isConnected) return;
+              for (const [name, r] of [["上一版", change.before], ["当前版", change.after]]) {
+                comparison.append(el("small", name + "用 " + r.training + " 条标注选出" +
+                  (r.selected === "words" ? "完整词串" : "双字") + "，正确 " + r.correct +
+                  "，误中 " + r.false_positive + "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
+              }
+              comparison.append(el("p", "同批 " + change.evaluated + " 份中，转为正确 " + change.gained +
+                " 份，不再正确 " + change.lost + " 份。仅代表本批样本，反复据此调整会影响独立性。"));
+            } catch {
+              comparison.textContent = "对比未完成，请刷新并核对两版标注和原件。";
+            }
+          });
+          message.append(comparison);
+        }
         const report = el("details", "");
         report.append(el("summary", "另测汇总与复核"), el("small",
           "仅含汇总和证据摘要，不含原文、任务编号或逐条判断。重新选同一版解释、同一组样本和判断即可复核，顺序不限。副本未加密，仅供本人使用。"));
