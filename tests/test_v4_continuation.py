@@ -154,6 +154,103 @@ print(json.dumps(cpu_batch.resume(inspection.existing(Path(sys.argv[1])), json.l
         self.assertEqual(self.resume(fresh, [ids[2]])["budget"]["used"], 2)
         self.assertIsNone(self.core.status("owner", ids[0])["current_attempt"])
 
+    def child_resume(self, package, task, scenario):
+        import json
+        import subprocess
+        import sys
+        script = """
+import json, os, sys, time
+from pathlib import Path
+from cognitive_os.task_core import cpu, cpu_batch, inspection
+from cognitive_os.task_core.nodes import Principal
+
+config, task, scenario = sys.argv[1:]
+path = inspection.existing(Path(config))
+package = json.load(sys.stdin)
+def barrier():
+    if scenario == "crash":
+        return False
+    rendezvous = Path(config).parent.parent
+    (rendezvous / scenario).touch()
+    deadline = time.monotonic() + 10
+    while not all((rendezvous / name).exists() for name in ("left", "right")):
+        if time.monotonic() > deadline:
+            raise TimeoutError("other successor never passed preflight")
+        time.sleep(.01)
+    return False
+
+if scenario == "crash":
+    store = cpu.store_object
+    def interrupted(*args):
+        store(*args)
+        os._exit(73)
+    cpu.store_object = interrupted
+
+try:
+    result = cpu_batch.resume(path, package, [task], expected_revision="1"*40,
+        principal=Principal("host", "local", max_budget_units=2), confirmed=True, stop=barrier)
+except PermissionError as error:
+    # The winner can still be running or may already have returned a receipt.
+    if str(error) not in ("checkpoint changed before claim", "unresolved work during continuation"):
+        raise
+    print("stale")
+else:
+    print(json.dumps(result["review"]))
+"""
+        return subprocess.run([sys.executable, "-B", "-S", "-c", script, str(self.config), task, scenario],
+                              input=json.dumps(package), capture_output=True, text=True, timeout=20)
+
+    def test_disjoint_successors_of_one_checkpoint_only_one_first_claim(self):
+        import json
+        from concurrent.futures import ThreadPoolExecutor
+        ids = [item["task"] for item in self.ready_batch()]
+        package = self.checkpoint()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(self.child_resume, package, task, scenario)
+                       for task, scenario in zip(ids, ("left", "right"))]
+            replies = [f.result() for f in futures]
+        for result in replies:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        outputs = [r.stdout.strip() for r in replies]
+        self.assertEqual(outputs.count("stale"), 1)
+        lost = outputs.index("stale")
+        self.assertEqual(json.loads(outputs[1-lost]), [ids[1-lost]])
+        self.assertIsNone(self.core.status("owner", ids[lost])["current_attempt"])
+        continued = self.resume(self.checkpoint(), [ids[lost]])
+        self.assertEqual(continued["review"], [ids[lost]])
+        self.assertEqual(continued["budget"]["used"], 2)
+
+    def test_exit_after_output_before_receipt_holds_budget_and_requires_stop(self):
+        import time
+        from cognitive_os.task_core import digest
+        ids = [item["task"] for item in self.ready_batch()]
+        original = self.checkpoint()
+        child = self.child_resume(original, ids[0], "crash")
+        self.assertEqual(child.returncode, 73, child.stderr)
+        state = self.core.status("owner", ids[0])
+        self.assertEqual(state["state"], "running")
+        attempt = state["current_attempt"]
+        self.assertTrue(cpu.object_path(self.core.path, attempt).is_file())
+        self.assertEqual(self.core.recover("owner", time.time_ns()+1), 1)
+        self.assertEqual(self.core.status("owner", ids[0])["state"], "unknown")
+        self.assertNotIn("result", cpu.inspect(self.core.path, ids[0]))
+        with self.assertRaises(ValueError):
+            self.resume(original, ids[1:2])
+        with self.assertRaises(PermissionError):
+            self.resume(self.checkpoint(), ids[1:2])
+        self.assertTrue(self.core.resources("owner"))
+        record = self.core.attempt_record("owner", ids[0], attempt)
+        proof = digest((attempt + ":test-child-exit-73").encode())
+        self.core.confirm_stopped("owner", ids[0], attempt, session=record["session_ref"],
+                                  evidence_hash=proof, verified_stopped=True)
+        self.assertFalse(self.core.resources("owner"))
+        self.assertEqual(self.core.status("owner", ids[0])["state"], "failed")
+        after = self.resume(self.checkpoint(), ids[1:])
+        self.assertEqual(after["review"], ids[1:2])
+        self.assertEqual(after["reason"], "budget")
+        self.assertEqual(after["budget"]["used"], 2)
+        self.assertIsNone(self.core.status("owner", ids[2])["current_attempt"])
+
     def test_owner_session_freezes_wakeup_waits_without_polling_and_stops(self):
         import time
         from threading import Event
