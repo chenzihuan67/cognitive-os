@@ -357,6 +357,51 @@ class CheckpointComparison(unittest.TestCase):
                 self.check(**bad)
         self.assertEqual(self.core.path.read_bytes(), before)
 
+    def test_two_agreeing_agents_can_both_miss_an_independent_accepted_difference(self):
+        import time
+        from cognitive_os.task_core import handoff, cpu
+        self.core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        path = self.core.path
+        until = int(time.time()) + 900
+        def call(operation, **args):
+            return cpu.command(path, dict(operation=operation, **args))
+        def check(left, right):
+            package = handoff.build_package(path, revision_ref="b"*40)
+            def text(raw, number):
+                return raw.replace("合成".encode(), number[:1]).replace("回复".encode(), number[1:])
+            a = text(self.args["codex_raw"], left)
+            b = text(self.args["claude_raw"], right)
+            fields = dict(task=task, request_digest=digest(b"[84,37]"),
+                          codex=dict(self.spec["codex"], transcript_digest=digest(a)),
+                          claude=dict(self.spec["claude"], transcript_digest=digest(b)))
+            return self.check(request=b"[84,37]", fields=fields, codex_raw=a, claude_raw=b,
+                              package=package, package_digest=package["package_digest"])
+        for i, scope in enumerate(({}, dict(project="d"*32))):
+            if scope:
+                call("create_project", confirmed=True, **scope)
+            item = call("submit", request=str(i)*32, values=[84,37], deadline=until, **scope)
+            task = item["task"]
+            self.assertNotIn("accepted_difference", check(b"47", b"47"))
+            auth = call("authorize", task=task, pin=item["pin"], fingerprint=item["fingerprint"],
+                        confirmed=True, until=until, **scope)
+            done = call("execute", task=task, revision=auth["revision"], fingerprint=item["fingerprint"], **scope)
+            self.assertNotIn("accepted_difference", check(b"47", b"47"))
+            call("review", task=task, attempt=done["attempt"], artifact_digest=done["artifact_digest"],
+                 confirmed=True, expected=47, accept=True, **scope)
+            before = path.read_bytes()
+            bad = check(b"48", b"48")
+            self.assertTrue(bad["same_text"])
+            self.assertEqual(list(bad["accepted_difference"].values()), [False, False])
+            mixed = check(b"47", b"47 ")
+            self.assertEqual(list(mixed["accepted_difference"].values()), [True, False])
+            self.assertFalse(mixed["automatic_acceptance"] or mixed["delivery_verified"])
+            self.assertEqual(path.read_bytes(), before)
+            result_file = cpu.object_path(path, done["attempt"])
+            result_file.write_bytes(b"48")
+            with self.assertRaises(ValueError):
+                check(b"48", b"48")
+            result_file.write_bytes(b"47")
+
     def test_successor_offline_recheck_uses_only_existing_authority_and_independent_pins(self):
         import subprocess
         import sys

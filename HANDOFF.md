@@ -2185,6 +2185,12 @@ Linux 伪终端在含中文空格的隔离目录启动两次 dashboard --unified
 
 关联原需求 02,03,09,11,12,13,14,15,17,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-21i / 23o · 接力双回复对照独立本机裁决
+
+仅本人已验收的差值任务按同一权威快照复核原数、裁决、指纹和落盘成果，再分别检查两端文本是否完全一致。默认与自建项目均验证两端同错、尾空格、待授权、待审与成果受损，原账本字节不变。offline_receipts、terminal、handoff、preflight 共 32 项通过。仅合成归档，无投递、自动验收或真实账户结论。
+
+关联原需求 02,07,15,16,18,23,25,30,37,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 89de92c55fb0abbda345239d2bfa0aad71b44d4f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 21/23 双离线结果与独立已验收差值核对。
+上一笔已回读提交 53f9a4ad67f526a0ce799028971b2947a0baf8f2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续对照模型下载断线与队列恢复入口，完成 R25 独立回归核对。

@@ -322,6 +322,25 @@ def compare_checkpoint(path, request, *, codex_raw, claude_raw, manifest, expect
                for entry in frozen[section] if entry["task"] == task]
     require(len(entries) == 1 and entries[0]["input_hash"] == digest(request))
     entry = entries[0]
+    if "artifact_digest" in entry:
+        from . import cpu, inspection, local, projects
+        if entry["capability"] == local.CAPABILITY:
+            # Compare with a completed, independently accepted local calculation.
+            # Never run a queued task or infer correctness from the two agents agreeing.
+            with inspection.readonly(path) as db:
+                require(handoff.authority_digest(db) == frozen["authority_digest"])
+                project = None
+                if entry["workflow"] != cpu.FLOW:
+                    row = db.execute("SELECT project FROM workflows WHERE id=? AND goal_ref=?",
+                                     (entry["workflow"], projects.GOAL)).fetchone()
+                    require(row is not None)
+                    project = row[0]
+                verified = cpu.inspect(path, task, project=project, db=db)
+                require(verified["state"] == "accepted" and verified["fingerprint"] == entry["fingerprint"]
+                        and verified["artifact_digest"] == entry["artifact_digest"])
+            result["accepted_difference"] = {
+                receipt["protocol"]: receipt["text_digest"] == verified["artifact_digest"]
+                for receipt in result["receipts"]}
     return dict(result, package_digest=package_digest, fingerprint=entry["fingerprint"],
                 state=entry.get("state", "accepted"), authority="none", automatic_acceptance=False)
 
