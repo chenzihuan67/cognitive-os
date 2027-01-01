@@ -2403,39 +2403,51 @@ async function dialoguePanel(list) {
           {operation:"accepted_context", ref:{task:turn.task, artifact_digest:turn.artifact_digest}} :
           {operation:"preview", task:turn.task, fingerprint:turn.fingerprint, revision:turn.revision});
         if (historical && (data.task !== turn.task || data.context_digest !== turn.context_digest)) throw Error();
-        if (!historical) previewDigest = data.context_digest;
         preview.append(el("small", turn.model + " · " + data.messages.length +
           " 条消息 · 正文 " + data.content_bytes + " 字节 · " +
           (historical ? "与本轮回执一致，未重新发送" : "预览未发送给模型")));
         const ids = data.ancestors;
         if (!Array.isArray(ids) || ids.length > 8 || ids.length * 2 + 1 !== data.messages.length ||
             data.messages.at(-1).content !== turn.prompt) throw Error();
-        if (data.omitted) preview.append(el("p", (data.cutoff === "turns" ?
-          "已纳入最近八轮历史。" : "再纳入一轮会超过 64 KiB 正文限制。") + "更早的问答未包含。"));
+        const compatible = source => source?.state === "accepted" &&
+          source.thread_id === turn.thread_id && source.model === turn.model &&
+          source.generation === turn.generation && source.model_receipt === turn.model_receipt;
+        function locate(label, id) {
+          const link = el("button", label + " · " + id.slice(0,8));
+          link.onclick = () => {
+            const target = card.querySelector('[data-dialogue-task="' + id + '"]');
+            if (!target) return;
+            card.querySelector("[data-context-back]")?.remove();
+            const back = el("button", "返回上下文来源");
+            back.dataset.contextBack = "";
+            back.onclick = () => { back.remove(); focusSection(link); };
+            target.prepend(back);
+            focusSection(back);
+            contextBack = back;
+          };
+          preview.append(link);
+        }
+        if (data.omitted) {
+          preview.append(el("p", (data.cutoff === "turns" ?
+            "已纳入最近八轮历史。" : "再纳入一轮会超过 64 KiB 正文限制。") + "更早的问答未包含。"));
+          const prior = historyById.get(historyById.get(ids[0])?.parent_task);
+          if (compatible(prior) && !ids.includes(prior.task) && prior.task !== turn.task)
+            locate("定位最近一轮未纳入的问答", prior.task);
+        }
         for (const [i, message] of data.messages.entries()) {
+          if (message.role !== (i % 2 ? "assistant" : "user")) throw Error();
           if (i % 2 === 0 && i < ids.length * 2) {
             const id = ids[i/2];
             const source = historyById.get(id);
             const child = historyById.get(ids[i/2+1] || turn.task);
-            if (source?.state !== "accepted" || child?.parent_task !== id || source.thread_id !== turn.thread_id ||
+            if (!compatible(source) || child?.parent_task !== id ||
                 source.prompt !== message.content || source.reply !== data.messages[i+1].content) throw Error();
-            const link = el("button", "定位上下文来源 " + (i/2+1) + " · " + id.slice(0,8));
-            link.onclick = () => {
-              const target = card.querySelector('[data-dialogue-task="' + id + '"]');
-              if (!target) return;
-              card.querySelector("[data-context-back]")?.remove();
-              const back = el("button", "返回上下文来源");
-              back.dataset.contextBack = "";
-              back.onclick = () => { back.remove(); focusSection(link); };
-              target.prepend(back);
-              focusSection(back);
-              contextBack = back;
-            };
-            preview.append(link);
+            locate("定位上下文来源 " + (i/2+1), id);
           }
           preview.append(el("small", message.role === "user" ? "提问" : "回复"), el("pre", message.content));
         }
         if (historical) acceptedCopy(preview, turn, data);
+        else previewDigest = data.context_digest;
         button(preview, "收起上下文", async () => {
           contextBack?.remove();
           preview.replaceChildren();

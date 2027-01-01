@@ -176,6 +176,30 @@ def main():
             panel.get_by_role("button", name="较早轮次").click()
             expect(usage).to_contain_text("输出合计 8 token · 有读数 5/5 轮")
             assert len(env.calls) == 11
+            env.app.dialogue_engine = env.engine
+            chain = []
+            for i in range(11):
+                chain.append(answer(env, MODEL, f"较早提问{i}", parent=chain[-1]["task"] if i else None))
+            env.regrant()
+            env.app.dialogue_engine = None
+            page.reload()
+            last = panel.locator('[data-dialogue-task="' + chain[-1]["task"] + '"]')
+            last.get_by_role("button", name="回查已采纳轮次的输入").click()
+            context = last.locator("[data-dialogue-preview]")
+            expect(context).to_contain_text("已纳入最近八轮历史")
+            assert context.locator("pre").all_text_contents() == [m["content"] for m in env.calls[-1]["messages"]]
+            earlier = context.get_by_role("button", name="定位最近一轮未纳入的问答")
+            earlier.press("Enter")
+            prior = panel.locator('[data-dialogue-task="' + chain[1]["task"] + '"]')
+            back = prior.locator("[data-context-back]")
+            expect(back).to_be_focused()
+            back.press("Enter")
+            expect(earlier).to_be_focused()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            earlier.click()
+            context.get_by_role("button", name="收起上下文").click()
+            expect(back).to_have_count(0)
+            assert len(env.calls) == 22
         finally:
             browser.close()
     print("V4_COMPARE_BROWSER_OK")

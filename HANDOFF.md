@@ -3109,6 +3109,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 02,03,07,12,13,14,17,33,34,37,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06af / 38g · 在上下文截断处追溯未纳入的一轮
+
+预览和已采纳回查沿最早入选轮次的父引用定位最近被截掉的一轮。只对同线程、模型、许可代次和回执的已采纳来源提供入口。核对入选消息角色与原文后再记录预览摘要。合成十一轮后重新授权、断开引擎，320px Chromium 键盘往返、收起清理、正文逐条等于实际八轮历史加当前问题，无额外调用。tests.test_v4_compare 与 tests.test_v4_dialogue 21 项、JS 412 项和 tests_browser.v4_compare 通过。未扩展发送范围，无法排除历史回复自行引用旧内容。
+
+关联原需求 01,03,07,08,15,20,22,32,33,34,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 7112a68b4122ae0469b91ddfdb3a6eca35afc957。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对长对话跨模型上下文的来源与失效。
+上一笔已回读提交 7eeebab25f53db0639f0bcbae5fa34d0dcd6c02f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35/37 临时学习的 CSV 解码后长摘录复核与 R34 独立回归。
