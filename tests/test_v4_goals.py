@@ -53,6 +53,31 @@ class Goals(unittest.TestCase):
             self.post(branch)
         self.assertEqual(len(self.post(dict(operation="goal_list"))["goals"]), 2)
 
+    def test_read_only_registration_lookup_after_parent_and_child_exit(self):
+        def lookup(decision):
+            data = dict(decision, operation="goal_lookup", action=decision["operation"][5:])
+            del data["confirmed"]
+            return data
+
+        create = dict(self.create, request="a"*32)
+        with self.assertRaises(ValueError):
+            self.post(lookup(create))
+        self.assertEqual(self.post(dict(operation="goal_list"))["goals"], [])
+        parent = self.post(create)
+        self.assertEqual(self.post(lookup(create)), dict(id=parent["id"], status="active", versions=1, read_only=True))
+        branch = dict(create, operation="goal_branch", request="b"*32, id=parent["id"],
+                      expected=parent["entry_digest"], content="新方向")
+        child = self.post(branch)
+        self.change(parent, "exit")
+        self.change(child, "exit")
+        before = self.post(dict(operation="goal_list"))
+        self.assertEqual(self.post(lookup(branch)), dict(id=child["id"], status="retired", versions=2, read_only=True))
+        for bad in (dict(reason="不同"), dict(id=child["id"]), dict(expected=child["entry_digest"]),
+                    dict(content="改"), dict(exit_rule="改"), dict(request="a"*32), dict(confirmed=True)):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(dict(lookup(branch), **bad))
+        self.assertEqual(self.post(dict(operation="goal_list")), before)
+
     def test_manual_only_and_separate_from_tasks_and_notes(self):
         for extra in (dict(confirmed=1), dict(reason=" "), dict(exit_rule=""), dict(content="x"*513),
                       dict(model="model"), dict(task="a"*32), dict(role="owner")):

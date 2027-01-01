@@ -79,8 +79,38 @@ def verify_lineage(record, read):
             raise ValueError("wrong goal origin")
 
 
+def _request_id(request):
+    if type(request) is not str or not re.fullmatch("[a-f0-9]{32}", request):
+        raise ValueError("invalid goal request")
+    return digest(b"owner-goal-request-v1:" + request.encode())[:32]
+
+
+def _lookup(path, args):
+    """Recover an exact initial decision without replaying it against a changed parent."""
+    branch = args.get("action") == "branch"
+    _fields(args, "request", "action", "content", "exit_rule", "reason",
+            *(("id", "expected") if branch else ()))
+    if not branch and args["action"] != "create":
+        raise ValueError("registration required")
+    key = _request_id(args["request"])
+    try:
+        record = cognition.read_entry(path, key)
+    except FileNotFoundError as exc:
+        raise ValueError("registration not found") from exc
+    if record["kind"] != "owner_goal":
+        raise ValueError("unrelated record")
+    first = record["goal_history"][0]
+    if (first["action"] != args["action"]
+            or any(first[k] != _text(args[k]) for k in ("content", "exit_rule", "reason"))
+            or branch and (first["parent"]["id"] != args["id"] or first["parent"]["digest"] != args["expected"])):
+        raise PermissionError("different goal decision")
+    return dict(id=key, status=record["status"], versions=len(record["goal_history"]), read_only=True)
+
+
 def command(path, args):
     op = args["operation"]
+    if op == "goal_lookup":
+        return _lookup(path, args)
     if op == "goal_list":
         _fields(args)
         return {"goals": cognition.list_entries(path, kind="owner_goal")}
@@ -111,10 +141,7 @@ def command(path, args):
         parent = dict(id=key, version=len(history), digest=previous)
         key, history, previous = uuid4().hex, [], None
     if "request" in args:
-        request = args["request"]
-        if type(request) is not str or not re.fullmatch("[a-f0-9]{32}", request):
-            raise ValueError("invalid goal request")
-        key = digest(b"owner-goal-request-v1:" + request.encode())[:32]
+        key = _request_id(args["request"])
     source = args
     if action == "restore":
         integer(args["restore"], 1, len(history))
