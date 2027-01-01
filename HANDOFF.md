@@ -1459,6 +1459,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 15,20,22,26,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-01f / 56b / 63a · 修复 R16 宿主检查误拒绝
+
+独立 a5ac033 的 67 项宿主等专项有 4 失败、1 错误。legacy_controls_ready 仍取 CLI 顶层 draft_review、knowledge，两项已延迟导入，导致未抵达子进程核验即失败。CLI 与宿主共用按命令解析函数，核实来源、对象身份及签名，不运行评审。测试替换绑定、错误参数和统一账本拒绝抢先调用。tests.test_commercial_advice、commercial_protocols、runtime、services、resource_envelope、host_check 共 68 项通过（含模拟超时），test_v4_cli_imports 2 项与迁移 7 项通过，未改候选或实机。
+
+关联原需求 23,32,39,40,42,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a5ac033c4488db51c39bc3ed06b240301ed47da2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。优先修复 R16 宿主检查失配，随后继续冷恢复验证。
+上一笔已回读提交 6f99da6b079df3ffdb186e2f731974baaf2edd1f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R16 余组，另以修复提交独立复验宿主和旧交付路径。

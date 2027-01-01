@@ -8,6 +8,17 @@ from pathlib import Path
 from . import vault_cli
 
 
+def _review_handler(action):
+    """Resolve the same local callable for dispatch and the offline host check."""
+    if action == "hub-review":
+        from .hub_review import draft_review
+        return draft_review
+    if action == "knowledge":
+        from .knowledge import knowledge
+        return knowledge
+    raise ValueError("Unknown review command")
+
+
 def _task_request():
     def unique(pairs):
         obj = dict(pairs)
@@ -149,7 +160,7 @@ def main(argv=None):
             print(json.dumps(vault_cli.run(args), ensure_ascii=True, indent=2))
             return 0
         if args.action == "hub-review":
-            from .hub_review import draft_review
+            draft_review = _review_handler(args.action)
             print(json.dumps(draft_review(args.instance, args.source_id), ensure_ascii=True, indent=2))
             return 0
         if args.action == "task-review":
@@ -166,7 +177,7 @@ def main(argv=None):
             return 0
         if args.action == "knowledge":
             data = json.loads(args.input.read_text(encoding="utf-8-sig")) if args.input else {}
-            from .knowledge import knowledge
+            knowledge = _review_handler(args.action)
             print(json.dumps(knowledge(args.instance, args.operation, data), ensure_ascii=True, indent=2))
             return 0
         if args.action == "dashboard":

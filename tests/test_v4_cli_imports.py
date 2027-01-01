@@ -23,6 +23,28 @@ sys.exit(result)
 
 
 class CliImports(unittest.TestCase):
+    def test_review_dispatch_uses_host_checked_resolver_only_after_authority_check(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import Mock, patch
+        from cognitive_os import cli
+
+        config = initialize(Path(self.enterContext(TemporaryDirectory())) / "isolated")
+        for action, arg, expected in (("knowledge", "sources", (config, "sources", {})),
+                                      ("hub-review", "7", (config, 7))):
+            target = Mock(return_value={"checked": True})
+            with patch.object(cli, "_review_handler", return_value=target) as resolve, redirect_stdout(StringIO()):
+                self.assertEqual(cli.main([action, str(config), arg]), 0)
+                resolve.assert_called_once_with(action)
+                target.assert_called_once_with(*expected)
+        core = Core(config, "owner")
+        core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        with patch.object(cli, "_review_handler", side_effect=AssertionError), redirect_stderr(StringIO()) as err:
+            with self.assertRaises(SystemExit) as stopped:
+                cli.main(["hub-review", str(config), "7"])
+            self.assertEqual(stopped.exception.code, 1)
+            self.assertIn(str(inspection.MixedAuthority()), err.getvalue())
+
     def test_no_legacy_import_even_on_denied_action(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         config = initialize(root / "isolated")

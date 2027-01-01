@@ -626,7 +626,8 @@ def legacy_controls_ready(core, *, propagate_timeout=False):
                 (chat_page.current_policy, owner_control.current_policy),
                 (chat_page.generate_text, ollama_adapter.generate_text),
                 (dashboard.enqueue_model_test, dashboard_actions.enqueue_model_test),
-                (cli.draft_review, hub_review.draft_review), (cli.knowledge, knowledge.knowledge),
+                (cli._review_handler("hub-review"), hub_review.draft_review),
+                (cli._review_handler("knowledge"), knowledge.knowledge),
                 (hub_review.knowledge, knowledge.knowledge), (hub_review.ranked_hubs, owner_control.ranked_hubs),
                 (hub_review.generate_text, ollama_adapter.generate_text),
                 (hub_review.model_details, ollama_adapter.model_details),
@@ -640,6 +641,7 @@ def legacy_controls_ready(core, *, propagate_timeout=False):
         # or via a Windows launcher. Check their call shapes without calling
         # setup, starting a service, picking a file or contacting a model.
         for entry, count in (
+                (hub_review.draft_review, 2), (knowledge.knowledge, 3),
                 (existing_ship.inspect_instance, 1), (ship_handoff.selection_metadata, 1),
                 (ship_handoff.inspect, 1), (remote_tunnel.verify_trial_transport, 1),
                 (signed_feed.SignedFeed.poll, 2), (ship_update.ReleaseStore.status, 1),

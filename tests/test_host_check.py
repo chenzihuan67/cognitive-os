@@ -347,6 +347,20 @@ class HostCheck(unittest.TestCase):
             with patch.object(hub_review, "generate_text", lambda *_: {}):
                 self.assertFalse(check.legacy_controls_ready(check.ROOT))
 
+    def test_lazy_review_handlers_must_match_before_worker_probes(self):
+        from cognitive_os import cli, hub_review, knowledge
+        original = cli._review_handler
+        self.assertIs(original("hub-review"), hub_review.draft_review)
+        self.assertIs(original("knowledge"), knowledge.knowledge)
+        for target in ("hub-review", "knowledge"):
+            def substitute(action):
+                return (lambda *args: None) if action == target else original(action)
+            with self.subTest(action=target), patch.object(cli, "_review_handler", substitute), \
+                    patch.object(check, "_worker_imports", side_effect=AssertionError):
+                self.assertFalse(check.legacy_controls_ready(check.ROOT))
+        with patch.object(hub_review, "draft_review", lambda instance: None):
+            self.assertFalse(check.legacy_controls_ready(check.ROOT))
+
     def test_legacy_worker_check_rejects_failure_noise_or_timeout(self):
         for code, out, err in ((1, b"WORKER_IMPORTS_OK\n", b""), (0, b"", b""),
                                (0, b"WORKER_IMPORTS_OK\n", b"error")):
