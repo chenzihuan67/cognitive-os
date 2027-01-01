@@ -108,6 +108,45 @@ def main():
             assert latest["model"] == OTHER and latest["parent_task"] is None
             pair = env.post("compare", refs=[source, {k: latest[k] for k in source}])
             assert pair["messages"] == 1 and pair["prompt"] == prompt
+            env.regrant()
+            env.metrics = dict(eval_count=5, total_duration=2200000)
+            answer(env, MODEL, prompt="补测")
+            env.metrics = dict(eval_count=0, total_duration=800000)
+            answer(env, MODEL, prompt="补测二", accept=False)
+            env.app.dialogue_engine = None
+            page.reload()
+            panel.get_by_text("查找提问与回复", exact=False).click()
+            finder.get_by_label("筛选历史模型").select_option(MODEL)
+            heading = panel.get_by_text("筛选范围内的引擎用量", exact=True)
+            heading.click()
+            usage = heading.locator("..")
+            expect(usage).to_contain_text("输入合计 0 token · 有读数 1/3 轮")
+            expect(usage).to_contain_text("输出合计 9 token · 有读数 1/3 轮")
+            expect(usage).to_contain_text("输出合计 5 token · 有读数 2/2 轮")
+            expect(usage).to_contain_text("引擎总耗时合计 3 毫秒")
+            term.fill("补测二")
+            expect(usage).to_contain_text("输出合计 0 token · 有读数 1/1 轮")
+            expect(usage).to_contain_text("输入合计 未知")
+            expect(usage).not_to_contain_text("9 token")
+            term.fill("无结果的查询")
+            expect(usage).not_to_be_visible()
+            term.fill("")
+            expect(usage).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert len(env.calls) == 8
+            env.app.dialogue_engine = env.engine
+            env.metrics = dict(eval_count=1, total_duration=15)
+            for i in range(3):
+                answer(env, MODEL, prompt=f"翻页{i}")
+            env.app.dialogue_engine = None
+            page.reload()
+            panel.get_by_text("查找提问与回复", exact=False).click()
+            heading.click()
+            expect(usage).to_contain_text("输出合计 9 token · 有读数 1/3 轮")
+            expect(usage).to_contain_text("引擎总耗时合计 3.000045 毫秒")
+            panel.get_by_role("button", name="较早轮次").click()
+            expect(usage).to_contain_text("输出合计 8 token · 有读数 5/5 轮")
+            assert len(env.calls) == 11
         finally:
             browser.close()
     print("V4_COMPARE_BROWSER_OK")

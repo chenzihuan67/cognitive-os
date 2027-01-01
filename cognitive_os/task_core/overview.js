@@ -1045,6 +1045,44 @@ function writingLibrary(card, editors) {
   card.append(library);
 }
 
+function dialogueUsage(panel, turns) {
+  // Group by full identifiers, even when the visible prefixes match.
+  const groups = new Map();
+  for (const t of turns) {
+    const key = JSON.stringify([t.model, t.model_receipt, t.generation || t.task]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  }
+  panel.replaceChildren(panel.firstElementChild,
+    el("small", "包含全部匹配页，按模型回执和许可分组，缺许可的旧记录单列。只累计有读数的轮次，含待验收回复。未报告的消耗和费用未知。"));
+  panel.hidden = !turns.length;
+  for (const group of groups.values()) {
+    const t = group[0];
+    const row = el("div", "", "row");
+    row.append(el("strong", t.model + " · " + group.length + " 轮"),
+      el("small", "模型回执 " + t.model_receipt.slice(0,12) + " · " +
+        (t.generation ? "许可 " + String(t.generation).slice(0,12) : "旧轮次 " + t.task.slice(0,12))));
+    for (const [key, label, unit] of [["tokens.input","输入","token"],["tokens.output","输出","token"],
+      ["engine.duration","引擎总耗时","ns"]]) {
+      let count = 0;
+      let sum = 0n;
+      for (const r of group) {
+        const value = r.engine_metrics?.["task." + key];
+        if (Number.isSafeInteger(value) && value >= 0) {
+          count++;
+          sum += BigInt(value);
+        }
+      }
+      const fraction = String(sum % 1000000n).padStart(6,"0").replace(/0+$/, "");
+      const amount = unit === "ns" ? String(sum / 1000000n) + (fraction ? "." + fraction : "") +
+        " 毫秒" : sum + " token";
+      row.append(el("small", label + "合计 " + (count ? amount : "未知") +
+        " · 有读数 " + count + "/" + group.length + " 轮"));
+    }
+    panel.append(row);
+  }
+}
+
 // Resolve links by full task identity in this snapshot, never by display prefix.
 function dialogueIndex(card, turns, byTask) {
   const rows = new Map();
@@ -1092,9 +1130,19 @@ function dialogueIndex(card, turns, byTask) {
   const model = facet("筛选历史模型", "全部模型", "model", t => t.model);
   const thread = facet("筛选对话组", "全部对话组", "thread_id",
     t => [...t.prompt].slice(0, 18).join("") + " · " + t.thread_id);
-  finder.append(term, state, model, thread, count, results);
+  const usage = el("details", "");
+  usage.append(el("summary", "筛选范围内的引擎用量"));
+  let usageMatches = [];
+  usage.ontoggle = () => { if (usage.open) dialogueUsage(usage, usageMatches); };
+  finder.append(term, state, model, thread, count, usage, results);
   const size = 10;
   function show(matches, offset) {
+    if (usageMatches !== matches) {
+      usageMatches = matches;
+      usage.hidden = !matches.length;
+      if (usage.open) dialogueUsage(usage, matches);
+      else usage.replaceChildren(usage.firstElementChild);
+    }
     results.replaceChildren();
     count.textContent = matches.length ? "共 " + matches.length + " 轮 · 第 " +
       (offset / size + 1) + " 页，最近在前" : "没有匹配的轮次。";
