@@ -117,9 +117,37 @@ def main():
                     expect(panel).to_contain_text(items[0]["task"] + " · 运行中")
                     expect(panel).to_contain_text(items[1]["task"] + " · 已排队")
                     page.reload()
+                    page.get_by_label("被减数").fill("74")
+                    commands = []
+
+                    def stop_loss(route):
+                        args = route.request.post_data_json.get("args", {})
+                        commands.append(args.get("operation"))
+                        if args.get("operation") == "stop":
+                            if commands.count("stop") == 2:
+                                assert route.fetch().ok
+                            route.abort()
+                        else:
+                            route.continue_()
+
+                    page.route("**/api", stop_loss)
+                    page.once("dialog", lambda d: d.accept())
+                    click("停止本次管家会话")
+                    expect(panel).to_contain_text("未确认停止")
+                    assert not owner.status()["stopped"] and commands == ["stop", "status"]
                     page.once("dialog", lambda d: d.accept())
                     click("停止本次管家会话")
                     expect(panel).to_contain_text("会话已停止")
+                    expect(panel).to_contain_text("已核对同一会话停止后续派发，未重发")
+                    assert commands == ["stop", "status"] * 2
+                    page.unroute("**/api", stop_loss)
+                    expect(page.get_by_label("被减数")).to_have_value("74")
+                    expect(panel).to_be_focused()
+                    click("返回工作台目录")
+                    back = page.get_by_role("button", name="核对已停管家会话")
+                    expect(back).to_be_focused()
+                    back.press("Enter")
+                    expect(panel).to_be_focused()
                 finally:
                     release.set()
                 result = owner._current.result(timeout=10)
@@ -272,6 +300,20 @@ def main():
             expect(page.get_by_label("被减数")).to_have_value("83")
             assert env.http.remote_access.app.owner_session._current is None
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            # A stopped replacement cannot prove that the displayed session stopped.
+            previous = env.http.remote_access.app.owner_session
+            env.http.remote_access.app.owner_session = owner
+            page.once("dialog", lambda d: d.accept())
+            click("停止本次管家会话")
+            expect(panel).to_contain_text("未确认停止")
+            expect(panel).not_to_contain_text("会话已停止")
+            assert not previous.status()["stopped"] and owner.status()["stopped"]
+            env.http.remote_access.app.owner_session = previous
+            page.once("dialog", lambda d: d.accept())
+            click("停止本次管家会话")
+            expect(panel).to_contain_text("会话已停止")
+            expect(panel).not_to_contain_text("未确认停止")
+            expect(page.get_by_label("被减数")).to_have_value("83")
         finally:
             browser.close()
     print("V4_OWNER_SESSION_BROWSER_OK")

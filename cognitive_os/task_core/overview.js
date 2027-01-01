@@ -612,6 +612,7 @@ function finishNavigation(list) {
     if (!destination || attached.has(destination)) continue;
     attached.add(destination);
     const back = el("button", "返回工作台目录");
+    back.dataset.menuReturn = destination.id;
     back.addEventListener("click", () => focusSection(jump));
     if (destination.tagName === "DETAILS") destination.querySelector("summary").after(back);
     else if (destination.id === "taskList") destination.after(back);
@@ -5393,8 +5394,7 @@ async function documentsPanel(list, revisions) {
   list.append(card);
 }
 
-function ownerSessionPanel(list, state, project) {
-  const card = el("article", "", "card");
+function ownerSessionPanel(list, state, project, card = el("article", "", "card")) {
   card.id = "ownerSession";
   card.dataset.stopped = String(state.stopped);
   const message = el("p", "");
@@ -5408,7 +5408,7 @@ function ownerSessionPanel(list, state, project) {
     el("small", state.stopped ? "会话已停止，不再派发。" : state.busy ? "正在处理选中任务。" : "等待选择。"));
   if (state.busy) card.append(el("small", "已派发的任务仍可能完成，请刷新核对。"));
   if (state.reason) card.append(el("small", reasons[state.reason] || "请核对上批状态。"));
-  list.append(card);
+  if (list) list.append(card);
   function taskLink(parent, item, origin, recheck) {
     const entry = el("div", "", "row");
     entry.append(el("small", item.task + " · " + (labels[item.state] || "状态待核对")));
@@ -5783,12 +5783,35 @@ function ownerSessionPanel(list, state, project) {
   if (!state.busy) button(card, "查看可续领计算", () => preview(1));
   button(card, "停止本次管家会话", async () => {
     if (!window.confirm("不再派发后续计算，已派发的工作仍可能完成。确认停止本次会话？")) return;
+    message.textContent = "";
+    const stopped = result => result?.session === state.session && result.stopped === true;
+    let current;
     try {
-      await call({operation:"stop", session:state.session, confirmed:true});
-      await reload();
+      current = await call({operation:"stop", session:state.session, confirmed:true});
+      if (!stopped(current)) throw Error();
     } catch {
-      message.textContent = "未确认停止，请刷新核对。";
+      try {
+        current = await call({operation:"status"});
+        if (!stopped(current)) throw Error();
+        message.textContent = "已核对同一会话停止后续派发，未重发。";
+      } catch {
+        selection.replaceChildren();
+        message.textContent = "未确认停止，请保存输入后刷新核对。未重发停止请求。";
+        return;
+      }
     }
+    // Preserve other unfinished work and the existing navigation targets.
+    if (!card.isConnected) return;
+    const back = card.querySelector('[data-menu-return="ownerSession"]');
+    const jump = rows.querySelector('[data-destination="ownerSession"]');
+    card.replaceChildren();
+    delete card.dataset.batch;
+    ownerSessionPanel(null, current, project, card);
+    if (back) card.prepend(back);
+    if (jump) jump.textContent = "核对已停管家会话";
+    message.textContent += "其他任务仍显示原快照，请保存输入后刷新核对。";
+    card.append(message);
+    focusSection(card);
   });
   card.append(message, selection);
 }
