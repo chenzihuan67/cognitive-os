@@ -1,11 +1,12 @@
 """Owner-only task output and explicit clearance, isolated synthetic text."""
+import json
 import os
 from pathlib import Path
 from unittest.mock import patch
 
 from playwright.sync_api import expect, sync_playwright
 
-from cognitive_os.task_core import document_domain as docs, inspection
+from cognitive_os.task_core import Request, digest, document_domain as docs, inspection
 from tests.test_v4_dialogue import lab
 
 
@@ -73,6 +74,41 @@ def main():
             expect(panel).to_contain_text("未生成学习记录")
             assert not inspection.unresolved(env.core.path)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            # Simulate old shared input addressing, before per-request isolation.
+            raw = json.dumps(dict(kind="txt", retention="pure_delegation", source_label="shared",
+                                  version="v1", text="shared-original"), sort_keys=True, separators=(",", ":")).encode()
+            ref = digest(raw)
+            docs._store(env.core.path, docs._obj_path(env.core.path, "inputs", ref), raw)
+            for key in ("1", "2"):
+                task = env.core.submit("owner", "doc_"+key*32, Request(
+                    docs.FLOW, docs.CAPABILITY, ref, ref, env.until))
+            page.reload()
+            old = panel.locator(f'[data-document="{task}"]')
+            for action in ("授权本机解析", "执行解析", "预览解析结果"):
+                old.get_by_role("button", name=action).click()
+            old.get_by_label("独立核对条数").fill("1")
+            old.get_by_role("button", name="确认代办结果").click()
+            expect(old).to_contain_text("共 2 个任务引用同一份原件")
+            old.get_by_text("核对共享原件的代办结果").click()
+            old.get_by_role("button", name="查看本次代办结果").click()
+            expect(old).to_contain_text("shared-original")
+            expect(old.get_by_role("button", name="清除代办内容")).to_have_count(0)
+            # The older temporary-study format could also share its input.
+            raw = raw.replace(b"pure_delegation", b"temporary_study")
+            ref = digest(raw)
+            docs._store(env.core.path, docs._obj_path(env.core.path, "inputs", ref), raw)
+            for key in ("3", "4"):
+                task = env.core.submit("owner", "doc_"+key*32, Request(
+                    docs.FLOW, docs.CAPABILITY, ref, ref, env.until))
+            page.reload()
+            old = panel.locator(f'[data-document="{task}"]')
+            for action in ("授权本机解析", "执行解析", "预览解析结果"):
+                old.get_by_role("button", name=action).click()
+            old.get_by_label("独立核对条数").fill("1")
+            old.get_by_role("button", name="确认收录").click()
+            expect(old).to_contain_text("共 2 个任务引用同一份临时原件")
+            expect(old.get_by_role("button", name="清场并保留摘要")).to_have_count(0)
+            assert not inspection.unresolved(env.core.path)
         finally:
             browser.close()
 

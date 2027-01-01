@@ -7,6 +7,7 @@ Supports three explicit retention paths (Requirement #17):
 - pure_delegation: owner may clear accepted input and output without retaining a learning note.
 """
 import base64
+from collections import Counter
 import csv
 import io
 import json
@@ -824,8 +825,15 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             if trusted_pdfs:
                 from . import pdf_text
                 extras["pdf_offered"] = pdf_text.available()
-            return {**extras, "documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note", "pdf_evidence", "docx_evidence", "xlsx_evidence")}
-                                  for doc in list_documents(path)]}
+            documents = list_documents(path)
+            references = Counter(doc["input_hash"] for doc in documents)
+            for doc in documents:
+                for key in ("units", "abstract_note", "pdf_evidence", "docx_evidence", "xlsx_evidence"):
+                    doc.pop(key, None)
+                count = references[doc["input_hash"]]
+                if count > 1 and doc["retention"] in ("temporary_study", "pure_delegation"):
+                    doc["shared_input_count"] = count
+            return {**extras, "documents": documents}
         return {"documents": list_documents(path)}
     if op == "search_page":
         _fields(args, "query", optional=("page", "snapshot"))

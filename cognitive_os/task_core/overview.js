@@ -2468,8 +2468,12 @@ async function documentsPanel(list) {
         row.append(el("small", "本次纯代办已清场，仅保留任务与核验信息，未生成学习记录。"));
       } else {
         const detail = el("details", "");
-        detail.append(el("summary", doc.clearance_pending ? "继续代办清场" : "核对或清除代办内容"),
-          el("small", "将移除本次原件和解析结果，保留来源代号、版本、任务和摘要值。其他任务和既有备份不受影响。"));
+        const shared = doc.shared_input_count > 1;
+        detail.append(el("summary", shared ? "核对共享原件的代办结果" :
+          doc.clearance_pending ? "继续代办清场" : "核对或清除代办内容"));
+        if (shared) row.append(el("small", "共 " + doc.shared_input_count +
+          " 个任务引用同一份原件，无法单独清场。原件和解析结果均保留。"));
+        else detail.append(el("small", "将移除本次原件和解析结果，保留来源代号、版本、任务和摘要值。其他任务和既有备份不受影响。"));
         if (!doc.clearance_pending) {
           const output = el("div", "");
           button(detail, "查看本次代办结果", async () => {
@@ -2483,20 +2487,22 @@ async function documentsPanel(list) {
           });
           detail.append(output);
         }
-        const ok = input(detail, "确认仅清除本次代办内容", "checkbox");
-        button(detail, "清除代办内容", async () => {
-          if (!ok.checked) {
-            status.textContent = "请先确认要移除本次代办原件和解析结果。";
-            return;
-          }
-          if (!window.confirm(doc.source_label + " · " + doc.version + " · " + task +
-              "，清除后无法在此恢复，确认继续？")) {
-            ok.checked = false;
-            return;
-          }
-          await changeDoc({operation:"clear_delegation", task, input_hash:doc.input_hash,
-            artifact_digest:doc.artifact_digest, confirmed:true});
-        });
+        if (!shared) {
+          const ok = input(detail, "确认仅清除本次代办内容", "checkbox");
+          button(detail, "清除代办内容", async () => {
+            if (!ok.checked) {
+              status.textContent = "请先确认要移除本次代办原件和解析结果。";
+              return;
+            }
+            if (!window.confirm(doc.source_label + " · " + doc.version + " · " + task +
+                "，清除后无法在此恢复，确认继续？")) {
+              ok.checked = false;
+              return;
+            }
+            await changeDoc({operation:"clear_delegation", task, input_hash:doc.input_hash,
+              artifact_digest:doc.artifact_digest, confirmed:true});
+          });
+        }
         row.append(detail);
       }
     }
@@ -2514,6 +2520,9 @@ async function documentsPanel(list) {
         });
         button(row, "收起保留的经验", async () => { retained.textContent = ""; });
         row.append(retained);
+      } else if (doc.shared_input_count > 1 && !doc.clearance_pending) {
+        row.append(el("small", "共 " + doc.shared_input_count +
+          " 个任务引用同一份临时原件，无法单独清场。未移除资料，也未写入摘要。"));
       } else {
         const note = el("textarea", "");
         note.setAttribute("aria-label", "保留的抽象经验");
@@ -2545,7 +2554,9 @@ async function documentsPanel(list) {
           await changeDoc({operation:"discard_pending", task, revision:doc.clearance_revision,
             abstract_note:recovered, confirmed:true});
         });
-        button(row, "清场并保留摘要", async () => {
+        if (doc.shared_input_count > 1)
+          row.append(el("small", "存在共享引用。可核对中断状态，无法继续单独清场。"));
+        else button(row, "清场并保留摘要", async () => {
           const text = recovered ?? note.value;
           if (!consent.checked || !text.trim()) {
             status.textContent = "请先核对抽象经验，再确认清场。";
