@@ -1585,6 +1585,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,18,23,25,30,31,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-14d / 25i · 预算耗尽仍可查看待领队列
+
+当前选择范围的本机宿主预算耗尽时，保留只读分页。按窗口预计下一单位可用时间区分任务可能到期、授权可能到期、预计仍有效。不给勾选、派发或自动重试。tests.test_v4_continuation、test_v4_budget 共 25 项，三个时限分支、零预算沿用最新预览仍拒绝续领且账本字节不变。node --check 与 Chromium v4_session 320px 换页无派发通过。仅本机单位估计。
+
+关联原需求 23,24,26,27,29,30,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 89ee9bb157d8b943fb86aa1228ef03681e571823。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25、14 核对预算耗尽后的待领状态及跨页续领。
+上一笔已回读提交 837f53866fcf5bc87bd70aed3058acbfc2c4a876。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续独立复核 R17 之后的实际改动及旧交付并发超时。

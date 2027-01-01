@@ -3000,15 +3000,22 @@ function ownerSessionPanel(list, state, project) {
       selection.append(el("small", (project ? "当前项目" : "未归入项目的计算") +
         " · 第 " + data.page + "/" + data.pages + " 页，共 " + data.total + " 项。过去 " + data.window_seconds + " 秒的宿主预算还可派发 " +
         data.remaining + " 次，每项一次。此处不表示外部额度。"));
-      if (!data.items.length || !data.remaining) {
-        message.textContent = data.remaining ? "暂无可续领计算。" :
-          "宿主预算已用完。若无新增消耗，预计 " + data.next_unit_seconds + " 秒后可再核对一个单位。不会自动重试。";
+      if (!data.items.length) {
+        message.textContent = "暂无可续领计算。";
         return;
       }
       if (data.pages > 1) {
-        selection.append(el("small", "仅续领当前页勾选项。换页会清空勾选，不会派发。"));
+        if (data.remaining) selection.append(el("small", "仅续领当前页勾选项。换页会清空勾选，不会派发。"));
         if (page > 1) button(selection, "上一页计算", () => preview(page-1));
         if (page < data.pages) button(selection, "下一页计算", () => preview(page+1));
+      }
+      if (!data.remaining) {
+        message.textContent = "宿主预算已用完。若无新增消耗，预计 " + data.next_unit_seconds +
+          " 秒后可再核对一个单位。不会自动重试。以下只读，到时请重新核对。";
+        const risk = {deadline:"任务可能先到期", grant:"授权可能先到期", none:"预计届时仍在有效期内"};
+        for (const entry of data.items) selection.append(el("small",
+          entry.values.join(" − ") + " · " + risk[entry.risk] + " · " + entry.task));
+        return;
       }
       const choices = data.items.map(entry => {
         const label = el("label", "");

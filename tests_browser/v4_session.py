@@ -122,6 +122,16 @@ def main():
             expect(panel.get_by_role("button", name="核对最近一批状态")).to_have_count(0)
             expect(panel).to_contain_text("宿主预算已用完。若无新增消耗，预计")
             expect(panel).to_contain_text("不会自动重试")
+            with patch("cognitive_os.task_core.session_panel.PAGE_SIZE", 2):
+                click("查看可续领计算")
+                expect(panel).to_contain_text("任务可能先到期")
+                expect(panel).to_contain_text("第 1/2 页，共 3 项")
+                expect(panel).not_to_contain_text(items[3]["task"])
+                click("下一页计算")
+                expect(panel).to_contain_text(items[3]["task"])
+                expect(panel.get_by_role("button", name="续领所选计算")).to_have_count(0)
+                assert env.http.remote_access.app.owner_session._current is None
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             expect(panel.get_by_role("checkbox")).to_have_count(0)
             expect(page.locator("[data-state=queued]")).to_have_count(3)
         finally:

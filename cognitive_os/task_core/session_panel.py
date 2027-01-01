@@ -1,5 +1,6 @@
 """Local owner control of a host-attached, fixed-policy calculation session."""
 import json
+import time
 
 from . import cpu, digest, handoff, inspection, integer, local, projects, workflow_dag
 from .control import _fields
@@ -21,6 +22,8 @@ def _preview(session, path, project, page):
         if handoff.authority_digest(db) != package["authority_digest"]:
             raise PermissionError("queue changed during preview")
         quota = NodeRegistry()._persistent_status(db, session.principal)
+        # Rounded up to seconds. Only a warning, never an execution grant.
+        retry_at = time.time() + quota["next_unit_seconds"]
         pin = local.pin()
         valid = {row[0] for row in db.execute(
             """SELECT t.id FROM tasks t JOIN grants g ON g.task=t.id AND g.revision=t.revision
@@ -35,7 +38,11 @@ def _preview(session, path, project, page):
             info = cpu.inspect(path, task, project=project, db=db)
             if info.get("approved_pin") != pin:
                 raise PermissionError("program changed during preview")
-            items.append({key: info[key] for key in ("task", "values", "revision")})
+            entry = {key: info[key] for key in ("task", "values", "revision")}
+            if not quota["remaining"]:
+                entry["risk"] = ("deadline" if info["deadline"] <= retry_at else
+                                 "grant" if info["until"] <= retry_at else "none")
+            items.append(entry)
     payload = [session.identity, project, package["package_digest"], quota["remaining"], page, pages, items]
     token = digest(json.dumps(payload, sort_keys=True).encode())
     return package, dict(items=items, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],

@@ -419,6 +419,32 @@ else:
 
 
 class SessionPanel(OwnerFixture):
+    def test_exhausted_preview_distinguishes_task_and_grant_expiry_without_dispatch(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        principal = Principal("host", "local", max_budget_units=1, window_seconds=300)
+        owner = self.enterContext(OwnerSession(self.core.path, revision="a"*40, principal=principal))
+        self.http.remote_access.app.owner_session = owner
+        tasks = []
+        for i, (deadline, grant) in enumerate(((600, 600), (180, 180), (600, 180), (600, 600))):
+            info = self.web(dict(self.submit, request=str(i)*32, deadline=self.until-600+deadline))
+            self.web(dict(operation="authorize", task=info["task"], fingerprint=info["fingerprint"],
+                          pin=info["pin"], until=self.until-600+grant, confirmed=True))
+            tasks.append(info["task"])
+        def inspect():
+            return self.web(dict(operation="preview", project=None), action="ownerSession")
+        initial = inspect()
+        self.assertFalse(any("risk" in i for i in initial["items"]))
+        wake = dict(operation="wake", project=None, preview=initial["preview"], tasks=tasks[:1], confirmed=True)
+        self.web(wake, action="ownerSession")
+        owner._current.result(timeout=10)
+        before = self.core.path.read_bytes()
+        data = inspect()
+        self.assertEqual(data["remaining"], 0)
+        self.assertEqual({i["task"]: i["risk"] for i in data["items"]},
+                         dict(zip(tasks[1:], ["deadline", "grant", "none"])))
+        self.web(dict(wake, tasks=tasks[1:2], preview=data["preview"]), expected=400, action="ownerSession")
+        self.assertEqual(self.core.path.read_bytes(), before)
+
     def test_owner_only_preview_is_pinned_to_session_ledger_scope_and_budget(self):
         from cognitive_os.task_core.owner_session import OwnerSession
         from cognitive_os import studio_server
