@@ -1227,6 +1227,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 07,09,14,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-62b · 用摘录副本找回本机选区
+
+本人选择本地副本并点击恢复，浏览器只用现有有效记录构造请求，重新生成摘录核对完整字节摘要，全部一致才替换勾选。超限、无效 JSON、版本变化、内容不同保留原选择。不会上传副本或新建记录。test_v4_notes 12 项、JS 411 和 Chromium v4_documents 通过。限同一批仍有效记录，不支持异机导入。
+
+关联原需求 03,07,08,15,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 20620f178c7d8464ffd7a50b31e43921b12a2138。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 62 本机摘录恢复选区，复核修订或退出后的行为。
+上一笔已回读提交 e7d0527439da94bacc8a6e2a2eebb45411155333。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35/36 修复长期资料增加后草稿消歧受对照上限影响。

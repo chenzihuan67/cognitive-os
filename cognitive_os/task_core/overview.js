@@ -1472,11 +1472,11 @@ async function documentsPanel(list) {
     box.append(el("small", "导出包含所选有效记录的当前正文和对应原文片段，忽略查找词。仅供本人离线使用，未加密，撤回不会删除副本。"));
     const copy = input(box, "选择本机摘录副本核对", "file");
     copy.accept = ".json";
-    async function bundle(checkOnly) {
-      const refs = picks.filter(p => p.check.checked).map(({note}) => ({id:note.id, expected:note.entry_digest}));
+    async function bundle(checkOnly, restore=false) {
+      let refs = picks.filter(p => p.check.checked).map(({note}) => ({id:note.id, expected:note.entry_digest}));
       const stamp = ++version;
       output.replaceChildren();
-      if (refs.length < 1 || refs.length > 8) {
+      if (!restore && (refs.length < 1 || refs.length > 8)) {
         output.textContent = "请选择 1–8 条有效记录。";
         return;
       }
@@ -1487,6 +1487,20 @@ async function documentsPanel(list) {
       }
       if (!checkOnly && !confirm("下载所选 " + refs.length + " 条记录及其原文片段？副本未加密，撤回不影响副本。")) return;
       try {
+        if (restore) {
+          const packet = JSON.parse(await file.text());
+          if (stamp !== version) return;
+          if (packet?.schema !== "owner-note-excerpts:1" || !Array.isArray(packet.records) ||
+              packet.records.length < 1 || packet.records.length > 8) throw Error();
+          // Only send references from this workspace. The file stays in the browser.
+          refs = picks.filter(({note}) => packet.records.some(r =>
+            r?.ref?.id === note.id && r.ref.expected === note.entry_digest))
+            .map(({note}) => ({id:note.id, expected:note.entry_digest}));
+          if (refs.length !== packet.records.length) {
+            output.textContent = "本机缺少对应的有效版本，可能已修订、退出或撤回。原选择未变。";
+            return;
+          }
+        }
         const result = await request("sourceNote", {operation:"note_bundle", refs, confirmed:true});
         const bytes = new TextEncoder().encode(result.payload);
         async function sha(data) {
@@ -1496,6 +1510,11 @@ async function documentsPanel(list) {
         if (await sha(bytes) !== result.digest) throw Error();
         const same = checkOnly && await sha(await file.arrayBuffer()) === result.digest;
         if (stamp !== version) return;
+        if (restore && same) {
+          for (const {note, check} of picks) check.checked = refs.some(r => r.id === note.id);
+          output.textContent = "已核对摘录并选中 " + refs.length + " 条现有记录，没有导入或改写资料。";
+          return;
+        }
         if (checkOnly) {
           output.textContent = same ? "副本与当前所选记录及原文片段一致。" : "副本不一致，请核查选择、修订与文件内容。";
           return;
@@ -1512,6 +1531,8 @@ async function documentsPanel(list) {
     }
     button(box, "下载所选摘录", () => bundle(false));
     button(box, "核对本机副本", () => bundle(true));
+    box.append(el("small", "可用副本恢复勾选。全部版本及内容一致才替换当前选择，文件留在浏览器。"));
+    button(box, "按副本恢复勾选", () => bundle(true, true));
     box.append(output);
     card.append(box);
   }
