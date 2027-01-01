@@ -112,7 +112,7 @@ python3 -B -S -m cognitive_os.task_core.offline_receipts \
 
 每侧可另带完整 event_refs，Codex 使用 client_turn_id、root_turn_id、item_id，Claude 使用 assistant_uuid、result_uuid。缺少该组时对应回执 event_refs_checked 为 false。格式及样本以 tests/test_v4_offline_receipts.py 为准。
 
-Codex 可在 item/started 后、turn/completed 前带一次 thread/tokenUsage/updated。按同一线程和回合核对，reported_usage 原样分列 last 与 total，不累加、不推算费用。缺失不补零。固定 [v2 schema](https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/codex-rs/app-server-protocol/schema/json/v2) 的六个通知文件可用 `python3 -B -m tests.probe_v4_codex_schema "$SCHEMA_V2"` 复核三组合成记录。
+Codex 可在 item/started 后、turn/completed 前带多次 thread/tokenUsage/updated。每次核对同一线程和回合。本地保守子集要求 total 中已有计数不丢失、不下降，totalTokens 严格递增。last 可变小。reported_usage 原样分列最后一次的 last 与 total，多次时另报 usage_observations 次数，不累加、不推算费用。缺失不补零。此顺序约束属于本地筛选，单条官方格式校验不保证跨帧关系。固定 [v2 schema](https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/codex-rs/app-server-protocol/schema/json/v2) 的六个通知文件可用 `python3 -B -m tests.probe_v4_codex_schema "$SCHEMA_V2"` 复核四组合成记录。
 
 Claude 限单模型纯文本归档。assistant.message.usage 与 result.usage 分列输入、输出和可选缓存读写，result.modelUsage 仅接受当前模型的完整计数字段，webSearchRequests 必须为零。reported_usage 分为 assistant、result、model，不合并口径，不回显模型、供应方或报价。其他结构不在该离线子集内。可用 `python3 -B -m tests.probe_v4_claude_sdk "$SDK_SRC"` 通过固定官方 Python SDK 的解析器复测。
 
@@ -148,7 +148,7 @@ python3 -B -m tests.probe_v4_cold_replay --offline-research-copy "$PACKAGE" "$AN
 python3 -B -S -m cognitive_os.task_core.offline_terminal --digest "$DIGEST" < "$TERMINAL"
 ```
 
-Codex 的 binding 仅含 protocol（codex）、thread_id 和 turn_id。event 只接受固定 v2 的 turn/completed 失败或中断子集，itemsView 为 notLoaded。固定 schema 探针共验 40 条，含 21 条异常。明确区分推理钩子拒绝、策略限制、沙箱错误、回滚失败等九种失败代码，不会据此重试。对 HTTP 连接失败、流连接失败、流断开和重试耗尽四个对象分别校验命名分支。即使 HTTP 为 200，流断开仍不接受文本。支持范围见 tests/test_v4_terminal.py。输出只用于说明本条终态，退出码 0 表示诊断成立。它不验证投递、实际费用、未载入操作、任务完成或停止，不释放租约，也不重试或切换账号。正式文本核对仍拒收这些记录。
+Codex 的 binding 仅含 protocol（codex）、thread_id 和 turn_id。event 只接受固定 v2 的 turn/completed 失败或中断子集，itemsView 为 notLoaded。固定 schema 探针共验 48 条，含 21 条异常。明确区分推理钩子拒绝、策略限制、沙箱错误、回滚失败等九种失败代码，不会据此重试。对 HTTP 连接失败、流连接失败、流断开和重试耗尽四个对象分别校验命名分支。即使 HTTP 为 200，流断开仍不接受文本。支持范围见 tests/test_v4_terminal.py。输出只用于说明本条终态，退出码 0 表示诊断成立。它不验证投递、实际费用、未载入操作、任务完成或停止，不释放租约，也不重试或切换账号。正式文本核对仍拒收这些记录。
 
 Claude 的 binding 仅含 protocol（claude）、session_id、prompt_id、result_uuid。event 为单条 SDK result，核对唯一用户消息和结果编号。异常识别范围包括 aborted_streaming、aborted_tools、max_turns、无终止原因与 HTTP 错误码的 error_max_budget_usd、api_error（可缺少 HTTP 状态）和带 4xx/5xx 状态的错误。即便 subtype 为 success，is_error 为真时仍按错误处理。固定 SDK 探针通过消息解析器验证七条合成异常样本和一条工具延后样本的字段，不代表真实 CLI 的全部输出形式。结果事件不能单独证明使用了哪个模型。另支持 deferred_tool_use 的严格子集，要求原工具调用具备编号、名称与对象参数，外层 success、无错误、无结果和终止原因。只报告 deferred，不显示工具与入参，也不执行、恢复或视作停止证明。
 

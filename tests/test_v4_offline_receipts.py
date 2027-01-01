@@ -45,9 +45,50 @@ def codex_metered():
     return records
 
 
+def codex_progress():
+    records = codex_metered()
+    earlier = codex_metered()[-2]
+    usage = earlier["params"]["tokenUsage"]
+    usage["last"].update(outputTokens=25, totalTokens=105)
+    usage["total"].update(outputTokens=25, totalTokens=145)
+    records.insert(3, earlier)
+    return records
+
+
 class Codex(unittest.TestCase):
     def read(self, raw):
         return replay.codex(raw, thread_id="thread", turn_id="turn")
+
+    def test_distinct_usage_updates_keep_final_observation_without_billing(self):
+        events = codex_progress()
+        result = self.read(encode(events))
+        self.assertEqual(result["usage_observations"], 2)
+        self.assertEqual(result["reported_usage"], events[-2]["params"]["tokenUsage"])
+        self.assertIsNone(result["actual_cost"])
+        self.assertEqual(result["text_digest"], self.read(encode(codex_fixture()))["text_digest"])
+        for field in ("threadId", "turnId"):
+            for index in (3, -2):
+                bad = codex_progress()
+                bad[index]["params"][field] = "other"
+                with self.assertRaises(ValueError):
+                    self.read(encode(bad))
+        for changes in (dict(totalTokens=145), dict(inputTokens=119), dict(cachedInputTokens=49),
+                        dict(cacheWriteInputTokens=3), dict(reasoningOutputTokens=19), dict(outputTokens=24)):
+            bad = codex_progress()
+            bad[-2]["params"]["tokenUsage"]["total"].update(changes)
+            with self.assertRaises(ValueError):
+                self.read(encode(bad))
+        bad = codex_progress()
+        bad[-2]["params"]["tokenUsage"]["total"].pop("cacheWriteInputTokens")
+        with self.assertRaises(ValueError):
+            self.read(encode(bad))
+        bad = codex_progress()
+        bad[3], bad[-2] = bad[-2], bad[3]
+        with self.assertRaises(ValueError):
+            self.read(encode(bad))
+        # The last request can shrink even as cumulative usage grows.
+        events[-2]["params"]["tokenUsage"]["last"].update(inputTokens=70, totalTokens=100)
+        self.assertEqual(self.read(encode(events))["reported_usage"]["last"]["inputTokens"], 70)
 
     def test_thread_usage_is_scoped_and_never_billed_or_summed(self):
         events = codex_metered()
@@ -342,6 +383,17 @@ class CheckpointComparison(unittest.TestCase):
         manifest = encode([spec])
         return replay.compare_checkpoint(self.core.path, request, manifest=manifest, expected_digest=digest(manifest),
                                          **{**self.args, **changes})
+
+    def test_usage_updates_require_independent_transcript_pin(self):
+        raw = encode(codex_progress())
+        before = self.core.path.read_bytes()
+        with self.assertRaises(ValueError):
+            self.check(codex_raw=raw)
+        result = self.check(codex_raw=raw, fields=dict(codex=dict(self.spec["codex"], transcript_digest=digest(raw))))
+        self.assertEqual(result["receipts"][0]["usage_observations"], 2)
+        self.assertTrue(result["same_text"])
+        self.assertFalse(result["automatic_acceptance"] or result["delivery_verified"])
+        self.assertEqual(self.core.path.read_bytes(), before)
 
     def test_task_input_and_independent_pins_required_even_for_identical_replies(self):
         before = self.core.path.read_bytes()

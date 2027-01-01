@@ -100,12 +100,24 @@ def codex(raw, *, thread_id, turn_id):
     identifier(turn_id)
     messages = frames(raw)
     require(len(messages) >= 4)
-    # One optional observation, never sum repeated cumulative counters.
+    # A conservative offline subset: accept only distinct, ordered
+    # cumulative snapshots. Never add them or treat them as a charge.
     usage = None
-    for index in range(2, len(messages)-1):
-        if messages[index].get("method") == "thread/tokenUsage/updated":
-            usage = _codex_usage(messages.pop(index), thread_id, turn_id)
-            break
+    observations = 0
+    content = messages[:2]
+    for event in messages[2:-1]:
+        if event.get("method") != "thread/tokenUsage/updated":
+            content.append(event)
+            continue
+        current = _codex_usage(event, thread_id, turn_id)
+        if usage is not None:
+            before, after = usage["total"], current["total"]
+            require(before.keys() <= after.keys() and after["totalTokens"] > before["totalTokens"]
+                    and all(after[k] >= value for k, value in before.items()))
+        usage = current
+        observations += 1
+    messages = [*content, messages[-1]]
+    require(len(messages) >= 4)
 
     def params(index, method):
         obj = messages[index]
@@ -175,6 +187,8 @@ def codex(raw, *, thread_id, turn_id):
     result = receipt("codex-app-server-v2", CODEX_REVISION, raw, final.get("text"))
     if usage is not None:
         result["reported_usage"] = usage
+        if observations > 1:
+            result["usage_observations"] = observations
     return result
 
 
