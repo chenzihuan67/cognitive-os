@@ -565,7 +565,7 @@ def _evaluate(path, item, hits, labels, evaluation, baseline):
                 editor=editor, editor_skipped=skipped, automatic_application=False)
 
 
-def _compare_sample(path, item, args):
+def _compare_versions(path, item, args):
     """Compare consecutive active training sets without reinstating an earlier version."""
     _rule_source(path, item)
     edit = item["edits"][-1] if item.get("edits") else {}
@@ -573,6 +573,18 @@ def _compare_sample(path, item, args):
     if (args["confirmed"] is not True or edit.get("previous") != args["previous"]
             or current["method"] != CELL_METHOD or previous.get("method") != CELL_METHOD):
         raise PermissionError("confirm adjacent training versions")
+    if args["operation"] == "compare_draft":
+        if type(args["draft"]) is not str:
+            raise ValueError("text required")
+        with inspection.readonly(path) as db:
+            def advise(feedback):
+                labels = feedback["labels"]
+                hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
+                return _classify(item, hits, labels, draft=args["draft"])
+            before, after = advise(previous), advise(current)
+        if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+            raise PermissionError("suggestion changed")
+        return dict(before=before, after=after, automatic_application=False)
     evaluation = args["evaluation"]
     if type(evaluation) is not list:
         raise ValueError("missing evaluation")
@@ -1081,7 +1093,7 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "evaluate_sample", "compare_sample", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["past_label"] = ("version", "previous", "position")
         extra["review_label"] = ("position",)
@@ -1094,6 +1106,7 @@ def command(path, args):
         extra["check_hit"] = ("task", "index", "input_hash", "artifact_digest")
         extra["evaluate_hit"] = (*extra["check_hit"], "relevant")
         extra["append_hit"] = (*extra["evaluate_hit"], "content_digest", "confirmed", "reason")
+        extra["compare_draft"] = ("draft", "previous", "confirmed")
         extra["check_draft"] = ("draft",)
         extra["compare_sample"] = ("evaluation", "previous", "confirmed")
         extra["evaluate_sample"] = ("evaluation",)
@@ -1121,7 +1134,7 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "evaluate_sample", "compare_sample", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
+        if op in ("reuse_alias", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
             saved = item.get("feedback", {})
             if saved.get("method") not in SAVED_METHODS:
                 raise PermissionError("no active saved feedback")
@@ -1137,8 +1150,8 @@ def command(path, args):
                 if type(args["draft"]) is not str:
                     raise ValueError("text required")
                 return _trial(path, item, saved["labels"], None, reuse=True, draft=args["draft"])
-            if op == "compare_sample":
-                return _compare_sample(path, item, args)
+            if op in ("compare_sample", "compare_draft"):
+                return _compare_versions(path, item, args)
             if op == "evaluate_sample":
                 _rule_source(path, item)
                 labels, evaluation = saved["labels"], args["evaluation"]

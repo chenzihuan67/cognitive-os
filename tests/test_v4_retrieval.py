@@ -685,6 +685,19 @@ class Retrieval(unittest.TestCase):
                     self.post(**stale)
         comparison = dict(operation="compare_sample", id=rule["id"], expected=new["entry_digest"],
                           previous=saved["entry_digest"], confirmed=True, evaluation=[independent])
+        draft = dict(operation="compare_draft", id=rule["id"], expected=new["entry_digest"],
+                     previous=saved["entry_digest"], confirmed=True, draft="IR ranking text today")
+        advice = self.post(**draft)
+        self.assertFalse(advice["before"]["nearest"])
+        self.assertTrue(advice["after"]["nearest"])
+        self.assertFalse(advice["automatic_application"])
+        self.assertNotIn("ranking", str(advice))
+        self.assertEqual(advice["after"], self.post(operation="check_draft", id=rule["id"],
+                         expected=new["entry_digest"], draft=draft["draft"]))
+        for bad in (dict(previous=rule["entry_digest"]), dict(draft=None), dict(confirmed=1),
+                    dict(draft="IR ranking text"), dict(draft="IR " + "q"*1000)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(**dict(draft, **bad))
         result = self.post(**comparison)
         self.assertEqual((result["gained"], result["lost"]), (1, 0))
         self.assertEqual((result["before"]["missed"], result["after"]["correct"]), (1, 1))
@@ -710,6 +723,7 @@ class Retrieval(unittest.TestCase):
         package = self.root / "corrected"
         anchor = instance_archive.build(self.config.parent, package)
         self.app = CoreWorkspace(restore(self.root, package, anchor, "copy").path)
+        self.assertEqual(self.post(**draft), advice)
         self.assertEqual(self.post(**comparison), result)
         self.assertTrue(self.post(**dict(inspect, expected=new["entry_digest"]))["relevant"])
         old = dict(inspect, operation="past_label", expected=new["entry_digest"],
@@ -724,6 +738,8 @@ class Retrieval(unittest.TestCase):
                 self.post(**dict(old, **bad))
         retired = self.post(operation="stop_feedback", id=rule["id"], expected=new["entry_digest"],
                             confirmed=True, reason="暂停")
+        with self.assertRaises(PermissionError):
+            self.post(**dict(draft, expected=retired["entry_digest"]))
         with self.assertRaises(PermissionError):
             self.post(**dict(comparison, expected=retired["entry_digest"]))
         with self.assertRaises(PermissionError):
