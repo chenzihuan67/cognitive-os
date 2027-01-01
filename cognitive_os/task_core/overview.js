@@ -1542,7 +1542,7 @@ async function documentsPanel(list) {
     for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term +
       " · " + n.content.slice(0, 32) + " · " + n.id.slice(0, 8);
     const select = options(box, "本处使用的标注", choices);
-    box.append(el("small", "可先独立判断这一处，再核对各方法结果。即使整库对照超限也可核对。判断仅本次使用，不保存。"));
+    box.append(el("small", "可先独立判断这一处，再核对各方法结果。即使整库对照超限也可核对。核对本身不保存。只有另行确认补标，才会写入新版。"));
     const truth = options(box, "本处独立判断", {skip:"仅查看建议", yes:"相关", no:"误中"});
     const message = el("small", "");
     message.setAttribute("aria-live", "polite");
@@ -1572,6 +1572,38 @@ async function documentsPanel(list) {
             Object.entries(names).filter(([key]) => key in scores).map(([key, name]) =>
               name + "判定" + labels[scores[key]]).join(" · ") +
             (scores.advice ? "" : "。超过 1000 字，未试算草稿。");
+          if (note.feedback.labels.length >= 20 || (note.edits || []).length >= 32) {
+            message.append(el("small", "已达到标注或修订上限，不能再补标。"));
+            return;
+          }
+          const form = el("details", "");
+          form.append(el("summary", "将本处判断补入训练样本"),
+            el("small", "新版不再把这份原件计为独立评估。保留旧版与当时的目标记录，本次不关联目标，不会自动修改检索。"));
+          const reason = input(form, "本处补标理由");
+          const agree = input(form, "确认长期保存本处判断为" + (mode.relevant ? "相关" : "误中"), "checkbox");
+          const feedback = el("small", "");
+          reason.oninput = () => { agree.checked = false; };
+          button(form, "保存本处补标", async () => {
+            if (change !== stamp || !agree.checked || !reason.value.trim() || [...reason.value.trim()].length > 512) {
+              feedback.textContent = "请填写 1 到 512 字的补标理由并确认。";
+              return;
+            }
+            truth.disabled = select.disabled = reason.disabled = agree.disabled = true;
+            try {
+              await request("sourceNote", {operation:"append_hit", id:note.id, expected:note.entry_digest,
+                task:hit.task, index:hit.index, input_hash:hit.input_hash, artifact_digest:hit.artifact_digest,
+                content_digest:citation.content_digest, relevant:mode.relevant, reason:reason.value.trim(), confirmed:true});
+            } catch {
+              agree.checked = false;
+              feedback.textContent = "补标未确认。请检查最新版本、原件和样本是否重复，不会自动重发。";
+              return;
+            } finally {
+              truth.disabled = select.disabled = reason.disabled = agree.disabled = false;
+            }
+            await reload();
+          });
+          form.append(feedback);
+          message.append(form);
           return;
         }
         const verdict = method => {

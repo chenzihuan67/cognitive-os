@@ -447,6 +447,51 @@ class Retrieval(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.post(**cmd)
 
+    def test_add_from_independent_original_after_library_outgrows_comparison(self):
+        from unittest.mock import patch
+        from tests.probe_v4_continuity import restore
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("ranking index", "ranking query", "红外信号", "红外光谱")):
+            self.accept(f"train{i}", "IR " + text)
+        sample = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="ranking" in h["text"]) for h in sample["additional"]]
+        saved = self.post(operation="save_alias", labels=labels, sample_digest=sample["sample_digest"],
+                          reason="原始判断", confirmed=True, **ref)
+        ref["expected"] = saved["entry_digest"]
+        large = self.accept("later", "\n".join("IR probe " + str(i) for i in range(21)), units=21)
+        self.assertTrue(self.post(operation="compare_alias", **ref)["truncated"])
+        def locate(task, index=0):
+            doc = docs.inspect(self.core.path, task)
+            args = dict(task=task, index=index, input_hash=doc["input_hash"], artifact_digest=doc["artifact_digest"])
+            return dict(args, content_digest=docs.cite(self.core.path, **args)["content_digest"])
+        add = dict(operation="append_hit", relevant=False, confirmed=True, reason="新的反例",
+                   **locate(large), **ref)
+        tmp = self.accept("temp", "IR private example", "temporary_study")
+        duplicate = self.accept("copy", "IR ranking index")
+        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated scan")):
+            for bad in (dict(confirmed=1), dict(relevant=0), dict(reason=" "), dict(index=True),
+                        dict(content_digest="0"*64), dict(input_hash="0"*64), dict(artifact_digest="0"*64),
+                        locate(duplicate), dict(task=tmp)):
+                with self.assertRaises((ValueError, PermissionError)):
+                    self.post(**dict(add, **bad))
+            new = self.post(**add)
+            self.assertEqual(new["edits"][-1]["feedback"], saved["feedback"])
+            self.assertEqual(len(new["feedback"]["labels"]), 5)
+            with self.assertRaises(PermissionError):
+                self.post(**add)
+            ref["expected"] = new["entry_digest"]
+            with self.assertRaises(PermissionError):
+                self.post(operation="evaluate_hit", relevant=False, **ref,
+                          **{k:v for k,v in locate(large, 1).items() if k != "content_digest"})
+        package = self.root / "extended"
+        anchor = instance_archive.build(self.config.parent, package)
+        self.app = CoreWorkspace(restore(self.root, package, anchor, "copy").path)
+        reviewed = self.post(operation="review_label", position=4, **ref)
+        self.assertEqual(reviewed["citation"]["original"], "IR probe 0")
+        self.assertFalse(reviewed["relevant"])
+
     def test_correct_one_saved_label_when_library_exceeds_comparison_limit(self):
         from unittest.mock import patch
         rule = self.post(**self.args)

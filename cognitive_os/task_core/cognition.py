@@ -637,6 +637,17 @@ def _check_hit(path, item, args):
             raise ValueError("not an additional alias match")
         hits[task, index] = dict(text=example, location=unit["location"],
                                  artifact_digest=record["artifact_digest"], source_label=record["source_label"])
+    if args["operation"] == "append_hit":
+        if (args["confirmed"] is not True or type(args["relevant"]) is not bool
+                or args["content_digest"] != identity or len(labels) >= 20):
+            raise PermissionError("explicit label on an independent original required")
+        # The owner explicitly expands the training set. This original can no
+        # longer be counted as an independent evaluation in the new version.
+        addition = {k: args[k] for k in ("task", "index", "artifact_digest", "relevant")}
+        updated = [*labels, addition]
+        _classify(item, hits, updated, validate_only=True)
+        return _revise(path, item, dict(args, content=item["content"]),
+                       feedback=dict(method=CELL_METHOD, labels=updated))
     result = _classify(item, hits, labels)
     if args["operation"] == "evaluate_hit":
         label = {k: args[k] for k in ("task", "index", "artifact_digest", "relevant")}
@@ -907,7 +918,7 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "next_example", "label_example", "review_label", "correct_label"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["review_label"] = ("position",)
         extra["correct_label"] = ("position", "relevant", "content_digest", "confirmed", "reason")
@@ -918,6 +929,7 @@ def command(path, args):
             "task", "index", "artifact_digest", "sample_digest", "confirmed", "relevant", "reason")
         extra["check_hit"] = ("task", "index", "input_hash", "artifact_digest")
         extra["evaluate_hit"] = (*extra["check_hit"], "relevant")
+        extra["append_hit"] = (*extra["evaluate_hit"], "content_digest", "confirmed", "reason")
         extra["check_draft"] = ("draft",)
         extra["evaluate_alias"] = ("evaluation", "sample_digest")
         extra["trial_alias"] = ("labels", "sample_digest")
@@ -937,7 +949,7 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "next_example", "label_example", "review_label", "correct_label"):
+        if op in ("reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
             saved = item.get("feedback", {})
             if saved.get("method") not in SAVED_METHODS:
                 raise PermissionError("no active saved feedback")
@@ -947,7 +959,7 @@ def command(path, args):
                 return _label_example(path, item, args)
             if op == "next_example":
                 return _next_example(path, item, args)
-            if op in ("check_hit", "evaluate_hit"):
+            if op in ("check_hit", "evaluate_hit", "append_hit"):
                 return _check_hit(path, item, args)
             if op == "check_draft":
                 if type(args["draft"]) is not str:
