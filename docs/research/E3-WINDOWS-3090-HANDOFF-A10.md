@@ -58,6 +58,8 @@ Windows 控制台用例须实际运行。在含中文及空格目录中通过 ms
 - **执行步骤**：
   1. 使用 `cognitive_os.task_core.nodes.ACPStdioDriver` 挂载本机原生 ACP 代理执行一个公开/合成小任务，先核实协议兼容性与进程隔离。临时目录不等于系统沙箱。V4-22a 只记录宿主预算单位，实际费用和订阅余量需另取可信读数，未获费用授权不得调用。
   2. 启动 `python -B -m cognitive_os.task_core.mcp_server --instance <disposable>\instance.toml`（保持默认只读），此入口仅提供 stdio。`tunnel_readiness_check` 只检查参数，未建立隧道或验证身份。远程接入需另行授权、实现和验证。可先在本机检查只读查询 `task_core_list_jobs` / `task_core_status` / `task_core_handoff`。
+     - 只读复查可先独立进行，不要求外部代理登录。用独立取得的 40 位小写开发提交号作为 `revision_ref` 调用 `task_core_handoff`，本机保留返回的 `package_digest`。再向同一工具提交这两个字段，确认 `verified`、`read_only` 为真，核对待授权、待验收、需确认停止和可续领的编号。省略摘要只会生成包。
+     - 所有者另行改变隔离样本任务状态后，旧摘要应报错。重新生成并核对新状态。仅授权到期或本机差值程序换版时，摘要可以不变，须重新读取实时分类。此方式仅用于没有自定义阻塞说明和后续文字的默认包，不能证明 Git 来源、委托权限或程序可执行。
   3. 导出 `handoff.build_package`，由第二个已授权实机账号在无上一账号末条回复条件下 `verify_package` 并接续未完成任务。
 - **通过标准**：使用独立取得的 expected_revision 核对接力包及本地权威快照。账单和额度独立核验，包摘要不证明账号身份或费用。仅留脱敏结论，禁止公开凭据、私人记录或账单截图。
 

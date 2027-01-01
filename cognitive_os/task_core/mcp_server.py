@@ -107,10 +107,11 @@ def _tool_specs(allow_cpu_submit):
         },
         {
             "name": "task_core_handoff",
-            "description": "Read-only neutral cross-account handoff package (digests & metadata only, zero secrets).",
+            "description": "Build read-only handoff metadata. Supply its package_digest and full revision_ref to check current task states. No Git or identity verification, execution or approval.",
             "inputSchema": {
                 "type": "object",
-                "properties": {"revision_ref": {"type": "string"}},
+                "properties": {"revision_ref": {"type": "string"},
+                               "package_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
                 "required": ["revision_ref"],
                 "additionalProperties": False,
             },
@@ -208,6 +209,8 @@ class TaskCoreMCPServer:
                 raise ValueError("unexpected arguments")
             return control.command(self.path, {"operation": "result", "task": arguments["task"]})
         if name == "task_core_handoff":
+            if set(arguments) == {"revision_ref", "package_digest"}:
+                return handoff.check_local_package(self.path, **arguments)
             if set(arguments) != {"revision_ref"}:
                 raise ValueError("unexpected arguments")
             return handoff.build_package(self.path, revision_ref=arguments["revision_ref"])
@@ -257,8 +260,12 @@ class TaskCoreMCPServer:
             return self.call_tool("task_core_receipt", {"task": task})
 
         @fastmcp_app.tool()
-        def task_core_handoff(revision_ref: str) -> dict:
-            return self.call_tool("task_core_handoff", {"revision_ref": revision_ref})
+        def task_core_handoff(revision_ref: str, package_digest: str | None = None) -> dict:
+            """Build read-only metadata, or check its digest with a full revision. No Git or identity verification."""
+            args = {"revision_ref": revision_ref}
+            if package_digest is not None:
+                args["package_digest"] = package_digest
+            return self.call_tool("task_core_handoff", args)
 
         @fastmcp_app.tool()
         def task_core_performance(limit: int = 50, task: str | None = None) -> dict:

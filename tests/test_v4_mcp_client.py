@@ -33,6 +33,13 @@ class OfficialClient(unittest.TestCase):
             self.app.local_request("cpuTask", dict(self.args, operation="submit", request=key*32))
 
         async def check():
+            ref = dict(revision_ref="1"*40)
+            package = server.call_tool("task_core_handoff", ref)
+            built = await app.call_tool("task_core_handoff", ref)
+            self.assertEqual(json.loads(built[0].text), package)
+            check = dict(ref, package_digest=package["package_digest"])
+            result = await app.call_tool("task_core_handoff", check)
+            self.assertEqual(json.loads(result[0].text), server.call_tool("task_core_handoff", check))
             args = {"limit": 1}
             for more in (True, False):
                 expected = server.call_tool("task_core_list_jobs", args)
@@ -78,11 +85,29 @@ class OfficialClient(unittest.TestCase):
             self.assertEqual(page["tasks"][0]["id"], other["task"])
             self.assertIsNone(page["next_cursor"])
             self.assertFalse(self.core.resources("owner"))
+            self.assertIn("package_digest", available["task_core_handoff"].inputSchema["properties"])
+            ref = dict(revision_ref="1"*40)
+            package = (await client.call_tool("task_core_handoff", ref)).structuredContent
+            check = dict(ref, package_digest=package["package_digest"])
+            projection = (await client.call_tool("task_core_handoff", check)).structuredContent
+            expected = self.app.local_request("handoffAction", dict(operation="verify", package=package,
+                                                                   expected_revision=ref["revision_ref"]))
+            self.assertEqual(projection, dict(expected, read_only=True, **check))
+            self.assertEqual(projection["needs_authorization"], [task, other["task"]])
+            for bad in (dict(revision_ref="1"*7), dict(revision_ref="2"*40), dict(package_digest=True),
+                        dict(package_digest="0"*64), dict(confirmed=True), dict(blockers=[])):
+                self.assertTrue((await client.call_tool("task_core_handoff", dict(check, **bad))).isError)
+            self.assertEqual((await client.call_tool("task_core_handoff", ref)).structuredContent, package)
             for _ in range(61):
                 self.core.authorize("owner", task, "local-difference", owner["pin"], self.args["deadline"])
             result = self.app.local_request("cpuTask", dict(operation="execute", task=task, revision=61,
                                                             fingerprint=owner["fingerprint"]))
             self.assertEqual(result["result"], 47)
+            self.assertTrue((await client.call_tool("task_core_handoff", check)).isError)
+            fresh = (await client.call_tool("task_core_handoff", ref)).structuredContent
+            new_check = dict(ref, package_digest=fresh["package_digest"])
+            latest = (await client.call_tool("task_core_handoff", new_check)).structuredContent
+            self.assertEqual(latest["needs_review"], [task])
             self.assertIn("task", available["task_core_performance"].inputSchema["properties"])
             timing = await client.call_tool("task_core_performance", dict(task=task))
             self.assertEqual(timing.structuredContent, self.app.local_request("performanceQuery", dict(task=task)))

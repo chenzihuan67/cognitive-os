@@ -1365,6 +1365,12 @@ Linux Chromium 粗指针模拟初始 320px 发现 37 处尺寸/位置不合测�
 
 关联原需求 02,23,25,28,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-23g / 26f · MCP 默认交接包摘要复查
+
+task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 位开发版本与 package_digest 时重新生成默认包并按同一快照返回待授权、待验收、资源未决等实时分类，不接收原文、账号或授权指令。不同版本、过时摘要及额外字段在 stdio 接口拒绝。A10 增补只读复查与边界。官方 Python MCP 客户端两种启动模式、FastMCP、既有 MCP、接力、续领及离线回执共 44 项通过，补测 FastMCP 旧调用后三项客户端复跑通过，保留 lifespan 警告。仅适用于无自定义说明的默认包，不能验 Git 身份，不接真实远端。
+
+关联原需求 18,23,25,26,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 f26b245c22226c7220a604b36efaa2fa1c1e6639。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23/26 只读 MCP 按接力包摘要回查当前状态。
+上一笔已回读提交 ea0822112a97243b6711020bf459e32f608b67b0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 19/52 ACP 断流及撤销边界。

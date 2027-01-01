@@ -171,12 +171,28 @@ def verify_package(path, package, *, expected_revision=None):
                                  blockers=body.get("blockers"), next_step=body.get("next_step"))
     if _canonical(current) != _canonical(package):
         raise ValueError("stale or incomplete handoff")
+    return _projection(current, actions, expected_revision is not None)
+
+
+def check_local_package(path, *, revision_ref, package_digest):
+    """Recheck a default package made by this host without transmitting the entire pool."""
+    check_hash(package_digest)
+    if type(revision_ref) is not str or not re.fullmatch("[a-f0-9]{40}", revision_ref):
+        raise ValueError("full revision reference required")
+    current, actions = _snapshot(path, revision_ref=revision_ref, blockers=(), next_step="")
+    if current["package_digest"] != package_digest:
+        raise ValueError("unknown or changed handoff")
+    return dict(_projection(current, actions, True), package_digest=package_digest,
+                revision_ref=revision_ref, read_only=True)
+
+
+def _projection(current, actions, revision_matched):
     # Caller-supplied prose is advisory only. Verification is neither an
     # execution grant nor proof of authorship or a check of a Git server.
     # Candidates still require live driver, domain, budget, and resource checks.
     return {
         "verified": True,
-        "revision_verified": expected_revision is not None,
+        "revision_verified": revision_matched,
         "unresolved": current["unresolved"],
         **actions,
         "completed_count": len(current["completed_evidence"]),
