@@ -16,7 +16,7 @@ import unittest
 from cognitive_os.ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion
 from cognitive_os.task_core import Core, Request, digest, inspection
 from cognitive_os.task_core.ollama_bridge import (
-    INFER_NODE, PULL_NODE, OllamaBridge, engine_busy, infer_pin, pull_pin,
+    INFER_NODE, PULL_NODE, OllamaBridge, engine_busy, infer_pin, inspect_pull_selection, pull_pin,
 )
 from init_instance import initialize
 
@@ -203,17 +203,56 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertEqual([reopened.status("owner", t)["state"] for t in tasks],
                          ["review", "unknown", "queued", "queued", "queued"])
         before = list(self.state.requests)
+        frozen = reopened.path.read_bytes()
+        check = inspect_pull_selection(reopened, items)
+        self.assertTrue(check["read_only"] and check["engine_busy"])
+        self.assertEqual(check["candidate_tail"], [])
+        self.assertEqual([r["reason"] for r in check["items"]], ["attempted"]*2 + ["untouched"]*3)
+        self.assertEqual([r["state"] for r in check["items"]], ["review", "unknown"] + ["queued"]*3)
+        self.assertEqual(reopened.path.read_bytes(), frozen)
         self.assertEqual(self.bridge.pull_selected(reopened, items[2:], **run)["reason"], "engine_busy")
         self.assertEqual(self.state.requests, before)
         attempt = reopened.status("owner", tasks[1])["current_attempt"]
         record = reopened.attempt_record("owner", tasks[1], attempt)
         reopened.confirm_stopped("owner", tasks[1], attempt, session=record["session_ref"],
                                  evidence_hash=digest(b"fixture stopped"), verified_stopped=True)
+        self.assertEqual(inspect_pull_selection(reopened, items)["candidate_tail"], tasks[2:])
+        self.assertEqual(self.state.requests, before)
         with self.assertRaises(PermissionError):
             self.bridge.pull_selected(reopened, items, **run)
         self.assertEqual(self.bridge.pull_selected(reopened, items[2:], **run),
                          dict(reason="complete", review=tasks[2:], remaining=[]))
         self.assertEqual(self.state.pulled, models)
+
+    def test_reopen_selection_never_skips_changed_expired_or_out_of_order_rows(self):
+        from unittest.mock import patch
+        items = self._batch()
+        self.assertEqual(inspect_pull_selection(self.core, items)["candidate_tail"], [i["task"] for i in items])
+        with patch("time.time", return_value=self.until):
+            report = inspect_pull_selection(self.core, items)
+            self.assertFalse(report["candidate_tail"])
+            self.assertTrue(all(r["reason"] == "blocked" for r in report["items"]))
+        for bad in ([], items[::-1], [items[1]]*2, [dict(items[0], revision=True)],
+                    [dict(items[0], model="different:1b")], [dict(items[0], revision=2)],
+                    [dict(items[0], fingerprint="0"*64)]):
+            with self.assertRaises((ValueError, PermissionError)):
+                inspect_pull_selection(self.core, bad)
+        mid = items[2]
+        self.core.authorize("owner", mid["task"], PULL_NODE, pull_pin(mid["model"], self.digest), self.until)
+        report = inspect_pull_selection(self.core, items)
+        self.assertFalse(report["candidate_tail"])
+        self.assertEqual(report["items"][2]["reason"], "changed")
+        self.assertEqual(report["items"][2]["selected_revision"], 1)
+        self.assertEqual(report["items"][2]["revision"], 2)
+        self.assertFalse(self.state.requests)
+        items[2] = dict(mid, revision=2)
+        self.bridge.pull_selected(self.core, [items[1]], confirmed=True, stop=lambda: False)
+        self.assertFalse(inspect_pull_selection(self.core, items)["candidate_tail"])
+        self.assertEqual(self.state.pulled, [items[1]["model"]])
+        with self.core._transaction() as db:
+            db.execute("UPDATE tasks SET current_attempt=NULL WHERE id=?", (items[1]["task"],))
+        with self.assertRaises(ValueError):
+            inspect_pull_selection(self.core, items)
 
     def test_batch_preflight_and_stop(self):
         items = self._batch()

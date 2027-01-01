@@ -2479,6 +2479,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 21,23,24,30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-03k / 04q / 58i · 重开后核对拉取队尾
+
+inspect_pull_selection 在一个只读快照中绑定原顺序、授权版、指纹和输入。回环第二项断流后重开，未知占用时不给候选，独立确认停止后仅列未动后三项；换版、过期、乱序、指针异常和中间已有尝试时拒绝或清空候选。核对无引擎请求和账本字节变化。更新 [A10](docs/research/E3-WINDOWS-3090-HANDOFF-A10.md)。tests.test_a3_ollama_bridge 和 tests.test_v4_preflight 共 49 项通过。需宿主提供原选择，没有自动续传或实机授权。
+
+关联原需求 21,23,24,30,32,35,36,37,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 0a4f47cb98d1b82591ae6891c7310d86889fffcc。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续补齐拉取原选择重开后分项只读核对，区分已尝试与未动队尾。
+上一笔已回读提交 2437960bd325a6f32cfdfda79fa41b7412564354。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续把受信宿主提供的原拉取选择接入现有工作台只读核对。

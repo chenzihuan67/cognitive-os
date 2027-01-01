@@ -86,9 +86,80 @@ def _pull_receipt(attempt, model, expected_digest):
 def engine_busy(path):
     """Read-only check for a GPU lease or unconfirmed Ollama cleanup."""
     with inspection.readonly(path) as db:
-        return bool(inspection.cleanup_pending(db) or db.execute(
-            "SELECT 1 FROM leases WHERE released IS NULL AND resource IN ('gpu:0','engine:ollama') LIMIT 1"
-        ).fetchone())
+        return _engine_busy(db)
+
+
+def _engine_busy(db):
+    return bool(inspection.cleanup_pending(db) or db.execute(
+        "SELECT 1 FROM leases WHERE released IS NULL AND resource IN ('gpu:0','engine:ollama') LIMIT 1"
+    ).fetchone())
+
+
+def _selection_rows(db, selected):
+    """Bind the original host selection to the ordered tasks and their historical grants."""
+    if type(selected) is not list or not 1 <= len(selected) <= 5:
+        raise ValueError("expected one to five pull tasks")
+    previous = 0
+    targets = set()
+    for item in selected:
+        if type(item) is not dict or set(item) != {"task", "model", "digest", "revision", "fingerprint"}:
+            raise ValueError("unexpected pull selection")
+        task, model, expected = item["task"], item["model"], item["digest"]
+        identifier(task)
+        integer(item["revision"])
+        pin = pull_pin(model, expected)
+        key = catalog_key(model)
+        if (not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*:[a-z0-9][a-z0-9_.-]*", model)
+                or key in targets or key.endswith((":cloud", "-cloud"))):
+            raise ValueError("duplicate or nonlocal model")
+        targets.add(key)
+        row, spec = fetch(db, task)
+        position = db.execute("SELECT rowid FROM tasks WHERE id=?", (task,)).fetchone()[0]
+        raw = json.dumps(dict(model=model, digest=expected), sort_keys=True).encode()
+        grant = db.execute("SELECT node,pin,fingerprint FROM grants WHERE task=? AND revision=?",
+                           (task, item["revision"])).fetchone()
+        if (position <= previous or spec["capability"] != installation.CAPABILITY
+                or row["fingerprint"] != item["fingerprint"] or item["revision"] > row["revision"]
+                or not grant or tuple(grant) != (PULL_NODE, pin, row["fingerprint"])
+                or spec["input_hash"] != digest(raw) or spec["parent"] or spec["dependencies"]):
+            raise PermissionError("stale or ineligible pull")
+        previous = position
+        yield item, row, pin, raw
+
+
+def inspect_pull_selection(core, selected):
+    """Ledger only. Never infer inventory, authorize a retry or skip an untouched blocked head."""
+    if not isinstance(core, Core):
+        raise ValueError("expected Core")
+    entries, tail = [], []
+    blocked = False
+    with inspection.readonly(core.path) as db:
+        busy = _engine_busy(db)
+        for item, row, pin, _ in _selection_rows(db, selected):
+            changed = row["revision"] != item["revision"]
+            latest = db.execute("SELECT id FROM attempts WHERE task=? ORDER BY rowid DESC LIMIT 1",
+                                (row["id"],)).fetchone()
+            attempted = latest is not None
+            if (row["state"] not in inspection.STATES
+                    or (latest[0] if attempted else None) != row["current_attempt"]):
+                raise ValueError("inconsistent pull attempt")
+            if row["state"] in inspection.ACTIVE:
+                blocked = True
+            reason = "changed" if changed else "attempted" if attempted else "blocked"
+            if not attempted and not changed and row["state"] in ("queued", "waiting_resource"):
+                try:
+                    core._grant(db, row, PULL_NODE, pin)
+                except PermissionError:
+                    pass
+                else:
+                    reason = "untouched"
+            if reason == "untouched":
+                tail.append(row["id"])
+            elif reason != "attempted" or tail:
+                blocked = True
+            entries.append(dict(installation.status(db, row), selected_revision=item["revision"], reason=reason))
+    return dict(read_only=True, engine_busy=busy, items=entries,
+                candidate_tail=[] if blocked or busy else tail)
 
 
 def _record_cleanup(db, task, attempt, pin, outcome):
@@ -176,31 +247,14 @@ class OllamaBridge:
             raise ValueError("expected a bounded host manifest map")
         pending = manifests.copy()
         queue = []
-        targets = set()
         with inspection.readonly(core.path) as db:
-            previous = 0
-            for item in selected:
-                if type(item) is not dict or set(item) != {"task", "model", "digest", "revision", "fingerprint"}:
-                    raise ValueError("unexpected pull selection")
+            for item, row, pin, raw in _selection_rows(db, selected):
                 task, model, expected = item["task"], item["model"], item["digest"]
-                identifier(task)
-                integer(item["revision"])
-                pin = pull_pin(model, expected)
-                key = catalog_key(model)
-                if (not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*:[a-z0-9][a-z0-9_.-]*", model)
-                        or key in targets or key.endswith((":cloud", "-cloud"))):
-                    raise ValueError("duplicate or nonlocal model")
-                targets.add(key)
-                row, spec = fetch(db, task)
-                position = db.execute("SELECT rowid FROM tasks WHERE id=?", (task,)).fetchone()[0]
-                raw = json.dumps(dict(model=model, digest=expected), sort_keys=True).encode()
-                if (position <= previous or row["state"] not in ("queued", "waiting_resource")
-                        or row["current_attempt"] is not None or spec["capability"] != installation.CAPABILITY
-                        or row["fingerprint"] != item["fingerprint"] or row["revision"] != item["revision"]
-                        or spec["input_hash"] != digest(raw) or spec["parent"] or spec["dependencies"]):
+                if (row["state"] not in ("queued", "waiting_resource") or row["current_attempt"] is not None
+                        or row["revision"] != item["revision"]
+                        or db.execute("SELECT 1 FROM attempts WHERE task=? LIMIT 1", (task,)).fetchone()):
                     raise PermissionError("stale or ineligible pull")
                 core._grant(db, row, PULL_NODE, pin)
-                previous = position
                 manifest, size = None, None
                 if task in pending:
                     supplied = pending.pop(task)

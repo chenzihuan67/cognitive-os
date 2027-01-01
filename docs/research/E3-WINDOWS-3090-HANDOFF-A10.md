@@ -49,6 +49,14 @@ Windows 控制台用例须实际运行。在含中文及空格目录中通过 ms
    - 宿主独立核实清理已停止后，在同一独占存储契约下用 `reconcile_cleanup` 只读核对原任务、尝试、标签及版本。核对后记录标签已不在或原版本仍在，后者不得记作清理成功。重复或换版冲突仍阻塞。此路径未接真实独占提供方。
 5. 真实拉取、独立验收、许可、推理和退出需分别取证。A3 适配器返回 review 不会自动登记为工作台可用模型，07d 已用合成回环服务验证独立的临时许可。实机宿主的授权入口与撤销操作仍未验。GPU 互斥仅覆盖同一内核登记的使用方，外部进程需独立观测。
 
+#### 03k / 04q 中断后复核原选择
+
+在隔离实验中运行 `python3 -B -m unittest tests.test_a3_ollama_bridge -k batch_disconnect -k reopen_selection`。受信宿主可用 [inspect_pull_selection(core, selected)](../../cognitive_os/task_core/ollama_bridge.py) 只读复核原选择。需要原顺序的 1 到 5 项 task、model、digest、revision 和 fingerprint。不能从现状猜测丢失的勾选或授权版本。
+
+- 核对 items 中原授权与当前版本、任务状态、尝试和上次进度。changed 须重新核对，attempted 不得按原选择重放。进度不证明文件可续传。
+- 合成第二项断流时应保留第一项待验收、第二项待核实、后三项未动。仍有引擎占用、未决清理、授权变化、过期、或已尝试项夹在未动项之后时，不提供候选队尾。
+- 独立确认停止后再次查看 candidate_tail。它仅列任务编号，不检查引擎清单、容量和网络，不构成执行许可。由本人另行确认选择并经宿主重新核对，不能自动跳过或重发。此方法不创建新队列，不保存选择副本。
+
 #### 04e 断线后已有目标标签的核查
 
 用 `tests.test_a3_ollama_bridge` 中的 `test_rediscover_after_disconnect_is_not_another_pull` 与 `test_changed_inventory_inside_lease_blocks_without_post` 做隔离预演。原尝试必须有所有者独立确认停止的证据且处于失败状态。由宿主另行登记 `inventory_recovery.submit`，核对旧尝试、原标签及摘要，再独立授权库存核查节点。授权不触发下载。
