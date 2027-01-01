@@ -8,6 +8,7 @@ Core resource leases on uncertain outcomes until explicit owner confirm_stopped.
 from http.client import HTTPConnection, HTTPException
 import json
 import re
+import sqlite3
 from time import sleep
 from uuid import uuid4
 from types import SimpleNamespace
@@ -417,14 +418,34 @@ class OllamaBridge:
             spec = json.dumps({"model": model, "digest": expected_digest}, sort_keys=True).encode()
             if rec["pin"] != pull_pin(model, expected_digest) or rec["input_hash"] != digest(spec):
                 raise PermissionError("wrong cleanup target")
-            with inspection.readonly(core.path) as db:
+
+            def guard(db):
                 installation._cleanup_evidence(core, db, task, attempt, PULL_NODE, rec["pin"])
-                if engine_busy(core.path):
+                if db.execute("""SELECT 1 FROM leases WHERE released IS NULL
+                                 AND resource IN ('gpu:0','engine:ollama') LIMIT 1""").fetchone():
                     raise PermissionError("cleanup refused")
+                # Recovery tasks refer to the prior attempt, not the tag itself.
+                # A separate attempt for the same input may also have a live recovery.
+                previous = {r[0] for r in db.execute(
+                    "SELECT id FROM attempts WHERE node=? AND input_hash=?", (PULL_NODE, rec["input_hash"]))}
+                for other in db.execute("""SELECT spec FROM tasks WHERE id!=?
+                                          AND state NOT IN ('failed','cancelled')""", (task,)):
+                    request = json.loads(other[0])
+                    if request["capability"] == installation.CAPABILITY and (
+                            request["input_hash"] == rec["input_hash"] or request["input_ref"] in previous):
+                        raise PermissionError("another installation or recovery references this model")
+
+            with inspection.readonly(core.path) as db:
+                guard(db)
             self._verify_model_digest(model, expected_digest)
-            result = self._request_json("DELETE", "/api/delete", {"name": model})
-            if result:
-                raise ValueError("unexpected cleanup response")
+            # The inventory round trip can race a local admission. Serialize the
+            # final decision with durable claims while the store remains exclusive.
+            with core._transaction() as db:
+                db.row_factory = sqlite3.Row
+                guard(db)
+                result = self._request_json("DELETE", "/api/delete", {"name": model})
+                if result:
+                    raise ValueError("unexpected cleanup response")
         return {"deleted": True, "model": model, "task": task, "attempt": attempt}
 
     def chat(self, model, expected_digest, messages, *, before_send):

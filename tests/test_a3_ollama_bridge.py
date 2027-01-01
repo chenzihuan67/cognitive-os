@@ -758,5 +758,35 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertEqual(self.state.requests, ["/api/tags"]*2)
 
 
+    def test_inventory_reference_vetoes_stale_exclusive_store(self):
+        from contextlib import nullcontext
+        from cognitive_os.task_core import inventory_recovery as inventory
+        args = self._stopped_recovery()
+        result = inventory.execute(self.core, self.bridge, **args, revision=1)
+        args.update(attempt=result["current_attempt"], receipt_digest=self.core.result("owner", args["task"])["digest"])
+        inventory.review(self.core, self.bridge, **args, accept=True)
+        old = self.interrupted_task
+        previous = self.core.status("owner", old)["current_attempt"]
+        self.state.requests.clear()
+        with self.assertRaises(PermissionError):
+            self.bridge.delete_stopped_model(self.core, old, previous, model=self.model, confirmed=True,
+                                             exclusive_store=lambda *_: nullcontext(self.digest))
+        self.assertFalse(self.state.requests)
+        self.assertFalse(self.state.deleted)
+
+    def test_new_reference_during_inventory_check_vetoes_cleanup(self):
+        from contextlib import nullcontext
+        args = self._stopped_recovery()
+        self.core.cancel("owner", args["task"])
+        old = self.interrupted_task
+        previous = self.core.status("owner", old)["current_attempt"]
+        self.state.on_tags = lambda: self._ready_pull("new_pull")
+        with self.assertRaises(PermissionError):
+            self.bridge.delete_stopped_model(self.core, old, previous, model=self.model, confirmed=True,
+                                             exclusive_store=lambda *_: nullcontext(self.digest))
+        self.assertEqual(self.state.requests, ["/api/tags"])
+        self.assertFalse(self.state.deleted)
+
+
 if __name__ == "__main__":
     unittest.main()
