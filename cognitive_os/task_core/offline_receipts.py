@@ -1,5 +1,6 @@
 """Read-only replay of bounded text-only protocol fixtures. No execution grants."""
 import json
+import math
 
 from . import digest, identifier
 
@@ -21,13 +22,19 @@ def _invalid(_):
     raise ValueError("non-finite JSON number")
 
 
+def _finite(value):
+    number = float(value)
+    require(math.isfinite(number))
+    return number
+
+
 def frames(raw):
     require(type(raw) is bytes and 0 < len(raw) <= 256 * 1024)
     lines = raw.splitlines()
     require(1 <= len(lines) <= 256)
     try:
         records = [json.loads(line.decode("utf-8"), object_pairs_hook=_fields,
-                              parse_constant=_invalid) for line in lines]
+                              parse_float=_finite, parse_constant=_invalid) for line in lines]
     except RecursionError as exc:
         raise ValueError("nested transcript") from exc
     require(all(type(record) is dict for record in records))
@@ -54,12 +61,21 @@ def codex(raw, *, thread_id, turn_id):
         require(type(data) is dict and data.get("threadId") == thread_id)
         if method.startswith("item/"):
             require(data.get("turnId") == turn_id)
+        expected = {"threadId", "turn"}
+        if method.startswith("item/"):
+            fields = {"item/started": {"item", "startedAtMs"},
+                      "item/completed": {"item", "completedAtMs"},
+                      "item/agentMessage/delta": {"itemId", "delta"}}
+            expected = {"threadId", "turnId"} | fields[method]
+        require(set(data) == expected)
         return data
 
     def turn(index, method, status):
         data = params(index, method).get("turn")
         require(type(data) is dict and data.get("id") == turn_id and data.get("status") == status
                 and data.get("error") is None and type(data.get("items")) is list)
+        require(set(data) <= {"id", "clientTurnId", "rootTurnId", "items", "itemsView", "error",
+                              "startedAt", "completedAt", "durationMs", "status"})
         return data["items"]
 
     def item(index, method, stamp):
@@ -68,6 +84,9 @@ def codex(raw, *, thread_id, turn_id):
         value = data.get("item")
         require(type(value) is dict and value.get("type") == "agentMessage"
                 and value.get("questions") is None and value.get("moderation") is None)
+        require(set(value) <= {"type", "id", "text", "phase", "questions", "moderation",
+                               "memoryCitation", "delivery", "fileEnvironment"})
+        require(all(value.get(key) is None for key in ("memoryCitation", "delivery", "fileEnvironment")))
         identifier(value.get("id"))
         return value
 
@@ -80,6 +99,7 @@ def codex(raw, *, thread_id, turn_id):
         require(data.get("itemId") == start["id"] and type(data.get("delta")) is str)
         chunks.append(data["delta"])
     final = item(-2, "item/completed", "completedAtMs")
+    require(messages[1]["params"]["startedAtMs"] <= messages[-2]["params"]["completedAtMs"])
     require(final["id"] == start["id"] and final.get("phase") == "final_answer")
     if chunks:
         require("".join(chunks) == final.get("text"))
@@ -104,12 +124,20 @@ def claude(raw, *, session_id, prompt_id, model):
                 and obj.get("user_message_uuids") == [prompt_id])
     require(answer.get("type") == "assistant" and answer.get("error") is None
             and answer.get("parent_tool_use_id") is None)
+    common = {"session_id", "user_message_uuid", "user_message_uuids", "type"}
+    require(set(answer) <= common | {"error", "message", "parent_tool_use_id"})
+    require(set(result) <= common | {"subtype", "is_error", "api_error_status", "stop_reason",
+                                     "terminal_reason", "result", "deferred_tool_use", "permission_denials",
+                                     "errors", "structured_output", "duration_ms", "duration_api_ms",
+                                     "num_turns", "total_cost_usd"})
     message = answer.get("message")
     require(type(message) is dict and message.get("model") == model and message.get("stop_reason") == "end_turn")
+    require(set(message) == {"model", "stop_reason", "content"})
     content = message.get("content")
     require(type(content) is list and len(content) == 1)
     block = content[0]
     require(type(block) is dict and block.get("type") == "text" and type(block.get("text")) is str)
+    require(set(block) == {"type", "text"})
     require(result.get("type") == "result" and result.get("subtype") == "success"
             and result.get("is_error") is False and result.get("api_error_status") is None
             and result.get("stop_reason") == "end_turn" and result.get("terminal_reason") == "completed"
@@ -120,3 +148,30 @@ def claude(raw, *, session_id, prompt_id, model):
         require(type(result.get(field)) is int and result[field] >= 0)
     require(result["num_turns"] == 1)
     return receipt("claude-code-agent-sdk", CLAUDE_REVISION, raw, block["text"])
+
+
+def compare(request, *, codex_raw, claude_raw, manifest, expected_digest):
+    """Compare archives against an independently retained local manifest, never attest delivery."""
+    require(type(request) is bytes and 0 < len(request) <= 65536)
+    require(type(manifest) is bytes and digest(manifest) == expected_digest)
+    rows = frames(manifest)
+    require(len(rows) == 1)
+    spec = rows[0]
+    require(set(spec) == {"task", "request_digest", "codex", "claude"}
+            and spec["request_digest"] == digest(request))
+    identifier(spec["task"])
+
+    def read(name, raw, parser, fields):
+        entry = spec[name]
+        require(type(entry) is dict and set(entry) == fields | {"node", "transcript_digest"})
+        identifier(entry["node"])
+        result = parser(raw, **{key: entry[key] for key in fields})
+        require(result["transcript_digest"] == entry["transcript_digest"])
+        return result
+
+    left = read("codex", codex_raw, codex, {"thread_id", "turn_id"})
+    right = read("claude", claude_raw, claude, {"session_id", "prompt_id", "model"})
+    require(spec["codex"]["node"] != spec["claude"]["node"])
+    return dict(manifest_digest=expected_digest, receipts=[left, right],
+                same_text=left["text_digest"] == right["text_digest"],
+                offline=True, delivery_verified=False, actual_cost=None)

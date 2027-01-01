@@ -106,3 +106,55 @@ class Claude(unittest.TestCase):
         for events in (data, data[:1], data[::-1], data*2):
             with self.assertRaises(ValueError):
                 self.read(events)
+
+
+class Comparison(unittest.TestCase):
+    def setUp(self):
+        self.left = encode(codex_fixture())
+        self.right = encode(claude_fixture())
+        self.spec = dict(task="task", request_digest=digest(b"input"),
+                         codex=dict(thread_id="thread", turn_id="turn", node="a",
+                                    transcript_digest=digest(self.left)),
+                         claude=dict(session_id="session", prompt_id=PROMPT, model="fixture",
+                                     node="b", transcript_digest=digest(self.right)))
+
+    def compare(self, request=b"input", pin=None):
+        data = encode([self.spec])
+        return replay.compare(request, codex_raw=self.left, claude_raw=self.right,
+                              manifest=data, expected_digest=pin or digest(data))
+
+    def test_identical_and_disagreeing_output(self):
+        result = self.compare()
+        self.assertTrue(result["same_text"])
+        self.assertFalse(result["delivery_verified"])
+        self.assertNotIn(PROMPT, str(result))
+        self.right = self.right.replace("合成".encode(), b"alternative")
+        with self.assertRaises(ValueError):
+            self.compare()
+        self.spec["claude"]["transcript_digest"] = digest(self.right)
+        self.assertFalse(self.compare()["same_text"])
+
+    def test_changed_manifest_request_identity_or_duplicate_node(self):
+        with self.assertRaises(ValueError):
+            self.compare(b"wrong")
+        pin = digest(encode([self.spec]))
+        self.spec["task"] = "changed"
+        with self.assertRaises(ValueError):
+            self.compare(pin=pin)
+        for key, value in (("node", "a"), ("prompt_id", "wrong"), ("model", "other")):
+            old = self.spec["claude"][key]
+            self.spec["claude"][key] = value
+            with self.assertRaises(ValueError):
+                self.compare()
+            self.spec["claude"][key] = old
+
+    def test_reversed_time_hidden_actions_and_overflow(self):
+        for raw in (self.left.replace(b"1900", b"900"),
+                    self.left.replace(b'"delivery": null', b'"delivery": {}'),
+                    self.left.replace(b'"delta":', b'"tool": {}, "delta":')):
+            with self.assertRaises(ValueError):
+                replay.codex(raw, thread_id="thread", turn_id="turn")
+        for raw in (self.right.replace(b'"num_turns":', b'"total_cost_usd": 1e999, "num_turns":'),
+                    self.right.replace(b'"text":', b'"tool": {}, "text":')):
+            with self.assertRaises(ValueError):
+                replay.claude(raw, session_id="session", prompt_id=PROMPT, model="fixture")

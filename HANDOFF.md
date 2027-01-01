@@ -917,6 +917,12 @@ Linux 隔离 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_br
 
 关联原需求 24,26,27,29,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-21a · 两节点离线归档核对
+
+offline_receipts.compare 对照独立留存的清单摘要，核对任务、请求原件、节点区分、会话、模型或轮次与两份通知原件，输出一致或分歧，不回显原文。限定文本子集，拒绝额外动作字段、时间倒置与非有限数。test_v4_offline_receipts、test_v4_nodes、test_v4_acp 共17通过，固定 Codex 五份 schema 六通知与 Claude SDK 消息探针通过。合成清单不能证明真实发送、节点身份、输出正确或计费。
+
+关联原需求 18,20,25，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 3ee9e7a5ef8befa9a4cc610de21f5e288df356bb。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 21 跨节点回执核对。
+上一笔已回读提交 37ef964e769026d52ea6be4a5ef4f7a401bbf3f7。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34 检索学习的独立留出评估。
