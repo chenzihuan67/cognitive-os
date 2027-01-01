@@ -2511,6 +2511,24 @@ async function documentsPanel(list) {
   card.append(sampleBox);
   sampleBox.hidden = true;
   const query = input(card, "检索已验收资料", "search");
+  const searchScope = el("div", "", "row");
+  searchScope.append(el("small", "检索全部可用原文。可在资料目录中指定一份原件。"));
+  searchScope.setAttribute("aria-live", "polite");
+  card.append(searchScope);
+  let searchSource;
+  function chooseSource(doc) {
+    searchSource = doc;
+    searchVersion++;
+    results.replaceChildren();
+    searchScope.replaceChildren();
+    if (doc) {
+      searchScope.append(el("strong", "仅查 " + doc.source_label + " · " + doc.version + " · " + doc.task));
+      button(searchScope, "恢复全部可检索资料", () => chooseSource(null));
+    } else {
+      searchScope.append(el("small", "检索全部可用原文。可在资料目录中指定一份原件。"));
+    }
+    query.focus();
+  }
   const results = el("div", "");
   results.id = "citationResults";
   let searchVersion = 0;
@@ -2520,13 +2538,20 @@ async function documentsPanel(list) {
     results.replaceChildren();
     let data;
     try {
-      data = await post({operation:"search_page", query:query.value, page, snapshot});
+      const scope = searchSource ? {operation:"search_document", task:searchSource.task, input_hash:searchSource.input_hash,
+        artifact_digest:searchSource.artifact_digest} : {operation:"search_page"};
+      data = await post({...scope, query:query.value, page, snapshot});
     } catch {
       if (version === searchVersion) results.textContent = "检索未确认。请核对关键词或资料变化，重新检索。";
       return;
     }
     if (version !== searchVersion) return;
     const {matches, pages, total} = data;
+    if (searchSource && matches.some(m => m.task !== searchSource.task || m.input_hash !== searchSource.input_hash ||
+        m.artifact_digest !== searchSource.artifact_digest)) {
+      results.textContent = "原件或版本已变化，请刷新后重新指定。";
+      return;
+    }
     if (pages > 1) {
       const nav = el("div", "", "row");
       nav.append(el("strong", "原文匹配 " + total + " 条 · 第 " + page + "/" + pages + " 页"));
@@ -3964,6 +3989,8 @@ async function documentsPanel(list) {
         row.append(el("strong", d.source_label + " · " + d.version + " · " + d.kind.toUpperCase()),
           el("small", modes[d.retention] + " · " + progress + " · " + d.task));
         button(row, "定位资料任务", () => focusSection(card.querySelector('[data-document="' + d.task + '"]')));
+        if (stage(d) === "active" && d.retention !== "pure_delegation")
+          button(row, "只查这份原文", () => chooseSource(d));
         if (stage(d) === "active" && d.retention === "long_term") {
           if (!base) button(row, "设为对照基准", () => { chooseBase(d); renderIndex(page); focusSection(compare); });
           else if (base.task !== d.task) button(row, "与基准核对原件", () => compareOriginal(d));
