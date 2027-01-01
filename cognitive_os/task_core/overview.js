@@ -3174,11 +3174,11 @@ async function documentsPanel(list, revisions) {
     const initialContent = content?.value;
     const initialRule = rule?.value;
     let pendingGoal;
-    function showLookup(check) {
-      lookup.replaceChildren(el("small", "上次未确认的" + (item ? "分支" : "登记") + " · " + check.content +
+    function showLookup(check, target=lookup) {
+      target.replaceChildren(el("small", "上次未确认的" + (item ? "分支" : "登记") + " · " + check.content +
         " · 退出条件 " + check.exit_rule + " · 理由 " + check.reason));
       const result = el("small", "");
-      button(lookup, "只读核对上次登记", async () => {
+      button(target, "只读核对上次登记", async () => {
         result.textContent = "";
         try {
           const found = await request("sourceNote", check);
@@ -3190,7 +3190,42 @@ async function documentsPanel(list, revisions) {
           result.textContent = "未能确认上次登记。请先核对目标清单，不要据此重复登记。";
         }
       });
-      lookup.append(result);
+      target.append(result);
+    }
+    // Only an exact ancestor in this still-active goal can explain a stale draft.
+    // Never put it in fields that can be submitted against the current version.
+    for (const [index, step] of history.entries()) {
+      if (!index) continue;
+      const key = draftId + ":" + step.previous;
+      const stale = draft?.digest === step.previous ? draft : revisions.get(key);
+      if (!stale || stale.digest !== step.previous) continue;
+      const box = el("details", "");
+      box.append(el("summary", "找回基于第 " + index + " 版的未保存输入"),
+        el("small", "目标已变更。仅在本页只读保留，不会填入当前版。页面重载或目标退出后清空。"));
+      const copy = el("textarea", "");
+      copy.readOnly = true;
+      copy.rows = 5;
+      copy.style.maxWidth = "100%";
+      copy.setAttribute("aria-label", "第 " + index + " 版未保存的目标输入");
+      copy.value = ["目标 · " + stale.content, "退出条件 · " + stale.rule, "理由 · " + stale.reason].join("\n");
+      box.append(copy);
+      if (stale.pendingGoal?.check) {
+        const previousLookup = el("div", "");
+        showLookup(stale.pendingGoal.check, previousLookup);
+        box.append(previousLookup);
+      }
+      button(box, "核对输入所依据的第 " + index + " 版", () => gotoGoalStep(goalSteps.get(step.previous)));
+      button(box, "清空这份未保存输入", () => {
+        if (window.confirm("仅清空本页这份未保存输入及其待核对编号？不会修改已登记的目标。")) {
+          revisionChecks.delete(copy);
+          box.remove();
+          focusSection(row);
+        }
+      });
+      revisionChecks.set(copy, () => ({...stale, id:key}));
+      revisions.delete(stale.id);
+      goalsPanel.open = true;
+      row.append(box);
     }
     if (draft && draft.digest === item?.entry_digest) {
       if (editable) {

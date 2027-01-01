@@ -3,7 +3,8 @@ from contextlib import ExitStack
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Thread, current_thread
+from unittest.mock import patch
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -44,21 +45,26 @@ def main():
             sent = []
             changes = []
             impacts = []
-            def capture(request):
-                if request.method == "POST" and request.url.endswith("/api"):
-                    payload = request.post_data_json["args"]
+            # Count commands delivered by the HTTP server. A browser request
+            # event can miss the immediate read following an intercepted abort.
+            direct = current_thread()
+            handle = CoreWorkspace.local_request
+
+            def capture(workspace, action, payload):
+                if current_thread() is not direct and action == "sourceNote":
                     if payload.get("operation") == "goal_exit":
                         impacts.append(payload.get("impact"))
                     if payload.get("operation") in ("goal_edit", "goal_restore", "goal_exit", "goal_check_change"):
                         changes.append(payload["operation"])
                     if payload.get("operation") in ("goal_create", "goal_branch"):
                         sent.append(payload["request"])
+                return handle(workspace, action, payload)
 
             def lose(route):
                 assert route.fetch().ok
                 route.abort()
 
-            page.on("request", capture)
+            stack.enter_context(patch.object(CoreWorkspace, "local_request", capture))
             page.route("**/api", lose, times=1)
             box.get_by_role("button", name="登记目标").click()
             expect(page.locator("#connection")).to_contain_text("本页保留请求编号")
@@ -252,7 +258,28 @@ def main():
             box.get_by_role("button", name="登记目标", exact=True).click()
             expect(active.get_by_label("修订退出条件")).to_have_value("其他页决定")
             expect(active.get_by_label("调整理由")).to_have_value("")
-            expect(page.get_by_text("部分记录版本已变化", exact=False)).to_be_visible()
+            recovered = active.get_by_text("找回基于第 3 版的未保存输入", exact=True)
+            recovered.press("Enter")
+            copy = active.get_by_label("第 3 版未保存的目标输入")
+            expect(copy).not_to_be_editable()
+            assert "未提交的条件" in copy.input_value() and "核对退出" in copy.input_value()
+            active.get_by_role("button", name="核对输入所依据的第 3 版").press("Enter")
+            expect(box.locator("p:focus")).to_contain_text("第 3 版 · 修订")
+            expect(active.get_by_label("修订退出条件")).to_have_value("其他页决定")
+            expect(active.get_by_label("确认本人调整此目标")).not_to_be_checked()
+            active.get_by_label("修订退出条件").fill("再核一份")
+            adjust("保留前一稿", "保存目标修订")
+            expect(active).to_contain_text("目标历史 · 5 条")
+            recovered.press("Enter")
+            assert "未提交的条件" in copy.input_value()
+            erase = active.get_by_role("button", name="清空这份未保存输入")
+            page.once("dialog", lambda d: d.dismiss())
+            erase.press("Enter")
+            expect(copy).to_be_visible()
+            page.once("dialog", lambda d: d.accept())
+            erase.press("Enter")
+            expect(copy).to_have_count(0)
+            expect(active.get_by_label("修订退出条件")).to_have_value("再核一份")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not core.resources("owner")
         finally:
