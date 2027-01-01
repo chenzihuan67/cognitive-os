@@ -78,3 +78,23 @@ Windows 控制台用例须实际运行。在含中文及空格目录中通过 ms
 2. 仅受信宿主能调用 `task_core.pull_permission.decide`。新许可须复查本机清单，提交前再次核对决定版本，工作台仅手动选择。每轮单独确认。禁止把浏览器请求直接转发为宿主许可。
 3. 在核验期间撤销许可，旧请求不得覆盖撤销。撤权不需要引擎在线。重建连接或从冷备重开不得继承许可。历史回执仍可阅读，旧链不可自动继续。
 4. 此测试只覆盖简单的显式本地标签、同一账本及同一宿主连接对象。引擎进程身份、真实模型摘要来源、费用和显存仍需独立取证，未授权不得进入实机操作。
+
+## 附录 · 07m 只读库存演练（Linux 隔离，非 Windows 实机验收）
+
+仅在同一提交的干净副本，用已获准的隔离回环模拟服务和合成数据。先用 `python3 -B -m tests.v4_lab --new "$LAB"` 建仓库外空白实例，按回车关闭。独立记录准确的本地标签 TAG、预期清单小写 SHA256、模拟服务 PORT 和未来的 Unix 秒 DEADLINE。不能从本次待验响应反推预期摘要。每步读输出后手工填写下一步，保留同一请求号与截止时刻用于复开。
+
+```bash
+inventory=(python3 -B -m tests.v4_local_model --lab "$LAB" --model "$TAG" --manifest "$SHA256")
+"${inventory[@]}" register --request example01 --deadline "$DEADLINE"
+"${inventory[@]}" status --task "$TASK"
+"${inventory[@]}" observe --task "$TASK" --port "$PORT" --fingerprint "$FINGERPRINT" --revision "$REVISION" --until "$DEADLINE"
+```
+
+登记及查询不访问引擎。核验只读 127.0.0.1 的 /api/tags，派发前后分别核对，必须看到 review 和本次 attempt、receipt 才进入验收。缺失或漂移时先查 status，授权修订号可能已增加。仅在尚无尝试且明确重新授权时再核验。引擎忙时可能仍排队。未知结果不得自动重发。人工核对后只选一条，接受时再核版，拒收离线完成。
+
+```bash
+"${inventory[@]}" accept --task "$TASK" --port "$PORT" --attempt "$ATTEMPT" --receipt "$RECEIPT"
+"${inventory[@]}" reject --task "$TASK" --attempt "$ATTEMPT" --receipt "$RECEIPT"
+```
+
+回执只说明该标签和摘要在检查时匹配，不证明服务身份或权重真实性。端口由操作者每次指定。此流程不下载、不删除、不授予推理许可。自动演练命令为 `python3 -B -m unittest tests.test_v4_local_model`。

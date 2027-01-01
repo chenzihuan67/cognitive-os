@@ -1945,6 +1945,12 @@ generate 与 chat 在驻留检查返回后、实际发送正文前再次核对�
 
 关联原需求 02,03,07,08,11,14,15,16,23,27,29,30,32,37,39,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-07m / 58f · 回环库存分步登记
+
+tests.v4_local_model 仅复开同提交 Linux 实验目录，按请求号登记、离线查询、按指纹和修订号核对标签及清单、按尝试和回执验收或离线拒收。[A10 演练](docs/research/E3-WINDOWS-3090-HANDOFF-A10.md) 含手工复查与重试。tests.test_v4_local_model、test_v4_lab、test_a3_ollama_bridge、test_v4_preflight 共 50 项通过，跨进程回环模拟只读 tags，无真实模型、下载或推理。
+
+关联原需求 02,07,15,16,20,21,23,24,29,30,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 8a58b963f8f3ca51d952103a26987734153e846d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 07/58 已有模型只读登记入口。
+上一笔已回读提交 df05268d6e09b5e4903117b1dddbc1c3deb5d744。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 07/22 单独授权会话和手工选模。
