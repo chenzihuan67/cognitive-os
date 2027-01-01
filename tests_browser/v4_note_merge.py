@@ -1,0 +1,69 @@
+"""A concurrent correction can be previewed without committing or discarding the local edit."""
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+from tests.test_v4_retrieval import Retrieval
+from tests.test_task_writes import OwnerFixture
+
+
+def main():
+    env = Retrieval()
+    try:
+        env.setUp()
+        note = env.post(**dict(env.args, content="甲 · 🪴 · 乙"))
+        OwnerFixture.start(env)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+            try:
+                page = browser.new_page(viewport={"width": 320, "height": 860})
+                page.goto(env.origin + "#" + env.key)
+                panel = page.locator("#documentPanel")
+                panel.get_by_text("修订我的记录", exact=True).click()
+                def press(label):
+                    panel.get_by_role("button", name=label, exact=True).press("Enter")
+                content = panel.get_by_label("修订后的正文")
+                reason = panel.get_by_label("修订理由")
+                confirm = panel.get_by_label("已核对来源，保留旧版并修订正文")
+                content.fill("甲 · 🪴 · 乙方")
+                reason.fill("补充称谓")
+                confirm.check()
+                latest = env.post(operation="revise", id=note["id"], expected=note["entry_digest"],
+                                  confirmed=True, content="甲方 · 🪴 · 乙", reason="另一窗口")
+                press("保存修订")
+                press("保留草稿并核对最新版本")
+                press("预览分开修改的合并结果")
+                expect(panel).to_contain_text("甲方 · 🪴 · 乙方")
+                content.fill("丙 · 🪴 · 乙")
+                press("将合并结果放回草稿")
+                expect(content).to_have_value("丙 · 🪴 · 乙")
+                press("预览分开修改的合并结果")
+                expect(panel).to_contain_text("未找到可以分开处理")
+                content.fill("甲 · 🪴 · <b>乙方</b>")
+                press("预览分开修改的合并结果")
+                assert not panel.locator("b").filter(has_text="乙方").count()
+                page.once("dialog", lambda d: d.dismiss())
+                press("将合并结果放回草稿")
+                expect(content).to_have_value("甲 · 🪴 · <b>乙方</b>")
+                page.once("dialog", lambda d: d.accept())
+                press("将合并结果放回草稿")
+                merged = "甲方 · 🪴 · <b>乙方</b>"
+                expect(content).to_have_value(merged)
+                expect(reason).to_have_value("补充称谓")
+                expect(confirm).not_to_be_checked()
+                assert env.post(operation="list")["notes"][0]["entry_digest"] == latest["entry_digest"]
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                confirm.check()
+                press("保存修订")
+                expect(panel).to_contain_text("修订历史 · 当前第 3 版")
+                result, = env.post(operation="list")["notes"]
+                assert result["content"] == merged and result["edits"][-1]["previous"] == latest["entry_digest"]
+            finally:
+                browser.close()
+    finally:
+        env.doCleanups()
+    print("V4_NOTE_MERGE_OK")
+
+
+if __name__ == "__main__":
+    main()

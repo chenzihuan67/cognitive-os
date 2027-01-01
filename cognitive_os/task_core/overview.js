@@ -18,6 +18,7 @@ const refresh = byId("overviewRefresh");
 const rows = byId("workspaceRows");
 const total = byId("workspaceTotals");
 const status = byId("connection");
+status.className = "task-status";
 document.querySelectorAll("button").forEach(button => {
   if (button !== refresh) button.disabled = true;
 });
@@ -702,6 +703,26 @@ function differingRange(a, b) {
   while (start < Math.min(a.length,b.length) && a[start] === b[start]) start++;
   while (end < Math.min(a.length,b.length)-start && a.at(-1-end) === b.at(-1-end)) end++;
   return {start, end};
+}
+
+function separatedEdits(original, latest, draft) {
+  const base = Array.from(original);
+  function range(value) {
+    if (value === original) return null;
+    const chars = Array.from(value);
+    const {start, end} = differingRange(base, chars);
+    const stop = base.length - end;
+    // A repeated boundary could move an insertion or deletion to either side.
+    if (start && base[stop-1] === chars[chars.length-end-1]) return null;
+    return {start, stop, added:chars.slice(start, chars.length-end)};
+  }
+  const a = range(latest), b = range(draft);
+  if (!a || !b) return null;
+  const [first, last] = a.start < b.start ? [a,b] : [b,a];
+  if (first.stop >= last.start) return null;
+  const merged = [...base.slice(0,first.start), ...first.added, ...base.slice(first.stop,last.start),
+    ...last.added, ...base.slice(last.stop)].join("");
+  return new TextEncoder().encode(merged).length <= 16384 ? merged : null;
 }
 
 function showWritingDiff(result, bodies) {
@@ -3489,6 +3510,7 @@ async function documentsPanel(list) {
           status.textContent = base ? "请修改正文、填写修订理由并确认。" : "请先核对最新版本。";
           return;
         }
+        const original = base.content;
         const expected = base.entry_digest;
         const body = content.value.trim();
         const why = reason.value.trim();
@@ -3521,6 +3543,32 @@ async function documentsPanel(list) {
             el("p", JSON.stringify(source.original)),
             el("p", "请手动合并到上方草稿，核对理由后重新确认。相同正文无需重交。" +
               (latest.feedback ? "修订会停用最新标注。" : "")));
+          const proposal = el("div", "", "row");
+          conflict.append(proposal);
+          button(conflict, "预览分开修改的合并结果", () => {
+            const currentDraft = content.value;
+            const merged = separatedEdits(original, latest.content, currentDraft.trim());
+            proposal.replaceChildren();
+            if (merged === null) {
+              proposal.textContent = "未找到可以分开处理的两处修改，或结果超过 16 KiB。请手动核对。";
+              return;
+            }
+            const preview = el("p", merged);
+            preview.style.whiteSpace = "pre-wrap";
+            preview.style.overflowWrap = "anywhere";
+            proposal.append(el("small", "按各自首尾差异范围合并，未判断语义是否冲突。请先核对。"), preview);
+            button(proposal, "将合并结果放回草稿", () => {
+              if (content.value !== currentDraft || base !== latest) {
+                proposal.textContent = "草稿已变，请重新预览。";
+                return;
+              }
+              if (!window.confirm("替换本页草稿？保留修订理由，仍需重新确认保存。")) return;
+              content.value = merged;
+              content.dispatchEvent(new Event("input"));
+              proposal.replaceChildren();
+              content.focus();
+            });
+          });
           base = latest;
           restore = null;
           origin.textContent = "";

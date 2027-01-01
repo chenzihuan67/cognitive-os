@@ -149,3 +149,19 @@ test("T4 workbench panel shows active nodes, pause reasons, unknown metrics, and
     assert.equal(button.click, undefined);
   }
 });
+
+test("note conflict preview combines only clearly separated edits to the same base", () => {
+  const fn = script.slice(script.indexOf("function differingRange"), script.indexOf("function showWritingDiff"));
+  const merge = runInNewContext(fn + "\nseparatedEdits", {TextEncoder});
+  for (const [a,b] of [["甲 A 🪴 B","A 🪴 B 乙"],["A 🪴 B 乙","甲 A 🪴 B"]])
+    assert.equal(merge("A 🪴 B", a, b), "甲 A 🪴 B 乙");
+  assert.equal(merge("A 🪴 B", "C 🪴 B", "A 🪴 D"), "C 🪴 D");
+  assert.equal(merge("A 🪴 B", "🪴 B", "A 🪴 D"), "🪴 D");
+  assert.equal(merge("AB", "CB", "AD"), null);
+  assert.equal(merge("ABC", "AC", "ADC"), null);
+  assert.equal(merge("ABC", "ABC", "XBC"), null);
+  assert.equal(merge("ABC", "AXBC", "AYBC"), null);
+  assert.equal(merge("ABBCDE", "ABCDE", "ABBCDF"), null);
+  assert.equal(merge("ABBCDE", "ABBBCDE", "ABBCDF"), null);
+  assert.equal(merge("ABC", "甲".repeat(4000)+"ABC", "ABC"+"乙".repeat(4000)), null);
+});

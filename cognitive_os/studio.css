@@ -423,3 +423,7 @@ a{color:#8cdbca;text-underline-offset:3px}
   }
   #workspaceRows:has(#workbenchMenu) input[type=checkbox] { flex:none; width:20px; height:20px }
 }
+
+/* Status messages in the unified owner workspace can span several lines. */
+header:has(#connection.task-status) { height:auto; min-height:65px; flex-wrap:wrap; padding-block:8px }
+#connection.task-status { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere }
