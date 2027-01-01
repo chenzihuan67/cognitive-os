@@ -9,7 +9,7 @@ from http.client import HTTPConnection, HTTPException
 import json
 import re
 import sqlite3
-from time import sleep
+from time import monotonic, sleep
 from uuid import uuid4
 from types import SimpleNamespace
 
@@ -272,6 +272,7 @@ class OllamaBridge:
                 raise PermissionError("pull no longer authorized")
             conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
             saw_success = False
+            last_check = monotonic()
             counts = {}
             pending = None
 
@@ -306,6 +307,17 @@ class OllamaBridge:
                     layer = chunk.get("digest")
                     if saw_success:
                         raise ValueError("unexpected data after terminal status")
+                    # Progress events may be deduplicated for an entire layer.
+                    # A live stream must still observe revocation and renew the lease.
+                    now = monotonic()
+                    if now - last_check >= 1:
+                        if not core.dispatch_current(ticket, PULL_NODE, pin):
+                            raise PermissionError("pull no longer authorized")
+                        if isinstance(st, str) and (st.startswith("pulling") or st in (
+                                "verifying sha256 digest", "writing manifest", "success")):
+                            if not core.heartbeat(ticket):
+                                raise PermissionError("pull no longer active")
+                        last_check = now
                     if isinstance(st, str) and st.startswith("pulling") and st != "pulling manifest":
                         if (isinstance(layer, str) and layer in sizes and type(total) is int
                                 and total == sizes[layer] and type(completed) is int and 0 <= completed <= total):

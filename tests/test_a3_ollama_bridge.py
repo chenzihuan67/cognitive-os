@@ -276,6 +276,32 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertEqual(snapshot[0]["last_download"], dict(phase="downloading", completed=75, total=200))
         self.assertTrue(all(not i["last_download"] and i["state"] == "queued" for i in snapshot[1:]))
 
+    def test_repeated_pull_frames_keep_lease_live_and_detect_cancellation(self):
+        from unittest.mock import patch
+        task, raw = self._ready_pull("repeated")
+        self.state.pull_mode = "layers"
+        self.state.lines = [dict(status="pulling layer")] * 6
+        seen = []
+        clock = [0.0]
+        def observe(ticket, session, status):
+            seen.append(status)
+            if len(seen) == 1:
+                clock[0] += 1.1
+                clock.append(time.time_ns())
+            elif len(seen) == 3:
+                self.core.recover("owner", clock[1])
+                self.assertEqual(self.core.status("owner", task)["state"], "running")
+                self.core.cancel("owner", task)
+                clock[0] += 1.1
+        with patch("cognitive_os.task_core.ollama_bridge.monotonic", new=lambda: clock[0]):
+            with self.assertRaises(PermissionError):
+                self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                      input_bytes=raw, hook=observe)
+        self.assertEqual(len(seen), 3)
+        self.assertEqual(self.core.status("owner", task)["state"], "cancel_requested")
+        self.assertEqual(self.state.requests, ["/api/tags", "/api/pull"])
+        self.assertTrue(engine_busy(self.core.path))
+
     def test_batch_grant_changed_during_inventory(self):
         items = self._batch()
         first = items[0]
