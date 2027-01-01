@@ -556,6 +556,8 @@ class ReviewPermissionsArchiveAndCleanup(SyntheticInstallFixture):
         self.assertFalse(installation.permissions(self.core.path))
         reject("missing-directory")
         with self.assertRaises(PermissionError):
+            decide(True, revision)
+        with self.assertRaises(PermissionError):
             decide(False, None)
         decide(False, revision)
         self.assertFalse(installation.permissions(self.core.path)[model]["allowed"])

@@ -412,6 +412,14 @@ def set_permission(core, task, *, model, receipt_digest, allowed, confirmed, exp
         with core._transaction() as db:
             if _decision(db, model) != observed:
                 raise PermissionError("model decision changed during verification")
+            if allowed and observed is not None:
+                db.row_factory = sqlite3.Row
+                # A recorded decision with no matching file is unresolved. Restore
+                # a verified denial before considering any new grant.
+                try:
+                    verify_permission_file(db, core.path, permission_path(core.path, model))
+                except (OSError, ValueError) as exc:
+                    raise PermissionError("reconcile model permission before granting") from exc
             event(db, task, _permission_kind(model), receipt=digest(encoded))
         _write_plain_replace(core.path, permission_path(core.path, model), encoded)
     return record
@@ -419,6 +427,10 @@ def set_permission(core, task, *, model, receipt_digest, allowed, confirmed, exp
 
 def _permission_kind(model):
     return "model_permission_" + digest(model.encode())
+
+
+class _HistoricalDecision(ValueError):
+    """Only the catalog can show a repair action for a verified earlier record."""
 
 
 def verify_permission_file(db, path, file_path):
@@ -437,8 +449,13 @@ def verify_permission_file(db, path, file_path):
     latest = db.execute("SELECT task, receipt_ref FROM events WHERE kind=? ORDER BY seq DESC LIMIT 1",
                         (_permission_kind(model),)).fetchone()
     if latest or "generation" in record:
-        if (not latest or tuple(latest) != (record["task"], digest(data))
-                or not re.fullmatch("[a-f0-9]{32}", record.get("generation", ""))):
+        if not latest or not re.fullmatch("[a-f0-9]{32}", record.get("generation", "")):
+            raise ValueError("stale permission record")
+        if tuple(latest) != (record["task"], digest(data)):
+            if (model in dict(SYNTHETIC_CATALOG) and latest[0] == record["task"]
+                    and db.execute("SELECT 1 FROM events WHERE kind=? AND task=? AND receipt_ref=?",
+                                   (_permission_kind(model), record["task"], digest(data))).fetchone()):
+                raise _HistoricalDecision("stale permission record")
             raise ValueError("stale permission record")
     row, spec = fetch(db, record["task"])
     if (row["workflow"] != FLOW or spec["capability"] != CAPABILITY
@@ -464,7 +481,7 @@ def permissions(path):
         return permission_snapshot(path, db)
 
 
-def permission_snapshot(path, db):
+def permission_snapshot(path, db, *, catalog_recovery=False):
     if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
         raise PermissionError("isolated install workflow not enabled")
     perm_dir = path.parent / "install-v1" / "permissions"
@@ -475,7 +492,12 @@ def permission_snapshot(path, db):
         raise ValueError("invalid permissions directory")
     result = {}
     for entry in sorted(perm_dir.iterdir()):
-        record = verify_permission_file(db, path, entry)
+        try:
+            record = verify_permission_file(db, path, entry)
+        except _HistoricalDecision:
+            if catalog_recovery:
+                continue
+            raise
         result[record["model"]] = record
     return result
 
@@ -593,7 +615,7 @@ def catalog_status(path):
     by_model = {}
     residues = {}
     with selecting(path), readonly(path) as db:
-        perms = permission_snapshot(path, db)
+        perms = permission_snapshot(path, db, catalog_recovery=True)
         revisions = {key: _decision(db, key) for key, _ in SYNTHETIC_CATALOG}
         rows = db.execute(
             "SELECT *,rowid AS position FROM tasks WHERE workflow=? ORDER BY rowid",
@@ -659,6 +681,7 @@ def catalog_status(path):
     for model_id, label in SYNTHETIC_CATALOG:
         entry = {"model": model_id, "label": label, "task": None, "state": "not_registered",
                  "permission_revision": revisions[model_id],
+                 "permission_incomplete": revisions[model_id] is not None and model_id not in perms,
                  "permitted": bool(perms.get(model_id, {}).get("allowed", False))}
         entry["residues"] = residues.get(model_id, [])
         if model_id in by_model:

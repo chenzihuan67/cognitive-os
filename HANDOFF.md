@@ -1681,6 +1681,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,08,21,30,37,41，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-47o / 50n · 合成模型许可中断后明确禁用
+
+固定合成目录在决定文件缺失或只剩同任务可核验的旧文件时显示待核对，仅提供本人确认登记禁用，未自动重授。新授予前验证上次决定，普通权限读取仍拒绝旧副本，原对话授权不因重授复活。初测重授事务未设行映射导致 7 个错误，修正后安装、队列、B3/V4 对话与 MCP 共 50 项通过，Chromium v4_catalog 取消及确认禁用、JS 语法通过。任意损坏文件不走该恢复入口。
+
+关联原需求 02,21,22,30,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 e3985acc2b4cecd66ad81505a09c61b3549dadc4。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。接续 47/50 模型中心缺件恢复与重新授予边界。
+上一笔已回读提交 40bfc76d42ad63e83a28d1c71e4cdaef6195dde8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 16/07 退出后模型版本和未决驻留恢复。

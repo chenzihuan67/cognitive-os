@@ -150,6 +150,28 @@ def main():
             row(model).get_by_role("button", name="撤销许可").click()
             expect(row(model)).to_contain_text("未许可")
 
+            # The decision was committed, but the file still represents the old refusal.
+            page.remove_listener("dialog", answer)
+            with patch.object(install, "_write_plain_replace", side_effect=OSError("full")):
+                try:
+                    install.set_permission(core, accepted["task"], model=model,
+                        receipt_digest=accepted["receipt_digest"], allowed=True, confirmed=True)
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError("write interruption not reached")
+            page.reload()
+            expect(row(model)).to_contain_text("许可待核对")
+            expect(row(model).get_by_role("button", name="授予许可")).to_have_count(0)
+            repair = row(model).get_by_role("button", name="核对并登记禁用")
+            page.once("dialog", lambda d: d.dismiss())
+            repair.click()
+            expect(repair).to_be_visible()
+            page.once("dialog", lambda d: d.accept())
+            repair.click()
+            expect(row(model)).to_contain_text("未许可")
+            assert not install.permissions(core.path)[model]["allowed"]
+
             # A separate host workflow shares the task ledger, never the synthetic catalog grants.
             core.workflow("owner", "host_pull", "recovery", "pull")
             until = int(time.time()) + 120

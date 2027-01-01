@@ -1268,7 +1268,7 @@ async function modelCenterPanel(list) {
     const row = el("div", "", "row");
     row.dataset.model = item.model;
     row.dataset.modelState = item.state;
-    const permText = item.permitted ? "已许可" : "未许可";
+    const permText = item.permission_incomplete ? "许可待核对" : item.permitted ? "已许可" : "未许可";
     const stText = item.state === "not_registered" ? "未登记" : (labels[item.state] || item.state);
     row.append(el("small", item.label + " (" + item.model + ") · " + stText + " · " + permText));
     if (item.task) {
@@ -1352,8 +1352,12 @@ async function modelCenterPanel(list) {
       });
     }
     if (item.task && item.state === "accepted") {
-      const nextAllow = !item.permitted;
-      button(row, nextAllow ? "授予许可" : "撤销许可", async () => {
+      const repair = item.permission_incomplete;
+      if (repair) row.append(el("small", "许可文件缺失或落后于账本。请先登记为禁用，再独立决定是否授权。"));
+      const nextAllow = !repair && !item.permitted;
+      button(row, repair ? "核对并登记禁用" : nextAllow ? "授予许可" : "撤销许可", async () => {
+        if (repair && !confirm([item.model, "任务 " + item.task, "上次决定 " + item.permission_revision,
+          "确认写入新的禁用决定？保留原账本记录，不会重新授予许可。"].join("\n"))) return;
         await request("installTask", {
           operation: "set_permission", task: item.task, model: item.model,
           receipt_digest: item.receipt_digest, allowed: nextAllow, confirmed: true,

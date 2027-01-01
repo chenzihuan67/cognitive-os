@@ -148,8 +148,16 @@ class B3UnifiedDialogueTests(unittest.TestCase):
                 toggle(False)
         with self.assertRaises(ValueError):
             dialogue.execute_turn(self.core, info["task"], runner=lambda _: self.fail())
+        with self.assertRaises(PermissionError):
+            toggle(True)
+        item = next(it for it in installation.catalog_status(self.core.path) if it["model"] == info["model"])
+        self.assertTrue(item["permission_incomplete"])
+        self.assertFalse(item["permitted"])
         toggle(False)
         self.assertFalse(dialogue.permitted_models(self.core.path))
+        toggle(True)
+        with self.assertRaises(PermissionError):
+            dialogue.execute_turn(self.core, info["task"], runner=lambda _: self.fail())
 
     def test_inflight_revocation_keeps_uncertain_lease(self):
         info, toggle = self.prepare_turn()
