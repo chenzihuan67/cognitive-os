@@ -1,5 +1,6 @@
 """Cold reopen the manual research launcher, with a new browser profile and server process."""
 from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 from subprocess import PIPE, Popen
@@ -7,6 +8,8 @@ import sys
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import expect, sync_playwright
+
+from cognitive_os.task_core import digest
 
 
 @contextmanager
@@ -72,6 +75,21 @@ def main():
                 expect(page.locator("[data-state=accepted]")).to_have_attribute("data-calculation", task)
                 page.get_by_role("button", name="查看验收历史").click()
                 expect(page.get_by_text("授权第 1 版 · 验收通过")).to_be_visible()
+                picker = page.locator("#projectPicker")
+                picker.get_by_role("button", name="新建计算项目").click()
+                expect(picker).to_have_attribute("data-project-state", "open")
+                picker.locator("#projectResults summary").click()
+                picker.get_by_label("按项目或任务编号查找").fill(task)
+                expect(picker).to_contain_text("未归入项目")
+                expect(picker.get_by_role("button", name="下载已验收结果")).to_have_count(0)
+                picker.get_by_role("button", name="定位到原单").click()
+                page.locator("[data-calculation]:focus").wait_for()
+                page.get_by_role("button", name="核对计算", exact=True).click()
+                with page.expect_download() as download:
+                    page.get_by_role("button", name="下载已验收结果").click()
+                data = json.loads(download.value.path().read_bytes())
+                assert data["project"] is None and data["task"] == task and data["values"] == [84, 37]
+                assert data["result"] == 47 and data["result_sha256"] == digest(b"47")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()

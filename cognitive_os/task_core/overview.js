@@ -145,12 +145,12 @@ function projectPicker(list, projects, tasks) {
         () => choose(p.project));
     }
   }
-  const accepted = tasks.filter(t => t.owner_project && t.state === "accepted");
+  const accepted = tasks.filter(t => t.cpu_difference === true && t.state === "accepted");
   if (accepted.length) {
     const archive = el("details", "");
     archive.id = "projectResults";
-    archive.append(el("summary", "查找全部项目的已验收计算 · " + accepted.length + " 项"),
-      el("small", "仅显示项目与任务编号。请进入所属项目核对原单和下载。"));
+    archive.append(el("summary", "查找全部已验收计算 · " + accepted.length + " 项"),
+      el("small", "仅显示项目归属与任务编号。请定位到原单再核对和下载。"));
     const query = field(archive, "按项目或任务编号查找");
     query.inputMode = "text";
     const matches = el("div", "", "row");
@@ -159,16 +159,17 @@ function projectPicker(list, projects, tasks) {
       matches.replaceChildren();
       let count = 0;
       for (const task of accepted) {
-        if (!task.owner_project.includes(term) && !task.id.includes(term)) continue;
+        const scope = task.owner_project || "未归入项目";
+        if (!scope.includes(term) && !task.id.includes(term)) continue;
         count++;
         const entry = el("div", "", "row");
-        entry.append(el("small", "项目 " + task.owner_project + " · 任务 " + task.id));
+        entry.append(el("small", (task.owner_project ? "项目 " : "") + scope + " · 任务 " + task.id));
         button(entry, "定位到原单", async () => {
           if (draft) {
             status.textContent = "请先核对或清空待确认的计算请求。";
             return;
           }
-          await choose(task.owner_project);
+          await choose(task.owner_project || null);
           const target = rows.querySelector('[data-calculation="' + task.id + '"]');
           if (!target || target.dataset.state !== "accepted") return;
           target.tabIndex = -1;
@@ -233,11 +234,13 @@ function detail(item, id, project) {
     const expression = info.values.join(" − ");
     area.append(el("strong", expression + (info.result === undefined ? "" : " = " + info.result)));
     const send = (operation, args) => change({operation, task:id, ...scope, ...args});
-    if (info.state === "accepted" && project) {
+    if (info.state === "accepted") {
       button(area, "下载已验收结果", async () => {
         const fresh = await request("cpuTask", {operation:"inspect", task:id, ...scope});
-        if (fresh.state !== "accepted" || fresh.artifact_digest !== info.artifact_digest) throw Error();
-        const output = {project, task:id, attempt:fresh.attempt, values:fresh.values,
+        if (fresh.task !== id || fresh.state !== "accepted" || fresh.attempt !== info.attempt ||
+            fresh.artifact_digest !== info.artifact_digest || fresh.result !== fresh.values[0] - fresh.values[1])
+          throw Error();
+        const output = {project:project || null, task:id, attempt:fresh.attempt, values:fresh.values,
           result:fresh.result, result_sha256:fresh.artifact_digest};
         const link = el("a", "");
         const url = URL.createObjectURL(new Blob([JSON.stringify(output,null,2)], {type:"application/json"}));

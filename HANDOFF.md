@@ -1003,6 +1003,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 05,15,16,27,32,33,38,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10d / 02d · 找回并导出未归入项目的已验收差值
+
+默认计算现可从其他项目按编号找到；全局索引仅定位，回到原单重新核对任务、尝试、摘要及计算后才能导出。无项目时 JSON 明确为 null。Chromium v4_lab 跨进程、v4_projects 已结项、task_core_workbench 通过，实收 JSON 核对 84−37 与 80−33 及摘要，JS 411 通过。不同主体及 CSV 跨项目归属仍未验。
+
+关联原需求 02,15,16,32,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c79a4c735dda7de09e7569ad5bf05c3d99ec2ad9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 10 默认差值成果导出，核对项目及全局访问边界。
+上一笔已回读提交 93dfeb708993b8b5b982cca56fef0c53451e86f4。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 15 单项差值计算领取前的授权竞争。
