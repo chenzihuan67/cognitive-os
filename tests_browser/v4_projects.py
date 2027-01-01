@@ -204,6 +204,42 @@ def main():
             expect(picker).to_have_attribute("data-project", peers[1])
             expect(page.locator("[data-state=waiting_authorization]")).to_have_attribute("data-calculation", task)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            click("返回全部任务")
+            click("进入项目 " + peers[0])
+            page.get_by_label("被减数").fill("007")
+            page.get_by_label("减数", exact=True).fill("3")
+            lost = []
+            def closed_during_submit(route):
+                payload = route.request.post_data_json["args"]
+                assert payload["operation"] == "submit" and payload["project"] == peers[0]
+                task = route.fetch().json()["task"]
+                lost.append(task)
+                cpu.command(core.path, dict(operation="cancel", project=peers[0], task=task, confirmed=True))
+                project, = (p for p in cpu.command(core.path, dict(operation="projects"))["projects"]
+                            if p["project"] == peers[0])
+                cpu.command(core.path, dict(operation="close_project", project=peers[0],
+                                            seal=project["seal"], confirmed=True))
+                route.abort()
+
+            page.route("**/api", closed_during_submit, times=1)
+            click("提交差值计算")
+            expect(page.locator("#connection")).to_contain_text("刷新只查询")
+            page.locator("#overviewRefresh").press("Enter")
+            expect(picker).to_have_attribute("data-project-state", "closed")
+            copy = picker.get_by_label("结项前的差值输入")
+            expect(copy).not_to_be_editable()
+            expect(copy).to_have_value("被减数 007\n减数 3")
+            before = core.path.read_bytes()
+            click("只读核对结项前请求")
+            expect(picker).to_contain_text("原单 " + lost[0] + " · 已取消。未重发")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            for agree in (False, True):
+                page.once("dialog", lambda d: d.accept() if agree else d.dismiss())
+                click("清空结项前的本页输入")
+                expect(copy).to_have_count(0 if agree else 1)
+            click("返回全部任务")
+            expect(page.get_by_label("被减数")).to_have_value("")
+            assert before == core.path.read_bytes()
         finally:
             browser.close()
     print("V4_PROJECTS_BROWSER_OK")

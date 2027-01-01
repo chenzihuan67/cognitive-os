@@ -128,9 +128,11 @@ def command(path, args):
     if type(args) is not dict:
         raise ValueError("invalid command")
     operation = args.get("operation")
-    if operation in ("check_project", "export_project"):
+    if operation in ("check_project", "export_project", "check_closed_request"):
         exporting = operation == "export_project"
-        fields(args, "project", "seal", *(("page", "confirmed") if exporting else ()))
+        checking = operation == "check_closed_request"
+        extra = ("page", "confirmed") if exporting else ("request", "values", "deadline") if checking else ()
+        fields(args, "project", "seal", *extra)
         if path is None or existing(path.parent.parent / "instance.toml") != path:
             raise PermissionError("isolated authority required")
         with readonly(path) as db:
@@ -138,7 +140,20 @@ def command(path, args):
                 raise PermissionError("isolated owner workflow required")
             if exporting:
                 return projects.export_results(db, path, args)
-            return projects.checked_summary(db, path, args["project"], args["seal"])
+            current = projects.checked_summary(db, path, args["project"], args["seal"])
+            if not checking:
+                return current
+            key = args["request"]
+            if current["state"] != "closed" or type(key) is not str or not re.fullmatch("[a-f0-9]{32}", key):
+                raise PermissionError("closed project and request required")
+            ref = digest(local.encode(args["values"]))
+            expected = Request(projects.flow(args["project"]), local.CAPABILITY, ref, ref, args["deadline"]).encode()
+            row = db.execute("SELECT id,state,spec FROM tasks WHERE workflow=? AND request=?",
+                             (projects.flow(args["project"]), "cpu_" + key)).fetchone()
+            if row and row["spec"] != expected:
+                raise PermissionError("different calculation request")
+            return dict(read_only=True, project=args["project"], seal=current["seal"], request=key,
+                        task=row["id"] if row else None, state=row["state"] if row else None)
     core = owner_core(path)
     if operation in ("create_project", "projects", "close_project"):
         return projects.command(core, args)

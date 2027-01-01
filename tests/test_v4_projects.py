@@ -38,6 +38,25 @@ class Projects(unittest.TestCase):
                   until=self.deadline, confirmed=True)
         return item
 
+    def test_closed_request_is_exact_scoped_and_read_only(self):
+        with self.assertRaises(PermissionError):
+            self.post("check_closed_request", seal=self.empty["seal"], **self.submit)
+        task = self.post("submit", **self.submit)["task"]
+        self.post("cancel", task=task, confirmed=True)
+        closed = self.close()
+        ref = dict(self.submit, seal=closed["seal"])
+        before = self.core.path.read_bytes()
+        found = self.post("check_closed_request", **ref)
+        self.assertEqual(found, dict(project=self.project, request=self.submit["request"],
+                                     seal=closed["seal"], read_only=True, task=task, state="cancelled"))
+        missing = self.post("check_closed_request", **dict(ref, request="b"*32))
+        self.assertIsNone(missing["task"])
+        for bad in (dict(values=[65,18]), dict(deadline=self.deadline+1), dict(seal=self.empty["seal"]),
+                    dict(request=True), dict(confirmed=True)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post("check_closed_request", **dict(ref, **bad))
+        self.assertEqual(before, self.core.path.read_bytes())
+
     def test_explicit_joint_queue_prioritizes_waiter_under_one_budget(self):
         from cognitive_os.task_core import cpu_batch
         from cognitive_os.task_core.nodes import Principal

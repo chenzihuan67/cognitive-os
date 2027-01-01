@@ -164,6 +164,51 @@ function closedResults(card, project) {
   card.append(box);
 }
 
+function closedCalculationInput(card, selected) {
+  const pending = draft?.project === selected.project ? draft : null;
+  const input = calculationInputs.get(selected.project);
+  if (!pending && !input) return;
+  const box = el("div", "", "row");
+  box.append(el("strong", "结项前的本页输入 · 只读"),
+    el("small", "不会重发或带到其他项目。请在清空或重载页面前自行留存。"));
+  if (input) {
+    const copy = el("textarea", "");
+    copy.readOnly = true;
+    copy.setAttribute("aria-label", "结项前的差值输入");
+    copy.value = ["被减数 " + input[0], "减数 " + input[1]].join("\n");
+    box.append(copy);
+  }
+  if (pending) {
+    const result = el("small", "");
+    result.setAttribute("aria-live", "polite");
+    box.append(el("small", "待核对请求 " + pending.request + " · " + pending.values.join(" − ")));
+    button(box, "只读核对结项前请求", async () => {
+      result.textContent = "";
+      try {
+        const answer = await request("cpuTask", {...pending, operation:"check_closed_request", seal:selected.seal});
+        if (answer.request !== pending.request || answer.project !== selected.project ||
+            answer.seal !== selected.seal || answer.read_only !== true) throw Error();
+        if (answer.task === null && answer.state === null)
+          result.textContent = "本项目结项记录中未找到该请求。未重发。";
+        else if (/^[a-f0-9]{32}$/.test(answer.task) && ["accepted", "cancelled"].includes(answer.state))
+          result.textContent = "原单 " + answer.task + " · " + labels[answer.state] + "。未重发。";
+        else throw Error();
+      } catch {
+        result.textContent = "无法核对结项记录或请求内容，请保留编号。未重发。";
+      }
+    });
+    box.append(result);
+  }
+  button(box, "清空结项前的本页输入", () => {
+    if (!confirm("清空这个已结项项目的本页输入及待核对编号？已登记的任务仍保留。")) return;
+    if (pending && draft === pending) draft = undefined;
+    calculationInputs.delete(selected.project);
+    box.remove();
+    focusSection(card);
+  });
+  card.append(box);
+}
+
 function projectPicker(list, projects, tasks) {
   const card = el("article", "", "card");
   card.id = "projectPicker";
@@ -191,7 +236,10 @@ function projectPicker(list, projects, tasks) {
     card.append(el("strong", "当前项目 " + selected.project +
       (selected.state === "closed" ? " · 已结项，只读" : " · 进行中")),
       el("small", selected.accepted + " 项已验收，共 " + selected.tasks + " 项"));
-    if (selected.state === "closed" && selected.accepted) closedResults(card, selected);
+    if (selected.state === "closed") {
+      closedCalculationInput(card, selected);
+      if (selected.accepted) closedResults(card, selected);
+    }
     if (selected.blocked.length) card.append(el("small", "还有 " + selected.blocked.length + " 项需要处理，暂不能结项。"));
     else if (selected.state === "open") {
       button(card, "核对并结项", async () => {
