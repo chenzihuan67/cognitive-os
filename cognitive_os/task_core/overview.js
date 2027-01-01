@@ -665,6 +665,86 @@ function writingLibrary(card, editors) {
   card.append(library);
 }
 
+// Resolve links by full task identity in this snapshot, never by display prefix.
+function dialogueIndex(card, turns) {
+  const rows = new Map();
+  const children = new Map();
+  const byTask = new Map(turns.map(t => [t.task, t]));
+  for (const turn of turns) {
+    if (!turn.parent_task) continue;
+    const parent = byTask.get(turn.parent_task);
+    if (!parent || parent.thread_id !== turn.thread_id) continue;
+    if (!children.has(parent.task)) children.set(parent.task, []);
+    children.get(parent.task).push(turn);
+  }
+  function description(t) {
+    return (labels[t.state] || t.state) + " · " + t.task.slice(0, 8) +
+      " · " + [...t.prompt].slice(0, 30).join("");
+  }
+  function jump(container, label, target) {
+    const link = el("button", label);
+    link.addEventListener("click", () => focusSection(rows.get(target.task)));
+    container.append(link);
+  }
+  const finder = el("details", "");
+  finder.append(el("summary", "查找提问与回复 · " + turns.length + " 轮"));
+  const term = el("input", "");
+  term.type = "search";
+  term.setAttribute("aria-label", "对话原文或轮次编号");
+  term.placeholder = "按原文或编号查找";
+  const results = el("div", "", "row");
+  const count = el("small", "");
+  count.setAttribute("aria-live", "polite");
+  finder.append(term, count, results);
+  const size = 10;
+  function show(matches, offset) {
+    results.replaceChildren();
+    count.textContent = matches.length ? "共 " + matches.length + " 轮 · 第 " +
+      (offset / size + 1) + " 页，最近在前" : "没有匹配的轮次。";
+    for (const t of matches.slice(offset, offset + size)) {
+      jump(results, description(t), t);
+    }
+    function page(label, start) {
+      const btn = el("button", label);
+      btn.addEventListener("click", () => { show(matches, start); term.focus(); });
+      results.append(btn);
+    }
+    if (offset > 0) page("较新轮次", offset - size);
+    if (offset + size < matches.length) page("较早轮次", offset + size);
+  }
+  const recent = turns.slice().reverse();
+  term.addEventListener("input", () => {
+    const q = term.value.trim();
+    show(recent.filter(t => t.task.includes(q) || t.prompt.includes(q) || t.reply?.includes(q)), 0);
+  });
+  if (turns.length) {
+    show(recent, 0);
+    card.append(finder);
+  }
+  return (row, turn) => {
+    rows.set(turn.task, row);
+    row.setAttribute("aria-label", "对话轮次 " + turn.task);
+    row.setAttribute("role", "group");
+    if (turn.parent_task) {
+      const parent = byTask.get(turn.parent_task);
+      if (parent && parent.thread_id === turn.thread_id)
+        jump(row, "查看上轮 · " + parent.task.slice(0, 8), parent);
+      else row.append(el("small", "无法核对上轮，请刷新。"));
+    }
+    const replies = children.get(turn.task);
+    if (replies) {
+      const branches = el("details", "");
+      branches.append(el("summary", "直接追问 · " + replies.length + " 轮"));
+      for (const t of replies)
+        jump(branches, description(t), t);
+      row.append(branches);
+    }
+    const back = el("button", "返回对话查找");
+    back.addEventListener("click", () => { finder.open = true; term.focus(); });
+    row.append(back);
+  };
+}
+
 async function dialoguePanel(list) {
   const card = el("article", "", "card");
   card.id = "dialoguePanel";
@@ -887,10 +967,12 @@ async function dialoguePanel(list) {
   }
   const editors = new Map();
   if ((hres.turns || []).some(t => t.state === "accepted")) writingLibrary(card, editors);
+  const indexTurn = dialogueIndex(card, hres.turns || []);
   for (const turn of hres.turns || []) {
     const row = el("div", "", "row");
     row.dataset.dialogueTask = turn.task;
     row.dataset.dialogueState = turn.state;
+    indexTurn(row, turn);
     row.append(el("small", turn.model + " · " + (labels[turn.state] || turn.state) + " · " + turn.task.slice(0, 8)),
                el("p", turn.prompt));
     if (turn.reply) {

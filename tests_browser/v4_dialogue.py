@@ -119,6 +119,37 @@ def main():
             page.locator("#overviewRefresh").click()
             panel.locator("[data-dialogue-state=failed]").wait_for()
             assert prompt.input_value() == "未提交草稿"
+            parent = panel.locator("[data-dialogue-state=accepted]")
+            failed = panel.locator("[data-dialogue-state=failed]")
+            sibling = panel.locator('[data-dialogue-state=cancelled]').filter(has_text="登记确认测试")
+            page.set_viewport_size({"width": 320, "height": 740})
+            parent.get_by_text("直接追问 · 2 轮").click()
+            parent.get_by_role("button", name="第二轮").press("Enter")
+            expect(failed).to_be_focused()
+            failed.get_by_role("button", name="查看上轮").click()
+            expect(parent).to_be_focused()
+            parent.get_by_role("button", name="登记确认测试").click()
+            expect(sibling).to_be_focused()
+            sibling.get_by_role("button", name="返回对话查找").click()
+            term = panel.get_by_role("searchbox", name="对话原文或轮次编号")
+            expect(term).to_be_focused()
+            finder = term.locator("..")
+            term.fill("回执 第一轮 / 第二轮")
+            expect(finder).to_contain_text("没有匹配的轮次")  # rejected content is absent
+            term.fill("第二轮")
+            finder.get_by_role("button").click()
+            expect(failed).to_be_focused()
+            failed.get_by_role("button", name="返回对话查找").click()
+            expect(term).to_have_value("第二轮")
+            term.fill("回执 第一轮")
+            finder.get_by_role("button").click()
+            expect(parent).to_be_focused()
+            term.fill(parent.get_attribute("data-dialogue-task"))
+            finder.get_by_role("button").click()
+            expect(parent).to_be_focused()
+            term.fill("[.*")
+            expect(finder).to_contain_text("没有匹配的轮次")
+            assert prompt.input_value() == "未提交草稿" and len(env.calls) == 2
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 840})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
@@ -177,6 +208,21 @@ def main():
             expect(panel.locator("[data-dialogue-state=failed]")).to_have_count(2)
             assert len(env.calls) == 3 and not env.core.resources("owner")
             assert env.core.attempt_record("owner", current["id"], record["id"])["stop_digest"] == proof
+            for i in range(11):
+                env.post("submit", request=f"{100+i:032x}", thread_id=f"lookup{i}",
+                         prompt=f"定位样本 <em>{i}</em>", deadline=env.until)
+            page.reload()
+            panel.get_by_text("查找提问与回复", exact=False).click()
+            term.fill("定位样本")
+            expect(finder).to_contain_text("共 11 轮 · 第 1 页")
+            expect(finder.locator("em")).to_have_count(0)
+            finder.get_by_role("button", name="较早轮次").click()
+            expect(finder).to_contain_text("共 11 轮 · 第 2 页")
+            finder.get_by_role("button", name="定位样本 <em>0</em>").click()
+            expect(panel.locator("[data-dialogue-task]:focus > p").first).to_have_text("定位样本 <em>0</em>")
+            finder.get_by_role("button", name="较新轮次").click()
+            expect(finder).to_contain_text("共 11 轮 · 第 1 页")
+            assert len(env.calls) == 3
         finally:
             browser.close()
     print("V4_DIALOGUE_BROWSER_OK")
