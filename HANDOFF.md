@@ -1975,6 +1975,12 @@ tests.v4_local_model 仅复开同提交 Linux 实验目录，按请求号登记�
 
 关联原需求 02,15,16,30,37,38,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-30h / 28h · 复用旧 OCR 进行候选核对
+
+png_text 复用旧受限进程，固定语言数据摘要，保留像素范围与候选标识。核对原件、行序、坐标与独立转录的 UTF-8 摘要，行间 LF，末尾不加换行。requirements-ocr-lab.txt 环境设置 V4_TEST_TESSDATA 为已核验的三语公开目录，test_v4_png_text、test_file_ocr、test_ocr_batch、test_independent_ocr 共 29 项通过，含原生英文合成 PNG 与禁用工作进程的离线重放。仅适配器，不证明正文事实、其他图像精度或收录完成。
+
+关联原需求 01,06,07,09,10,19,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 bd3e4af1c9d2090d99598663bbfd9e1807c92071。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30/28 复核原 OCR 候选进入统一资料任务的边界。
+上一笔已回读提交 d80b1cf59da09c50b35be0ea2c0c2a177d4ebb30。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30/29 绑定统一资料任务、验收和冷备。
