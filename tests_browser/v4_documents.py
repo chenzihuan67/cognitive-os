@@ -144,9 +144,34 @@ def main():
             page.once("dialog", lambda d: d.dismiss())
             click("停用这条经验")
             expect(panel).to_contain_text("先核对原件")
+            phrase.fill("先核对")
+            click("查找经验")
+            click("查看这条经验")
+            retirements = []
+            def lose_stop(route):
+                args = route.request.post_data_json.get("args", {})
+                if args.get("operation") != "retire_study":
+                    route.continue_()
+                    return
+                retirements.append(args)
+                if len(retirements) == 2:
+                    assert route.fetch().ok
+                route.abort()
+            page.route("**/api", lose_stop)
+            page.once("dialog", lambda d: d.accept())
+            click("停用这条经验")
+            expect(page.locator("#connection")).to_contain_text("经验停用未确认")
+            expect(panel).not_to_contain_text("先核对原件")
+            expect(phrase).to_have_value("")
+            assert len(retirements) == 1
+            click("查看保留的经验")
+            expect(panel).to_contain_text("先核对原件")
             page.once("dialog", lambda d: d.accept())
             click("停用这条经验")
             expect(panel).to_contain_text("经验已停用")
+            expect(page.locator("#connection")).to_contain_text("已核对清场经验的停用回执，未重发")
+            assert len(retirements) == 2 and retirements[0] == retirements[1]
+            page.unroute("**/api", lose_stop)
             page.reload()
             expect(panel.get_by_role("button", name="查看保留的经验")).to_have_count(0)
             panel.get_by_text("查找已清场的学习经验", exact=True).click()

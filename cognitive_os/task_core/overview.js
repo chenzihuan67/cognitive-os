@@ -2090,6 +2090,10 @@ async function documentsPanel(list) {
       serial++;
       hits.replaceChildren();
     }
+    card.addEventListener("retire-study", () => {
+      phrase.value = "";
+      resetStudy();
+    });
     phrase.addEventListener("input", resetStudy);
     study.addEventListener("toggle", () => { if (!study.open) resetStudy(); });
     async function findStudy(page=1, snapshot) {
@@ -3679,8 +3683,24 @@ async function documentsPanel(list) {
           const noteDigest = await sha(new TextEncoder().encode(data.note));
           button(retained, "停用这条经验", async () => {
             if (!confirm("停止本版本的查看和检索？本操作不可撤销。保留历史核验记录，旧版程序、已有副本及已打开的页面仍可能显示内容。")) return;
-            await changeDoc({operation:"retire_study", task, input_hash:doc.input_hash,
-              artifact_digest:doc.artifact_digest, note_digest:noteDigest, confirmed:true});
+            retained.replaceChildren();
+            card.dispatchEvent(new Event("retire-study"));
+            const ref = {task, input_hash:doc.input_hash, artifact_digest:doc.artifact_digest, note_digest:noteDigest};
+            const matches = result => result?.task === task && result.retired === true;
+            let recovered = false;
+            try {
+              if (!matches(await post({operation:"retire_study", ...ref, confirmed:true}))) throw Error();
+            } catch {
+              try {
+                if (!matches(await post({operation:"check_retirement", ...ref}))) throw Error();
+                recovered = true;
+              } catch {
+                status.textContent = "经验停用未确认，已收起当前内容。请刷新核对，未自动重发。";
+                return;
+              }
+            }
+            await reload();
+            if (recovered) status.textContent = "已核对清场经验的停用回执，未重发。";
           });
         });
         button(row, "收起保留的经验", async () => { retained.textContent = ""; });

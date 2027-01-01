@@ -51,7 +51,15 @@ class Clearance(unittest.TestCase):
             command()
         self.assertEqual(docs.command(self.core.path, args)["note"], "verify source first")
         search = docs.find_study_notes(self.core.path, "verify")
+        lookup = dict(args, operation="check_retirement", note_digest=retire["note_digest"])
+        with self.assertRaises(PermissionError):
+            docs.command(self.core.path, lookup)
         self.assertTrue(command()["retired"])
+        with patch.object(docs, "_owner_core", side_effect=AssertionError("opened a writer")):
+            self.assertEqual(docs.command(self.core.path, lookup), {"task": first["task"], "retired": True})
+            for field in ("input_hash", "artifact_digest", "note_digest"):
+                with self.assertRaises(PermissionError):
+                    docs.command(self.core.path, dict(lookup, **{field:"0"*64}))
         with self.assertRaises(PermissionError):
             command()
         with self.assertRaises(PermissionError):

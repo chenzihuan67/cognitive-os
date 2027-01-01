@@ -936,9 +936,27 @@ def _offered(path, doc, offers):
 def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), trusted_xlsx=frozenset()):
     if type(args) is not dict:
         raise ValueError("invalid command")
-    core = _owner_core(path)
     op = args.get("operation")
     from .control import _fields
+    if op == "check_retirement":
+        _fields(args, "task", "input_hash", "artifact_digest", "note_digest")
+        task = identifier(args["task"])
+        if path is None or existing(path.parent.parent / "instance.toml") != path:
+            raise PermissionError("isolated authority required")
+        with selecting(path), readonly(path) as db:
+            if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
+                raise PermissionError("document workflow required")
+            info = read_record(db, path, *fetch(db, task))
+            if (not info.get("study_retired") or info["input_hash"] != args["input_hash"]
+                    or info["artifact_digest"] != args["artifact_digest"]):
+                raise PermissionError("retirement not verified")
+            receipt = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='study_retired'",
+                                 (task,)).fetchone()[0]
+            marker = json.loads(_read(_obj_path(path, "abstracts", task), receipt))
+            if digest(marker["abstract_note"].encode()) != args["note_digest"]:
+                raise PermissionError("wrong study note")
+            return dict(task=task, retired=True)
+    core = _owner_core(path)
     if op in ("result_list", "result_save", "result_withdraw", "result_restore", "result_download"):
         from . import results
         return results.command(core, args)
