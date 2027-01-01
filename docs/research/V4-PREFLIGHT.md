@@ -140,7 +140,7 @@ python3 -B -m tests.probe_v4_cold_replay --offline-research-copy "$PACKAGE" "$AN
 
 救援副本可能结构完整却含有未决尝试。核对 `counts.execution` 中的尝试总数、各类停机回执数、未决尝试数与占用租约数。一次尝试可能占用多个资源。`needs_stop_verification` 为真时保持隔离，不能重发、放行升级或直接释放租约。后续副本中的已核实停机不能追溯改变较早的救援副本。即使为假，也要另查待验收任务、授权和设备现况。[成长记录计数](E3-WINDOWS-3090-HANDOFF-A10.md) 见附录 38f。另查 [附录 53j / 58l](E3-WINDOWS-3090-HANDOFF-A10.md) 的满额停用计数。若 counts.growth.reserved_exits 非零，449e0cc 不能恢复该副本，不能用旧副本覆盖当前停用决定。
 
-### 单独核对异常终态
+### 单独核对异常终态及会话限额观察
 
 仅限已获准的离线合成记录。使用独立留存的整个输入原始字节摘要。单个 JSON 对象最多 256 KiB，只有 binding 和 event。不要提交输入或错误正文。
 
@@ -150,7 +150,9 @@ python3 -B -S -m cognitive_os.task_core.offline_terminal --digest "$DIGEST" < "$
 
 Codex 的 binding 仅含 protocol（codex）、thread_id 和 turn_id。event 只接受固定 v2 的 turn/completed 失败或中断子集，itemsView 为 notLoaded。固定 schema 探针共验 48 条，含 21 条异常。明确区分推理钩子拒绝、策略限制、沙箱错误、回滚失败等九种失败代码，不会据此重试。对 HTTP 连接失败、流连接失败、流断开和重试耗尽四个对象分别校验命名分支。即使 HTTP 为 200，流断开仍不接受文本。支持范围见 tests/test_v4_terminal.py。输出只用于说明本条终态，退出码 0 表示诊断成立。它不验证投递、实际费用、未载入操作、任务完成或停止，不释放租约，也不重试或切换账号。正式文本核对仍拒收这些记录。
 
-Claude 的 binding 仅含 protocol（claude）、session_id、prompt_id、result_uuid。event 为单条 SDK result，核对唯一用户消息和结果编号。异常识别范围包括 aborted_streaming、aborted_tools、max_turns、无终止原因与 HTTP 错误码的 error_max_budget_usd、api_error（可缺少 HTTP 状态）和带 4xx/5xx 状态的错误。即便 subtype 为 success，is_error 为真时仍按错误处理。固定 SDK 探针通过消息解析器验证七条合成异常样本和一条工具延后样本的字段，不代表真实 CLI 的全部输出形式。结果事件不能单独证明使用了哪个模型。另支持 deferred_tool_use 的严格子集，要求原工具调用具备编号、名称与对象参数，外层 success、无错误、无结果和终止原因。只报告 deferred，不显示工具与入参，也不执行、恢复或视作停止证明。
+Claude 结果事件的 binding 仅含 protocol（claude）、session_id、prompt_id、result_uuid。event 为单条 SDK result，核对唯一用户消息和结果编号。异常识别范围包括 aborted_streaming、aborted_tools、max_turns、无终止原因与 HTTP 错误码的 error_max_budget_usd、api_error（可缺少 HTTP 状态）和带 4xx/5xx 状态的错误。即便 subtype 为 success，is_error 为真时仍按错误处理。固定 SDK 探针通过消息解析器验证七条合成异常样本和一条工具延后样本的字段，不代表真实 CLI 的全部输出形式。结果事件不能单独证明使用了哪个模型。另支持 deferred_tool_use 的严格子集，要求原工具调用具备编号、名称与对象参数，外层 success、无错误、无结果和终止原因。只报告 deferred，不显示工具与入参，也不执行、恢复或视作停止证明。
+
+Claude 的 rate_limit_event 另用 protocol（claude）、session_id、event_id 绑定会话及 uuid，不能带提示编号或结果编号。使用上方同一离线命令。输出 status 为 observation，category 为 session_rate_limit。reported_limit 只显示通知中提供的状态、窗口、使用比例、重置时间与超额状态和重置时间，不回显自由文本。三种状态 allowed、allowed_warning、rejected 均不授予执行或超额付费权限，也不证明具体任务的提交、停止或剩余额度。仅接受单条有独立摘要的观察，不将其混入成功结果。
 
 两端预算终止统一标记 budget_or_usage_limit。limit_code 保留指定的六种 Codex 限额代码之一或 Claude 查询预算终止类型。只提示核查原有授权和额度，实际扣费未知，不能据此恢复派发。
 

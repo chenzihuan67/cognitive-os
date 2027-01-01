@@ -1,4 +1,4 @@
-"""Read-only diagnosis of a pinned non-success terminal event. Never a task receipt."""
+"""Read-only diagnosis of a pinned non-success terminal event or session limit observation. Never a task receipt."""
 import json
 import sys
 
@@ -107,6 +107,37 @@ def claude(event, binding):
     return CLAUDE_REVISION, "failed", "max_turns"
 
 
+def _limit_observation(event, binding):
+    """A session signal has no prompt attribution and is never a terminal result."""
+    require(set(binding) == {"protocol", "session_id", "event_id"})
+    require(set(event) == {"type", "session_id", "uuid", "rate_limit_info"}
+            and identifier(binding["session_id"]) == event["session_id"]
+            and identifier(binding["event_id"]) == event["uuid"])
+    info = event["rate_limit_info"]
+    statuses = ("allowed", "allowed_warning", "rejected")
+    require(type(info) is dict and info.get("status") in statuses
+            and set(info) <= {"status", "resetsAt", "rateLimitType", "utilization",
+                               "overageStatus", "overageResetsAt", "overageDisabledReason"})
+    values = {"status": info["status"]}
+    for key in ("resetsAt", "overageResetsAt"):
+        if info.get(key) is not None:
+            values[key] = _nonnegative_int64(info[key])
+    window = info.get("rateLimitType")
+    if window is not None:
+        require(window in ("five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet", "overage"))
+        values["rateLimitType"] = window
+    used = info.get("utilization")
+    if used is not None:
+        require(type(used) in (int, float) and 0 <= used <= 1)
+        values["utilization"] = used
+    if info.get("overageStatus") is not None:
+        require(info["overageStatus"] in statuses)
+        values["overageStatus"] = info["overageStatus"]
+    reason = info.get("overageDisabledReason")
+    require(reason is None or type(reason) is str)
+    return values
+
+
 def diagnose(raw, expected_digest):
     check_hash(expected_digest)
     require(type(raw) is bytes and 0 < len(raw) <= LIMIT and digest(raw) == expected_digest)
@@ -116,11 +147,17 @@ def diagnose(raw, expected_digest):
     require(type(binding) is dict and type(event) is dict)
     protocol = binding.get("protocol")
     require(protocol in ("codex", "claude"))
-    parser = codex if protocol == "codex" else claude
-    revision, status, category = parser(event, binding)
+    if protocol == "claude" and event.get("type") == "rate_limit_event":
+        observation = _limit_observation(event, binding)
+        revision, status, category = CLAUDE_REVISION, "observation", "session_rate_limit"
+    else:
+        parser = codex if protocol == "codex" else claude
+        revision, status, category = parser(event, binding)
     report = dict(protocol=protocol, revision=revision, status=status, category=category, offline=True,
                 text_accepted=False, stop_verified=False, delivery_verified=False, actual_cost=None,
                 authority="none", automatic_retry=False)
+    if category == "session_rate_limit":
+        report["reported_limit"] = observation
     if category == "budget_or_usage_limit":
         report["limit_code"] = (event["subtype"] if protocol == "claude" else
                                 event["params"]["turn"]["error"]["codexErrorInfo"])
@@ -129,13 +166,13 @@ def diagnose(raw, expected_digest):
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description="核对离线异常终态，不确认停机、不重试、不切换账号。")
+    parser = argparse.ArgumentParser(description="核对离线异常终态或会话限额观察，不确认停机、不重试、不切换账号。")
     parser.add_argument("--digest", required=True)
     options = parser.parse_args()
     try:
         report = diagnose(sys.stdin.buffer.read(LIMIT + 1), options.digest)
     except (ValueError, TypeError, KeyError):
-        print("终态未能核对，请检查独立摘要、归属及记录格式。", file=sys.stderr)
+        print("记录未能核对，请检查独立摘要、归属及记录格式。", file=sys.stderr)
         return 1
     print(json.dumps(report, sort_keys=True))
     return 0

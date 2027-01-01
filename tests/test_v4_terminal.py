@@ -62,7 +62,53 @@ def claude_deferred():
                 deferred_tool_use=dict(id="tool-event", name="fixture_only", input={"value": "private"}))
 
 
+def claude_limit(status="allowed_warning", window="five_hour"):
+    return dict(type="rate_limit_event", session_id="fixture-session", uuid="fixture-limit",
+                rate_limit_info=dict(status=status, resetsAt=1900000000, utilization=0.85,
+                                     rateLimitType=window, overageStatus="rejected",
+                                     overageResetsAt=1900100000, overageDisabledReason="private"))
+
+
 class Terminal(unittest.TestCase):
+    def test_limit_notice_neither_finishes_a_task_nor_grants_spending(self):
+        binding = dict(protocol="claude", session_id="fixture-session", event_id="fixture-limit")
+
+        def wrap(event, **changes):
+            return encode([dict(binding=dict(binding, **changes), event=event)])
+
+        for status in ("allowed", "allowed_warning", "rejected"):
+            for window in ("five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet", "overage"):
+                event = claude_limit(status, window)
+                report = check(wrap(event))
+                self.assertEqual(report["status"], "observation")
+                self.assertEqual(report["category"], "session_rate_limit")
+                self.assertEqual(report["reported_limit"], {k: v for k, v in event["rate_limit_info"].items()
+                                                             if k != "overageDisabledReason"})
+                self.assertFalse(any(report[k] for k in ("stop_verified", "automatic_retry", "delivery_verified",
+                                                         "text_accepted")))
+                self.assertEqual(report["authority"], "none")
+                self.assertIsNone(report["actual_cost"])
+                self.assertNotIn("private", str(report))
+                self.assertNotIn("fixture", str(report))
+        short = dict(claude_limit(), rate_limit_info={"status": "rejected"})
+        self.assertEqual(check(wrap(short))["reported_limit"], {"status": "rejected"})
+        for change in (dict(event_id="other"), dict(session_id="other"), dict(prompt_id="unexpected")):
+            with self.assertRaises(ValueError):
+                check(wrap(short, **change))
+        for bad in (dict(status="other"), dict(overageStatus="auto"), dict(utilization=True),
+                    dict(utilization=1.1), dict(utilization=-0.1), dict(rateLimitType="other"),
+                    dict(overageDisabledReason={}), dict(resetsAt=-1), dict(overageResetsAt=True),
+                    dict(retry=True)):
+            event = claude_limit()
+            event["rate_limit_info"].update(bad)
+            with self.assertRaises(ValueError):
+                check(wrap(event))
+        raw = wrap(claude_limit())
+        proc = subprocess.run([sys.executable, "-B", "-S", "-m", "cognitive_os.task_core.offline_terminal",
+                               "--digest", digest(raw)], input=raw, capture_output=True, check=True, timeout=10)
+        self.assertEqual(json.loads(proc.stdout), check(raw))
+        self.assertNotIn(b"private", proc.stdout + proc.stderr)
+
     def test_denials_and_deferred_calls_never_authorize_continuation(self):
         for code in BLOCK_CODES:
             event = codex_terminal(code=code)

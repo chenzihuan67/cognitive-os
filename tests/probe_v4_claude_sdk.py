@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from cognitive_os.task_core.offline_receipts import CLAUDE_REVISION
 from tests.test_v4_offline_receipts import claude_fixture, claude_identified, claude_metered, encode
 
-from tests.test_v4_terminal import claude_budget, claude_terminal, claude_deferred
+from tests.test_v4_terminal import claude_budget, claude_terminal, claude_deferred, claude_limit
 
 FILES = {
     "_errors.py": "3ea0d39326f9cd3b4789e4fcebb2573a55ee2c403d0dac9bfe1a4d06c9bd7a4b",
@@ -20,7 +20,7 @@ CHECK = """
 import json, sys
 sys.path.insert(0, ".")
 from sdk._internal.message_parser import parse_message
-from sdk.types import AssistantMessage, ResultMessage, TextBlock
+from sdk.types import AssistantMessage, ResultMessage, TextBlock, RateLimitEvent
 a, b, identified, result, metered, summary, *failures = [parse_message(json.loads(line)) for line in sys.stdin.buffer]
 assert isinstance(a, AssistantMessage) and isinstance(b, ResultMessage)
 assert isinstance(a.content[0], TextBlock) and a.content[0].text == b.result
@@ -30,7 +30,14 @@ assert result.total_cost_usd == 0.25 and result.user_message_uuids == identified
 assert metered.usage["input_tokens"] == 30 and summary.usage["input_tokens"] == 100
 assert summary.model_usage["fixture"]["cacheReadInputTokens"] == 12
 assert summary.model_usage["fixture"]["webSearchRequests"] == 0
-assert all(isinstance(r, ResultMessage) and r.uuid == "result-event" for r in failures)
+assert all(isinstance(r, ResultMessage) and r.uuid == "result-event" for r in failures[:-3])
+for status in ("rejected", "allowed_warning", "allowed"):
+    event = failures.pop()
+    assert isinstance(event, RateLimitEvent) and event.uuid == "fixture-limit" and event.session_id == "fixture-session"
+    info = event.rate_limit_info
+    assert info.status == status and info.rate_limit_type == "five_hour" and info.utilization == 0.85
+    assert info.resets_at == 1900000000 and info.overage_resets_at == 1900100000
+    assert info.overage_status == "rejected" and info.overage_disabled_reason == "private"
 paused = failures.pop()
 tool = paused.deferred_tool_use
 assert tool.id == "tool-event" and tool.name == "fixture_only" and tool.input == {"value":"private"}
@@ -58,7 +65,8 @@ def main(source):
                        input=encode(claude_fixture() + claude_identified() + claude_metered() +
                                     [claude_terminal(r) for r in ("aborted_streaming", "aborted_tools",
                                                                   "max_turns", "completed", "api_error")] +
-                                    [dict(claude_terminal("api_error"), api_error_status=529), claude_budget(), claude_deferred()]),
+                                    [dict(claude_terminal("api_error"), api_error_status=529), claude_budget(), claude_deferred()] +
+                                    [claude_limit(s) for s in ("allowed", "allowed_warning", "rejected")]),
                        timeout=10, check=True)
     print("CLAUDE_SDK_FIXTURE_OK", CLAUDE_REVISION)
 

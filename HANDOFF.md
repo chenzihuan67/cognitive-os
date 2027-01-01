@@ -2749,6 +2749,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 02,15,16,18,20,23,24,25,27,28,30,37,42,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-20i / 22j · 会话限额观察独立于任务结果
+
+核对固定 SDK 的 RateLimitEvent，独立摘要绑定会话和事件，报告区分 allowed、allowed_warning 和 rejected。只读结构化计数与时间，屏蔽自由文本，不归属单条提示，不确认停止、授权消费或触发重试。固定 SDK 三状态解析通过。terminal、offline_receipts、handoff 38 项通过，含五窗口、越界数值、归属冲突及独立进程回读。未登录、未连接真实账户。
+
+关联原需求 02,18,20,24,25,27,28,30,37,42,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 f888903b93dea933f891e05e4d0908b299cc1d33。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核验 Claude SDK 的限额状态通知与离线接力边界。
+上一笔已回读提交 da16d1753b0ca2748cea47d9cadd3414e5a50bc7。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续工作台真实资料与认知检索、反馈以及恢复边界。
