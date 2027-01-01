@@ -535,6 +535,23 @@ class Retrieval(unittest.TestCase):
             self.assertEqual((result["nearest"], result["bayes"], result["advice"]), (verdict, verdict, expected))
             self.assertNotIn(marker, str(result))
             self.assertFalse(result["automatic_application"])
+        self.assertEqual(check("IR 猫咪")["neighbors"], {})
+        ties = check("IR 红外")["neighbors"]
+        self.assertEqual(ties, {"unrelated": [
+            dict(position=i, common=1, total=3) for i, label in enumerate(train) if not label["relevant"]]})
+        tied = check("IR ran 红外")
+        self.assertIsNone(tied["nearest"])
+        self.assertEqual(tied["advice"], "clarify")
+        self.assertEqual({key: [(r["common"], r["total"]) for r in rows]
+                          for key, rows in tied["neighbors"].items()},
+                         {"relevant": [(2, 10)], "unrelated": [(1, 5), (1, 5)]})
+        mixed = check("IR ranking 红外")
+        self.assertEqual(set(mixed["neighbors"]), {"relevant", "unrelated"})
+        self.assertNotIn("ranking", str(mixed))
+        for group, rows in mixed["neighbors"].items():
+            for row in rows:
+                self.assertEqual(train[row["position"]]["relevant"], group == "relevant")
+                self.assertEqual(set(row), {"position", "common", "total"})
         incidental = check("IR 猫咪 " + marker)
         self.assertNotIn(marker, str(incidental))
         self.assertTrue(incidental["nearest"] and incidental["bayes"])

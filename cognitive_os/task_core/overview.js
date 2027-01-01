@@ -875,6 +875,7 @@ function termCheck(review, prompt, saved, model) {
         expected:note.entry_digest, draft});
       if (serial !== stamp || fragment() !== draft) return;
       result.textContent = "本机试算 · " + draftAdvice(note, trial);
+      draftNeighbors(result, note, trial);
       const previous = note.edits?.at(-1);
       if (note.feedback.method === "bigrams_cells_v1" && previous?.feedback?.method === note.feedback.method) {
         button(result, writing ? "对比两版选段建议" : "对比两版提问建议", async () => {
@@ -2486,6 +2487,58 @@ async function modelCenterPanel(list) {
   list.append(card);
 }
 
+function locationName(location) {
+  if (location.kind === "ocr_candidate") return "OCR 候选 · " + location.language +
+    (location.spacing ? " · 已按参考核对空格" : "") +
+    " · 行 " + location.line + " · 原图像素框 " + location.bbox.join(", ");
+  if (location.sheet) return "工作表 " + location.sheet + " · 行 " + location.row;
+  if (location.block) return "正文块 " + location.block + (location.row ? " · 表格行 " + location.row : " · 段落");
+  if (location.page) return "第 " + location.page + " 页";
+  return location.record ? "记录 " + location.record : "行 " + location.line;
+}
+
+function draftNeighbors(container, note, trial) {
+  const evidence = el("details", "");
+  evidence.append(el("summary", "核对草稿近邻依据"),
+    el("small", "去掉别名后，各组列出最相似的并列原件。分数是共同双字数除以双方去重后的双字总数。两组同分时近邻不判断。这里只解释近邻，不代表贝叶斯权重。"));
+  const source = el("div", "");
+  let serial = 0;
+  evidence.addEventListener("toggle", () => {
+    if (!evidence.open) {
+      serial++;
+      source.replaceChildren();
+    }
+  });
+  for (const [key, name] of [["relevant", "相关"], ["unrelated", "误中"]]) {
+    const matches = trial.neighbors[key] || [];
+    if (!matches.length) evidence.append(el("small", name + "组无共同双字"));
+    for (const {position, common, total} of matches) {
+      const relevant = key === "relevant";
+      if (!Number.isInteger(position) || note.feedback.labels[position]?.relevant !== relevant) throw Error();
+      button(evidence, "草稿" + name + "组第 " + (position+1) + " 条 · " + common + "/" + total, async () => {
+        const stamp = ++serial;
+        const current = () => evidence.isConnected && evidence.open && stamp === serial;
+        source.replaceChildren();
+        try {
+          const row = await request("sourceNote", {operation:"review_label", id:note.id,
+            expected:note.entry_digest, position});
+          if (!current()) return;
+          if (row.position !== position || row.relevant !== relevant) throw Error();
+          const c = row.citation;
+          source.append(el("strong", name + " · " + c.source_label + " · " + c.version + " · " + locationName(c.location)),
+            el("p", JSON.stringify(c.original)));
+        } catch {
+          if (!current()) return;
+          source.textContent = "标注或原件未核对，请刷新后重新试算。";
+        }
+        focusSection(source);
+      });
+    }
+  }
+  evidence.append(source);
+  container.append(evidence);
+}
+
 function draftAdvice(note, r) {
   const label = v => v === null ? "不确定" : v ? "相关" : "可能另有所指";
   const hints = {expand:"可考虑写出全称「" + note.retrieval.term + "」，请核实。",
@@ -2509,15 +2562,6 @@ async function documentsPanel(list, revisions) {
     return field;
   }
   const {documents, png_offered:pngOffered, pdf_offered:pdfOffered, docx_offered:docxOffered, xlsx_offered:xlsxOffered} = await post({operation:"list", summary:true});
-  function locationName(location) {
-    if (location.kind === "ocr_candidate") return "OCR 候选 · " + location.language +
-      (location.spacing ? " · 已按参考核对空格" : "") +
-      " · 行 " + location.line + " · 原图像素框 " + location.bbox.join(", ");
-    if (location.sheet) return "工作表 " + location.sheet + " · 行 " + location.row;
-    if (location.block) return "正文块 " + location.block + (location.row ? " · 表格行 " + location.row : " · 段落");
-    if (location.page) return "第 " + location.page + " 页";
-    return location.record ? "记录 " + location.record : "行 " + location.line;
-  }
   function showUnits(parent, units, name, rawLines) {
     const append = (where, unit) => {
       if (unit.location.spacing && rawLines) {
@@ -4343,6 +4387,7 @@ async function documentsPanel(list, revisions) {
               const r = await request("sourceNote", {operation:"check_draft", ...ref, draft:text});
               if (sample.value !== text) return;
               advice.textContent = draftAdvice(note, r);
+              draftNeighbors(advice, note, r);
             } catch {
               if (sample.value === text) advice.textContent = "请使用含别名、不含全称的新上下文，并核对标注是否仍有效。";
             }

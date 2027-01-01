@@ -853,13 +853,17 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
             raise ValueError("ambiguous alias required")
         tokens = frozenset(features(draft))
         bayes, overlap = _draft_check(training, tokens)
-        nearest = predict((None, None), tokens)
+        # Positions refer only to the frozen version used for this draft.
+        # Return counts, never the draft, feature strings or source text.
+        explain = {key: pos for pos, key in enumerate(training)}
+        neighbors = {}
+        nearest = predict((None, None), tokens, neighbors)
         # Guard against incidental fragments in otherwise unrelated draft text.
         # A conservative editor policy, not a calibrated confidence estimate.
         enough = 4 * overlap >= len(tokens)
         advice = ("expand" if nearest else "other_meaning") if (
             enough and nearest is not None and nearest == bayes) else "clarify"
-        return dict(nearest=nearest, bayes=bayes, overlap=overlap, total=len(tokens), advice=advice,
+        return dict(nearest=nearest, neighbors=neighbors, bayes=bayes, overlap=overlap, total=len(tokens), advice=advice,
                     automatic_application=False)
 
     counts = dict(correct=0, missed=0, false_positive=0, uncertain=0)

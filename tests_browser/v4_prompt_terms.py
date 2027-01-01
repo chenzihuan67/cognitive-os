@@ -53,6 +53,9 @@ def main():
                 expect(panel).not_to_contain_text("本机试算 ·")
                 click("核对输入框用词")
                 expect(panel).to_contain_text("可考虑写出全称")
+                panel.get_by_text("核对草稿近邻依据", exact=True).click()
+                panel.get_by_role("button", name="草稿相关组第").first.press("Enter")
+                expect(panel.locator("div:focus")).to_contain_text("IR ranking")
                 page.once("dialog", lambda dialog: dialog.accept())
                 click("对比两版提问建议")
                 expect(panel).to_contain_text("上一版建议 ·")
@@ -80,6 +83,9 @@ def main():
             editor.evaluate("(el,n) => el.setSelectionRange(0,n)", len(question))
             click("核对选段用词")
             expect(row).to_contain_text("可考虑写出全称")
+            row.get_by_text("核对草稿近邻依据", exact=True).click()
+            row.get_by_role("button", name="草稿相关组第").first.press("Enter")
+            expect(row.locator("div:focus")).to_contain_text("IR ranking")
             page.once("dialog", lambda dialog: dialog.dismiss())
             click("对比两版选段建议")
             expect(row).not_to_contain_text("上一版建议 ·")
@@ -94,6 +100,9 @@ def main():
             assert len(env.calls) == 1 and env.core.path.read_bytes() == before
             stopped = note(operation="stop_feedback", id=rule["id"], expected=saved["entry_digest"],
                  reason="撤回测试", confirmed=True)
+            panel.get_by_text("核对草稿近邻依据", exact=True).click()
+            panel.get_by_role("button", name="草稿误中组第").first.click()
+            expect(panel.locator("div:focus")).to_contain_text("标注或原件未核对")
             click("核对输入框用词")
             expect(panel).to_contain_text("请核对标注是否仍有效")
             assert len(env.calls) == 1
