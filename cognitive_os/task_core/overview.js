@@ -3232,16 +3232,66 @@ async function documentsPanel(list, revisions) {
     const hits = el("div", "");
     hits.setAttribute("aria-live", "polite");
     let serial = 0;
-    function resetStudy() {
+    const chosen = new Map();
+    const pair = el("div", "", "row");
+    const evidence = el("div", "", "fields");
+    evidence.setAttribute("aria-live", "polite");
+    function presentPair() {
+      pair.replaceChildren();
+      evidence.replaceChildren();
+      if (!chosen.size) return;
+      pair.append(el("small", "可跨页选择两条。只对照本人记录，文字差异不能证明结论矛盾或相互印证。"));
+      const rows = [...chosen.values()];
+      for (const item of rows) {
+        button(pair, "移除经验 " + item.source_label + " · " + item.version + " · " + item.task.slice(-8), () => {
+          chosen.delete(item.task);
+          presentPair();
+        });
+      }
+      if (rows.length !== 2) return;
+      button(pair, "重新核对并对照经验", async () => {
+        evidence.replaceChildren();
+        const stamp = serial;
+        const refs = rows.map(({task,input_hash,artifact_digest}) => ({task,input_hash,artifact_digest}));
+        try {
+          const report = await post({operation:"compare_studies", refs});
+          if (stamp !== serial || !study.open || !study.isConnected) return;
+          if (report.read_only !== true || report.items.length !== 2 ||
+              report.items.some((v,i) => v.task !== refs[i].task || typeof v.note !== "string")) throw Error();
+          const [a,b] = report.items.map(item => Array.from(item.note));
+          const {start,end} = differingRange(a,b);
+          for (const [i,chars] of [a,b].entries()) {
+            const block = el("div", "");
+            const item = rows[i];
+            const content = el("p", "");
+            content.append(chars.slice(0,start).join(""), el("mark", chars.slice(start,chars.length-end).join("")),
+              chars.slice(chars.length-end).join(""));
+            block.append(el("strong", item.source_label + " · " + item.version + " · " + item.task.slice(-8)), content);
+            evidence.append(block);
+          }
+          evidence.append(el("small", start === a.length && start === b.length ? "两条经验文字相同。" :
+            "标出首处到末处差异之间的文字。"));
+        } catch {
+          if (stamp === serial) evidence.textContent = "无法同时核对两条经验，请检查停用和清场状态。";
+        }
+        focusSection(evidence);
+      });
+    }
+    function resetStudy(clearSelection=false) {
       serial++;
       hits.replaceChildren();
+      evidence.replaceChildren();
+      if (clearSelection === true) {
+        chosen.clear();
+        pair.replaceChildren();
+      }
     }
     study.addEventListener("clear-study", () => {
       phrase.value = "";
-      resetStudy();
+      resetStudy(true);
     });
-    phrase.addEventListener("input", resetStudy);
-    study.addEventListener("toggle", () => { if (!study.open) resetStudy(); });
+    phrase.addEventListener("input", () => resetStudy());
+    study.addEventListener("toggle", () => { if (!study.open) resetStudy(true); });
     async function findStudy(page=1, snapshot, browse=false) {
       resetStudy();
       const version = serial;
@@ -3274,6 +3324,15 @@ async function documentsPanel(list, revisions) {
             if (serial === version) body.textContent = "经验不可用，请核对清场或停用状态。";
           }
         });
+        button(row, "选作经验对照", () => {
+          if (!chosen.has(h.task) && chosen.size === 2) {
+            evidence.textContent = "请先移除一条已选经验。";
+            return;
+          }
+          chosen.set(h.task, h);
+          presentPair();
+          focusSection(pair);
+        });
         button(row, "定位清场记录", () => focusSection(card.querySelector('[data-document="' + h.task + '"]')));
         row.append(body);
         hits.append(row);
@@ -3286,7 +3345,7 @@ async function documentsPanel(list, revisions) {
       return findStudy(1, undefined, true);
     });
     study.append(el("small", "浏览从最近登记开始。只列已完成清场且未停用的记录，选中后才显示经验正文。"));
-    study.append(hits);
+    study.append(pair, evidence, hits);
     container.append(study);
     return study;
   }

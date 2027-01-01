@@ -140,6 +140,37 @@ def main():
             for draft in drafts:
                 expect(draft).to_have_value("未保存的写作片段")
             assert len(env.calls) == 2
+            page.unroute("**/api", lose)
+            second = Retrieval.accept(env, "review", "temporary-original-222", mode="temporary_study")
+            other_note = "先核对版本，再判断是否引用。"
+            info = docs.clear_originals(env.core, second, abstract_note=other_note, confirmed=True)
+            page.reload()
+            index.press("Enter")
+            picked = inside.get_by_role("button", name="选作经验对照")
+            for keyword in ("原件", "版本"):
+                inside.get_by_label("经验原文关键词").fill(keyword)
+                inside.get_by_role("button", name="查找经验").press("Enter")
+                picked.press("Enter")
+            expect(inside).not_to_contain_text(note)
+            expect(inside).not_to_contain_text(other_note)
+            before = env.core.path.read_bytes()
+            compare = inside.get_by_role("button", name="重新核对并对照经验")
+            compare.press("Enter")
+            expect(inside.locator("mark")).to_have_text(["原件", "版本"])
+            assert env.core.path.read_bytes() == before
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            from cognitive_os.task_core import digest
+            docs.command(env.core.path, dict(operation="retire_study", task=second, confirmed=True,
+                         input_hash=info["input_hash"], artifact_digest=info["artifact_digest"],
+                         note_digest=digest(other_note.encode())))
+            compare.press("Enter")
+            expect(inside).to_contain_text("无法同时核对两条经验")
+            expect(inside.locator("mark")).to_have_count(0)
+            expect(inside).not_to_contain_text(note)
+            expect(inside).not_to_contain_text(other_note)
+            index.press("Enter")
+            expect(compare).to_have_count(0)
+            assert len(env.calls) == 2
         finally:
             browser.close()
     print("V4_STUDY_REFERENCE_OK")

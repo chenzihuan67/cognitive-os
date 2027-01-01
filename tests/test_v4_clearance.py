@@ -193,6 +193,31 @@ class Clearance(unittest.TestCase):
         with self.assertRaises(PermissionError):
             docs.command(restored.path, ref)
 
+    def test_pair_requires_two_live_clearances_in_one_snapshot(self):
+        first, second = self.create("1"), self.create("2")
+        self.clear(first)
+        refs = [{key: item[key] for key in ("task", "input_hash", "artifact_digest")}
+                for item in (first, second)]
+        def compare(items):
+            return docs.command(self.core.path, dict(operation="compare_studies", refs=items))
+        with self.assertRaises(PermissionError):
+            compare(refs)
+        docs.clear_originals(self.core, second["task"], abstract_note="cross-check", confirmed=True)
+        before = self.core.path.read_bytes()
+        result = compare(refs)
+        self.assertEqual(result, dict(read_only=True, items=[
+            dict(task=first["task"], note="verify source first"), dict(task=second["task"], note="cross-check")]))
+        self.assertEqual(compare(refs[::-1])["items"], result["items"][::-1])
+        for bad in (refs[:1], refs*2, [refs[0]]*2, [refs[0], None],
+                    [refs[0], dict(refs[1], input_hash="0"*64)], [refs[1], dict(refs[0], artifact_digest="0"*64)]):
+            with self.assertRaises((ValueError, PermissionError)):
+                compare(bad)
+        self.assertEqual(before, self.core.path.read_bytes())
+        docs.command(self.core.path, dict(refs[1], operation="retire_study", confirmed=True,
+                                         note_digest=docs.digest(b"cross-check")))
+        with self.assertRaises(PermissionError):
+            compare(refs)
+
     def test_only_finished_studies_searchable_by_explicit_phrase(self):
         def find(query="VERIFY source", **kw):
             return docs.command(self.core.path, dict(operation="find_study_notes", query=query, **kw))

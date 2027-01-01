@@ -573,6 +573,33 @@ def _study_page(path, needle, page, snapshot):
     return dict(matches=matches, total=total, page=page, pages=pages, snapshot=token)
 
 
+def _compare_studies(path, refs):
+    """Resolve two explicit, committed experiences together. Never open an original."""
+    if type(refs) is not list or len(refs) != 2:
+        raise ValueError("two study references required")
+    for ref in refs:
+        if type(ref) is not dict or set(ref) != {"task", "input_hash", "artifact_digest"}:
+            raise ValueError("invalid study reference")
+        identifier(ref["task"])
+    if refs[0]["task"] == refs[1]["task"]:
+        raise ValueError("different studies required")
+    notes = []
+    with selecting(path), readonly(path) as db:
+        if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
+            raise PermissionError("isolated document workflow required")
+        for ref in refs:
+            task = ref["task"]
+            if not db.execute("SELECT 1 FROM events WHERE task=? AND kind='study_clearance'", (task,)).fetchone():
+                raise PermissionError("committed study required")
+            info = read_record(db, path, *fetch(db, task))
+            if (not info["originals_cleared"] or info.get("study_retired")
+                    or info["retention"] != "temporary_study"
+                    or any(info[key] != ref[key] for key in ref)):
+                raise PermissionError("study unavailable")
+            notes.append(dict(task=task, note=info["abstract_note"]))
+    return dict(items=notes, read_only=True)
+
+
 def study_note(path, task, *, input_hash, artifact_digest):
     """Return only the chosen abstract. An orphan marker is never a deletion permit."""
     with selecting(path):
@@ -1003,9 +1030,12 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         raise ValueError("invalid command")
     op = args.get("operation")
     from .control import _fields
-    if op in ("find_study_notes", "study_index", "study_note", "recall_study"):
+    if op in ("find_study_notes", "study_index", "study_note", "recall_study", "compare_studies"):
         if path is None or existing(path.parent.parent / "instance.toml") != path:
             raise PermissionError("isolated authority required")
+        if op == "compare_studies":
+            _fields(args, "refs")
+            return _compare_studies(path, args["refs"])
         if op == "study_index":
             _fields(args, optional=("page", "snapshot"))
             return _study_page(path, None, args.get("page", 1), args.get("snapshot"))
