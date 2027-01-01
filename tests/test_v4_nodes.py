@@ -172,6 +172,49 @@ Echo(registry, "a").execute_task(core, task, input_bytes=b"x")
             self.reg.register_principal(other)
         self.assertEqual(self.reg.quota_status("other")["used"], 2)
 
+    def test_local_budget_window_starts_at_dispatch_after_wait(self):
+        from unittest.mock import patch
+        stamp = [100]
+        reg = NodeRegistry(clock=lambda: stamp[0])
+        reg.register_principal(Principal("p", "local", max_budget_units=1, window_seconds=60))
+        reg.register_node(NodeRegistration("a", "p", ("cpu.digest.v1",), "local", self.pin))
+        driver = Echo(reg, "a")
+        task = self.ready("wait")
+        dispatch = self.core._dispatch
+
+        def delayed(*args):
+            result = dispatch(*args)
+            stamp[0] = 190
+            return result
+
+        with patch.object(self.core, "_dispatch", delayed):
+            driver.execute_task(self.core, task, input_bytes=b"x")
+        stamp[0] = 249
+        self.assertEqual(reg.quota_status("p")["used"], 1)
+        with self.assertRaises(QuotaExhaustedError):
+            reg.check_and_consume("a")
+        stamp[0] = 250
+        self.assertEqual(reg.quota_status("p")["used"], 0)
+
+    def test_local_clock_failure_inside_claim_rolls_back_before_send(self):
+        from unittest.mock import patch
+        for last in (99, float("nan")):
+            with self.subTest(last=last):
+                task = self.ready("invalid" if last == 99 else "nan")
+                stamps = iter((100, last, 100))
+                reg = NodeRegistry(clock=lambda: next(stamps))
+                reg.register_principal(Principal("p", "local"))
+                reg.register_node(NodeRegistration("a", "p", ("cpu.digest.v1",), "local", self.pin))
+                driver = Echo(reg, "a")
+                before = self.core.events("owner", task)
+                with patch.object(driver, "_invoke", wraps=driver._invoke) as sent:
+                    with self.assertRaises(PermissionError):
+                        driver.execute_task(self.core, task, input_bytes=b"x")
+                    sent.assert_not_called()
+                self.assertEqual(self.core.events("owner", task), before)
+                self.assertFalse(self.core.resources("owner"))
+                self.assertEqual(reg.quota_status("p")["used"], 0)
+
     def test_invalid_local_clock_cannot_erase_usage_or_dispatch(self):
         stamp = [100]
         reg = NodeRegistry(clock=lambda: stamp[0])

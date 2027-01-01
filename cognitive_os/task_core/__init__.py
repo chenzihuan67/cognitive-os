@@ -265,7 +265,7 @@ class Core:
                                node_capabilities=node_capabilities, node_limit=node_limit)
 
     def claim_dispatch(self, task, node, pin, *, data, session, capability, expected_revision=None,
-                       node_capabilities=None, node_limit=None, remeasure_pin=None):
+                       node_capabilities=None, node_limit=None, remeasure_pin=None, before_commit=None):
         """Only for prepared input. Optional host pin recheck, no driver I/O before commit."""
         with self._transaction() as db:
             ticket = self._claim(db, task, node, pin, capability=capability, expected_revision=expected_revision,
@@ -273,6 +273,8 @@ class Core:
             if ticket and remeasure_pin is not None:
                 pin = remeasure_pin()
             if ticket and self._dispatch(db, ticket, node, pin, data, session):
+                if before_commit is not None:
+                    before_commit()
                 return ticket
             return None
 

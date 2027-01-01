@@ -362,7 +362,13 @@ class NodeRegistry:
             )
         # Serialize the decision through dispatch, never across driver I/O.
         if start is not None:
-            ticket = start()
+            # Do not count lock wait or claim work against the new window.
+            # A bad clock must still abort the provisional SQL dispatch.
+            def stamp_dispatch():
+                nonlocal stamp
+                stamp = self._stamp()
+
+            ticket = start(stamp_dispatch)
             if ticket is None:
                 return None
         self._usage[principal.principal_id].append((stamp, cost_units))
@@ -399,8 +405,9 @@ class NodeDriver:
         pin = self.registration.pin
         session = uuid4().hex
 
-        def start():
+        def start(stamp_dispatch):
             return core.claim_dispatch(task, self.node_id, pin, data=input_bytes, session=session,
+                                       before_commit=stamp_dispatch,
                                        capability=capability, node_capabilities=self.registration.capabilities,
                                        node_limit=self.registration.max_concurrent, expected_revision=expected_revision)
 
