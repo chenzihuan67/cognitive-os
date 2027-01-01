@@ -73,6 +73,32 @@ class Catalog(SyntheticInstallFixture):
         self.assert_single_authority()
         self.assertFalse(reopened.resources("owner"))
 
+    def test_queued_revision_cannot_follow_caller_edits_after_dispatch(self):
+        entries = self.ready()[:2]
+        first, tail = entries
+        execute = install.execute
+        def change(*a, **kw):
+            result = execute(*a, **kw)
+            if result and result["task"] == first["task"]:
+                info = install.inspect(self.core.path, tail["task"])
+                self.core.authorize("owner", tail["task"], install.NODE, info["pin"], self.until - 300)
+                tail["revision"] += 1
+            return result
+        with patch.object(install, "execute", change), self.assertRaisesRegex(PermissionError, "stale grant"):
+            self.run_queue(entries)
+        self.assertEqual(self.core.status("owner", first["task"])["state"], "review")
+        self.assertIsNone(self.core.status("owner", tail["task"])["current_attempt"])
+        self.assertEqual(self.run_queue([tail])["review"], [tail["task"]])
+
+    def test_catalog_progress_and_permissions_use_one_snapshot(self):
+        self.ready()
+        with patch.object(install, "permission_snapshot", wraps=install.permission_snapshot) as permissions, \
+                patch.object(install, "status", wraps=install.status) as status:
+            items = install.catalog_status(self.core.path)
+        self.assertEqual(len(items), 5)
+        self.assertEqual(status.call_count, 5)
+        self.assertTrue(all(call.args[0] is permissions.call_args.args[1] for call in status.call_args_list))
+
     def test_expired_tail_blocks_stale_batch_before_any_dispatch(self):
         entries = self.ready()
         last = entries[-1]

@@ -590,12 +590,11 @@ def catalog_manifest(model_id):
 def catalog_status(path):
     if not enabled(path):
         raise PermissionError("isolated install workflow not enabled")
-    with selecting(path), readonly(path) as decisions:
-        perms = permission_snapshot(path, decisions)
-        revisions = {key: _decision(decisions, key) for key, _ in SYNTHETIC_CATALOG}
     by_model = {}
     residues = {}
-    with readonly(path) as db:
+    with selecting(path), readonly(path) as db:
+        perms = permission_snapshot(path, db)
+        revisions = {key: _decision(db, key) for key, _ in SYNTHETIC_CATALOG}
         rows = db.execute(
             "SELECT *,rowid AS position FROM tasks WHERE workflow=? ORDER BY rowid",
             (FLOW,),
@@ -655,6 +654,8 @@ def run_catalog(core, tasks, *, confirmed):
     _check_enabled(core)
     if confirmed is not True or type(tasks) is not list or not 1 <= len(tasks) <= len(SYNTHETIC_CATALOG):
         raise PermissionError("explicit bounded queue required")
+    # Freeze all scalar selections before inspecting any task or entering the driver.
+    tasks = [item.copy() if type(item) is dict else None for item in tasks]
     entries = []
     for item in tasks:
         if type(item) is not dict or set(item) != {"task", "revision", "fingerprint"}:

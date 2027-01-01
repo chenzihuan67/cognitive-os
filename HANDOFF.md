@@ -1251,6 +1251,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 16,23,27,28,29,30,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-03f / 07g · 固定整批选择和目录快照
+
+两项先失败后通过。合成安装执行前复制逐项选择，首项派发后即使调用者回填尾项新授权版本也拒绝沿用，原首项留待验收，尾项由本人重新选取。许可、许可版本及进度改在同一账本快照读取。test_v4_queue、test_task_install_writes、test_a3_ollama_bridge、test_v4_dialogue 共 59 项，迁移 7 项，Chromium b2_model_center_queue、v4_catalog、v4_pull_permission 通过。未使用真实模型。
+
+关联原需求 20,21,23,30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 66bb47ffe5c458b63334a1d7431b6df21bcad7f0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 03/04 队列快照和恢复边界检查。
+上一笔已回读提交 a16628bd4087320cc9e0d6fd23838714d8806edc。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 04/07 盘点已有精确标签时的无重复拉取处理。
