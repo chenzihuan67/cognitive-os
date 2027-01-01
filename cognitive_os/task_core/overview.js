@@ -725,6 +725,7 @@ function showWritingDiff(result, bodies) {
 }
 
 const writingDrafts = new Map();
+const writingStudy = new WeakMap();
 const writingTerms = new WeakMap();
 const writingSources = new WeakMap();
 
@@ -909,6 +910,7 @@ function writingEditor(row, turn) {
     notice.setAttribute("aria-live", "polite");
     panel.replaceChildren(el("strong", "文字成果 · " + versions.length + " 版"), notice, editor,
       el("small", "最多 32 KiB。未保存文字仅留本页，重载即清除。撤回停用本版读取、下载和续修。保留历史，已保存的衍生版本及下载文件不受影响。"));
+    writingStudy.get(row.closest("#dialoguePanel"))?.(panel);
     const rules = writingTerms.get(row.closest("#dialoguePanel"));
     if (rules?.length) {
       const review = el("details", "");
@@ -2409,10 +2411,20 @@ async function documentsPanel(list) {
   button(card, "检索原文", () => searchPage());
   card.append(results);
   if (documents.some(d => d.state === "accepted" && d.retention === "temporary_study" && d.originals_cleared)) {
+    studyFinder(card);
+    const workspace = list.querySelector("#dialoguePanel");
+    if (workspace) writingStudy.set(workspace, panel => studyFinder(panel, true));
+    card.addEventListener("retire-study", () => {
+      for (const box of rows.querySelectorAll("[data-study-finder]")) box.dispatchEvent(new Event("clear-study"));
+    });
+  }
+  function studyFinder(container, writing=false) {
     const study = el("details", "");
-    study.append(el("summary", "查找已清场的学习经验"),
+    study.dataset.studyFinder = "";
+    study.append(el("summary", writing ? "写作时参考清场经验" : "查找已清场的学习经验"),
       el("small", "仅按保留的抽象经验查找。经验由本人填写，不能作为原件引用。"));
-    const phrase = input(study, "经验原文关键词", "search");
+    if (writing) study.append(el("small", "仅在此处查阅，不读取正文，不加入作品、附件或模型输入。收起即隐藏。"));
+    const phrase = input(study, writing ? "写作参考经验关键词" : "经验原文关键词", "search");
     const hits = el("div", "");
     hits.setAttribute("aria-live", "polite");
     let serial = 0;
@@ -2420,7 +2432,7 @@ async function documentsPanel(list) {
       serial++;
       hits.replaceChildren();
     }
-    card.addEventListener("retire-study", () => {
+    study.addEventListener("clear-study", () => {
       phrase.value = "";
       resetStudy();
     });
@@ -2447,10 +2459,14 @@ async function documentsPanel(list) {
         row.append(el("strong", h.source_label + " · " + h.version + " · " + h.task.slice(-8)));
         const body = el("p", "");
         button(row, "查看这条经验", async () => {
-          const result = await post({operation:"study_note", task:h.task, input_hash:h.input_hash,
-            artifact_digest:h.artifact_digest});
-          if (serial === version) body.textContent = result.cleared && result.recorded
-            ? result.note : "请重新核对清场回执。";
+          body.textContent = "";
+          try {
+            const result = await post({operation:"recall_study", task:h.task, input_hash:h.input_hash,
+              artifact_digest:h.artifact_digest});
+            if (serial === version && result.cleared && result.recorded) body.textContent = result.note;
+          } catch {
+            if (serial === version) body.textContent = "经验不可用，请核对清场或停用状态。";
+          }
         });
         button(row, "定位清场记录", () => focusSection(card.querySelector('[data-document="' + h.task + '"]')));
         row.append(body);
@@ -2460,7 +2476,7 @@ async function documentsPanel(list) {
     }
     button(study, "查找经验", () => findStudy());
     study.append(hits);
-    card.append(study);
+    container.append(study);
   }
   const goalsPanel = el("details", "");
   goalsPanel.id = "ownerGoals";

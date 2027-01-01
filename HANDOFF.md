@@ -2179,6 +2179,12 @@ Linux 伪终端在含中文空格的隔离目录启动两次 dashboard --unified
 
 关联原需求 02,03,08,11,12,13,14,17,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-35q / 36k / 37n · 在文字成果旁查阅本人清场经验
+
+沿用资料区显式检索，点击后只读核对已清场且有效的经验。正文不进入检索，不自动附加或发送。发起停用即收起当前页面的经验，即使未能确认回执。node --check、v4_study_reference 和 v4_documents Chromium 通过，两份不同合成模型草稿查同一经验，无引擎调用增量，未保存输入保留。此为经验供本人参考，不证明模型已学习。
+
+关联原需求 02,03,09,11,12,13,14,15,17,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 45a4ab83ecd9c6bf942f81d37fedb2c5c2b3c32e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35/37 写作时手动查阅已清场的本人经验。
+上一笔已回读提交 89de92c55fb0abbda345239d2bfa0aad71b44d4f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 21/23 双离线结果与独立已验收差值核对。
