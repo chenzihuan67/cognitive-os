@@ -273,15 +273,18 @@ class Projects(unittest.TestCase):
         # finish committing while the first snapshot is still being assembled.
         with closing(sqlite3.connect(self.core.path)) as db:
             self.assertEqual(db.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
-        read = inspection._jobs
+        # Commit between the task listing and the summary, regardless of
+        # whether the listing is streamed or materialized.
+        summary = inspection._summary
 
-        def cancel_after_read(*args, **kwargs):
-            rows = read(*args, **kwargs)
+        def cancel_before_summary(*args, **kwargs):
             self.core.cancel(cpu.OWNER, item["task"])
-            return rows
+            self.assertEqual(self.core.status(cpu.OWNER, item["task"])["state"], "cancelled")
+            return summary(*args, **kwargs)
 
-        with patch.object(inspection, "_jobs", side_effect=cancel_after_read):
+        with patch.object(inspection, "_summary", side_effect=cancel_before_summary) as hook:
             first = self.app.snapshot()
+            hook.assert_called_once()
         for snapshot, state, blocked in ((first, "queued", [item["task"]]),
                                          (self.app.snapshot(), "cancelled", [])):
             self.assertEqual(snapshot["tasks"][0]["state"], state)
