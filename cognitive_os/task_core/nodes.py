@@ -459,16 +459,31 @@ class ACPStdioDriver(NodeDriver):
         peer = None
         received = 0
 
+        cancel_started = False
+
+        async def cancel_prompt():
+            nonlocal cancel_started
+            if cancel_started:
+                return
+            cancel_started = True
+
+            async def notify():
+                await send("session/cancel", {"sessionId": peer})
+                # Allow the peer to read the notification. No response is
+                # sufficient to resolve a lost attempt or release a lease.
+                await proc.stdout.readline()
+
+            try:
+                await asyncio.wait_for(notify(), 0.25)
+            except (OSError, asyncio.TimeoutError, ValueError):
+                pass
+
         async def response(rid):
             nonlocal received
             while True:
                 if not current():
                     if peer:
-                        await send("session/cancel", {"sessionId": peer})
-                        try:
-                            await asyncio.wait_for(proc.stdout.readline(), 0.25)
-                        except asyncio.TimeoutError:
-                            pass
+                        await cancel_prompt()
                     raise PermissionError("ACP execution no longer authorized")
                 try:
                     line = await asyncio.wait_for(proc.stdout.readline(), .1)
@@ -508,8 +523,14 @@ class ACPStdioDriver(NodeDriver):
         peer = (await response(2)).get("sessionId")
         if not isinstance(peer, str) or not peer.strip() or len(peer) > 256:
             raise ValueError("invalid ACP session")
-        await send("session/prompt", {"sessionId": peer, "prompt": [{"type": "text", "text": prompt}]}, 3)
-        result = await response(3)
+        try:
+            await send("session/prompt", {"sessionId": peer, "prompt": [{"type": "text", "text": prompt}]}, 3)
+            result = await response(3)
+        except asyncio.CancelledError:
+            # wait_for cancels the turn on timeout. Notify only this session
+            # before process teardown and propagate the original timeout.
+            await cancel_prompt()
+            raise
         if result.get("stopReason") != "end_turn":
             raise ValueError("ACP session did not complete with end_turn")
         proc.stdin.close()

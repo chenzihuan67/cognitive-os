@@ -185,6 +185,17 @@ class Transport(unittest.TestCase):
     def test_abnormal_exit_after_response(self):
         self.rejected("exit")
 
+    def test_timeout_sends_cancel_once_but_cannot_release_the_attempt(self):
+        driver = ACPStdioDriver(self.reg, "worker", [
+            sys.executable, "-B", str(self.agent), "wait", str(self.trace)], timeout=2)
+        with self.assertRaises(TimeoutError):
+            driver.execute_task(self.core, self.task, input_bytes=b"example")
+        self.assertEqual(self.trace.read_text().splitlines(),
+                         ["initialize", "session/new", "session/prompt", "session/cancel"])
+        self.assertEqual(self.core.status("owner", self.task)["state"], "unknown")
+        self.assertTrue(self.core.resources("owner"))
+        self.assertNotIn("driver_completed", [r[2] for r in self.core.events("owner", self.task)])
+
     def test_cancel_notification_is_not_stop_evidence(self):
         with ThreadPoolExecutor(1) as pool:
             job = pool.submit(self.execute, "wait")
