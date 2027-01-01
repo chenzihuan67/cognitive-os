@@ -622,6 +622,16 @@ def list_documents(path):
         return [read_record(db, path, *fetch(db, tid)) for tid in ids]
 
 
+def table_cells(kind, unit):
+    if kind not in ("csv", "xlsx") and not (
+            kind == "docx" and unit["location"].get("kind") == "table_row"):
+        return None
+    cells = json.loads(unit["text"])
+    if not isinstance(cells, list) or any(type(cell) is not str for cell in cells):
+        raise ValueError("invalid stored row")
+    return cells
+
+
 def _matches(path, query):
     if not enabled(path):
         raise PermissionError("isolated document workflow not enabled")
@@ -632,26 +642,25 @@ def _matches(path, query):
         if doc["state"] != "accepted" or doc["retention"] == "pure_delegation":
             continue
         for index, unit in enumerate(doc.get("units", ())):
-            table = doc["kind"] in ("csv", "xlsx") or (
-                doc["kind"] == "docx" and unit["location"].get("kind") == "table_row")
-            if table:
-                cells = json.loads(unit["text"])
-                if not isinstance(cells, list) or any(type(cell) is not str for cell in cells):
-                    raise ValueError("invalid stored row")
+            cells = table_cells(doc["kind"], unit)
+            if cells is not None:
                 columns = [n for n, cell in enumerate(cells, 1) if needle in cell.casefold()]
-            if (bool(columns) if table else needle in unit["text"].casefold()):
-                yield {
-                    "task": doc["task"],
-                    "index": index,
-                    **({"matched_columns": columns} if table else {}),
-                    "input_hash": doc["input_hash"],
-                    "source_label": doc["source_label"],
-                    "version": doc["version"],
-                    "retention": doc["retention"],
-                    "location": unit["location"],
-                    "text": unit["text"],
-                    "artifact_digest": doc["artifact_digest"],
-                }
+                if not columns:
+                    continue
+            elif needle not in unit["text"].casefold():
+                continue
+            yield {
+                "task": doc["task"],
+                "index": index,
+                **({"matched_columns": columns} if cells is not None else {}),
+                "input_hash": doc["input_hash"],
+                "source_label": doc["source_label"],
+                "version": doc["version"],
+                "retention": doc["retention"],
+                "location": unit["location"],
+                "text": unit["text"],
+                "artifact_digest": doc["artifact_digest"],
+            }
 
 
 def search(path, query, *, limit=20):

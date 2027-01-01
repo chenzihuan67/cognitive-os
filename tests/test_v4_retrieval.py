@@ -23,9 +23,9 @@ class Retrieval(unittest.TestCase):
                          confirmed=True, term="信息检索", alias="IR",
                          **{k: hit[k] for k in ("task", "index", "input_hash", "artifact_digest")})
 
-    def accept(self, label, text, mode="long_term", units=1):
+    def accept(self, label, text, mode="long_term", units=1, kind="txt"):
         until = int(time.time()) + 120
-        info = docs.submit(self.core, uuid4().hex, kind="txt", content_bytes=text.encode(),
+        info = docs.submit(self.core, uuid4().hex, kind=kind, content_bytes=text.encode(),
                            deadline=until, source_label=label, retention=mode)
         task = info["task"]
         docs.authorize(self.core, task, fingerprint=info["fingerprint"], pin=info["pin"],
@@ -37,6 +37,35 @@ class Retrieval(unittest.TestCase):
 
     def post(self, **args):
         return self.app.local_request("sourceNote", args)
+
+    def test_table_examples_keep_literal_quotes_across_cold_replay(self):
+        from tests.probe_v4_continuity import restore
+        self.accept("terms", '信息检索 又称 "IR"')
+        hit, = docs.search(self.core.path, '"IR"')
+        rule = self.post(**dict(self.args, alias='"IR"', **{
+            k: hit[k] for k in ("task", "index", "input_hash", "artifact_digest")}))
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        self.accept("literal", 'IR,ordinary', kind="csv")
+        for i, text in enumerate(("ranking query", "ranking retrieval", "红外信号", "红外光谱")):
+            self.accept(f"doc{i}", f'"""IR""",{text}', kind="csv")
+        snap = self.post(operation="compare_alias", **ref)
+        self.assertEqual(len(snap["additional"]), 4)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="ranking" in h["text"]) for h in snap["additional"]]
+        saved = self.post(operation="save_alias", labels=labels, sample_digest=snap["sample_digest"],
+                          reason="literal", confirmed=True, **ref)
+        ref["expected"] = saved["entry_digest"]
+        task = self.accept("next", '"""IR""",ranking update', kind="csv")
+        row = docs.inspect(self.core.path, task)
+        args = dict(operation="check_hit", task=task, index=0, input_hash=row["input_hash"],
+                    artifact_digest=row["artifact_digest"], **ref)
+        result = self.post(**args)
+        self.assertIs(result["predicted"], True)
+        pkg = self.root / "cold"
+        anchor = instance_archive.build(self.config.parent, pkg)
+        self.app = CoreWorkspace(restore(self.root, pkg, anchor, "copy").path)
+        self.assertEqual(self.post(**args), result)
+        self.assertEqual(len(self.post(operation="reuse_alias", **ref)["rows"]), 5)
 
     def test_new_tasks_include_real_counterexample_then_withdraw(self):
         rule = self.post(**self.args)

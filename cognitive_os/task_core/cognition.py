@@ -318,7 +318,20 @@ def _terms(rule, text):
     return term, alias
 
 
-def _frozen_hits(db, path, item, labels):
+CELL_METHOD = "bigrams_cells_v1"
+SAVED_METHODS = ("bigrams_v1", CELL_METHOD)
+
+
+def _example_text(record, unit, method=CELL_METHOD):
+    """Rules are printable, so a newline keeps matches within one cell."""
+    from .document_domain import table_cells
+    if method == "bigrams_v1":
+        return unit["text"]
+    cells = table_cells(record["kind"], unit)
+    return unit["text"] if cells is None else "\n".join(cells)
+
+
+def _frozen_hits(db, path, item, labels, *, method):
     """Resolve exactly the saved sources for live use and cold validation alike."""
     from . import document_domain as docs, fetch, integer
     if type(labels) is not list or not 4 <= len(labels) <= 20:
@@ -335,13 +348,14 @@ def _frozen_hits(db, path, item, labels):
         raw = docs._read(docs._obj_path(path, "inputs", record["input_hash"]), record["input_hash"])
         identity = digest(docs.original_bytes(json.loads(raw)))
         unit = record["units"][index]
-        text = unit["text"].casefold()
+        example = _example_text(record, unit, method)
+        text = example.casefold()
         if (record["retention"] != "long_term" or record["state"] != "accepted" or identity in seen
                 or item["retrieval"]["term"].casefold() in text
                 or item["retrieval"]["alias"].casefold() not in text):
             raise ValueError("unbound saved label")
         seen.add(identity)
-        hits[label["task"], index] = dict(artifact_digest=record["artifact_digest"], text=unit["text"],
+        hits[label["task"], index] = dict(artifact_digest=record["artifact_digest"], text=example,
                                            content_digest=identity,
                                            source_label=record["source_label"], location=unit["location"])
     return hits
@@ -380,14 +394,15 @@ def _compare(path, item):
             continue
         seen.add(identity)
         for index, unit in enumerate(doc["units"]):
-            text = unit["text"].casefold()
+            example = _example_text(doc, unit)
+            text = example.casefold()
             if term not in text and alias not in text:
                 continue
             result = baseline if term in text else extra
             if len(result) < 21:
                 result.append(dict(task=doc["task"], index=index, input_hash=doc["input_hash"],
                                    artifact_digest=doc["artifact_digest"], source_label=doc["source_label"],
-                                   version=doc["version"], location=unit["location"], text=unit["text"]))
+                                   version=doc["version"], location=unit["location"], text=example))
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
     return dict(baseline=baseline[:20], additional=extra[:20], truncated=max(len(baseline), len(extra)) > 20,
@@ -400,7 +415,7 @@ def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None, d
     if draft is not None:
         _rule_source(path, item)
         with inspection.readonly(path) as db:
-            hits = _frozen_hits(db, path, item, labels)
+            hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
         result = _classify(item, hits, labels, draft=draft)
         if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
             raise PermissionError("suggestion changed")
@@ -571,7 +586,7 @@ def _check_hit(path, item, args):
     identifier(task)
     integer(index, 0)
     with inspection.readonly(path) as db:
-        hits = _frozen_hits(db, path, item, labels)
+        hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
         record = docs.read_record(db, path, *fetch(db, task))
         if (record["state"] != "accepted" or record["retention"] != "long_term"
                 or record["input_hash"] != args["input_hash"]
@@ -584,10 +599,11 @@ def _check_hit(path, item, args):
                 h["content_digest"] == identity for h in hits.values()):
             raise PermissionError("source or training document")
         unit = record["units"][index]
-        text = unit["text"].casefold()
+        example = _example_text(record, unit)
+        text = example.casefold()
         if term in text or alias not in text:
             raise ValueError("not an additional alias match")
-        hits[task, index] = dict(text=unit["text"], location=unit["location"],
+        hits[task, index] = dict(text=example, location=unit["location"],
                                  source_label=record["source_label"])
     result = _classify(item, hits, labels)
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
@@ -657,7 +673,7 @@ def _label_example(path, item, args):
     _trial(path, item, labels, result["sample_digest"])
     goal = dict(id=args["goal"], digest=args["goal_digest"])
     return _revise(path, item, dict(args, content=item["content"]), goal=goal,
-                   feedback=dict(method="bigrams_v1", labels=labels, goal=goal))
+                   feedback=dict(method=CELL_METHOD, labels=labels, goal=goal))
 
 
 def _find_notes(path, args):
@@ -835,13 +851,13 @@ def command(path, args):
             if args["confirmed"] is not True:
                 raise PermissionError("explicit long-term storage required")
             _trial(path, item, args["labels"], args["sample_digest"])
-            feedback = dict(method="bigrams_v1", labels=args["labels"])
+            feedback = dict(method=CELL_METHOD, labels=args["labels"])
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
         if op in ("reuse_alias", "evaluate_alias", "check_draft", "check_hit", "next_example", "label_example"):
             saved = item.get("feedback", {})
-            if saved.get("method") != "bigrams_v1":
+            if saved.get("method") not in SAVED_METHODS:
                 raise PermissionError("no active saved feedback")
             if op == "label_example":
                 return _label_example(path, item, args)
@@ -911,7 +927,7 @@ def verify_archive(db, path):
                 continue
             saved = version["feedback"]
             if (not item.get("retrieval") or not item.get("edits") or type(saved) is not dict
-                    or set(saved) - {"goal"} != {"method", "labels"} or saved["method"] != "bigrams_v1"
+                    or set(saved) - {"goal"} != {"method", "labels"} or saved["method"] not in SAVED_METHODS
                     or type(saved["labels"]) is not list or not 4 <= len(saved["labels"]) <= 20):
                 raise ValueError("invalid saved retrieval trial")
             if "goal" in saved:
@@ -924,7 +940,7 @@ def verify_archive(db, path):
                            owner_goals._entry(ref["id"], steps[:n])["entry_digest"] == ref["digest"]
                            for n in range(1, len(steps)+1)):
                     raise ValueError("unverified learning goal")
-            hits = _frozen_hits(db, path, item, saved["labels"])
+            hits = _frozen_hits(db, path, item, saved["labels"], method=saved["method"])
             _classify(item, hits, saved["labels"])
         if "retrieval" in item and (not item.get("citation") or item["kind"] != "interpretation"):
             raise ValueError("unbound search suggestion")

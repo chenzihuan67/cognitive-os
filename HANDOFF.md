@@ -1441,6 +1441,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 06,07,10,15,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-34h / 35f / 38b · 按真实单元格核对别名并保留旧标注历史
+
+别名对照、目标选样与标注复用按解码单元格判断，旧版本冷备仍按原格式核验，实时判断须重新满足字面命中。布局环境 retrieval、notes、csv、docx、xlsx 共 43 项通过。python3 -B -m tests.probe_v4_table_history 需 c352878 历史对象，实际旧写入器生成的 4 条序列化误命中成功恢复，新对照 0 条，草稿拒用，单独停用后再冷备复读。R2 continuity 通过。未证明长期真实训练效果。
+
+关联原需求 03,07,08,11,13,14,17，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 9e04b85b0a595afe7f0929a817af13227fbe275e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对表格在别名对照和标注复用中的语义，保护已保存的旧标注。
+上一笔已回读提交 c352878c9767fb92afb85575cd45569566080293。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 38/39 目标、经验退出与换模冷恢复，及旧功能专项补验。
