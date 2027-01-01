@@ -316,6 +316,65 @@ else:
         self.assertEqual(continued["review"], [ids[lost]])
         self.assertEqual(continued["budget"]["used"], 2)
 
+    def test_selection_reopens_after_process_loss_before_receipt(self):
+        import json
+        import subprocess
+        import sys
+        import time
+        from cognitive_os.task_core import session_panel
+        from cognitive_os.task_core.owner_session import OwnerSession
+        ids = [item["task"] for item in self.ready_batch()][:2]
+        # Freeze the first worker after output write while the owner saves references.
+        script = """
+import json, os, sys
+from pathlib import Path
+from threading import Event
+from cognitive_os.task_core import cpu, inspection, session_panel
+from cognitive_os.task_core.nodes import Principal
+from cognitive_os.task_core.owner_session import OwnerSession
+
+path = inspection.existing(Path(sys.argv[1]))
+stored, downloaded = Event(), Event()
+store = cpu.store_object
+def interrupted(*args):
+    store(*args)
+    stored.set()
+    os._exit(73 if downloaded.wait(10) else 74)
+cpu.store_object = interrupted
+with OwnerSession(path, revision="1"*40, principal=Principal("host","local",max_budget_units=2)) as owner:
+    def call(op, **args):
+        return session_panel.command(owner, path, dict(operation=op, project=None, **args))
+    preview = call("preview")
+    status = call("wake", tasks=json.load(sys.stdin), confirmed=True, preview=preview["preview"])
+    if not stored.wait(10):
+        raise TimeoutError("missing worker output")
+    refs = call("selection_refs", session=owner.identity, batch=status["batch"], confirmed=True)
+    print(json.dumps(refs), flush=True)
+    downloaded.set()
+"""
+        child = subprocess.run([sys.executable, "-B", "-S", "-c", script, str(self.config)],
+                               input=json.dumps(ids), capture_output=True, text=True, timeout=25)
+        self.assertEqual(child.returncode, 73, child.stderr)
+        refs = json.loads(child.stdout)
+        self.assertEqual(refs["tasks"], ids)
+        path = self.core.path
+        with OwnerSession(path, revision="2"*40, principal=Principal("host", "local", max_budget_units=2)) as owner:
+            def verify(expected):
+                before = path.read_bytes()
+                result = session_panel.command(owner, path, dict(operation="inspect_refs", session=owner.identity,
+                    confirmed=True, project=None, tasks=refs["tasks"], digest=refs["digest"]))
+                self.assertEqual(result["items"], [dict(task=ids[0], state=expected), dict(task=ids[1], state="queued")])
+                preview = session_panel.command(owner, path, dict(operation="preview", project=None))
+                self.assertTrue(preview["unresolved"])
+                self.assertEqual((preview["remaining"], preview["items"]), (1, []))
+                self.assertEqual(path.read_bytes(), before)
+                self.assertIsNone(owner._current)
+            verify("running")
+            self.assertEqual(self.core.recover("owner", time.time_ns()+1), 1)
+            verify("unknown")
+            self.assertTrue(self.core.resources("owner"))
+            self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
+
     def test_exit_after_output_before_receipt_holds_budget_and_requires_stop(self):
         import time
         from cognitive_os.task_core import digest
