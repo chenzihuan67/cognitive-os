@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from cognitive_os.task_core.offline_receipts import CLAUDE_REVISION
 from tests.test_v4_offline_receipts import claude_fixture, claude_identified, claude_metered, encode
 
-from tests.test_v4_terminal import claude_budget, claude_terminal, claude_deferred, claude_limit
+from tests.test_v4_terminal import ASSISTANT_ERRORS, claude_assistant, claude_budget, claude_terminal, claude_deferred, claude_limit
 
 FILES = {
     "_errors.py": "3ea0d39326f9cd3b4789e4fcebb2573a55ee2c403d0dac9bfe1a4d06c9bd7a4b",
@@ -30,6 +30,15 @@ assert result.total_cost_usd == 0.25 and result.user_message_uuids == identified
 assert metered.usage["input_tokens"] == 30 and summary.usage["input_tokens"] == 100
 assert summary.model_usage["fixture"]["cacheReadInputTokens"] == 12
 assert summary.model_usage["fixture"]["webSearchRequests"] == 0
+from typing import get_args
+from sdk.types import AssistantMessageError
+codes = get_args(AssistantMessageError)
+assert len(codes) == 6
+for code in reversed(codes):
+    observed = failures.pop()
+    assert isinstance(observed, AssistantMessage) and observed.error == code and observed.uuid == identified.uuid
+    assert observed.session_id == a.session_id and observed.user_message_uuids == a.user_message_uuids
+    assert observed.model == a.model and observed.stop_reason == "end_turn"
 assert all(isinstance(r, ResultMessage) and r.uuid == "result-event" for r in failures[:-3])
 for status in ("rejected", "allowed_warning", "allowed"):
     event = failures.pop()
@@ -66,7 +75,8 @@ def main(source):
                                     [claude_terminal(r) for r in ("aborted_streaming", "aborted_tools",
                                                                   "max_turns", "completed", "api_error")] +
                                     [dict(claude_terminal("api_error"), api_error_status=529), claude_budget(), claude_deferred()] +
-                                    [claude_limit(s) for s in ("allowed", "allowed_warning", "rejected")]),
+                                    [claude_limit(s) for s in ("allowed", "allowed_warning", "rejected")] +
+                                    [claude_assistant(code) for code in ASSISTANT_ERRORS]),
                        timeout=10, check=True)
     print("CLAUDE_SDK_FIXTURE_OK", CLAUDE_REVISION)
 

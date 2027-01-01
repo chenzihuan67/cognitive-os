@@ -2935,6 +2935,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 02,16,18,23,24,25,27,28,30,37,43,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-20j / 21l · Claude 助理错误消息独立观察
+
+固定官方 Python SDK 6194733 的 AssistantMessageError 六种值和 parse_message 对照通过。只支持单提示、单文字块、明确会话、提示、模型和事件编号的错误消息。只报固定错误类别，即便 end_turn 且随后文本一致也不能作为成功凭证，不回传正文，不推断余额、费用或停机，不重发或换号。终态及回执 31 项通过。官方源码离线核验，未启动客户端。
+
+关联原需求 02,18,20,23,24,25,26,30,37,40,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 d1831890bdf36c6f9d77e0f5d96553f88b8b2846。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续第 20 项固定官方 SDK 的助理错误消息分类，避免把观察误作成功或终态。
+上一笔已回读提交 a12b5245edec057da7cdb82797f12877d0b575a6。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18 项 Codex 固定官方通知与离线诊断的缺口核对。

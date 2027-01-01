@@ -1,4 +1,4 @@
-"""Read-only diagnosis of a pinned non-success terminal event or session limit observation. Never a task receipt."""
+"""Read-only diagnosis of a pinned non-success terminal event or SDK observation. Never a task receipt."""
 import json
 import sys
 
@@ -107,6 +107,27 @@ def claude(event, binding):
     return CLAUDE_REVISION, "failed", "max_turns"
 
 
+def _assistant_observation(event, binding):
+    """One error-bearing SDK message, not a result or a quota decision."""
+    require(set(binding) == {"protocol", "session_id", "prompt_id", "event_id", "model"})
+    session, prompt, uid, model = (identifier(binding[k]) for k in ("session_id", "prompt_id", "event_id", "model"))
+    require(set(event) - {"parent_tool_use_id"} == {"type", "session_id", "uuid", "user_message_uuid",
+                                                    "user_message_uuids", "message", "error"})
+    require(event["session_id"] == session and event["uuid"] == uid and uid != prompt
+            and event["user_message_uuid"] == prompt and event["user_message_uuids"] == [prompt]
+            and event.get("parent_tool_use_id") is None)
+    require(event["error"] in ("authentication_failed", "billing_error", "rate_limit", "invalid_request",
+                               "server_error", "unknown"))
+    message = event["message"]
+    require(type(message) is dict and set(message) - {"stop_reason"} == {"model", "content"}
+            and message["model"] == model and message.get("stop_reason") in (None, "end_turn"))
+    content = message["content"]
+    require(type(content) is list and len(content) == 1 and type(content[0]) is dict
+            and set(content[0]) == {"type", "text"} and content[0]["type"] == "text"
+            and type(content[0]["text"]) is str)
+    return event["error"]
+
+
 def _limit_observation(event, binding):
     """A session signal has no prompt attribution and is never a terminal result."""
     require(set(binding) == {"protocol", "session_id", "event_id"})
@@ -147,7 +168,10 @@ def diagnose(raw, expected_digest):
     require(type(binding) is dict and type(event) is dict)
     protocol = binding.get("protocol")
     require(protocol in ("codex", "claude"))
-    if protocol == "claude" and event.get("type") == "rate_limit_event":
+    if protocol == "claude" and event.get("type") == "assistant":
+        code = _assistant_observation(event, binding)
+        revision, status, category = CLAUDE_REVISION, "observation", "assistant_error"
+    elif protocol == "claude" and event.get("type") == "rate_limit_event":
         observation = _limit_observation(event, binding)
         revision, status, category = CLAUDE_REVISION, "observation", "session_rate_limit"
     else:
@@ -156,6 +180,8 @@ def diagnose(raw, expected_digest):
     report = dict(protocol=protocol, revision=revision, status=status, category=category, offline=True,
                 text_accepted=False, stop_verified=False, delivery_verified=False, actual_cost=None,
                 authority="none", automatic_retry=False)
+    if category == "assistant_error":
+        report["reported_error"] = code
     if category == "session_rate_limit":
         report["reported_limit"] = observation
     if category == "budget_or_usage_limit":
@@ -166,7 +192,7 @@ def diagnose(raw, expected_digest):
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description="核对离线异常终态或会话限额观察，不确认停机、不重试、不切换账号。")
+    parser = argparse.ArgumentParser(description="核对离线异常终态、助理报错或会话限额观察，不确认停机、不重试、不切换账号。")
     parser.add_argument("--digest", required=True)
     options = parser.parse_args()
     try:

@@ -69,7 +69,50 @@ def claude_limit(status="allowed_warning", window="five_hour"):
                                      overageResetsAt=1900100000, overageDisabledReason="private"))
 
 
+ASSISTANT_ERRORS = ("authentication_failed", "billing_error", "rate_limit", "invalid_request",
+                    "server_error", "unknown")
+
+
+def claude_assistant(code):
+    event = claude_identified()[0]
+    event["error"] = code
+    event["message"]["content"][0]["text"] = "synthetic private detail"
+    return event
+
+
 class Terminal(unittest.TestCase):
+    def test_assistant_errors_are_observations_even_with_end_turn(self):
+        binding = dict(protocol="claude", session_id="session", prompt_id=PROMPT,
+                       event_id="assistant-event", model="fixture")
+
+        def wrap(event, **changes):
+            return encode([dict(binding=dict(binding, **changes), event=event)])
+
+        for code in ASSISTANT_ERRORS:
+            item = claude_assistant(code)
+            report = check(wrap(item))
+            self.assertEqual((report["category"], report["status"], report["reported_error"]),
+                             ("assistant_error", "observation", code))
+            self.assertEqual(report["authority"], "none")
+            self.assertIsNone(report["actual_cost"])
+            for key in ("automatic_retry", "text_accepted", "stop_verified", "delivery_verified"):
+                self.assertIs(report[key], False)
+            for value in ("private", "assistant-event", PROMPT, "fixture", "reported_limit"):
+                self.assertNotIn(value, str(report))
+            pair = claude_identified()
+            pair[0] = item
+            pair[1]["result"] = item["message"]["content"][0]["text"]
+            with self.assertRaises(ValueError):
+                replay.claude(encode(pair), session_id="session", prompt_id=PROMPT, model="fixture")
+        for field in ("event_id", "model", "prompt_id", "session_id"):
+            with self.assertRaises(ValueError):
+                check(wrap(item, **{field:"other"}))
+        for bad in (dict(error=None), dict(error="new_error"), dict(user_message_uuids=[PROMPT, "other"]),
+                    dict(parent_tool_use_id="tool"), dict(uuid=PROMPT), dict(result="output"),
+                    dict(message=dict(item["message"], content=[dict(type="tool_use", text="x")]))):
+            with self.assertRaises(ValueError):
+                check(wrap(dict(item, **bad)))
+
     def test_limit_notice_neither_finishes_a_task_nor_grants_spending(self):
         binding = dict(protocol="claude", session_id="fixture-session", event_id="fixture-limit")
 
