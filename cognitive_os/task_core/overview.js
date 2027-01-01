@@ -1895,22 +1895,27 @@ function ownerSessionPanel(list, state, project) {
   if (state.reason) card.append(el("small", reasons[state.reason] || "请核对上批状态。"));
   list.append(card);
   if (state.stopped) return;
-  if (!state.busy) button(card, "查看可续领计算", async () => {
+  async function preview(page) {
     selection.replaceChildren();
     message.textContent = "";
     try {
-      const data = await call({operation:"preview", project});
+      const data = await call({operation:"preview", project, page});
       if (data.unresolved) {
         message.textContent = "存在未结束或效果待核实的任务，请先核对。";
         return;
       }
       selection.append(el("small", (project ? "当前项目" : "未归入项目的计算") +
-        " · 最多列出 64 项。过去 " + data.window_seconds + " 秒的宿主预算还可派发 " +
+        " · 第 " + data.page + "/" + data.pages + " 页，共 " + data.total + " 项。过去 " + data.window_seconds + " 秒的宿主预算还可派发 " +
         data.remaining + " 次，每项一次。此处不表示外部额度。"));
       if (!data.items.length || !data.remaining) {
         message.textContent = data.remaining ? "暂无可续领计算。" :
           "宿主预算已用完。若无新增消耗，预计 " + data.next_unit_seconds + " 秒后可再核对一个单位。不会自动重试。";
         return;
+      }
+      if (data.pages > 1) {
+        selection.append(el("small", "仅续领当前页勾选项。换页会清空勾选，不会派发。"));
+        if (page > 1) button(selection, "上一页计算", () => preview(page-1));
+        if (page < data.pages) button(selection, "下一页计算", () => preview(page+1));
       }
       const choices = data.items.map(entry => {
         const label = el("label", "");
@@ -1928,7 +1933,7 @@ function ownerSessionPanel(list, state, project) {
         }
         if (!window.confirm("确认续领所选 " + tasks.length + " 项？关闭页面不会停止已提交的批次。")) return;
         try {
-          await call({operation:"wake", tasks, project, preview:data.preview, confirmed:true});
+          await call({operation:"wake", tasks, project, page, preview:data.preview, confirmed:true});
           await reload();
         } catch {
           selection.replaceChildren();
@@ -1938,7 +1943,8 @@ function ownerSessionPanel(list, state, project) {
     } catch {
       message.textContent = "无法核对可续领计算，请刷新。";
     }
-  });
+  }
+  if (!state.busy) button(card, "查看可续领计算", () => preview(1));
   button(card, "停止本次管家会话", async () => {
     if (!window.confirm("不再派发后续计算，已派发的工作仍可能完成。确认停止本次会话？")) return;
     try {

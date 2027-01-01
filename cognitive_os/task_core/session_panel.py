@@ -1,30 +1,44 @@
 """Local owner control of a host-attached, fixed-policy calculation session."""
 import json
 
-from . import cpu, digest, handoff, inspection, local, projects, workflow_dag
+from . import cpu, digest, handoff, inspection, integer, local, projects, workflow_dag
 from .control import _fields
 from .nodes import NodeRegistry
 from .owner_session import OwnerSession
 
 
-def _preview(session, path, project):
+PAGE_SIZE = 64
+
+
+def _preview(session, path, project, page):
+    integer(page)
     workflow = cpu.FLOW if project is None else projects.flow(project)
     package = handoff.build_package(path, revision_ref=session.revision)
     if not cpu.enabled(path):
         raise PermissionError("inactive CPU workflow")
+    ordered = [] if package["unresolved"] else workflow_dag.selected_queue(path, (workflow,))
     with inspection.readonly(path) as db:
+        if handoff.authority_digest(db) != package["authority_digest"]:
+            raise PermissionError("queue changed during preview")
         quota = NodeRegistry()._persistent_status(db, session.principal)
-    items = []
-    if not package["unresolved"]:
-        for row in workflow_dag.selected_queue(path, (workflow,)):
-            info = cpu.inspect(path, row["task"], project=project)
-            if info.get("approved_pin") == local.pin():
-                items.append({key: info[key] for key in ("task", "values", "revision")})
-            if len(items) == 64:
-                break
-    payload = [session.identity, project, package["package_digest"], quota["remaining"], items]
+        pin = local.pin()
+        valid = {row[0] for row in db.execute(
+            """SELECT t.id FROM tasks t JOIN grants g ON g.task=t.id AND g.revision=t.revision
+               WHERE t.workflow=? AND t.revoked=0 AND g.fingerprint=t.fingerprint AND g.node=? AND g.pin=?""",
+            (workflow, local.NODE, pin))}
+        eligible = [row["task"] for row in ordered if row["task"] in valid]
+        pages = max(1, (len(eligible)+PAGE_SIZE-1)//PAGE_SIZE)
+        if page > pages:
+            raise ValueError("preview page unavailable")
+        items = []
+        for task in eligible[(page-1)*PAGE_SIZE:page*PAGE_SIZE]:
+            info = cpu.inspect(path, task, project=project, db=db)
+            if info.get("approved_pin") != pin:
+                raise PermissionError("program changed during preview")
+            items.append({key: info[key] for key in ("task", "values", "revision")})
+    payload = [session.identity, project, package["package_digest"], quota["remaining"], page, pages, items]
     token = digest(json.dumps(payload, sort_keys=True).encode())
-    return package, dict(items=items, preview=token, unresolved=package["unresolved"],
+    return package, dict(items=items, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
                          next_unit_seconds=quota["next_unit_seconds"], remaining=quota["remaining"], window_seconds=quota["window_seconds"])
 
 
@@ -42,15 +56,15 @@ def command(session, path, args):
         _fields(args)
         return session.status()
     if op == "preview":
-        _fields(args, "project")
+        _fields(args, "project", optional=("page",))
     elif op == "wake":
-        _fields(args, "project", "preview", "tasks", "confirmed")
+        _fields(args, "project", "preview", "tasks", "confirmed", optional=("page",))
     else:
         raise ValueError("unknown session action")
     status = session.status()
     if status["stopped"] or status["busy"]:
         raise PermissionError("session unavailable")
-    package, preview = _preview(session, path, args["project"])
+    package, preview = _preview(session, path, args["project"], args.get("page", 1))
     if op == "preview":
         return preview
     tasks = args["tasks"]

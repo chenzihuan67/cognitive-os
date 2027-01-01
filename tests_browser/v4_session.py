@@ -39,6 +39,21 @@ def main():
             def click(label):
                 panel.get_by_role("button", name=label).click()
 
+            with patch("cognitive_os.task_core.session_panel.PAGE_SIZE", 3):
+                page.reload()
+                click("查看可续领计算")
+                checks = panel.get_by_role("checkbox")
+                expect(checks).to_have_count(3)
+                checks.first.check()
+                click("下一页计算")
+                expect(panel).to_contain_text("第 2/2 页，共 4 项")
+                expect(checks).to_have_count(1)
+                expect(panel).to_contain_text(items[-1]["task"])
+                assert not checks.first.is_checked()
+                click("上一页计算")
+                expect(checks).to_have_count(3)
+                assert not checks.first.is_checked() and owner._current is None
+
             with patch.object(local, "calculate", delayed):
                 try:
                     page.reload()

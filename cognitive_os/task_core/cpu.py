@@ -73,11 +73,12 @@ def store_object(path, ref, data):
         syncdir(target.parent)
 
 
-def inspect(path, task, *, identity_only=False, project=None):
+def inspect(path, task, *, identity_only=False, project=None, db=None):
+    from contextlib import nullcontext
     from . import local
     if not isinstance(task, str) or not re.fullmatch("[a-f0-9]{32}", task):
         raise ValueError("invalid task")
-    with readonly(path) as db:
+    with (readonly(path) if db is None else nullcontext(db)) as db:
         row, spec = fetch(db, task)
         workflow = FLOW if project is None else projects.flow(project)
         if project is not None:

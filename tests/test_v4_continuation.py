@@ -293,3 +293,36 @@ class SessionPanel(OwnerFixture):
         self.web(dict(command, tasks=[selected[first]]), action="ownerSession")
         self.assertEqual(owner._current.result(timeout=10)["review"], [selected[first]])
         self.assertIsNone(self.core.status("owner", selected[second])["current_attempt"])
+
+    def test_preview_page_after_sixty_four_is_bound_to_selection_and_authority(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        owner = self.enterContext(OwnerSession(self.core.path, revision="c"*40,
+                                               principal=Principal("host", "local")))
+        self.http.remote_access.app.owner_session = owner
+        tasks = []
+        for i in range(65):
+            item = cpu.command(self.core.path, dict(self.submit, request=f"{i:032x}", values=[i, 0]))
+            self.core.authorize("owner", item["task"], local.NODE, item["pin"], self.until)
+            tasks.append(item["task"])
+
+        def page(n, status=200):
+            return self.web(dict(operation="preview", project=None, page=n),
+                            action="ownerSession", expected=status)
+
+        first, last = page(1), page(2)
+        self.assertEqual((first["total"], first["pages"], len(first["items"])), (65, 2, 64))
+        self.assertEqual([q["task"] for q in last["items"]], [tasks[-1]])
+        for invalid in (0, True, 3, "1"):
+            page(invalid, 400)
+        wake = dict(operation="wake", project=None, preview=last["preview"], page=2,
+                    tasks=[tasks[-1]], confirmed=True)
+        for bad in (dict(page=1), dict(preview=first["preview"]), dict(tasks=[tasks[0]])):
+            self.web(dict(wake, **bad), action="ownerSession", expected=400)
+        self.assertIsNone(owner._current)
+        self.core.cancel("owner", tasks[0])
+        self.web(wake, action="ownerSession", expected=400)
+        current = page(1)
+        self.assertEqual((current["pages"], current["total"]), (1, 64))
+        self.web(dict(wake, page=1, preview=current["preview"]), action="ownerSession")
+        self.assertEqual(owner._current.result(timeout=10)["review"], [tasks[-1]])
+        self.assertEqual(self.core.status("owner", tasks[1])["state"], "queued")
