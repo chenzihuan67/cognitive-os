@@ -2521,6 +2521,12 @@ inspect_pull_selection 在一个只读快照中绑定原顺序、授权版、指
 
 关联原需求 02,18,23,26,30,31,36,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-23u / 25w · 保留勾选时的程序摘要与授权时限
+
+原版授权记录若被同版改写，详细进度曾仍返回成功。改为保留唤醒预览同快照中的程序摘要和有效期，详细进度及带版本清单导出逐项比对。合法新增授权版仍可核对历史。原简版清单、两字段选择接口保留。修复前隔离反例返回 200，修复后 tests.test_v4_continuation 25 项、Chromium v4_session 通过，兼容调整后 SessionPanel 7 项复验。未启用系统常驻或外部执行。
+
+关联原需求 02,16,23,27,28,30,35,36,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 dd74d1cc8270e7d955db623709baebfcc9206cff。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核查常驻管家显式唤醒、重开和队列变更边界。
+上一笔已回读提交 7082761494cf746a52ce68916c3671701dbd250c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续落地 R28 简化 DOM 的兼容修复，复核首跑失败与当前开发版。

@@ -585,6 +585,36 @@ class SessionPanel(OwnerFixture):
         self.web(dict(wake, tasks=tasks[1:2], preview=data["preview"]), expected=400, action="ownerSession")
         self.assertEqual(self.core.path.read_bytes(), before)
 
+    def test_detailed_progress_and_export_recheck_exact_selected_grant(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        owner = self.enterContext(OwnerSession(self.core.path, revision="a"*40,
+                                  principal=Principal("host", "local", max_budget_units=4)))
+        self.http.remote_access.app.owner_session = owner
+        task = Continuation.ready_batch(self)[0]["task"]
+        def run(op, status=200, **kwargs):
+            return self.web(dict(operation=op, **kwargs), expected=status, action="ownerSession")
+        preview = run("preview", project=None)
+        with patch("cognitive_os.task_core.cpu_batch.resume", return_value={"reason": "stopped"}):
+            current = run("wake", project=None, preview=preview["preview"], tasks=[task], confirmed=True)
+            owner._current.result(timeout=5)
+        ref = dict(session=owner.identity, project=None, batch=current["batch"])
+        self.assertEqual(len(owner.selected_revisions(current["batch"], None)[task]), 2)
+        original = run("selection_refs", confirmed=True, include_revisions=True, **ref)
+        with self.core._transaction() as db:
+            pin, until = db.execute("SELECT pin,valid_until FROM grants WHERE task=?", (task,)).fetchone()
+        for new_pin, end in (("0"*64, until), (pin, until-1)):
+            with self.core._transaction() as db:
+                db.execute("UPDATE grants SET pin=?,valid_until=? WHERE task=?", (new_pin, end, task))
+            run("progress", 400, revisions=True, **ref)
+            run("selection_refs", 400, confirmed=True, include_revisions=True, **ref)
+            self.assertEqual(run("progress", **ref)["items"], [dict(task=task, state="queued")])
+        with self.core._transaction() as db:
+            db.execute("UPDATE grants SET pin=?,valid_until=? WHERE task=?", (pin, until, task))
+        self.core.authorize("owner", task, "local-difference", pin, until)
+        self.assertEqual(run("selection_refs", confirmed=True, include_revisions=True, **ref), original)
+        self.assertEqual(run("progress", revisions=True, **ref)["items"],
+                         [dict(task=task, state="queued", selected_revision=1, revision=2)])
+
     def test_recover_wake_before_claim_even_if_ledger_did_not_change(self):
         from cognitive_os.task_core.owner_session import OwnerSession
         owner = self.enterContext(OwnerSession(self.core.path, revision="a"*40,

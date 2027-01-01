@@ -66,6 +66,9 @@ class OwnerSession:
             return self._batch[2]
 
     def selected_revisions(self, batch, project):
+        return {task: value[:2] for task, value in self.selected_grants(batch, project).items()}
+
+    def selected_grants(self, batch, project):
         """Local preview metadata only, never an execution grant."""
         with self._lock:
             if self._batch is None or self._batch[:2] != (batch, project) or not self._batch[3]:
@@ -80,7 +83,7 @@ class OwnerSession:
                 raise PermissionError("no matching panel selection")
             return self._batch[0]
 
-    def wake(self, package, tasks, *, confirmed, project=None, preview=None, previous=None):
+    def wake(self, package, tasks, *, confirmed, project=None, preview=None, previous=None, preview_grants=None):
         if confirmed is not True or type(tasks) is not list or not 1 <= len(tasks) <= 64:
             raise PermissionError("explicit local selection required")
         selected = list(tasks)
@@ -95,8 +98,10 @@ class OwnerSession:
             revisions = {}
             if preview is not None:
                 wanted = set(selected)
-                revisions = {r["task"]: (r["revision"], r["fingerprint"]) for r in frozen["pending_pool"]
-                             if r["task"] in wanted}
+                if type(preview_grants) is not dict or not wanted <= preview_grants.keys():
+                    raise PermissionError("missing selected grants")
+                revisions = {r["task"]: (r["revision"], r["fingerprint"], *preview_grants[r["task"]])
+                             for r in frozen["pending_pool"] if r["task"] in wanted}
                 if set(revisions) != wanted:
                     raise PermissionError("missing selection")
             self._current = self._pool.submit(

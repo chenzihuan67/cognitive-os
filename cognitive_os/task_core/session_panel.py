@@ -40,11 +40,12 @@ def _preview(session, path, project, page, previous):
         pages = max(1, (len(eligible)+PAGE_SIZE-1)//PAGE_SIZE)
         if page > pages:
             raise ValueError("preview page unavailable")
-        items = []
+        items, grants = [], {}
         for task in eligible[(page-1)*PAGE_SIZE:page*PAGE_SIZE]:
             info = cpu.inspect(path, task, project=project, db=db)
             if info.get("approved_pin") != pin:
                 raise PermissionError("program changed during preview")
+            grants[task] = (info["approved_pin"], info["until"])
             entry = {key: info[key] for key in ("task", "values", "revision", "until", "deadline")}
             if not quota["remaining"]:
                 entry["risk"] = ("none" if info["until"] > retry_at else
@@ -58,7 +59,7 @@ def _preview(session, path, project, page, previous):
     payload = [session.identity, previous, project, package["package_digest"], quota["remaining"],
                page, pages, items, details]
     token = digest(json.dumps(payload, sort_keys=True).encode())
-    return package, details, dict(items=items, excluded=excluded, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
+    return package, details, grants, dict(items=items, excluded=excluded, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
                          next_unit_seconds=quota["next_unit_seconds"], remaining=quota["remaining"], window_seconds=quota["window_seconds"])
 
 
@@ -124,7 +125,7 @@ def command(session, path, args):
         revisions = None
         if detailed:
             if exporting:
-                source = session.selected_revisions(args["batch"], project)
+                source = session.selected_grants(args["batch"], project)
                 revisions = [source[task][0] for task in selected]
             else:
                 revisions = args["revisions"]
@@ -145,6 +146,8 @@ def command(session, path, args):
                                        (task, revision)).fetchone()
                     if not grant or grant["node"] != local.NODE or grant["fingerprint"] != row["fingerprint"]:
                         raise PermissionError("missing selected grant")
+                    if exporting and source[task][2:] != (grant["pin"], grant["valid_until"]):
+                        raise PermissionError("original grant changed")
                     specs[-1] = [row["fingerprint"], revision, grant["pin"], grant["valid_until"]]
                     items[index].update(selected_revision=revision, revision=row["revision"])
         binding = ["owner-selection:2" if detailed else "owner-selection:1", project, selected, specs]
@@ -164,14 +167,18 @@ def command(session, path, args):
             raise PermissionError("session changed or invalid request")
         project, batch = args["project"], args["batch"]
         selected = session.selection(batch, project)
-        original = session.selected_revisions(batch, project) if args.get("revisions") else None
+        original = session.selected_grants(batch, project) if args.get("revisions") else None
         with inspection.readonly(path) as db:
             items = [cpu.inspect(path, task, project=project, db=db, identity_only=True) for task in selected]
             if original is not None:
                 for item in items:
                     task = item["task"]
                     row, _ = fetch(db, task)
-                    revision, fingerprint = original[task]
+                    revision, fingerprint, pin, until = original[task]
+                    grant = db.execute("SELECT node,fingerprint,pin,valid_until FROM grants WHERE task=? AND revision=?",
+                                       (task, revision)).fetchone()
+                    if not grant or tuple(grant) != (local.NODE, fingerprint, pin, until):
+                        raise PermissionError("original grant changed")
                     if row["fingerprint"] != fingerprint or row["revision"] < revision:
                         raise PermissionError("selection no longer matches the ledger")
                     item.update(selected_revision=revision, revision=row["revision"])
@@ -189,7 +196,7 @@ def command(session, path, args):
     if status["stopped"] or status["busy"]:
         raise PermissionError("session unavailable")
     previous = status.get("batch")
-    package, details, preview = _preview(session, path, args["project"], args.get("page", 1), previous)
+    package, details, grants, preview = _preview(session, path, args["project"], args.get("page", 1), previous)
     if op == "preview":
         return preview
     if op == "exclusions":
@@ -206,5 +213,5 @@ def command(session, path, args):
             or not set(tasks) <= {entry["task"] for entry in preview["items"]}):
         raise PermissionError("stale or unauthorized selection")
     session.wake(package, tasks, confirmed=True, project=args["project"],
-                 preview=preview["preview"], previous=previous)
+                 preview=preview["preview"], previous=previous, preview_grants=grants)
     return session.status()
