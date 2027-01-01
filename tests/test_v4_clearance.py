@@ -79,6 +79,37 @@ class Clearance(unittest.TestCase):
         with self.assertRaises(ValueError):
             instance_archive.build(self.config.parent, self.root / "broken")
 
+    def test_recall_never_opens_writer_or_returns_pending_or_retired_experience(self):
+        from cognitive_os.task_core import digest
+        from tests.probe_v4_continuity import restore
+        first = self.create()
+        request = {k: first[k] for k in ("task", "input_hash", "artifact_digest")}
+        ref = dict(request, operation="recall_study")
+        path = self.core.path
+        with patch.object(Path, "unlink", side_effect=OSError), self.assertRaises(OSError):
+            self.clear(first)
+        self.assertFalse(docs.command(path, dict(ref, operation="study_note"))["cleared"])
+        with self.assertRaises(PermissionError):
+            docs.command(path, ref)
+        self.clear(first)
+        before = path.read_bytes()
+        with patch.object(docs, "_owner_core", side_effect=AssertionError("writer")):
+            found = docs.command(path, dict(operation="find_study_notes", query="verify"))
+            self.assertEqual(found["total"], 1)
+            note = docs.command(path, ref)
+            self.assertEqual(note, dict(note="verify source first", cleared=True, recorded=True))
+            with self.assertRaises(PermissionError):
+                docs.command(path, dict(ref, input_hash="0"*64))
+        self.assertEqual(before, path.read_bytes())
+        backup = self.root / "restored-study"
+        anchor = instance_archive.build(self.config.parent, backup)
+        restored = restore(self.root, backup, anchor, "second")
+        self.assertEqual(docs.command(restored.path, ref), note)
+        docs.command(restored.path, dict(request, operation="retire_study",
+                     note_digest=digest(note["note"].encode()), confirmed=True))
+        with self.assertRaises(PermissionError):
+            docs.command(restored.path, ref)
+
     def test_only_finished_studies_searchable_by_explicit_phrase(self):
         def find(query="VERIFY source", **kw):
             return docs.command(self.core.path, dict(operation="find_study_notes", query=query, **kw))

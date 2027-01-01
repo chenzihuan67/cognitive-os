@@ -976,6 +976,18 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         raise ValueError("invalid command")
     op = args.get("operation")
     from .control import _fields
+    if op in ("find_study_notes", "study_note", "recall_study"):
+        if path is None or existing(path.parent.parent / "instance.toml") != path:
+            raise PermissionError("isolated authority required")
+        if op == "find_study_notes":
+            _fields(args, "query", optional=("page", "snapshot"))
+            return find_study_notes(path, args["query"], page=args.get("page", 1), snapshot=args.get("snapshot"))
+        _fields(args, "task", "input_hash", "artifact_digest")
+        result = study_note(path, args["task"], input_hash=args["input_hash"],
+                            artifact_digest=args["artifact_digest"])
+        if op == "recall_study" and not (result["recorded"] and result["cleared"]):
+            raise PermissionError("committed clearance required for reuse")
+        return result
     if op == "check_retirement":
         _fields(args, "task", "input_hash", "artifact_digest", "note_digest")
         task = identifier(args["task"])
@@ -1184,13 +1196,6 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
                 raise PermissionError("confirmed active study required")
             event(db, task, "study_retired", receipt=digest(_study_record(info, info["abstract_note"])))
         return dict(task=task, retired=True)
-    if op == "find_study_notes":
-        _fields(args, "query", optional=("page", "snapshot"))
-        return find_study_notes(path, args["query"], page=args.get("page", 1), snapshot=args.get("snapshot"))
-    if op == "study_note":
-        _fields(args, "task", "input_hash", "artifact_digest")
-        return study_note(path, args["task"], input_hash=args["input_hash"],
-                          artifact_digest=args["artifact_digest"])
     if op in ("clear_originals", "discard_pending"):
         _fields(args, "task", "abstract_note", "confirmed", optional=("revision",))
         action = clear_originals if op == "clear_originals" else discard_pending

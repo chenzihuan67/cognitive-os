@@ -2173,6 +2173,12 @@ Linux 伪终端在含中文空格的隔离目录启动两次 dashboard --unified
 
 关联原需求 02,03,04,11,14,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-35p / 37m · 清场经验复用前验收据
+
+查找和读取保留经验不再初始化写入内核。新增复用读取，要求原件已清场、回执已登记且经验未停用。原有中断复查保留，不把中断摘要交给复用入口。test_v4_clearance 与 test_b4_documents_assets 共 17 项通过，含中断拒绝、错误摘要、无写入、冷恢复一致和停用后拒绝。
+
+关联原需求 02,03,08,11,12,13,14,17,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 fcaa5e1103ac564ab55545373c38fb775e00797f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35/37 清场经验在写作中只读复用，先复核读取边界。
+上一笔已回读提交 45a4ab83ecd9c6bf942f81d37fedb2c5c2b3c32e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35/37 写作时手动查阅已清场的本人经验。
