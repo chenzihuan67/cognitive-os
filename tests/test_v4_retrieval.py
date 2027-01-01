@@ -216,6 +216,74 @@ class Retrieval(unittest.TestCase):
                   new_status="retired", reason="停止", confirmed=True)
         instance_archive.build(self.config.parent, self.root / "retired")
 
+    def test_nested_selection_excludes_outer_judgment_and_keeps_version_binding(self):
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, prefix in enumerate(("cat", "dog")):
+            for word in ("longalpha", "longbeta", "longgamma", "longdelta"):
+                self.accept(prefix+word, "IR " + prefix + " " + word + "s"*i)
+        sample = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="cat" in h["text"]) for h in sample["additional"]]
+        saved = self.post(operation="start_sample", labels=labels, confirmed=True, reason="核对选法", **ref)
+        ref["expected"] = saved["entry_digest"]
+        op = dict(operation="nested_selection", **ref)
+        score = self.post(**op)
+        self.assertFalse(score["automatic_application"])
+        self.assertNotIn("longalpha", str(score))
+        self.assertNotIn(labels[0]["task"], str(score))
+        self.assertEqual(len(score["cases"]), 8)
+        self.assertEqual(score["counts"]["words"]["correct"], 8)
+        for method, counts in score["counts"].items():
+            self.assertEqual(sum(counts.values()), 8)
+            for metric, total in counts.items():
+                self.assertEqual(total, sum(r["outcomes"][method] == metric for r in score["cases"]))
+        for i, row in enumerate(score["cases"]):
+            self.assertEqual(row["position"], i)
+            self.assertLessEqual(max(row["inner_correct"].values()), 7)
+            self.assertEqual(row["outcomes"]["selected"], row["outcomes"][row["method"]])
+        with self.assertRaises(ValueError):
+            self.post(**op, evaluation=labels)
+        pos = next(i for i, label in enumerate(labels) if label["relevant"])
+        def flip(index):
+            review = self.post(operation="review_label", position=index, **ref)
+            updated = self.post(operation="correct_label", position=index, confirmed=True, reason="更正样本",
+                                relevant=False, content_digest=review["citation"]["content_digest"], **ref)
+            ref["expected"] = updated["entry_digest"]
+        flip(pos)
+        with self.assertRaises(PermissionError):
+            self.post(**op)
+        changed = self.post(operation="nested_selection", **ref)
+        old, new = score["cases"][pos], changed["cases"][pos]
+        for field in ("method", "inner_correct", "predicted"):
+            self.assertEqual(old[field], new[field])
+        self.assertNotEqual(old["outcomes"]["words"], new["outcomes"]["words"])
+        flip(next(i for i, label in enumerate(labels) if label["relevant"] and i != pos))
+        with self.assertRaises(ValueError):
+            self.post(operation="nested_selection", **ref)
+
+    def test_nested_ties_abstain_cold_and_refuse_retired_feedback(self):
+        from tests.probe_v4_continuity import restore
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, word in enumerate(("aa", "bb", "cc", "dd", "ee", "ff")):
+            self.accept(f"case{i}", "IR " + word)
+        sample = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"], relevant=i<3)
+                  for i, h in enumerate(sample["additional"])]
+        saved = self.post(operation="start_sample", labels=labels, confirmed=True, reason="弃答", **ref)
+        ref["expected"] = saved["entry_digest"]
+        score = self.post(operation="nested_selection", **ref)
+        self.assertEqual(score["counts"]["selected"]["uncertain"], 6)
+        self.assertTrue(all(c["method"] == "bigrams" and c["predicted"] is None for c in score["cases"]))
+        pkg = self.root / "cold"
+        anchor = instance_archive.build(self.config.parent, pkg)
+        self.app = CoreWorkspace(restore(self.root, pkg, anchor, "copy").path)
+        self.assertEqual(self.post(operation="nested_selection", **ref), score)
+        retired = self.post(operation="stop_feedback", confirmed=True, reason="退出", **ref)
+        with self.assertRaises(PermissionError):
+            self.post(operation="nested_selection", id=rule["id"], expected=retired["entry_digest"])
+
     def test_select_on_frozen_feedback_then_score_disjoint_documents(self):
         rule = self.post(**self.args)
         ref = dict(id=rule["id"], expected=rule["entry_digest"])

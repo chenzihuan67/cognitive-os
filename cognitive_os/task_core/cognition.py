@@ -541,6 +541,43 @@ def _reuse_page(path, item, args):
     return dict(result, total=total, page=page, pages=pages, snapshot=stamp, repeated=repeated)
 
 
+def _nested_selection(path, item):
+    """Estimate the selection procedure, without reusing the test fold for selection."""
+    _rule_source(path, item)
+    feedback = item["feedback"]
+    labels = feedback["labels"]
+    with inspection.readonly(path) as db:
+        hits = _frozen_hits(db, path, item, labels, method=feedback["method"])
+    for whole in (False, True):
+        _classify(item, hits, labels, whole_words=whole, validate_only=True)
+    positives = sum(r["relevant"] for r in labels)
+    if min(positives, len(labels) - positives) < 3:
+        raise ValueError("need three documents per class for nested selection")
+    counts = {name: dict(correct=0, missed=0, false_positive=0, uncertain=0)
+              for name in ("bigrams", "words", "selected")}
+    cases = []
+    for index, outer in enumerate(labels):
+        inner = labels[:index] + labels[index+1:]
+        trials = {key: _classify(item, hits, inner, whole_words=key == "words")
+                  for key in ("bigrams", "words")}
+        chosen = _select_method(trials["bigrams"], trials["words"])
+        # The remaining unlabelled row is scored only after the method is fixed.
+        predictions = {}
+        for key, trial in trials.items():
+            held, = (r for r in trial["rows"] if not r["held_out"])
+            predictions[key] = held["predicted"]
+        predictions["selected"] = predictions[chosen]
+        outcomes = {key: _metric(value, outer["relevant"]) for key, value in predictions.items()}
+        for name, metric in outcomes.items():
+            counts[name][metric] += 1
+        cases.append(dict(position=index, method=chosen, predicted=predictions[chosen],
+                          inner_correct={k: t["correct"] for k, t in trials.items()}, outcomes=outcomes))
+    if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+        raise PermissionError("suggestion changed")
+    return dict(scope="nested_saved_labels", training=len(labels), counts=counts, cases=cases,
+                automatic_application=False)
+
+
 def _select_method(baseline, words):
     # Both counts are leave-one-document-out on the same frozen training labels.
     return "words" if words["correct"] > baseline["correct"] else "bigrams"
@@ -1201,7 +1238,7 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "nested_selection", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["past_label"] = ("version", "previous", "position")
         extra["review_label"] = ("position",)
@@ -1243,10 +1280,12 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
+        if op in ("reuse_alias", "nested_selection", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
             saved = item.get("feedback", {})
             if saved.get("method") not in SAVED_METHODS:
                 raise PermissionError("no active saved feedback")
+            if op == "nested_selection":
+                return _nested_selection(path, item)
             if op in ("review_label", "correct_label"):
                 return _review_label(path, item, args)
             if op == "label_example":
