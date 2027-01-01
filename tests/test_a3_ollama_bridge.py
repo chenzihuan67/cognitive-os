@@ -212,6 +212,48 @@ class A3OllamaBridgeTests(unittest.TestCase):
                                       remaining=[i["task"] for i in items[1:]]))
         self.assertEqual(self.state.pulled, [items[0]["model"]])
 
+    def test_batch_stop_during_either_inventory_never_posts(self):
+        items = self._batch()
+        for index in (1, 2):
+            self.state.requests.clear()
+            result = lambda: self.bridge.pull_selected(
+                self.core, items, confirmed=True, stop=lambda: len(self.state.requests) >= index)
+            if index == 1:
+                self.assertEqual(result()["reason"], "stopped")
+                self.assertFalse(engine_busy(self.core.path))
+            else:
+                with self.assertRaises(InterruptedError):
+                    result()
+                self.assertTrue(engine_busy(self.core.path))
+            self.assertEqual(self.state.requests, ["/api/tags"] * index)
+            self.assertFalse(self.state.pulled)
+            states = [self.core.status("owner", item["task"])["state"] for item in items]
+            self.assertEqual(states, ["queued" if index == 1 else "unknown"] + ["queued"]*4)
+
+    def test_batch_manifest_errors_before_network_and_disconnect_during_throttle(self):
+        layer = {"digest": "sha256:" + "2"*64, "size": 180,
+                 "mediaType": "application/vnd.ollama.image.model"}
+        raw = json.dumps({"config": {"digest": "sha256:" + "1"*64, "size": 20}, "layers": [layer]}).encode()
+        self.digest = digest(raw)
+        items = self._batch()
+        first, last = items[0]["task"], items[-1]["task"]
+        def run(manifests):
+            return self.bridge.pull_selected(self.core, items, confirmed=True, stop=lambda: False,
+                                             manifests=manifests)
+        for bad in ({last: (b"changed", 200)}, {last: (raw, 201)}, {first: None}, {"other": (raw, 200)}):
+            with self.assertRaises(ValueError):
+                run(bad)
+        self.assertFalse(self.state.requests)
+        self.state.pull_mode = "layers"
+        self.state.lines = [dict(status="pulling layer", digest=layer["digest"], total=180, completed=n)
+                            for n in (10, 20, 75)]
+        with self.assertRaisesRegex(ValueError, "without success"):
+            run({first: (raw, 200)})
+        self.assertEqual(self.state.pulled, [items[0]["model"]])
+        snapshot = inspection.jobs(self.core.path, installs_only=True)
+        self.assertEqual(snapshot[0]["last_download"], dict(phase="downloading", completed=75, total=200))
+        self.assertTrue(all(not i["last_download"] and i["state"] == "queued" for i in snapshot[1:]))
+
     def test_batch_grant_changed_during_inventory(self):
         items = self._batch()
         first = items[0]

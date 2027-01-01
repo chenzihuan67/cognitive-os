@@ -130,11 +130,16 @@ class OllamaBridge:
             raise UnconfirmedVersion("missing local model")
         return found
 
-    def pull_selected(self, core, selected, *, confirmed, stop):
+    def pull_selected(self, core, selected, *, confirmed, stop, manifests=None):
         """Trusted local host only. Never replay a claimed attempt or skip a blocked head."""
         if (not isinstance(core, Core) or confirmed is not True or not callable(stop)
                 or type(selected) is not list or not 1 <= len(selected) <= 5):
             raise PermissionError("explicit bounded pull selection required")
+        if manifests is None:
+            manifests = {}
+        if type(manifests) is not dict or len(manifests) > len(selected):
+            raise ValueError("expected a bounded host manifest map")
+        pending = manifests.copy()
         queue = []
         targets = set()
         with inspection.readonly(core.path) as db:
@@ -161,10 +166,20 @@ class OllamaBridge:
                     raise PermissionError("stale or ineligible pull")
                 core._grant(db, row, PULL_NODE, pin)
                 previous = position
-                queue.append((task, model, expected, raw, row["revision"]))
+                manifest, size = None, None
+                if task in pending:
+                    supplied = pending.pop(task)
+                    if (type(supplied) is not tuple or len(supplied) != 2 or type(supplied[0]) is not bytes
+                            or not 0 < len(supplied[0]) <= MAX_BODY_BYTES):
+                        raise ValueError("invalid host manifest")
+                    manifest, size = supplied
+                    _layer_sizes(manifest, expected, size)
+                queue.append((task, model, expected, raw, row["revision"], manifest, size))
+        if pending:
+            raise ValueError("manifest does not belong to the selection")
         review = []
         reason = "complete"
-        for task, model, expected, raw, revision in queue:
+        for task, model, expected, raw, revision, manifest, size in queue:
             if stop() is not False:
                 reason = "stopped"
                 break
@@ -174,7 +189,11 @@ class OllamaBridge:
             if self._verify_model_digest(model, expected, allow_absent=True):
                 reason = "already_present"
                 break
+            if stop() is not False:
+                reason = "stopped"
+                break
             result = self.pull_task(core, task, model=model, expected_digest=expected,
+                                    manifest_bytes=manifest, expected_size=size, stop=stop,
                                     input_bytes=raw, expected_revision=revision, require_absent=True)
             if not result or result["state"] != "review":
                 reason = "not_claimed"
@@ -183,13 +202,16 @@ class OllamaBridge:
         return dict(review=review, remaining=[q[0] for q in queue[len(review):]], reason=reason)
 
     def pull_task(self, core, task, *, model, expected_digest, input_bytes, hook=None,
-                  manifest_bytes=None, expected_size=None, expected_revision=None, require_absent=False):
+                  manifest_bytes=None, expected_size=None, expected_revision=None, require_absent=False,
+                  stop=None):
         """Stream Ollama /api/pull under model.install.v1 leases, stopping at review."""
         if not isinstance(core, Core):
             raise ValueError("expected Core")
         pin = pull_pin(model, expected_digest)
         if input_bytes != json.dumps({"model": model, "digest": expected_digest}, sort_keys=True).encode():
             raise ValueError("pull input does not identify pinned model")
+        if stop is not None and not callable(stop):
+            raise ValueError("invalid stop callback")
         sizes = _layer_sizes(manifest_bytes, expected_digest, expected_size)
         ticket = core.claim(task, PULL_NODE, pin, capability="model.install.v1",
                             expected_revision=expected_revision)
@@ -204,6 +226,10 @@ class OllamaBridge:
             present = self._verify_model_digest(model, expected_digest, allow_absent=True)
             if require_absent and present:
                 raise UnconfirmedVersion("inventory changed after selection")
+            # The second inventory lookup may block. A stop after dispatch must
+            # retain the lease for owner reconciliation, never report a fresh queue item.
+            if stop is not None and stop() is not False:
+                raise InterruptedError("pull stopped after claim, reconcile attempt")
             if not core.dispatch_current(ticket, PULL_NODE, pin):
                 raise PermissionError("pull no longer authorized")
             conn = HTTPConnection(self.host, self.port, timeout=self.timeout)

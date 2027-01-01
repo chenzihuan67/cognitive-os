@@ -961,6 +961,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-03e / 04d · 批量下载清单与库存核对中停发
+
+宿主可按已选任务提供清单原件与总量，整批预验，末项错版、错总量、未选任务均不发请求。两次库存核对后分别检查停止，领取前保留队列，已提交派发边界后保留未知及租约，不发拉取 POST。回环测试直接断流核实首项最近 75/200，后四项无进度。test_a3_ollama_bridge、test_v4_queue、test_task_install_writes、test_a8_update_recovery_faults、test_task_mcp、test_v4_mcp_client 47 通过。停止检查无法撤回已经发出的请求，真实引擎未接。
+
+关联原需求 30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 d1ce66e999e373742686211f1b4a2c9610064161。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 03 登记队列的清单传递与停发竞争。
+上一笔已回读提交 b59b4dc71f1fd5a5afeadccbdd5e8ac648c8e354。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 61 逐项核对八路径与任务映射，更新实装前证据。
