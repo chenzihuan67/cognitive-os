@@ -164,3 +164,49 @@ class Sources(unittest.TestCase):
         self.assertEqual(self.core.status("owner", second)["state"], "unknown")
         self.assertTrue(inspection.unresolved(self.path))
         self.assertEqual(len(self.core.resources("owner")), 1)
+
+    def test_parser_change_renews_only_unstarted_grant_and_fences_old_execute(self):
+        from concurrent.futures import ThreadPoolExecutor
+        item = self.post("submit", request="c"*32, kind="txt", text="sample", deadline=self.until)
+        task = item["task"]
+        self.core.authorize("owner", task, docs.NODE, "1"*64, self.until)
+        outdated = self.post("inspect", task=task)
+        self.assertEqual(outdated["approved_pin"], "1"*64)
+        with self.assertRaises(PermissionError):
+            self.post("execute", task=task)
+        args = dict(task=task, fingerprint=item["fingerprint"], revision=1, previous_pin="1"*64,
+                    pin=item["pin"], until=self.until, confirmed=True)
+        for override in [dict(confirmed=False), dict(previous_pin="0"*64), dict(pin="1"*64),
+                         dict(fingerprint="f"*64), dict(until=self.until+1)]:
+            with self.assertRaises(PermissionError):
+                self.post("renew", **{**args, **override})
+
+        def renew(_):
+            try:
+                return self.post("renew", **args)["revision"]
+            except PermissionError:
+                return None
+        with ThreadPoolExecutor(2) as pool:
+            self.assertCountEqual(pool.map(renew, range(2)), [2, None])
+        for stale in [{}, {"revision":1}]:
+            with self.assertRaises(PermissionError):
+                self.post("execute", task=task, **stale)
+        self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+        self.assertEqual(self.post("execute", task=task, revision=2)["state"], "review")
+        with self.assertRaises(PermissionError):
+            self.post("renew", **dict(args, revision=2, previous_pin=item["pin"]))
+
+    def test_expired_grant_can_renew_but_never_past_task_deadline(self):
+        from unittest.mock import patch
+        item = self.post("submit", request="a"*32, kind="txt", text="sample", deadline=self.until)
+        task = item["task"]
+        self.core.authorize("owner", task, docs.NODE, item["pin"], self.until - 300)
+        args = dict(task=task, fingerprint=item["fingerprint"], revision=1, previous_pin=item["pin"],
+                    pin=item["pin"], until=self.until, confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.post("renew", **args)
+        with patch("time.time", return_value=self.until - 299):
+            renewed = self.post("renew", **args)
+        self.assertEqual((renewed["revision"], renewed["until"]), (2, self.until))
+        with patch("time.time", return_value=self.until), self.assertRaises(PermissionError):
+            self.post("renew", **dict(args, revision=2, until=self.until+1))

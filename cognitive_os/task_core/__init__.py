@@ -217,7 +217,7 @@ class Core:
             event(db, task, "submitted", receipt=fingerprint)
             return task
 
-    def authorize(self, actor, task, node, pin, valid_until, *, initial_fingerprint=None):
+    def authorize(self, actor, task, node, pin, valid_until, *, initial_fingerprint=None, expected_revision=None):
         self._owner(actor)
         identifier(node)
         check_hash(pin)
@@ -227,6 +227,10 @@ class Core:
         with self._transaction() as db:
             db.row_factory = sqlite3.Row
             row, spec = fetch(db, task)
+            if expected_revision is not None:
+                integer(expected_revision)
+                if row["revision"] != expected_revision or row["state"] not in ("queued", "waiting_resource"):
+                    raise PermissionError("stale renewal")
             if initial_fingerprint is not None and (
                     row["fingerprint"] != initial_fingerprint or row["revision"] != 0
                     or row["state"] != "waiting_authorization"):

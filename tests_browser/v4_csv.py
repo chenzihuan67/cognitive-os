@@ -2,6 +2,7 @@
 from contextlib import ExitStack
 import json
 import os
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -101,6 +102,24 @@ def main():
             expect(failed).to_contain_text("解析进程已退出，未收录")
             expect(failed.get_by_role("button")).to_have_count(0)
             assert not core.resources("owner")
+            until = int(time.time()) + 600
+            item = docs.submit(core, "d"*32, kind="csv", content_bytes=DATA.encode(),
+                               deadline=until, source_label="previous")
+            core.authorize("owner", item["task"], docs.NODE, "1"*64, until)
+            page.reload()
+            expect(panel).to_contain_text("解析器已更新")
+            expect(panel.get_by_role("button", name="执行解析", exact=True)).to_have_count(0)
+            page.once("dialog", lambda d: d.dismiss())
+            click("重新授权本机解析")
+            assert core.status("owner", item["task"])["revision"] == 1
+            page.once("dialog", lambda d: d.accept())
+            click("重新授权本机解析")
+            execute = panel.get_by_role("button", name="执行解析", exact=True)
+            expect(execute).to_be_visible()
+            assert core.status("owner", item["task"])["current_attempt"] is None
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            execute.click()
+            expect(panel.locator("[data-doc-state=review]")).to_have_count(1)
         finally:
             browser.close()
     print("V4_CSV_BROWSER_OK")

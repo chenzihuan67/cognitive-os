@@ -1309,12 +1309,27 @@ async function documentsPanel(list) {
     if (doc.parser_rejected) {
       row.append(el("small", "解析进程已退出，未收录。请核对文件格式、大小与解析环境，再单独登记。"));
     }
-    if (doc.state === "waiting_authorization") {
-      button(row, "授权本机解析", () => changeDoc({operation:"authorize", task, confirmed:true,
-        fingerprint:doc.fingerprint, pin:doc.pin, until:doc.deadline}));
-    }
-    if (["queued","waiting_resource"].includes(doc.state)) {
-      button(row, "执行解析", () => changeDoc({operation:"execute", task}));
+    const queued = ["queued","waiting_resource"].includes(doc.state);
+    const waiting = doc.state === "waiting_authorization";
+    if (waiting || queued) {
+      if (doc.deadline <= Date.now()/1000) {
+        row.append(el("small", "资料任务已过期。请重新核对文件并登记。"));
+      } else if (doc.kind === "pdf" && !pdfOffered) {
+        row.append(el("small", "宿主未提供 PDF 解析许可或缺少解析依赖。"));
+      } else if (waiting) {
+        button(row, "授权本机解析", () => changeDoc({operation:"authorize", task, confirmed:true,
+          fingerprint:doc.fingerprint, pin:doc.pin, until:doc.deadline}));
+      } else if (doc.approved_pin !== doc.pin || doc.until <= Date.now()/1000) {
+        row.append(el("small", doc.approved_pin !== doc.pin ? "解析器已更新，原授权不能沿用。" : "解析授权已过期。"),
+          el("p", "旧版摘要 " + doc.approved_pin), el("p", "当前摘要 " + doc.pin));
+        button(row, "重新授权本机解析", async () => {
+          if (!window.confirm("确认授权当前解析器处理同一份资料？有效至原任务截止时间，执行需另行操作。")) return;
+          await changeDoc({operation:"renew", task, fingerprint:doc.fingerprint, previous_pin:doc.approved_pin,
+            pin:doc.pin, revision:doc.revision, until:doc.deadline, confirmed:true});
+        });
+      } else {
+        button(row, "执行解析", () => changeDoc({operation:"execute", task, revision:doc.revision}));
+      }
     }
     if (doc.state === "review") {
       const preview = el("div", "");

@@ -233,6 +233,12 @@ def read_record(db, path, row, spec):
                 retention=body.get("retention", "long_term"), source_label=body.get("source_label", "inline_sample"),
                 version=body.get("version", "v1"), originals_cleared=bool(proof) and not pending,
                 clearance_pending=pending, input_hash=spec["input_hash"], pin=parser_pin(body["kind"]))
+    if row["state"] in ("queued", "waiting_resource"):
+        grant = db.execute("SELECT node,pin,valid_until,fingerprint FROM grants WHERE task=? AND revision=?",
+                           (task, row["revision"])).fetchone()
+        if not grant or grant["node"] != NODE or grant["fingerprint"] != row["fingerprint"]:
+            raise ValueError("parser grant mismatch")
+        info.update(approved_pin=grant["pin"], until=grant["valid_until"])
     if row["state"] == "failed":
         info["parser_rejected"] = bool(db.execute(
             "SELECT 1 FROM stops WHERE attempt=? AND source='parser_rejected'",
@@ -285,7 +291,7 @@ def _record_rejection(core, ticket, pin, session):
                   "parser_rejected", receipt)
 
 
-def execute(core, task, *, trusted_pdfs=None):
+def execute(core, task, *, trusted_pdfs=None, expected_revision=None):
     _check_enabled(core)
     info = inspect(core.path, task)
     if info["revision"] < 1 or info["state"] not in ("queued", "waiting_resource"):
@@ -298,7 +304,8 @@ def execute(core, task, *, trusted_pdfs=None):
             raise PermissionError("host no longer offers this PDF")
         if not pdf_text.available():
             raise PermissionError("missing PDF worker dependencies")
-    ticket = core.claim(task, NODE, pin, capability=CAPABILITY)
+    ticket = core.claim(task, NODE, pin, capability=CAPABILITY,
+                        expected_revision=info["revision"] if expected_revision is None else expected_revision)
     if ticket is None:
         return None
     session = uuid4().hex
@@ -719,9 +726,24 @@ def command(path, args, *, trusted_pdfs=frozenset()):
             fingerprint=args["fingerprint"], pin=args["pin"],
             until=args["until"], confirmed=args["confirmed"],
         )
+    if op == "renew":
+        _fields(args, "task", "fingerprint", "previous_pin", "pin", "until", "revision", "confirmed")
+        info = inspect(path, args["task"])
+        integer(args["revision"])
+        if (args["confirmed"] is not True or info["state"] not in ("queued", "waiting_resource")
+                or info["attempt"] is not None or args["previous_pin"] != info["approved_pin"]
+                or info["approved_pin"] == info["pin"] and info["until"] > time.time()
+                or info["pin"] != args["pin"] or info["fingerprint"] != args["fingerprint"]
+                or info["revision"] != args["revision"]):
+            raise PermissionError("parser renewal refused")
+        core.authorize(OWNER, info["task"], NODE, info["pin"], args["until"],
+                       expected_revision=args["revision"])
+        return inspect(path, info["task"])
     if op == "execute":
-        _fields(args, "task")
-        return execute(core, args["task"], trusted_pdfs=trusted_pdfs)
+        _fields(args, "task", optional=("revision",))
+        expected = args.get("revision", 1)
+        integer(expected)
+        return execute(core, args["task"], trusted_pdfs=trusted_pdfs, expected_revision=expected)
     if op == "review":
         _fields(args, "task", "attempt", "artifact_digest", "expected_units", "accept", "confirmed")
         return review(
