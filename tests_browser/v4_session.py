@@ -83,6 +83,9 @@ def main():
                     assert not checks.first.is_checked()
                     expect(panel).to_contain_text("本页最早到期")
                     expect(panel).to_contain_text("已选 0 项，本页还可选 2 项")
+                    panel.get_by_text("本页多项计算何时有足够预算？", exact=True).press("Enter")
+                    expect(panel).to_contain_text("当前预算可覆盖 2 项")
+                    expect(panel).to_contain_text("超过 2 项需分批重新核对")
                     for i in range(3):
                         checks.nth(i).check()
                     expect(panel).to_contain_text("已选 3 项，超出预算 1 项")
@@ -219,6 +222,8 @@ def main():
             click("查看可续领计算")
             expect(panel.get_by_role("button", name="核对最近一批状态")).to_have_count(0)
             expect(panel).to_contain_text("宿主预算已用完。若无新增消耗，预计")
+            panel.get_by_text("本页多项计算何时有足够预算？", exact=True).press("Enter")
+            expect(panel).to_contain_text("秒后预算可覆盖 1 项")
             expect(panel).to_contain_text("不会自动重试")
             expect(panel).to_contain_text("本页最早到期")
             expect(panel).to_contain_text("未列入候选的任务 · 待验收 1")

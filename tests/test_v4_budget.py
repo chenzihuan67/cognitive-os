@@ -143,6 +143,14 @@ class Budget(unittest.TestCase):
                 status = lower.quota_status("shared")
                 self.assertEqual(status["next_unit_seconds"], both)
                 self.assertEqual(status["remaining"], int(not both))
+                with inspection.readonly(self.core.path) as db:
+                    for limit, expected in ((1, [both]), (2, [first, both]), (3, [0, first, both])):
+                        host = Principal("shared", "local", max_budget_units=limit, window_seconds=60)
+                        self.assertEqual(reg._persistent_status(db, host, forecast=64)["waits"], expected)
+                    huge = Principal("other", "local", max_budget_units=10**9)
+                    self.assertEqual(reg._persistent_status(db, huge, forecast=4)["waits"], [0]*4)
+                    with self.assertRaises(ValueError):
+                        reg._persistent_status(db, huge, forecast=65)
 
     def test_backdated_charge_cannot_free_an_extra_unit(self):
         reg = registry(self.core)

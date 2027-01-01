@@ -27,7 +27,7 @@ def _preview(session, path, project, page, previous):
             raise PermissionError("queue changed during preview")
         if project is not None and projects.check(db, project) != "open":
             raise PermissionError("project closed")
-        quota = NodeRegistry()._persistent_status(db, session.principal)
+        quota = NodeRegistry()._persistent_status(db, session.principal, forecast=PAGE_SIZE)
         # Rounded up to seconds. Only a warning, never an execution grant.
         retry_at = time.time() + quota["next_unit_seconds"]
         pin = local.pin()
@@ -60,6 +60,7 @@ def _preview(session, path, project, page, previous):
                page, pages, items, details]
     token = digest(json.dumps(payload, sort_keys=True).encode())
     return package, details, grants, dict(items=items, excluded=excluded, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
+                         waits=quota["waits"][:len(items)],
                          next_unit_seconds=quota["next_unit_seconds"], remaining=quota["remaining"], window_seconds=quota["window_seconds"])
 
 

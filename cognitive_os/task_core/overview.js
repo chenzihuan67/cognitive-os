@@ -5388,6 +5388,19 @@ function ownerSessionPanel(list, state, project) {
           "授权至 " + localDate(entry.until) + " · 任务至 " + localDate(entry.deadline));
       };
       selection.append(el("small", "按本机时间显示。先到期的任务不会自动提前派发。"));
+      if (data.items.length > data.remaining && data.waits?.length) {
+        const estimate = el("details", "");
+        estimate.append(el("summary", "本页多项计算何时有足够预算？"),
+          el("small", "按每项一个本机单位、期间没有新增消耗估算。只核对预算，授权、任务期限和可用资源需另查。不会自动执行。"));
+        data.waits.forEach((seconds, index) => {
+          if (data.waits[index+1] === seconds) return;
+          estimate.append(el("p", (seconds ? "预计 " + seconds + " 秒后" : "当前") +
+            "预算可覆盖 " + (index+1) + " 项"));
+        });
+        if (data.items.length > data.waits.length)
+          estimate.append(el("small", "超过 " + data.waits.length + " 项需分批重新核对。"));
+        selection.append(estimate);
+      }
       if (!data.remaining) {
         message.textContent = "宿主预算已用完。若无新增消耗，预计 " + data.next_unit_seconds +
           " 秒后可再核对一个单位。不会自动重试。以下只读，到时请重新核对。";

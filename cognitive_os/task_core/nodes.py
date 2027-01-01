@@ -207,7 +207,7 @@ class NodeRegistry:
     def _budget_key(principal):
         return "host_budget_" + digest(principal.principal_id.encode())
 
-    def _persistent_status(self, db, principal):
+    def _persistent_status(self, db, principal, *, forecast=0):
         now = time.time_ns()
         cutoff = now - principal.window_seconds * 10**9
         used = 0
@@ -221,16 +221,26 @@ class NodeRegistry:
                 charges.append((at, units))
         # A newly reduced host limit can require several expirations before
         # even one unit becomes available. This estimate grants no work.
-        pending, retry = used, 0
+        integer(forecast, 0, 64)
+        remaining = max(0, principal.max_budget_units - used)
+        target_units = min(principal.max_budget_units, max(1, forecast))
+        waits = [0] * min(remaining, target_units)
+        pending = used
         for at, units in sorted(charges):
-            if pending < principal.max_budget_units:
+            if len(waits) == target_units:
                 break
             pending -= units
-            retry = (at - cutoff + 10**9 - 1) // 10**9
-        return dict(principal_id=principal.principal_id, billing_scope=principal.billing_scope,
-                    used=used, unit="host_budget_units", actual_cost=None, scope="task_authority",
-                    limit=principal.max_budget_units, remaining=max(0, principal.max_budget_units - used),
-                    window_seconds=principal.window_seconds, next_unit_seconds=retry)
+            available = min(target_units, principal.max_budget_units - pending)
+            if available > len(waits):
+                delay = (at - cutoff + 10**9 - 1) // 10**9
+                waits.extend([delay] * (available - len(waits)))
+        result = dict(principal_id=principal.principal_id, billing_scope=principal.billing_scope,
+                      used=used, unit="host_budget_units", actual_cost=None, scope="task_authority",
+                      limit=principal.max_budget_units, remaining=remaining,
+                      window_seconds=principal.window_seconds, next_unit_seconds=waits[0])
+        if forecast:
+            result["waits"] = waits
+        return result
 
     def _start_persistent(self, core, task, node, capability, data, units, approved, revision, checkpoint=None,
                           stop_event=None, selected_terms=None):
