@@ -39,6 +39,10 @@ def _version(db, path, task, previous, number, expected, restored_from=None):
 
 def _checked(db, path, item):
     data = docs._read(_object(path, item["id"]), item["id"])
+    return _verify_body(db, path, item, data)
+
+
+def _verify_body(db, path, item, data):
     if data != _version(db, path, item["task"], item["previous"],
                         item["number"], item["report_digest"], item.get("restored_from")):
         raise ValueError("result does not match source or previous version")
@@ -58,7 +62,8 @@ def history(db, path, *, verify=False):
                 raise ValueError("invalid withdrawal")
             target["withdrawn"] = True
             continue
-        body = json.loads(docs._read(_object(path, ref), ref))
+        raw = docs._read(_object(path, ref), ref)
+        body = json.loads(raw)
         previous = body["previous"]
         prior = versions.get(previous)
         restored = body.get("restored_from")
@@ -83,7 +88,7 @@ def history(db, path, *, verify=False):
         if body["schema"] != schema or body["report"]["task"] != task or body["number"] != item["number"]:
             raise ValueError("wrong result identity")
         if verify:
-            _checked(db, path, item)
+            _verify_body(db, path, item, raw)
         versions[ref] = item
     return versions
 
@@ -174,6 +179,9 @@ def command(core, args):
                 raise PermissionError("stale result head")
             if parent["report_digest"] == args["report_digest"]:
                 raise ValueError("unchanged result")
+            # Saving a successor depends on the same source proof as a
+            # download or restoration of the current head.
+            _checked(db, path, parent)
             number = parent["number"] + 1
         data = _version(db, path, args["task"], previous, number, args["report_digest"])
         ref = digest(data)

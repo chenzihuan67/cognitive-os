@@ -109,6 +109,31 @@ class Totals(unittest.TestCase):
         return dict(operation="result_save", task=ref["task"], previous=previous,
                     report_digest=totals["digest"], confirmed=True)
 
+    def test_new_version_requires_an_intact_parent_source_before_saving(self):
+        parent = self.save(DATA)
+        head = docs.command(self.core.path, parent)["id"]
+        child = self.save(DATA.replace("9007199254740993", "5"), head)
+        metadata = docs.inspect(self.core.path, parent["task"])
+        original = docs._obj_path(self.core.path, "inputs", metadata["input_hash"])
+        raw = original.read_bytes()
+        before = self.core.events("owner", child["task"])
+        original.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            docs.command(self.core.path, child)
+        self.assertEqual(self.core.events("owner", child["task"]), before)
+        original.write_bytes(raw)
+        self.assertEqual(docs.command(self.core.path, child)["number"], 2)
+
+    def test_cold_history_verifies_each_result_object_from_one_read(self):
+        from cognitive_os.task_core import results, inspection
+        first = docs.command(self.core.path, self.save(DATA))["id"]
+        second = docs.command(self.core.path, self.save(DATA.replace("9007199254740993", "2"), first))["id"]
+        with inspection.readonly(self.core.path) as db, patch.object(docs, "_read", wraps=docs._read) as read:
+            versions = results.history(db, self.core.path, verify=True)
+        bodies = [args[0].name for args, _ in read.call_args_list if args[0].name in (first, second)]
+        self.assertEqual(list(versions), [first, second])
+        self.assertEqual(bodies, [first, second])
+
     def test_compare_checked_versions(self):
         def post(args):
             return docs.command(self.core.path, args)
