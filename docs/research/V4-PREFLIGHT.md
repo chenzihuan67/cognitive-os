@@ -74,3 +74,33 @@ STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab_
 - `python3 -B -m cognitive_os.cli enqueue --unified INSTANCE PROJECT` 从标准输入读取 request、values、deadline。项目用 cpu_lab 或已登记的项目编号，request 用稳定的 32 位小写十六进制编号。提交只进入待授权。不要追加可执行文件或命令参数。
 - 在工作台核对原单并授权。执行 `python3 -B -m cognitive_os.cli work-once --unified INSTANCE` 时传入该任务的 task、revision 和 fingerprint。具名项目同时传 project 编号。只执行这一个获准任务，独立验收仍由本人完成。
 - 用 `jobs` 查看当前状态。原有旧实例调用方式保留。统一模式不创建旧账本，不支持通用命令执行。
+
+### 接力进程核对两份离线记录
+
+仅在隔离实例使用获准的合成材料。复测命令会自行生成临时实例、构造双协议记录、启动独立 Python 进程并在任务取消后复查旧包。无需外部客户端、凭据或费用。
+
+```bash
+python3 -B -m unittest tests.test_v4_offline_receipts.CheckpointComparison
+```
+
+有既有实验记录时，可从仓库根目录执行以下命令。配置文件、已核对的 40 位开发提交、交接包摘要和清单原始字节摘要分别提供。两项摘要均为 64 位小写十六进制 SHA-256，须与发送方独立留存值核对。同一份未核实输入自行计算的值不能证明来源。
+
+```bash
+python3 -B -S -m cognitive_os.task_core.offline_receipts \
+  --instance "$LAB_CONFIG" --revision "$REVISION" \
+  --package-digest "$PACKAGE_DIGEST" --manifest-digest "$MANIFEST_DIGEST" < "$ARCHIVE"
+```
+
+标准输入最多 2 MiB，UTF-8 JSON 对象只含以下五个字段。除 package 直接为原交接包对象外，其余四项均为原始字节的标准 Base64 字符串。请勿提交归档、原文或交接包到仓库。
+
+|字段|含义|
+|---|---|
+|package|当前 tasks.sqlite3 对应的原交接包，保留 package_digest|
+|request|原任务输入，最多 65536 字节|
+|codex_raw|固定版本 Codex v2 单条最终答复的逐行通知|
+|claude_raw|固定版本 Claude SDK 单次提问的 assistant 与 result 两条记录|
+|manifest|单行 JSON，含 task、request_digest、codex、claude。两侧各有不同的 node 和各自的 transcript_digest。Codex 另需 thread_id、turn_id，Claude 另需 session_id、prompt_id、model|
+
+每侧可另带完整 event_refs，Codex 使用 client_turn_id、root_turn_id、item_id，Claude 使用 assistant_uuid、result_uuid。缺少该组时对应回执 event_refs_checked 为 false。格式及样本以 tests/test_v4_offline_receipts.py 为准。
+
+退出码 0 仅表示记录可核对。检查 same_text 判断文本是否一致。一致也不代表真实投递或内容正确。delivery_verified 固定为 false，费用未知，无领取或验收权限。核对失败时无标准输出，先用新的账本状态检查任务变更，不自动执行。

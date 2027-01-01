@@ -252,3 +252,44 @@ def compare_checkpoint(path, request, *, codex_raw, claude_raw, manifest, expect
     entry = entries[0]
     return dict(result, package_digest=package_digest, fingerprint=entry["fingerprint"],
                 state=entry.get("state", "accepted"), authority="none", automatic_acceptance=False)
+
+
+def main():
+    """Read a bounded owner-supplied archive on stdin, with pins supplied separately."""
+    import argparse
+    from base64 import b64decode
+    from pathlib import Path
+    from . import inspection
+
+    parser = argparse.ArgumentParser(description="离线核对本机交接包和两份文本记录，不领取或执行任务。")
+    parser.add_argument("--instance", type=Path, required=True, help="已有隔离实例配置文件")
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--package-digest", required=True)
+    parser.add_argument("--manifest-digest", required=True)
+    options = parser.parse_args()
+    try:
+        limit = 2 * 1024 * 1024
+        raw = sys.stdin.buffer.read(limit + 1)
+        require(0 < len(raw) <= limit)
+        envelope = decode_frame(raw)
+        keys = ("request", "codex_raw", "claude_raw", "manifest")
+        require(set(envelope) == {"package", *keys})
+        parts = {key: b64decode(envelope[key], validate=True) for key in keys}
+        config = options.instance.resolve(strict=True)
+        # state_database can initialize a state directory. Require an existing
+        # authority before resolving the instance through the normal checks.
+        require(inspection.present(config.parent / ".cognitive-os" / inspection.CORE))
+        path = inspection.existing(config)
+        require(path is not None)
+        result = compare_checkpoint(path, **parts, package=envelope["package"],
+                                    package_digest=options.package_digest, expected_digest=options.manifest_digest,
+                                    expected_revision=options.revision)
+    except Exception:
+        print("无法核对离线交接记录。请核查实例、独立摘要、版本与归档内容。", file=sys.stderr)
+        return 1
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

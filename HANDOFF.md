@@ -1579,6 +1579,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 18,23,25,31,42,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-23i / 24b · 接力进程离线核对
+
+[复测与输入约定](docs/research/V4-PREFLIGHT.md) 增加现有隔离实例的命令行核对。标准输入最多 2 MiB，外部独立提供两个摘要与版本，只输出收据摘要、状态与核对结果。无派发、续领和自动验收。tests.test_v4_offline_receipts、test_v4_continuation 共 32 项及前置追溯测试通过。独立进程与库函数结果相同，错误摘要、双包、重复键、非法编码、超限、无账本、取消后旧包均无标准输出，读前后账本字节相同。未连接真实账号。
+
+关联原需求 02,18,23,25,30,31,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a4c33b50f878c1c7964333869b7753c5abae22e0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23、24 将双回执核对接入可复现的本机交接验证。
+上一笔已回读提交 89ee9bb157d8b943fb86aa1228ef03681e571823。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25、14 核对预算耗尽后的待领状态及跨页续领。

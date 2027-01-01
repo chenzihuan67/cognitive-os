@@ -243,7 +243,8 @@ class CheckpointComparison(unittest.TestCase):
         from cognitive_os.task_core import Core, Request, handoff
 
         root = Path(self.enterContext(TemporaryDirectory()))
-        self.core = Core(initialize(root / "lab"), "owner")
+        self.config = initialize(root / "lab")
+        self.core = Core(self.config, "owner")
         self.core.workflow("owner", "flow", "project", "goal")
         self.request = b"isolated sample"
         self.task = self.core.submit("owner", "check", Request(
@@ -278,6 +279,45 @@ class CheckpointComparison(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.check(**bad)
         self.assertEqual(self.core.path.read_bytes(), before)
+
+    def test_successor_offline_recheck_uses_only_existing_authority_and_independent_pins(self):
+        import subprocess
+        import sys
+        from base64 import b64encode
+        from init_instance import initialize
+        manifest = encode([self.spec])
+        body = {k: b64encode(v).decode() for k, v in
+                dict(request=self.request, codex_raw=self.args["codex_raw"],
+                     claude_raw=self.args["claude_raw"], manifest=manifest).items()}
+        raw = encode([dict(body, package=self.args["package"])])
+        before = self.core.path.read_bytes()
+
+        def run(payload, config=self.config, pin=digest(manifest), success=False):
+            proc = subprocess.run([sys.executable, "-B", "-S", "-m", "cognitive_os.task_core.offline_receipts",
+                                   "--instance", str(config), "--revision", self.args["expected_revision"],
+                                   "--package-digest", self.args["package_digest"], "--manifest-digest", pin],
+                                  input=payload, capture_output=True, timeout=15)
+            self.assertEqual(proc.returncode, 0 if success else 1)
+            if success:
+                self.assertFalse(proc.stderr)
+                self.assertEqual(json.loads(proc.stdout), self.check())
+            else:
+                self.assertFalse(proc.stdout)
+                self.assertNotIn(b"private hint", proc.stderr)
+                self.assertNotIn(b"Traceback", proc.stderr)
+        run(raw, success=True)
+        run(raw, pin="0"*64)
+        run(raw + raw)
+        run(raw.replace(b'"package":', b'"package": {}, "package":'))
+        run(raw.replace(body["request"].encode(), b"***"))
+        run(b" "*(2*1024*1024) + raw)
+        empty = initialize(self.config.parent.parent / "empty")
+        files = list(empty.parent.iterdir())
+        run(raw, config=empty)
+        self.assertEqual(list(empty.parent.iterdir()), files)
+        self.assertEqual(self.core.path.read_bytes(), before)
+        self.core.cancel("owner", self.task)
+        run(raw)
 
     def test_cancellation_during_replay_invalidates_match(self):
         from unittest.mock import patch
