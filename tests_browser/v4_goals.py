@@ -59,12 +59,17 @@ def main():
             page.route("**/api", lose, times=1)
             box.get_by_role("button", name="登记目标").click()
             expect(page.locator("#connection")).to_contain_text("本页保留请求编号")
+            consent = box.get_by_label("确认本人登记目标")
+            expect(consent).not_to_be_checked()
+            consent.check()
             box.get_by_label("新目标").fill("另一个草稿")
+            expect(consent).not_to_be_checked()
             box.get_by_role("button", name="只读核对上次登记").press("Enter")
             expect(box).to_contain_text("已核对上次登记，未重发")
             expect(box.get_by_label("新目标")).to_have_value("另一个草稿")
             assert len(sent) == 1
             box.get_by_label("新目标").fill("读两份资料")
+            consent.check()
             box.get_by_role("button", name="登记目标").click()
             active = box.locator("[data-goal-state=active]")
             expect(active).to_contain_text("当前目标 · 读两份资料")
@@ -107,8 +112,14 @@ def main():
             assert len(sent) == 4 and sent[0] == sent[1] != sent[2] == sent[3]
             both = active
             active = both.filter(has_text="当前目标 · 读两份资料")
-            page.once("dialog", lambda d: d.dismiss())
+            prompts = []
+            def cancel_exit(dialog):
+                prompts.append(dialog.message)
+                dialog.dismiss()
+            page.once("dialog", cancel_exit)
             adjust("核对完毕", "退出目标")
+            expect(active.get_by_label("确认本人调整此目标")).not_to_be_checked()
+            assert "有效直接分支 1 个" in prompts[0] and "有效记录 0 条" in prompts[0]
             expect(active).to_have_count(1)
             page.once("dialog", lambda d: d.accept())
             page.route("**/api", lose, times=1)

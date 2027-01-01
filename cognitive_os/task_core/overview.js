@@ -2800,6 +2800,7 @@ async function documentsPanel(list, revisions) {
   goalsPanel.append(el("summary", "我的长期目标"), el("small",
     "仅本人手动记录，不自动派发任务或改变模型权限。修订与恢复均保留旧版；退出后只能回查。"));
   const {goals} = await request("sourceNote", {operation:"goal_list"});
+  const goalImpact = new Map(goals.map(g => [g.id, {branches:0, records:0}]));
   const goalRows = new Map();
   const goalSteps = new Map();
   function gotoGoalStep(step) {
@@ -2852,6 +2853,7 @@ async function documentsPanel(list, revisions) {
     if (!editable) row.append(el("small", "已达 64 版，仅可退出并另行登记。"));
     const reason = input(fields, item ? "调整理由" : "登记理由");
     const consent = input(row, item ? "确认本人调整此目标" : "确认本人登记目标", "checkbox");
+    fields.addEventListener("input", () => { consent.checked = false; });
     const lookup = el("div", "");
     lookup.setAttribute("aria-live", "polite");
     row.append(lookup);
@@ -2862,7 +2864,15 @@ async function documentsPanel(list, revisions) {
         status.textContent = "请填写目标相关内容和理由，每项最多 512 字，并勾选本人确认。";
         return;
       }
-      if (action === "exit" && !window.confirm("退出目标「" + item.content + "」后只保留历史，确认退出？")) return;
+      if (action === "exit") {
+        const impact = goalImpact.get(item.id);
+        if (!window.confirm("退出目标「" + item.content + "」后只保留历史。按本页加载时的记录，有效直接分支 " +
+            impact.branches + " 个，上次补标关联此目标的有效记录 " + impact.records +
+            " 条。退出不会连带退出分支或停用标注。确认退出？")) {
+          consent.checked = false;
+          return;
+        }
+      }
       const payload = {operation:"goal_" + action, ...ref, ...values, reason:reason.value.trim(), confirmed:true};
       if (action === "create" || action === "branch") {
         const decision = JSON.stringify(payload);
@@ -2877,6 +2887,7 @@ async function documentsPanel(list, revisions) {
       try {
         await request("sourceNote", payload);
       } catch {
+        consent.checked = false;
         if (payload.request) {
           const check = {operation:"goal_lookup", action, ...ref, ...values,
             reason:payload.reason, request:payload.request};
@@ -2899,7 +2910,6 @@ async function documentsPanel(list, revisions) {
           status.textContent = "目标登记未确认，未自动重发。本页保留请求编号，原样重试不会重复登记。刷新后请先核对目标清单。";
           return;
         }
-        consent.checked = false;
         try {
           const check = await request("sourceNote", {operation:"goal_check_change", action, ...ref,
             ...values, reason:payload.reason});
@@ -2938,6 +2948,7 @@ async function documentsPanel(list, revisions) {
           versions[i+1] = "第 " + (i+1) + " 版 · " + step.content.slice(0, 32);
       });
       const version = options(row, "目标旧版", versions);
+      version.onchange = () => { consent.checked = false; };
       button(row, "恢复目标与退出条件", () => decide("restore", {restore:Number(version.value)}));
     }
     if (item) button(row, "退出目标", () => decide("exit"));
@@ -2991,6 +3002,7 @@ async function documentsPanel(list, revisions) {
     if (!parent) continue;
     const step = goalSteps.get(parent.digest);
     if (step?.id !== parent.id || step.version !== parent.version) continue;
+    if (goal.status === "active") goalImpact.get(parent.id).branches++;
     const child = goalRows.get(goal.id);
     button(child, "定位原目标第 " + parent.version + " 版", () => gotoGoalStep(step));
     button(goalRows.get(parent.id), "定位分支 · " + goal.content + " · " +
@@ -3736,6 +3748,7 @@ async function documentsPanel(list, revisions) {
             row.append(el("small", "上次补标所用目标" + state + "。目标变更或退出不会自动删除或停用已保存的标注。"));
             const step = goalSteps.get(note.feedback.goal.digest);
             if (step && step.id === note.feedback.goal.id) {
+              goalImpact.get(step.id).records++;
               button(row, "定位补标目标第 " + step.version + " 版", () => gotoGoalStep(step));
               button(goalRows.get(step.id), "定位第 " + step.version + " 版关联标注 · " +
                 note.retrieval.alias + " · " + note.id.slice(0, 8), () => focusSection(row));

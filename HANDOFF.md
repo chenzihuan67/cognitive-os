@@ -2455,6 +2455,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 16,23,24,26,29,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-39r / 50q · 长期目标退出前核对关联范围
+
+按本页已核对的版本关联，提示有效直接分支数和上次补标关联的有效记录数。退出只影响目标本身。调整输入、切换恢复版本、撤销退出或登记失联后需重新确认。Chromium tests_browser.v4_goals、v4_sample、v4_documents 三套通过，含单分支、五条判断仍只计一份记录、退出后标注与原件回查。数字仅代表加载时状态。
+
+关联原需求 03,04,11,14,28,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a0e0770b326c80ac3ca3d863ce9d499498b546b9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核实长期目标与学习证据的关联、退出及分支复用。
+上一笔已回读提交 6f1c26e9ffdb927c1d742b6294336668686c4255。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续对照学习，检验按已有标注择法是否经得起逐份隔离复算。

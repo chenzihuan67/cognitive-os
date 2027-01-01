@@ -162,6 +162,18 @@ def main():
                 panel.get_by_role("button", name="追加到已存标注").click()
                 expect(panel).to_contain_text("已长期保存 5 条标注")
                 expect(panel).to_contain_text("上次补标所用目标仍有效")
+                goals = panel.locator("#ownerGoals")
+                goals.locator("summary").first.click()
+                goals.get_by_label("调整理由").fill("检查影响")
+                goals.get_by_label("确认本人调整此目标").check()
+                prompts = []
+                def cancel_exit(dialog):
+                    prompts.append(dialog.message)
+                    dialog.dismiss()
+                page.once("dialog", cancel_exit)
+                goals.get_by_role("button", name="退出目标", exact=True).click()
+                expect(goals.get_by_label("确认本人调整此目标")).not_to_be_checked()
+                assert "有效记录 1 条" in prompts[0] and "有效直接分支 0 个" in prompts[0]
                 page.reload()
                 panel.get_by_text("手选原件建立标注组或另测", exact=True).click()
                 selector.select_option(index=1)
