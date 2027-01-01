@@ -3219,6 +3219,16 @@ async function documentsPanel(list, revisions) {
       for (const box of rows.querySelectorAll("[data-study-finder]")) box.dispatchEvent(new Event("clear-study"));
     });
   }
+  function hideStudyCopies(...tasks) {
+    // A failed recheck can also mean a transient connection failure. Hide
+    // the affected previews without changing the user's other work.
+    for (const preview of rows.querySelectorAll("[data-shown-study]")) {
+      if (preview.dataset.shownStudy.split(" ").some(key => tasks.includes(key))) {
+        preview.textContent = "该经验未能重新核对，已收起旧内容。";
+        delete preview.dataset.shownStudy;
+      }
+    }
+  }
   function studyFinder(container, context="library") {
     const dialogue = context === "dialogue";
     const writing = context === "writing";
@@ -3239,6 +3249,7 @@ async function documentsPanel(list, revisions) {
     function presentPair() {
       pair.replaceChildren();
       evidence.replaceChildren();
+      delete evidence.dataset.shownStudy;
       if (!chosen.size) return;
       pair.append(el("small", "可跨页选择两条。只对照本人记录，文字差异不能证明结论矛盾或相互印证。"));
       const rows = [...chosen.values()];
@@ -3251,6 +3262,7 @@ async function documentsPanel(list, revisions) {
       if (rows.length !== 2) return;
       button(pair, "重新核对并对照经验", async () => {
         evidence.replaceChildren();
+        delete evidence.dataset.shownStudy;
         const stamp = serial;
         const refs = rows.map(({task,input_hash,artifact_digest}) => ({task,input_hash,artifact_digest}));
         try {
@@ -3258,6 +3270,7 @@ async function documentsPanel(list, revisions) {
           if (stamp !== serial || !study.open || !study.isConnected) return;
           if (report.read_only !== true || report.items.length !== 2 ||
               report.items.some((v,i) => v.task !== refs[i].task || typeof v.note !== "string")) throw Error();
+          evidence.dataset.shownStudy = refs.map(ref => ref.task).join(" ");
           const [a,b] = report.items.map(item => Array.from(item.note));
           const {start,end} = differingRange(a,b);
           for (const [i,chars] of [a,b].entries()) {
@@ -3272,6 +3285,7 @@ async function documentsPanel(list, revisions) {
           evidence.append(el("small", start === a.length && start === b.length ? "两条经验文字相同。" :
             "标出首处到末处差异之间的文字。"));
         } catch {
+          hideStudyCopies(...refs.map(ref => ref.task));
           if (stamp === serial) evidence.textContent = "无法同时核对两条经验，请检查停用和清场状态。";
         }
         focusSection(evidence);
@@ -3281,6 +3295,7 @@ async function documentsPanel(list, revisions) {
       serial++;
       hits.replaceChildren();
       evidence.replaceChildren();
+      delete evidence.dataset.shownStudy;
       if (clearSelection === true) {
         chosen.clear();
         pair.replaceChildren();
@@ -3319,8 +3334,13 @@ async function documentsPanel(list, revisions) {
           try {
             const result = await post({operation:"recall_study", task:h.task, input_hash:h.input_hash,
               artifact_digest:h.artifact_digest});
-            if (serial === version && result.cleared && result.recorded) body.textContent = result.note;
+            if (!result.cleared || !result.recorded || typeof result.note !== "string") throw Error();
+            if (serial === version) {
+              body.dataset.shownStudy = h.task;
+              body.textContent = result.note;
+            }
           } catch {
+            hideStudyCopies(h.task);
             if (serial === version) body.textContent = "经验不可用，请核对清场或停用状态。";
           }
         });
@@ -5478,8 +5498,16 @@ async function documentsPanel(list, revisions) {
         const retained = el("p", "");
         button(row, "查看保留的经验", async () => {
           retained.textContent = "";
-          const data = await saved();
-          if (!data.recorded || !data.cleared) throw Error();
+          let data;
+          try {
+            data = await saved();
+            if (!data.recorded || !data.cleared || typeof data.note !== "string") throw Error();
+          } catch {
+            hideStudyCopies(task);
+            retained.textContent = "无法核对经验，请检查清场和停用状态。";
+            return;
+          }
+          retained.dataset.shownStudy = task;
           retained.textContent = data.note;
           const noteDigest = await sha(new TextEncoder().encode(data.note));
           button(retained, "停用这条经验", async () => {
@@ -5504,7 +5532,10 @@ async function documentsPanel(list, revisions) {
             if (recovered) status.textContent = "已核对清场经验的停用回执，未重发。";
           });
         });
-        button(row, "收起保留的经验", async () => { retained.textContent = ""; });
+        button(row, "收起保留的经验", async () => {
+          retained.textContent = "";
+          delete retained.dataset.shownStudy;
+        });
         row.append(retained);
       } else if (doc.shared_input_count > 1 && !doc.clearance_pending) {
         row.append(el("small", "共 " + doc.shared_input_count +

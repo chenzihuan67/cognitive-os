@@ -159,6 +159,17 @@ def main():
             expect(inside.locator("mark")).to_have_text(["原件", "版本"])
             assert env.core.path.read_bytes() == before
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            inside.get_by_role("button", name="查看这条经验").click()
+            source2 = page.locator('[data-document="' + second + '"]')
+            source2.get_by_role("button", name="查看保留的经验").click()
+            expect(source2).to_contain_text(other_note)
+            turn.get_by_role("button", name="打开文字成果").click()
+            editor.fill("单独保留的写作草稿")
+            title.click()
+            area.get_by_label("写作参考经验关键词").fill("版本")
+            area.get_by_role("button", name="查找经验").click()
+            area.get_by_role("button", name="查看这条经验").click()
+            expect(area).to_contain_text(other_note)
             from cognitive_os.task_core import digest
             docs.command(env.core.path, dict(operation="retire_study", task=second, confirmed=True,
                          input_hash=info["input_hash"], artifact_digest=info["artifact_digest"],
@@ -166,6 +177,10 @@ def main():
             compare.press("Enter")
             expect(inside).to_contain_text("无法同时核对两条经验")
             expect(inside.locator("mark")).to_have_count(0)
+            expect(source2).not_to_contain_text(other_note)
+            expect(source2.get_by_role("button", name="停用这条经验")).to_have_count(0)
+            expect(area).not_to_contain_text(other_note)
+            expect(editor).to_have_value("单独保留的写作草稿")
             expect(inside).not_to_contain_text(note)
             expect(inside).not_to_contain_text(other_note)
             index.press("Enter")
