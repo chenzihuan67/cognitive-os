@@ -49,6 +49,12 @@ Windows 控制台用例须实际运行。在含中文及空格目录中通过 ms
    - 宿主独立核实清理已停止后，在同一独占存储契约下用 `reconcile_cleanup` 只读核对原任务、尝试、标签及版本。核对后记录标签已不在或原版本仍在，后者不得记作清理成功。重复或换版冲突仍阻塞。此路径未接真实独占提供方。
 5. 真实拉取、独立验收、许可、推理和退出需分别取证。A3 适配器返回 review 不会自动登记为工作台可用模型，07d 已用合成回环服务验证独立的临时许可。实机宿主的授权入口与撤销操作仍未验。GPU 互斥仅覆盖同一内核登记的使用方，外部进程需独立观测。
 
+#### 07r / 58m 旧版固定来源推理回执
+
+开发分支离线复验可运行 `python3 -B -m unittest tests.test_remote_official_setup.OfficialSetupFiles.test_real_receipt_requires_completed_exact_answer_and_gpu`。该测试替换引擎、显卡和驻留查询，不安装软件。旧入口要求指定模型、完成标记、固定算题正确回答、正整数输出计数及同摘要的正整数驻留显存字节数。显式截断或未知结束原因拒收。保留旧引擎缺少结束原因字段的兼容路径，缺项另记，不能宣称看到了正常停止原因。无效推理时长保留未知。
+
+后续获准的实机核验需另存引擎版本、模型清单摘要、结束原因是否返回、加载前后驻留变化及释放后读数。显存驻留本身不能证明全部算子在 3090 执行。旧入口回执不替代统一桥的拉取验收和独立推理许可。
+
 #### 03k / 04q 中断后复核原选择
 
 在隔离实验中运行 `python3 -B -m unittest tests.test_a3_ollama_bridge -k batch_disconnect -k reopen_selection`。受信宿主可用 [inspect_pull_selection(core, selected)](../../cognitive_os/task_core/ollama_bridge.py) 只读复核原选择。需要原顺序的 1 到 5 项 task、model、digest、revision 和 fingerprint。不能从现状猜测丢失的勾选或授权版本。

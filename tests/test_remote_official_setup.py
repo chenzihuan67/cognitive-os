@@ -131,13 +131,22 @@ class OfficialSetupFiles(unittest.TestCase):
     def test_real_receipt_requires_completed_exact_answer_and_gpu(self):
         pin='a'*64
         output=dict(model=setup.MODEL_NAME,done=True,response='12',eval_count=2)
-        for answer,vram,pass_ in [('12',2048,True),('13',2048,False),('12',0,False)]:
-            with patch.object(setup.studio_tools,'describe',return_value=dict(digest=pin,version='fixture')), \
+        cases = [({},2048,True), (dict(response='13'),2048,False), ({},0,False),
+                 (dict(done_reason='stop',eval_duration=11),2048,True),
+                 (dict(done_reason='length'),2048,False), (dict(done_reason=None),2048,False),
+                 (dict(response=None),2048,False), (dict(eval_count=True),2048,False),
+                 (dict(eval_count=2**53),2048,False), ({},2**53,False),
+                 (dict(eval_duration=-1),2048,True)]
+        for fields,vram,pass_ in cases:
+            with self.subTest(fields=fields,vram=vram), patch.object(setup.studio_tools,'describe',return_value=dict(digest=pin,version='fixture')), \
                  patch.object(setup.studio_tools,'resident',side_effect=[{}, {setup.MODEL_NAME:dict(digest=pin,bytes=vram)}]), \
                  patch.object(setup.inventory,'probe_nvidia',return_value=dict(status='ok',devices=[dict(memory_free_mib=8192)])), \
-                 patch.object(setup.ollama_adapter,'request_json',side_effect=[dict(output,response=answer),{}]) as api:
+                 patch.object(setup.ollama_adapter,'request_json',side_effect=[dict(output,**fields),{}]) as api:
                 if pass_:
-                    self.assertEqual(setup.inference(pin,lambda:None)['gpu_bytes'],vram)
+                    receipt=setup.inference(pin,lambda:None)
+                    self.assertEqual(receipt['gpu_bytes'],vram)
+                    self.assertEqual(receipt['done_reason'],fields.get('done_reason'))
+                    self.assertEqual(receipt['eval_duration_ns'],11 if fields.get('eval_duration')==11 else None)
                 else:
                     with self.assertRaises(setup.SetupError):setup.inference(pin,lambda:None)
                 self.assertEqual(api.call_count,2)

@@ -2833,6 +2833,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 07,15,20,24,26,32,36,37,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-07r / 58m · 旧版模型安装验收拒绝截断与无效读数
+
+离线复现布尔令牌、超范围显存、显式截断仍过关，空正文类型异常及负时长写入回执。开发分支沿用文本完成校验，令牌及显存须为正的精确整数，时长无效记未知，缺失结束原因不填 stop。11 种离线场景通过，remote_official_setup、remote_access 与 ollama_adapter 合计 58 项通过，新增结束原因记录后 setup 6 项复跑通过。[A10](docs/research/E3-WINDOWS-3090-HANDOFF-A10.md) 列明驻留证据限制。未安装或访问真实设备。
+
+关联原需求 07,15,20,21,24,26,36,37,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 0e15d4c58b5d2e20337dfebbddb0112423cd0126。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核查 07/58 开发分支离线安装验收回执，跟踪 R31。
+上一笔已回读提交 2db4bcfa6733ae80cbf983f404d24a9f11c03363。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续修复旧入口探测期间授权变化、驻留换版与卸载确认，跟踪 R31。

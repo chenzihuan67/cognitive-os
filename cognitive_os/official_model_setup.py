@@ -272,18 +272,23 @@ def inference(pin, authorized):
         result=ollama_adapter.request_json('/api/generate',
             {'model':MODEL_NAME,'prompt':MODEL_PROMPT,'think':False,'stream':False,'keep_alive':'45s',
              'options':{'num_ctx':2048,'num_predict':32,'temperature':0}},timeout=120)
-        answer=result.get('response','').strip()
-        count=result.get('eval_count')
-        require(result.get('done') is True and result.get('model')==MODEL_NAME and
-                isinstance(count,int) and count>0 and re.fullmatch(r'12[。.!！]?',answer),'inference_answer')
+        require(isinstance(result,dict),'inference_answer')
+        try:
+            _,answer=ollama_adapter._completion(result,MODEL_NAME)
+        except (ollama_adapter.IncompleteText,ollama_adapter.UnconfirmedModel) as exc:
+            raise SetupError('inference_answer') from exc
+        answer=answer.strip()
+        count=ollama_adapter.engine_counter(result.get('eval_count'))
+        require(count and re.fullmatch(r'12[。.!！]?',answer),'inference_answer')
         resident=studio_tools.resident()
         vram=resident.get(MODEL_NAME,{})
-        require(vram.get('digest')==pin and type(vram.get('bytes')) is int and
-                vram['bytes']>0,'gpu_execution_unverified')
+        require(vram.get('digest')==pin and ollama_adapter.engine_counter(vram.get('bytes')),
+                'gpu_execution_unverified')
         return dict(model=MODEL_NAME,source_sha256=MODEL_SHA,digest=pin,answer=answer,
-                    eval_count=count,gpu_bytes=vram['bytes'],engine_version=info['version'],
+                    eval_count=count,done_reason=result.get('done_reason'),
+                    gpu_bytes=vram['bytes'],engine_version=info['version'],
                     source=MODEL_SOURCE,license=MODEL_LICENSE,
-                    eval_duration_ns=result.get('eval_duration') if type(result.get('eval_duration')) is int else None)
+                    eval_duration_ns=ollama_adapter.engine_counter(result.get('eval_duration')))
     finally:
         # The model is ours, the initial resident list was empty, and the GPU
         # lane remains held. An independent external process is never stopped.
