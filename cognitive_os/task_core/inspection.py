@@ -20,6 +20,17 @@ class MixedAuthority(ValueError):
         super().__init__("统一内核实例不能使用旧任务入口。")
 
 
+def require_prior_acceptance(db, task, first_save):
+    """Bind the first derived version to the reviewed source in ledger order."""
+    # Core._artifact checks the receipt within an attempt. Task-level
+    # version events have no attempt, so their relative order needs a check.
+    if not db.execute("""SELECT 1 FROM events e JOIN tasks t ON t.id=e.task
+                         WHERE e.task=? AND e.attempt=t.current_attempt
+                         AND e.kind='accepted' AND e.seq<? AND t.state='accepted'""",
+                      (task, first_save)).fetchone():
+        raise ValueError("version requires prior source acceptance")
+
+
 def present(path):
     try:
         path.lstat()

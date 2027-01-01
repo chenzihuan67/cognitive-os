@@ -35,6 +35,29 @@ class Totals(unittest.TestCase):
                     expected_units=ready["unit_count"], accept=True, confirmed=True)
         return ref
 
+    def test_first_save_requires_original_acceptance_receipt(self):
+        args = self.save(DATA)
+        task = args["task"]
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET receipt_ref=? WHERE task=? AND kind='accepted'", ("0"*64, task))
+        before = self.core.events("owner", task)
+        with self.assertRaises(ValueError):
+            docs.command(self.core.path, args)
+        self.assertEqual(self.core.events("owner", task), before)
+
+    def test_original_acceptance_must_precede_first_version(self):
+        from cognitive_os import instance_archive
+        args = self.save(DATA)
+        task = args["task"]
+        saved = docs.command(self.core.path, args)
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET seq=(SELECT max(seq)+1 FROM events) WHERE task=? AND kind='accepted'",
+                       (task,))
+        with self.assertRaises(ValueError):
+            docs.command(self.core.path, dict(operation="result_download", id=saved["id"]))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.root / "lab", self.root / "out-of-order")
+
     def test_search_decodes_each_cell_without_matching_json_or_crossing_columns(self):
         data = '\ufeffid,note,code\r\nA,"say ""Hello"" now",hello\r\nB,"foo\r\nbar",42'
         ref = self.prepare(data)

@@ -18,6 +18,29 @@ class Writing(unittest.TestCase):
     def post(self, **args):
         return self.env.app.local_request("dialogueTask", args)
 
+    def test_first_save_requires_original_acceptance_receipt(self):
+        args = self.body
+        task = args["task"]
+        with self.env.core._transaction() as db:
+            db.execute("UPDATE events SET receipt_ref=? WHERE task=? AND kind='accepted'", ("0"*64, task))
+        before = self.env.core.events("owner", task)
+        with self.assertRaises(ValueError):
+            self.post(**args)
+        self.assertEqual(self.env.core.events("owner", task), before)
+
+    def test_original_acceptance_must_precede_first_version(self):
+        from cognitive_os import instance_archive
+        saved = self.post(**self.body)
+        task = self.ref["task"]
+        with self.env.core._transaction() as db:
+            db.execute("UPDATE events SET seq=(SELECT max(seq)+1 FROM events) WHERE task=? AND kind='accepted'",
+                       (task,))
+        with self.assertRaises(ValueError):
+            self.post(operation="writing_read", **self.ref, id=saved["id"])
+        self.env.close_http()
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.env.config.parent, self.env.root / "out-of-order")
+
     def test_volatile_edit_is_bound_to_one_reply_and_rechecks_base_before_restore(self):
         from cognitive_os import studio_server
         base = self.post(**self.body)["id"]

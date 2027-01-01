@@ -4,7 +4,7 @@ import sqlite3
 
 from . import check_hash, digest, document_domain as docs, event, fetch, integer
 from .control import _fields
-from .inspection import readonly, selecting
+from .inspection import readonly, require_prior_acceptance, selecting
 
 SAVE = "csv_result_saved"
 WITHDRAW = "csv_result_withdrawn"
@@ -51,8 +51,9 @@ def _verify_body(db, path, item, data):
 
 def history(db, path, *, verify=False):
     versions = {}
-    for task, kind, ref, attempt in db.execute(
-            "SELECT task,kind,receipt_ref,attempt FROM events WHERE kind IN (?,?) ORDER BY seq",
+    checked = set()
+    for task, kind, ref, attempt, seq in db.execute(
+            "SELECT task,kind,receipt_ref,attempt,seq FROM events WHERE kind IN (?,?) ORDER BY seq",
             (SAVE, WITHDRAW)):
         if attempt is not None:
             raise ValueError("unexpected result attempt")
@@ -62,6 +63,9 @@ def history(db, path, *, verify=False):
                 raise ValueError("invalid withdrawal")
             target["withdrawn"] = True
             continue
+        if task not in checked:
+            require_prior_acceptance(db, task, seq)
+            checked.add(task)
         raw = docs._read(_object(path, ref), ref)
         body = json.loads(raw)
         previous = body["previous"]

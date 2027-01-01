@@ -5,7 +5,7 @@ import sqlite3
 from . import check_hash, dialogue, digest, event
 from .control import _fields, _task_id
 from .document_domain import _write
-from .inspection import readonly, selecting
+from .inspection import readonly, require_prior_acceptance, selecting
 
 SAVE = "writing_saved"
 WITHDRAW = "writing_withdrawn"
@@ -37,13 +37,13 @@ def _encode(turn, previous, number, text, based_on=None):
 
 
 def history(db, path, task=None, *, needle=None):
-    query = "SELECT task,kind,receipt_ref,attempt FROM events WHERE kind IN (?,?)"
+    query = "SELECT task,kind,receipt_ref,attempt,seq FROM events WHERE kind IN (?,?)"
     params = (SAVE, WITHDRAW)
     if task is not None:
         query += " AND task=?"
         params += (task,)
     heads, versions, sources = {}, {}, {}
-    for key, kind, ref, attempt in db.execute(query+" ORDER BY seq", params):
+    for key, kind, ref, attempt, seq in db.execute(query+" ORDER BY seq", params):
         if attempt is not None:
             raise ValueError("invalid writing attempt")
         if kind == WITHDRAW:
@@ -53,6 +53,7 @@ def history(db, path, task=None, *, needle=None):
             old["withdrawn"] = True
             continue
         if key not in sources:
+            require_prior_acceptance(db, key, seq)
             sources[key] = dialogue.read_turn(db, path, key)
         turn = sources[key]
         if turn["state"] != "accepted" or ref in versions:

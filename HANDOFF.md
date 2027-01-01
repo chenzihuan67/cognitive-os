@@ -2689,6 +2689,12 @@ fa40a0a 上父版原件损坏仍能续版，冷备两版对象各读取两次。
 
 关联原需求 01,02,03,06,07,08,09,10,11,12,14,17,30,37,40,41，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10y / 51s · 成果首版须晚于对应验收
+
+原尝试回执顺序完整但把验收移至首版之后，旧正文和表格仍可导出。现在两类历史都按来源任务首次出现核对当前尝试的验收序号，在线导出与冷备拒绝倒置，另测首存错回执不新增事件。csv、writing、compare、continuation、task_migration 共 95 项以及 Chromium v4_csv、v4_writing 通过。
+
+关联原需求 02,03,06,07,08,09,10,15,16,26,37,40，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 d47eab86fde87f13bc86947d19a454df9d3a13a3。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核验正文与表格成果保存前是否已验收。
+上一笔已回读提交 61dd36b70c0db1f4243ad6af855764896c089675。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。R30 在 61dd36b 发现清理待复查标记被当作错误原因，优先修复并补验。
