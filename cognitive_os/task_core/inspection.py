@@ -143,7 +143,7 @@ def _jobs(db, *, details, installs_only):
     return list(_iter_jobs(db, details=details, installs_only=installs_only))
 
 
-def _iter_jobs(db, *, details, installs_only):
+def _iter_jobs(db, *, details, installs_only, workflow_index=None):
     rows = db.execute("""SELECT t.id,w.project,t.state,t.revoked,t.spec,t.fingerprint,t.workflow,w.goal_ref,
         t.current_attempt,t.revision FROM tasks t LEFT JOIN workflows w ON t.workflow=w.id
         ORDER BY t.rowid""")
@@ -157,7 +157,18 @@ def _iter_jobs(db, *, details, installs_only):
                                             "current_attempt", "revision")}
         if details or installs_only:
             from . import installation
-            capability = json.loads(row["spec"])["capability"]
+            spec = json.loads(row["spec"])
+            capability = spec["capability"]
+            if workflow_index is not None:
+                # Core.submit only permits earlier tasks in the same workflow.
+                # Keep the streaming CLI/MCP page independent of this full owner view.
+                parent = spec.get("parent")
+                links = list(dict.fromkeys([*spec.get("dependencies", []), *([parent] if parent else [])]))
+                if any(workflow_index.get(ref) != row["workflow"] for ref in links):
+                    raise ValueError("unverified prerequisite")
+                if links:
+                    item["prerequisites"] = [{"task": ref, "parent": ref == parent} for ref in links]
+                workflow_index[row["id"]] = row["workflow"]
             if capability == installation.CAPABILITY:
                 observed = installation.status(db, row)
                 if installs_only:
@@ -347,7 +358,7 @@ def workspace_snapshot(path, *, pull_selection=None):
     """All task projections use one read transaction. Device samples are independent."""
     from . import projects, telemetry
     with readonly(path) as db:
-        rows = _jobs(db, details=True, installs_only=False)
+        rows = list(_iter_jobs(db, details=True, installs_only=False, workflow_index={}))
         outcomes = {}
         summary = _summary(path, db, cleanup_outcomes=outcomes)
         if pull_selection is not None:

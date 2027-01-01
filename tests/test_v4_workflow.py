@@ -40,6 +40,27 @@ class Workflow(unittest.TestCase):
         self.assertEqual([n["task"] for n in dag.runnable_queue(self.core.path, "flow")], [child])
         self.assertIsNotNone(self.core.claim(child, "local", self.pin))
 
+    def test_workspace_prerequisites_match_dag_without_duplicate_parent_or_foreign_edges(self):
+        import json
+        from cognitive_os.task_core import inspection
+        root = self.add("root")
+        other = self.add("other")
+        child = self.add("child", parent=root, dependencies=(root, other, root))
+        rows = inspection.workspace_snapshot(self.core.path)["tasks"]
+        self.assertEqual(rows[-1]["id"], child)
+        self.assertEqual(rows[-1]["prerequisites"], [dict(task=root, parent=True), dict(task=other, parent=False)])
+        self.assertNotIn("prerequisites", rows[0])
+        self.assertNotIn("prerequisites", inspection.jobs(self.core.path, details=True)[-1])
+        self.core.workflow("owner", "other", "lab", "goal")
+        with self.core._transaction() as db:
+            spec = json.loads(db.execute("SELECT spec FROM tasks WHERE id=?", (root,)).fetchone()[0])
+            spec["workflow"] = "other"
+            body = json.dumps(spec, sort_keys=True)
+            db.execute("UPDATE tasks SET workflow=?,spec=?,fingerprint=? WHERE id=?",
+                       ("other", body, digest(body.encode()), root))
+        with self.assertRaisesRegex(ValueError, "unverified prerequisite"):
+            inspection.workspace_snapshot(self.core.path)
+
     def test_expired_grant_excluded_before_task_deadline(self):
         expiry = self.deadline - 500
         self.add("expiring", until=expiry, priority=100)

@@ -2503,6 +2503,12 @@ inspect_pull_selection 在一个只读快照中绑定原顺序、授权版、指
 
 关联原需求 03,07,09,13,15,20,22,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-13b / 45m · 从未通过前置定位父任务和下游
+
+工作台用同一任务快照核对同流程、先登记的依赖，父项兼依赖仅显示一次。未改流式列表、领取或撤销。tests.test_v4_workflow、test_t4_workbench、test_task_mcp、test_task_writes 共 29 项通过。Chromium v4_prerequisites 在 320 像素核对失败、上下游键盘往返、显式重授执行并验收、下游仍排队。v4_transfer、v4_dialogue 同过。仅直接关联，未实机。
+
+关联原需求 15,16,23,30,32,33,34,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c515ff58df28392c94f0e3de5f3cbabd79dfef60。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续从独立副本核对 R27 后的变动，并检查原入口与任务恢复差异。
+上一笔已回读提交 03081395b6a82fc72b34e573ff003223e282fb93。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续补工作台失败提示所需的单任务事件核对，分页中发现变化须重查。

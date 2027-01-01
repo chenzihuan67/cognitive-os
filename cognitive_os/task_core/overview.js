@@ -5466,8 +5466,15 @@ async function reload(discard = false) {
       );
       list.append(empty);
     }
+    const taskRows = new Map();
+    const downstream = new Map();
     for (const task of visible) {
       const item = document.createElement("article");
+      taskRows.set(task.id, {task, item});
+      for (const link of task.prerequisites || []) {
+        if (!downstream.has(link.task)) downstream.set(link.task, []);
+        downstream.get(link.task).push(task);
+      }
       item.className = "card";
       item.textContent = [task.project, labels[task.state] || task.state, task.id].join(" · ");
       if (task.installation) {
@@ -5563,6 +5570,28 @@ async function reload(discard = false) {
         } else detail(item, task.id, task.owner_project);
       }
       list.append(item);
+    }
+    for (const {task, item} of taskRows.values()) {
+      const upstream = task.prerequisites || [];
+      const children = downstream.get(task.id) || [];
+      if (!upstream.length && !children.length) continue;
+      const links = el("details", "");
+      const missing = upstream.filter(link => taskRows.get(link.task)?.task.state !== "accepted");
+      links.append(el("summary", "前置未通过 " + missing.length + " / " + upstream.length +
+        " · 直接下游 " + children.length + " 项"));
+      if (missing.length) links.append(el("small", "前置全部验收后才可领取。核对结果与授权，不会自动重试或撤销。"));
+      function locate(id, label) {
+        const target = taskRows.get(id);
+        if (!target) {
+          links.append(el("small", label + "未在当前范围中显示。"));
+          return;
+        }
+        button(links, label + " · " + labels[target.task.state] + " · " + id,
+          () => focusSection(target.item));
+      }
+      for (const link of upstream) locate(link.task, link.parent ? "父任务" : "前置任务");
+      for (const child of children) locate(child.id, "下游任务");
+      item.append(links);
     }
     finishNavigation(list);
     rows.replaceChildren(list);
