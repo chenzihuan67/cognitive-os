@@ -1882,7 +1882,7 @@ async function documentsPanel(list) {
     for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term +
       " · " + n.content.slice(0, 32) + " · " + n.id.slice(0, 8);
     const select = options(box, "本处使用的标注", choices);
-    box.append(el("small", "可先独立判断这一处，再核对各方法结果。即使整库对照超限也可核对。评估排除此解释历版训练原件。核对本身不保存。只有另行确认补标，才会写入新版。"));
+    box.append(el("small", "可先独立判断这一处，再核对各方法结果。即使整库对照超限也可核对。评估排除此解释历版训练原件和双字或整词特征相同的样本。核对本身不保存。只有另行确认补标，才会写入新版。"));
     const truth = options(box, "本处独立判断", {skip:"仅查看建议", yes:"相关", no:"误中"});
     const message = el("small", "");
     message.setAttribute("aria-live", "polite");
@@ -2362,7 +2362,7 @@ async function documentsPanel(list) {
   if (sampleRules.length) {
     sampleBox.hidden = false;
     sampleBox.append(el("summary", "手选原件建立标注组或另测"), el("small",
-      "先选解释，再检索原文、核对原件并暂选判断。只选包含别名且不含原词的长期资料，排除定义原件，最多 20 份，原件和上下文须不同。新建时相关和误中各至少两份。另测排除此解释各版训练原件。请另核实同源改写和其他解释的用例。刷新会清空暂选。"));
+      "先选解释，再检索原文、核对原件并暂选判断。只选包含别名且不含原词的长期资料，排除定义原件，最多 20 份，原件和上下文须不同。新建时相关和误中各至少两份。另测排除此解释各版训练原件和双字或整词特征相同的样本。请另核实同源改写和其他解释的用例。刷新会清空暂选。"));
     const choices = {"":"请选择解释"};
     for (const n of sampleRules) choices[n.id] = (n.feedback ? "另测 · " : "新建 · ") + n.retrieval.alias + " · " + n.retrieval.term +
       " · " + n.content.slice(0,32) + " · " + n.id.slice(0,8);
@@ -3060,7 +3060,7 @@ async function documentsPanel(list) {
           row.append(reused);
           const next = el("details", "");
           next.append(el("summary", "按目标找待复核样本"), el("small",
-            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。排除定义和历版训练原件后，最多核对 20 处含该词的别名新命中。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录，核对原件后可单独补标。"));
+            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。排除定义、历版训练原件和重复训练特征后，最多核对 20 处含该词的别名新命中。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录，核对原件后可单独补标。"));
           const choices = {"":"请选择有效目标"};
           for (const g of goals) if (g.status === "active") choices[g.id] = g.content;
           const target = options(next, "复核目标", choices);

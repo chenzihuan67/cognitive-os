@@ -401,7 +401,7 @@ def _rule_source(path, item):
     return source, term, alias
 
 
-def _compare(path, item, *, focus=None, excluded=()):
+def _compare(path, item, *, focus=None, excluded=(), past_contexts=()):
     """One local, explicit comparison. No edits to the index or future queries."""
     from . import document_domain as docs
     source, term, alias = _rule_source(path, item)
@@ -425,6 +425,8 @@ def _compare(path, item, *, focus=None, excluded=()):
             if term not in text and alias not in text:
                 continue
             if focus is not None and (term in text or focus.casefold() not in text):
+                continue
+            if past_contexts and not past_contexts.isdisjoint(_context_keys(example, alias)):
                 continue
             result = baseline if term in text else extra
             if len(result) < 21:
@@ -468,20 +470,40 @@ def _select_method(baseline, words):
     return "words" if words["correct"] > baseline["correct"] else "bigrams"
 
 
-def _past_originals(db, path, item):
-    """Resolve originals trained on by this note but absent from its current sample."""
-    seen = {label["task"] for label in item["feedback"]["labels"]}
-    originals = set()
+def _features(text, alias, whole_words):
+    words = re.findall(r"\w+", text.casefold().replace(alias, " "))
+    if whole_words:
+        return set(words)
+    return {word[i:i+2] for word in words for i in range(len(word)-1)}
+
+
+def _context_keys(text, alias):
+    # Use the very same representations as selection. Keep only fixed-size
+    # fingerprints after each historical example has been checked.
+    for mode in (False, True):
+        features = sorted(_features(text, alias, mode))
+        yield mode, digest(json.dumps(features, separators=(",", ":")).encode())
+
+
+def _past_training(db, path, item):
+    """Resolve prior training rows even when a later sample kept another row of the file."""
+    seen = {(r["task"], r["index"], CELL_METHOD) for r in item["feedback"]["labels"]}
+    originals, contexts = set(), set()
+    alias = item["retrieval"]["alias"].casefold()
     for version in reversed(item.get("edits", [])):
         feedback = version.get("feedback")
-        if not feedback or all(label["task"] in seen for label in feedback["labels"]):
+        if not feedback:
             continue
-        prior = _frozen_hits(db, path, item, feedback["labels"], method=feedback["method"])
-        for (task, _), hit in prior.items():
-            if task not in seen:
+        method = feedback["method"]
+        if all((r["task"], r["index"], method) in seen for r in feedback["labels"]):
+            continue
+        prior = _frozen_hits(db, path, item, feedback["labels"], method=method)
+        for (task, index), hit in prior.items():
+            if (task, index, method) not in seen:
                 originals.add(hit["content_digest"])
-                seen.add(task)
-    return originals
+                contexts.update(_context_keys(hit["text"], alias))
+                seen.add((task, index, method))
+    return originals, contexts
 
 
 def _evaluate(path, item, hits, labels, evaluation, baseline):
@@ -495,11 +517,14 @@ def _evaluate(path, item, hits, labels, evaluation, baseline):
         _classify(item, hits, labels + evaluation, whole_words=mode, validate_only=True)
     if any("feedback" in version for version in item.get("edits", [])):
         with inspection.readonly(path) as db:
-            prior = _past_originals(db, path, item)
+            prior, contexts = _past_training(db, path, item)
             if prior:
                 verified = _frozen_hits(db, path, item, labels, method=CELL_METHOD, evaluation=evaluation)
-                if any(verified[r["task"], r["index"]]["content_digest"] in prior for r in evaluation):
-                    raise PermissionError("previous training original")
+                alias = item["retrieval"]["alias"].casefold()
+                for row in evaluation:
+                    hit = verified[row["task"], row["index"]]
+                    if hit["content_digest"] in prior or not contexts.isdisjoint(_context_keys(hit["text"], alias)):
+                        raise PermissionError("previous training original or context")
     # Rows follow the submitted order. The caller already has the source
     # references and text for this sample and need not receive them again.
     cases = [{} for _ in evaluation]
@@ -563,10 +588,7 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
     alias = item["retrieval"]["alias"].casefold()
 
     def features(text):
-        words = re.findall(r"\w+", text.casefold().replace(alias, " "))
-        if whole_words:
-            return set(words)
-        return {word[i:i+2] for word in words for i in range(len(word)-1)}
+        return _features(text, alias, whole_words)
 
     training = {}
     documents = set()
@@ -726,10 +748,13 @@ def _next_example(path, item, args):
     labels = item["feedback"]["labels"]
     with inspection.readonly(path) as db:
         hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
-        prior = _past_originals(db, path, item)
+        prior, contexts = _past_training(db, path, item)
+    for hit in hits.values():
+        contexts.update(_context_keys(hit["text"], item["retrieval"]["alias"].casefold()))
     # Keep all verified training examples even if they do not contain the
     # goal phrase. Bound only the new alias-only matches in the chosen scope.
-    sample = _compare(path, item, focus=focus, excluded=prior | {h["content_digest"] for h in hits.values()})
+    sample = _compare(path, item, focus=focus, past_contexts=contexts,
+                      excluded=prior | {h["content_digest"] for h in hits.values()})
     if sample["truncated"]:
         raise ValueError("narrow the goal phrase")
     hits.update({(h["task"], h["index"]): h for h in sample["additional"]})

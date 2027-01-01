@@ -521,10 +521,26 @@ class Retrieval(unittest.TestCase):
             with self.assertRaisesRegex(PermissionError, "previous training"):
                 self.post(operation="evaluate_hit", input_hash=doc["input_hash"], **row, **ref)
         self.assertEqual(self.post(operation="evaluate_sample", evaluation=[rows[6]], **ref)["evaluated"], 1)
-        goal = self.post(operation="goal_create", content="检查 zebra", exit_rule="核对后停止",
+        for i, text in enumerate(("IR ZEBRA!", "IR zebra zebr")):
+            task = self.accept(f"copy{i}", text)
+            doc = docs.inspect(self.core.path, task)
+            copy = dict(task=task, index=0, artifact_digest=doc["artifact_digest"], relevant=False)
+            snap = self.post(operation="compare_alias", **ref)
+            with self.assertRaisesRegex(PermissionError, "previous training"):
+                self.post(operation="evaluate_alias", sample_digest=snap["sample_digest"], evaluation=[copy], **ref)
+            with self.assertRaisesRegex(PermissionError, "previous training"):
+                self.post(operation="evaluate_sample", evaluation=[copy], **ref)
+            with self.assertRaisesRegex(PermissionError, "previous training"):
+                self.post(operation="evaluate_hit", input_hash=doc["input_hash"], **copy, **ref)
+        self.accept("manycopies", "\n".join("IR zebra" + "!"*i for i in range(1, 22)), units=21)
+        self.accept("manycurrent", "\n".join("IR ranking index" + "!"*i for i in range(1, 22)), units=21)
+        goal = self.post(operation="goal_create", content="检查 zebra 和 ranking index", exit_rule="核对后停止",
                          confirmed=True, reason="另测")
         result = self.post(operation="next_example", goal=goal["id"], goal_digest=goal["entry_digest"],
                            focus="zebra", **ref)
+        self.assertIsNone(result["candidate"])
+        result = self.post(operation="next_example", goal=goal["id"], goal_digest=goal["entry_digest"],
+                           focus="ranking index", **ref)
         self.assertIsNone(result["candidate"])
 
     def test_evaluate_selection_disjoint_from_current_sample_in_large_library(self):
