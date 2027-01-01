@@ -207,8 +207,9 @@ class NodeRegistry:
     def _budget_key(principal):
         return "host_budget_" + digest(principal.principal_id.encode())
 
-    def _persistent_status(self, db, principal, *, forecast=0):
-        now = time.time_ns()
+    def _persistent_status(self, db, principal, *, forecast=0, now=None):
+        if now is None:
+            now = time.time_ns()
         cutoff = now - principal.window_seconds * 10**9
         used = 0
         charges = []
@@ -272,7 +273,8 @@ class NodeRegistry:
                                    (task, revision)).fetchone()
                 if not grant or tuple(grant) != selected_terms:
                     raise SelectionChanged("selected terms changed before dispatch")
-            if self._persistent_status(db, principal)["remaining"] < units:
+            checked_at = time.time_ns()
+            if self._persistent_status(db, principal, now=checked_at)["remaining"] < units:
                 raise QuotaExhaustedError("host budget exhausted")
             session = _budget_session(ticket.attempt, self._budget_key(principal), units)
             if not core._dispatch(db, ticket, node.node_id, node.pin, data, session):
@@ -280,6 +282,16 @@ class NodeRegistry:
             # Task-level event leaves the ordered attempt receipt chain unchanged.
             event(db, task, self._budget_key(principal), receipt=json.dumps(
                 dict(attempt=ticket.attempt, units=units), sort_keys=True, separators=(",", ":")))
+            # Recheck the new events in this transaction. A clock step between
+            # approval, dispatch and charge must not release a worker ticket.
+            pair = db.execute("""SELECT a.started,m.at,r.at,b.at FROM events b
+                JOIN events r ON r.seq=b.seq-1 AND r.task=b.task AND r.kind='running'
+                JOIN events m ON m.seq=r.seq-1 AND m.task=r.task AND m.attempt=r.attempt AND m.kind='admitted'
+                JOIN attempts a ON a.id=r.attempt AND a.task=r.task
+                WHERE b.seq=(SELECT max(seq) FROM events) AND b.kind=? AND b.task=? AND a.id=?""",
+                (self._budget_key(principal), task, ticket.attempt)).fetchone()
+            if not pair or not pair[0] <= pair[1] <= checked_at <= pair[2] <= pair[3] <= time.time_ns():
+                raise PermissionError("unstable host budget clock during dispatch")
             # Only the host's fixed difference calculator has a local code
             # measurement here. Keep the independent post-commit check too.
             from . import local

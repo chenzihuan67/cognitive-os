@@ -510,6 +510,34 @@ with OwnerSession(path, revision="1"*40, principal=Principal("host","local",max_
         self.assertFalse(self.core.resources("owner"))
         self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
 
+    def test_clock_regression_during_budget_write_cannot_dispatch_or_consume(self):
+        from cognitive_os.task_core import nodes
+        first, second, *_ = self.ready_batch()
+        ids = [first["task"], second["task"]]
+        package = self.checkpoint()
+        record = nodes.event
+        charges = []
+
+        def regress(db, task, kind, **kwargs):
+            charges.append(task)
+            if len(charges) == 2:
+                with patch("time.time_ns", return_value=1):
+                    record(db, task, kind, **kwargs)
+            else:
+                record(db, task, kind, **kwargs)
+
+        with patch.object(nodes, "event", regress), patch.object(local, "calculate", wraps=local.calculate) as run:
+            with self.assertRaises((PermissionError, ValueError)):
+                self.resume(package, ids)
+            self.assertEqual(charges, ids)
+            self.assertEqual(run.call_count, 1)
+        self.assertEqual(self.core.status("owner", ids[0])["state"], "review")
+        item = self.core.status("owner", ids[1])
+        self.assertEqual((item["state"], item["current_attempt"]), ("queued", None))
+        self.assertFalse(self.core.resources("owner"))
+        again = self.resume(self.checkpoint(), ids[1:])
+        self.assertEqual((again["review"], again["budget"]["used"]), (ids[1:], 2))
+
     def test_driver_change_during_second_budget_event_rolls_back_only_unsent_work(self):
         from cognitive_os.task_core import nodes
         items = self.ready_batch()

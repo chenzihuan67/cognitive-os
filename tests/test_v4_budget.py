@@ -47,6 +47,27 @@ class Budget(unittest.TestCase):
         self.core.authorize("owner", task, node, PIN, until)
         return task
 
+    def test_transient_clock_steps_roll_back_new_admission(self):
+        from cognitive_os import task_core
+        from cognitive_os.task_core import nodes
+        task = self.ready("a")
+        driver = Echo(registry(self.core), "a")
+        record = task_core.event
+        future = time.time_ns() + 60 * 10**9
+        for stage, stamp in (("admitted", future), ("running", 1), ("host_budget_", future)):
+            def step(db, key, kind, *args, **kw):
+                if kind.startswith(stage):
+                    with patch("time.time_ns", return_value=stamp):
+                        return record(db, key, kind, *args, **kw)
+                return record(db, key, kind, *args, **kw)
+            with self.subTest(stage=stage), patch.object(task_core, "event", step), patch.object(nodes, "event", step):
+                with self.assertRaisesRegex(PermissionError, "budget clock"):
+                    driver.execute_task(self.core, task, input_bytes=b"x")
+                self.assertEqual(self.core.status("owner", task)["state"], "queued")
+                self.assertFalse(self.core.resources("owner"))
+                self.assertEqual(registry(self.core).quota_status("shared")["used"], 0)
+        self.assertEqual(driver.execute_task(self.core, task, input_bytes=b"x")[0]["state"], "review")
+
     def test_process_race_restart_and_restore(self):
         tasks = [self.ready(node) for node in "ab"]
         ctx = multiprocessing.get_context("spawn")
