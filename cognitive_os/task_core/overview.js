@@ -4838,6 +4838,34 @@ async function documentsPanel(list, revisions) {
           link.click();
           setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         });
+        const verify = el("details", "");
+        verify.append(el("summary", "核对本版汇总副本"),
+          el("small", "只在浏览器逐字节比较下载的 JSON。相同汇总另存为新版后，版本文件也会不同。不会上传副本。"));
+        const file = input(verify, "选择汇总版本副本", "file");
+        file.accept = ".json";
+        const verdict = el("small", "");
+        verdict.setAttribute("aria-live", "polite");
+        file.onchange = () => { verdict.textContent = ""; };
+        button(verify, "按已保存版本核对", async () => {
+          verdict.textContent = "";
+          const copy = file.files[0];
+          if (!copy?.size) {
+            verdict.textContent = "请先选择非空的汇总版本文件。";
+            return;
+          }
+          try {
+            const checked = await checkedResult(item);
+            const bytes = new TextEncoder().encode(checked.payload);
+            const local = copy.size === bytes.length ? new Uint8Array(await copy.arrayBuffer()) : null;
+            if (!row.isConnected || copy !== file.files[0]) return;
+            verdict.textContent = local && local.length === bytes.length && bytes.every((b,i) => b === local[i])
+              ? "副本与第 " + item.number + " 版逐字节一致。" : "副本不一致，请核对版本和文件内容。";
+          } catch {
+            if (copy === file.files[0]) verdict.textContent = "未能核对，请检查文件或版本撤回状态。";
+          }
+        });
+        verify.append(verdict);
+        row.append(verify);
         button(row, "撤回此版", async () => {
           if (window.confirm(versionName(item) + "。撤回后该版不可恢复，确认撤回？"))
             await changeResult({operation:"result_withdraw", id:item.id, confirmed:true});

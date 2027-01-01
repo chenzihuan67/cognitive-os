@@ -29,7 +29,8 @@ def main():
         stack.callback(http.shutdown)
         browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
         try:
-            page = browser.new_page(viewport={"width": 320, "height": 820})
+            context = browser.new_context(viewport={"width": 320, "height": 820})
+            page = context.new_page()
             page.goto(url)
             panel = page.locator("#documentPanel")
 
@@ -108,6 +109,29 @@ def main():
             assert json.loads(data)["report"] == result
             assert digest(data) == version.get_attribute("data-result-id")
             first_id = digest(data)
+
+            def choose(row, content):
+                row.get_by_label("选择汇总版本副本").set_input_files(
+                    dict(name="local-copy.json", mimeType="application/json", buffer=content))
+
+            version.get_by_text("核对本版汇总副本").press("Enter")
+            click("按已保存版本核对")
+            expect(version).to_contain_text("请先选择非空")
+            reads = []
+            def track(req):
+                if req.url.endswith("/api") and req.method == "POST":
+                    reads.append(req.post_data_json["args"])
+            page.on("request", track)
+            choose(version, data)
+            version.get_by_role("button", name="按已保存版本核对").press("Enter")
+            expect(version).to_contain_text("副本与第 1 版逐字节一致")
+            choose(version, b"x" + data[1:])
+            expect(version).not_to_contain_text("逐字节一致")
+            click("按已保存版本核对")
+            expect(version).to_contain_text("副本不一致")
+            page.remove_listener("request", track)
+            assert reads == [dict(operation="result_download", id=first_id)] * 2
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             until = int(time.time()) + 600
             updated = DATA.replace("9007199254740993", "-8") + "".join(f"行{i},2\n" for i in range(20))
             item = docs.submit(core, "a"*32, kind="csv", content_bytes=updated.encode(),
@@ -137,6 +161,11 @@ def main():
             expect(compare).to_contain_text("差额 -9007199254741001")
             compare.locator("summary").press("Enter")
             expect(compare).not_to_contain_text("差额")
+            stale = page.context.new_page()
+            stale.goto(url)
+            stale_row = stale.locator('[data-result-id="' + second["id"] + '"]')
+            stale_row.get_by_text("核对本版汇总副本").click()
+            choose(stale_row, data)
             page.once("dialog", lambda d: d.dismiss())
             version.get_by_text("撤回此版").click()
             expect(version).to_contain_text("最新版")
@@ -144,6 +173,9 @@ def main():
             page.route("**/api", lose, times=1)
             version.get_by_text("撤回此版").click()
             expect(page.locator("#connection")).to_contain_text("已回查撤回状态")
+            stale_row.get_by_role("button", name="按已保存版本核对").click()
+            expect(stale_row).to_contain_text("未能核对，请检查文件或版本撤回状态")
+            stale.close()
             expect(version).to_contain_text("已撤回")
             page.reload()
             expect(version).to_contain_text("已撤回")
@@ -176,6 +208,13 @@ def main():
             with page.expect_download() as restored:
                 latest.get_by_text("下载此版").click()
             assert json.loads(restored.value.path().read_bytes())["report"] == result
+            latest.get_by_text("核对本版汇总副本").click()
+            choose(latest, data)
+            latest.get_by_role("button", name="按已保存版本核对").click()
+            expect(latest).to_contain_text("副本不一致")
+            choose(latest, restored.value.path().read_bytes())
+            latest.get_by_role("button", name="按已保存版本核对").click()
+            expect(latest).to_contain_text("副本与第 3 版逐字节一致")
             expect(version.get_by_role("button")).to_have_count(0)
             expect(panel.get_by_role("button", name="下载已收录原件")).to_have_count(2)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
