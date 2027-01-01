@@ -92,6 +92,57 @@ class Recovery(unittest.TestCase):
         self.assertFalse(self.store.select_qualified(B, A))
         self.selection(A, None, B, None)
 
+    def outstanding(self):
+        import time
+        from cognitive_os.task_core import Core, Request, digest
+        core = Core(self.cfg, "owner")
+        core.workflow("owner", "work", "lab", "goal")
+        until = int(time.time()) + 600
+        pin = digest(b"fixture")
+        task = core.submit("owner", "sample", Request("work", "gpu.text.v1", "ref", digest(b"in"), until))
+        core.authorize("owner", task, "fixture", pin, until)
+        ticket = core.claim(task, "fixture", pin)
+        core.dispatch(ticket, "fixture", pin, b"in", "session")
+        core.lost(ticket)
+        self.assertEqual(update.task_hold(self.cfg), "unresolved_tasks")
+        return core, task, ticket
+
+    def test_rollback_waits_for_independent_stop(self):
+        from cognitive_os.task_core import digest
+        self.trial()
+        core, task, ticket = self.outstanding()
+        before = self.store.status()
+        for failed in (None, B):
+            with self.assertRaisesRegex(ValueError, "unresolved"):
+                self.store.rollback(failed_trial=failed)
+            self.assertEqual(self.store.status(), before)
+        self.store.validate.assert_not_called()
+        core.confirm_stopped("owner", task, ticket.attempt, session="session",
+                             evidence_hash=digest(b"checked"), verified_stopped=True)
+        self.store.rollback(failed_trial=B)
+        self.selection(A, None, C, None)
+
+    def test_rollback_rechecks_late_task(self):
+        self.trial()
+        def change(*args, **kwargs):
+            self.outstanding()
+            return self.root
+        self.store.validate.side_effect = change
+        with self.assertRaisesRegex(ValueError, "unresolved"):
+            self.store.rollback(failed_trial=B)
+        self.selection(B, A, C, B)
+
+    def test_manual_rollback_cannot_discard_late_pending(self):
+        self.trial()
+        self.sql("UPDATE release_intent SET pending=NULL")
+        def change(*args, **kwargs):
+            self.sql("UPDATE release_intent SET pending=?", (C,))
+            return self.root
+        self.store.validate.side_effect = change
+        with self.assertRaisesRegex(ValueError, "intent changed"):
+            self.store.rollback()
+        self.selection(B, A, C, B)
+
     def test_broken_previous_cannot_be_selected_during_rollback(self):
         self.trial()
         self.sql("UPDATE releases SET state='rejected' WHERE commit_id=?", (A,))

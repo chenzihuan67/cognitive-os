@@ -116,7 +116,14 @@ s.qualify(sys.argv[2])
         self.assertEqual(launch.call_args.kwargs["env"]["COGNITIVE_SHIP_RELEASE"], OLD)
         self.stopped("timed_out")
 
+    def test_rollback_without_readable_instance_preserves_selection(self):
+        before = self.store.status()
+        with self.assertRaisesRegex(ValueError, "unavailable"):
+            self.store.rollback()
+        self.assertEqual(self.store.status(), before)
+
     def test_local_rollback_wins_over_late_pass(self):
+        self.instance.write_bytes(b"schema_version = 1\n")
         def rollback(_):
             ReleaseStore(self.instance).rollback()
             return True

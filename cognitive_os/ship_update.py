@@ -565,9 +565,14 @@ class ReleaseStore:
 
     def rollback(self,*,failed_trial=None):
         state=self.status()
+        require(not task_hold(self.instance),'Task state unavailable or unresolved')
         record=self._rollback_record(state['previous'])
         with closing(self.db()) as db,db:
             db.execute('BEGIN IMMEDIATE')
+            # Validation can take time. Never discard a newer owner's intent.
+            require(db.execute('SELECT pending,trial FROM release_intent').fetchone()==
+                    (state['pending'],state['trial']),'Rollback intent changed')
+            require(not task_hold(self.instance),'Task state unavailable or unresolved')
             require(db.execute('SELECT active,previous FROM selection').fetchone()==(state['active'],state['previous']))
             require(_qualified(db,state['previous'])==record,'Rollback record changed')
             if failed_trial is not None:
