@@ -101,7 +101,10 @@ def main():
             panel.get_by_label("确认移除本次原件和解析全文").check()
             with patch.object(docs, "event", side_effect=OSError("interrupted")):
                 click("清场并保留摘要")
-                expect(panel.get_by_label("确认移除本次原件和解析全文")).not_to_be_checked()
+                consent = panel.get_by_label("确认移除本次原件和解析全文")
+                expect(consent).not_to_be_checked()
+                expect(consent).to_be_enabled()
+                expect(page.locator("#connection")).to_contain_text("清场未确认")
             page.reload()
             click("取回中断时的摘要")
             expect(panel.get_by_label("保留的抽象经验")).to_have_value("先核对原件")
@@ -118,7 +121,33 @@ def main():
             expect(panel.locator("#citationResults")).to_contain_text("公开样本")
             panel.get_by_label("保留的抽象经验").fill("先核对原件")
             panel.get_by_label("确认移除本次原件和解析全文").check()
+            operations = []
+
+            def drop_clear(route):
+                op = route.request.post_data_json["args"].get("operation")
+                if op == "clear_originals":
+                    operations.append(op)
+                    assert route.fetch().ok
+                    route.abort()
+                elif op == "check_study_clearance":
+                    operations.append(op)
+                    route.continue_()
+                else:
+                    route.continue_()
+
+            page.route("**/api", lambda route: route.abort(), times=1)
             click("清场并保留摘要")
+            expect(panel.locator("#citationResults")).to_be_empty()
+            expect(page.locator("#connection")).to_contain_text("清场未确认")
+            expect(panel.get_by_label("保留的抽象经验")).to_have_value("先核对原件")
+            confirm = panel.get_by_label("确认移除本次原件和解析全文")
+            expect(confirm).not_to_be_checked()
+            confirm.check()
+            page.route("**/api", drop_clear)
+            click("清场并保留摘要")
+            expect(page.locator("#connection")).to_contain_text("已核对清场及摘要回执，未重发")
+            page.unroute("**/api", drop_clear)
+            assert operations == ["clear_originals", "check_study_clearance"]
             expect(panel).to_contain_text("已清场")
             page.reload()
             click("查看保留的经验")

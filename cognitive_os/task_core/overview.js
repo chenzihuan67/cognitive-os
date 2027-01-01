@@ -5141,12 +5141,34 @@ async function documentsPanel(list, revisions) {
             status.textContent = "请先核对抽象经验，再确认清场。";
             return;
           }
+          // A committed clearance can lose its response. Hide any old search extracts first.
+          searchVersion++;
+          results.replaceChildren();
+          consent.checked = false;
+          const revision = doc.clearance_revision;
+          const decision = {task, revision, abstract_note:text, confirmed:true};
+          let reconciled = false;
+          note.disabled = consent.disabled = true;
           try {
-            await changeDoc({operation:"clear_originals", task, revision:doc.clearance_revision, abstract_note:text, confirmed:true});
+            const result = await post({operation:"clear_originals", ...decision});
+            if (result.task !== task || result.clearance_revision !== revision || result.originals_cleared !== true)
+              throw Error();
           } catch {
-            consent.checked = false;
-            status.textContent = "清场未确认。请检查摘要是否包含完整原文或连续 32 字的摘录，刷新核对状态后再继续。";
+            try {
+              const proof = await post({operation:"check_study_clearance", task, revision,
+                input_hash:doc.input_hash, artifact_digest:doc.artifact_digest,
+                note_digest:await sha(new TextEncoder().encode(text.trim()))});
+              if (proof.task !== task || proof.revision !== revision || proof.cleared !== true) throw Error();
+              reconciled = true;
+            } catch {
+              status.textContent = "清场未确认。请检查摘要是否包含完整原文或连续 32 字的摘录，刷新核对状态后再继续。未重发。";
+              return;
+            }
+          } finally {
+            note.disabled = consent.disabled = false;
           }
+          await reload();
+          if (reconciled && rows.querySelector("#documentPanel")) status.textContent = "已核对清场及摘要回执，未重发。";
         });
       }
     }

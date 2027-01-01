@@ -1028,8 +1028,10 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
                 raise PermissionError("document workflow required")
             return compare(db, path, args["left"], args["right"], args.get("page", 1))
-    if op == "check_retirement":
-        _fields(args, "task", "input_hash", "artifact_digest", "note_digest")
+    if op in ("check_retirement", "check_study_clearance"):
+        clearing = op == "check_study_clearance"
+        fields = ("revision",) if clearing else ()
+        _fields(args, "task", "input_hash", "artifact_digest", "note_digest", *fields)
         task = identifier(args["task"])
         if path is None or existing(path.parent.parent / "instance.toml") != path:
             raise PermissionError("isolated authority required")
@@ -1037,6 +1039,16 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
                 raise PermissionError("document workflow required")
             info = read_record(db, path, *fetch(db, task))
+            if clearing:
+                integer(args["revision"], 0)
+                if (info["retention"] != "temporary_study" or info["state"] != "accepted"
+                        or not info["originals_cleared"] or info.get("study_retired")
+                        or info["clearance_revision"] != args["revision"]
+                        or info["input_hash"] != args["input_hash"]
+                        or info["artifact_digest"] != args["artifact_digest"]
+                        or digest(info["abstract_note"].encode()) != args["note_digest"]):
+                    raise PermissionError("study clearance not verified")
+                return dict(task=task, revision=args["revision"], cleared=True)
             if (not info.get("study_retired") or info["input_hash"] != args["input_hash"]
                     or info["artifact_digest"] != args["artifact_digest"]):
                 raise PermissionError("retirement not verified")

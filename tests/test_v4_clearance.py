@@ -490,6 +490,32 @@ class Clearance(unittest.TestCase):
             if f.is_file():
                 self.assertNotIn(self.args["content_bytes"], f.read_bytes())
 
+    def test_clearance_receipt_requires_complete_removal_and_current_decision(self):
+        from cognitive_os.task_core import digest
+        item = self.create()
+        args = dict(operation="check_study_clearance", revision=0, task=item["task"],
+                    input_hash=item["input_hash"], artifact_digest=item["artifact_digest"],
+                    note_digest=digest(b"verify source first"))
+        def check(**changes):
+            with patch.object(docs, "_owner_core", side_effect=AssertionError("opened a writer")):
+                return docs.command(self.core.path, dict(args, **changes))
+        with self.assertRaises(PermissionError):
+            check()
+        with patch.object(Path, "unlink", side_effect=OSError), self.assertRaises(OSError):
+            self.clear(item)
+        with self.assertRaises(PermissionError):
+            check()
+        self.clear(item)
+        self.assertEqual(check(), dict(task=item["task"], revision=0, cleared=True))
+        for wrong in (dict(input_hash="0"*64), dict(artifact_digest="0"*64), dict(note_digest="0"*64),
+                      dict(revision=1), dict(revision=False), dict(confirmed=True)):
+            with self.assertRaises((ValueError, PermissionError)):
+                check(**wrong)
+        del args["revision"]
+        docs.command(self.core.path, dict(args, operation="retire_study", confirmed=True))
+        with self.assertRaises(PermissionError):
+            check(revision=0)
+
     def test_uncommitted_discard_fences_old_clear_and_preserves_sources(self):
         info = self.create()
         with patch.object(docs, "event", side_effect=OSError("interruption")), self.assertRaises(OSError):
