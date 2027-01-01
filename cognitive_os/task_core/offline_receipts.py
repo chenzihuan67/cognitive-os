@@ -323,7 +323,7 @@ def compare_checkpoint(path, request, *, codex_raw, claude_raw, manifest, expect
     require(len(entries) == 1 and entries[0]["input_hash"] == digest(request))
     entry = entries[0]
     if "artifact_digest" in entry:
-        from . import cpu, inspection, local, projects
+        from . import cpu, dialogue, inspection, local, projects
         if entry["capability"] == local.CAPABILITY:
             # Compare with a completed, independently accepted local calculation.
             # Never run a queued task or infer correctness from the two agents agreeing.
@@ -341,6 +341,22 @@ def compare_checkpoint(path, request, *, codex_raw, claude_raw, manifest, expect
             result["accepted_difference"] = {
                 receipt["protocol"]: receipt["text_digest"] == verified["artifact_digest"]
                 for receipt in result["receipts"]}
+        elif entry["workflow"] == dialogue.FLOW:
+            # An accepted answer is a local reference, not a truth label.
+            # Verify its actual input as well as the local reply envelope.
+            with inspection.readonly(path) as db:
+                require(handoff.authority_digest(db) == frozen["authority_digest"])
+                turn = dialogue.read_turn(db, path, task)
+                require(turn["state"] == "accepted" and turn["artifact_digest"] == entry["artifact_digest"]
+                        and turn["fingerprint"] == entry["fingerprint"] and turn["attempt"] == entry["attempt"])
+                # Legacy B3 turns have no recorded message digest. Preserve
+                # transcript comparison without attributing an input to them.
+                if turn["context_digest"] is not None:
+                    dialogue._accepted_context(db, path, {
+                        "task": task, "artifact_digest": entry["artifact_digest"]})
+                    reference = digest(turn["reply"].encode())
+                    result["accepted_reply_match"] = {
+                        receipt["protocol"]: receipt["text_digest"] == reference for receipt in result["receipts"]}
     return dict(result, package_digest=package_digest, fingerprint=entry["fingerprint"],
                 state=entry.get("state", "accepted"), authority="none", automatic_acceptance=False)
 

@@ -2395,6 +2395,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 02,18,20,25,30,37,42,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-21k / 23r · 接力双记录与本人已采纳问答比对
+
+本机交接包复查对话原单、输入对象、实际消息和验收回执，按协议分别返回与已采纳回复的字节一致性。两侧相同仍可能都不匹配，不认定正确或投递。未验收和缺少上下文摘要的旧 B3 回执仅保留原有双记录比较。tests.test_v4_offline_receipts、test_v4_compare、test_v4_handoff 共 28 项通过，含一端多空格、双方不符、旧回执、上游回复损坏和账本不变。只用隔离合成数据。
+
+关联原需求 07,15,16,18,20,25,30,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 1ca2c40c5b15e8f9b503dfd325e71c1d927441e0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核跨节点回执与本机项目原单之间的绑定和故障处理。
+上一笔已回读提交 52f57dd528f4bdfaf3e4c4c2fb093e8e130ab897。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核查本机接力在批次中途更换执行文件时是否误占用预算。

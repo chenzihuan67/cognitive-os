@@ -402,6 +402,61 @@ class CheckpointComparison(unittest.TestCase):
                 check(b"48", b"48")
             result_file.write_bytes(b"47")
 
+    def test_accepted_dialogue_text_is_not_a_correctness_or_delivery_receipt(self):
+        from cognitive_os.task_core import dialogue, handoff
+        from tests.test_v4_compare import answer, lab, MODEL
+        with lab() as env:
+            env.app.dialogue_engine = env.engine
+            first = answer(env, MODEL, "先前问题")
+            child = answer(env, MODEL, "新的追问", parent=first["task"])
+            pending = answer(env, MODEL, accept=False)
+            old = dialogue.submit_turn(env.core, request_id="c"*32, thread_id="legacy", prompt="旧问题",
+                                       mode="manual", model=MODEL, deadline=env.until)
+            dialogue.authorize_turn(env.core, old["task"], fingerprint=old["fingerprint"], pin=old["pin"],
+                                    until=env.until, confirmed=True)
+            historic = dialogue.execute_turn(env.core, old["task"], runner=lambda _: "旧回执")
+            dialogue.review_turn(env.core, old["task"], attempt=historic["attempt"],
+                                 artifact_digest=historic["artifact_digest"], accept=True, confirmed=True)
+            env.app.dialogue_engine = None
+            path = env.core.path
+            package = handoff.build_package(path, revision_ref="b"*40)
+            records = {t["task"]: t for t in env.post("history")["turns"]}
+
+            def compare(ref, left, right):
+                task = ref["task"]
+                entry, = [t for t in package["completed_evidence"] + package["pending_pool"] if t["task"] == task]
+                request = dialogue._obj_path(path, "prompts", entry["input_hash"]).read_bytes()
+
+                def text(raw, value):
+                    return raw.replace("合成".encode(), value[:1].encode()).replace("回复".encode(), value[1:].encode())
+                a = text(self.args["codex_raw"], left)
+                b = text(self.args["claude_raw"], right)
+                manifest = encode([dict(task=task, request_digest=digest(request),
+                                       codex=dict(self.spec["codex"], transcript_digest=digest(a)),
+                                       claude=dict(self.spec["claude"], transcript_digest=digest(b)))])
+                return replay.compare_checkpoint(path, request, manifest=manifest, expected_digest=digest(manifest),
+                         package=package, package_digest=package["package_digest"], expected_revision="b"*40,
+                         codex_raw=a, claude_raw=b)
+
+            before = path.read_bytes()
+            reply = records[child["task"]]["reply"]
+            report = compare(child, reply, reply + " ")
+            self.assertEqual(list(report["accepted_reply_match"].values()), [True, False])
+            self.assertNotIn("新的追问", str(report))
+            self.assertNotIn("先前问题", str(report))
+            self.assertFalse(report["delivery_verified"] or report["automatic_acceptance"])
+            self.assertEqual(list(compare(child, "相同错误", "相同错误")["accepted_reply_match"].values()),
+                             [False, False])
+            legacy = compare(old, "旧回执", "旧回执")
+            self.assertTrue(legacy["same_text"])
+            self.assertNotIn("accepted_reply_match", legacy)
+            self.assertNotIn("accepted_reply_match", compare(pending, reply, reply))
+            self.assertEqual(path.read_bytes(), before)
+            dialogue._obj_path(path, "replies", records[first["task"]]["attempt"]).write_bytes(b"bad")
+            with self.assertRaises(ValueError):
+                compare(child, reply, reply)
+            self.assertEqual(len(env.calls), 3)
+
     def test_successor_offline_recheck_uses_only_existing_authority_and_independent_pins(self):
         import subprocess
         import sys
