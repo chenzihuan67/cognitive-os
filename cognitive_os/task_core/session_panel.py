@@ -75,12 +75,13 @@ def command(session, path, args):
     if op == "status":
         _fields(args)
         return session.status()
-    if op == "handoff_evidence":
+    if op in ("handoff_evidence", "handoff_closed"):
         _fields(args, "session", "package_digest", "page", "confirmed")
         if args["session"] != session.identity:
             raise PermissionError("session changed")
         return handoff.check_evidence(path, revision_ref=session.revision, package_digest=args["package_digest"],
-                                      page=args["page"], confirmed=args["confirmed"])
+                                      page=args["page"], confirmed=args["confirmed"],
+                                      closed=op == "handoff_closed")
     if op in ("handoff_summary", "handoff_check"):
         required = ("session", "package_digest") if op == "handoff_check" else ("session",)
         _fields(args, *required)

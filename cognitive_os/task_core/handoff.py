@@ -201,17 +201,18 @@ def check_local_package(path, *, revision_ref, package_digest):
 EVIDENCE_PAGE = 8
 
 
-def check_evidence(path, *, revision_ref, package_digest, page, confirmed):
+def check_evidence(path, *, revision_ref, package_digest, page, confirmed, closed=False):
     """Owner-triggered local recheck of one page. No evidence bytes or ids leave this process."""
     from . import archive, integer, projects
     if confirmed is not True:
         raise PermissionError("explicit local evidence read required")
     integer(page)
     current, actions = _checked_snapshot(path, revision_ref, package_digest)
-    total = len(current["completed_evidence"]) + len(actions["needs_review"])
-    pages = (total + EVIDENCE_PAGE - 1) // EVIDENCE_PAGE
-    if page > pages:
-        raise ValueError("evidence page unavailable")
+    if type(closed) is not bool:
+        raise ValueError("unexpected evidence scope")
+    states = ("failed", "cancelled") if closed else ("accepted", "review")
+    outcomes = dict(failed=0, cancelled=0)
+    sources = dict(no_attempt=0, not_sent=0, owner_verified_stop=0, parser_rejected=0, driver_completed=0)
     with inspection.readonly(path) as db:
         # Rebuild the digest against this exact read snapshot, including
         # grants, leases and events outside the requested page.
@@ -220,17 +221,27 @@ def check_evidence(path, *, revision_ref, package_digest, page, confirmed):
         owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
         scopes = {projects.flow(r[0]) for r in db.execute(
             "SELECT project FROM workflows WHERE goal_ref=?", (projects.GOAL,))}
+        total = db.execute("SELECT count(*) FROM tasks WHERE state IN (?,?)", states).fetchone()[0]
+        pages = (total + EVIDENCE_PAGE - 1) // EVIDENCE_PAGE
+        if page > (max(1, pages) if closed else pages):
+            raise ValueError("evidence page unavailable")
         checked = domain = 0
-        for row in db.execute("""SELECT * FROM tasks WHERE state IN ('accepted','review')
-                                 ORDER BY rowid LIMIT ? OFFSET ?""", (EVIDENCE_PAGE, (page-1)*EVIDENCE_PAGE)):
+        for row in db.execute("""SELECT * FROM tasks WHERE state IN (?,?)
+                                 ORDER BY rowid LIMIT ? OFFSET ?""", (*states, EVIDENCE_PAGE, (page-1)*EVIDENCE_PAGE)):
             archive.validate_task(db, row, owner, slots)
             domain += int(archive.validate_domain(db, row, path, scopes))
+            if closed:
+                outcomes[row["state"]] += 1
+                attempt = row["current_attempt"]
+                source = db.execute("SELECT source FROM stops WHERE attempt=?", (attempt,)).fetchone()
+                sources[source[0] if attempt else "no_attempt"] += 1
             checked += 1
         if checked != min(EVIDENCE_PAGE, total-(page-1)*EVIDENCE_PAGE):
             raise ValueError("stale page")
     check_local_package(path, revision_ref=revision_ref, package_digest=package_digest)
     return dict(package_digest=package_digest, page=page, pages=pages, total=total, checked=checked,
-                domain=domain, ledger_only=checked-domain, read_only=True)
+                domain=domain, ledger_only=checked-domain, read_only=True,
+                **(dict(outcomes=outcomes, latest_stop=sources) if closed else {}))
 
 
 def _projection(current, actions, revision_matched):

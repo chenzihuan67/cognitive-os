@@ -88,6 +88,20 @@ class Continuation(OwnerFixture):
         self.core.cancel("owner", items[3]["task"])
         query(400)
 
+        second = self.web(dict(operation="inspect", task=items[1]["task"]))
+        self.core.cancel("owner", second["task"])
+        token = handoff.build_package(self.core.path, revision_ref=owner.revision)["package_digest"]
+        closed = dict(operation="handoff_closed", package_digest=token)
+        query(400, **closed, confirmed=False)
+        query(400, **closed, session="wrong")
+        report = query(**closed)
+        self.assertEqual((report["total"], report["domain"], report["outcomes"]["cancelled"]), (2, 2, 2))
+        self.assertEqual(report["latest_stop"]["driver_completed"], 1)
+        self.assertEqual(report["latest_stop"]["no_attempt"], 1)
+        cpu.object_path(self.core.path, second["attempt"]).write_bytes(b"damaged")
+        query(400, **closed)
+        self.assertIsNone(owner._current)
+
     def test_budget_order_restart_and_independent_review(self):
         items = self.ready_batch()
         result = self.batch(items[2::-1])

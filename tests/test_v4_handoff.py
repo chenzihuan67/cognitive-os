@@ -114,6 +114,49 @@ class CheckpointTests(unittest.TestCase):
         with patch.object(handoff, "_checked_snapshot", changed), self.assertRaisesRegex(ValueError, "authority changed"):
             handoff.check_evidence(self.core.path, **args)
 
+    def test_closed_review_distinguishes_last_attempt_without_claiming_completion(self):
+        revision = "d"*40
+        def audit(page=1, **overrides):
+            token = self.call("build", revision_ref=revision)["package_digest"]
+            args = dict(revision_ref=revision, package_digest=token, page=page, confirmed=True, closed=True)
+            return handoff.check_evidence(self.core.path, **dict(args, **overrides))
+        empty = audit()
+        self.assertEqual((empty["total"], empty["pages"], empty["checked"]), (0, 0, 0))
+        pin = digest(b"node")
+        self.core.cancel("owner", self.task)
+        for index in range(3):
+            task = self.submit("closed"+str(index))
+            self.core.authorize("owner", task, "worker", pin, self.until)
+            ticket = self.core.claim(task, "worker", pin)
+            if index:
+                self.core.dispatch(ticket, "worker", pin, b"source", "session")
+            if index == 1:
+                self.core.lost(ticket)
+                self.core.confirm_stopped("owner", task, ticket.attempt, session="session",
+                                          evidence_hash=digest(b"stopped"), verified_stopped=True)
+            else:
+                if index == 2:
+                    self.core.completed(ticket, "worker", pin, "session", ticket.attempt, b"result")
+                self.core.cancel("owner", task)
+        for i in range(5):
+            self.core.cancel("owner", self.submit("cancel"+str(i)))
+        before = self.core.path.read_bytes()
+        first, last = audit(), audit(2)
+        self.assertEqual((first["total"], first["pages"], last["checked"]), (9, 2, 1))
+        self.assertEqual(first["outcomes"], dict(failed=1, cancelled=7))
+        self.assertEqual(first["latest_stop"], dict(no_attempt=5, not_sent=1, owner_verified_stop=1,
+                                                    parser_rejected=0, driver_completed=1))
+        self.assertEqual(last["latest_stop"]["no_attempt"], 1)
+        self.assertNotIn(self.task, str(first))
+        for bad in (dict(confirmed=1), dict(closed=1), dict(page=3), dict(package_digest=empty["package_digest"])):
+            with self.assertRaises((ValueError, PermissionError)):
+                audit(**bad)
+        self.assertEqual(before, self.core.path.read_bytes())
+        with self.core._transaction() as db:
+            db.execute("UPDATE stops SET evidence_hash=? WHERE source='not_sent'", (digest(b"wrong"),))
+        with self.assertRaises(ValueError):
+            audit()
+
     def test_resume_projection_is_read_only_and_expiry_is_live(self):
         from unittest.mock import patch
         pin = digest(b"node")
