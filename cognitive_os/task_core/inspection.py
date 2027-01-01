@@ -140,10 +140,13 @@ def jobs(path, *, details=False, installs_only=False):
 
 
 def _jobs(db, *, details, installs_only):
+    return list(_iter_jobs(db, details=details, installs_only=installs_only))
+
+
+def _iter_jobs(db, *, details, installs_only):
     rows = db.execute("""SELECT t.id,w.project,t.state,t.revoked,t.spec,t.fingerprint,t.workflow,w.goal_ref,
         t.current_attempt,t.revision FROM tasks t LEFT JOIN workflows w ON t.workflow=w.id
         ORDER BY t.rowid""")
-    results = []
     for row in rows:
         if (row["state"] not in STATES or not row["project"] or not isinstance(row["spec"], str)
                 or digest(row["spec"].encode()) != row["fingerprint"]):
@@ -158,7 +161,7 @@ def _jobs(db, *, details, installs_only):
             if capability == installation.CAPABILITY:
                 observed = installation.status(db, row)
                 if installs_only:
-                    results.append(observed)
+                    yield observed
                     continue
                 item["installation"] = observed
             elif installs_only:
@@ -172,8 +175,38 @@ def _jobs(db, *, details, installs_only):
                     item["cpu_difference"] = True
                 elif row["workflow"] == FLOW:
                     item["cpu_difference"] = True
-        results.append(item)
-    return results
+        yield item
+
+
+def jobs_page(path, *, installs_only, limit, after=None, last=None):
+    """Validate the full ledger, retaining only this page and two cursor anchors."""
+    integer(limit, 1, 100)
+    if (after is None) != (last is None):
+        raise ValueError("incomplete listing cursor")
+    page = []
+    count = 0
+    started = after is None
+    ended = more = False
+    boundary = None
+    with readonly(path) as db:
+        for item in _iter_jobs(db, details=not installs_only, installs_only=installs_only):
+            if ended:
+                continue
+            count += 1
+            boundary = item["id"]
+            if not started:
+                if boundary == last:
+                    raise ValueError("listing range unavailable")
+                started = boundary == after
+                continue
+            if len(page) < limit:
+                page.append(item)
+            else:
+                more = True
+            ended = boundary == last
+    if last is not None and not ended:
+        raise ValueError("listing range unavailable")
+    return page, count, boundary if more else None
 
 
 def unresolved(path):

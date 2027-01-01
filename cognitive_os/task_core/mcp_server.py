@@ -180,21 +180,14 @@ class TaskCoreMCPServer:
             if "cursor" in arguments and (type(cursor) is not str or
                     not re.fullmatch(scope + r":[0-9a-f]{32}:[0-9a-f]{32}", cursor)):
                 raise ValueError("invalid listing cursor")
-            items = inspection.jobs(self.path, details=not installs_only, installs_only=installs_only)
-            start, end = 0, len(items)
-            if cursor:
-                _, after, last = cursor.split(":")
-                positions = {item["id"]: i for i, item in enumerate(items)}
-                if after not in positions or last not in positions or positions[after] >= positions[last]:
-                    raise ValueError("listing range unavailable")
-                start, end = positions[after]+1, positions[last]+1
-            page = items[start:min(end, start+limit)]
-            more = start+len(page) < end
+            after, last = cursor.split(":")[1:] if cursor else (None, None)
+            page, count, boundary = inspection.jobs_page(self.path, installs_only=installs_only,
+                                                          limit=limit, after=after, last=last)
             return {
                 "tasks": page,
-                "count": end,
-                "truncated": more,
-                "next_cursor": f"{scope}:{page[-1]['id']}:{items[end-1]['id']}" if more else None,
+                "count": count,
+                "truncated": boundary is not None,
+                "next_cursor": f"{scope}:{page[-1]['id']}:{boundary}" if boundary is not None else None,
                 "read_only": not self.allow_cpu_submit,
             }
         if name == "task_core_status":

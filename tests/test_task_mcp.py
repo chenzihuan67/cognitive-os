@@ -87,6 +87,30 @@ class TaskCoreMCPTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 listing(**bad)
 
+    def test_streamed_pages_keep_only_current_rows_and_still_check_outside_them(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import inspection, mcp_server
+        server = mcp_server.TaskCoreMCPServer(self.config)
+        listing = "task_core_list_jobs"
+        self.assertEqual(server.call_tool(listing, {})["count"], 0)
+        ordered = []
+        for i, (model, _) in enumerate(installation.SYNTHETIC_CATALOG):
+            cpu.command(self.core.path, dict(operation="submit", request=f"{i:032x}",
+                        values=[i, 1], deadline=self.until))
+            ordered.append(installation.submit_catalog(self.core, f"{i+10:032x}", model, self.until)["task"])
+        args = dict(installs_only=True, limit=2)
+        with patch.object(inspection, "_jobs", side_effect=AssertionError("full result built")):
+            first = server.call_tool(listing, args)
+            second = server.call_tool(listing, dict(args, cursor=first["next_cursor"]))
+            third = server.call_tool(listing, dict(args, cursor=second["next_cursor"]))
+        self.assertEqual([p["count"] for p in (first, second, third)], [5]*3)
+        self.assertEqual([r["id"] for p in (first, second, third) for r in p["tasks"]], ordered)
+        self.assertIsNone(third["next_cursor"])
+        with self.core._transaction() as db:
+            db.execute("UPDATE tasks SET fingerprint=? WHERE id=?", ("0"*64, ordered[-1]))
+        with self.assertRaisesRegex(ValueError, "invalid task record"):
+            server.call_tool(listing, args)
+
     def test_stdio_handshake_readonly_projection_and_injection_rejection(self):
         # Create one CPU task and one accepted+permitted synthetic install.
         cpu_info = cpu.command(self.core.path, {

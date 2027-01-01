@@ -1305,6 +1305,12 @@ Codex v2 单答复离线子集同时核对 full 与 notLoaded、线程轮次、�
 
 关联原需求 15,16,23,28,30,31,32,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-26d / 11g · MCP 翻页按需保留当前页
+
+逐条核验统一账本，仅保留本页和游标边界。跨页仍读当前状态，首查后新增项留给新查询；即便首屏外损坏也拒绝。test_task_mcp、test_v4_mcp_client、test_task_migration、test_t4_workbench、test_task_install_writes 共 58 项、迁移 7 项通过，MCP 注解仍有警告。python3 -B -m tests.probe_v4_listing 在隔离 512 项中查询首 10 项，核对内容一致，tracemalloc 峰值全列表 247154 字节、分页 15654 字节。仍扫描全表，不代表 RSS、速度或实机功耗。
+
+关联原需求 18,23,26,29,31,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 cbf9a3b0fd077a08e1cae6b081e11b1f7830672b。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 26/11 MCP 分页的读取成本和边界。
+上一笔已回读提交 6fb52486351f6817c334229107938594ab5f0aae。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 26/44 任务状态和使用者可复核的监控查询。
