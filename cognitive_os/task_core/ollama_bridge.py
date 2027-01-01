@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 from . import Core, check_hash, digest, event, fetch, identifier, inspection, installation, integer
 from ..ollama_adapter import MAX_LINE_BYTES, decode_object, delete_receipt, pull_frames, pulling_layer, require_complete
+from ..ollama_adapter import engine_counter, local_metadata
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_digest, catalog_key
 
 PULL_NODE = "local-ollama-installer"
@@ -231,8 +232,8 @@ class OllamaBridge:
                                   or catalog_digest(row.get("digest")) in (None, expected_digest)):
                     raise UnconfirmedVersion("shared or ambiguous cleanup inventory")
                 continue
-            if (found or name != model or alias != model or row.get("remote_host")
-                    or row.get("remote_model")
+            if (found or name != model or alias != model or not local_metadata(row)
+                    or ("size" in row and not engine_counter(row["size"]))
                     or row.get("digest") not in (expected_digest, "sha256:" + expected_digest)):
                 raise UnconfirmedVersion("ambiguous or changed local model")
             found = True
@@ -446,7 +447,7 @@ class OllamaBridge:
             key = catalog_key(row.get("name"))
             pin = catalog_digest(row.get("digest"))
             if (not pin or not key or key in seen or key != catalog_key(row.get("model", row["name"]))
-                    or type(row.get("size_vram")) is not int or row["size_vram"] < 0):
+                    or engine_counter(row.get("size_vram")) is None or not local_metadata(row)):
                 raise UnconfirmedVersion("ambiguous runner")
             if key == catalog_key(model) and pin != expected_digest:
                 raise UnconfirmedVersion("resident version differs")

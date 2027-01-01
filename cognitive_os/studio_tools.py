@@ -65,7 +65,7 @@ def _manifest_id(pin):
 
 def resident():
     data = api("/api/ps")
-    require(isinstance(data, dict) and not data.get("error") and
+    require(isinstance(data, dict) and "error" not in data and
             isinstance(data.get("models"), list), "驻留状态未知")
     result, seen = {}, set()
     for row in data["models"]:
@@ -73,7 +73,7 @@ def resident():
         name, size = row.get("name"), row.get("size_vram")
         key = ollama_adapter.catalog_key(name)
         require(key and key not in seen and key == ollama_adapter.catalog_key(row.get("model", name)) and
-                type(size) is int and size >= 0, "驻留状态未知")
+                ollama_adapter.engine_counter(size) is not None and ollama_adapter.local_metadata(row), "驻留状态未知")
         seen.add(key)
         _manifest_id(row.get("digest"))
         result[name] = dict(bytes=size, digest=row["digest"])
@@ -160,7 +160,7 @@ def _describe(kind, name, authorize=None, *, expected_pin=None):
         required = ("embedding",) if kind=="embedding" else ("completion",)
         if kind=="unload" or authorize is not None:
             required = ("completion","embedding")
-        require(isinstance(capabilities,list) and not meta.get("remote_host") and not meta.get("remote_model") and
+        require(isinstance(capabilities,list) and ollama_adapter.local_metadata(meta) and
                 any(c in capabilities for c in required), "不支持远程模型或能力未知")
         model = dict(model, license=meta.get("license"), version=api("/api/version")["version"])
         # show and version may block. No operation can take the report's

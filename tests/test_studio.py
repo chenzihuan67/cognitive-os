@@ -514,6 +514,7 @@ Studio(sys.argv[1]).run(sys.argv[2])"""
         row = dict(name="fixture:latest", digest=PIN, size_vram=0)
         alias = "registry.ollama.ai/library/FIXTURE"
         for rows in ([None], [{}], [dict(row,model=None)], [dict(row,model="other")],
+                     [dict(row,size_vram=2**53)], [dict(row,remote_model=False)],
                      [row,dict(row,name=alias)], [dict(row,name=":latest")]):
             with self.subTest(rows=rows), patch.object(tools,"api",return_value={"models":rows}):
                 with self.assertRaisesRegex(ValueError,"驻留"):

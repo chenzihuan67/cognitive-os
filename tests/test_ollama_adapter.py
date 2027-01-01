@@ -19,8 +19,9 @@ class OllamaTests(unittest.TestCase):
         for models in ([], [other], [other, target], [dict(target,model="registry.ollama.ai/library/FIXTURE")]):
             request.return_value = dict(models=models)
             check_residency("fixture",pin)
-        for response in (None, {}, {"models":None}, dict(error="unknown",models=[]),
+        for response in (None, {}, {"models":None}, dict(error="unknown",models=[]), dict(error=False,models=[]),
                          *[dict(models=rows) for rows in ([None],[target,target],[dict(name="fixture")],
+                              [dict(target,remote_host=0)],[dict(target,size_vram=2**53)],
                               [dict(target,model="other")],[dict(other,model="fixture")],
                               [dict(name="library/FIXTURE:latest",digest="e"*64)])]):
             request.return_value = response

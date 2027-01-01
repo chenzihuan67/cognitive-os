@@ -132,7 +132,7 @@ def install_check(data, name, digest):
     """Raw catalog vetoes only. An absent tag still needs all file and owner checks."""
     rows = data.get("models")
     target = catalog_key(name)
-    if data.get("error") or not isinstance(rows, list) or not target:
+    if "error" in data or not isinstance(rows, list) or not target:
         return "unconfirmed"
     result = "absent"
     for row in rows:
@@ -150,11 +150,17 @@ def install_check(data, name, digest):
     return result
 
 
+def local_metadata(row):
+    """Only absent or empty string remote markers can describe a local entry."""
+    return (type(row) is dict and "error" not in row
+            and all(row.get(key, "") == "" for key in ("remote_host", "remote_model")))
+
+
 def status(*, import_target=None, install_checks=None):
     try:
         data = request_json("/api/tags")
         models = data.get("models")
-        if data.get("error") or not isinstance(models, list):
+        if "error" in data or not isinstance(models, list):
             raise ValueError("invalid model catalog")
         blocked = _conflicts(models)
         if import_target is not None:
@@ -168,14 +174,13 @@ def status(*, import_target=None, install_checks=None):
                 if target == catalog_key(row["name"]):
                     if (target in blocked or row["name"] != import_target or
                             not catalog_digest(row.get("digest")) or
-                            type(row.get("size")) is not int or row["size"] <= 0 or
-                            row.get("remote_host") or row.get("remote_model")):
+                            not engine_counter(row.get("size")) or not local_metadata(row)):
                         raise ValueError("existing import target cannot be verified")
         installed = [{"name": m["name"], "bytes": m.get("size"), **({"digest": m["digest"]} if m.get("digest") else {})}
                      for m in models if isinstance(m, dict)
                      and catalog_key(m.get("name")) and catalog_key(m["name"]) not in blocked
-                     and not m.get("remote_host") and m.get("size", 0) > 0
-                     and not m.get("remote_model") and not m["name"].endswith((":cloud", "-cloud"))]
+                     and local_metadata(m) and engine_counter(m.get("size"))
+                     and not m["name"].endswith((":cloud", "-cloud"))]
         available = any(m["name"] == MODEL for m in legacy_models(installed))
         if install_checks is not None:
             # Only the fixed candidates' verdicts leave this probe. Hidden
@@ -305,7 +310,7 @@ def check_residency(model, pin):
         data = request_json("/api/ps")
     except (OSError, HTTPException, ValueError, RecursionError):
         raise UnconfirmedVersion("residency unavailable") from None
-    if not isinstance(data, dict) or data.get("error") or not isinstance(data.get("models"), list):
+    if not isinstance(data, dict) or "error" in data or not isinstance(data.get("models"), list):
         raise UnconfirmedVersion("invalid residency response")
     target, seen = key(model), False
     for row in data["models"]:
@@ -315,7 +320,8 @@ def check_residency(model, pin):
         alias = key(row.get("model", row["name"]))
         if target not in (name, alias):
             continue
-        if seen or name != alias or catalog_digest(row.get("digest")) != pin:
+        if (seen or name != alias or catalog_digest(row.get("digest")) != pin or not local_metadata(row)
+                or "size_vram" in row and engine_counter(row["size_vram"]) is None):
             raise UnconfirmedVersion("resident version differs or is unknown")
         seen = True
 
@@ -338,7 +344,7 @@ def _check_target(model, studio_pin=None, *, catalog_pin=None):
 def model_details(model, *, studio_pin=None, catalog_pin=None):
     _check_target(model, studio_pin, catalog_pin=catalog_pin)
     result = request_json("/api/show", {"model": model}, timeout=15)
-    if result.get("remote_host") or result.get("remote_model"):
+    if not local_metadata(result):
         raise UnconfirmedVersion("expected a local model")
     caps = result.get("capabilities")
     if not isinstance(caps, list):

@@ -729,6 +729,30 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertEqual(result["state"], "review")
         self.assertEqual(self.state.requests, ["/api/tags", "/api/pull", "/api/tags"])
 
+    def test_locality_metadata_and_sizes_must_be_unambiguous_in_both_catalogs(self):
+        from unittest.mock import patch
+        from cognitive_os import ollama_adapter as adapter, studio_tools
+        row = dict(name=self.model, digest=self.digest, size=123, remote_host="", remote_model="")
+        for wrong in (dict(remote_host=False), dict(remote_model=[]), dict(remote_host=0),
+                      dict(remote_model={}), dict(size=True), dict(size=0.5), dict(size=2**53)):
+            snapshot = {"models":[dict(row, **wrong)]}
+            with self.subTest(wrong=wrong), patch.object(adapter, "request_json", return_value=snapshot):
+                self.assertEqual(adapter.status()["installed"], [])
+                self.assertNotEqual(adapter.status(import_target=self.model)["api"], "ready")
+            with self.subTest(bridge=wrong), patch.object(self.bridge, "_request_json", return_value=snapshot):
+                with self.assertRaises(UnconfirmedVersion):
+                    self.bridge._verify_model_digest(self.model, self.digest, allow_absent=True)
+        with patch.object(adapter, "request_json", return_value={"models":[row]}):
+            self.assertEqual(adapter.status()["installed"][0]["bytes"], 123)
+        for wrong in (dict(remote_host=False), dict(remote_model={}), dict(error="")):
+            meta = dict(capabilities=["completion"], **wrong)
+            with patch.object(adapter, "_check_target"), patch.object(adapter, "request_json", return_value=meta):
+                with self.assertRaises(UnconfirmedVersion):
+                    adapter.model_details(self.model)
+            with patch.object(studio_tools, "catalog", return_value=[row]), patch.object(studio_tools, "api", return_value=meta):
+                with self.assertRaises(ValueError):
+                    studio_tools.describe("text", self.model)
+
     def test_catalog_veto_before_and_after_execution(self):
         row = {"name": self.model, "digest": self.digest}
         good = {"models": [row]}
@@ -805,7 +829,10 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertEqual(self.state.requests.count("/api/generate"), 1)
 
     def test_unverified_or_preexisting_runner_blocks_generation(self):
-        for i, live in enumerate([{}, {"models": [None]}, {"models": [
+        for i, live in enumerate([{}, {"models": [None]},
+                {"models":[dict(name="other", digest="0"*64, size_vram=2**53)]},
+                {"models":[dict(name="other", digest="0"*64, size_vram=0, remote_model=False)]},
+                {"models": [
                 dict(name="other", digest=self.digest, size_vram=0)]},
                 {"models": [dict(name=self.model, digest="0"*64, size_vram=100)]}]):
             self.state.residents = [live]
