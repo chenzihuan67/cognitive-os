@@ -209,6 +209,11 @@ def _completion(result, expected):
     return reported, answer
 
 
+def engine_counter(value):
+    """Exact JSON integers for counts and nanosecond durations, also in browser views."""
+    return value if type(value) is int and 0 <= value < 2**53 else None
+
+
 def generate(prompt):
     if not status()["model_ready"]:
         raise ValueError("local selected model is not installed")
@@ -218,8 +223,10 @@ def generate(prompt):
     }, timeout=300)
     reported, answer = _completion(result, MODEL)
     return {"model": MODEL, "reported_model": reported, "prompt": prompt, "response": answer,
-            "done_reason": result.get("done_reason"), "eval_count": result.get("eval_count"),
-            "eval_duration": result.get("eval_duration"), "total_duration": result.get("total_duration")}
+            "done_reason": result.get("done_reason"),
+            "eval_count": engine_counter(result.get("eval_count")),
+            "eval_duration": engine_counter(result.get("eval_duration")),
+            "total_duration": engine_counter(result.get("total_duration"))}
 
 
 def run_sample():
@@ -351,13 +358,15 @@ def generate_text(model, prompt, caps=None, *, catalog_pin=None, before_send=Non
         check_residency(model, catalog_pin)
         _check_target(model, catalog_pin=catalog_pin)
     data = {"prompt": prompt, "response": answer, "settings": payload, "reported_model": reported,
-            "eval_count": raw.get("eval_count"), "eval_duration": raw.get("eval_duration"),
+            "eval_count": engine_counter(raw.get("eval_count")),
+            "eval_duration": engine_counter(raw.get("eval_duration")),
             "done_reason": raw.get("done_reason")}
     n, duration = data["eval_count"], data["eval_duration"]
-    if isinstance(n, int) and isinstance(duration, (int, float)) and duration > 0:
+    if n is not None and duration:
         data["tokens_per_second"] = round(n * 1e9 / duration, 2)
     data.update(model=model, kind="text", capabilities=caps,
-                total_duration=raw.get("total_duration"), load_duration=raw.get("load_duration"))
+                total_duration=engine_counter(raw.get("total_duration")),
+                load_duration=engine_counter(raw.get("load_duration")))
     if catalog_pin is not None:
         data["catalog_digest"] = catalog_pin
     return data
@@ -407,7 +416,8 @@ def model_test_data(model, kind, *, studio_pin=None, catalog_pin=None, before_em
         raise ValueError("model does not support the requested test")
     if kind == "embedding":
         data.update(model=model, kind=kind, capabilities=caps,
-                    total_duration=raw.get("total_duration"), load_duration=raw.get("load_duration"))
+                    total_duration=engine_counter(raw.get("total_duration")),
+                    load_duration=engine_counter(raw.get("load_duration")))
         if catalog_pin is not None:
             data["catalog_digest"] = catalog_pin
     return data

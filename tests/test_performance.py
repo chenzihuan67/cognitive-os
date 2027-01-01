@@ -97,6 +97,25 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(r["observed_seconds"],10)
         self.assertEqual(r["samples"],3)
 
+    def test_truncated_reply_diagnostics_ignore_invalid_counts(self):
+        from cognitive_os.studio_tools import FinishedTextError, text_result
+        for count in (True, -1, 2**53, 10**400, 0, 12):
+            with self.assertRaises(FinishedTextError) as failure:
+                text_result(dict(done_reason="length", eval_count=count))
+            self.assertEqual("token" in str(failure.exception), type(count) is int and count in (0, 12))
+
+    def test_capture_never_combines_distinct_engine_receipts(self):
+        stats = {}
+        with p.capture(stats):
+            p.engine_response(dict(eval_count=6, eval_duration=300000000, prompt_eval_count=7))
+            self.assertEqual(stats["task.decode.throughput"], 20)
+            p.engine_response(dict(eval_duration=600000000))
+            self.assertEqual(stats, {"task.decode.duration": 600000000})
+            p.engine_response(dict(eval_count=2**53, load_duration=2**53-1, total_duration=10**400))
+            self.assertEqual(stats, {"task.load.duration": 2**53-1})
+            p.engine_response({})
+            self.assertEqual(stats, {})
+
     def test_task_metrics_are_measured_only_scoped_and_durable(self):
         stats={}
         p.engine_response({"eval_count":500})  # outside an observed task ignored

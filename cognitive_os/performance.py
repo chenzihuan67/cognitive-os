@@ -93,10 +93,15 @@ def engine_response(response):
     target = _CAPTURE.get()
     if target is None or not isinstance(response, dict):
         return
+    from .ollama_adapter import engine_counter
+    # A partial receipt replaces earlier engine observations. Never combine
+    # the token count of one request with the duration of a different one.
+    target.pop("task.decode.throughput", None)
     for field, metric in REQUEST_METRICS.items():
-        value = response.get(field)
-        # Ollama specifies integer counts and nanosecond durations.
-        if type(value) is int and number(value) is not None:
+        value = engine_counter(response.get(field))
+        if value is None:
+            target.pop(metric, None)
+        else:
             target[metric] = value
     n = target.get("task.tokens.output")
     duration = target.get("task.decode.duration")

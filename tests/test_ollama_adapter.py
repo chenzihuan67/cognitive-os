@@ -255,6 +255,23 @@ class OllamaTests(unittest.TestCase):
     @patch("cognitive_os.ollama_adapter.status", return_value={
         "installed": [{"name": MODEL}], "model_ready": True})
     @patch("cognitive_os.ollama_adapter.request_json")
+    def test_legacy_speed_requires_exact_nonnegative_integer_counters(self, request, catalog):
+        for n, ns, rate in ((True, 2, None), (-3, 2, None), (5, True, None), (2, 1.5, None),
+                            (2**53, 5, None), (10**400, 3, None), (3, 0, None),
+                            (0, 1, 0.0), (5, 2_000_000_000, 2.5)):
+            request.return_value = dict(done=True, model=MODEL, response="ok", done_reason="stop",
+                                        eval_count=n, eval_duration=ns, total_duration=False, load_duration=-1)
+            with self.subTest(n=n, ns=ns):
+                result = generate_text(MODEL, "text", ["completion"])
+                self.assertEqual(result.get("tokens_per_second"), rate)
+                self.assertEqual(result["response"], "ok")
+                self.assertIsNone(result["load_duration"])
+                self.assertIsNone(result["total_duration"])
+                self.assertIsNone(generate("text")["total_duration"])
+
+    @patch("cognitive_os.ollama_adapter.status", return_value={
+        "installed": [{"name": MODEL}], "model_ready": True})
+    @patch("cognitive_os.ollama_adapter.request_json")
     def test_text_receipt_never_uses_requested_model_to_fill_missing_or_wrong_report(self, request, catalog):
         ok = dict(done=True, response="合成回答", model=MODEL, done_reason="stop")
         for generate_one in (lambda: generate("text"), lambda: generate_text(MODEL, "text", ["completion"])):

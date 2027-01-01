@@ -354,8 +354,8 @@ def text_result(result):
     # Caller has already validated done=True and the exact requested model.
     reason = result.get("done_reason")
     value = result.get("response")
-    count = result.get("eval_count")
-    stats = f"（生成 {count} token）" if type(count) is int and count >= 0 else ""
+    count = ollama_adapter.engine_counter(result.get("eval_count"))
+    stats = f"（生成 {count} token）" if count is not None else ""
     if reason == "length":
         raise FinishedTextError("生成已结束，达到长度限制，未收取截断文本"+stats)
     if reason != "stop":
