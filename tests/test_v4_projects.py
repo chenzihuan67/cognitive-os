@@ -101,6 +101,48 @@ class Projects(unittest.TestCase):
         anchor = instance_archive.build(self.config.parent, self.root / "backup")
         instance_archive.build(self.root / "backup", self.root / "restore", anchor)
 
+    def test_closed_result_pages_omit_cancelled_and_survive_cold_restore(self):
+        import json
+        from unittest.mock import patch
+        from tests.probe_v4_continuity import restore
+        from cognitive_os.task_core import digest
+        accepted = []
+        for i in range(2):
+            self.submit.update(request=str(i)*32, values=[i, 10**15])
+            item = self.ready()
+            done = self.post("execute", task=item["task"], revision=1, fingerprint=item["fingerprint"])
+            self.post("review", task=item["task"], attempt=done["attempt"], artifact_digest=done["artifact_digest"],
+                      expected=i-10**15, accept=True, confirmed=True)
+            accepted.append(done)
+        other = self.post("submit", request="d"*32, values=[101, 48], deadline=self.deadline)
+        self.post("cancel", task=other["task"], confirmed=True)
+        args = dict(seal=self.summary()["seal"], page=1, confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.post("export_project", **args)
+        self.close()
+        for bad in (dict(seal=self.empty["seal"]), dict(confirmed=1), dict(page=0), dict(page=True), dict(page=2)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post("export_project", **{**args, **bad})
+        before = self.core.path.read_bytes()
+        with patch.object(cpu, "owner_core", side_effect=AssertionError("writer")):
+            bundle = self.post("export_project", **args)
+        self.assertEqual(before, self.core.path.read_bytes())
+        self.assertEqual(digest(bundle["payload"].encode()), bundle["digest"])
+        self.assertNotIn(other["task"], bundle["payload"])
+        rows = json.loads(bundle["payload"])["results"]
+        self.assertEqual([row["task"] for row in rows], [d["task"] for d in accepted])
+        self.assertEqual([row["result"] for row in rows], [-10**15, 1-10**15])
+        with patch.object(projects, "RESULTS_PER_PAGE", 1):
+            last = self.post("export_project", **dict(args, page=2))
+            self.assertEqual(json.loads(last["payload"])["results"], rows[1:])
+        archive = self.root / "cold"
+        anchor = instance_archive.build(self.config.parent, archive)
+        self.app = CoreWorkspace(restore(self.root, archive, anchor, "copy").path)
+        self.assertEqual(bundle, self.post("export_project", **args))
+        cpu.object_path(self.app.path, accepted[1]["attempt"]).write_bytes(b"bad")
+        with patch.object(projects, "RESULTS_PER_PAGE", 1), self.assertRaises(ValueError):
+            self.post("export_project", **args)
+
     def test_check_and_repeated_closure_require_valid_receipts_without_new_events(self):
         from unittest.mock import patch
         item = self.ready()

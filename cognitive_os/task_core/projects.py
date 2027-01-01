@@ -85,6 +85,37 @@ def checked_summary(db, path, project, seal):
     return current
 
 
+RESULTS_PER_PAGE = 200
+
+
+def export_results(db, path, args):
+    """Revalidate the closed project, then export accepted calculations only."""
+    from . import cpu, integer
+    if args["confirmed"] is not True:
+        raise PermissionError("explicit export required")
+    project, page = args["project"], args["page"]
+    integer(page)
+    current = checked_summary(db, path, project, args["seal"])
+    count = current["accepted"]
+    pages = (count + RESULTS_PER_PAGE - 1) // RESULTS_PER_PAGE
+    if current["state"] != "closed" or not 1 <= page <= pages:
+        raise PermissionError("select a closed project results page")
+    offset = (page - 1) * RESULTS_PER_PAGE
+    tasks = db.execute("""SELECT id FROM tasks WHERE workflow=? AND state='accepted'
+                          ORDER BY rowid LIMIT ? OFFSET ?""", (flow(project), RESULTS_PER_PAGE, offset))
+    rows = []
+    for task, in tasks:
+        info = cpu.inspect(path, task, project=project, db=db)
+        rows.append(dict(task=task, values=info["values"], result=info["result"],
+                         artifact_digest=info["artifact_digest"]))
+    if len(rows) != min(RESULTS_PER_PAGE, count - offset):
+        raise ValueError("inconsistent accepted results")
+    body = dict(schema="closed-difference-results:1", project=project, seal=current["seal"],
+                accepted=count, page=page, pages=pages, first=offset+1, results=rows)
+    payload = json.dumps(body, sort_keys=True, indent=2)
+    return dict(payload=payload, digest=digest(payload.encode()))
+
+
 def command(core, args):
     from . import cpu
     if core.owner != cpu.OWNER or not cpu.enabled(core.path):

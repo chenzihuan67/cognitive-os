@@ -128,13 +128,16 @@ def command(path, args):
     if type(args) is not dict:
         raise ValueError("invalid command")
     operation = args.get("operation")
-    if operation == "check_project":
-        fields(args, "project", "seal")
+    if operation in ("check_project", "export_project"):
+        exporting = operation == "export_project"
+        fields(args, "project", "seal", *(("page", "confirmed") if exporting else ()))
         if path is None or existing(path.parent.parent / "instance.toml") != path:
             raise PermissionError("isolated authority required")
         with readonly(path) as db:
             if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
                 raise PermissionError("isolated owner workflow required")
+            if exporting:
+                return projects.export_results(db, path, args)
             return projects.checked_summary(db, path, args["project"], args["seal"])
     core = owner_core(path)
     if operation in ("create_project", "projects", "close_project"):
