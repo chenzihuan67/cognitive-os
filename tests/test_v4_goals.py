@@ -146,6 +146,7 @@ class Goals(unittest.TestCase):
         from tests.probe_v4_cold_replay import rehearse
         observed = rehearse(pkg, anchor)["counts"]
         self.assertEqual((observed["goals"], observed["retired_goals"]), (1, 1))
+        self.assertEqual(observed["growth"]["goal_steps"], dict(create=1, branch=0, edit=1, restore=1, exit=1))
         dest = self.root / "copy"
         instance_archive.build(pkg, dest, anchor)
         path = dest / "data" / self.core.path.relative_to(self.config.parent)
@@ -179,7 +180,12 @@ class Goals(unittest.TestCase):
         self.change(child, "exit")
         self.assertEqual(cognition.read_entry(self.core.path, branch["id"]), branch)
         self.assertFalse(self.app.snapshot()["tasks"])
-        instance_archive.build(self.config.parent, self.root / "fork")
+        from tests.probe_v4_cold_replay import rehearse
+        anchor = instance_archive.build(self.config.parent, self.root / "fork")
+        counts = rehearse(self.root / "fork", anchor)["counts"]
+        self.assertEqual(counts["growth"]["goal_steps"], dict(create=1, branch=2, edit=1, restore=0, exit=2))
+        self.assertNotIn(child["id"], str(counts))
+        self.assertNotIn(child["content"], str(counts))
         child = cognition.read_entry(self.core.path, child["id"])
         child.pop("entry_digest")
         child["goal_history"][0]["parent"]["digest"] = "0"*64

@@ -311,11 +311,27 @@ class Retrieval(unittest.TestCase):
         self.assertTrue(all(c["method"] == "bigrams" and c["predicted"] is None for c in score["cases"]))
         pkg = self.root / "cold"
         anchor = instance_archive.build(self.config.parent, pkg)
+        from tests.probe_v4_cold_replay import rehearse
+        first = rehearse(pkg, anchor)["counts"]["growth"]
+        self.assertEqual(first["feedback"], dict(active_sets=1, active_labels=6, inactive_sets=0, historical_sets=0))
+        self.assertNotIn(labels[0]["task"], str(first))
+        self.post(operation="stop_feedback", confirmed=True, reason="退出", **ref)
+        stopped = self.root / "stopped"
+        second = rehearse(stopped, instance_archive.build(self.config.parent, stopped))["counts"]["growth"]
+        self.assertEqual(second["feedback"], dict(active_sets=0, active_labels=0, inactive_sets=0, historical_sets=1))
+        self.assertEqual((second["states"]["active"], second["kinds"]["interpretation"], second["edits"]), (1, 1, 2))
         self.app = CoreWorkspace(restore(self.root, pkg, anchor, "copy").path)
         self.assertEqual(self.post(operation="nested_selection", **ref), score)
         retired = self.post(operation="stop_feedback", confirmed=True, reason="退出", **ref)
         with self.assertRaises(PermissionError):
             self.post(operation="nested_selection", id=rule["id"], expected=retired["entry_digest"])
+
+        self.app = CoreWorkspace(restore(self.root, pkg, anchor, "independent").path)
+        self.post(operation="status", new_status="retired", confirmed=True, reason="停用整份解释", **ref)
+        inactive = self.root / "inactive"
+        summary = rehearse(inactive, instance_archive.build(self.root / "independent-live", inactive))["counts"]["growth"]
+        self.assertEqual(summary["feedback"], dict(active_sets=0, active_labels=0, inactive_sets=1, historical_sets=0))
+        self.assertEqual((summary["states"]["retired"], summary["status_changes"]), (1, 1))
 
     def test_select_on_frozen_feedback_then_score_disjoint_documents(self):
         rule = self.post(**self.args)

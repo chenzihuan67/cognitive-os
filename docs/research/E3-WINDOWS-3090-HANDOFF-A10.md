@@ -141,3 +141,15 @@ python -B -m tests.v4_lab --new "$LAB" --ocr-data "$DATA" --trusted-png "$IMAGE_
 默认严格模式下，旧仓库两份中日文样本均出现额外空格，严格比对拒收。只在事先有独立转录时，chi_sim 或 jpn 样本可在上面的命令中另加 `--ocr-join-cjk`。该选项属于本次任务输入，复开后重新授权或执行须保持一致。原始文字已匹配则保留它。仅在汉字或假名后接汉字、假名或限定标点时尝试去掉间隔的 ASCII 空格，只有完整转录摘要严格相同才采用调整行。仍须逐行核对原图。
 
 在预览中比对原始识别行、拟收录文字及位置。收录后重启无 OCR 许可的工作台，检索拟收录文字，点击“核对原件”复查原始识别行。用 30j 相同的环境运行 `python -B -m tests_browser.v4_cjk`。此演练只涵盖仓库中两份确定的单行样本，未验证一般中文、日文、表格、手写和扫描件。
+
+## 附录 · 38f 冷备中的目标与标注
+
+先在同一提交运行以下一次性合成样本。它们只创建临时实例，覆盖两级分支、修订后恢复及退出、六条标注停用前后的独立冷备。Linux 通过仍需单列 Windows 未验状态。
+
+```bash
+python -B -m unittest tests.test_v4_goals tests.test_v4_retrieval.Retrieval.test_nested_ties_abstain_cold_and_refuse_retired_feedback tests.test_v4_portability
+```
+
+仅对已授权的离线研发副本，在包外另存构建时的独立摘要。关闭写入，确认同级目录可容纳一次性恢复树。把包目录及原摘要作为两个位置参数传给 `python -B -m tests.probe_v4_cold_replay --offline-research-copy`。核对退出码为零、`activated=false`、`restored_copy_checked=true`。摘要不符或报告缺失时停止切换，保留旧副本。
+
+将 `counts.growth` 与备份前记录的操作逐项比对。两级分支样本有一次创建、两次分支、一次编辑和两次退出。另一个样本的 `feedback.active_labels` 从 6 变成 0，`historical_sets` 从 0 变成 1，解释笔记仍为活跃。历史按版本计数，重复保留同组标注的版本可重复计入。`inactive_sets` 仅计非活跃笔记当前版本保存的组。停用和彻底清场须分别核对。计数不证明检索效果、跨模型迁移或真实资料已清除。只记录获准分享的汇总，不上传原文、目标、任务编号或副本。

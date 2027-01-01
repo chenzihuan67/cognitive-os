@@ -9,6 +9,34 @@ from cognitive_os import instance_archive as archive
 from cognitive_os.task_core import check_hash, cognition, document_domain as docs, inspection, results, writing
 
 
+def growth_counts(entries):
+    """Count validated decisions without copying private terms, identifiers or timestamps."""
+    steps = dict.fromkeys(("create", "branch", "edit", "restore", "exit"), 0)
+    kinds = dict.fromkeys(cognition.KINDS, 0)
+    states = dict.fromkeys(cognition.STATUSES, 0)
+    feedback = dict(active_sets=0, active_labels=0, inactive_sets=0, historical_sets=0)
+    edits = changes = 0
+    for entry in entries:
+        if entry["kind"] == "owner_goal":
+            for step in entry["goal_history"]:
+                steps[step["action"]] += 1
+            continue
+        kinds[entry["kind"]] += 1
+        states[entry["status"]] += 1
+        changes += len(entry.get("status_history", []))
+        history = entry.get("edits", [])
+        edits += len(history)
+        feedback["historical_sets"] += sum("feedback" in prior for prior in history)
+        if "feedback" in entry:
+            if entry["status"] == "active":
+                feedback["active_sets"] += 1
+                feedback["active_labels"] += len(entry["feedback"]["labels"])
+            else:
+                feedback["inactive_sets"] += 1
+    return dict(goal_steps=steps, kinds=kinds, states=states, edits=edits,
+                status_changes=changes, feedback=feedback)
+
+
 def counts(path):
     with inspection.readonly(path) as db:
         by_state = dict(db.execute("SELECT state,count(*) FROM tasks GROUP BY state"))
@@ -41,7 +69,7 @@ def counts(path):
                 cleared=sum(g["cleared"] for g in modes.values()),
                 retired_studies=retired, study_abstracts=abstracts,
                 goals=len(goals), retired_goals=sum(g["status"] == "retired" for g in goals),
-                other_entries=len(entries)-len(goals))
+                other_entries=len(entries)-len(goals), growth=growth_counts(entries))
 
 
 def rehearse(package, anchor):
