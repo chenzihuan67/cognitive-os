@@ -8,6 +8,7 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 from cognitive_os import ship
+from cognitive_os.task_core.workspace import CoreWorkspace
 from cognitive_os.task_core import Core, document_domain as docs
 from init_instance import initialize
 
@@ -103,9 +104,37 @@ def main():
             expect(box.locator("p:focus")).to_contain_text("第 3 版 · 恢复第 1 版")
             box.get_by_role("button", name="定位分支 · 核对反例 · 有效").click()
             expect(active).to_be_focused()
+            finder = box.locator("#goalFinder")
+            finder.locator("summary").click()
+            query = finder.get_by_label("目标关键词")
+            query.fill("三份核对")
+            expect(finder).to_contain_text("匹配 0 个版本")
+            finder.get_by_label("目标版本范围").select_option("history")
+            expect(finder).to_contain_text("退出条件匹配")
+            finder.get_by_label("目标现状").select_option("active")
+            expect(finder).to_contain_text("匹配 0 个版本")
+            finder.get_by_label("目标现状").select_option("retired")
+            query.fill("新增依据")
+            finder.get_by_role("button", name="已退出 · 读三份资料 · 第 2 版 · 理由匹配").press("Enter")
+            expect(box.locator("p:focus")).to_contain_text("第 2 版 · 修订")
+            expect(active.get_by_label("修订退出条件")).to_have_value("完成复核")
             page.once("dialog", lambda d: d.accept())
             adjust("第二方向结束", "退出目标")
             expect(box.locator("[data-goal-state=retired]")).to_have_count(2)
+            app = CoreWorkspace(core.path)
+            for index in range(11):
+                app.local_request("sourceNote", dict(operation="goal_create", confirmed=True,
+                    content=f"阅读 Book {index}", exit_rule="已读", reason="复读"))
+            page.reload()
+            box.locator("summary").first.click()
+            finder.locator("summary").click()
+            query.fill("book")
+            expect(finder).to_contain_text("匹配 11 个版本")
+            finder.get_by_role("button", name="下一页目标").click()
+            expect(finder).to_contain_text("第 2/2 页")
+            expect(finder.get_by_role("button", name="目标匹配")).to_have_count(1)
+            query.fill("")
+            expect(finder).to_contain_text("匹配 13 个版本 · 第 1/2 页")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not core.resources("owner")
         finally:

@@ -1787,6 +1787,48 @@ async function documentsPanel(list) {
     }
     if (item) button(row, "退出目标", () => decide("exit"));
   }
+  if (goals.length) {
+    const finder = el("details", "");
+    finder.id = "goalFinder";
+    finder.append(el("summary", "查找目标与历史"), el("small",
+      "检索本页已加载的目标、退出条件和理由。状态按目标现状筛选，清空关键词可浏览全部。"));
+    const query = input(finder, "目标关键词", "search");
+    query.autocomplete = "off";
+    const state = options(finder, "目标现状", {all:"全部", active:"有效", retired:"已退出"});
+    const scope = options(finder, "目标版本范围", {latest:"仅最新版", history:"含历史版本"});
+    const hits = el("div", "", "row");
+    hits.setAttribute("aria-live", "polite");
+    function show(page=1) {
+      const term = query.value.trim().toLowerCase();
+      const matches = [];
+      for (const goal of goals) {
+        if (state.value !== "all" && goal.status !== state.value) continue;
+        const history = goal.goal_history;
+        for (let i=history.length-1; i>=0; i--) {
+          const step = history[i];
+          const labels = [["目标", step.content], ["退出条件", step.exit_rule], ["理由", step.reason]];
+          const match = labels.find(([, value]) => value.toLowerCase().includes(term));
+          if (match) {
+            const target = goalSteps.get(history[i+1]?.previous || goal.entry_digest);
+            const label = goal.status === "active" ? "有效" : "已退出";
+            matches.push({target, text:label + " · " + step.content.slice(0,40) + " · 第 " +
+              (i+1) + " 版 · " + match[0] + "匹配"});
+          }
+          if (scope.value === "latest") break;
+        }
+      }
+      const pages = Math.max(1, Math.ceil(matches.length/10));
+      hits.replaceChildren(el("small", "匹配 " + matches.length + " 个版本 · 第 " + page + "/" + pages + " 页"));
+      if (page > 1) button(hits, "上一页目标", () => show(page-1));
+      if (page < pages) button(hits, "下一页目标", () => show(page+1));
+      for (const {target, text} of matches.slice((page-1)*10, page*10))
+        button(hits, text, () => gotoGoalStep(target));
+    }
+    finder.oninput = () => show();
+    finder.append(hits);
+    finder.ontoggle = () => { if (finder.open) show(); };
+    goalsPanel.append(finder);
+  }
   goalEditor(null);
   goals.forEach(goalEditor);
   for (const goal of goals) {
