@@ -17,7 +17,8 @@ def main():
             def click(name):
                 panel.get_by_role("button", name=name, exact=True).click()
 
-            prompt.fill("未登记的样本")
+            sample = "  未登记的样本\n\n    缩进\n"
+            prompt.fill(sample)
             click("暂存文字到本机会话")
             panel.get_by_text("本机会话已暂存", exact=False).wait_for()
             page.reload()
@@ -39,13 +40,13 @@ def main():
             expect(prompt).to_have_value("恢复时新输入")
             prompt.fill("")
             click("恢复文字为新对话")
-            expect(prompt).to_have_value("未登记的样本")
+            expect(prompt).to_have_value(sample)
             assert not page.evaluate("JSON.stringify([localStorage,sessionStorage]).includes('未登记的样本')")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.once("dialog", lambda dialog: dialog.accept())
             click("清除暂存文字")
             panel.get_by_role("button", name="暂存文字到本机会话").wait_for()
-            expect(prompt).to_have_value("未登记的样本")
+            expect(prompt).to_have_value(sample)
             page.reload()
             expect(prompt).to_have_value("")
             assert not panel.get_by_role("button", name="恢复文字为新对话").count()

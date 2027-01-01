@@ -54,8 +54,8 @@ class SessionDraft:
                 if op == "save":
                     text = args["text"]
                     if (self._text is not None or type(text) is not str or not text.strip()
-                            or len(text.encode()) > MAX_PROMPT_BYTES or "\n" in text or "\r" in text):
-                        raise ValueError("empty slot and single line required")
+                            or len(text.encode()) > MAX_PROMPT_BYTES or "\r" in text):
+                        raise ValueError("empty slot and bounded LF text required")
                     self._text = text
                 elif self._text is None:
                     raise PermissionError("no draft")

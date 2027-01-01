@@ -552,10 +552,11 @@ async function dialoguePanel(list) {
       opt.value = m;
       select.append(opt);
     }
-    const promptInput = el("input", "");
+    const promptInput = el("textarea", "");
     promptInput.id = "dialoguePromptInput";
     promptInput.setAttribute("aria-label", "对话内容");
-    promptInput.type = "text";
+    promptInput.rows = 4;
+    promptInput.style.maxWidth = "100%";
     promptInput.placeholder = "输入本轮对话内容...";
     wrap.append(select, promptInput);
     card.append(wrap);
@@ -623,9 +624,9 @@ async function dialoguePanel(list) {
       promptInput.focus();
     });
     button(card, "登记对话轮次", async () => {
-      const text = promptInput.value.trim();
+      const text = promptInput.value;
       const chosen = select.value;
-      if (!text || (chosen === "__auto__" ? !automatic : !models.includes(chosen))) {
+      if (!text.trim() || (chosen === "__auto__" ? !automatic : !models.includes(chosen))) {
         status.textContent = "请填写对话内容并确认可用模型。";
         return;
       }
@@ -721,6 +722,41 @@ async function dialoguePanel(list) {
       row.append(el("small", "原模型许可已失效。历史保留，请用当前许可新建对话。"));
     }
     if (turn.state === "accepted") writingEditor(row, turn);
+    if (turn.state === "accepted" && !turn.parent_task && !turn.prompt.includes("\r") &&
+        models.some(m => m !== turn.model)) {
+      const replay = el("details", "");
+      replay.append(el("summary", "同题另选模型"),
+        el("small", "只复制这一轮的原问题到新草稿，不带回复。仍需登记、授权和执行。"));
+      const other = el("select", "");
+      other.setAttribute("aria-label", "同题目标模型");
+      const empty = el("option", "请选择其他许可模型");
+      empty.value = "";
+      other.append(empty);
+      for (const model of models.filter(m => m !== turn.model)) {
+        const option = el("option", model);
+        option.value = model;
+        other.append(option);
+      }
+      replay.append(other);
+      button(replay, "复制原问题到新草稿", async () => {
+        if (!other.value || other.value === turn.model || !models.includes(other.value)) {
+          status.textContent = "请明确选择其他许可模型。";
+          return;
+        }
+        if (chatDraft.text || chatDraft.parent || chatDraft.pending) {
+          status.textContent = "请先核对已有草稿或引用，未覆盖输入。";
+          return;
+        }
+        const target = card.querySelector("#dialogueModelSelect");
+        const editor = card.querySelector("#dialoguePromptInput");
+        target.value = other.value;
+        target.onchange();
+        chatDraft.text = editor.value = turn.prompt;
+        editor.focus();
+        status.textContent = "仅复制了原问题，请核对文字和模型。修改内容后可能无法同题对照。";
+      });
+      row.append(replay);
+    }
     if (turn.state === "accepted" && current(turn)) {
       button(row, "引用追问", async () => {
         chatDraft.parent = {task:turn.task, thread_id:turn.thread_id, model:turn.model, generation:turn.generation};

@@ -13,7 +13,7 @@ class Draft(unittest.TestCase):
             path = env.core.path
             before = slot.command(path, dict(operation="status"))
             req = dict(operation="save", revision=before["revision"], text="private fixture")
-            for bad in (dict(role="owner"), dict(model="model"), dict(text="  "), dict(text="x\ny"),
+            for bad in (dict(role="owner"), dict(model="model"), dict(text="  "), dict(text="x\ry"), dict(text="x\r\ny"),
                         dict(text="长"*6000)):
                 with self.assertRaises(ValueError):
                     slot.command(path, {**req, **bad})
@@ -39,5 +39,9 @@ class Draft(unittest.TestCase):
             self.assertFalse(slot.command(path, dict(ref, operation="clear"))["saved"])
             with self.assertRaises(PermissionError):
                 slot.command(path, ref)
+            current = slot.command(path, dict(operation="status"))
+            text = "  第一行\n\n    第二行\n"
+            saved = slot.command(path, dict(req, revision=current["revision"], text=text))
+            self.assertEqual(slot.command(path, dict(ref, revision=saved["revision"]))["text"], text)
             self.assertFalse(env.post("history")["turns"])
             self.assertFalse(env.calls)

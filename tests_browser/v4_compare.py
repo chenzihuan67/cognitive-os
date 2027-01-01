@@ -32,6 +32,40 @@ def main():
             box.get_by_label("对照原轮次").select_option(index=1)
             expect(box.get_by_text("回复文字不同", exact=False)).to_have_count(0)
             assert len(env.calls) == 3
+            env.app.dialogue_engine = env.engine
+            prompt = "  保留缩进\n\n    下一行\n"
+            source = answer(env, MODEL, prompt=prompt)
+            child = answer(env, MODEL, parent=source["task"])
+            page.reload()
+            row = panel.locator('[data-dialogue-task="' + source["task"] + '"]')
+            follow = panel.locator('[data-dialogue-task="' + child["task"] + '"]')
+            row.get_by_text("同题另选模型").click()
+            assert not follow.get_by_text("同题另选模型").count()
+            copy = row.get_by_role("button", name="复制原问题到新草稿")
+            copy.click()
+            expect(page.locator("#connection")).to_contain_text("请明确选择")
+            row.get_by_label("同题目标模型").select_option(OTHER)
+            editor = panel.get_by_label("对话内容")
+            editor.fill("保留我的输入")
+            copy.click()
+            expect(editor).to_have_value("保留我的输入")
+            editor.fill("")
+            copy.press("Enter")
+            expect(editor).to_be_focused()
+            expect(editor).to_have_value(prompt)
+            expect(panel.get_by_label("选择许可模型")).to_have_value(OTHER)
+            assert len(env.calls) == 5
+            panel.get_by_role("button", name="登记对话轮次").click()
+            panel.get_by_role("button", name="确认授权轮次").click()
+            panel.get_by_role("button", name="执行本轮").click()
+            panel.get_by_role("button", name="确认采纳回复").click()
+            panel.locator('[data-dialogue-state="review"]').wait_for(state="detached")
+            assert len(env.calls) == 6
+            assert env.calls[-1]["messages"] == [dict(role="user", content=prompt)]
+            latest = env.post("history")["turns"][-1]
+            assert latest["model"] == OTHER and latest["parent_task"] is None
+            pair = env.post("compare", refs=[source, {k: latest[k] for k in source}])
+            assert pair["messages"] == 1 and pair["prompt"] == prompt
         finally:
             browser.close()
     print("V4_COMPARE_BROWSER_OK")
