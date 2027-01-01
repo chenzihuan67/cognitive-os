@@ -3242,26 +3242,28 @@ async function documentsPanel(list, revisions) {
     });
     phrase.addEventListener("input", resetStudy);
     study.addEventListener("toggle", () => { if (!study.open) resetStudy(); });
-    async function findStudy(page=1, snapshot) {
+    async function findStudy(page=1, snapshot, browse=false) {
       resetStudy();
       const version = serial;
       let data;
       try {
-        data = await post({operation:"find_study_notes", query:phrase.value, page, snapshot});
+        data = await post(browse ? {operation:"study_index", page, snapshot} :
+          {operation:"find_study_notes", query:phrase.value, page, snapshot});
       } catch {
         if (version === serial) hits.textContent = "请核对关键词或清场状态，重新查找。";
         return;
       }
       if (version !== serial) return;
       const nav = el("div", "", "row");
-      nav.append(el("strong", "经验匹配 " + data.total + " 条 · 第 " + page + "/" + data.pages + " 页"));
-      if (page > 1) button(nav, "上一页经验", () => findStudy(page-1, data.snapshot));
-      if (page < data.pages) button(nav, "下一页经验", () => findStudy(page+1, data.snapshot));
+      nav.append(el("strong", (browse ? "有效经验 " : "经验匹配 ") + data.total + " 条 · 第 " + page + "/" + data.pages + " 页"));
+      if (page > 1) button(nav, "上一页经验", () => findStudy(page-1, data.snapshot, browse));
+      if (page < data.pages) button(nav, "下一页经验", () => findStudy(page+1, data.snapshot, browse));
       hits.append(nav);
       for (const h of data.matches) {
         const row = el("div", "", "row");
         row.append(el("strong", h.source_label + " · " + h.version + " · " + h.task.slice(-8)));
         const body = el("p", "");
+        if (browse) row.append(el("small", "清场登记 · " + new Date(h.recorded_ms).toLocaleString()));
         button(row, "查看这条经验", async () => {
           body.textContent = "";
           try {
@@ -3279,6 +3281,11 @@ async function documentsPanel(list, revisions) {
       focusSection(nav);
     }
     button(study, "查找经验", () => findStudy());
+    button(study, "按清场登记顺序浏览", () => {
+      phrase.value = "";
+      return findStudy(1, undefined, true);
+    });
+    study.append(el("small", "浏览从最近登记开始。只列已完成清场且未停用的记录，选中后才显示经验正文。"));
     study.append(hits);
     container.append(study);
     return study;

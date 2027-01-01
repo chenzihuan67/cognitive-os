@@ -147,6 +147,7 @@ class Clearance(unittest.TestCase):
         with self.assertRaises(PermissionError):
             docs.find_study_notes(self.core.path, "verify", snapshot=search["snapshot"])
         self.assertEqual(docs.find_study_notes(self.core.path, "verify")["total"], 0)
+        self.assertEqual(docs.command(self.core.path, dict(operation="study_index"))["total"], 0)
         self.assertNotIn("verify source first", str(docs.list_documents(self.core.path)))
         self.assertNotIn("abstract_note", self.clear(first))
         package = self.root / "retired"
@@ -195,6 +196,10 @@ class Clearance(unittest.TestCase):
     def test_only_finished_studies_searchable_by_explicit_phrase(self):
         def find(query="VERIFY source", **kw):
             return docs.command(self.core.path, dict(operation="find_study_notes", query=query, **kw))
+        def browse(**kw):
+            return docs.command(self.core.path, dict(operation="study_index", **kw))
+        with self.assertRaises(ValueError):
+            browse(query="")
         for term in ("", "  ", None, "x"*201):
             with self.assertRaises(ValueError):
                 find(term)
@@ -207,12 +212,21 @@ class Clearance(unittest.TestCase):
         with patch.object(Path, "unlink", side_effect=OSError), self.assertRaises(OSError):
             self.clear(first)
         self.assertEqual(find()["total"], 0)
+        self.assertEqual(browse()["total"], 0)
         self.clear(first)
         for i in range(10):
             self.clear(self.create(str(i)))
         with patch.object(docs, "_records", side_effect=AssertionError):
             data = find()
         self.assertEqual((data["total"], data["pages"], len(data["matches"])), (11, 2, 10))
+        index = browse()
+        self.assertEqual((index["total"], index["pages"]), (11, 2))
+        self.assertTrue(all(m["recorded_ms"] > 0 for m in index["matches"]))
+        self.assertNotIn("verify source first", json.dumps(index))
+        self.assertNotIn("only-in-raw", json.dumps(index))
+        self.assertEqual(browse(page=2, snapshot=index["snapshot"])["matches"][0]["task"], first["task"])
+        with self.assertRaises(PermissionError):
+            browse(page=2, snapshot=data["snapshot"])
         self.assertNotIn("verify source first", json.dumps(data))
         self.assertEqual(find("only-in-raw")["total"], 0)
         self.assertEqual(find(page=2, snapshot=data["snapshot"])["matches"][0]["task"], first["task"])
@@ -226,6 +240,9 @@ class Clearance(unittest.TestCase):
         docs.clear_delegation(self.core, pure["task"], input_hash=pure["input_hash"],
                               artifact_digest=pure["artifact_digest"], confirmed=True)
         self.assertEqual(find()["total"], 12)
+        self.assertEqual(browse()["total"], 12)
+        with self.assertRaises(PermissionError):
+            browse(page=2, snapshot=index["snapshot"])
         docs._obj_path(self.core.path, "abstracts", first["task"]).write_bytes(b"{}")
         with self.assertRaises(ValueError):
             find()

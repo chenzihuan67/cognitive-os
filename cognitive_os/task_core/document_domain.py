@@ -533,30 +533,36 @@ def _study_record(info, note):
 
 def find_study_notes(path, query, *, page=1, snapshot=None):
     """Search only committed, fully cleared study abstracts. Do not open unrelated sources."""
-    integer(page)
     if type(query) is not str or not 1 <= len(query.strip()) <= 200:
         raise ValueError("study search phrase required")
-    needle = query.strip().casefold()
+    return _study_page(path, query.strip().casefold(), page, snapshot)
+
+
+def _study_page(path, needle, page, snapshot):
+    """A null needle is reserved for the explicit clearance index."""
+    integer(page)
     size, total = 10, 0
     matches = []
     stamp = [needle, size]
     with selecting(path), readonly(path) as db:
         if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
             raise PermissionError("isolated document workflow not enabled")
-        for task, receipt in db.execute(
-                "SELECT task, receipt_ref FROM events WHERE kind='study_clearance' ORDER BY seq DESC"):
+        for task, receipt, stamp_ns in db.execute(
+                "SELECT task, receipt_ref, at FROM events WHERE kind='study_clearance' ORDER BY seq DESC"):
             info = read_record(db, path, *fetch(db, task))
             if info["retention"] != "temporary_study" or not info["originals_cleared"] or info.get("study_retired"):
                 continue
             note = info["abstract_note"]
             if digest(_study_record(info, note)) != receipt:
                 raise ValueError("study note receipt mismatch")
-            if needle not in note.casefold():
+            if needle is not None and needle not in note.casefold():
                 continue
-            stamp.append((task, receipt))
+            stamp.append((task, receipt) if needle is not None else (task, receipt, stamp_ns))
             if total // size == page - 1:
                 matches.append({k: info[k] for k in ("task", "source_label", "version",
                                                       "input_hash", "artifact_digest")})
+                if needle is None:
+                    matches[-1]["recorded_ms"] = stamp_ns // 1_000_000
             total += 1
     token = digest(json.dumps(stamp).encode())
     if (page != 1 or snapshot is not None) and snapshot != token:
@@ -996,9 +1002,12 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         raise ValueError("invalid command")
     op = args.get("operation")
     from .control import _fields
-    if op in ("find_study_notes", "study_note", "recall_study"):
+    if op in ("find_study_notes", "study_index", "study_note", "recall_study"):
         if path is None or existing(path.parent.parent / "instance.toml") != path:
             raise PermissionError("isolated authority required")
+        if op == "study_index":
+            _fields(args, optional=("page", "snapshot"))
+            return _study_page(path, None, args.get("page", 1), args.get("snapshot"))
         if op == "find_study_notes":
             _fields(args, "query", optional=("page", "snapshot"))
             return find_study_notes(path, args["query"], page=args.get("page", 1), snapshot=args.get("snapshot"))
