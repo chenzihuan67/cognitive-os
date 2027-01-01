@@ -4685,7 +4685,7 @@ function ownerSessionPanel(list, state, project) {
   const selection = el("div", "");
   const call = args => request("ownerSession", args);
   const reasons = {complete:"上批已派发，请逐项验收。", budget:"预算已用完。", stopped:"已停止后续派发。",
-    recheck:"上批未能确认，请核对任务与租约。", changed:"任务已变化。", not_claimed:"未能领取，请核对任务状态。"};
+    recheck:"上批未能确认，请核对任务与租约。", changed:"任务或本机计算程序已变化，请重新核对授权。", not_claimed:"未能领取，请核对任务状态。"};
   card.append(el("strong", "本机计算管家"),
     el("small", "仅限宿主已开启的会话。每次只续领你选中的已授权差值计算，结果仍需独立验收。"),
     el("small", state.stopped ? "会话已停止，不再派发。" : state.busy ? "正在处理选中任务。" : "等待选择。"));
@@ -4695,13 +4695,17 @@ function ownerSessionPanel(list, state, project) {
   function taskLink(parent, item, origin, recheck) {
     const entry = el("div", "", "row");
     entry.append(el("small", item.task + " · " + (labels[item.state] || "状态待核对")));
+    if (item.selected_revision !== undefined) {
+      entry.append(el("small", "勾选时授权第 " + item.selected_revision + " 版 · 当前第 " + item.revision +
+        " 版" + (item.revision === item.selected_revision ? "" : " · 授权已更新，请重新核对原单。")));
+    }
     const warning = el("small", "");
     button(entry, "定位" + origin + "原单 " + item.task.slice(0, 8), async () => {
       try {
         const items = await recheck();
         const target = rows.querySelector('[data-calculation="' + item.task + '"]');
         if (!entry.isConnected || !entry.getClientRects().length || target?.dataset.state !== item.state ||
-            !items.some(t => t.task === item.task && t.state === item.state)) throw Error();
+            !items.some(t => t.task === item.task && t.state === item.state && t.revision === item.revision)) throw Error();
         warning.textContent = "";
         rows.querySelector("[data-selection-return]")?.remove();
         const back = el("button", "返回" + origin + "核对结果");
@@ -4731,11 +4735,11 @@ function ownerSessionPanel(list, state, project) {
     button(card, "核对最近一批状态", async () => {
       report.replaceChildren();
       try {
-        const data = await call({operation:"progress", session:state.session, batch:state.batch, project});
+        const data = await call({operation:"progress", session:state.session, batch:state.batch, project, revisions:true});
         if (state.batch !== data.batch) throw Error();
         report.append(el("strong", "最近勾选 " + data.items.length + " 项 · 本次查询时"));
         for (const item of data.items) taskLink(report, item, "批次", async () => {
-          const fresh = await call({operation:"progress", session:state.session, batch:state.batch, project});
+          const fresh = await call({operation:"progress", session:state.session, batch:state.batch, project, revisions:true});
           if (fresh.batch !== data.batch) throw Error();
           return fresh.items;
         });

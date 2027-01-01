@@ -65,6 +65,13 @@ class OwnerSession:
                 raise PermissionError("batch or scope changed")
             return self._batch[2]
 
+    def selected_revisions(self, batch, project):
+        """Local preview metadata only, never an execution grant."""
+        with self._lock:
+            if self._batch is None or self._batch[:2] != (batch, project) or not self._batch[3]:
+                raise PermissionError("panel selection unavailable")
+            return dict(self._revisions)
+
     def locate_wake(self, preview, tasks, project):
         """Match a panel selection, without implying any admission or completion."""
         with self._lock:
@@ -85,10 +92,18 @@ class OwnerSession:
             if preview is not None and previous != (self._batch[0] if self._batch else None):
                 raise PermissionError("batch changed after preview")
             frozen = json.loads(handoff._canonical(package))
+            revisions = {}
+            if preview is not None:
+                wanted = set(selected)
+                revisions = {r["task"]: (r["revision"], r["fingerprint"]) for r in frozen["pending_pool"]
+                             if r["task"] in wanted}
+                if set(revisions) != wanted:
+                    raise PermissionError("missing selection")
             self._current = self._pool.submit(
                 cpu_batch.resume, self._path, frozen, selected, project=project,
                 principal=self._principal, expected_revision=self._revision, confirmed=True,
                 stop=self._stopped.is_set, stop_event=self._stopped)
+            self._revisions = revisions
             self._batch = (uuid4().hex, project, tuple(selected), preview)
             return self._current
 

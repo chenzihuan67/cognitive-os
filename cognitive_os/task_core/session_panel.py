@@ -129,13 +129,22 @@ def command(session, path, args):
             raise PermissionError("reference mismatch")
         return dict(items=items, digest=checksum, read_only=True)
     if op == "progress":
-        _fields(args, "session", "project", "batch")
-        if args["session"] != session.identity:
-            raise PermissionError("session changed")
+        _fields(args, "session", "project", "batch", optional=("revisions",))
+        if args["session"] != session.identity or type(args.get("revisions", False)) is not bool:
+            raise PermissionError("session changed or invalid request")
         project, batch = args["project"], args["batch"]
         selected = session.selection(batch, project)
+        original = session.selected_revisions(batch, project) if args.get("revisions") else None
         with inspection.readonly(path) as db:
             items = [cpu.inspect(path, task, project=project, db=db, identity_only=True) for task in selected]
+            if original is not None:
+                for item in items:
+                    task = item["task"]
+                    row, _ = fetch(db, task)
+                    revision, fingerprint = original[task]
+                    if row["fingerprint"] != fingerprint or row["revision"] < revision:
+                        raise PermissionError("selection no longer matches the ledger")
+                    item.update(selected_revision=revision, revision=row["revision"])
         session.selection(batch, project)
         return dict(batch=batch, items=items)
     if op == "preview":

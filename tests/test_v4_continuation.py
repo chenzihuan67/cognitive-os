@@ -668,6 +668,9 @@ class SessionPanel(OwnerFixture):
         before = self.core.path.read_bytes()
         receipt = run("progress", **progress)
         self.assertEqual(receipt, dict(batch=batch, items=[dict(task=ids[0], state="review")]))
+        self.assertEqual(run("progress", revisions=True, **progress)["items"],
+                         [dict(task=ids[0], state="review", revision=1, selected_revision=1)])
+        run("progress", 400, revisions=1, **progress)
         self.assertEqual(self.core.path.read_bytes(), before)
         for bad in (dict(tasks=ids), dict(session=older), dict(project="a"*32), dict(batch="b"*32)):
             run("progress", 400, **{**progress, **bad})

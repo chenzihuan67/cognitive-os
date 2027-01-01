@@ -128,6 +128,13 @@ def main():
             expect(panel).to_contain_text(items[0]["task"] + " · 待验收")
             expect(panel).to_contain_text(items[1]["task"] + " · 已排队")
             expect(panel).not_to_contain_text(items[2]["task"])
+            expect(panel.get_by_text("勾选时授权第 1 版 · 当前第 1 版", exact=True)).to_have_count(2)
+            env.core.authorize("owner", items[1]["task"], local.NODE, local.pin(), env.until)
+            click("定位批次原单 " + items[1]["task"][:8])
+            expect(panel).to_contain_text("批次或原单状态无法确认")
+            click("核对最近一批状态")
+            expect(panel).to_contain_text("勾选时授权第 1 版 · 当前第 2 版 · 授权已更新")
+            assert env.core.status("owner", items[1]["task"])["current_attempt"] is None
             page.get_by_label("被减数").fill("73")
             for item in items[:2]:
                 panel.get_by_role("button", name="定位批次原单 " + item["task"][:8]).press("Enter")
