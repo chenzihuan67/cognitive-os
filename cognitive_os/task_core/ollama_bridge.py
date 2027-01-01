@@ -534,6 +534,24 @@ class OllamaBridge:
             if rec["pin"] != pull_pin(model, expected_digest) or rec["input_hash"] != digest(spec):
                 raise PermissionError("wrong cleanup target")
 
+            # An independent inventory registration hashes a different input
+            # from a pull, even for the very same local tag and manifest.
+            from . import inventory_recovery
+            key = _local_key(model)
+            explicit = key if ":" in key else key + ":latest"
+            protected = {rec["input_hash"]}
+            for spelling in {key, explicit}:
+                for prefix in ("", "library/", "registry.ollama.ai/library/"):
+                    raw = json.dumps(dict(model=prefix + spelling, digest=expected_digest), sort_keys=True).encode()
+                    protected.add(digest(raw))
+            try:
+                local_tag = inventory_recovery.exact_tag(explicit)
+            except ValueError:
+                # This name cannot be registered by the exact-tag API.
+                pass
+            else:
+                protected.add(digest(inventory_recovery._observation(local_tag, expected_digest)))
+
             def guard(db):
                 installation._cleanup_evidence(core, db, task, attempt, PULL_NODE, rec["pin"])
                 if db.execute("""SELECT 1 FROM leases WHERE released IS NULL
@@ -541,13 +559,13 @@ class OllamaBridge:
                     raise PermissionError("cleanup refused")
                 # Recovery tasks refer to the prior attempt, not the tag itself.
                 # A separate attempt for the same input may also have a live recovery.
-                previous = {r[0] for r in db.execute(
-                    "SELECT id FROM attempts WHERE node=? AND input_hash=?", (PULL_NODE, rec["input_hash"]))}
+                previous = {r[0] for target in protected for r in db.execute(
+                    "SELECT id FROM attempts WHERE node=? AND input_hash=?", (PULL_NODE, target))}
                 for other in db.execute("""SELECT spec FROM tasks WHERE id!=?
                                           AND state NOT IN ('failed','cancelled')""", (task,)):
                     request = json.loads(other[0])
                     if request["capability"] == installation.CAPABILITY and (
-                            request["input_hash"] == rec["input_hash"] or request["input_ref"] in previous):
+                            request["input_hash"] in protected or request["input_ref"] in previous):
                         raise PermissionError("another installation or recovery references this model")
 
             with inspection.readonly(core.path) as db:

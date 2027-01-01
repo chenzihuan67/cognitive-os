@@ -1620,6 +1620,52 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertFalse(self.state.requests)
         self.assertFalse(self.state.deleted)
 
+    def test_direct_observation_vetoes_cleanup_before_and_during_inventory(self):
+        from cognitive_os.task_core import inventory_recovery as inventory
+        args = self.stopped_target()
+        self.state.requests.clear()
+
+        def register(request):
+            return inventory.register_local(self.core, request, model=self.model, expected_digest=self.digest,
+                                            deadline=self.until, confirmed=True)
+
+        first = register("observation")
+        with self.assertRaisesRegex(PermissionError, "references"):
+            self.bridge.delete_stopped_model(self.core, **args, confirmed=True)
+        self.assertFalse(self.state.requests)
+        self.core.cancel("owner", first["task"])
+        self.state.on_tags = lambda: register("registered_during_probe")
+        with self.assertRaisesRegex(PermissionError, "references"):
+            self.bridge.delete_stopped_model(self.core, **args, confirmed=True)
+        self.assertEqual(self.state.requests, ["/api/ps", "/api/tags"])
+        self.assertFalse(self.state.deleted)
+        self.assertFalse(engine_busy(self.core.path))
+
+    def test_default_and_qualified_pull_references_veto_exact_cleanup(self):
+        self.state.model = self.model = "fixture:latest"
+        args = self.stopped_target()
+        self.state.requests.clear()
+        for n, name in enumerate(("fixture", "library/fixture", "registry.ollama.ai/library/fixture:latest")):
+            self.model = name
+            task, _ = self._ready_pull(f"alias{n}")
+            with self.assertRaisesRegex(PermissionError, "references"):
+                self.bridge.delete_stopped_model(self.core, **args, confirmed=True)
+            self.core.cancel("owner", task)
+        self.assertFalse(self.state.requests)
+        self.assertFalse(self.state.deleted)
+
+    def test_default_tag_observation_also_vetoes_unqualified_cleanup(self):
+        from cognitive_os.task_core import inventory_recovery as inventory
+        self.state.model = self.model = "fixture"
+        args = self.stopped_target()
+        self.state.requests.clear()
+        inventory.register_local(self.core, "existing", model="fixture:latest", expected_digest=self.digest,
+                                 deadline=self.until, confirmed=True)
+        with self.assertRaisesRegex(PermissionError, "references"):
+            self.bridge.delete_stopped_model(self.core, **args, confirmed=True)
+        self.assertFalse(self.state.requests)
+        self.assertFalse(self.state.deleted)
+
     def test_new_reference_during_inventory_check_vetoes_cleanup(self):
         from contextlib import nullcontext
         args = self._stopped_recovery()
