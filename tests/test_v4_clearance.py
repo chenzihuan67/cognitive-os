@@ -31,6 +31,57 @@ class Clearance(unittest.TestCase):
     def clear(self, info):
         return docs.clear_originals(self.core, info["task"], abstract_note="verify source first", confirmed=True)
 
+    def test_withdrawal_alone_does_not_grant_refusal_cleanup(self):
+        item = docs.submit(self.core, "1"*32, **self.args)
+        task = item["task"]
+        docs.authorize(self.core, task, fingerprint=item["fingerprint"], pin=item["pin"],
+                       until=item["deadline"], confirmed=True)
+        out = docs.execute(self.core, task)
+        self.core.cancel("owner", task)
+        with self.assertRaises(PermissionError):
+            docs.clear_refused(self.core, task, attempt=out["attempt"], input_hash=item["input_hash"],
+                               refused_digest=out["artifact_digest"], confirmed=True)
+        info = docs.inspect(self.core.path, task)
+        self.assertNotIn("refused_digest", info)
+        self.assertFalse(info["originals_cleared"])
+
+    def test_cancel_after_refusal_preserves_clearance_and_recovery(self):
+        for key, parser, early in (("1", True, True), ("2", False, True),
+                                   ("3", True, False), ("4", False, False)):
+            with self.subTest(parser=parser, early=early):
+                self.args.update(kind="csv" if parser else "txt",
+                                 content_bytes=(key + ('a,b\n"broken' if parser else 'private')).encode())
+                item = docs.submit(self.core, key*32, **self.args)
+                task = item["task"]
+                docs.authorize(self.core, task, fingerprint=item["fingerprint"], pin=item["pin"],
+                               until=item["deadline"], confirmed=True)
+                out = docs.execute(self.core, task)
+                if not parser:
+                    out = docs.review(self.core, task, attempt=out["attempt"], artifact_digest=out["artifact_digest"],
+                                      expected_units=0, accept=False, confirmed=True)
+                args = dict(attempt=out["attempt"], input_hash=item["input_hash"],
+                            refused_digest=out["refused_digest"])
+                if early:
+                    self.core.cancel("owner", task)
+                    with self.assertRaises(PermissionError):
+                        docs.clear_refused(self.core, task, **args, confirmed=False)
+                docs.clear_refused(self.core, task, **args, confirmed=True)
+                if not early:
+                    self.core.cancel("owner", task)
+                info = docs.inspect(self.core.path, task)
+                self.assertEqual(info["state"], "cancelled")
+                self.assertTrue(info["originals_cleared"])
+                self.assertEqual(info["parser_rejected"], parser)
+                self.assertNotIn("units", info)
+                with self.assertRaises(PermissionError):
+                    docs.execute(self.core, task)
+        cold = self.root / "cancelled"
+        anchor = instance_archive.build(self.config.parent, cold)
+        instance_archive.build(cold, self.root / "copy", anchor)
+        from tests.probe_v4_cold_replay import rehearse
+        self.assertEqual(rehearse(cold, anchor)["counts"]["document_modes"]["temporary_study"],
+                         dict(total=4, cleared=4, owner_refused=2, parser_rejected=2, refused_cleared=4))
+
     def test_clearance_follows_the_bound_terminal_decision(self):
         for key, mode, accept in (("a", "temporary_study", True), ("b", "pure_delegation", True),
                                   ("c", "temporary_study", False)):

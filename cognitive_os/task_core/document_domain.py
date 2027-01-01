@@ -246,9 +246,17 @@ def read_record(db, path, row, spec):
     marker = _obj_path(path, "abstracts", task)
     proof = db.execute("""SELECT receipt_ref,kind,attempt,seq FROM events WHERE task=?
                           AND kind IN ('study_clearance','delegation_clearance','refusal_clearance')""", (task,)).fetchall()
+    # Revoking after a terminal failure changes only the task state. An
+    # in-flight cancellation has no prior failed attempt to clear.
+    failed = row["state"] == "failed" or (
+        row["state"] == "cancelled" and db.execute(
+            "SELECT 1 FROM events WHERE task=? AND attempt=? AND kind='failed'",
+            (task, row["current_attempt"])).fetchone() is not None)
     if proof:
         decision = "failed" if proof[0][1] == "refusal_clearance" else "accepted"
-        if (len(proof) != 1 or proof[0][2] is not None or row["state"] != decision
+        if (len(proof) != 1 or proof[0][2] is not None
+                or (decision == "failed" and not failed)
+                or (decision == "accepted" and row["state"] != decision)
                 or not db.execute("""SELECT 1 FROM events WHERE task=? AND attempt=?
                                   AND kind=? AND seq<?""",
                                   (task, row["current_attempt"], decision, proof[0][3])).fetchone()):
@@ -260,7 +268,7 @@ def read_record(db, path, row, spec):
                 or retired[0][0] != proof[0][0] or retired[0][1] is not None
                 or retired[0][2] <= proof[0][3]):
             raise ValueError("invalid study retirement")
-    if row["state"] == "failed":
+    if failed:
         rejected = db.execute("SELECT evidence_hash FROM stops WHERE attempt=? AND source='parser_rejected'",
                               (row["current_attempt"],)).fetchone()
         if rejected or db.execute("SELECT 1 FROM reviews WHERE attempt=? AND verdict='failed'",
@@ -670,7 +678,7 @@ def _refused_result(db, path, row, spec, proof, rejected):
         body = json.loads(_read(inp, spec["input_hash"]))
         pending = marker.exists() or marker.is_symlink()
     pending = pending or hold.exists() or hold.is_symlink()
-    return dict(task=task, state="failed", attempt=attempt, revision=row["revision"],
+    return dict(task=task, state=row["state"], attempt=attempt, revision=row["revision"],
                 fingerprint=row["fingerprint"], deadline=spec["deadline"], kind=body["kind"],
                 retention=body.get("retention", "long_term"), source_label=body.get("source_label", "inline_sample"),
                 version=body.get("version", "v1"), originals_cleared=bool(proof) and not pending,
@@ -681,7 +689,7 @@ def _refused_result(db, path, row, spec, proof, rejected):
 def clear_refused(core, task, *, attempt, input_hash, refused_digest, confirmed):
     _check_enabled(core)
     info = inspect(core.path, task)
-    if (confirmed is not True or info["state"] != "failed"
+    if (confirmed is not True or info["state"] not in ("failed", "cancelled")
             or info["retention"] not in ("temporary_study", "pure_delegation")
             or not info.get("refused_digest") or info["refused_digest"] != refused_digest
             or info["attempt"] != attempt or info["input_hash"] != input_hash):
