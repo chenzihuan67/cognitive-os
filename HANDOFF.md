@@ -2761,6 +2761,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 03,06,07,09,11,14,15,17,26,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-40n / 45o · 有效记录显示实际命中位置
+
+长记录命中超出开头 64 字符时，原列表只有开头。现与对话查找共用有界片段和文本高亮，定位前仍核对记录版本与来源。JS 412 项，Chromium v4_documents、v4_dialogue、v4_transfer 通过。实测表情长前缀、字面标签、定位原件、摘录核对及历史恢复，不改变正文。
+
+关联原需求 03,06,07,09,15,17,32,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 77a5ae07b5895e00c2efeb71642748228405ff28。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续工作台长笔记命中片段和原件定位。
+上一笔已回读提交 34de0c60e094e9b5ef4d4557ff63b02540b3da6e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对两类模型许可的在先验收与冷备记录。

@@ -206,7 +206,8 @@ def main():
             click("检索原文")
             click("核对原件")
             expect(panel.get_by_label("记录类型")).to_have_value("interpretation")
-            panel.get_by_label("我的记录", exact=True).fill("一种暂定解释")
+            long_note = "首段不在命中附近" + "资料📖"*50 + "一种暂定解释 <em>末段</em>"
+            panel.get_by_label("我的记录", exact=True).fill(long_note)
             click("保存我的记录")
             expect(page.locator("#connection")).to_contain_text("请先填写")
             assert panel.locator("[data-note-status]").count() == 0
@@ -219,7 +220,7 @@ def main():
             page.route("**/api", lose_note, times=1)
             click("保存我的记录")
             expect(page.locator("#connection")).to_contain_text("记录保存未确认")
-            expect(panel.get_by_label("我的记录", exact=True)).to_have_value("一种暂定解释")
+            expect(panel.get_by_label("我的记录", exact=True)).to_have_value(long_note)
             panel.get_by_label("我的记录", exact=True).fill("尚未提交的修改")
             before_lookup = []
             def lookup_only(route):
@@ -232,7 +233,7 @@ def main():
             page.unroute("**/api", lookup_only)
             assert before_lookup == ["lookup_note"]
             expect(panel.get_by_label("我的记录", exact=True)).to_have_value("尚未提交的修改")
-            panel.get_by_label("我的记录", exact=True).fill("一种暂定解释")
+            panel.get_by_label("我的记录", exact=True).fill(long_note)
             click("保存我的记录")
             expect(panel.locator("[data-note-status=active]")).to_have_count(1)
             page.reload()
@@ -277,6 +278,10 @@ def main():
             expect(finder).not_to_contain_text("匹配有效记录")
             click("检索有效正文")
             expect(finder).to_contain_text("匹配有效记录 1 条")
+            expect(finder.locator("mark")).to_have_text("暂定解释")
+            expect(finder).to_contain_text("<em>末段</em>")
+            expect(finder).not_to_contain_text("首段不在命中附近")
+            assert not finder.locator("em").count()
             finder.get_by_role("button", name="核对并定位记录").press("Enter")
             expect(panel.locator("[data-note-status=active]")).to_be_focused()
             recall = panel.locator("#selectedRecall")
@@ -298,7 +303,7 @@ def main():
                 click("下载所选摘录")
             data = saved.value.path().read_bytes()
             record, = json.loads(data)["records"]
-            assert record["content"] == "一种暂定解释" and record["kind"] == "interpretation"
+            assert record["content"] == long_note and record["kind"] == "interpretation"
             assert record["source"]["content_digest"] == digest(original)
             expect(recall).to_contain_text(digest(data))
             picker = recall.get_by_label("选择本机摘录副本核对")
@@ -366,7 +371,7 @@ def main():
             expect(recall).to_contain_text("本机缺少对应的有效版本")
             expect(recall.get_by_role("checkbox")).not_to_be_checked()
             panel.get_by_text("修订历史 · 当前第 4 版").click()
-            for previous in ("一种暂定解释", "仅适用于公开样本", "另一处修订 <em>样本</em>"):
+            for previous in (long_note, "仅适用于公开样本", "另一处修订 <em>样本</em>"):
                 expect(panel.get_by_text(previous, exact=True)).to_be_visible()
             expect(panel.get_by_text("修订理由 · 限定证据范围")).to_be_visible()
             click("回查记录来源")
@@ -379,7 +384,7 @@ def main():
             expect(draft).to_have_value("不要覆盖")
             page.once("dialog", lambda d: d.accept())
             click("载入旧版正文")
-            expect(draft).to_have_value("一种暂定解释")
+            expect(draft).to_have_value(long_note)
             expect(approve).not_to_be_checked()
             panel.get_by_label("修订理由", exact=True).fill("重新核实初版")
             approve.check()
@@ -401,7 +406,7 @@ def main():
             click("更新记录状态")
             expect(panel.locator("[data-note-status=retracted]")).to_contain_text("待更多样本验证")
             page.reload()
-            expect(panel.locator("[data-note-status=retracted]")).to_contain_text("一种暂定解释")
+            expect(panel.locator("[data-note-status=retracted]")).to_contain_text(long_note)
             panel.get_by_text("状态变更 · 2 次").click()
             expect(panel.get_by_text("存在矛盾 · 证据待核", exact=False)).to_be_visible()
             expect(panel.get_by_text("当前已撤回 · 待更多样本验证", exact=False)).to_be_visible()

@@ -1421,6 +1421,23 @@ function dialogueUsage(panel, turns) {
   }
 }
 
+function showMatch(results, label, text, query) {
+  if (!query || !text) return;
+  const start = text.indexOf(query);
+  if (start < 0) return;
+  const end = start + query.length;
+  // Bound the slice before walking code points, even for very long replies.
+  const before = [...text.slice(Math.max(0, start-80), start)].slice(-32).join("");
+  const after = [...text.slice(end, end+80)].slice(0, 32).join("");
+  const match = [...query.slice(0, 128)].slice(0, 52).join("");
+  const line = el("small", label + " · ");
+  line.style.overflowWrap = "anywhere";
+  line.style.whiteSpace = "pre-wrap";
+  line.append((start > before.length ? "…" : "") + before, el("mark", match),
+    (query.length > match.length ? "…" : "") + after + (text.length-end > after.length ? "…" : ""));
+  results.append(line);
+}
+
 // Resolve links by full task identity in this snapshot, never by display prefix.
 function dialogueIndex(card, turns, byTask) {
   const rows = new Map();
@@ -1474,22 +1491,6 @@ function dialogueIndex(card, turns, byTask) {
   usage.ontoggle = () => { if (usage.open) dialogueUsage(usage, usageMatches); };
   finder.append(term, state, model, thread, count, usage, results);
   const size = 10;
-  function showMatch(label, text, query) {
-    if (!query || !text) return;
-    const start = text.indexOf(query);
-    if (start < 0) return;
-    const end = start + query.length;
-    // Bound the slice before walking code points, even for very long replies.
-    const before = [...text.slice(Math.max(0, start-80), start)].slice(-32).join("");
-    const after = [...text.slice(end, end+80)].slice(0, 32).join("");
-    const match = [...query.slice(0, 128)].slice(0, 52).join("");
-    const line = el("small", label + " · ");
-    line.style.overflowWrap = "anywhere";
-    line.style.whiteSpace = "pre-wrap";
-    line.append((start > before.length ? "…" : "") + before, el("mark", match),
-      (query.length > match.length ? "…" : "") + after + (text.length-end > after.length ? "…" : ""));
-    results.append(line);
-  }
   function show(matches, offset) {
     if (usageMatches !== matches) {
       usageMatches = matches;
@@ -1503,8 +1504,8 @@ function dialogueIndex(card, turns, byTask) {
     const query = term.value.trim();
     for (const t of matches.slice(offset, offset + size)) {
       jump(results, description(t), t);
-      showMatch("提问命中", t.prompt, query);
-      showMatch("回复命中", t.reply, query);
+      showMatch(results, "提问命中", t.prompt, query);
+      showMatch(results, "回复命中", t.reply, query);
     }
     function page(label, start) {
       const btn = el("button", label);
@@ -3467,7 +3468,7 @@ async function documentsPanel(list, revisions) {
         for (const ref of result.items) {
           const n = byKey.get(ref.id);
           const row = el("div", "", "row");
-          row.append(el("small", noteKinds[n.kind] + " · " + n.source_ref + " · " + n.content.slice(0,64)));
+          showMatch(row, noteKinds[n.kind] + " · " + n.source_ref, n.content, field.value);
           button(row, "核对并定位记录", async () => {
             try {
               await request("sourceNote", {operation:"source", ...ref});
