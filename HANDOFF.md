@@ -2401,6 +2401,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 07,15,16,18,20,25,30,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-22f / 25t · 批中换版仅回退尚未送出的任务
+
+第二项预算事件写入后、事务提交前模拟本机差值程序变更。修复前进入驱动才报错。现每项开始前检查实时摘要，提交前再测，变更时回滚本次尝试、租约与计量并返回 changed。保留第一项待验收和一单位已用预算，原程序恢复后凭新检查点可另行续领。提交后的独立执行检查仍保留。test_v4_continuation、test_v4_nodes、test_v4_budget、test_v4_handoff 共 44 项通过。未用真实费用。
+
+关联原需求 16,20,23,24,25,27,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 52f57dd528f4bdfaf3e4c4c2fb093e8e130ab897。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核查本机接力在批次中途更换执行文件时是否误占用预算。
+上一笔已回读提交 4e44e9c9813be35e38ec504c3c23ac8555588fd0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核查宿主停止和换批后的本机接力只读诊断。

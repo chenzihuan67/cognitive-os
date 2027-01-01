@@ -37,6 +37,10 @@ class AdmissionStop(Event):
             super().set()
 
 
+class ProgramChanged(PermissionError):
+    """The host program changed before admission and the charge were committed."""
+
+
 class QuotaExhaustedError(PermissionError):
     """Raised when a principal's quota window or budget is exhausted. Never auto-switches."""
 
@@ -254,6 +258,11 @@ class NodeRegistry:
             # Task-level event leaves the ordered attempt receipt chain unchanged.
             event(db, task, self._budget_key(principal), receipt=json.dumps(
                 dict(attempt=ticket.attempt, units=units), sort_keys=True, separators=(",", ":")))
+            # Only the host's fixed difference calculator has a local code
+            # measurement here. Keep the independent post-commit check too.
+            from . import local
+            if node.node_id == local.NODE and capability == local.CAPABILITY and local.pin() != node.pin:
+                raise ProgramChanged("calculation program changed before commit")
             # Keep the host stop lock until the database context has committed.
             if isinstance(stop_event, AdmissionStop):
                 guard.enter_context(stop_event.commit_lock)

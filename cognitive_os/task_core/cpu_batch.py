@@ -7,7 +7,7 @@ import json
 import re
 
 from . import cpu, handoff, integer, local, projects, workflow_dag
-from .nodes import NodeDriver, NodeRegistration, NodeRegistry, Principal, QuotaExhaustedError
+from .nodes import NodeDriver, NodeRegistration, NodeRegistry, Principal, ProgramChanged, QuotaExhaustedError
 
 
 class _Difference(NodeDriver):
@@ -93,13 +93,17 @@ def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, mul
             reason = "stopped"
             break
         info = cpu.inspect(path, task, project=scopes[task])
-        if info["state"] not in ("queued", "waiting_resource") or info["revision"] != pending[task]:
+        if (info["state"] not in ("queued", "waiting_resource") or info["revision"] != pending[task]
+                or info["pin"] != driver.registration.pin):
             reason = "changed"
             break
         try:
             result = driver.execute_task(core, task, input_bytes=local.encode(info["values"]),
                                          capability=local.CAPABILITY, expected_revision=pending[task],
                                          checkpoint=checkpoint, stop_event=stop_event)
+        except ProgramChanged:
+            reason = "changed"
+            break
         except QuotaExhaustedError:
             reason = "budget"
             break

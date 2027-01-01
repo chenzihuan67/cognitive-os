@@ -468,6 +468,33 @@ with OwnerSession(path, revision="1"*40, principal=Principal("host","local",max_
         for task in ids[2:]:
             self.assertIsNone(self.core.status("owner", task)["current_attempt"])
 
+    def test_driver_change_during_second_budget_event_rolls_back_only_unsent_work(self):
+        from cognitive_os.task_core import nodes
+        items = self.ready_batch()
+        ids = [r["task"] for r in items]
+        package = self.checkpoint()
+        record = nodes.event
+        original = local.pin()
+        charges = []
+
+        def replace(db, task, kind, **kwargs):
+            record(db, task, kind, **kwargs)
+            charges.append(task)
+            if len(charges) == 2:
+                measured.return_value = "a"*64
+
+        with patch.object(nodes, "event", replace), patch.object(local, "pin", return_value=original) as measured:
+            result = self.resume(package, ids)
+            self.assertEqual(charges, ids[:2])
+            self.assertEqual((result["reason"], result["review"], result["budget"]["used"]),
+                             ("changed", ids[:1], 1))
+            self.assertFalse(self.core.resources("owner"))
+            for task in ids[1:]:
+                status = self.core.status("owner", task)
+                self.assertEqual((status["state"], status["current_attempt"]), ("queued", None))
+        again = self.resume(result["checkpoint"], ids[1:2])
+        self.assertEqual((again["review"], again["budget"]["used"]), (ids[1:2], 2))
+
     def test_stop_during_budget_event_rolls_back_before_driver(self):
         from cognitive_os.task_core import nodes
         from cognitive_os.task_core.owner_session import OwnerSession
