@@ -1825,6 +1825,12 @@ generate 与 chat 在驻留检查返回后、实际发送正文前再次核对�
 
 关联原需求 07,15,16,19,20,22,32,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06q / 45k · 检索历史模型、状态和对话组
+
+历史查找可叠加模型、状态、完整对话组以及原文或编号。任一轮可定位同组分支，切换条件重置分页。仅在当前已加载记录中筛选，不重新发送。Chromium v4_dialogue 及 v4_compare 通过，覆盖 320px、保稿、失败轮、两种历史模型、11 轮翻页与较早轮次回查，JS 语法通过。
+
+关联原需求 03,15,20,22,32,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 6d1240219b722c0fc9cd687dce0f2d231846c993。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06/45 连续对话历史查找与长会话操作核对。
+上一笔已回读提交 cfae606b82df1f36acaad33bb562bca696cf6708。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R21 独立检出，验证 0ace954 后的任务和日常路径变化。

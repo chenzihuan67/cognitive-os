@@ -869,7 +869,25 @@ function dialogueIndex(card, turns, byTask) {
   const results = el("div", "", "row");
   const count = el("small", "");
   count.setAttribute("aria-live", "polite");
-  finder.append(term, count, results);
+  function facet(name, title, key, display) {
+    const filter = el("select", "");
+    filter.setAttribute("aria-label", name);
+    filter.style.maxWidth = "100%";
+    const choices = new Map([["",title]]);
+    for (const t of turns) if (!choices.has(t[key])) choices.set(t[key], display(t));
+    for (const [value, text] of choices) {
+      const option = el("option", text);
+      option.value = value;
+      filter.append(option);
+    }
+    filter.addEventListener("change", search);
+    return filter;
+  }
+  const state = facet("筛选轮次状态", "全部状态", "state", t => labels[t.state] || t.state);
+  const model = facet("筛选历史模型", "全部模型", "model", t => t.model);
+  const thread = facet("筛选对话组", "全部对话组", "thread_id",
+    t => [...t.prompt].slice(0, 18).join("") + " · " + t.thread_id);
+  finder.append(term, state, model, thread, count, results);
   const size = 10;
   function show(matches, offset) {
     results.replaceChildren();
@@ -887,10 +905,14 @@ function dialogueIndex(card, turns, byTask) {
     if (offset + size < matches.length) page("较早轮次", offset + size);
   }
   const recent = turns.slice().reverse();
-  term.addEventListener("input", () => {
+  function search() {
     const q = term.value.trim();
-    show(recent.filter(t => t.task.includes(q) || t.prompt.includes(q) || t.reply?.includes(q)), 0);
-  });
+    show(recent.filter(t => (!state.value || state.value === t.state) &&
+      (!model.value || model.value === t.model) && (!thread.value || thread.value === t.thread_id) &&
+      (t.task.includes(q.toLowerCase()) || t.prompt.includes(q) || t.reply?.includes(q))), 0);
+  }
+  term.autocomplete = "off";
+  term.addEventListener("input", search);
   if (turns.length) {
     show(recent, 0);
     card.append(finder);
@@ -915,7 +937,15 @@ function dialogueIndex(card, turns, byTask) {
     }
     const back = el("button", "返回对话查找");
     back.addEventListener("click", () => { finder.open = true; term.focus(); });
-    row.append(back);
+    const group = el("button", "只查这组对话");
+    group.addEventListener("click", () => {
+      state.value = model.value = term.value = "";
+      thread.value = turn.thread_id;
+      finder.open = true;
+      search();
+      thread.focus();
+    });
+    row.append(back, group);
   };
 }
 
