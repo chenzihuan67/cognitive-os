@@ -1360,20 +1360,53 @@ async function documentsPanel(list) {
       form.append(content);
       const reason = input(form, "修订理由");
       const confirm = input(form, "已核对来源，保留旧版并修订正文", "checkbox");
+      const conflict = el("div", "", "row");
+      conflict.setAttribute("aria-live", "polite");
+      let base = note;
+      for (const field of [content, reason]) field.addEventListener("input", () => { confirm.checked = false; });
       button(form, "保存修订", async () => {
-        if (!confirm.checked || !reason.value.trim() || !content.value.trim() || content.value.trim() === note.content) {
-          status.textContent = "请修改正文、填写修订理由并确认。";
+        if (!base || !confirm.checked || !reason.value.trim() || !content.value.trim() ||
+            content.value.trim() === base.content) {
+          status.textContent = base ? "请修改正文、填写修订理由并确认。" : "请先核对最新版本。";
           return;
         }
+        const expected = base.entry_digest;
+        const body = content.value.trim();
+        const why = reason.value.trim();
         try {
-          await request("sourceNote", {operation:"revise", ...ref, content:content.value.trim(),
-            reason:reason.value.trim(), confirmed:true});
+          await request("sourceNote", {operation:"revise", id:note.id, expected, content:body,
+            reason:why, confirmed:true});
+          if (content.value.trim() === body && reason.value.trim() === why) {
+            await reload();
+            return;
+          }
+          status.textContent = "已保存提交时的版本。后续编辑仍在此页，请核对后再保存。";
         } catch {
-          status.textContent = "修订未确认。请先复制草稿，再刷新核对版本与来源。";
-          return;
+          status.textContent = "修订未确认。草稿仅留在本页，请核对最新版本。";
         }
-        await reload();
+        base = null;
+        confirm.checked = false;
+        conflict.replaceChildren();
+        button(conflict, "保留草稿并核对最新版本", async () => {
+          const {notes:current} = await request("sourceNote", {operation:"list"});
+          const latest = current.find(n => n.id === note.id);
+          if (!latest || latest.status !== "active" || (latest.edits || []).length >= 32) {
+            conflict.replaceChildren(el("p", "记录不可继续修订，请复制草稿后刷新。"));
+            return;
+          }
+          const source = await request("sourceNote", {operation:"source", id:note.id, expected:latest.entry_digest});
+          confirm.checked = false;
+          conflict.replaceChildren(el("strong", "最新第 " + ((latest.edits || []).length + 1) + " 版"),
+            el("p", latest.content), el("small", "原件 SHA-256 " + source.content_digest),
+            el("p", JSON.stringify(source.original)),
+            el("p", "请手动合并到上方草稿，核对理由后重新确认。相同正文无需重交。" +
+              (latest.feedback ? "修订会停用最新标注。" : "")));
+          base = latest;
+          content.focus();
+        });
+        status.textContent += " 不会自动重交。";
       });
+      form.append(conflict);
       row.append(form);
     }
     if (note.retrieval) {
