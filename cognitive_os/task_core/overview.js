@@ -1317,7 +1317,7 @@ async function documentsPanel(list) {
     retention.append(option);
   }
   fields.append(retention);
-  card.append(fields, el("small", "长期保留原件。临时学习需另行确认清场。纯代办保留任务记录，不进入资产检索。"));
+  card.append(fields, el("small", "长期保留原件。临时学习需另行确认清场。纯代办不进入资产检索，原件和解析结果保留到本人确认清场。"));
   let pending;
   fields.addEventListener("change", () => { pending = null; });
   button(card, "登记资料", async () => {
@@ -2342,7 +2342,7 @@ async function documentsPanel(list) {
         const count = input(preview, "独立核对条数", "number");
         const decide = accept => changeDoc({operation:"review", task, attempt:item.attempt,
           artifact_digest:item.artifact_digest, accept, expected_units:accept ? value(count) : 0, confirmed:true});
-        button(preview, "确认收录", () => decide(true));
+        button(preview, doc.retention === "pure_delegation" ? "确认代办结果" : "确认收录", () => decide(true));
         button(preview, "拒绝结果", () => decide(false));
       });
       row.append(preview);
@@ -2462,6 +2462,43 @@ async function documentsPanel(list) {
         });
       });
       row.append(totals);
+    }
+    if (doc.retention === "pure_delegation" && doc.state === "accepted") {
+      if (doc.originals_cleared) {
+        row.append(el("small", "本次纯代办已清场，仅保留任务与核验信息，未生成学习记录。"));
+      } else {
+        const detail = el("details", "");
+        detail.append(el("summary", doc.clearance_pending ? "继续代办清场" : "核对或清除代办内容"),
+          el("small", "将移除本次原件和解析结果，保留来源代号、版本、任务和摘要值。其他任务和既有备份不受影响。"));
+        if (!doc.clearance_pending) {
+          const output = el("div", "");
+          button(detail, "查看本次代办结果", async () => {
+            const item = await post({operation:"inspect", task});
+            if (item.state !== "accepted" || item.retention !== "pure_delegation" ||
+                item.input_hash !== doc.input_hash || item.artifact_digest !== doc.artifact_digest ||
+                !Array.isArray(item.units)) throw Error();
+            output.replaceChildren();
+            for (const unit of item.units) output.append(el("p", locationName(unit.location) + " · " + unit.text));
+            button(output, "收起代办结果", () => output.replaceChildren());
+          });
+          detail.append(output);
+        }
+        const ok = input(detail, "确认仅清除本次代办内容", "checkbox");
+        button(detail, "清除代办内容", async () => {
+          if (!ok.checked) {
+            status.textContent = "请先确认要移除本次代办原件和解析结果。";
+            return;
+          }
+          if (!window.confirm(doc.source_label + " · " + doc.version + " · " + task +
+              "，清除后无法在此恢复，确认继续？")) {
+            ok.checked = false;
+            return;
+          }
+          await changeDoc({operation:"clear_delegation", task, input_hash:doc.input_hash,
+            artifact_digest:doc.artifact_digest, confirmed:true});
+        });
+        row.append(detail);
+      }
     }
     if (doc.retention === "temporary_study" && doc.state === "accepted") {
       const saved = () => post({operation:"study_note", task, input_hash:doc.input_hash,

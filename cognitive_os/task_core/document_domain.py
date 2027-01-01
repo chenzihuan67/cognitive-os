@@ -4,7 +4,7 @@ Supports three explicit retention paths (Requirement #17):
 - long_term: durable personal asset; originals protected against clear_originals.
 - temporary_study: owner may explicitly clear raw originals after acceptance while keeping
   a verified abstract experience record (Requirement #12).
-- pure_delegation: task-only processing without promoting to long-term knowledge.
+- pure_delegation: owner may clear accepted input and output without retaining a learning note.
 """
 import base64
 import csv
@@ -168,12 +168,21 @@ def _submit(core, request_id, *, kind, content_bytes, deadline, retention, sourc
         **({kind+"_base64": base64.b64encode(content_bytes).decode("ascii")} if kind in BINARY
            else {"text": content_bytes.decode("utf-8")}),
         **({"temporary_request": request_id} if retention == "temporary_study" else {}),
+        **({"delegation_request": request_id} if retention == "pure_delegation" else {}),
     }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     ref = digest(envelope)
     with selecting(core.path):
         key = "doc_" + request_id
         with readonly(core.path) as db:
-            prior = db.execute("SELECT id FROM tasks WHERE request=?", (key,)).fetchone()
+            prior = db.execute("SELECT spec FROM tasks WHERE request=?", (key,)).fetchone()
+        if prior and retention == "pure_delegation":
+            # Older task-only inputs were shared. Preserve exact replay without
+            # recreating the original, including after a later clearance.
+            legacy = json.loads(envelope)
+            del legacy["delegation_request"]
+            old_ref = digest(json.dumps(legacy, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode())
+            if json.loads(prior[0])["input_hash"] == old_ref:
+                ref = old_ref
         if not prior:
             _write(_obj_path(core.path, "inputs", ref), envelope)
         task = core.submit(OWNER, key, Request(FLOW, CAPABILITY, ref, ref, deadline))
@@ -200,8 +209,8 @@ def read_record(db, path, row, spec):
         raise ValueError("wrong document binding")
     inp = _obj_path(path, "inputs", spec["input_ref"])
     marker = _obj_path(path, "abstracts", task)
-    proof = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='study_clearance'",
-                       (task,)).fetchall()
+    proof = db.execute("""SELECT receipt_ref,kind FROM events WHERE task=?
+                          AND kind IN ('study_clearance','delegation_clearance')""", (task,)).fetchall()
     artifact = None
     if row["state"] in ("review", "accepted"):
         artifact = Core._artifact(db, task, row)
@@ -227,8 +236,12 @@ def read_record(db, path, row, spec):
     elif proof:
         if len(proof) != 1 or row["state"] != "accepted":
             raise ValueError("invalid clearance proof")
-        body = json.loads(_read(marker, proof[0][0]))
-        if (body["task"] != task or body["retention"] != "temporary_study"
+        payload = _read(marker, proof[0][0])
+        body = json.loads(payload)
+        mode = "pure_delegation" if proof[0][1] == "delegation_clearance" else "temporary_study"
+        if mode == "pure_delegation" and _delegation_record(body) != payload:
+            raise ValueError("unexpected delegated content")
+        if (body["task"] != task or body["retention"] != mode
                 or body["input_hash"] != spec["input_hash"] or body["artifact_digest"] != artifact["digest"]):
             raise ValueError("unbound clearance")
         pending = any(f.exists() or f.is_symlink() for f in (inp, output))
@@ -256,7 +269,8 @@ def read_record(db, path, row, spec):
     if artifact:
         info["artifact_digest"] = artifact["digest"]
         if proof or legacy:
-            info["abstract_note"] = body["abstract_note"]
+            if info["retention"] == "temporary_study":
+                info["abstract_note"] = body["abstract_note"]
         elif not pending:
             extracted = json.loads(_read(output, artifact["digest"]))
             if extracted["input_hash"] != info["input_hash"] or extracted["kind"] != info["kind"]:
@@ -492,6 +506,22 @@ def discard_pending(core, task, *, abstract_note, revision, confirmed):
     return inspect(core.path, task)
 
 
+def _delegation_record(info):
+    record = {k: info[k] for k in ("task", "kind", "retention", "source_label", "version",
+                                   "input_hash", "artifact_digest")}
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def clear_delegation(core, task, *, input_hash, artifact_digest, confirmed):
+    """No learning note. Bind the owner's clearance to one accepted input and output."""
+    _check_enabled(core)
+    info = inspect(core.path, task)
+    if (confirmed is not True or info["state"] != "accepted" or info["retention"] != "pure_delegation"
+            or info["input_hash"] != input_hash or info["artifact_digest"] != artifact_digest):
+        raise PermissionError("accepted delegated input and result required")
+    return _clear(core, info, _delegation_record(info), "delegation_clearance")
+
+
 def clear_originals(core, task, *, abstract_note, confirmed, revision=0):
     """Explicit owner clearance of temporary_study originals, keeping only abstract experience."""
     _check_enabled(core)
@@ -504,15 +534,20 @@ def clear_originals(core, task, *, abstract_note, confirmed, revision=0):
     if info["retention"] != "temporary_study":
         raise PermissionError("originals clearance only allowed for temporary_study retention")
     encoded = _study_record(info, abstract_note)
+    return _clear(core, info, encoded, "study_clearance", revision=revision, abstract_note=abstract_note)
+
+
+def _clear(core, info, encoded, decision, *, revision=None, abstract_note=None):
+    task = info["task"]
     marker = _obj_path(core.path, "abstracts", task)
     originals = [(_obj_path(core.path, "inputs", info["input_hash"]), info["input_hash"]),
                  (_obj_path(core.path, "outputs", info["attempt"]), info["artifact_digest"])]
     with selecting(core.path):
         with core._transaction() as db:
-            if _clearance_revision(db, task) != revision:
+            if revision is not None and _clearance_revision(db, task) != revision:
                 raise PermissionError("stale clearance decision")
-            proof = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='study_clearance'",
-                               (task,)).fetchone()
+            proof = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind=?",
+                               (task, decision)).fetchone()
             if proof and proof[0] != digest(encoded):
                 raise PermissionError("cannot replace retained abstract")
             if any(json.loads(spec)["input_hash"] == info["input_hash"] for spec, in
@@ -522,14 +557,14 @@ def clear_originals(core, task, *, abstract_note, confirmed, revision=0):
                 missing_legacy_input = info["clearance_pending"] and "abstract_note" in info and item == originals[0][0]
                 if (not proof and not missing_legacy_input) or item.exists() or item.is_symlink():
                     raw = _read(item, expected)
-                    if not proof and item == originals[0][0]:
+                    if not proof and abstract_note is not None and item == originals[0][0]:
                         original = json.loads(raw)["text"].removeprefix("\ufeff")
                         _check_abstract(original, abstract_note)
             _write(marker, encoded)
             if not proof:
                 # Commit the exact owner decision before either unlink. Any
                 # surviving original keeps backup blocked and search disabled.
-                event(db, task, "study_clearance", receipt=digest(encoded))
+                event(db, task, decision, receipt=digest(encoded))
         for item, expected in originals:
             if item.exists() or item.is_symlink():
                 _read(item, expected)
@@ -847,6 +882,10 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             attempt=args["attempt"], artifact_digest=args["artifact_digest"],
             expected_units=args["expected_units"], accept=args["accept"], confirmed=args["confirmed"],
         )
+    if op == "clear_delegation":
+        _fields(args, "task", "input_hash", "artifact_digest", "confirmed")
+        return clear_delegation(core, args["task"], input_hash=args["input_hash"],
+                                artifact_digest=args["artifact_digest"], confirmed=args["confirmed"])
     if op == "study_note":
         _fields(args, "task", "input_hash", "artifact_digest")
         return study_note(path, args["task"], input_hash=args["input_hash"],

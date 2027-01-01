@@ -31,6 +31,81 @@ class Clearance(unittest.TestCase):
     def clear(self, info):
         return docs.clear_originals(self.core, info["task"], abstract_note="verify source first", confirmed=True)
 
+    def test_old_delegated_request_replays_but_shared_input_cannot_be_removed(self):
+        from cognitive_os.task_core import Request, digest
+        self.args["retention"] = "pure_delegation"
+        raw = json.dumps(dict(kind="txt", retention="pure_delegation", source_label="inline_sample",
+                              version="v1", text=self.args["content_bytes"].decode()),
+                         sort_keys=True, separators=(",", ":")).encode()
+        ref = digest(raw)
+        original = docs._obj_path(self.core.path, "inputs", ref)
+        docs._store(self.core.path, original, raw)
+        for letter in ("a", "b"):
+            task = self.core.submit("owner", "doc_"+letter*32,
+                                    Request(docs.FLOW, docs.CAPABILITY, ref, ref, self.args["deadline"]))
+            self.assertEqual(docs.submit(self.core, letter*32, **self.args)["task"], task)
+        item = self.create("a")
+        with self.assertRaisesRegex(PermissionError, "shared document"):
+            docs.clear_delegation(self.core, item["task"], input_hash=ref,
+                                  artifact_digest=item["artifact_digest"], confirmed=True)
+        self.assertEqual(original.read_bytes(), raw)
+        self.assertIn("units", docs.inspect(self.core.path, item["task"]))
+        self.assertFalse(inspection.unresolved(self.core.path))
+
+    def test_delegation_clearance_is_explicit_independent_and_has_no_note(self):
+        self.args["retention"] = "pure_delegation"
+        first, second = self.create(), self.create("b")
+        self.assertNotEqual(first["input_hash"], second["input_hash"])
+        def command(info, **kw):
+            args = dict(operation="clear_delegation", task=info["task"], input_hash=info["input_hash"],
+                        artifact_digest=info["artifact_digest"], confirmed=True)
+            return docs.command(self.core.path, dict(args, **kw))
+        for bad in (dict(confirmed=1), dict(input_hash=second["input_hash"]), dict(abstract_note="不写入"),
+                    dict(artifact_digest="a"*64)):
+            with self.assertRaises((ValueError, PermissionError)):
+                command(first, **bad)
+        with self.assertRaises(PermissionError):
+            self.clear(first)
+        cleared = command(first)
+        self.assertTrue(cleared["originals_cleared"])
+        self.assertNotIn("units", cleared)
+        self.assertNotIn("abstract_note", cleared)
+        self.assertEqual(docs.submit(self.core, "a"*32, **self.args), cleared)
+        self.assertEqual(command(first), cleared)
+        self.assertIn("units", docs.inspect(self.core.path, second["task"]))
+        self.assertFalse(docs.search(self.core.path, "3245"))
+        command(second)
+        package = self.root / "backup"
+        anchor = instance_archive.build(self.config.parent, package)
+        instance_archive.build(package, self.root / "copy", anchor)
+        for f in package.rglob("*"):
+            if f.is_file():
+                self.assertNotIn(self.args["content_bytes"], f.read_bytes())
+        for mode in ("temporary_study", "long_term"):
+            self.args["retention"] = mode
+            with self.assertRaises(PermissionError):
+                command(self.create("c" if mode == "long_term" else "d"))
+
+    def test_delegation_partial_clearance_needs_reconfirmation(self):
+        self.args["retention"] = "pure_delegation"
+        info = self.create()
+        args = {k: info[k] for k in ("task", "input_hash", "artifact_digest")}
+        unlink = Path.unlink
+        def fail(path):
+            if path.name == info["attempt"]:
+                raise OSError("fixture interruption")
+            unlink(path)
+        with patch.object(Path, "unlink", fail), self.assertRaises(OSError):
+            docs.clear_delegation(self.core, **args, confirmed=True)
+        self.assertTrue(inspection.unresolved(self.core.path))
+        self.assertNotIn("units", docs.inspect(self.core.path, info["task"]))
+        with self.assertRaises((ValueError, PermissionError)):
+            instance_archive.build(self.config.parent, self.root / "bad")
+        with self.assertRaises(PermissionError):
+            docs.clear_delegation(self.core, **args, confirmed=False)
+        self.assertTrue(docs.clear_delegation(self.core, **args, confirmed=True)["originals_cleared"])
+        self.assertFalse(inspection.unresolved(self.core.path))
+
     def test_replay_cannot_restore_plaintext_and_copies_contain_no_original(self):
         info = self.create()
         self.assertTrue(docs.search(self.core.path, "3245"))
