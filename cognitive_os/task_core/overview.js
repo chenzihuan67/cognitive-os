@@ -1716,6 +1716,7 @@ async function documentsPanel(list) {
     if (!editable) row.append(el("small", "已达 64 版，仅可退出并另行登记。"));
     const reason = input(fields, item ? "调整理由" : "登记理由");
     const consent = input(row, item ? "确认本人调整此目标" : "确认本人登记目标", "checkbox");
+    let pendingGoal;
     async function decide(action, values={}) {
       if (!consent.checked || [reason.value, ...Object.values(values)].some(v =>
         !String(v).trim() || [...String(v).trim()].length > 512)) {
@@ -1723,7 +1724,26 @@ async function documentsPanel(list) {
         return;
       }
       if (action === "exit" && !window.confirm("退出目标「" + item.content + "」后只保留历史，确认退出？")) return;
-      await request("sourceNote", {operation:"goal_" + action, ...ref, ...values, reason:reason.value.trim(), confirmed:true});
+      const payload = {operation:"goal_" + action, ...ref, ...values, reason:reason.value.trim(), confirmed:true};
+      if (action === "create" || action === "branch") {
+        const decision = JSON.stringify(payload);
+        if (pendingGoal && pendingGoal.decision !== decision &&
+            !confirm("上次登记未确认，修改后继续可能另立目标。确认使用新编号？")) return;
+        if (pendingGoal?.decision !== decision)
+          pendingGoal = {decision, request:crypto.randomUUID().replaceAll("-", "")};
+        payload.request = pendingGoal.request;
+      }
+      for (const field of row.querySelectorAll("input,select")) field.disabled = true;
+      try {
+        await request("sourceNote", payload);
+      } catch {
+        status.textContent = payload.request ?
+          "目标登记未确认，未自动重发。本页保留请求编号，原样重试不会重复登记。刷新后请先核对目标清单。" :
+          "目标变更未确认。请核对目标状态和历史，未自动重发。";
+        return;
+      } finally {
+        for (const field of row.querySelectorAll("input,select")) field.disabled = false;
+      }
       await reload();
       const fresh = document.getElementById("ownerGoals");
       if (fresh) fresh.open = true;

@@ -1621,6 +1621,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,03,08,12,14,17,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-39h / 15d · 目标登记与分支断线重试
+
+本人登记目标或另立分支使用本页请求编号，提交前绑定决定，丢回执后相同内容手动重试读取现状。已退出分支不复活，父目标已变化拒绝另立。旧调用继续兼容。tests.test_v4_goals 6 项通过，含并发登记、跨决定复用拒绝和独立退出。node --check、Chromium v4_goals 两次写后丢回执，各重试一次，仅一个原目标和一个分支。重载后仍应核对现有清单。
+
+关联原需求 02,03,04,14,30,33,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 61cc40ebcbfa123da8a0f8d6d78823980892ca2c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 39、15 目标登记与独立分支断线后的重复提交。
+上一笔已回读提交 20cf912736abfb8a6946b31c26977a158fb76955。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 15、32 资料引用新增记录和别名建议的同类断线风险。

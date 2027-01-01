@@ -40,6 +40,21 @@ def main():
             box.get_by_role("button", name="登记目标").click()
             expect(page.locator("#connection")).to_contain_text("勾选本人确认")
             box.get_by_label("确认本人登记目标").check()
+            sent = []
+            def capture(request):
+                if request.method == "POST" and request.url.endswith("/api"):
+                    payload = request.post_data_json["args"]
+                    if payload.get("operation") in ("goal_create", "goal_branch"):
+                        sent.append(payload["request"])
+
+            def lose(route):
+                assert route.fetch().ok
+                route.abort()
+
+            page.on("request", capture)
+            page.route("**/api", lose, times=1)
+            box.get_by_role("button", name="登记目标").click()
+            expect(page.locator("#connection")).to_contain_text("本页保留请求编号")
             box.get_by_role("button", name="登记目标").click()
             active = box.locator("[data-goal-state=active]")
             expect(active).to_contain_text("当前目标 · 读两份资料")
@@ -59,8 +74,13 @@ def main():
             active.get_by_label("修订目标").fill("核对反例")
             active.get_by_label("修订退出条件").fill("完成复核")
             page.once("dialog", lambda d: d.accept())
+            page.route("**/api", lose, times=1)
+            adjust("第二方向", "另立独立目标")
+            expect(page.locator("#connection")).to_contain_text("本页保留请求编号")
+            page.once("dialog", lambda d: d.accept())
             adjust("第二方向", "另立独立目标")
             expect(active).to_have_count(2)
+            assert len(sent) == 4 and sent[0] == sent[1] != sent[2] == sent[3]
             both = active
             active = both.filter(has_text="当前目标 · 读两份资料")
             page.once("dialog", lambda d: d.dismiss())

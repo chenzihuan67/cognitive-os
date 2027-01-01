@@ -27,6 +27,32 @@ class Goals(unittest.TestCase):
         return self.post(dict(operation="goal_" + action, id=item["id"], expected=item["entry_digest"],
                               reason="修正方向", confirmed=True, **kwargs))
 
+    def test_request_replay_does_not_duplicate_goals_or_restore_a_retired_branch(self):
+        create = dict(self.create, request="a"*32)
+        for invalid in (None, True, "../", "F"*32):
+            with self.assertRaises(ValueError):
+                self.post(dict(create, request=invalid))
+        with ThreadPoolExecutor(2) as pool:
+            first, repeated = pool.map(self.post, [create, create])
+        self.assertEqual(repeated, first)
+        for key in ("reason", "content", "exit_rule"):
+            with self.assertRaises(ValueError):
+                self.post(dict(create, **{key:"changed"}))
+        branch = dict(create, operation="goal_branch", id=first["id"], expected=first["entry_digest"],
+                      content="另一方向", request="b"*32)
+        with self.assertRaises(ValueError):
+            self.post(dict(branch, request=create["request"]))
+        child = self.post(branch)
+        self.assertEqual(self.post(branch), child)
+        exited = self.change(child, "exit")
+        self.assertEqual(self.post(branch), exited)
+        with self.assertRaises(ValueError):
+            self.change(first, "exit", request="c"*32)
+        self.change(first, "exit")
+        with self.assertRaises(PermissionError):
+            self.post(branch)
+        self.assertEqual(len(self.post(dict(operation="goal_list"))["goals"]), 2)
+
     def test_manual_only_and_separate_from_tasks_and_notes(self):
         for extra in (dict(confirmed=1), dict(reason=" "), dict(exit_rule=""), dict(content="x"*513),
                       dict(model="model"), dict(task="a"*32), dict(role="owner")):

@@ -1,8 +1,9 @@
 """Owner-written directions only. No scheduling, execution or model ingestion."""
+import re
 import time
 from uuid import uuid4
 
-from . import check_hash, cognition, integer
+from . import check_hash, cognition, digest, integer
 from .control import _fields
 
 
@@ -89,7 +90,8 @@ def command(path, args):
     fields["branch"] = fields["create"]
     if action not in fields:
         raise ValueError("unknown goal action")
-    _fields(args, "reason", "confirmed", *fields[action], *(() if action == "create" else ("id", "expected")))
+    _fields(args, "reason", "confirmed", *fields[action], *(() if action == "create" else ("id", "expected")),
+            optional=("request",) if action in ("create", "branch") else ())
     if args["confirmed"] is not True:
         raise PermissionError("owner decision required")
     history = []
@@ -108,6 +110,11 @@ def command(path, args):
             raise ValueError("branch requires a distinct direction")
         parent = dict(id=key, version=len(history), digest=previous)
         key, history, previous = uuid4().hex, [], None
+    if "request" in args:
+        request = args["request"]
+        if type(request) is not str or not re.fullmatch("[a-f0-9]{32}", request):
+            raise ValueError("invalid goal request")
+        key = digest(b"owner-goal-request-v1:" + request.encode())[:32]
     source = args
     if action == "restore":
         integer(args["restore"], 1, len(history))
@@ -120,4 +127,17 @@ def command(path, args):
         step["parent"] = parent
     record = _entry(key, [*history, step])
     verify(record)
-    return cognition._write_record(path, key, record, expected=previous, parent=parent)
+    try:
+        return cognition._write_record(path, key, record, expected=previous, parent=parent)
+    except ValueError:
+        if "request" not in args or not cognition._record_path(path, key).exists():
+            raise
+        # Only a matching first decision can explain a missing response.
+        # Return current history, never undo subsequent edits or retirement.
+        existing = cognition.read_entry(path, key)
+        if existing["kind"] != "owner_goal":
+            raise
+        first = existing["goal_history"][0]
+        if first != dict(step, at_ns=first["at_ns"]):
+            raise ValueError("goal request changed")
+        return existing
