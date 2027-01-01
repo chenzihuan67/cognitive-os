@@ -1,0 +1,75 @@
+"""Real file input and download, no persistent user instance."""
+from contextlib import ExitStack
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+from cognitive_os import ship
+from cognitive_os.task_core import Core, digest, document_domain as docs
+from init_instance import initialize
+from cognitive_os.butler.file_fixture import create_fixture
+
+
+def main():
+    with TemporaryDirectory() as tmp, ExitStack() as stack, sync_playwright() as pw:
+        root = Path(tmp)
+        config = initialize(root / "lab")
+        core = Core(config, "owner")
+        core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        http, url, _, _ = stack.enter_context(ship.workspaces(config.parent, root, remote_port=0,
+                                                               observe_performance=False))
+        thread = Thread(target=http.serve_forever, args=(0.02,))
+        thread.start()
+        stack.callback(thread.join)
+        stack.callback(http.shutdown)
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            page = browser.new_page(viewport={"width": 320, "height": 820})
+            page.goto(url)
+            panel = page.locator("#documentPanel")
+
+            def click(label):
+                panel.get_by_role("button", name=label, exact=True).click()
+
+            vault, _, _ = create_fixture(root)
+            vault.close()
+            source = root / "source/invoice.pdf"
+            app = http.remote_access.app
+            picker = panel.get_by_label("选择文件")
+            assert ".pdf" not in picker.get_attribute("accept")
+            app.trusted_pdf_digests = frozenset([digest(source.read_bytes())])
+            page.reload()
+            expect(panel).to_contain_text("宿主已核准的文本 PDF")
+            picker.set_input_files(source)
+            panel.get_by_label("来源代号").fill("public_sample")
+            panel.get_by_label("保留方式").select_option("pure_delegation")
+            click("登记资料")
+            expect(page.locator("#connection")).to_contain_text("PDF 仅支持长期存储")
+            panel.get_by_label("保留方式").select_option("long_term")
+            for label in ("登记资料", "授权本机解析", "执行解析", "预览解析结果"):
+                click(label)
+            expect(panel).to_contain_text("第 2 页 · PDF invoice total is 73.")
+            panel.get_by_label("独立核对条数").fill("2")
+            click("确认收录")
+            panel.locator("[data-doc-state=accepted]").wait_for()
+            app.trusted_pdf_digests = frozenset()
+            page.reload()
+            panel.get_by_label("检索已验收资料").fill("73")
+            click("检索原文")
+            click("核对原件")
+            expect(panel.locator("#citationResults")).to_contain_text(digest(source.read_bytes()))
+            with page.expect_download() as download:
+                click("下载已收录原件")
+            assert download.value.path().read_bytes() == source.read_bytes()
+            assert download.value.suggested_filename.endswith(".pdf")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            browser.close()
+    print("V4_PDF_TEXT_BROWSER_OK")
+
+
+if __name__ == "__main__":
+    main()

@@ -6,6 +6,7 @@ Supports three explicit retention paths (Requirement #17):
   a verified abstract experience record (Requirement #12).
 - pure_delegation: task-only processing without promoting to long-term knowledge.
 """
+import base64
 import csv
 import io
 import json
@@ -33,7 +34,10 @@ RETENTION_MODES = ("long_term", "temporary_study", "pure_delegation")
 MAX_DOC_BYTES = 262_144
 
 
-def parser_pin():
+def parser_pin(kind=None):
+    if kind == "pdf":
+        from . import pdf_text
+        return pdf_text.pin()
     source = Path(file_parsers.__file__).read_bytes()
     return digest(b"isolated-doc-extract-v1:" + source)
 
@@ -106,13 +110,38 @@ def _read(target, expected):
     return data
 
 
+def original_bytes(envelope):
+    if envelope["kind"] != "pdf":
+        return envelope["text"].encode()
+    if "text" in envelope or envelope["retention"] != "long_term":
+        raise ValueError("invalid PDF envelope")
+    data = base64.b64decode(envelope["pdf_base64"], validate=True)
+    if len(data) > MAX_DOC_BYTES or not data.startswith(b"%PDF-"):
+        raise ValueError("invalid PDF data")
+    return data
+
+
+def submit_pdf(core, request_id, *, content_bytes, deadline, source_label, version, trusted):
+    """Host-only import. Never pass documents of unknown origin to lab parsers."""
+    from . import pdf_text
+    if trusted is not True or not pdf_text.available():
+        raise PermissionError("trusted PDF and qualified isolated environment required")
+    return _submit(core, request_id, kind="pdf", content_bytes=content_bytes, deadline=deadline,
+                   retention="long_term", source_label=source_label, version=version)
+
+
 def submit(core, request_id, *, kind, content_bytes, deadline,
            retention="long_term", source_label="inline_sample", version="v1"):
+    if kind not in QUALIFIED_FORMATS:
+        raise ValueError("unqualified document format")
+    return _submit(core, request_id, kind=kind, content_bytes=content_bytes, deadline=deadline,
+                   retention=retention, source_label=source_label, version=version)
+
+
+def _submit(core, request_id, *, kind, content_bytes, deadline, retention, source_label, version):
     _check_enabled(core)
     if not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
         raise ValueError("invalid request_id")
-    if kind not in QUALIFIED_FORMATS:
-        raise ValueError("unqualified document format")
     if retention not in RETENTION_MODES:
         raise ValueError("invalid retention mode")
     identifier(source_label)
@@ -122,12 +151,15 @@ def submit(core, request_id, *, kind, content_bytes, deadline,
     integer(deadline)
     if not time.time() < deadline <= time.time() + 86400:
         raise ValueError("deadline must be within one day")
+    if kind == "pdf" and not content_bytes.startswith(b"%PDF-"):
+        raise ValueError("invalid PDF header")
     envelope = json.dumps({
         "kind": kind,
         "retention": retention,
         "source_label": source_label,
         "version": version,
-        "text": content_bytes.decode("utf-8"),
+        **({"pdf_base64": base64.b64encode(content_bytes).decode("ascii")} if kind == "pdf"
+           else {"text": content_bytes.decode("utf-8")}),
         **({"temporary_request": request_id} if retention == "temporary_study" else {}),
     }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     ref = digest(envelope)
@@ -200,7 +232,7 @@ def read_record(db, path, row, spec):
                 fingerprint=row["fingerprint"], deadline=spec["deadline"], kind=body["kind"],
                 retention=body.get("retention", "long_term"), source_label=body.get("source_label", "inline_sample"),
                 version=body.get("version", "v1"), originals_cleared=bool(proof) and not pending,
-                clearance_pending=pending, input_hash=spec["input_hash"], pin=parser_pin())
+                clearance_pending=pending, input_hash=spec["input_hash"], pin=parser_pin(body["kind"]))
     if info["retention"] == "temporary_study":
         info["clearance_revision"] = _clearance_revision(db, task)
         info["discardable"] = pending and not proof and not legacy and artifact is not None
@@ -213,6 +245,11 @@ def read_record(db, path, row, spec):
             if extracted["input_hash"] != info["input_hash"] or extracted["kind"] != info["kind"]:
                 raise ValueError("document source mismatch")
             info.update(unit_count=len(extracted["units"]), units=extracted["units"])
+            if info["kind"] == "pdf":
+                from . import pdf_text
+                info["pdf_evidence"] = extracted["pdf_evidence"]
+                if row["state"] == "accepted":
+                    pdf_text.verify(original_bytes(body), info["units"], info["pdf_evidence"])
     return info
 
 
@@ -225,13 +262,19 @@ def authorize(core, task, *, fingerprint, pin, until, confirmed):
     return inspect(core.path, task)
 
 
-def execute(core, task):
+def execute(core, task, *, trusted_pdfs=None):
     _check_enabled(core)
     info = inspect(core.path, task)
     if info["revision"] < 1 or info["state"] not in ("queued", "waiting_resource"):
         raise PermissionError("execution refused")
     raw_env = _read(_obj_path(core.path, "inputs", info["input_hash"]), info["input_hash"])
-    pin = parser_pin()
+    pin = parser_pin(info["kind"])
+    if info["kind"] == "pdf":
+        from . import pdf_text
+        if trusted_pdfs is not None and digest(original_bytes(json.loads(raw_env))) not in trusted_pdfs:
+            raise PermissionError("host no longer offers this PDF")
+        if not pdf_text.available():
+            raise PermissionError("missing PDF worker dependencies")
     ticket = core.claim(task, NODE, pin, capability=CAPABILITY)
     if ticket is None:
         return None
@@ -240,14 +283,18 @@ def execute(core, task):
         return None
     try:
         envelope = json.loads(raw_env)
-        units = file_parsers.worker_extract(envelope["kind"], envelope["text"].encode("utf-8"))
+        data = original_bytes(envelope)
+        units = file_parsers.worker_extract(envelope["kind"], data)
+        extra = {}
+        if envelope["kind"] == "pdf":
+            extra["pdf_evidence"] = pdf_text.observe(data, lambda: core.dispatch_current(ticket, NODE, pin))
         output = json.dumps({
             "kind": envelope["kind"],
             "retention": envelope.get("retention", "long_term"),
             "source_label": envelope.get("source_label", "inline_sample"),
             "version": envelope.get("version", "v1"),
             "input_hash": info["input_hash"],
-            "units": units,
+            "units": units, **extra,
         }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         _store(core.path, _obj_path(core.path, "outputs", ticket.attempt), output)
         core.completed(ticket, NODE, pin, session, ticket.attempt, output)
@@ -260,6 +307,9 @@ def execute(core, task):
 def _verify_original_units(path, info):
     """Read back every logical unit from the bound UTF-8 input before acceptance."""
     raw = _read(_obj_path(path, "inputs", info["input_hash"]), info["input_hash"])
+    if info["kind"] == "pdf":
+        from . import pdf_text
+        return pdf_text.verify(original_bytes(json.loads(raw)), info["units"], info["pdf_evidence"])
     text = json.loads(raw)["text"].removeprefix("\ufeff")
     if info["kind"] in ("txt", "md"):
         key = "line"
@@ -471,10 +521,12 @@ def cite(path, task, *, index, input_hash, artifact_digest):
                 or index >= len(doc.get("units", ()))):
             raise PermissionError("citation is stale or unavailable")
         raw = _read(_obj_path(path, "inputs", input_hash), input_hash)
-        content = json.loads(raw)["text"].encode("utf-8")
-        text = content.decode("utf-8-sig")
+        content = original_bytes(json.loads(raw))
+        text = content.decode("utf-8-sig") if doc["kind"] != "pdf" else None
         unit = doc["units"][index]
-        if doc["kind"] == "csv":
+        if doc["kind"] == "pdf":
+            original = unit["text"]
+        elif doc["kind"] == "csv":
             reader = csv.reader(io.StringIO(text, newline=""), strict=True)
             position = unit["location"]["record"]
             integer(position)
@@ -555,7 +607,7 @@ def _totals(doc, raw):
     return dict(payload=payload, digest=digest(payload.encode()))
 
 
-def command(path, args):
+def command(path, args, *, trusted_pdfs=frozenset()):
     if type(args) is not dict:
         raise ValueError("invalid command")
     core = _owner_core(path)
@@ -564,6 +616,15 @@ def command(path, args):
     if op in ("result_list", "result_save", "result_withdraw", "result_download"):
         from . import results
         return results.command(core, args)
+    if op == "submit_pdf":
+        _fields(args, "request", "source_label", "version", "deadline", "pdf_base64")
+        encoded = args["pdf_base64"]
+        if not trusted_pdfs or type(encoded) is not str or len(encoded) > 4*((MAX_DOC_BYTES+2)//3):
+            raise PermissionError("no matching host PDF offer")
+        data = base64.b64decode(encoded, validate=True)
+        return submit_pdf(core, args["request"], content_bytes=data, deadline=args["deadline"],
+                          source_label=args["source_label"], version=args["version"],
+                          trusted=digest(data) in trusted_pdfs)
     if op == "original":
         _fields(args, "task", "input_hash", "artifact_digest", "confirmed")
         if args["confirmed"] is not True:
@@ -571,12 +632,12 @@ def command(path, args):
         with selecting(path):
             doc = inspect(path, args["task"])
             if (doc["state"] != "accepted" or doc["retention"] != "long_term"
-                    or doc["kind"] not in QUALIFIED_FORMATS or "units" not in doc
+                    or doc["kind"] not in (*QUALIFIED_FORMATS, "pdf") or "units" not in doc
                     or doc["input_hash"] != args["input_hash"]
                     or doc["artifact_digest"] != args["artifact_digest"]):
                 raise PermissionError("original not available for export")
             raw = _read(_obj_path(path, "inputs", doc["input_hash"]), doc["input_hash"])
-            content = json.loads(raw)["text"].encode("utf-8")
+            content = original_bytes(json.loads(raw))
             return dict(envelope=raw.decode("utf-8"), content_digest=digest(content), size=len(content))
     if op == "csv_lookup":
         from ..file_retrieval import lookup_rows
@@ -598,7 +659,11 @@ def command(path, args):
         if "summary" in args:
             if args["summary"] is not True:
                 raise ValueError("expected summary")
-            return {"documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note")}
+            extras = {}
+            if trusted_pdfs:
+                from . import pdf_text
+                extras["pdf_offered"] = pdf_text.available()
+            return {**extras, "documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note", "pdf_evidence")}
                                   for doc in list_documents(path)]}
         return {"documents": list_documents(path)}
     if op == "search":
@@ -629,7 +694,7 @@ def command(path, args):
         )
     if op == "execute":
         _fields(args, "task")
-        return execute(core, args["task"])
+        return execute(core, args["task"], trusted_pdfs=trusted_pdfs)
     if op == "review":
         _fields(args, "task", "attempt", "artifact_digest", "expected_units", "accept", "confirmed")
         return review(

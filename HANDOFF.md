@@ -885,6 +885,14 @@ generate 与 chat 都请求 keep_alive=0。发送前检查 /api/ps，拒绝挤�
 
 关联原需求 12,17,30,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-30b · 经宿主核准的文本 PDF 与逐页核对
+
+独立 Python 3.12 venv 按 requirements-layout-lab.txt 安装 wheel，pip check 通过，浏览器使用 Playwright 1.62.0 和已有 Chromium。默认关，可信隔离宿主明确在 CoreWorkspace.trusted_pdf_digests 设置已核准公开样本的完整摘要集合，页面登记及领取前均核对，浏览器不能指定授权名单。仅长期、256 KiB、1–16 页。任务租约内先由 pypdf 抽取，再由独立 pdfplumber 布局进程逐页取词，验收比对原件摘要、页数、页号和有序词摘要。拒绝空白、缺页和同页错金额，回查与冷备不运行解析器。支持检索、原件下载、引文及记录。无 OCR、表格版式或内容真实性保证，隔离进程不是操作系统沙箱，禁止不可信文件。
+
+test_v4_pdf_text、A9、V4 来源/笔记/检索/CSV/清场、B4 和旧 file_layout 共 42 项，R2_TO_V4_OK、JS 411、Chromium v4_documents 和 v4_pdf_text（320px）通过。撤回宿主许可后未启动解析；已收录原件仍可核对下载。
+
+关联原需求 06,07,09,10,15,34,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 638b3c6e0cd429feae1d81c8d57bca61bba1ef71。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30 项可信 PDF 双解析与旧布局候选核对。
+上一笔已回读提交 7f00a460b2c18c549894f4571982baec9116955d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 52 项解析器明确退出与未知效果的区分和冷备核查。

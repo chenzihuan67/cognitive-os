@@ -261,7 +261,7 @@ def _compare(path, item):
             continue
         # A new task, source label or version is not another independent sample.
         raw = docs._read(docs._obj_path(path, "inputs", doc["input_hash"]), doc["input_hash"])
-        identity = digest(json.loads(raw)["text"].encode("utf-8"))
+        identity = digest(docs.original_bytes(json.loads(raw)))
         if identity in seen:
             duplicates += 1
             continue
@@ -501,7 +501,7 @@ def verify_archive(db, path):
                 index = label["index"]
                 integer(index, 0, len(record.get("units", ())) - 1)
                 raw = docs._read(docs._obj_path(path, "inputs", record["input_hash"]), record["input_hash"])
-                identity = digest(json.loads(raw)["text"].encode())
+                identity = digest(docs.original_bytes(json.loads(raw)))
                 unit = record["units"][index]
                 text = unit["text"].casefold()
                 if (record["retention"] != "long_term" or record["state"] != "accepted" or identity in seen
@@ -529,7 +529,7 @@ def verify_archive(db, path):
             if (doc["retention"] != "long_term" or doc["version"] != ref["version"]
                     or doc["source_label"] != item["source_ref"] or doc["input_hash"] != ref["input_hash"]
                     or doc["artifact_digest"] != ref["artifact_digest"]
-                    or digest(json.loads(raw)["text"].encode()) != ref["content_digest"]
+                    or digest(docs.original_bytes(json.loads(raw))) != ref["content_digest"]
                     or doc["units"][ref["index"]]["location"] != ref["location"]):
                 raise ValueError("unbound citation")
             if "retrieval" in item:

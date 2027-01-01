@@ -810,7 +810,9 @@ async function documentsPanel(list) {
     container.append(wrapper);
     return field;
   }
+  const {documents, pdf_offered:pdfOffered} = await post({operation:"list", summary:true});
   function locationName(location) {
+    if (location.page) return "第 " + location.page + " 页";
     return location.record ? "记录 " + location.record : "行 " + location.line;
   }
   card.append(el("strong", "资料与引用"), el("small",
@@ -821,7 +823,8 @@ async function documentsPanel(list) {
   const version = input(fields, "资料版本");
   version.value = "v1";
   const file = input(fields, "选择文件", "file");
-  file.accept = ".txt,.md,.csv";
+  file.accept = pdfOffered ? ".txt,.md,.csv,.pdf" : ".txt,.md,.csv";
+  if (pdfOffered) card.append(el("small", "可另选宿主已核准的文本 PDF，仅长期存储。逐页核对文字，不含扫描识别与版式保证。"));
   const retention = el("select", "");
   retention.setAttribute("aria-label", "保留方式");
   const modes = {long_term:"长期存储", temporary_study:"临时学习", pure_delegation:"纯代办"};
@@ -838,13 +841,28 @@ async function documentsPanel(list) {
     const selected = file.files[0];
     const kind = selected?.name.split(".").pop().toLowerCase();
     const valid = value => /^[a-zA-Z0-9_-]{1,80}$/.test(value);
-    if (!selected?.size || selected.size > 262144 || !["txt","md","csv"].includes(kind)
+    const pdf = pdfOffered && kind === "pdf";
+    if (pdf && retention.value !== "long_term") {
+      status.textContent = "PDF 仅支持长期存储，请核对保留方式。";
+      return;
+    }
+    if (!selected?.size || selected.size > 262144 || (!pdf && !["txt","md","csv"].includes(kind))
         || !valid(source.value) || !valid(version.value)) {
       status.textContent = "请选择合规文件，填写 1–80 位来源代号和版本。";
       return;
     }
-    const text = new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(await selected.arrayBuffer());
-    if (!pending) pending = {operation:"submit", kind, text, retention:retention.value,
+    const bytes = new Uint8Array(await selected.arrayBuffer());
+    if (file.files[0] !== selected || (pdf && retention.value !== "long_term")) return;
+    let payload;
+    if (pdf) {
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i+8192));
+      payload = {operation:"submit_pdf", pdf_base64:btoa(binary)};
+    } else {
+      payload = {operation:"submit", kind, retention:retention.value,
+        text:new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(bytes)};
+    }
+    if (!pending) pending = {...payload,
       source_label:source.value, version:version.value, request:crypto.randomUUID().replaceAll("-", ""),
       deadline:Math.floor(Date.now()/1000)+1800};
     await changeDoc(pending);
@@ -1248,7 +1266,6 @@ async function documentsPanel(list) {
     }
     card.append(row);
   }
-  const {documents} = await post({operation:"list", summary:true});
   const {versions} = await post({operation:"result_list"});
   const sources = new Map(documents.map(doc => [doc.task, doc]));
   function versionName(item) {
@@ -1325,8 +1342,9 @@ async function documentsPanel(list) {
         }
         if (await sha(encode(result.envelope)) !== doc.input_hash) throw Error();
         const original = JSON.parse(result.envelope);
-        const bytes = encode(original.text);
-        if (original.kind !== doc.kind || !["txt", "md", "csv"].includes(doc.kind) ||
+        const bytes = original.kind === "pdf" ? Uint8Array.from(atob(original.pdf_base64), c => c.charCodeAt(0))
+          : encode(original.text);
+        if (original.kind !== doc.kind || !["txt", "md", "csv", "pdf"].includes(doc.kind) ||
             bytes.length !== result.size || await sha(bytes) !== result.content_digest) throw Error();
         const url = URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"}));
         const link = el("a", "");
