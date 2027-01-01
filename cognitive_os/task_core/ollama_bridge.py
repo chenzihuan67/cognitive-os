@@ -7,10 +7,11 @@ Core resource leases on uncertain outcomes until explicit owner confirm_stopped.
 """
 from http.client import HTTPConnection, HTTPException
 import json
+import re
 from uuid import uuid4
 from types import SimpleNamespace
 
-from . import Core, check_hash, digest, identifier, inspection, installation
+from . import Core, check_hash, digest, fetch, identifier, inspection, installation, integer
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_key
 
 PULL_NODE = "local-ollama-installer"
@@ -37,7 +38,6 @@ def _layer_sizes(raw, expected_digest, expected_size):
     """No aggregate byte estimate unless a verified complete manifest is present."""
     if raw is None:
         return {}
-    from . import integer
     from ..studio_install import descriptors
     integer(expected_size)
     if type(raw) is not bytes or digest(raw) != expected_digest:
@@ -127,9 +127,62 @@ class OllamaBridge:
             found = True
         if not found and not allow_absent:
             raise UnconfirmedVersion("missing local model")
+        return found
+
+    def pull_selected(self, core, selected, *, confirmed, stop):
+        """Trusted local host only. Never replay a claimed attempt or skip a blocked head."""
+        if (not isinstance(core, Core) or confirmed is not True or not callable(stop)
+                or type(selected) is not list or not 1 <= len(selected) <= 5):
+            raise PermissionError("explicit bounded pull selection required")
+        queue = []
+        targets = set()
+        with inspection.readonly(core.path) as db:
+            previous = 0
+            for item in selected:
+                if type(item) is not dict or set(item) != {"task", "model", "digest", "revision", "fingerprint"}:
+                    raise ValueError("unexpected pull selection")
+                task, model, expected = item["task"], item["model"], item["digest"]
+                identifier(task)
+                integer(item["revision"])
+                pin = pull_pin(model, expected)
+                key = catalog_key(model)
+                if (not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*:[a-z0-9][a-z0-9_.-]*", model)
+                        or key in targets or key.endswith((":cloud", "-cloud"))):
+                    raise ValueError("duplicate or nonlocal model")
+                targets.add(key)
+                row, spec = fetch(db, task)
+                position = db.execute("SELECT rowid FROM tasks WHERE id=?", (task,)).fetchone()[0]
+                raw = json.dumps(dict(model=model, digest=expected), sort_keys=True).encode()
+                if (position <= previous or row["state"] not in ("queued", "waiting_resource")
+                        or row["current_attempt"] is not None or spec["capability"] != installation.CAPABILITY
+                        or row["fingerprint"] != item["fingerprint"] or row["revision"] != item["revision"]
+                        or spec["input_hash"] != digest(raw) or spec["parent"] or spec["dependencies"]):
+                    raise PermissionError("stale or ineligible pull")
+                core._grant(db, row, PULL_NODE, pin)
+                previous = position
+                queue.append((task, model, expected, raw, row["revision"]))
+        review = []
+        reason = "complete"
+        for task, model, expected, raw, revision in queue:
+            if stop() is not False:
+                reason = "stopped"
+                break
+            if engine_busy(core.path):
+                reason = "engine_busy"
+                break
+            if self._verify_model_digest(model, expected, allow_absent=True):
+                reason = "already_present"
+                break
+            result = self.pull_task(core, task, model=model, expected_digest=expected,
+                                    input_bytes=raw, expected_revision=revision, require_absent=True)
+            if not result or result["state"] != "review":
+                reason = "not_claimed"
+                break
+            review.append(task)
+        return dict(review=review, remaining=[q[0] for q in queue[len(review):]], reason=reason)
 
     def pull_task(self, core, task, *, model, expected_digest, input_bytes, hook=None,
-                  manifest_bytes=None, expected_size=None):
+                  manifest_bytes=None, expected_size=None, expected_revision=None, require_absent=False):
         """Stream Ollama /api/pull under model.install.v1 leases, stopping at review."""
         if not isinstance(core, Core):
             raise ValueError("expected Core")
@@ -137,7 +190,8 @@ class OllamaBridge:
         if input_bytes != json.dumps({"model": model, "digest": expected_digest}, sort_keys=True).encode():
             raise ValueError("pull input does not identify pinned model")
         sizes = _layer_sizes(manifest_bytes, expected_digest, expected_size)
-        ticket = core.claim(task, PULL_NODE, pin, capability="model.install.v1")
+        ticket = core.claim(task, PULL_NODE, pin, capability="model.install.v1",
+                            expected_revision=expected_revision)
         if ticket is None:
             return None
         session = uuid4().hex
@@ -146,7 +200,9 @@ class OllamaBridge:
         try:
             report = installation.reporter(core, ticket)
             report("manifest_check")
-            self._verify_model_digest(model, expected_digest, allow_absent=True)
+            present = self._verify_model_digest(model, expected_digest, allow_absent=True)
+            if require_absent and present:
+                raise UnconfirmedVersion("inventory changed after selection")
             if not core.dispatch_current(ticket, PULL_NODE, pin):
                 raise PermissionError("pull no longer authorized")
             conn = HTTPConnection(self.host, self.port, timeout=self.timeout)

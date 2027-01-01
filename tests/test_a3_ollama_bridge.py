@@ -31,6 +31,9 @@ class _FakeOllamaState:
         self.requests = []
         self.snapshots = []
         self.on_tags = None
+        self.inventory = None
+        self.pulled = []
+        self.interrupt_model = None
 
 
 def _make_handler(state):
@@ -58,6 +61,9 @@ def _make_handler(state):
                 state.on_tags()
             if state.snapshots:
                 return self._send_json(200, state.snapshots.pop(0))
+            if state.inventory is not None:
+                return self._send_json(200, {"models": [
+                    dict(name=k, model=k, digest=v) for k, v in state.inventory.items()]})
             return self._send_json(200, {"models": [{"name": state.model, "model": state.model,
                                                       "digest": "sha256:" + state.tag_digest}]})
 
@@ -65,7 +71,9 @@ def _make_handler(state):
             state.requests.append(self.path)
             req = self._json()
             if self.path == "/api/pull":
-                if req.get("model") != state.model or state.pull_mode == "http500":
+                if state.inventory is not None:
+                    state.pulled.append(req["model"])
+                elif req.get("model") != state.model or state.pull_mode == "http500":
                     return self._send_json(500, {"error": "engine failure"})
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-ndjson")
@@ -79,9 +87,11 @@ def _make_handler(state):
                     lines = state.lines
                 elif state.pull_mode == "stream_error":
                     lines.append({"error": "connection reset"})
-                elif state.pull_mode == "truncated":
+                elif state.pull_mode == "truncated" or req["model"] == state.interrupt_model:
                     pass
                 else:
+                    if state.inventory is not None:
+                        state.inventory[req["model"]] = state.expected_digest
                     lines.extend([
                         {"status": "verifying sha256 digest"},
                         {"status": "success"},
@@ -142,6 +152,70 @@ class A3OllamaBridgeTests(unittest.TestCase):
             "ollama_infer_v1", "gpu.text.v1", "inf_" + req_id, digest(prompt), self.until))
         self.core.authorize("owner", task, INFER_NODE, infer_pin(self.model, self.digest), self.until)
         return task, prompt
+
+    def _batch(self):
+        self.state.inventory = {}
+        selected = []
+        for i in range(5):
+            self.model = f"synthetic{i}:1b"
+            task, _ = self._ready_pull(f"batch{i}")
+            with inspection.readonly(self.core.path) as db:
+                fp, rev = db.execute("SELECT fingerprint,revision FROM tasks WHERE id=?", (task,)).fetchone()
+            selected.append(dict(task=task, model=self.model, digest=self.digest, revision=rev, fingerprint=fp))
+        return selected
+
+    def test_batch_disconnect_and_explicit_resume_untouched_only(self):
+        items = self._batch()
+        models = [i["model"] for i in items]
+        tasks = [i["task"] for i in items]
+        self.state.interrupt_model = models[1]
+        run = dict(confirmed=True, stop=lambda: False)
+        with self.assertRaisesRegex(ValueError, "without success"):
+            self.bridge.pull_selected(self.core, items, **run)
+        self.assertEqual(self.state.pulled, models[:2])
+        reopened = Core(self.config, "owner")
+        self.assertEqual([reopened.status("owner", t)["state"] for t in tasks],
+                         ["review", "unknown", "queued", "queued", "queued"])
+        before = list(self.state.requests)
+        self.assertEqual(self.bridge.pull_selected(reopened, items[2:], **run)["reason"], "engine_busy")
+        self.assertEqual(self.state.requests, before)
+        attempt = reopened.status("owner", tasks[1])["current_attempt"]
+        record = reopened.attempt_record("owner", tasks[1], attempt)
+        reopened.confirm_stopped("owner", tasks[1], attempt, session=record["session_ref"],
+                                 evidence_hash=digest(b"fixture stopped"), verified_stopped=True)
+        with self.assertRaises(PermissionError):
+            self.bridge.pull_selected(reopened, items, **run)
+        self.assertEqual(self.bridge.pull_selected(reopened, items[2:], **run),
+                         dict(reason="complete", review=tasks[2:], remaining=[]))
+        self.assertEqual(self.state.pulled, models)
+
+    def test_batch_preflight_and_stop(self):
+        items = self._batch()
+        for selection, consent in [(items, False), (items[::-1], True), (items + items, True),
+                                   (items[:4]+[items[0]], True),
+                                   ([dict(items[0], model="external.invalid/model:1b")], True),
+                                   ([dict(items[0], model="model:1b-cloud")], True),
+                                   (items[:4]+[dict(items[4], fingerprint="0"*64)], True)]:
+            with self.assertRaises((ValueError, PermissionError)):
+                self.bridge.pull_selected(self.core, selection, confirmed=consent, stop=lambda: False)
+        self.assertFalse(self.state.requests)
+        self.state.inventory[items[0]["model"]] = self.digest
+        self.assertEqual(self.bridge.pull_selected(self.core, items, confirmed=True,
+                                                   stop=lambda: False)["reason"], "already_present")
+        self.state.inventory.clear()
+        result = self.bridge.pull_selected(self.core, items, confirmed=True, stop=lambda: bool(self.state.pulled))
+        self.assertEqual(result, dict(reason="stopped", review=[items[0]["task"]],
+                                      remaining=[i["task"] for i in items[1:]]))
+        self.assertEqual(self.state.pulled, [items[0]["model"]])
+
+    def test_batch_grant_changed_during_inventory(self):
+        items = self._batch()
+        first = items[0]
+        self.state.on_tags = lambda: self.core.authorize(
+            "owner", first["task"], PULL_NODE, pull_pin(first["model"], self.digest), self.until)
+        with self.assertRaisesRegex(PermissionError, "stale grant revision"):
+            self.bridge.pull_selected(self.core, items, confirmed=True, stop=lambda: False)
+        self.assertFalse(self.state.pulled)
 
     def test_layer_totals_are_pinned_not_per_layer_and_persist_after_disconnect(self):
         small = {"digest": "sha256:" + "1"*64, "size": 20}
