@@ -424,7 +424,7 @@ def _rule_source(path, item):
     return source, term, alias
 
 
-def _compare(path, item, *, focus=None, excluded=(), past_contexts=()):
+def _compare(path, item, *, focus=None, excluded=(), past_contexts=(), scopes=None):
     """One local, explicit comparison. No edits to the index or future queries."""
     from . import document_domain as docs
     source, term, alias = _rule_source(path, item)
@@ -450,6 +450,13 @@ def _compare(path, item, *, focus=None, excluded=(), past_contexts=()):
             if focus is not None and (term in text or focus.casefold() not in text):
                 continue
             if past_contexts and not past_contexts.isdisjoint(_context_keys(example, alias)):
+                continue
+            if scopes is not None:
+                # Retain at most 21 matches per phrase and no source text.
+                if term not in text:
+                    for phrase, bucket in scopes.items():
+                        if len(bucket) <= 20 and phrase in text:
+                            bucket.append(identity)
                 continue
             result = baseline if term in text else extra
             if len(result) < 21:
@@ -964,14 +971,32 @@ def _check_hit(path, item, args):
                 selection_correct=dict(bigrams=result["correct"], words=words["correct"]))
 
 
+def _goal_phrases(content, alias):
+    """Keep literal goal words and adjacent Han pairs. Never infer new goal text."""
+    choices = {}
+    for match in re.finditer(r"[㐀-鿿]+|[^\W_㐀-鿿]+", content):
+        word = match[0]
+        fragments = [word] if 2 <= len(word) <= 80 else []
+        if re.match(r"[㐀-鿿]", word):
+            fragments.extend(word[i:i+2] for i in range(len(word)-1))
+        for phrase in fragments:
+            key = phrase.casefold()
+            if key != alias:
+                choices.setdefault(key, phrase)
+            if len(choices) == 64:
+                return choices
+    return choices
+
+
 def _next_example(path, item, args):
     """One owner-triggered query by committee. Never save an inferred label."""
     goal = read_entry(path, args["goal"])
-    focus = args["focus"]
+    suggest = args["operation"] == "suggest_focus"
+    focus = None if suggest else args["focus"]
     if (goal["kind"] != "owner_goal" or goal["status"] != "active"
             or goal["entry_digest"] != args["goal_digest"]):
         raise PermissionError("active goal version required")
-    if (type(focus) is not str or not 1 <= len(focus.strip()) <= 80 or focus != focus.strip()
+    if not suggest and (type(focus) is not str or not 1 <= len(focus.strip()) <= 80 or focus != focus.strip()
             or focus.casefold() not in goal["content"].casefold()):
         raise ValueError("choose a literal phrase from this goal")
     labels = item["feedback"]["labels"]
@@ -980,6 +1005,20 @@ def _next_example(path, item, args):
         prior, contexts = _past_training(db, path, item)
     for hit in hits.values():
         contexts.update(_context_keys(hit["text"], item["retrieval"]["alias"].casefold()))
+    if suggest:
+        phrases = _goal_phrases(goal["content"], item["retrieval"]["alias"].casefold())
+        scopes = {phrase: [] for phrase in phrases}
+        _compare(path, item, scopes=scopes, past_contexts=contexts,
+                 excluded=prior | {h["content_digest"] for h in hits.values()})
+        with inspection.selecting(path):
+            for record in (item, goal):
+                if read_entry(path, record["id"])["entry_digest"] != record["entry_digest"]:
+                    raise PermissionError("goal or interpretation changed")
+        options = [dict(focus=phrases[key], matches=len(rows), originals=len(set(rows)))
+                   for key, rows in scopes.items() if 0 < len(rows) <= 20]
+        options.sort(key=lambda opt: (-opt["originals"], opt["matches"], -len(opt["focus"])))
+        return dict(choices=options[:8], checked=len(scopes), broad=sum(len(v)>20 for v in scopes.values()),
+                    automatic_application=False)
     # Keep all verified training examples even if they do not contain the
     # goal phrase. Bound only the new alias-only matches in the chosen scope.
     sample = _compare(path, item, focus=focus, past_contexts=contexts,
@@ -1298,13 +1337,14 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "nested_selection", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "nested_selection", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "suggest_focus", "next_example", "label_example", "review_label", "past_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["past_label"] = ("version", "previous", "position")
         extra["review_label"] = ("position",)
         extra["correct_label"] = ("position", "relevant", "content_digest", "confirmed", "reason")
         extra["stop_feedback"] = ("reason", "confirmed")
         extra["restore_note"] = ("target", "reason", "confirmed")
+        extra["suggest_focus"] = ("goal", "goal_digest")
         extra["next_example"] = ("goal", "goal_digest", "focus")
         extra["label_example"] = extra["next_example"] + (
             "task", "index", "artifact_digest", "sample_digest", "confirmed", "relevant", "reason")
@@ -1340,7 +1380,7 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "nested_selection", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
+        if op in ("reuse_alias", "nested_selection", "evaluate_alias", "evaluate_sample", "compare_sample", "compare_draft", "check_draft", "check_hit", "evaluate_hit", "append_hit", "suggest_focus", "next_example", "label_example", "review_label", "correct_label"):
             saved = item.get("feedback", {})
             if saved.get("method") not in SAVED_METHODS:
                 raise PermissionError("no active saved feedback")
@@ -1350,7 +1390,7 @@ def command(path, args):
                 return _review_label(path, item, args)
             if op == "label_example":
                 return _label_example(path, item, args)
-            if op == "next_example":
+            if op in ("next_example", "suggest_focus"):
                 return _next_example(path, item, args)
             if op in ("check_hit", "evaluate_hit", "append_hit"):
                 return _check_hit(path, item, args)

@@ -4379,6 +4379,36 @@ async function documentsPanel(list, revisions) {
               if (stamp === serial) suggestion.textContent = "未能核对，候选或目标可能已变，请检查目标原词、目标版本和已存标注，重新查找。超过 20 处时请改用更具体的目标原词。";
             }
           }
+          button(next, "查找可用的目标原词", async () => {
+            if (!canLeaveSample()) return;
+            const stamp = ++serial;
+            const g = goals.find(x => x.id === target.value);
+            if (!g) {
+              suggestion.textContent = "请先选择有效目标。";
+              return;
+            }
+            suggestion.textContent = "正在本机核对原词和长期资料…";
+            try {
+              const data = await request("sourceNote", {operation:"suggest_focus", ...ref,
+                goal:g.id, goal_digest:g.entry_digest});
+              if (serial !== stamp) return;
+              suggestion.replaceChildren(el("small", "核对 " + data.checked + " 个目标原词，" + data.broad +
+                " 个超过 20 处。最多检查前 64 个词串和相邻汉字对，跳过别名本身。优先列出覆盖原件较多的 8 个范围。命中不保证存在分歧。"));
+              if (!data.choices.length) suggestion.append(el("small", "没有合适的范围，请手填目标中的原词。"));
+              for (const scope of data.choices) {
+                button(suggestion, "选用「" + scope.focus + "」 · " + scope.originals + " 份原件，" +
+                  scope.matches + " 处", async () => {
+                    if (serial !== stamp) return;
+                    focus.value = scope.focus;
+                    focus.dispatchEvent(new Event("input"));
+                    focus.focus();
+                  });
+              }
+              focusSection(suggestion);
+            } catch {
+              if (serial === stamp) suggestion.textContent = "无法核对目标范围，请刷新检查目标与标注版本。";
+            }
+          });
           button(next, "建议下一条", () => suggest());
           next.append(suggestion);
           row.append(next);

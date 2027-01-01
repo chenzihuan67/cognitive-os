@@ -637,7 +637,7 @@ class Retrieval(unittest.TestCase):
                        relevant="cat" in h["text"]) for h in sample["additional"]]
         saved = self.post(operation="save_alias", labels=labels, sample_digest=sample["sample_digest"],
                           reason="冻结", confirmed=True, **ref)
-        goal = self.post(operation="goal_create", content="检查 IR 的 cat 和 zebra 样本", exit_rule="复核后停止",
+        goal = self.post(operation="goal_create", content="检查 IR 的 cat 和 zebra 样本 unrelated", exit_rule="复核后停止",
                          reason="练习", confirmed=True)
         cmd = dict(operation="next_example", id=rule["id"], expected=saved["entry_digest"],
                    goal=goal["id"], goal_digest=goal["entry_digest"], focus="IR")
@@ -659,6 +659,22 @@ class Retrieval(unittest.TestCase):
         self.accept("many", "\n".join("IR unrelated"+str(i) for i in range(21)), units=21)
         with self.assertRaisesRegex(ValueError, "narrow"):
             self.post(**cmd)
+        scopes = {k: v for k, v in cmd.items() if k != "focus"}
+        scopes["operation"] = "suggest_focus"
+        before = self.core.path.read_bytes()
+        with patch.object(docs, "_records", wraps=docs._records) as scan:
+            preview = self.post(**scopes)
+            self.assertEqual(scan.call_count, 1)
+        self.assertEqual(self.core.path.read_bytes(), before)
+        self.assertEqual(preview["choices"], [dict(focus="cat", matches=2, originals=2),
+                                               dict(focus="zebra", matches=1, originals=1)])
+        self.assertEqual(preview["broad"], 1)
+        self.assertFalse(preview["automatic_application"])
+        self.assertNotIn("doglongalphas", str(preview))
+        self.assertIn("光谱", cognition._goal_phrases("检查红外光谱IR", "ir"))
+        self.assertEqual(len(cognition._goal_phrases(" ".join(f"t{i}" for i in range(100)), "ir")), 64)
+        with self.assertRaises(PermissionError):
+            self.post(**dict(scopes, goal_digest="0"*64))
         cmd["focus"] = "zebra"
         narrower = self.post(**cmd)
         hit = narrower["candidate"]
@@ -673,6 +689,10 @@ class Retrieval(unittest.TestCase):
         self.assertEqual(updated["feedback"]["labels"][-1]["task"], hit["task"])
         self.assertEqual(updated["feedback"]["goal"]["digest"], goal["entry_digest"])
         cmd["expected"] = updated["entry_digest"]
+        with self.assertRaises(PermissionError):
+            self.post(**scopes)
+        scopes["expected"] = updated["entry_digest"]
+        self.assertEqual([r["focus"] for r in self.post(**scopes)["choices"]], ["cat"])
         self.assertIsNone(self.post(**cmd)["candidate"])
         original = cognition._compare
 
@@ -685,6 +705,8 @@ class Retrieval(unittest.TestCase):
             self.post(**cmd)
         with self.assertRaises(PermissionError):
             self.post(**cmd)
+        with self.assertRaises(PermissionError):
+            self.post(**scopes)
 
     def test_start_explicit_selection_in_large_library_without_replacing_saved_examples(self):
         from unittest.mock import patch
