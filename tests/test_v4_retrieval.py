@@ -435,10 +435,28 @@ class Retrieval(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.post(**dict(cmd, focus="not in goal"))
         self.assertEqual(cognition.read_entry(self.core.path, rule["id"]), saved)
+        self.accept("many", "\n".join("IR unrelated"+str(i) for i in range(21)), units=21)
+        with self.assertRaisesRegex(ValueError, "narrow"):
+            self.post(**cmd)
+        cmd["focus"] = "zebra"
+        narrower = self.post(**cmd)
+        hit = narrower["candidate"]
+        self.assertEqual(hit["source_label"], "uncertain")
+        self.assertEqual(narrower["eligible"], 1)
+        self.assertNotEqual(narrower["sample_digest"], result["sample_digest"])
+        action = dict(cmd, operation="label_example", confirmed=True, reason="特定目标",
+                      **{k:hit[k] for k in ("task", "index", "artifact_digest")}, relevant=False)
+        with self.assertRaises(PermissionError):
+            self.post(**action, sample_digest=result["sample_digest"])
+        updated = self.post(**action, sample_digest=narrower["sample_digest"])
+        self.assertEqual(updated["feedback"]["labels"][-1]["task"], hit["task"])
+        self.assertEqual(updated["feedback"]["goal"]["digest"], goal["entry_digest"])
+        cmd["expected"] = updated["entry_digest"]
+        self.assertIsNone(self.post(**cmd)["candidate"])
         original = cognition._compare
 
-        def exit_during_scan(path, item):
-            result = original(path, item)
+        def exit_during_scan(path, item, **kwargs):
+            result = original(path, item, **kwargs)
             self.post(operation="goal_exit", id=goal["id"], expected=goal["entry_digest"],
                       reason="结束", confirmed=True)
             return result

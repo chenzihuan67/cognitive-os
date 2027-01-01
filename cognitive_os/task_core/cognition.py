@@ -397,12 +397,12 @@ def _rule_source(path, item):
     return source, term, alias
 
 
-def _compare(path, item):
+def _compare(path, item, *, focus=None, excluded=()):
     """One local, explicit comparison. No edits to the index or future queries."""
     from . import document_domain as docs
     source, term, alias = _rule_source(path, item)
     baseline, extra = [], []
-    seen = {source["content_digest"]}
+    seen = {source["content_digest"], *excluded}
     duplicates = 0
     for doc in docs.list_documents(path):
         if (doc["state"] != "accepted" or doc["retention"] != "long_term"
@@ -419,6 +419,8 @@ def _compare(path, item):
             example = _example_text(doc, unit)
             text = example.casefold()
             if term not in text and alias not in text:
+                continue
+            if focus is not None and (term in text or focus.casefold() not in text):
                 continue
             result = baseline if term in text else extra
             if len(result) < 21:
@@ -694,11 +696,17 @@ def _next_example(path, item, args):
     if (type(focus) is not str or not 1 <= len(focus.strip()) <= 80 or focus != focus.strip()
             or focus.casefold() not in goal["content"].casefold()):
         raise ValueError("choose a literal phrase from this goal")
-    sample = _compare(path, item)
-    if sample["truncated"]:
-        raise ValueError("incomplete sample")
-    hits = {(h["task"], h["index"]): h for h in sample["additional"]}
     labels = item["feedback"]["labels"]
+    with inspection.readonly(path) as db:
+        hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
+    # Keep all verified training examples even if they do not contain the
+    # goal phrase. Bound only the new alias-only matches in the chosen scope.
+    sample = _compare(path, item, focus=focus, excluded={h["content_digest"] for h in hits.values()})
+    if sample["truncated"]:
+        raise ValueError("narrow the goal phrase")
+    hits.update({(h["task"], h["index"]): h for h in sample["additional"]})
+    stamp = digest(json.dumps([item["entry_digest"], goal["entry_digest"], focus,
+                               sample["sample_digest"]], sort_keys=True).encode())
 
     def votes(words):
         trial = _classify(item, hits, labels, whole_words=words)
@@ -717,7 +725,7 @@ def _next_example(path, item, args):
             continue
         priority = 0 if None not in (a, b) else 1 if a != b else 2
         choices.append((priority, hit["input_hash"], hit["index"], key))
-    result = dict(candidate=None, eligible=len(choices), sample_digest=sample["sample_digest"],
+    result = dict(candidate=None, eligible=len(choices), sample_digest=stamp,
                   automatic_application=False)
     if choices:
         priority, _, _, key = min(choices)
@@ -741,7 +749,9 @@ def _label_example(path, item, args):
         raise PermissionError("suggestion changed")
     label = {k: args[k] for k in ("task", "index", "artifact_digest", "relevant")}
     labels = [*item["feedback"]["labels"], label]
-    _trial(path, item, labels, result["sample_digest"])
+    with inspection.readonly(path) as db:
+        hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
+    _classify(item, hits, labels, validate_only=True)
     goal = dict(id=args["goal"], digest=args["goal_digest"])
     return _revise(path, item, dict(args, content=item["content"]), goal=goal,
                    feedback=dict(method=CELL_METHOD, labels=labels, goal=goal))

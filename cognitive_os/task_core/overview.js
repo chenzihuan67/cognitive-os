@@ -2672,7 +2672,7 @@ async function documentsPanel(list) {
           row.append(reused);
           const next = el("details", "");
           next.append(el("summary", "按目标找待复核样本"), el("small",
-            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录，核对原件后可单独补标。"));
+            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。排除定义和训练原件后，最多核对 20 处含该词的别名新命中。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录，核对原件后可单独补标。"));
           const choices = {"":"请选择有效目标"};
           for (const g of goals) if (g.status === "active") choices[g.id] = g.content;
           const target = options(next, "复核目标", choices);
@@ -2711,6 +2711,12 @@ async function documentsPanel(list) {
                 const cited = await post({operation:"cite", task:hit.task, index:hit.index,
                   input_hash:hit.input_hash, artifact_digest:hit.artifact_digest});
                 if (stamp !== serial) return;
+                if (selected.length >= 20 || edits.length >= 32) {
+                  review.replaceChildren(el("small", "原件 SHA-256 " + cited.content_digest),
+                    el("p", JSON.stringify(cited.original)),
+                    el("small", "已到标注或修订上限。本次只能核对，无法补标。"));
+                  return;
+                }
                 review.replaceChildren(el("small", "原件 SHA-256 " + cited.content_digest),
                   el("p", JSON.stringify(cited.original)),
                   el("small", "将保留已有标注并新增一条。此原件此后属于训练样本，不能再作独立测试。"));
@@ -2744,7 +2750,7 @@ async function documentsPanel(list) {
               });
               suggestion.append(review);
             } catch {
-              if (stamp === serial) suggestion.textContent = "未能核对，请检查目标原词、目标版本、已存标注和样本范围。";
+              if (stamp === serial) suggestion.textContent = "未能核对，请检查目标原词、目标版本和已存标注。超过 20 处时请改用更具体的目标原词。";
             }
           });
           next.append(suggestion);

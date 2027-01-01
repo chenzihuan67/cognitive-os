@@ -16,6 +16,9 @@ def main():
         contexts = ("ranking query", "ranking index", "红外信号", "红外光谱")
         for i, text in enumerate(contexts):
             env.accept(f"sample{i}", "IR " + text)
+        env.accept("unseen", "IR zebra")
+        env.post(operation="goal_create", content="检查 IR zebra", exit_rule="核对后停止",
+                 confirmed=True, reason="样本歧义")
         OwnerFixture.start(env)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
@@ -58,6 +61,23 @@ def main():
                 panel.get_by_label("含别名的草稿片段").fill("IR ranking new")
                 panel.get_by_role("button", name="核对草稿用词").click()
                 expect(panel).to_contain_text("可考虑写出全称")
+                panel.get_by_text("按目标找待复核样本", exact=True).click()
+                panel.get_by_label("复核目标").select_option(index=1)
+                focus = panel.get_by_label("目标中的原词")
+                focus.fill("IR")
+                suggest = panel.get_by_role("button", name="建议下一条")
+                suggest.click()
+                expect(panel).to_contain_text("改用更具体的目标原词")
+                focus.fill("zebra")
+                suggest.click()
+                expect(panel).to_contain_text("一种方法不确定 · unseen")
+                panel.get_by_role("button", name="核对推荐样本原件").click()
+                panel.get_by_label("我的相关性判断").select_option("no")
+                panel.get_by_label("补标理由", exact=True).fill("未见上下文另作判断")
+                panel.get_by_label("已核对原件，同意长期追加这一条标注").check()
+                panel.get_by_role("button", name="追加到已存标注").click()
+                expect(panel).to_contain_text("已长期保存 5 条标注")
+                expect(panel).to_contain_text("上次补标所用目标仍有效")
             finally:
                 browser.close()
     finally:
