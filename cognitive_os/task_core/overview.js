@@ -28,6 +28,8 @@ const labels = {waiting_authorization:"待授权", waiting_resource:"等待资�
 
 let draft;
 let selectedProject = null;
+// In-memory, per project. Pending requests remain separately bound to their original ID.
+const calculationInputs = new Map();
 let chatDraft = {text:"", model:"__auto__", parent:null, pending:null};
 let busy = false;
 function el(tag, text, cls="") {
@@ -88,12 +90,17 @@ async function request(action, args) {
   return response.json();
 }
 async function change(args) {
+  const scope = args.project || null;
+  const submitted = calculationInputs.get(scope);
   const answer = await request("cpuTask", args);
-  if (args.operation === "submit") draft = undefined;
+  if (args.operation === "submit") {
+    if (submitted === calculationInputs.get(scope)) calculationInputs.delete(scope);
+    draft = undefined;
+  }
   await reload();
   if (answer.task && rows.children.length) status.textContent = labels[answer.state] || answer.state;
 }
-function projectPicker(list, projects) {
+function projectPicker(list, projects, tasks) {
   const card = el("article", "", "card");
   card.id = "projectPicker";
   const selected = projects.find(p => p.project === selectedProject);
@@ -123,6 +130,10 @@ function projectPicker(list, projects) {
     if (selected.blocked.length) card.append(el("small", "还有 " + selected.blocked.length + " 项需要处理，暂不能结项。"));
     else if (selected.state === "open") {
       button(card, "核对并结项", async () => {
+        if (calculationInputs.has(selected.project)) {
+          status.textContent = "此项目仍有未提交的计算，请先提交或清空输入。";
+          return;
+        }
         if (draft || !window.confirm("结项后该项目只读，仍可找回已验收成果。确认结项？")) return;
         await request("cpuTask", {operation:"close_project", project:selected.project, seal:selected.seal, confirmed:true});
         await reload();
@@ -134,6 +145,45 @@ function projectPicker(list, projects) {
         () => choose(p.project));
     }
   }
+  const accepted = tasks.filter(t => t.owner_project && t.state === "accepted");
+  if (accepted.length) {
+    const archive = el("details", "");
+    archive.id = "projectResults";
+    archive.append(el("summary", "查找全部项目的已验收计算 · " + accepted.length + " 项"),
+      el("small", "仅显示项目与任务编号。请进入所属项目核对原单和下载。"));
+    const query = field(archive, "按项目或任务编号查找");
+    query.inputMode = "text";
+    const matches = el("div", "", "row");
+    function search() {
+      const term = query.value.trim().toLowerCase();
+      matches.replaceChildren();
+      let count = 0;
+      for (const task of accepted) {
+        if (!task.owner_project.includes(term) && !task.id.includes(term)) continue;
+        count++;
+        const entry = el("div", "", "row");
+        entry.append(el("small", "项目 " + task.owner_project + " · 任务 " + task.id));
+        button(entry, "定位到原单", async () => {
+          if (draft) {
+            status.textContent = "请先核对或清空待确认的计算请求。";
+            return;
+          }
+          await choose(task.owner_project);
+          const target = rows.querySelector('[data-calculation="' + task.id + '"]');
+          if (!target || target.dataset.state !== "accepted") return;
+          target.tabIndex = -1;
+          target.focus();
+          target.scrollIntoView({block:"center"});
+        });
+        matches.append(entry);
+      }
+      if (!count) matches.append(el("small", "没有匹配的已验收计算。"));
+    }
+    query.oninput = search;
+    archive.append(matches);
+    archive.addEventListener("toggle", () => { if (archive.open) search(); });
+    card.append(archive);
+  }
   list.append(card);
   return selected;
 }
@@ -143,10 +193,17 @@ function composer(list) {
   const fields = el("div", "", "fields");
   const left = field(fields, "被减数");
   const right = field(fields, "减数");
-  const hint = el("small", "只登记任务。授权、执行和验收需要分别确认。");
+  const scope = selectedProject;
+  const saved = calculationInputs.get(scope);
+  if (saved) [left.value, right.value] = saved;
+  left.oninput = right.oninput = () => {
+    if (left.value || right.value) calculationInputs.set(scope, [left.value, right.value]);
+    else calculationInputs.delete(scope);
+  };
+  const hint = el("small", "只登记任务。切换项目时保留本页未提交输入，关闭或重载页面后清除。");
   form.append(fields, hint);
   if (draft) {
-    [left.value, right.value] = draft.values.map(String);
+    if (!saved) [left.value, right.value] = draft.values.map(String);
     hint.textContent = "待核对请求 " + draft.request + "。相同请求不会重复登记。";
   }
   button(form, "提交差值计算", async () => {
@@ -160,6 +217,7 @@ function composer(list) {
   }, "primary");
   button(form, "清空本次输入", () => {
     draft = undefined;
+    calculationInputs.delete(scope);
     left.value = right.value = "";
     hint.textContent = "已清空。已登记的任务仍保留。";
   });
@@ -1231,7 +1289,7 @@ async function reload() {
     }
     if (dialogueRoom) await loadRoom(dialoguePanel, "dialoguePanel", "对话");
     if (documentRoom) await loadRoom(documentsPanel, "documentPanel", "资料与引用");
-    const selected = enabled && Array.isArray(data.projects) ? projectPicker(list, data.projects) : null;
+    const selected = enabled && Array.isArray(data.projects) ? projectPicker(list, data.projects, data.tasks) : null;
     if (enabled && selected?.state !== "closed") composer(list);
     const visible = selected ? data.tasks.filter(t => t.owner_project === selected.project) : data.tasks;
     if (data.workbench) {
@@ -1268,6 +1326,7 @@ async function reload() {
       }
       if (enabled && task.cpu_difference === true) {
         item.dataset.state = task.state;
+        item.dataset.calculation = task.id;
         if (task.owner_project && !selected) {
           button(item, "打开所属项目", async () => {
             if (draft) throw Error();
