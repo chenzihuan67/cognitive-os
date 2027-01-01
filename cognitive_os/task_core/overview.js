@@ -1930,10 +1930,6 @@ async function documentsPanel(list) {
         }
         const result = await request("sourceNote", {operation:"note_bundle", refs, confirmed:true});
         const bytes = new TextEncoder().encode(result.payload);
-        async function sha(data) {
-          const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-          return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
-        }
         if (await sha(bytes) !== result.digest) throw Error();
         const same = checkOnly && await sha(await file.arrayBuffer()) === result.digest;
         if (stamp !== version) return;
@@ -2543,6 +2539,42 @@ async function documentsPanel(list) {
     library.ontoggle = phrase.oninput = mode.onchange = state.onchange = () => renderIndex();
     card.insertBefore(library, fields);
   }
+  async function sha(data) {
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
+  }
+  async function checkedResult(item) {
+    const checked = await post({operation:"result_download", id:item.id});
+    if (checked.digest !== item.id || await sha(new TextEncoder().encode(checked.payload)) !== item.id) throw Error();
+    const body = JSON.parse(checked.payload);
+    if (body.report.task !== item.task || body.report_digest !== item.report_digest ||
+        body.number !== item.number || body.previous !== item.previous ||
+        body.restored_from !== item.restored_from) throw Error();
+    return checked;
+  }
+  async function changeResult(args) {
+    let receipt;
+    try {
+      await post(args);
+    } catch {
+      const current = (await post({operation:"result_list"})).versions;
+      if (args.operation === "result_withdraw") {
+        if (!current.some(v => v.id === args.id && v.withdrawn)) throw Error();
+        receipt = "已回查撤回状态";
+      } else {
+        const restore = args.operation === "result_restore";
+        const source = restore ? versions.find(v => v.id === args.id) : args;
+        const match = current.find(v => !v.withdrawn && v.previous === args.previous &&
+          v.task === source.task && v.report_digest === source.report_digest &&
+          v.restored_from === (restore ? args.id : undefined));
+        if (!match) throw Error();
+        await checkedResult(match);
+        receipt = (restore ? "已回查另存结果" : "已回查保存结果") + " · " + versionName(match);
+      }
+    }
+    await reload();
+    if (receipt && rows.querySelector("#documentPanel")) status.textContent = receipt + "。未重发。";
+  }
   function versionName(item) {
     const source = sources.get(item.task);
     return "成果 " + item.series.slice(0, 10) + " · 第 " + item.number + " 版 · " +
@@ -2565,12 +2597,11 @@ async function documentsPanel(list) {
           button(row, "沿用此版另存新版", async () => {
             if (window.confirm(versionName(item) + "。将其内容另存为第 " + (head.number + 1) +
                 " 版，已撤回版本仍不可下载。确认另存？"))
-              await changeDoc({operation:"result_restore", id:item.id, previous:head.id, confirmed:true});
+              await changeResult({operation:"result_restore", id:item.id, previous:head.id, confirmed:true});
           });
         }
         button(row, "下载此版", async () => {
-          const checked = await post({operation:"result_download", id:item.id});
-          if (checked.digest !== item.id) throw Error();
+          const checked = await checkedResult(item);
           const link = el("a", "");
           link.download = "result-" + item.series.slice(0, 16) + "-v" + item.number + ".json";
           link.href = URL.createObjectURL(new Blob([checked.payload], {type:"application/json"}));
@@ -2579,7 +2610,7 @@ async function documentsPanel(list) {
         });
         button(row, "撤回此版", async () => {
           if (window.confirm(versionName(item) + "。撤回后该版不可恢复，确认撤回？"))
-            await changeDoc({operation:"result_withdraw", id:item.id, confirmed:true});
+            await changeResult({operation:"result_withdraw", id:item.id, confirmed:true});
         });
       }
       card.append(row);
@@ -2664,10 +2695,6 @@ async function documentsPanel(list) {
         const result = await post({operation:"original", task, input_hash:doc.input_hash,
           artifact_digest:doc.artifact_digest, confirmed:true});
         const encode = text => new TextEncoder().encode(text);
-        async function sha(bytes) {
-          const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-          return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
-        }
         if (await sha(encode(result.envelope)) !== doc.input_hash) throw Error();
         const original = JSON.parse(result.envelope);
         const bytes = ["pdf", "docx", "xlsx"].includes(original.kind) ? Uint8Array.from(atob(original[original.kind + "_base64"]), c => c.charCodeAt(0))
@@ -2756,7 +2783,7 @@ async function documentsPanel(list) {
             status.textContent = "该汇总已登记过独立成果，请核对版本历史。";
             return;
           }
-          await changeDoc({operation:"result_save", task, report_digest:result.digest,
+          await changeResult({operation:"result_save", task, report_digest:result.digest,
             previous:previous.value || null, confirmed:true});
         });
         button(totals, "下载汇总 JSON", async () => {

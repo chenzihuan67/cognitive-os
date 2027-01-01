@@ -1567,6 +1567,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 15,16,30,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10j / 47n · CSV 成果丢回执按操作回读
+
+已落账后中断响应，原界面只报未确认。现按保存、撤回、历史另存分别查状态。写入核对原任务、汇总摘要、前版和恢复来源，再从可下载的有效版校验正文摘要与版号。撤回只读对应状态。复用资料面板摘要核验。tests.test_v4_csv 7 项、node --check、Chromium v4_csv 和 v4_documents 通过，三个写操作分别丢回执各只发送一次，撤回后不能下载。
+
+关联原需求 07,15,16,30,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 1df8382ae8fafb8e86b392edd9578eb3c9d24ef5。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 10、47 对照 CSV 成果的保存、撤回与历史恢复丢回执。
+上一笔已回读提交 115782e41afb810751337b86b65fbd35b7164a03。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18、20、21 对照离线双方回执的独立身份记录。

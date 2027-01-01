@@ -84,7 +84,21 @@ def main():
             assert result["rows"][1]["known_sum"] == "9007199254740995"
             assert result["content_digest"] == digest(DATA.encode()) == digest(source.read_bytes())
             assert result["task"] == panel.locator("[data-doc-state=accepted]").get_attribute("data-document")
+            attempts = []
+            def observe(request):
+                if request.method == "POST" and request.url.endswith("/api"):
+                    op = request.post_data_json["args"].get("operation")
+                    if op in ("result_save", "result_withdraw", "result_restore"):
+                        attempts.append(op)
+            page.on("request", observe)
+
+            def lose(route):
+                assert route.fetch().ok
+                route.abort()
+
+            page.route("**/api", lose, times=1)
             click("保存为成果版本")
+            expect(page.locator("#connection")).to_contain_text("已回查保存结果")
             version = panel.locator("[data-result-id]")
             expect(version).to_contain_text("第 1 版")
             page.reload()
@@ -112,13 +126,19 @@ def main():
             version.get_by_text("撤回此版").click()
             expect(version).to_contain_text("最新版")
             page.once("dialog", lambda d: d.accept())
+            page.route("**/api", lose, times=1)
             version.get_by_text("撤回此版").click()
+            expect(page.locator("#connection")).to_contain_text("已回查撤回状态")
             expect(version).to_contain_text("已撤回")
             page.reload()
             expect(version).to_contain_text("已撤回")
             expect(version.get_by_role("button")).to_have_count(0)
             page.once("dialog", lambda d: d.accept())
+            page.route("**/api", lose, times=1)
             click("沿用此版另存新版")
+            expect(page.locator("#connection")).to_contain_text("已回查另存结果")
+            assert attempts == ["result_save", "result_withdraw", "result_restore"]
+            page.remove_listener("request", observe)
             expect(panel).to_contain_text("第 3 版")
             page.reload()
             latest = panel.locator("[data-result-id]").filter(has_text="第 3 版")
