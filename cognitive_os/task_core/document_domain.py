@@ -550,20 +550,18 @@ def list_documents(path):
         return [read_record(db, path, *fetch(db, tid)) for tid in ids]
 
 
-def search(path, query, *, limit=20):
+def _matches(path, query):
     if not enabled(path):
         raise PermissionError("isolated document workflow not enabled")
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 200:
         raise ValueError("invalid search query")
-    integer(limit, 1, 100)
     needle = query.strip().casefold()
-    matches = []
     for doc in list_documents(path):
         if doc["state"] != "accepted" or doc["retention"] == "pure_delegation":
             continue
         for index, unit in enumerate(doc.get("units", ())):
             if needle in unit["text"].casefold():
-                matches.append({
+                yield {
                     "task": doc["task"],
                     "index": index,
                     "input_hash": doc["input_hash"],
@@ -573,10 +571,35 @@ def search(path, query, *, limit=20):
                     "location": unit["location"],
                     "text": unit["text"],
                     "artifact_digest": doc["artifact_digest"],
-                })
-                if len(matches) >= limit:
-                    return matches
-    return matches
+                }
+
+
+def search(path, query, *, limit=20):
+    from itertools import islice
+    integer(limit, 1, 100)
+    return list(islice(_matches(path, query), limit))
+
+
+def search_page(path, query, *, page=1, snapshot=None):
+    """Stable page boundaries without caching search text or retaining cleared hits."""
+    integer(page)
+    size = 20
+    start = (page-1)*size
+    matches, sources = [], []
+    count = 0
+    for hit in _matches(path, query):
+        if not sources or hit["task"] != sources[-1][0]:
+            sources.append((hit["task"], hit["input_hash"], hit["artifact_digest"]))
+        if start <= count < start+size:
+            matches.append(hit)
+        count += 1
+    stamp = digest(json.dumps([query, size, sources, count]).encode())
+    if (snapshot is not None or page != 1) and snapshot != stamp:
+        raise PermissionError("search results changed")
+    pages = max(1, (count+size-1)//size)
+    if page > pages:
+        raise ValueError("invalid search page")
+    return dict(matches=matches, page=page, pages=pages, total=count, snapshot=stamp)
 
 
 def cite(path, task, *, index, input_hash, artifact_digest):
@@ -769,6 +792,9 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             return {**extras, "documents": [{k: v for k, v in doc.items() if k not in ("units", "abstract_note", "pdf_evidence", "docx_evidence", "xlsx_evidence")}
                                   for doc in list_documents(path)]}
         return {"documents": list_documents(path)}
+    if op == "search_page":
+        _fields(args, "query", optional=("page", "snapshot"))
+        return search_page(path, args["query"], page=args.get("page", 1), snapshot=args.get("snapshot"))
     if op == "search":
         _fields(args, "query", optional=("limit",))
         return {"matches": search(path, args["query"], limit=args.get("limit", 20))}

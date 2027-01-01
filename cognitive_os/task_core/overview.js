@@ -1194,9 +1194,28 @@ async function documentsPanel(list) {
   const query = input(card, "检索已验收资料", "search");
   const results = el("div", "");
   results.id = "citationResults";
-  button(card, "检索原文", async () => {
+  let searchVersion = 0;
+  query.addEventListener("input", () => { searchVersion++; results.replaceChildren(); });
+  async function searchPage(page=1, snapshot) {
+    const version = ++searchVersion;
     results.replaceChildren();
-    const {matches} = await post({operation:"search", query:query.value});
+    let data;
+    try {
+      data = await post({operation:"search_page", query:query.value, page, snapshot});
+    } catch {
+      if (version === searchVersion) results.textContent = "检索未确认。请核对关键词或资料变化，重新检索。";
+      return;
+    }
+    if (version !== searchVersion) return;
+    const {matches, pages, total} = data;
+    if (pages > 1) {
+      const nav = el("div", "", "row");
+      nav.append(el("strong", "原文匹配 " + total + " 条 · 第 " + page + "/" + pages + " 页"));
+      if (page > 1) button(nav, "上一页原文", () => searchPage(page-1, data.snapshot));
+      if (page < pages) button(nav, "下一页原文", () => searchPage(page+1, data.snapshot));
+      results.append(nav);
+      focusSection(nav);
+    }
     if (!matches.length) results.append(el("small", "没有匹配的已验收资料。"));
     for (const m of matches) {
       const result = el("div", "", "row");
@@ -1214,7 +1233,8 @@ async function documentsPanel(list) {
       result.append(evidence);
       results.append(result);
     }
-  });
+  }
+  button(card, "检索原文", () => searchPage());
   card.append(results);
   const goalsPanel = el("details", "");
   goalsPanel.id = "ownerGoals";

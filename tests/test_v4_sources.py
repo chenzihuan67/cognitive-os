@@ -58,6 +58,23 @@ class Sources(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.post("cite", **ref)
 
+    def test_browse_all_hits_rejects_changes_and_cleared_sources(self):
+        first = self.accepted("txt", "\n".join(f"hit {i}" for i in range(41)), "4", 41)
+        self.accepted("txt", "hit excluded", "5", 1, "pure_delegation")
+        data = self.post("search_page", query="hit")
+        self.assertEqual((data["total"], data["pages"], len(data["matches"])), (41, 3, 20))
+        self.assertEqual(self.post("search", query="hit")["matches"], data["matches"])
+        args = dict(query="hit", snapshot=data["snapshot"])
+        last, = self.post("search_page", page=3, **args)["matches"]
+        self.assertEqual(self.post("cite", **self.ref(last))["original"], "hit 40")
+        for bad in (dict(page=True), dict(page=4), dict(page=2, snapshot=None), dict(query="other")):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post("search_page", **{**args, **bad})
+        self.post("clear_originals", task=first, abstract_note="verify position", confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.post("search_page", page=2, **args)
+        self.assertFalse(self.post("search_page", query="hit")["matches"])
+
     def test_quoted_multiline_csv_and_tamper(self):
         self.accepted("csv", 'name,note\r\nalpha,"line 1,\nline 2"\r\n', "3", 2)
         ref = self.ref(self.post("search", query="alpha")["matches"][0])

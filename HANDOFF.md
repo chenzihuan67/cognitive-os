@@ -1203,6 +1203,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 21,23,25,26,30,39，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-09b / 29b · 原件检索翻页与清场
+
+原先工作台只能到第 20 条。现按词和匹配原件版本核对页次，换词清除旧结果，清场后拒绝旧页。保留原 search 接口。41 条末页回查、纯代办排除，Chromium 21 行逐页定位并回查摘要，Python 35 和 JS 411 通过。页间不缓存原文，仍需扫描全部可查资料，未做大库性能验证。
+
+关联原需求 06,07,10,12,15,17,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 55d6bedb7dedb79d667a40760ac2759828199312。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 09/29 资料检索越过前 20 条，换词及清场后核对结果。
+上一笔已回读提交 78883325bd47413107b83b82f5999440c9371cf2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 10/45 跨轮次文字成果查找及 R12 独立复验。
