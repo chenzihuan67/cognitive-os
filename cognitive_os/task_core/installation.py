@@ -232,9 +232,9 @@ def inspect(path, task):
                     deadline=spec["deadline"], manifest=manifest,
                     manifest_hash=spec["input_hash"], pin=manifest_pin(data))
         if row["revision"]:
-            grant = db.execute("SELECT node,pin,valid_until FROM grants WHERE task=? AND revision=?",
+            grant = db.execute("SELECT node,pin,valid_until,fingerprint FROM grants WHERE task=? AND revision=?",
                                (task, row["revision"])).fetchone()
-            if not grant or grant["node"] != NODE:
+            if not grant or grant["node"] != NODE or grant["fingerprint"] != row["fingerprint"]:
                 raise ValueError("invalid grant")
             info.update(approved_pin=grant["pin"], until=grant["valid_until"])
         if row["state"] in ("review", "accepted"):
@@ -578,7 +578,7 @@ SYNTHETIC_CATALOG = (
 
 def catalog_manifest(model_id):
     valid = {mid for mid, _ in SYNTHETIC_CATALOG}
-    if model_id not in valid:
+    if type(model_id) is not str or model_id not in valid:
         raise ValueError("unknown catalog model")
     payload = f"synthetic-catalog-v1:{model_id}".encode("utf-8")
     return {
@@ -603,7 +603,7 @@ def catalog_status(path):
             spec = json.loads(row["spec"])
             mdata = json.loads(_read_plain(manifest_path(path, spec["input_ref"]), spec["input_hash"]))
             model_id = mdata["model"]
-            blocked = None
+            blocked = renewal = None
             if row["state"] in ("waiting_authorization", "queued", "waiting_resource"):
                 if spec["deadline"] <= time.time():
                     blocked = "deadline"
@@ -612,6 +612,15 @@ def catalog_status(path):
                         Core._grant(db, row, NODE, manifest_pin(encode_manifest(mdata)))
                     except PermissionError:
                         blocked = "grant"
+                        grant = db.execute("SELECT * FROM grants WHERE task=? AND revision=?",
+                                           (row["id"], row["revision"])).fetchone()
+                        if (grant and not row["revoked"] and not row["current_attempt"]
+                                and grant["node"] == NODE and grant["fingerprint"] == row["fingerprint"]
+                                and grant["valid_until"] <= time.time()
+                                and model_id in dict(SYNTHETIC_CATALOG) and mdata == catalog_manifest(model_id)
+                                and grant["pin"] == manifest_pin(encode_manifest(mdata))):
+                            renewal = dict(pin=grant["pin"], previous_until=grant["valid_until"],
+                                           until=spec["deadline"])
             if row["state"] in ("failed", "cancelled") and row["current_attempt"]:
                 folder = staged_dir(path, row["current_attempt"])
                 if folder.exists() or folder.is_symlink():
@@ -619,7 +628,7 @@ def catalog_status(path):
                         "task": row["id"], "attempt": row["current_attempt"], "state": row["state"],
                     })
             by_model[model_id] = {
-                "blocked": blocked,
+                "blocked": blocked, "renewal": renewal,
                 "position": row["position"],
                 "fingerprint": row["fingerprint"],
                 "progress": status(db, row)["progress"],
@@ -645,6 +654,22 @@ def submit_catalog(core, request_id, model_id, deadline):
     _check_enabled(core)
     manifest = catalog_manifest(model_id)
     return submit(core, request_id, manifest, deadline)
+
+
+def renew_catalog(core, task, *, model, revision, fingerprint, pin, until, confirmed):
+    """Keep queue position for an unused, expired grant on the same fixed manifest."""
+    _check_enabled(core)
+    integer(revision)
+    integer(until)
+    info = inspect(core.path, task)
+    if (confirmed is not True or info["state"] not in ("queued", "waiting_resource")
+            or info["attempt"] is not None or info["manifest"] != catalog_manifest(model)
+            or info["revision"] != revision or info["fingerprint"] != fingerprint
+            or info.get("approved_pin") != pin or info["pin"] != pin
+            or info["until"] > time.time() or until != info["deadline"]):
+        raise PermissionError("catalog renewal refused")
+    core.authorize(OWNER, task, NODE, pin, until, expected_revision=revision)
+    return inspect(core.path, task)
 
 
 def run_catalog(core, tasks, *, confirmed):

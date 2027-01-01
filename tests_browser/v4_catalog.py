@@ -54,6 +54,21 @@ def main():
                 click(model, "登记排队", "waiting_authorization")
             for model in models[::-1]:
                 click(model, "确认授权", "queued")
+            middle = next(r for r in install.catalog_status(core.path) if r["model"] == models[2])
+            info = install.inspect(core.path, middle["task"])
+            with patch("time.time", return_value=now - 60):
+                core.authorize("owner", middle["task"], install.NODE, info["pin"], now-5)
+            page.reload()
+            renew = row(models[2]).get_by_role("button", name="重新授权原排队项")
+            page.once("dialog", lambda d: d.dismiss())
+            renew.click()
+            expect(panel.get_by_role("button", name="执行已授权队列（4）")).to_be_visible()
+            page.once("dialog", lambda d: d.accept())
+            renew.click()
+            expect(renew).to_have_count(0)
+            updated = install.inspect(core.path, middle["task"])
+            assert updated["revision"] == 3 and not updated["attempt"]
+            assert not install.permissions(core.path)
             page.reload()
             panel.get_by_role("button", name="执行已授权队列（5）").click()
             expect(panel.locator("[data-model-state=review]")).to_have_count(5)

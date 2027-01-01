@@ -148,6 +148,11 @@ def install_command(path, args):
     if op == "run_catalog":
         _fields(args, "tasks", "confirmed")
         return installation.run_catalog(core, args["tasks"], confirmed=args["confirmed"])
+    if op == "renew_catalog":
+        _fields(args, "task", "model", "revision", "fingerprint", "pin", "until", "confirmed")
+        return installation.renew_catalog(
+            core, _task_id(args["task"]), model=args["model"], revision=args["revision"],
+            fingerprint=args["fingerprint"], pin=args["pin"], until=args["until"], confirmed=args["confirmed"])
     if op == "submit_catalog":
         _fields(args, "request", "model", "deadline")
         return installation.submit_catalog(core, args["request"], args["model"], args["deadline"])

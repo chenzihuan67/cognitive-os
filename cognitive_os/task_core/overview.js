@@ -1191,7 +1191,19 @@ async function modelCenterPanel(list) {
         await reload();
       }, "primary");
     }
-    if (item.blocked) {
+    if (item.blocked === "grant" && item.renewal) {
+      const {pin, previous_until, until} = item.renewal;
+      const deadline = new Date(until * 1000).toLocaleString();
+      row.append(el("small", "上次授权已于 " + new Date(previous_until * 1000).toLocaleString() +
+        " 到期，未列入本次执行。可保留排队顺序，重新授权至 " + deadline + "。"));
+      button(row, "重新授权原排队项", async () => {
+        if (!window.confirm([item.model + " · 第 " + item.revision + " 版授权已到期", "程序与清单摘要 " + pin,
+          "只延长该合成安装的授权至 " + deadline + "，不执行、不授予模型使用许可。确认？"].join("\n"))) return;
+        await request("installTask", {operation:"renew_catalog", task:item.task, model:item.model,
+          revision:item.revision, fingerprint:item.fingerprint, pin, until, confirmed:true});
+        await reload();
+      });
+    } else if (item.blocked) {
       const why = item.blocked === "deadline" ? "登记已过期" : "授权已失效";
       row.append(el("small", why + "，未列入本次执行。请撤销排队后重新登记并授权。"));
     }

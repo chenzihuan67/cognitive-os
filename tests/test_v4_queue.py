@@ -99,6 +99,47 @@ class Catalog(SyntheticInstallFixture):
         self.assertEqual(status.call_count, 5)
         self.assertTrue(all(call.args[0] is permissions.call_args.args[1] for call in status.call_args_list))
 
+    def test_renew_expired_unused_catalog_grant_once_without_moving_or_executing(self):
+        entries = self.ready()
+        target = entries[2]
+        info = install.inspect(self.core.path, target["task"])
+        model = info["manifest"]["model"]
+        fields = dict(operation="renew_catalog", model=model, pin=info["pin"], confirmed=True,
+                      until=self.until, **target)
+        def renew(**kw):
+            return control.install_command(self.core.path, dict(fields, **kw))
+        with self.assertRaises(PermissionError):
+            renew()
+        self.core.authorize("owner", target["task"], install.NODE, info["pin"], self.until-300)
+        fields["revision"] = 2
+        with patch("time.time", return_value=self.until-299):
+            before = install.catalog_status(self.core.path)
+            row = next(i for i in before if i["model"] == model)
+            self.assertEqual(row["renewal"], dict(pin=info["pin"], previous_until=self.until-300,
+                                                  until=self.until))
+            for bad in (dict(revision=True), dict(confirmed=1), dict(pin="b"*64), dict(model=[]),
+                        dict(model=before[0]["model"]), dict(until=self.until+1), dict(fingerprint="1"*64)):
+                with self.assertRaises((ValueError, PermissionError)):
+                    renew(**bad)
+            start = Barrier(2)
+            def compete(_):
+                start.wait(timeout=5)
+                try:
+                    return renew()["revision"]
+                except PermissionError:
+                    return None
+            with ThreadPoolExecutor(2) as pool:
+                self.assertCountEqual(list(pool.map(compete, range(2))), [3, None])
+            after = install.catalog_status(self.core.path)
+            self.assertEqual([i["position"] for i in before], [i["position"] for i in after])
+            self.assertTrue(all(not i["blocked"] and not i["attempt"] and not i["permitted"] for i in after))
+            with self.assertRaises(PermissionError):
+                self.run_queue(entries)
+            target["revision"] = 3
+            self.assertEqual(self.run_queue(entries)["review"], [i["task"] for i in entries])
+            with self.assertRaises(PermissionError):
+                renew(revision=3)
+
     def test_expired_tail_blocks_stale_batch_before_any_dispatch(self):
         entries = self.ready()
         last = entries[-1]
