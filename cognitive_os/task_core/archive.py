@@ -307,6 +307,11 @@ def validate_install_permissions(db, path):
     from . import installation
     from ..vault_candidate import plain
     perm_dir = path.parent / "install-v1" / "permissions"
+    # Live grants never transfer, but their journal order must survive.
+    from .inventory_recovery import FLOW
+    for kind, in db.execute("SELECT DISTINCT kind FROM events WHERE kind GLOB 'chat_pull_*'"):
+        check_hash(kind.removeprefix("chat_pull_"))
+        installation.permission_history(db, kind, FLOW)
     # Every journaled decision needs its latest file, including revocations.
     # Legacy files can predate journaling and still undergo the normal checks.
     pending = {row[0] for row in db.execute(

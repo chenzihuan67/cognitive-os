@@ -12,7 +12,7 @@ import time
 from uuid import uuid4
 
 from . import Core, Request, check_hash, digest, event, fetch, identifier, integer
-from .inspection import existing, readonly, selecting, workflow_enabled
+from .inspection import existing, readonly, require_prior_acceptance, selecting, workflow_enabled
 from ..vault_candidate import plain, syncdir
 
 CAPABILITY = "model.install.v1"
@@ -377,13 +377,26 @@ def review(core, task, *, attempt, receipt_digest, accept, confirmed):
     return inspect(core.path, task)
 
 
+def permission_history(db, kind, workflow):
+    """Return the last decision only after checking every installation it references."""
+    checked = set()
+    latest = None
+    for task, stamp, attempt, seq, flow in db.execute(
+            """SELECT e.task,e.receipt_ref,e.attempt,e.seq,t.workflow
+               FROM events e LEFT JOIN tasks t ON t.id=e.task WHERE e.kind=? ORDER BY e.seq""", (kind,)):
+        if attempt is not None or flow != workflow:
+            raise ValueError("misbound installation permission")
+        check_hash(stamp)
+        if task not in checked:
+            require_prior_acceptance(db, task, seq)
+            checked.add(task)
+        latest = (task, stamp)
+    return latest
+
+
 def _decision(db, model):
-    latest = db.execute("SELECT receipt_ref FROM events WHERE kind=? ORDER BY seq DESC LIMIT 1",
-                        (_permission_kind(model),)).fetchone()
-    if latest is None:
-        return None
-    check_hash(latest[0])
-    return latest[0]
+    latest = permission_history(db, _permission_kind(model), FLOW)
+    return latest[1] if latest else None
 
 
 _CURRENT = object()
@@ -458,8 +471,7 @@ def verify_permission_file(db, path, file_path):
     model = identifier(record["model"])
     if target.name != model + ".json" or type(record["allowed"]) is not bool:
         raise ValueError("invalid install permission identity")
-    latest = db.execute("SELECT task, receipt_ref FROM events WHERE kind=? ORDER BY seq DESC LIMIT 1",
-                        (_permission_kind(model),)).fetchone()
+    latest = permission_history(db, _permission_kind(model), FLOW)
     if latest or "generation" in record:
         if not latest or not re.fullmatch("[a-f0-9]{32}", record.get("generation", "")):
             raise ValueError("stale permission record")

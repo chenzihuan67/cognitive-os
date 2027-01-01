@@ -7,7 +7,7 @@ import re
 import sqlite3
 from uuid import uuid4
 
-from . import Core, check_hash, digest, event, fetch, inspection
+from . import Core, digest, event, fetch, inspection
 from .ollama_bridge import OllamaBridge, PULL_NODE, _pull_receipt, pull_pin
 
 
@@ -23,12 +23,12 @@ def _kind(model):
     return "chat_pull_" + digest(exact_tag(model).encode())
 
 
-def _version(db, model):
-    row = db.execute("SELECT receipt_ref FROM events WHERE kind=? ORDER BY seq DESC LIMIT 1",
-                     (_kind(model),)).fetchone()
-    if row:
-        check_hash(row[0])
-        return row[0]
+def _version(db, model, *, live_task=None):
+    from .installation import permission_history
+    from .inventory_recovery import FLOW
+    row = permission_history(db, _kind(model), FLOW)
+    if row and (live_task is None or row[0] == live_task):
+        return row[1]
     return None
 
 
@@ -100,7 +100,7 @@ def live(path, engine):
     with inspection.readonly(path) as db:
         for (root, model), record in engine._chat_grants.items():
             if (root == path and record["allowed"] and record["endpoint"] == [engine.host, engine.port]
-                    and _version(db, model) == _stamp(record)):
+                    and _version(db, model, live_task=record["task"]) == _stamp(record)):
                 _accepted(db, record)
                 result[model] = dict(record, endpoint=list(record["endpoint"]))
     return result

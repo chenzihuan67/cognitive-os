@@ -423,6 +423,25 @@ class ReviewPermissionsArchiveAndCleanup(SyntheticInstallFixture):
             installation.set_permission(self.core, info["task"], allowed=True, **args)
         self.assertFalse(installation.permissions(self.core.path)[args["model"]]["allowed"])
 
+    def test_permission_follows_acceptance_in_ledger_and_archive(self):
+        from cognitive_os import instance_archive
+        task = self.ready_install("13"*16)["task"]
+        out = installation.execute(self.core, task, self.source)
+        installation.review(self.core, task, attempt=out["attempt"], receipt_digest=out["receipt_digest"],
+                            accept=True, confirmed=True)
+        installation.set_permission(self.core, task, model=self.manifest["model"], receipt_digest=out["receipt_digest"],
+                                    allowed=True, confirmed=True)
+        def read():
+            return installation.permissions(self.core.path)
+        self.assertTrue(read())
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET seq=(SELECT max(seq)+1 FROM events) WHERE task=? AND kind='accepted'",
+                       (task,))
+        with self.subTest("online"), self.assertRaises(ValueError):
+            read()
+        with self.subTest("archive"), self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "invalid-order")
+
     def test_explicit_permission_grant_revoke_and_tamper_detection(self):
         reviewed = installation.execute(self.core, self.ready_install("12" * 16)["task"], self.source)
         # Cannot grant permission before independent acceptance.

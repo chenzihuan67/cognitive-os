@@ -899,6 +899,25 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.bridge.review_pull(self.core, task, **args, accept=True)
         return dict(args, task=task)
 
+    def test_permission_follows_acceptance_in_ledger_and_archive(self):
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import pull_permission
+        grant = self._accepted_pull()
+        task = grant["task"]
+        pull_permission.decide(self.core, self.bridge, previous=None, allowed=True, **grant)
+        self.state.requests.clear()
+        def read():
+            return pull_permission.live(self.core.path, self.bridge)
+        self.assertTrue(read())
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET seq=(SELECT max(seq)+1 FROM events) WHERE task=? AND kind='accepted'",
+                       (task,))
+        with self.subTest("online"), self.assertRaises(ValueError):
+            read()
+        with self.subTest("archive"), self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "invalid-order")
+        self.assertFalse(self.state.requests)
+
     def test_accepted_exact_tag_needs_separate_live_permission(self):
         from cognitive_os import instance_archive
         from cognitive_os.task_core import dialogue, pull_permission
