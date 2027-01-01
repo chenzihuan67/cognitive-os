@@ -3600,6 +3600,29 @@ async function documentsPanel(list) {
                 note.retrieval.alias + " · " + note.id.slice(0, 8), () => focusSection(row));
             }
           }
+          async function changeFeedback(operation, args, message, consent) {
+            let receipt;
+            try {
+              await request("sourceNote", {operation, ...args, confirmed:true});
+            } catch {
+              consent.checked = false;
+              const correct = operation === "correct_label";
+              const label = correct ? "改判" : "停用";
+              message.textContent = label + "未确认，正在只读核对。";
+              try {
+                const check = await request("sourceNote", {...args,
+                  operation:correct ? "check_correction" : "check_feedback_stop"});
+                if (check.read_only !== true || check.id !== note.id || check.previous !== args.expected ||
+                    check.version !== edits.length + 2 || !Number.isInteger(check.later) || check.later < 0) throw Error();
+                receipt = "已核对第 " + check.version + " 版标注" + label + "，后续修订 " + check.later + " 次。未重发。";
+              } catch {
+                message.textContent = label + "未确认。理由保留在本页，请核对历史后再操作。未重发。";
+                return;
+              }
+            }
+            await reload();
+            if (receipt && rows.querySelector("#documentPanel")) status.textContent = receipt;
+          }
           const reviewLabels = el("details", "");
           reviewLabels.append(el("summary", "逐条复核已存标注"),
             el("small", "只查这组已存原件。改判保留旧版、补标目标和其余标注，不会改动原件或自动更新检索。"));
@@ -3633,15 +3656,11 @@ async function documentsPanel(list) {
               }
               position.disabled = reason.disabled = consent.disabled = true;
               try {
-                await request("sourceNote", {operation:"correct_label", ...chosen, relevant:!result.relevant,
-                  content_digest:cited.content_digest, reason:reason.value.trim(), confirmed:true});
-              } catch {
-                message.textContent = "改判未确认。请刷新核对最新标注和理由，不会自动重发。";
-                return;
+                await changeFeedback("correct_label", {...chosen, relevant:!result.relevant,
+                  content_digest:cited.content_digest, reason:reason.value.trim()}, message, consent);
               } finally {
                 position.disabled = reason.disabled = consent.disabled = false;
               }
-              await reload();
             });
             preview.append(message);
           });
@@ -3661,9 +3680,12 @@ async function documentsPanel(list) {
                 message.textContent = "请填写 1 到 512 字的停用理由并确认。";
                 return;
               }
-              await request("sourceNote", {operation:"stop_feedback", ...ref,
-                reason:reason.value.trim(), confirmed:true});
-              await reload();
+              reason.disabled = consent.disabled = true;
+              try {
+                await changeFeedback("stop_feedback", {...ref, reason:reason.value.trim()}, message, consent);
+              } finally {
+                reason.disabled = consent.disabled = false;
+              }
             });
             stop.append(message);
             row.append(stop);

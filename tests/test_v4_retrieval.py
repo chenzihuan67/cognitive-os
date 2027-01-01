@@ -676,7 +676,18 @@ class Retrieval(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.post(**dict(change, position=other["position"], relevant=False,
                                  content_digest=other["citation"]["content_digest"]))
+            receipt = dict(change, operation="check_correction")
+            del receipt["confirmed"]
+            with self.assertRaises(PermissionError):
+                self.post(**receipt)
             new = self.post(**change)
+            confirmed = self.post(**receipt)
+            self.assertEqual(confirmed, dict(id=rule["id"], previous=saved["entry_digest"],
+                                             version=3, later=0, read_only=True))
+            for bad in (dict(reason="其他"), dict(expected=rule["entry_digest"]), dict(position=True),
+                        dict(relevant=1), dict(relevant=False), dict(confirmed=True), dict(content_digest="0"*64)):
+                with self.assertRaises((PermissionError, ValueError)):
+                    self.post(**dict(receipt, **bad))
             self.assertEqual(new["edits"][-1]["feedback"], saved["feedback"])
             labels[pos]["relevant"] = True
             self.assertEqual(new["feedback"]["labels"], labels)
@@ -738,6 +749,13 @@ class Retrieval(unittest.TestCase):
                 self.post(**dict(old, **bad))
         retired = self.post(operation="stop_feedback", id=rule["id"], expected=new["entry_digest"],
                             confirmed=True, reason="暂停")
+        stop = dict(operation="check_feedback_stop", id=rule["id"], expected=new["entry_digest"], reason="暂停")
+        self.assertEqual(self.post(**stop), dict(id=rule["id"], previous=new["entry_digest"],
+                                                version=4, later=0, read_only=True))
+        self.assertEqual(self.post(**receipt), dict(confirmed, later=1))
+        for bad in (dict(reason="其他"), dict(expected=saved["entry_digest"], reason="标反了")):
+            with self.assertRaises(PermissionError):
+                self.post(**dict(stop, **bad))
         with self.assertRaises(PermissionError):
             self.post(**dict(draft, expected=retired["entry_digest"]))
         with self.assertRaises(PermissionError):

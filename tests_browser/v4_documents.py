@@ -640,7 +640,29 @@ def main():
             click("保存单条改判")
             expect(active).to_contain_text("请填写 1 到 512 字的改判理由并确认")
             approval.check()
+            page.route("**/api", lambda route: route.abort(), times=1)
             click("保存单条改判")
+            expect(active).to_contain_text("改判未确认。理由保留在本页")
+            expect(approval).not_to_be_checked()
+            expect(active.get_by_label("改判理由")).to_have_value("演练单条纠错")
+            approval.check()
+            writes = []
+
+            def lose_feedback(route):
+                op = route.request.post_data_json["args"].get("operation")
+                if op in ("correct_label", "stop_feedback"):
+                    writes.append(op)
+                    assert route.fetch().ok
+                    route.abort()
+                else:
+                    if op in ("check_correction", "check_feedback_stop"):
+                        writes.append(op)
+                    route.continue_()
+
+            page.route("**/api", lose_feedback)
+            click("保存单条改判")
+            expect(page.locator("#connection")).to_contain_text("版标注改判，后续修订 0 次。未重发")
+            page.unroute("**/api", lose_feedback)
             expect(active).to_contain_text("演练单条纠错")
             expect(active).to_contain_text("上次补标所用目标已退出")
             active.get_by_text("逐条复核已存标注").click()
@@ -690,7 +712,11 @@ def main():
             click("停用已存标注")
             expect(active).to_contain_text("请填写 1 到 512 字的停用理由并确认")
             stop.check()
+            page.route("**/api", lose_feedback)
             click("停用已存标注")
+            expect(page.locator("#connection")).to_contain_text("版标注停用，后续修订 0 次。未重发")
+            page.unroute("**/api", lose_feedback)
+            assert writes == ["correct_label", "check_correction", "stop_feedback", "check_feedback_stop"]
             expect(active).to_contain_text("需要重新核实判断")
             page.reload()
             expect(active).to_contain_text("旧版标注 6 条，已停用")

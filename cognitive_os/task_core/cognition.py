@@ -931,6 +931,45 @@ def _review_label(path, item, args):
     return _revise(path, item, dict(args, content=item["content"]), feedback=dict(saved, labels=labels))
 
 
+def _feedback_receipt(path, args):
+    """Match the exact transition, even after a later edit. Never reapply it."""
+    from .control import _fields
+    correcting = args["operation"] == "check_correction"
+    extra = ("position", "relevant", "content_digest") if correcting else ()
+    _fields(args, "id", "expected", "reason", *extra)
+    check_hash(args["expected"])
+    reason = args["reason"]
+    if type(reason) is not str or not 1 <= len(reason.strip()) <= 512:
+        raise ValueError("reason required")
+    item = read_entry(path, args["id"])
+    edits = item.get("edits", [])
+    for version, edit in enumerate(edits, 1):
+        if edit["previous"] != args["expected"]:
+            continue
+        saved = edit.get("feedback")
+        after = edits[version] if version < len(edits) else item
+        if (not saved or edit["reason"] != reason.strip() or after["content"] != edit["content"]
+                or item["status"] != "active"):
+            break
+        if correcting:
+            check_hash(args["content_digest"])
+            pos = args["position"]
+            past = _review_label(path, item, dict(operation="past_label", version=version,
+                                 previous=edit["previous"], position=pos))
+            if (type(args["relevant"]) is not bool or args["relevant"] == past["relevant"]
+                    or past["citation"]["content_digest"] != args["content_digest"]):
+                break
+            labels = list(saved["labels"])
+            labels[pos] = dict(labels[pos], relevant=args["relevant"])
+            if after.get("feedback") != dict(saved, labels=labels):
+                break
+        elif "feedback" in after:
+            break
+        return dict(id=item["id"], previous=edit["previous"], version=version + 1,
+                    later=len(edits) - version, read_only=True)
+    raise PermissionError("matching feedback revision unavailable")
+
+
 def _find_notes(path, args):
     """Search live cited bodies. Never persist a second index or return old text."""
     from . import integer
@@ -975,6 +1014,8 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
+    if op in ("check_correction", "check_feedback_stop"):
+        return _feedback_receipt(path, args)
     if op == "find_notes":
         _fields(args, "query", optional=("kind", "page", "snapshot"))
         return _find_notes(path, args)
