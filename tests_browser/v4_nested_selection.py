@@ -43,12 +43,31 @@ def main():
                 check.press("Enter")
                 first = sample["additional"][0]["text"]
                 expect(panel.locator("div:focus")).to_contain_text(first)
+                why = panel.get_by_text("哪些标注影响了本轮判断？", exact=True).first
+                buttons = why.locator("..").locator("button")
+                expect(buttons).to_have_count(0)
+                why.press("Enter")
+                group = "相关" if labels[0]["relevant"] else "误中"
+                matches = [i for i in range(1, 6) if labels[i]["relevant"] == labels[0]["relevant"]]
+                assert len(matches) == 2
+                for pos in matches:
+                    peer = panel.get_by_role("button", name=f"核对{group}组第 {pos+1} 条 · 1/3", exact=True)
+                    peer.press("Enter")
+                    expect(panel.locator("div:focus")).to_contain_text(sample["additional"][pos]["text"])
+                    expect(panel.locator("div:focus")).not_to_contain_text(first)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                toggle = panel.locator("summary").filter(has_text="第 1 条 ·")
+                toggle.press("Enter")
+                expect(buttons).to_have_count(0)
+                expect(why.locator("../..")).not_to_contain_text(sample["additional"][pos]["text"])
+                toggle.press("Enter")
+                why.press("Enter")
                 assert env.post(operation="list")["notes"][0]["entry_digest"] == saved["entry_digest"]
                 env.post(operation="stop_feedback", id=note["id"], expected=saved["entry_digest"],
                          confirmed=True, reason="停用")
-                check.press("Enter")
+                peer.press("Enter")
                 expect(panel.locator("div:focus")).to_contain_text("标注或原件未核对")
+                expect(panel.locator("div:focus")).not_to_contain_text(sample["additional"][pos]["text"])
                 expect(panel.locator("div:focus")).not_to_contain_text(first)
                 run.press("Enter")
                 expect(panel).to_contain_text("无法复算")

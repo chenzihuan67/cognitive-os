@@ -240,6 +240,23 @@ class Retrieval(unittest.TestCase):
                 self.assertEqual(total, sum(r["outcomes"][method] == metric for r in score["cases"]))
         for i, row in enumerate(score["cases"]):
             self.assertEqual(row["position"], i)
+            # Every same-class pair shares just the prefix. Different
+            # classes share no complete words in this fixture.
+            group = "relevant" if labels[i]["relevant"] else "unrelated"
+            expected = [dict(position=j, common=1, total=3) for j, label in enumerate(labels)
+                        if j != i and label["relevant"] == labels[i]["relevant"]]
+            self.assertEqual(row["neighbors"]["words"], {group: expected})
+            for method, groups in row["neighbors"].items():
+                best = {}
+                for name, entries in groups.items():
+                    self.assertTrue(all(v["position"] != i for v in entries))
+                    scores = {v["common"]/v["total"] for v in entries}
+                    self.assertEqual(len(scores), 1)
+                    best[name], = scores
+                yes, no = best.get("relevant", 0), best.get("unrelated", 0)
+                predicted = None if yes == no else yes > no
+                if row["method"] == method:
+                    self.assertIs(row["predicted"], predicted)
             self.assertLessEqual(max(row["inner_correct"].values()), 7)
             self.assertEqual(row["outcomes"]["selected"], row["outcomes"][row["method"]])
         with self.assertRaises(ValueError):
@@ -255,7 +272,7 @@ class Retrieval(unittest.TestCase):
             self.post(**op)
         changed = self.post(operation="nested_selection", **ref)
         old, new = score["cases"][pos], changed["cases"][pos]
-        for field in ("method", "inner_correct", "predicted", "selection_costs"):
+        for field in ("method", "inner_correct", "predicted", "selection_costs", "neighbors"):
             self.assertEqual(old[field], new[field])
         self.assertNotEqual(old["outcomes"]["words"], new["outcomes"]["words"])
         flip(next(i for i, label in enumerate(labels) if label["relevant"] and i != pos))
@@ -274,6 +291,17 @@ class Retrieval(unittest.TestCase):
         note = self.post(operation="start_sample", labels=labels, reason="代价对照", confirmed=True, **ref)
         ref["expected"] = note["entry_digest"]
         nested = self.post(operation="nested_selection", **ref)
+        # Independently recompute every nonzero whole-word winner and
+        # tie by exact fractions, including evidence from both classes.
+        from fractions import Fraction
+        words = [set(h["text"].split()[1:]) for h in sample["additional"]]
+        for i, case in enumerate(nested["cases"]):
+            for name, flag in (("relevant", True), ("unrelated", False)):
+                pairs = {j: Fraction(len(w & words[i]), len(w | words[i]))
+                         for j, w in enumerate(words) if j != i and labels[j]["relevant"] == flag}
+                expected = {j: v for j, v in pairs.items() if v and v == max(pairs.values())}
+                matches = case["neighbors"]["words"].get(name, [])
+                self.assertEqual({r["position"]: Fraction(r["common"], r["total"]) for r in matches}, expected)
         self.accept("unseen", "IR map car paper")
         batch = self.post(operation="reuse_alias", page=1, **ref)
         self.assertEqual(batch["selected"], "bigrams")
@@ -308,6 +336,8 @@ class Retrieval(unittest.TestCase):
         ref["expected"] = saved["entry_digest"]
         score = self.post(operation="nested_selection", **ref)
         self.assertEqual(score["counts"]["selected"]["uncertain"], 6)
+        for case in score["cases"]:
+            self.assertEqual(case["neighbors"], dict(words={}, bigrams={}))
         self.assertTrue(all(c["method"] == "bigrams" and c["predicted"] is None for c in score["cases"]))
         pkg = self.root / "cold"
         anchor = instance_archive.build(self.config.parent, pkg)

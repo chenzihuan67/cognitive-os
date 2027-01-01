@@ -572,17 +572,19 @@ def _nested_selection(path, item):
     weighted = {penalty: dict(counts=dict.fromkeys(counts["selected"], 0), changed=0)
                 for penalty in ("missed", "false_positive")}
     cases = []
+    positions = {(r["task"], r["index"]): i for i, r in enumerate(labels)}
     for index, outer in enumerate(labels):
         inner = labels[:index] + labels[index+1:]
-        trials = {key: _classify(item, hits, inner, whole_words=key == "words")
+        trials = {key: _classify(item, hits, inner, whole_words=key == "words", explain=positions)
                   for key in ("bigrams", "words")}
         chosen = _select_method(trials["bigrams"], trials["words"])
         policies = _selection_costs(trials["bigrams"], trials["words"])
         # The remaining unlabelled row is scored only after the method is fixed.
-        predictions = {}
+        predictions, neighbors = {}, {}
         for key, trial in trials.items():
             held, = (r for r in trial["rows"] if not r["held_out"])
             predictions[key] = held["predicted"]
+            neighbors[key] = held["neighbors"]
         predictions["selected"] = predictions[chosen]
         outcomes = {key: _metric(value, outer["relevant"]) for key, value in predictions.items()}
         for name, metric in outcomes.items():
@@ -591,7 +593,7 @@ def _nested_selection(path, item):
             totals = weighted[penalty]
             totals["counts"][outcomes[policy["method"]]] += 1
             totals["changed"] += policy["method"] != chosen
-        cases.append(dict(position=index, method=chosen, predicted=predictions[chosen], selection_costs=policies,
+        cases.append(dict(position=index, method=chosen, neighbors=neighbors, predicted=predictions[chosen], selection_costs=policies,
                           inner_correct={k: t["correct"] for k, t in trials.items()}, outcomes=outcomes))
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
@@ -781,7 +783,7 @@ def _draft_check(training, tokens):
     return bayes, len(observed)
 
 
-def _classify(item, hits, labels, *, whole_words=False, validate_only=False, draft=None):
+def _classify(item, hits, labels, *, whole_words=False, validate_only=False, draft=None, explain=None):
     from . import integer
     alias = item["retrieval"]["alias"].casefold()
 
@@ -814,12 +816,18 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
     if validate_only:
         return
 
-    def predict(key, tokens):
+    def predict(key, tokens, evidence=None):
         best = {True: 0, False: 0}
         for ref, (sample, relevant) in training.items():
             if key[0] == ref[0]:
                 continue
-            score = len(tokens & sample) / len(tokens | sample)
+            common, total = len(tokens & sample), len(tokens | sample)
+            score = common / total
+            if evidence is not None and common and score >= best[relevant]:
+                group = "relevant" if relevant else "unrelated"
+                if score > best[relevant]:
+                    evidence[group] = []
+                evidence[group].append(dict(position=explain[ref], common=common, total=total))
             best[relevant] = max(best[relevant], score)
         if best[True] == best[False]:
             return None
@@ -848,12 +856,17 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
         tokens = frozenset(features(hit["text"]))
         if key not in training and tokens in distinct:
             continue
-        outcome = predict(key, tokens)
+        # Only explain the outer comparison, never return original text
+        # or task identifiers with the nested report.
+        evidence = {} if explain is not None and key not in training else None
+        outcome = predict(key, tokens, evidence)
         if key in training:
             truth = training[key][1]
             counts[_metric(outcome, truth)] += 1
         rows.append(dict(task=key[0], index=key[1], predicted=outcome, held_out=key in training,
                          source_label=hit["source_label"], location=hit["location"], text=hit["text"]))
+        if evidence is not None:
+            rows[-1]["neighbors"] = evidence
     return dict(counts, baseline_false_positive=len(training)-positives, samples=len(training),
                 rows=rows, automatic_application=False)
 

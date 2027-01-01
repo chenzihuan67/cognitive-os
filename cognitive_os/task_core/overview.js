@@ -4065,20 +4065,60 @@ async function documentsPanel(list, revisions) {
                     "，本轮结果为" + metrics[trial.outcomes[method]] + "。"));
                 }
                 const source = el("div", "");
-                button(fold, "核对本轮留出原件", async () => {
+                let lookup = 0;
+                const inspect = async position => {
+                  const ticket = ++lookup;
                   source.replaceChildren();
                   try {
-                    const result = await request("sourceNote", {operation:"review_label", ...ref, position:i});
-                    if (result.position !== i || result.relevant !== selected[i].relevant) throw Error();
+                    const result = await request("sourceNote", {operation:"review_label", ...ref, position});
+                    if (ticket !== lookup) return;
+                    if (result.position !== position || result.relevant !== selected[position].relevant) throw Error();
                     const cited = result.citation;
-                    source.append(el("strong", cited.source_label + " · " + cited.version + " · " + locationName(cited.location)),
-                      el("p", JSON.stringify(cited.original)));
+                    source.append(el("strong", "第 " + (position+1) + " 条 · " + cited.source_label +
+                      " · " + cited.version + " · " + locationName(cited.location)), el("p", JSON.stringify(cited.original)));
                   } catch {
+                    if (ticket !== lookup) return;
                     source.textContent = "标注或原件未核对，请刷新重查。";
                   }
                   focusSection(source);
+                };
+                button(fold, "核对本轮留出原件", () => inspect(i));
+                const why = el("details", "");
+                why.append(el("summary", "哪些标注影响了本轮判断？"),
+                  el("small", "去掉别名后，分别找出两类中最相似的原件。分数为共同特征数除以两边合计的去重特征数。两类同分时不作判断。"));
+                // A 20-document sample can tie across both feature sets.
+                // Build only the controls for the currently expanded evidence.
+                const links = el("div", "");
+                why.append(links);
+                why.addEventListener("toggle", () => {
+                  links.replaceChildren();
+                  if (!why.open) return;
+                  try {
+                    for (const key of ["bigrams", "words"]) {
+                      const groups = trial.neighbors[key];
+                      links.append(el("strong", methods[key] + (trial.method === key ? " · 本轮采用" : "")));
+                      for (const [group, label] of [["relevant","相关"], ["unrelated","误中"]]) {
+                        const matches = groups[group] || [];
+                        if (!matches.length) links.append(el("small", label + "组无共同特征"));
+                        for (const {position, common, total} of matches) {
+                          if (!Number.isInteger(position) || position === i || !selected[position] ||
+                              selected[position].relevant !== (group === "relevant")) throw Error();
+                          button(links, "核对" + label + "组第 " + (position+1) + " 条 · " + common + "/" + total,
+                            () => inspect(position));
+                        }
+                      }
+                    }
+                  } catch {
+                    links.textContent = "无法核对相似标注，请重新复算。";
+                  }
                 });
-                fold.append(source);
+                fold.addEventListener("toggle", () => {
+                  if (fold.open) return;
+                  ++lookup;
+                  why.open = false;
+                  source.replaceChildren();
+                });
+                fold.append(why, source);
                 report.append(fold);
               }
             } catch {
