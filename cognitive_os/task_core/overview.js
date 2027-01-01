@@ -3440,7 +3440,10 @@ async function documentsPanel(list) {
             serial++;
             suggestion.replaceChildren();
           });
-          button(next, "建议下一条", async () => {
+          async function suggest(position={}) {
+            if (suggestion.querySelector("select")?.value || suggestion.querySelector("input")?.value.trim()) {
+              if (!confirm("离开这条推荐会清空尚未保存的判断和理由，确认继续？")) return;
+            }
             const stamp = ++serial;
             const g = goals.find(x => x.id === target.value);
             if (!g || !focus.value.trim()) {
@@ -3449,7 +3452,7 @@ async function documentsPanel(list) {
             }
             suggestion.replaceChildren();
             try {
-              const result = await request("sourceNote", {operation:"next_example", ...ref,
+              const result = await request("sourceNote", {operation:"next_example", ...ref, ...position,
                 goal:g.id, goal_digest:g.entry_digest, focus:focus.value.trim()});
               if (stamp !== serial) return;
               const hit = result.candidate;
@@ -3460,7 +3463,12 @@ async function documentsPanel(list) {
               const why = {disagree:"判断相反", one_uncertain:"一种方法不确定", both_uncertain:"两种方法都不确定"};
               suggestion.append(el("strong", why[result.reason] + " · " + hit.source_label + " · " +
                 hit.version + " · " + locationName(hit.location)), el("p", hit.text),
-                el("small", "共 " + result.eligible + " 条候选。请核对原件并独立判断。"));
+                el("small", "候选 " + result.rank + "/" + result.eligible +
+                  "。暂时跳过不会保存判断。请核对原件并独立判断。"));
+              const move = rank => suggest({rank, pool_digest:result.pool_digest});
+              if (result.rank > 1) button(suggestion, "返回上一条候选", () => move(result.rank-1));
+              if (result.rank < result.eligible) button(suggestion, "跳过，查看下一条候选", () => move(result.rank+1));
+              if (position.rank) focusSection(suggestion);
               const review = el("div", "", "row");
               button(suggestion, "核对推荐样本原件", async () => {
                 const cited = await post({operation:"cite", task:hit.task, index:hit.index,
@@ -3489,7 +3497,7 @@ async function documentsPanel(list) {
                     return;
                   }
                   try {
-                    await request("sourceNote", {operation:"label_example", ...ref,
+                    await request("sourceNote", {operation:"label_example", ...ref, ...position,
                       goal:g.id, goal_digest:g.entry_digest, focus:focus.value.trim(),
                       sample_digest:result.sample_digest, task:hit.task, index:hit.index,
                       artifact_digest:hit.artifact_digest, relevant:relevance.value === "yes",
@@ -3505,9 +3513,10 @@ async function documentsPanel(list) {
               });
               suggestion.append(review);
             } catch {
-              if (stamp === serial) suggestion.textContent = "未能核对，请检查目标原词、目标版本和已存标注。超过 20 处时请改用更具体的目标原词。";
+              if (stamp === serial) suggestion.textContent = "未能核对，候选或目标可能已变，请检查目标原词、目标版本和已存标注，重新查找。超过 20 处时请改用更具体的目标原词。";
             }
-          });
+          }
+          button(next, "建议下一条", () => suggest());
           next.append(suggestion);
           row.append(next);
           const editor = el("div", "", "row");
