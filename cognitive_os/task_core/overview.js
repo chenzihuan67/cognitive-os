@@ -2751,6 +2751,22 @@ async function documentsPanel(list) {
               }
               comparison.append(el("p", "同批 " + change.evaluated + " 份中，转为正确 " + change.gained +
                 " 份，不再正确 " + change.lost + " 份。仅代表本批样本，反复据此调整会影响独立性。"));
+              if (change.cases.length !== reviewed.length) throw Error();
+              const names = {correct:"正确", missed:"漏掉", false_positive:"误中", uncertain:"不确定"};
+              for (const [i, {before, after}] of change.cases.entries()) {
+                const {hit, control} = reviewed[i];
+                if (!Object.hasOwn(names, before) || !Object.hasOwn(names, after) ||
+                    after !== score.cases[i][score.selected]) throw Error();
+                const title = hit.source_label + " · " + hit.version + " · " + locationName(hit.location);
+                const row = el("div", "", "row");
+                row.append(el("small", title + " · 上一版" + names[before] + "，当前版" + names[after]));
+                button(row, "查看对比原文 " + title, () => {
+                  const source = control.parentElement;
+                  source.tabIndex = -1;
+                  source.focus();
+                });
+                comparison.append(row);
+              }
             } catch {
               comparison.textContent = "对比未完成，请刷新并核对两版标注和原件。";
             }

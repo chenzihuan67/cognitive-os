@@ -692,6 +692,16 @@ class Retrieval(unittest.TestCase):
         self.assertNotIn(independent["task"], str(result))
         opposite = self.post(**dict(comparison, evaluation=[dict(independent, relevant=False)]))
         self.assertEqual((opposite["gained"], opposite["lost"]), (0, 1))
+        self.assertEqual(result["cases"], [dict(before="missed", after="correct")])
+        self.assertEqual(opposite["cases"], [dict(before="correct", after="false_positive")])
+        self.accept("second", "IR 红外光谱测量")
+        other, = docs.search(self.core.path, "测量")
+        second = dict(relevant=False, **{k: other[k] for k in ("task", "index", "artifact_digest")})
+        pair = self.post(**dict(comparison, evaluation=[independent, second]))
+        reverse = self.post(**dict(comparison, evaluation=[second, independent]))
+        self.assertEqual(pair["cases"], result["cases"] + [dict(before="correct", after="correct")])
+        self.assertEqual(reverse["cases"], pair["cases"][::-1])
+        self.assertNotIn("测量", str(pair))
         for bad in (dict(confirmed=1), dict(previous=rule["entry_digest"]), dict(evaluation=None),
                     dict(evaluation=[labels[0]]), dict(expected=saved["entry_digest"])):
             with self.assertRaises((PermissionError, ValueError)):

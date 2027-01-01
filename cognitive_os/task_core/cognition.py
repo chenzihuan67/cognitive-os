@@ -587,14 +587,17 @@ def _compare_sample(path, item, args):
         counts = score["results"][method]
         summary = dict(training=len(labels), selected=method,
                        **{k: counts[k] for k in ("correct", "missed", "false_positive", "uncertain")})
-        return summary, [case[method] == "correct" for case in score["cases"]]
+        return summary, [case[method] for case in score["cases"]]
 
     (after, new), (before, old) = (measure(*sample) for sample in samples)
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
+    cases = [dict(before=a, after=b) for a, b in zip(old, new, strict=True)]
     return dict(before=before, after=after, evaluated=len(evaluation), automatic_application=False,
-                gained=sum(b and not a for a, b in zip(old, new, strict=True)),
-                lost=sum(a and not b for a, b in zip(old, new, strict=True)))
+                cases=cases,
+                gained=sum(c["after"] == "correct" and c["before"] != "correct" for c in cases),
+                lost=sum(c["before"] == "correct" and c["after"] != "correct" for c in cases))
+
 
 
 def _evaluation_report(item, evaluation, score):
