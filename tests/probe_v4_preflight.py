@@ -24,6 +24,47 @@ def ids(size):
     return {f"{i:02d}" for i in range(1, size + 1)}
 
 
+def cross_check(read, original, prior, pool):
+    rows = table(read("research/V4-CROSS-47.md"), r"\d\d", 5)
+    if rows.keys() != original.keys():
+        raise ValueError("incomplete cumulative evidence")
+    referenced = set()
+    actual = set()
+    for key, (_, name, tasks, grade, evidence) in rows.items():
+        links = tasks.split(",")
+        if (name != original[key][1] or grade != prior[key][2] or links != sorted(set(links))
+                or not set(links) <= pool.keys()):
+            raise ValueError("incorrect cumulative reference " + key)
+        referenced.update(links)
+        if evidence == "—":
+            continue
+        for proof in evidence.split("；"):
+            match = re.fullmatch(r"(\d\d[a-z]+(?:/\d\d[a-z]+)*) .+ E[012]", proof)
+            if not match:
+                raise ValueError("invalid incremental evidence " + key)
+            for tag in match[1].split("/"):
+                if tag[:2] not in links or (key, tag) in actual:
+                    raise ValueError("unlinked or duplicate evidence " + key)
+                actual.add((key, tag))
+    if referenced != pool.keys():
+        raise ValueError("unmapped V4 task")
+    expected = set()
+    for section in re.split(r"^### V4-", read("../HANDOFF.md"), flags=re.M):
+        if "关联原需求 " not in section:
+            continue
+        heading = re.match(r"(\d\d[a-z]+(?: / \d\d[a-z]+)*) · ", section)
+        refs = re.findall(r"^关联原需求 ([0-9,]+)，", section, re.M)
+        if not heading or len(refs) != 1:
+            raise ValueError("malformed incremental handoff")
+        for tag in heading[1].split(" / "):
+            for key in refs[0].split(","):
+                if (key, tag) in expected:
+                    raise ValueError("duplicate handoff evidence")
+                expected.add((key, tag))
+    if not actual or actual != expected:
+        raise ValueError("handoff and cumulative evidence disagree")
+
+
 def check(read, exists):
     original = table(read("PRODUCT-CAPABILITY-REGISTER.zh-CN.md"), r"\d\d", 3)
     prior = table(read("research/V4-R1-47.md"), r"\d\d", 5)
@@ -32,6 +73,7 @@ def check(read, exists):
         raise ValueError("incomplete requirement or task register")
     if any(original[k][1] != prior[k][1] for k in original):
         raise ValueError("requirement renamed")
+    cross_check(read, original, prior, pool)
     journeys, handoff, preflight = [
         table(read(file), r"[A-H] .+", 4) for file in (
             "PRODUCT-JOURNEY-ACCEPTANCE.zh-CN.md", "research/E3-WINDOWS-3090-HANDOFF-A10.md",

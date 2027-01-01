@@ -15,6 +15,13 @@ class Preflight(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing evidence"):
             check(read, lambda name: exists(name) and name != "tests_browser/v4_goals.py")
         for file, original, replacement in (
+                ("V4-CROSS-47.md", "|47|", "|48|"),
+                ("V4-CROSS-47.md", "|07,38,53|E2|", "|07,38,53|E3|"),
+                ("V4-CROSS-47.md", "|07,38,53|", "|07,07,38,53|"),
+                ("V4-CROSS-47.md", "|07,38,53|", "|07,38,65|"),
+                ("V4-CROSS-47.md", "10b CSV", "10z CSV"),
+                ("V4-CROSS-47.md", "10b CSV", "10b CSV E1；10b CSV"),
+                ("HANDOFF.md", "关联原需求 07,08,15", "关联原需求 08,15"),
                 ("V4-R1-47.md", "|47|", "|46|"),
                 ("V4-R1-47.md", "|01|", "|01|改名"),
                 ("V4-64.md", "|64|", "|65|"),
