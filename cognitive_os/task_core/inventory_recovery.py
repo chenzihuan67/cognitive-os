@@ -9,6 +9,7 @@ from .pull_permission import exact_tag
 FLOW = "ollama_install_v1"
 NODE = "local-ollama-inventory"
 EXISTING = "local-ollama-existing"
+OBSERVE = "local-ollama-observe"
 CAPABILITY = "model.install.v1"
 CRITERIA = "ollama_inventory_v1"
 
@@ -75,6 +76,41 @@ def _existing_input(model, manifest):
     return json.dumps(dict(model=exact_tag(model), digest=manifest), sort_keys=True).encode()
 
 
+def _observation(model, manifest):
+    check_hash(manifest)
+    return json.dumps(dict(operation="observe_local_v1", model=exact_tag(model), digest=manifest),
+                      sort_keys=True).encode()
+
+
+def _observation_pin(request_hash):
+    check_hash(request_hash)
+    return digest(("observe-only-v1:" + request_hash).encode())
+
+
+def register_local(core, request, *, model, expected_digest, deadline, confirmed):
+    """Register an existing local tag for observation only, never authorize a pull."""
+    if core.owner != "owner" or confirmed is not True:
+        raise PermissionError("explicit owner registration required")
+    ref = digest(_observation(model, expected_digest))
+    task = core.submit(core.owner, request, Request(FLOW, CAPABILITY, ref, ref, deadline))
+    with inspection.readonly(core.path) as db:
+        row, _ = fetch(db, task)
+        return dict(task=task, fingerprint=row["fingerprint"], pin=_observation_pin(ref))
+
+
+def _observation_origin(db, row, spec, model, manifest):
+    key = spec["input_hash"]
+    if spec["input_ref"] != key or model is not None and digest(_observation(model, manifest)) != key:
+        raise ValueError("different local observation")
+    pin = _observation_pin(key)
+    grants = db.execute("SELECT node,pin,fingerprint FROM grants WHERE task=? ORDER BY revision", (row["id"],))
+    decisions = [tuple(r) for r in grants]
+    if (not decisions or len(decisions) != row["revision"]
+            or any(r != (OBSERVE, pin, row["fingerprint"]) for r in decisions)):
+        raise ValueError("observation must never have a download grant")
+    return pin
+
+
 def authorize_existing(core, *, task, model, expected_digest, revision, fingerprint, until, confirmed):
     """Replace an unused pull grant on the very same task. No HTTP or implicit fallback."""
     integer(revision)
@@ -113,7 +149,10 @@ def _existing_origin(db, row, spec, model=None, manifest=None):
 def _bound(db, task, model, manifest):
     row, spec = fetch(db, task)
     grant = db.execute("SELECT node FROM grants WHERE task=? AND revision=?", (task, row["revision"])).fetchone()
-    if grant and grant[0] == EXISTING:
+    if grant and grant[0] == OBSERVE:
+        node, pin = OBSERVE, _observation_origin(db, row, spec, model, manifest)
+        raw = _observation(model, manifest)
+    elif grant and grant[0] == EXISTING:
         node, pin = EXISTING, _existing_origin(db, row, spec, model, manifest)
         raw = _existing_input(model, manifest)
     else:
@@ -180,7 +219,9 @@ def validate_receipt(db, row, spec, model=None, manifest=None):
     if (not identity or row["workflow"] != FLOW or spec["capability"] != CAPABILITY
             or spec["max_attempts"] != 1 or spec["dependencies"] or spec["parent"]):
         raise ValueError("wrong inventory request")
-    if identity[0] == EXISTING:
+    if identity[0] == OBSERVE:
+        node, pin = OBSERVE, _observation_origin(db, row, spec, model, manifest)
+    elif identity[0] == EXISTING:
         node, pin = EXISTING, _existing_origin(db, row, spec, model, manifest)
     else:
         # A later cancellation of the failed predecessor must not corrupt history.

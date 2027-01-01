@@ -948,6 +948,75 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertFalse(self.state.requests)
         return dict(task=info["task"], model=self.model, expected_digest=self.digest, confirmed=True)
 
+    def test_direct_observation_rejects_prior_download_grant_before_contact(self):
+        from cognitive_os.task_core import inventory_recovery as inventory
+        args = dict(model=self.model, expected_digest=self.digest, confirmed=True)
+        info = inventory.register_local(self.core, "mixed", deadline=self.until, **args)
+        task = info["task"]
+        self.core.authorize("owner", task, PULL_NODE, pull_pin(self.model, self.digest), self.until)
+        self.core.authorize("owner", task, inventory.OBSERVE, info["pin"], self.until, expected_revision=1)
+        with self.assertRaisesRegex(ValueError, "download grant"):
+            inventory.execute(self.core, self.bridge, task=task, revision=2, **args)
+        self.assertFalse(self.state.requests)
+        self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+
+    def test_direct_observation_without_pull_then_independent_permission(self):
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import dialogue, inventory_recovery as inventory, pull_permission
+        self.core.workflow("owner", dialogue.FLOW, dialogue.PROJECT, dialogue.GOAL)
+        args = dict(model=self.model, expected_digest=self.digest, confirmed=True)
+        def register(**changes):
+            return inventory.register_local(self.core, "existing", deadline=self.until, **dict(args, **changes))
+        for invalid in (dict(confirmed=1), dict(model="untagged"), dict(model="test:cloud"),
+                        dict(expected_digest="bad")):
+            with self.assertRaises((ValueError, PermissionError)):
+                register(**invalid)
+        info = register()
+        self.assertEqual(info, register())
+        task = info["task"]
+        args["task"] = task
+        self.assertEqual(self.core.status("owner", task)["state"], "waiting_authorization")
+        with self.assertRaises(PermissionError):
+            inventory.execute(self.core, self.bridge, revision=1, **args)
+        self.core.authorize("owner", task, inventory.OBSERVE, info["pin"], self.until,
+                            initial_fingerprint=info["fingerprint"])
+        with self.assertRaises((ValueError, PermissionError)):
+            inventory.execute(self.core, self.bridge, revision=1, **dict(args, model="different:1b"))
+        self.assertFalse(self.state.requests)
+        self.state.inventory = {}
+        with self.assertRaises(UnconfirmedVersion):
+            inventory.execute(self.core, self.bridge, revision=1, **args)
+        self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+        self.state.inventory[self.model] = self.digest
+        result = inventory.execute(self.core, self.bridge, revision=1, **args)
+        attempt = result["current_attempt"]
+        args.update(attempt=attempt, receipt_digest=self.core.result("owner", task)["digest"])
+        with self.assertRaises(ValueError):
+            pull_permission.decide(self.core, self.bridge, **args, previous=None, allowed=True)
+        self.state.inventory[self.model] = "0"*64
+        with self.assertRaises(UnconfirmedVersion):
+            inventory.review(self.core, self.bridge, **args, accept=True)
+        self.state.inventory[self.model] = self.digest
+        inventory.review(self.core, self.bridge, **args, accept=True)
+        self.assertFalse(pull_permission.live(self.core.path, self.bridge))
+        token = pull_permission.decide(self.core, self.bridge, **args, previous=None, allowed=True)
+        self.assertIn(self.model, pull_permission.live(self.core.path, self.bridge))
+        with self.assertRaises(PermissionError):
+            dialogue.select_model(self.core.path, mode="auto", engine=self.bridge)
+        self.assertFalse(pull_permission.live(self.core.path, OllamaBridge(port=self.bridge.port)))
+        pull_permission.decide(self.core, self.bridge, **args, previous=token, allowed=False)
+        self.assertFalse(pull_permission.live(self.core.path, self.bridge))
+        self.assertEqual(set(self.state.requests), {"/api/tags"})
+        anchor = instance_archive.build(self.config.parent, self.root / "copy")
+        instance_archive.build(self.root / "copy", self.root / "restore", anchor)
+        with self.core._transaction() as db:
+            db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", ("1"*64, attempt))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "bad")
+        with self.assertRaises(ValueError):
+            pull_permission.decide(self.core, self.bridge, **args, previous=pull_permission.version(
+                self.core.path, self.model), allowed=True)
+
     def test_present_head_explicitly_switches_to_read_only_on_same_task(self):
         from cognitive_os import instance_archive
         from cognitive_os.task_core import dialogue, inventory_recovery as inventory, pull_permission

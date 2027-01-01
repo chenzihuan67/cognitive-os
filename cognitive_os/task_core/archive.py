@@ -149,7 +149,7 @@ def validate_task(db, row, owner, slots):
                 require(attempt["phase"] == "review" and artifact and tuple(artifact) == (
                     task, attempt["node"], revision, stop["evidence_hash"]))
                 from . import inventory_recovery
-                if attempt["node"] in (inventory_recovery.NODE, inventory_recovery.EXISTING):
+                if attempt["node"] in (inventory_recovery.NODE, inventory_recovery.EXISTING, inventory_recovery.OBSERVE):
                     inventory_recovery.validate_receipt(db, row, spec)
                 verdicts = [tuple(r) for r in db.execute(
                     """SELECT kind,receipt_ref FROM events WHERE task=? AND attempt=?
