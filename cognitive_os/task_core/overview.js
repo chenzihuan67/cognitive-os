@@ -2759,6 +2759,7 @@ async function documentsPanel(list) {
         payload.request = pendingGoal.request;
       }
       for (const field of row.querySelectorAll("input,select")) field.disabled = true;
+      let recovered;
       try {
         await request("sourceNote", payload);
       } catch {
@@ -2781,17 +2782,28 @@ async function documentsPanel(list) {
             }
           });
           lookup.append(result);
+          status.textContent = "目标登记未确认，未自动重发。本页保留请求编号，原样重试不会重复登记。刷新后请先核对目标清单。";
+          return;
         }
-        status.textContent = payload.request ?
-          "目标登记未确认，未自动重发。本页保留请求编号，原样重试不会重复登记。刷新后请先核对目标清单。" :
-          "目标变更未确认。请核对目标状态和历史，未自动重发。";
-        return;
+        consent.checked = false;
+        try {
+          const check = await request("sourceNote", {operation:"goal_check_change", action, ...ref,
+            ...values, reason:payload.reason});
+          if (check.id !== item.id || check.read_only !== true || check.version !== history.length + 1 ||
+              !Number.isInteger(check.versions) || check.versions < check.version) throw Error();
+          recovered = "已核对目标第 " + check.version + " 版，后续变更 " +
+            (check.versions - check.version) + " 次。未重发。";
+        } catch {
+          status.textContent = "目标变更未确认。输入保留在本页，请核对目标状态和历史，未自动重发。";
+          return;
+        }
       } finally {
         for (const field of row.querySelectorAll("input,select")) field.disabled = false;
       }
       await reload();
       const fresh = document.getElementById("ownerGoals");
       if (fresh) fresh.open = true;
+      if (fresh && recovered) status.textContent = recovered;
     }
     if (editable) button(row, item ? "保存目标修订" : "登记目标", () =>
       decide(item ? "edit" : "create", {content:content.value.trim(), exit_rule:rule.value.trim()}));

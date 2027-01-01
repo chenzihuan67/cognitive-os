@@ -42,9 +42,12 @@ def main():
             expect(page.locator("#connection")).to_contain_text("勾选本人确认")
             box.get_by_label("确认本人登记目标").check()
             sent = []
+            changes = []
             def capture(request):
                 if request.method == "POST" and request.url.endswith("/api"):
                     payload = request.post_data_json["args"]
+                    if payload.get("operation") in ("goal_edit", "goal_restore", "goal_exit", "goal_check_change"):
+                        changes.append(payload["operation"])
                     if payload.get("operation") in ("goal_create", "goal_branch"):
                         sent.append(payload["request"])
 
@@ -73,9 +76,19 @@ def main():
 
             active.get_by_label("修订目标").fill("读三份资料")
             active.get_by_label("修订退出条件").fill("已完成三份核对")
+            page.route("**/api", lambda route: route.abort(), times=1)
             adjust("新增依据", "保存目标修订")
+            expect(page.locator("#connection")).to_contain_text("目标变更未确认")
+            expect(active.get_by_label("修订目标")).to_have_value("读三份资料")
+            expect(active.get_by_label("确认本人调整此目标")).not_to_be_checked()
+            changes.clear()
+            page.route("**/api", lose, times=1)
+            adjust("新增依据", "保存目标修订")
+            expect(page.locator("#connection")).to_contain_text("已核对目标第 2 版，后续变更 0 次。未重发")
             expect(active).to_contain_text("当前目标 · 读三份资料")
+            page.route("**/api", lose, times=1)
             adjust("范围回退", "恢复目标与退出条件")
+            expect(page.locator("#connection")).to_contain_text("已核对目标第 3 版，后续变更 0 次。未重发")
             expect(active).to_contain_text("目标历史 · 3 条")
             expect(active.get_by_label("修订退出条件")).to_have_value("原件齐全")
             active.get_by_label("修订目标").fill("核对反例")
@@ -98,7 +111,11 @@ def main():
             adjust("核对完毕", "退出目标")
             expect(active).to_have_count(1)
             page.once("dialog", lambda d: d.accept())
+            page.route("**/api", lose, times=1)
             adjust("核对完毕", "退出目标")
+            expect(page.locator("#connection")).to_contain_text("已核对目标第 4 版，后续变更 0 次。未重发")
+            assert changes == ["goal_edit", "goal_check_change", "goal_restore", "goal_check_change",
+                               "goal_exit", "goal_check_change"]
             expect(box.locator("[data-goal-state=retired]")).to_have_count(1)
             page.reload()
             box.locator("summary").first.click()

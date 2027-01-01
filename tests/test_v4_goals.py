@@ -27,6 +27,31 @@ class Goals(unittest.TestCase):
         return self.post(dict(operation="goal_" + action, id=item["id"], expected=item["entry_digest"],
                               reason="修正方向", confirmed=True, **kwargs))
 
+    def test_lookup_exact_change_after_restore_and_exit(self):
+        initial = self.post(self.create)
+        def receipt(item, action, **kwargs):
+            return dict(operation="goal_check_change", id=item["id"], expected=item["entry_digest"],
+                        reason="修正方向", action=action, **kwargs)
+        edit = dict(content="核实三篇", exit_rule="三篇齐全")
+        check = receipt(initial, "edit", **edit)
+        with self.assertRaises(PermissionError):
+            self.post(check)
+        second = self.change(initial, "edit", **edit)
+        third = self.change(second, "restore", restore=1)
+        self.change(third, "exit")
+        before = self.post(dict(operation="goal_list"))
+        restore = receipt(second, "restore", restore=1)
+        exit_check = receipt(third, "exit")
+        for version, request in enumerate((check, restore, exit_check), 2):
+            self.assertEqual(self.post(request), dict(id=initial["id"], status="retired", version=version,
+                                                      versions=4, read_only=True))
+        for bad in (dict(check, reason="其他"), dict(check, content="其他"), dict(check, exit_rule="其他"),
+                    dict(check, confirmed=True), dict(restore, restore=True), dict(restore, restore=2),
+                    dict(exit_check, expected=second["entry_digest"]), dict(exit_check, action="branch")):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(bad)
+        self.assertEqual(self.post(dict(operation="goal_list")), before)
+
     def test_request_replay_does_not_duplicate_goals_or_restore_a_retired_branch(self):
         create = dict(self.create, request="a"*32)
         for invalid in (None, True, "../", "F"*32):

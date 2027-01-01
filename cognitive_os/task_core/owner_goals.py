@@ -107,8 +107,36 @@ def _lookup(path, args):
     return dict(id=key, status=record["status"], versions=len(record["goal_history"]), read_only=True)
 
 
+def _check_change(path, args):
+    """Verify one transition from its submitted predecessor without replaying a write."""
+    action = args.get("action")
+    if action not in ("edit", "restore", "exit"):
+        raise ValueError("goal change required")
+    extra = {"edit": ("content", "exit_rule"), "restore": ("restore",), "exit": ()}
+    _fields(args, "id", "expected", "reason", "action", *extra[action])
+    check_hash(args["expected"])
+    if action == "restore":
+        integer(args["restore"], 1, 64)
+    goal = cognition.read_entry(path, args["id"])
+    if goal["kind"] != "owner_goal":
+        raise ValueError("unrelated record")
+    history = goal["goal_history"]
+    for version, step in enumerate(history, 1):
+        if step["previous"] != args["expected"]:
+            continue
+        if (step["action"] != action or step["reason"] != _text(args["reason"])
+                or step["restore"] != args.get("restore")
+                or action == "edit" and any(step[k] != _text(args[k]) for k in extra[action])):
+            break
+        return dict(id=goal["id"], version=version, status=goal["status"],
+                    versions=len(history), read_only=True)
+    raise PermissionError("goal change not confirmed")
+
+
 def command(path, args):
     op = args["operation"]
+    if op == "goal_check_change":
+        return _check_change(path, args)
     if op == "goal_lookup":
         return _lookup(path, args)
     if op == "goal_list":
