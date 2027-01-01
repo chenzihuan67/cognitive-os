@@ -405,6 +405,33 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertTrue(engine_busy(self.core.path))
         self.assertEqual(self.state.requests.count("/api/generate"), 1)
 
+    def test_bad_local_inputs_cannot_consume_attempts_or_hold_engine(self):
+        task, payload = self._ready_pull("precheck_pull")
+        inference, prompt = self._ready_infer("precheck_infer")
+        invalid, raw = self._ready_infer("malformed", b"\xff")
+        before = self.core.path.read_bytes()
+        for model, data in ((self.model, bytearray(payload)), ("xx:cloud", b"{}"),
+                            ("other:1b", json.dumps({"model":"other:1b", "digest":self.digest},
+                                                   sort_keys=True).encode())):
+            with self.assertRaises((ValueError, PermissionError, UnconfirmedVersion)):
+                self.bridge.pull_task(self.core, task, model=model, expected_digest=self.digest,
+                                      input_bytes=data)
+        for name, model, data, error in ((invalid, self.model, raw, UnicodeDecodeError),
+                                         (inference, self.model, b"other", PermissionError),
+                                         (inference, "xx:cloud", prompt, UnconfirmedVersion)):
+            with self.assertRaises(error):
+                self.bridge.infer_task(self.core, name, model=model, expected_digest=self.digest,
+                                       prompt_bytes=data)
+        self.assertFalse(self.state.requests)
+        self.assertEqual(self.core.path.read_bytes(), before)
+        self.assertFalse(engine_busy(self.core.path))
+        for name in (task, inference, invalid):
+            self.assertIsNone(self.core.status("owner", name)["current_attempt"])
+        state, _ = self.bridge.infer_task(self.core, inference, model=self.model,
+                                          expected_digest=self.digest, prompt_bytes=prompt)
+        self.assertEqual(state["state"], "review")
+        self.assertEqual(self.state.requests.count("/api/generate"), 1)
+
     def test_first_install_requires_exact_postflight(self):
         task, spec = self._ready_pull("first")
         self.state.snapshots = [{"models": []}]

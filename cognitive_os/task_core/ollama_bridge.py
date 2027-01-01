@@ -37,6 +37,22 @@ def infer_pin(model, expected_digest):
     return digest(f"ollama-infer-v1:{model}:{expected_digest}".encode())
 
 
+def _local_key(model):
+    key = catalog_key(model)
+    if not key or key.endswith((":cloud", "-cloud")):
+        raise UnconfirmedVersion("local model required")
+    return key
+
+
+def _check_input(core, task, data):
+    # Local caller errors must not consume the attempt or leave a possible-send
+    # lease. Core still verifies the current grant and input at dispatch.
+    with inspection.readonly(core.path) as db:
+        _, spec = fetch(db, task)
+        if spec["input_hash"] != digest(data):
+            raise PermissionError("input differs from the authorized task")
+
+
 def _layer_sizes(raw, expected_digest, expected_size):
     """No aggregate byte estimate unless a verified complete manifest is present."""
     if raw is None:
@@ -121,9 +137,7 @@ class OllamaBridge:
 
     def _verify_model_digest(self, model, expected_digest, *, allow_absent=False, exclusive=False):
         """Aliases can veto an operation, but only an exact local tag can verify it."""
-        key = catalog_key(model)
-        if not key or key.endswith((":cloud", "-cloud")):
-            raise UnconfirmedVersion("local model required")
+        key = _local_key(model)
         catalog = self._request_json("GET", "/api/tags")
         rows = catalog.get("models")
         if "error" in catalog or type(rows) is not list:
@@ -226,11 +240,14 @@ class OllamaBridge:
         if not isinstance(core, Core):
             raise ValueError("expected Core")
         pin = pull_pin(model, expected_digest)
-        if input_bytes != json.dumps({"model": model, "digest": expected_digest}, sort_keys=True).encode():
+        _local_key(model)
+        if type(input_bytes) is not bytes or input_bytes != json.dumps(
+                {"model": model, "digest": expected_digest}, sort_keys=True).encode():
             raise ValueError("pull input does not identify pinned model")
         if stop is not None and not callable(stop):
             raise ValueError("invalid stop callback")
         sizes = _layer_sizes(manifest_bytes, expected_digest, expected_size)
+        _check_input(core, task, input_bytes)
         ticket = core.claim(task, PULL_NODE, pin, capability="model.install.v1",
                             expected_revision=expected_revision)
         if ticket is None:
@@ -386,6 +403,9 @@ class OllamaBridge:
         if not isinstance(core, Core) or type(prompt_bytes) is not bytes:
             raise ValueError("invalid inference arguments")
         pin = infer_pin(model, expected_digest)
+        _local_key(model)
+        prompt = prompt_bytes.decode("utf-8")
+        _check_input(core, task, prompt_bytes)
         ticket = core.claim(task, INFER_NODE, pin, capability="gpu.text.v1")
         if ticket is None:
             return None
@@ -399,7 +419,6 @@ class OllamaBridge:
             self._check_idle_version(model, expected_digest)
             if not core.dispatch_current(ticket, INFER_NODE, pin):
                 raise PermissionError("inference no longer authorized")
-            prompt = prompt_bytes.decode("utf-8")
             resp = self._request_json("POST", "/api/generate", {
                 "model": model, "prompt": prompt, "stream": False, "keep_alive": 0,
             })
