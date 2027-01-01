@@ -1459,6 +1459,15 @@ async function documentsPanel(list) {
               "未找到完整清场回执。请独立核对这份摘要，重新确认才会清场。";
           });
         }
+        if (doc.discardable) button(row, "撤销未提交的清场", async () => {
+          if (!recovered) {
+            status.textContent = "请先取回中断时的摘要。";
+            return;
+          }
+          if (!window.confirm("删除这份尚未提交的摘要并保留本次资料原件和解析结果？")) return;
+          await changeDoc({operation:"discard_pending", task, revision:doc.clearance_revision,
+            abstract_note:recovered, confirmed:true});
+        });
         button(row, "清场并保留摘要", async () => {
           const text = recovered ?? note.value;
           if (!consent.checked || !text.trim()) {
@@ -1466,7 +1475,7 @@ async function documentsPanel(list) {
             return;
           }
           try {
-            await changeDoc({operation:"clear_originals", task, abstract_note:text, confirmed:true});
+            await changeDoc({operation:"clear_originals", task, revision:doc.clearance_revision, abstract_note:text, confirmed:true});
           } catch {
             consent.checked = false;
             status.textContent = "清场未确认。请检查摘要是否包含完整原文，刷新核对状态后再继续。";

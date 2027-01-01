@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import tempfile
 import time
 from uuid import uuid4
@@ -200,6 +201,9 @@ def read_record(db, path, row, spec):
                 retention=body.get("retention", "long_term"), source_label=body.get("source_label", "inline_sample"),
                 version=body.get("version", "v1"), originals_cleared=bool(proof) and not pending,
                 clearance_pending=pending, input_hash=spec["input_hash"], pin=parser_pin())
+    if info["retention"] == "temporary_study":
+        info["clearance_revision"] = _clearance_revision(db, task)
+        info["discardable"] = pending and not proof and not legacy and artifact is not None
     if artifact:
         info["artifact_digest"] = artifact["digest"]
         if proof or legacy:
@@ -334,13 +338,48 @@ def study_note(path, task, *, input_hash, artifact_digest):
         return dict(note=note, recorded=bool(proof), cleared=info["originals_cleared"])
 
 
-def clear_originals(core, task, *, abstract_note, confirmed):
+def _clearance_revision(db, task):
+    return db.execute("SELECT count(*) FROM events WHERE task=? AND kind='study_discard'", (task,)).fetchone()[0]
+
+
+def discard_pending(core, task, *, abstract_note, revision, confirmed):
+    """Withdraw only an uncommitted draft while both accepted originals still verify."""
+    _check_enabled(core)
+    integer(revision, 0)
+    if confirmed is not True:
+        raise PermissionError("explicit owner decision required")
+    with selecting(core.path):
+        with core._transaction() as db:
+            db.row_factory = sqlite3.Row
+            row, spec = fetch(db, task)
+            if row["workflow"] != FLOW or row["state"] != "accepted":
+                raise PermissionError("accepted document required")
+            info = read_record(db, core.path, row, spec)
+            if (info["retention"] != "temporary_study" or not info["clearance_pending"]
+                    or info["clearance_revision"] != revision or "abstract_note" in info):
+                raise PermissionError("only an uncommitted draft can be withdrawn")
+            marker = _obj_path(core.path, "abstracts", task)
+            receipt = digest(_study_record(info, abstract_note))
+            _read(marker, receipt)
+            raw = _read(_obj_path(core.path, "outputs", info["attempt"]), info["artifact_digest"])
+            extracted = json.loads(raw)
+            if extracted["input_hash"] != info["input_hash"] or extracted["kind"] != info["kind"]:
+                raise ValueError("source mismatch")
+            _verify_original_units(core.path, dict(info, units=extracted["units"]))
+            event(db, task, "study_discard", receipt=receipt)
+        # Commit the new revision first so stale continue requests cannot clear the originals.
+        _read(marker, receipt)
+        marker.unlink()
+        syncdir(marker.parent)
+    return inspect(core.path, task)
+
+
+def clear_originals(core, task, *, abstract_note, confirmed, revision=0):
     """Explicit owner clearance of temporary_study originals, keeping only abstract experience."""
     _check_enabled(core)
     if confirmed is not True:
         raise PermissionError("explicit clearance confirmation required")
-    if not isinstance(abstract_note, str) or not 1 <= len(abstract_note.strip()) <= 2048:
-        raise ValueError("abstract_note required")
+    integer(revision, 0)
     info = inspect(core.path, task)
     if info["state"] != "accepted":
         raise PermissionError("only accepted temporary_study assets can be cleared")
@@ -352,6 +391,8 @@ def clear_originals(core, task, *, abstract_note, confirmed):
                  (_obj_path(core.path, "outputs", info["attempt"]), info["artifact_digest"])]
     with selecting(core.path):
         with core._transaction() as db:
+            if _clearance_revision(db, task) != revision:
+                raise PermissionError("stale clearance decision")
             proof = db.execute("SELECT receipt_ref FROM events WHERE task=? AND kind='study_clearance'",
                                (task,)).fetchone()
             if proof and proof[0] != digest(encoded):
@@ -600,7 +641,9 @@ def command(path, args):
         _fields(args, "task", "input_hash", "artifact_digest")
         return study_note(path, args["task"], input_hash=args["input_hash"],
                           artifact_digest=args["artifact_digest"])
-    if op == "clear_originals":
-        _fields(args, "task", "abstract_note", "confirmed")
-        return clear_originals(core, args["task"], abstract_note=args["abstract_note"], confirmed=args["confirmed"])
+    if op in ("clear_originals", "discard_pending"):
+        _fields(args, "task", "abstract_note", "confirmed", optional=("revision",))
+        action = clear_originals if op == "clear_originals" else discard_pending
+        return action(core, args["task"], abstract_note=args["abstract_note"], confirmed=args["confirmed"],
+                      revision=args.get("revision", 0))
     raise ValueError("unsupported documentTask operation")

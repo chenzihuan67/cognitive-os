@@ -879,6 +879,12 @@ generate 与 chat 都请求 keep_alive=0。发送前检查 /api/ps，拒绝挤�
 
 关联原需求 12,17,30,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-37c · 放弃未提交的清场决定
+
+写摘要后账本回滚时，若决定无法继续，原先只有原样重试。现在本人可先核对摘要再明确撤销。核对未提交状态、摘要、原件、回执与全部解析条目，先记录撤销递增版本再移除未提交摘要；拒绝旧版本继续清场。已提交的决定或 B4 已缺原件时不可撤销。清场、B4、来源、交接、检索、旧备份共 33 项、JS 411、Chromium v4_documents 取消、确认、重新检索与重新清场通过。仅限隔离实例。
+
+关联原需求 12,17,30,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 77d3d82c7fcaca36604833c61e822f89fb19716e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续处理未提交清场决定的安全撤销，避免旧摘要无可恢复路径。
+上一笔已回读提交 638b3c6e0cd429feae1d81c8d57bca61bba1ef71。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30 项可信 PDF 双解析与旧布局候选核对。

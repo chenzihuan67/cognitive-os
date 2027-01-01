@@ -123,3 +123,27 @@ class Clearance(unittest.TestCase):
         self.assertFalse(docs._obj_path(self.core.path, "abstracts", info["task"]).exists())
         self.assertEqual(len(docs.search(self.core.path, "3245")), 1)
         self.assertTrue(self.clear(info)["originals_cleared"])
+
+    def test_uncommitted_discard_fences_old_clear_and_preserves_sources(self):
+        info = self.create()
+        with patch.object(docs, "event", side_effect=OSError("interruption")), self.assertRaises(OSError):
+            self.clear(info)
+        args = dict(operation="discard_pending", task=info["task"], abstract_note="verify source first",
+                    revision=0, confirmed=True)
+        with self.assertRaises(PermissionError):
+            docs.command(self.core.path, dict(args, confirmed=False))
+        with self.assertRaises(ValueError):
+            docs.command(self.core.path, dict(args, abstract_note="wrong"))
+        result = docs.command(self.core.path, args)
+        self.assertEqual(result["clearance_revision"], 1)
+        self.assertFalse(result["clearance_pending"])
+        self.assertEqual(len(docs.search(self.core.path, "3245")), 1)
+        with self.assertRaises(PermissionError):
+            self.clear(info)
+        done = docs.command(self.core.path, dict(args, operation="clear_originals", revision=1,
+                                                 abstract_note="revised experience"))
+        self.assertTrue(done["originals_cleared"])
+        self.assertEqual(done["abstract_note"], "revised experience")
+        with self.assertRaises(PermissionError):
+            docs.command(self.core.path, dict(args, revision=1, abstract_note="revised experience"))
+        instance_archive.build(self.config.parent, self.root / "finished")
