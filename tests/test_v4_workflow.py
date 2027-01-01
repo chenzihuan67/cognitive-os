@@ -116,6 +116,13 @@ class Workflow(unittest.TestCase):
         self.assertEqual([r["task"] for r in ready], [high, low])
         self.assertEqual(ready[1]["state"], "waiting_resource")
         self.assertFalse(ready[1]["aged"])
+        combined = dag.selected_queue(self.core.path, ("flow", "other"))
+        self.assertEqual([r["task"] for r in combined], [low, high])
+        self.assertTrue(combined[0]["aged"])
+        with self.assertRaises(ValueError):
+            dag.selected_queue(self.core.path, ())
+        with self.assertRaises(ValueError):
+            dag.runnable_queue(self.core.path, ("flow", "other"))
         with self.core._transaction() as db:
             db.execute("DELETE FROM events WHERE kind='authorized' AND task=?", (low,))
         with self.assertRaisesRegex(ValueError, "readiness event"):

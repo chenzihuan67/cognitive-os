@@ -23,6 +23,11 @@ def run(path, selected, *, principal, confirmed, stop, project=None):
     return _run(path, selected, principal, confirmed, stop, project, None)
 
 
+def run_projects(path, selected, *, principal, confirmed, stop):
+    """Host-only explicit project per entry, sharing a single principal budget."""
+    return _run(path, selected, principal, confirmed, stop, None, None, multiple=True)
+
+
 def resume(path, package, selected_ids, *, expected_revision, principal, confirmed, stop, project=None):
     """Host-only. A sender cannot choose the local revision, budget, or tasks."""
     if type(expected_revision) is not str or not re.fullmatch("[a-f0-9]{40}", expected_revision):
@@ -41,7 +46,7 @@ def resume(path, package, selected_ids, *, expected_revision, principal, confirm
                 checkpoint=handoff.build_package(path, revision_ref=expected_revision))
 
 
-def _run(path, selected, principal, confirmed, stop, project, checkpoint):
+def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, multiple=False):
     """Trusted host supplies the policy and a stop signal, not client data."""
     if (confirmed is not True or type(principal) is not Principal or principal.billing_scope != "local_free"
             or principal.provider != "local" or not callable(stop)):
@@ -49,16 +54,24 @@ def _run(path, selected, principal, confirmed, stop, project, checkpoint):
     if type(selected) is not list or not 1 <= len(selected) <= 64:
         raise ValueError("bounded selection required")
     core = cpu.owner_core(path)
-    workflow = cpu.FLOW if project is None else projects.flow(project)
+    scopes = {}
+    workflows = set()
     registry = NodeRegistry(budget_core=core)
     registry.register_principal(principal)
     registry.register_node(NodeRegistration(local.NODE, principal.principal_id, (local.CAPABILITY,),
                                             "local", local.pin()))
     driver = _Difference(registry, local.NODE)
     pending = {}
+    fields = {"task", "revision", "fingerprint"}
+    if multiple:
+        fields.add("project")
     for entry in selected:
-        if type(entry) is not dict or set(entry) != {"task", "revision", "fingerprint"}:
+        if type(entry) is not dict or set(entry) != fields:
             raise ValueError("expected task snapshot")
+        entry = dict(entry)
+        if multiple:
+            project = entry.pop("project")
+            projects.flow(project)
         integer(entry["revision"])
         task = entry["task"]
         info = cpu.inspect(path, task, project=project)
@@ -66,7 +79,9 @@ def _run(path, selected, principal, confirmed, stop, project, checkpoint):
                 or info.get("approved_pin") != driver.registration.pin):
             raise PermissionError("stale or duplicate calculation")
         pending[task] = entry["revision"]
-    order = [n["task"] for n in workflow_dag.runnable_queue(path, workflow) if n["task"] in pending]
+        scopes[task] = project
+        workflows.add(cpu.FLOW if project is None else projects.flow(project))
+    order = [n["task"] for n in workflow_dag.selected_queue(path, tuple(sorted(workflows))) if n["task"] in pending]
     if len(order) != len(pending):
         raise PermissionError("selection no longer ready")
     review = []
@@ -75,7 +90,7 @@ def _run(path, selected, principal, confirmed, stop, project, checkpoint):
         if stop() is not False:
             reason = "stopped"
             break
-        info = cpu.inspect(path, task, project=project)
+        info = cpu.inspect(path, task, project=scopes[task])
         if info["state"] not in ("queued", "waiting_resource") or info["revision"] != pending[task]:
             reason = "changed"
             break

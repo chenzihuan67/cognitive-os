@@ -17,19 +17,25 @@ AGING_ADMISSIONS = 8
 
 
 def dag_snapshot(path, workflow):
+    identifier(workflow)
     return _snapshot(path, workflow, aging=False)
 
 
 def _snapshot(path, workflow, *, aging):
-    identifier(workflow)
+    workflows = workflow if type(workflow) is tuple else (workflow,)
+    if not 1 <= len(workflows) <= 64:
+        raise ValueError("bounded workflow selection required")
+    for scope in workflows:
+        identifier(scope)
+    placeholders = ",".join("?" for _ in workflows)
     nodes = {}
     order = []
     with inspection.readonly(path) as db:
         rows = db.execute(
-            """SELECT t.rowid,t.id,t.state,t.current_attempt,t.revision,g.valid_until
+            f"""SELECT t.rowid,t.id,t.state,t.current_attempt,t.revision,g.valid_until
             FROM tasks t LEFT JOIN grants g ON g.task=t.id AND g.revision=t.revision
-            AND g.fingerprint=t.fingerprint WHERE t.workflow=? ORDER BY t.rowid""",
-            (workflow,),
+            AND g.fingerprint=t.fingerprint WHERE t.workflow IN ({placeholders}) ORDER BY t.rowid""",
+            workflows,
         ).fetchall()
         for row in rows:
             _, spec = fetch(db, row["id"])
@@ -54,9 +60,9 @@ def _snapshot(path, workflow, *, aging):
             last = {}
             recent = defaultdict(lambda: deque(maxlen=AGING_ADMISSIONS))
             for task, kind, seq in db.execute(
-                    """SELECT e.task,e.kind,e.seq FROM events e JOIN tasks t ON t.id=e.task
-                    WHERE t.workflow=? AND e.kind IN ('authorized','accepted','admitted')
-                    ORDER BY e.seq""", (workflow,)):
+                    f"""SELECT e.task,e.kind,e.seq FROM events e JOIN tasks t ON t.id=e.task
+                    WHERE t.workflow IN ({placeholders}) AND e.kind IN ('authorized','accepted','admitted')
+                    ORDER BY e.seq""", workflows):
                 if kind == "admitted":
                     recent[nodes[task]["capability"]].append(seq)
                 else:
@@ -89,7 +95,15 @@ def runnable_queue(path, workflow, *, now=None):
     Only admissions for the same capability within the workflow count.
     This orders eligible selections, never overrides an owner's selected set.
     """
-    snap = _snapshot(path, workflow, aging=True)
+    identifier(workflow)
+    return selected_queue(path, (workflow,), now=now)
+
+
+def selected_queue(path, workflows, *, now=None):
+    """Count admission pressure only in the explicitly selected workflows."""
+    if type(workflows) is not tuple or not workflows:
+        raise ValueError("explicit workflows required")
+    snap = _snapshot(path, workflows, aging=True)
     now_ts = int(time.time()) if now is None else int(now)
     ready = [
         n for n in snap["nodes"]

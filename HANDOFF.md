@@ -833,6 +833,12 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 关联原需求 03,08,11,13,14,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-14b · 明确选定的项目共用等待顺序
+
+本机宿主 run_projects 逐项核实项目与任务快照，单次读事务只合并指定工作流的同能力领取事件。八次领取后老任务先于紧急新项，单项目查询仍隔离。不同项目同主体共用一份持久预算，预算用完不切主体，未选中项不派发。错误项目和空项目整批拒绝。V4 workflow、projects、continuation、budget、C2/C7/C9 共 22 项通过。仅限明确选择的本机计算，未做系统常驻、自动授权或跨设备调度。
+
+关联原需求 16,23,24,28,30，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 bd7fd1dacb745f90c0795590bb5cd85ee1c50be9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60 项独立冷启动综合复验，核对新增接口及旧入口。
+上一笔已回读提交 515fdb22ea679c1645a4d4656ec36c5fea66d007。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续独立 R7 回归并推进常驻管家前的本机停止与唤醒核验。
