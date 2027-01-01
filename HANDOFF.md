@@ -1281,6 +1281,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 03,06,07,09,15,33,34,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-27e / 60k / 61d · 独立副本 R13 扩展旧管家与知识回归
+
+[完整命令和证据](docs/research/V4-R13.md) 固定 d30a782，工作树干净。核心 312、旧版 287、扩展 299、JS 411、迁移 7、Chromium 20 套及文档 3 路径、可选依赖 18/25/23、R2 和双契约均通过。另旧管家 79、独立 OpenAI Agents SDK 8、PydanticAI 8、旧知识迁移 6 及索引 6 通过。MCP 有 lifespan 注解警告。62d53de 和 91e4548 单验。隔离脚本无云端推理，不代表常驻服务或实机通过。
+
+关联原需求 03,07,18,23,27,28,30,37,39,42,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 62d53deb7ffff32d21fb72a9f60d97623266a48a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/61 固定 R13 结果及 18/20 官方离线契约核对。
+上一笔已回读提交 91e4548aea8a5677c85e05b162a0142578e6dd42。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18/20 离线回执的时间、身份和结束字段交叉核验。
