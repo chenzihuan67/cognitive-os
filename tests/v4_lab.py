@@ -13,7 +13,8 @@ from cognitive_os.task_core.owner_session import OwnerSession
 from cognitive_os.vault_candidate import plain
 from init_instance import initialize
 
-LAB_POLL_SECONDS = 0.05
+# Match the standard server shutdown check interval. Incoming requests wake the selector.
+LAB_POLL_SECONDS = 0.5
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = (cpu, installation, dialogue, document_domain)
 

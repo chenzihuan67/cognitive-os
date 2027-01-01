@@ -10,7 +10,7 @@ from cognitive_os import ship
 from cognitive_os.task_core import pull_permission
 from cognitive_os.task_core import Core, Request, digest, fetch, inspection, inventory_recovery as inventory
 from cognitive_os.task_core.ollama_bridge import OllamaBridge
-from tests.v4_lab import base_revision, prepare
+from tests.v4_lab import LAB_POLL_SECONDS, base_revision, prepare
 
 SCOPE = ("observed_models", "observe_only")
 
@@ -60,7 +60,7 @@ def chat(args):
         token = decision(args, directory, engine)
         app = http.remote_access.app
         app.dialogue_engine = engine
-        thread = Thread(target=http.serve_forever, args=(0.05,))
+        thread = Thread(target=http.serve_forever, args=(LAB_POLL_SECONDS,))
         thread.start()
         try:
             yield url, token
