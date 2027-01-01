@@ -58,6 +58,21 @@ def main():
             reply = env.post("history")["turns"][-1]["reply"]
             assert len(reply.encode()) > 16384
             page.reload()
+            panel.get_by_text("查找提问与回复", exact=False).click()
+            term = panel.get_by_label("对话原文或轮次编号")
+            finder = term.locator("..")
+            term.fill(part)
+            expect(finder.locator("mark")).to_have_text([part, part])
+            for label in ("提问命中", "回复命中"):
+                snippet = finder.locator("small").filter(has_text=label)
+                expect(snippet).to_contain_text("…" + "乙"*32 + part + "不要尾部")
+                expect(snippet).not_to_contain_text("不带早期文字")
+            term.fill("乙"*150)
+            expect(finder.locator("mark")).to_have_text(["乙"*52, "乙"*52])
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            term.fill("")
+            expect(finder.locator("mark")).to_have_count(0)
+            expect(editor).to_have_value("")
             target.select_option(OTHER)
             original = panel.locator('[data-dialogue-task="' + long["task"] + '"]')
             original.get_by_text("换模型沿用这轮问答").click()

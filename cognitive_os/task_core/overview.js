@@ -1474,6 +1474,22 @@ function dialogueIndex(card, turns, byTask) {
   usage.ontoggle = () => { if (usage.open) dialogueUsage(usage, usageMatches); };
   finder.append(term, state, model, thread, count, usage, results);
   const size = 10;
+  function showMatch(label, text, query) {
+    if (!query || !text) return;
+    const start = text.indexOf(query);
+    if (start < 0) return;
+    const end = start + query.length;
+    // Bound the slice before walking code points, even for very long replies.
+    const before = [...text.slice(Math.max(0, start-80), start)].slice(-32).join("");
+    const after = [...text.slice(end, end+80)].slice(0, 32).join("");
+    const match = [...query.slice(0, 128)].slice(0, 52).join("");
+    const line = el("small", label + " · ");
+    line.style.overflowWrap = "anywhere";
+    line.style.whiteSpace = "pre-wrap";
+    line.append((start > before.length ? "…" : "") + before, el("mark", match),
+      (query.length > match.length ? "…" : "") + after + (text.length-end > after.length ? "…" : ""));
+    results.append(line);
+  }
   function show(matches, offset) {
     if (usageMatches !== matches) {
       usageMatches = matches;
@@ -1484,8 +1500,11 @@ function dialogueIndex(card, turns, byTask) {
     results.replaceChildren();
     count.textContent = matches.length ? "共 " + matches.length + " 轮 · 第 " +
       (offset / size + 1) + " 页，最近在前" : "没有匹配的轮次。";
+    const query = term.value.trim();
     for (const t of matches.slice(offset, offset + size)) {
       jump(results, description(t), t);
+      showMatch("提问命中", t.prompt, query);
+      showMatch("回复命中", t.reply, query);
     }
     function page(label, start) {
       const btn = el("button", label);
