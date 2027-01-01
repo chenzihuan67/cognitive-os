@@ -244,15 +244,21 @@ def read_record(db, path, row, spec):
         raise ValueError("wrong document binding")
     inp = _obj_path(path, "inputs", spec["input_ref"])
     marker = _obj_path(path, "abstracts", task)
-    proof = db.execute("""SELECT receipt_ref,kind FROM events WHERE task=?
+    proof = db.execute("""SELECT receipt_ref,kind,attempt,seq FROM events WHERE task=?
                           AND kind IN ('study_clearance','delegation_clearance','refusal_clearance')""", (task,)).fetchall()
+    if proof:
+        decision = "failed" if proof[0][1] == "refusal_clearance" else "accepted"
+        if (len(proof) != 1 or proof[0][2] is not None or row["state"] != decision
+                or not db.execute("""SELECT 1 FROM events WHERE task=? AND attempt=?
+                                  AND kind=? AND seq<?""",
+                                  (task, row["current_attempt"], decision, proof[0][3])).fetchone()):
+            raise ValueError("clearance requires prior review or parser refusal")
     retired = db.execute("""SELECT receipt_ref,attempt,seq FROM events
                             WHERE task=? AND kind='study_retired'""", (task,)).fetchall()
     if retired:
         if (len(retired) != 1 or len(proof) != 1 or proof[0][1] != "study_clearance"
                 or retired[0][0] != proof[0][0] or retired[0][1] is not None
-                or not db.execute("SELECT 1 FROM events WHERE task=? AND kind='study_clearance' AND seq<?",
-                                  (task, retired[0][2])).fetchone()):
+                or retired[0][2] <= proof[0][3]):
             raise ValueError("invalid study retirement")
     if row["state"] == "failed":
         rejected = db.execute("SELECT evidence_hash FROM stops WHERE attempt=? AND source='parser_rejected'",

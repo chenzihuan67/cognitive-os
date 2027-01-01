@@ -31,6 +31,37 @@ class Clearance(unittest.TestCase):
     def clear(self, info):
         return docs.clear_originals(self.core, info["task"], abstract_note="verify source first", confirmed=True)
 
+    def test_clearance_follows_the_bound_terminal_decision(self):
+        for key, mode, accept in (("a", "temporary_study", True), ("b", "pure_delegation", True),
+                                  ("c", "temporary_study", False)):
+            with self.subTest(mode=mode, accept=accept):
+                self.args["retention"] = mode
+                if accept:
+                    item = self.create(key)
+                    if mode == "temporary_study":
+                        self.clear(item)
+                    else:
+                        docs.clear_delegation(self.core, item["task"], input_hash=item["input_hash"],
+                                              artifact_digest=item["artifact_digest"], confirmed=True)
+                else:
+                    item = docs.submit(self.core, key*32, **self.args)
+                    docs.authorize(self.core, item["task"], fingerprint=item["fingerprint"], pin=item["pin"],
+                                   until=item["deadline"], confirmed=True)
+                    out = docs.execute(self.core, item["task"])
+                    docs.review(self.core, item["task"], attempt=out["attempt"], artifact_digest=out["artifact_digest"],
+                                expected_units=0, accept=False, confirmed=True)
+                    docs.clear_refused(self.core, item["task"], attempt=out["attempt"], input_hash=item["input_hash"],
+                                       refused_digest=out["artifact_digest"], confirmed=True)
+                task = item["task"]
+                self.assertTrue(docs.inspect(self.core.path, task)["originals_cleared"])
+                with self.core._transaction() as db:
+                    db.execute("UPDATE events SET seq=(SELECT max(seq)+1 FROM events) WHERE task=? AND kind=?",
+                               (task, "accepted" if accept else "failed"))
+                with self.assertRaises(ValueError):
+                    docs.inspect(self.core.path, task)
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "out-of-order")
+
     def test_study_retirement_is_bound_to_cleared_note_and_replayed_on_restore(self):
         from cognitive_os.task_core import digest
         from tests.probe_v4_cold_replay import rehearse

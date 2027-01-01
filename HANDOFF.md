@@ -2677,6 +2677,12 @@ fa40a0a 上父版原件损坏仍能续版，冷备两版对象各读取两次。
 
 关联原需求 02,03,06,07,08,09,10,15,16,26,37,40，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-37o / 51q · 核对清场与验收顺序
+
+将验收或拒收事件移至清场后，旧实现三种在线读取与冷备共四处漏检。现在要求对应尝试先有终态记录，清场限单条任务级凭证，停用在清场之后。clearance、task_migration、b4_documents_assets、sources 共 73 项通过，R2 连续性两组通过。隔离证据，不含设备清理。
+
+关联原需求 01,02,03,06,07,08,09,10,11,12,14,17,30,37,40,41，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 fa40a0a6db3b69057f187125a0e38055c13792ae。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37/51，核对资料清场事件必须晚于对应验收或拒收。
+上一笔已回读提交 1bc2af0be45a7f77df3fc332b190e1fae2fc03ec。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续检查拒收后撤销的回读和恢复。
