@@ -984,7 +984,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
                                              confirmed=True, exclusive_store=isolated)
         self.assertFalse(self.state.deleted)
         self.state.tag_digest = self.digest
-        self.state.snapshots = [{"models": [dict(name=self.model, digest=self.digest)]}, {"models": []}]
+        self.state.snapshots = [{"models": [dict(name=self.model, digest=self.digest)]}, {"models": []}, {"models": []}]
         self.bridge.delete_stopped_model(self.core, t1, st1["current_attempt"], model=self.model,
                                          confirmed=True, exclusive_store=isolated)
         self.assertEqual(self.state.deleted, [self.model])
@@ -1327,6 +1327,31 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertFalse(inspection.update_unresolved(self.core.path))
         self.assertEqual(self.state.deleted, [self.model])
         self.assertNotIn("/api/generate", self.state.requests)
+
+    def test_cleanup_inventory_must_survive_residency_probe_even_after_restart(self):
+        args = self.stopped_target()
+        empty = {"models": []}
+        exact = {"models": [dict(name=self.model, digest=self.digest)]}
+        alias = {"models": [dict(name="shared:latest", digest=self.digest)]}
+        changed = {"models": [dict(name=self.model, digest="f"*64)]}
+        self.state.snapshots = [exact, empty, exact]
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        self.assert_cleanup_status(args, "pending")
+        self.core = Core(self.config, "owner", slots=1)
+        for before, after in ((exact, empty), (empty, exact), (empty, changed), (empty, alias), (alias, empty)):
+            self.state.snapshots = [before, after]
+            with self.assertRaises(UnconfirmedVersion):
+                self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+            self.assert_cleanup_status(args, "pending")
+            self.assertTrue(engine_busy(self.core.path))
+            self.assertEqual(self.state.deleted, [self.model])
+        self.state.snapshots = [empty, empty]
+        result = self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+        self.assertFalse(result["present"])
+        self.assert_cleanup_status(args, "absent")
+        self.assertFalse(engine_busy(self.core.path))
+        self.assertEqual(self.state.deleted, [self.model])
 
     def test_delete_success_but_tag_remains_no_replay(self):
         args = self.stopped_target()

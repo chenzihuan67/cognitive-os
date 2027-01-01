@@ -571,12 +571,22 @@ class OllamaBridge:
                 if inspection.cleanup_pending(db) != (task, attempt):
                     raise PermissionError("cleanup changed")
                 result = self._request_json("DELETE", "/api/delete", {"name": model})
-                if result or self._verify_model_digest(model, expected_digest, allow_absent=True):
+                if result or self._cleanup_present(model, expected_digest):
                     raise ValueError("cleanup not confirmed")
-                if not self._absent(model, expected_digest):
-                    raise UnconfirmedVersion("cleanup release unconfirmed")
                 _record_cleanup(db, task, attempt, rec["pin"], "absent")
         return {"deleted": True, "model": model, "task": task, "attempt": attempt}
+
+    def _cleanup_present(self, model, expected_digest):
+        """Residency probes can block. Never settle from an obsolete tag observation."""
+        def present():
+            return self._verify_model_digest(model, expected_digest, allow_absent=True, exclusive=True)
+
+        before = present()
+        if not self._absent(model, expected_digest):
+            raise UnconfirmedVersion("cleanup release unconfirmed")
+        if before != present():
+            raise UnconfirmedVersion("inventory changed during cleanup verification")
+        return before
 
     def reconcile_cleanup(self, core, task, attempt, *, model, confirmed_stopped, exclusive_store):
         """Host attests the previous operation stopped. Only inspect the exact tag, never retry."""
@@ -591,9 +601,7 @@ class OllamaBridge:
                 if inspection.cleanup_pending(db) != (task, attempt):
                     raise PermissionError("no matching pending cleanup")
                 installation._cleanup_evidence(core, db, task, attempt, PULL_NODE, pin)
-                present = self._verify_model_digest(model, expected_digest, allow_absent=True)
-                if not self._absent(model, expected_digest):
-                    raise UnconfirmedVersion("cleanup release unconfirmed")
+                present = self._cleanup_present(model, expected_digest)
                 _record_cleanup(db, task, attempt, pin, "retained" if present else "absent")
         return {"present": present, "model": model, "task": task, "attempt": attempt}
 
