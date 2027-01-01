@@ -408,6 +408,21 @@ class ReviewPermissionsArchiveAndCleanup(SyntheticInstallFixture):
             )
         self.assert_single_authority()
 
+    def test_revocation_during_staged_check_wins(self):
+        pending = installation.execute(self.core, self.ready_install("12"*16)["task"], self.source)
+        info = installation.review(self.core, pending["task"], attempt=pending["attempt"],
+                                   receipt_digest=pending["receipt_digest"], accept=True, confirmed=True)
+        args = dict(model=self.manifest["model"], receipt_digest=info["receipt_digest"], confirmed=True)
+        check = installation.verify_staged
+
+        def revoke(*a, **kwargs):
+            check(*a, **kwargs)
+            installation.set_permission(self.core, info["task"], allowed=False, **args)
+
+        with patch.object(installation, "verify_staged", revoke), self.assertRaises(PermissionError):
+            installation.set_permission(self.core, info["task"], allowed=True, **args)
+        self.assertFalse(installation.permissions(self.core.path)[args["model"]]["allowed"])
+
     def test_explicit_permission_grant_revoke_and_tamper_detection(self):
         reviewed = installation.execute(self.core, self.ready_install("12" * 16)["task"], self.source)
         # Cannot grant permission before independent acceptance.

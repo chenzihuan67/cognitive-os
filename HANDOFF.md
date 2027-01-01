@@ -1179,6 +1179,12 @@ R9 独立远端克隆 2eca247，差异检查干净，核心267、旧版287、JS4
 
 关联原需求 03,07,08,09,14,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-07f / 50h · 合成目录许可决定防过期
+
+复现核验期间撤销被旧授予覆盖。工作台绑定最初展示的许可事件，事务内再次核对。另一窗口先授予再撤销，即使界面状态看似相同也须刷新。install-task 的 set_permission 首次可省略 expected_permission，已有决定时需传 catalog 或 inspect 返回的 permission_revision。宿主直接调用保留兼容，默认绑定本次检查前的事件。Python 37、JS 411、Chromium 目录、B2 和 B8 八路径通过。仅合成安装目录，实际标签许可仍是宿主独立入口。
+
+关联原需求 02,20,21,22,35,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 f9624b9f00806109d06d88050b68a2ba16385098。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 07/50 模型中心授权页面过期后复授竞争。
+上一笔已回读提交 5d196230969f1405b0a97a77c66878e22dc7076d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 27/28/44 复用旧引擎计量并绑定每轮对话回执。

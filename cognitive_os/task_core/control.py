@@ -169,11 +169,12 @@ def install_command(path, args):
             accept=args["accept"], confirmed=args["confirmed"],
         )
     if op == "set_permission":
-        _fields(args, "task", "model", "receipt_digest", "allowed", "confirmed")
+        _fields(args, "task", "model", "receipt_digest", "allowed", "confirmed", optional=("expected_permission",))
         return installation.set_permission(
             core, _task_id(args["task"]),
             model=args["model"], receipt_digest=args["receipt_digest"],
             allowed=args["allowed"], confirmed=args["confirmed"],
+            expected_permission=args.get("expected_permission"),
         )
     if op == "cleanup":
         _fields(args, "task", "attempt", "confirmed")

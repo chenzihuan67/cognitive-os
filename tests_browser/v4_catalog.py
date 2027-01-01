@@ -105,6 +105,22 @@ def main():
             expect(row(models[0])).to_contain_text("未许可")
             assert not install.permissions(core.path)[models[0]]["allowed"]
 
+            # Page still shows an earlier refusal. A grant and later withdrawal in another
+            # owner session must not be overwritten, even though the final flag matches.
+            model = models[0]
+            old_item = next(i for i in install.catalog_status(core.path) if i["model"] == model)
+            accepted = install.inspect(core.path, old_item["task"])
+            for allowed in (True, False):
+                latest = install.set_permission(core, accepted["task"], model=model,
+                    receipt_digest=accepted["receipt_digest"], allowed=allowed, confirmed=True)
+            row(model).get_by_role("button", name="授予许可").click()
+            expect(page.locator("#connection")).to_contain_text("操作未确认")
+            assert install.permissions(core.path)[model] == latest
+            row(model).get_by_role("button", name="授予许可").click()
+            expect(row(model)).to_contain_text("已许可")
+            row(model).get_by_role("button", name="撤销许可").click()
+            expect(row(model)).to_contain_text("未许可")
+
             # A separate host workflow shares the task ledger, never the synthetic catalog grants.
             core.workflow("owner", "host_pull", "recovery", "pull")
             until = int(time.time()) + 120

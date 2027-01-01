@@ -242,7 +242,7 @@ def inspect(path, task):
             if artifact["artifact_ref"] != info["attempt"]:
                 raise ValueError("invalid install receipt")
             _read_plain(receipt_path(path, info["attempt"]), artifact["digest"])
-            info.update(receipt_digest=artifact["digest"])
+            info.update(receipt_digest=artifact["digest"], permission_revision=_decision(db, manifest["model"]))
         return info
 
 
@@ -367,7 +367,19 @@ def review(core, task, *, attempt, receipt_digest, accept, confirmed):
     return inspect(core.path, task)
 
 
-def set_permission(core, task, *, model, receipt_digest, allowed, confirmed):
+def _decision(db, model):
+    latest = db.execute("SELECT receipt_ref FROM events WHERE kind=? ORDER BY seq DESC LIMIT 1",
+                        (_permission_kind(model),)).fetchone()
+    if latest is None:
+        return None
+    check_hash(latest[0])
+    return latest[0]
+
+
+_CURRENT = object()
+
+
+def set_permission(core, task, *, model, receipt_digest, allowed, confirmed, expected_permission=_CURRENT):
     """Explicit owner permission toggle for an accepted synthetic model.
 
     Separate from task acceptance: acceptance alone never grants model permission.
@@ -379,6 +391,9 @@ def set_permission(core, task, *, model, receipt_digest, allowed, confirmed):
     if (info["state"] != "accepted" or model != info["manifest"]["model"]
             or receipt_digest != info["receipt_digest"]):
         raise PermissionError("permission requires matching accepted install")
+    observed = info["permission_revision"]
+    if expected_permission is not _CURRENT and expected_permission != observed:
+        raise PermissionError("model decision changed")
     if allowed:
         verify_staged(core.path, info["attempt"], info["manifest"])
     record = {
@@ -395,6 +410,8 @@ def set_permission(core, task, *, model, receipt_digest, allowed, confirmed):
     # writes leaves a mismatch, never an unrecorded grant.
     with selecting(core.path):
         with core._transaction() as db:
+            if _decision(db, model) != observed:
+                raise PermissionError("model decision changed during verification")
             event(db, task, _permission_kind(model), receipt=digest(encoded))
         _write_plain_replace(core.path, permission_path(core.path, model), encoded)
     return record
@@ -567,7 +584,9 @@ def catalog_manifest(model_id):
 def catalog_status(path):
     if not enabled(path):
         raise PermissionError("isolated install workflow not enabled")
-    perms = permissions(path)
+    with selecting(path), readonly(path) as decisions:
+        perms = permissions(path)
+        revisions = {key: _decision(decisions, key) for key, _ in SYNTHETIC_CATALOG}
     by_model = {}
     residues = {}
     with readonly(path) as db:
@@ -607,6 +626,7 @@ def catalog_status(path):
     items = []
     for model_id, label in SYNTHETIC_CATALOG:
         entry = {"model": model_id, "label": label, "task": None, "state": "not_registered",
+                 "permission_revision": revisions[model_id],
                  "permitted": bool(perms.get(model_id, {}).get("allowed", False))}
         entry["residues"] = residues.get(model_id, [])
         if model_id in by_model:

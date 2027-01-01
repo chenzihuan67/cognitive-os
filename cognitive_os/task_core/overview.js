@@ -1026,6 +1026,7 @@ async function modelCenterPanel(list) {
         await request("installTask", {
           operation: "set_permission", task: item.task, model: item.model,
           receipt_digest: info.receipt_digest, allowed: nextAllow, confirmed: true,
+          expected_permission:item.permission_revision,
         });
         await reload();
       });
