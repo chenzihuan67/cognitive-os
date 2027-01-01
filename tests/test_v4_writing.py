@@ -18,6 +18,48 @@ class Writing(unittest.TestCase):
     def post(self, **args):
         return self.env.app.local_request("dialogueTask", args)
 
+    def test_volatile_edit_is_bound_to_one_reply_and_rechecks_base_before_restore(self):
+        from cognitive_os import studio_server
+        base = self.post(**self.body)["id"]
+        other = answer(self.env, OTHER)
+        path = self.env.core.path
+        slot = writing.SessionEdit()
+        before = path.read_bytes()
+        revision = slot.command(path, dict(operation="status"))["revision"]
+        save = dict(operation="save", revision=revision, **self.ref, confirmed=True,
+                    based_on=base, text="  稿件\n  第二段\n")
+        with self.assertRaises(ValueError):
+            studio_server.dispatch(self.env.app, "writingDraft", save, request_role="test")
+        for bad in (dict(confirmed=1), dict(text="空"*11000), dict(text="x\ry"), dict(text=" "),
+                    dict(text="x\x00"), dict(task=[]), dict(artifact_digest=1), dict(based_on="0"*64), other):
+            with self.assertRaises((ValueError, PermissionError)):
+                slot.command(path, dict(save, **bad))
+        def run(text):
+            try:
+                return slot.command(path, dict(save, text=text))
+            except PermissionError:
+                return None
+        with ThreadPoolExecutor(2) as pool:
+            status, = filter(None, pool.map(run, [save["text"], "other"]))
+        self.assertEqual(set(status), {"task", "revision"})
+        ref = dict(operation="restore", revision=status["revision"], **self.ref, confirmed=True)
+        for bad in (other, dict(revision=revision), dict(confirmed=False)):
+            with self.assertRaises(PermissionError):
+                slot.command(path, dict(ref, **bad))
+        with self.assertRaises(PermissionError):
+            writing.SessionEdit().command(path, ref)
+        restored = slot.command(path, ref)
+        self.assertEqual(restored["based_on"], base)
+        self.assertIn(restored["text"], [save["text"], "other"])
+        self.assertEqual(path.read_bytes(), before)
+        self.post(operation="writing_withdraw", **self.ref, id=base, confirmed=True)
+        with self.assertRaises(PermissionError):
+            slot.command(path, ref)
+        self.assertIsNone(slot.command(path, dict(ref, operation="clear"))["task"])
+        with self.assertRaises(PermissionError):
+            slot.command(path, ref)
+        self.assertEqual(len(self.env.calls), 2)
+
     def test_export_saved_writing_with_current_selected_excerpts_only(self):
         from unittest.mock import patch
         from cognitive_os.task_core import cognition, document_domain as docs

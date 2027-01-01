@@ -213,6 +213,8 @@ def server(app, companion_port=None):
     core_view = isinstance(app, CoreWorkspace)
     if core_view:
         from .task_core.dialogue import SessionDraft
+        from .task_core.writing import SessionEdit
+        writing_edit = SessionEdit()
         dialogue_draft = SessionDraft()
     if not core_view and not getattr(app, "_mini_demo", False):
         app.assets = Assets(app.path.parent, app)
@@ -272,6 +274,8 @@ def server(app, companion_port=None):
                 request = json.loads(self.rfile.read(int(length)))
                 if core_view and request["action"] == "dialogueDraft":
                     result = dialogue_draft.command(app.path, request["args"])
+                elif core_view and request["action"] == "writingDraft":
+                    result = writing_edit.command(app.path, request["args"])
                 else:
                     result = _local_dispatch(app,request["action"],request["args"])
                 if request["action"] == "snapshot" and companion_port is not None:

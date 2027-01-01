@@ -3,7 +3,7 @@ import json
 import sqlite3
 
 from . import check_hash, dialogue, digest, event
-from .control import _fields
+from .control import _fields, _task_id
 from .document_domain import _write
 from .inspection import readonly, selecting
 
@@ -215,3 +215,57 @@ def command(core, args):
             event(db, task, WITHDRAW, receipt=ref)
             return dict(withdrawn=ref)
         return dict(payload=dialogue._read(_object(path, ref), ref).decode(), digest=ref)
+
+
+class SessionEdit:
+    """One volatile owner edit per loopback server. Never an accepted writing version."""
+    def __init__(self):
+        from threading import Lock
+        from uuid import uuid4
+        self._lock = Lock()
+        self._revision = uuid4().hex
+        self._edit = None
+
+    def command(self, path, args):
+        from uuid import uuid4
+        if type(args) is not dict or not dialogue.enabled(path):
+            raise PermissionError("local dialogue required")
+        op = args.get("operation")
+        with self._lock:
+            if op == "status":
+                _fields(args)
+            elif op in ("save", "restore", "clear"):
+                _fields(args, "revision", "task", "artifact_digest", "confirmed",
+                        *(("based_on", "text") if op == "save" else ()))
+                if args["confirmed"] is not True or args["revision"] != self._revision:
+                    raise PermissionError("recheck session edit")
+                task, receipt = _task_id(args["task"]), args["artifact_digest"]
+                check_hash(receipt)
+                if self._edit is not None and self._edit[:2] != (task, receipt):
+                    raise PermissionError("different reply")
+                if op == "clear":
+                    if self._edit is None:
+                        raise PermissionError("nothing to clear")
+                    self._edit = None
+                else:
+                    if (op == "save") != (self._edit is None):
+                        raise PermissionError("unexpected edit state")
+                    with selecting(path), readonly(path) as db:
+                        turn = dialogue.read_turn(db, path, task)
+                        if turn["state"] != "accepted" or turn["artifact_digest"] != receipt:
+                            raise PermissionError("accepted reply required")
+                        versions, _ = history(db, path, task)
+                        if op == "restore":
+                            _, _, base, text = self._edit
+                            _base(versions, task, base)
+                            return dict(based_on=base, text=text)
+                        base = _base(versions, task, args["based_on"])
+                        text = args["text"]
+                        if (type(text) is not str or not text.strip() or len(text.encode()) > 32768
+                                or "\x00" in text or "\r" in text):
+                            raise ValueError("expected bounded LF text")
+                        self._edit = (task, receipt, base, text)
+                self._revision = uuid4().hex
+            else:
+                raise ValueError("invalid edit operation")
+            return dict(revision=self._revision, task=self._edit[0] if self._edit else None)
