@@ -365,6 +365,12 @@ class OllamaBridge:
             found |= pin == expected_digest
         return not found
 
+    def _check_idle_version(self, model, expected_digest):
+        if not self._absent(model, expected_digest):
+            raise UnconfirmedVersion("refuse to displace a pre-existing runner")
+        # Reading /api/ps can outlive a tag change. Check again before sending text.
+        self._verify_model_digest(model, expected_digest)
+
     def _released(self, model, expected_digest):
         # Ollama may finish generating before it drops the runner. Never resend.
         for delay in (0, 0.1, 0.2, 0.4, 0.8, 1.5):
@@ -390,8 +396,7 @@ class OllamaBridge:
             self._verify_model_digest(model, expected_digest)
             if not core.dispatch_current(ticket, INFER_NODE, pin):
                 raise PermissionError("inference no longer authorized")
-            if not self._absent(model, expected_digest):
-                raise UnconfirmedVersion("refuse to displace a pre-existing runner")
+            self._check_idle_version(model, expected_digest)
             if not core.dispatch_current(ticket, INFER_NODE, pin):
                 raise PermissionError("inference no longer authorized")
             prompt = prompt_bytes.decode("utf-8")
@@ -507,8 +512,7 @@ class OllamaBridge:
         tag = exact_tag(model) if ":" in model else identifier(model) + ":latest"
 
         self._verify_model_digest(tag, expected_digest)
-        if not self._absent(tag, expected_digest):
-            raise UnconfirmedVersion("refuse to displace a pre-existing runner")
+        self._check_idle_version(tag, expected_digest)
         before_send()
         response = self._request_json("POST", "/api/chat", {
             "model": tag, "messages": messages, "stream": False, "keep_alive": 0,

@@ -427,7 +427,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
                         continue
                     with self.subTest(pull=pull, after=after, index=index):
                         self.state.requests.clear()
-                        self.state.snapshots = ([good] if after else []) + [snapshot]
+                        self.state.snapshots = ([good] * (1 if pull else 2) if after else []) + [snapshot]
                         key = f"case_{pull}_{after}_{index}"
                         task, data = self._ready_pull(key) if pull else self._ready_infer(key)
                         call = self.bridge.pull_task if pull else self.bridge.infer_task
@@ -437,7 +437,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
                         expected = ["/api/tags"]
                         if after:
                             if not pull:
-                                expected.append("/api/ps")
+                                expected.extend(["/api/ps", "/api/tags"])
                             expected.extend(["/api/pull" if pull else "/api/generate", "/api/tags"])
                         self.assertEqual(self.state.requests, expected)
                         status = self.core.status("owner", task)
@@ -466,10 +466,20 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertFalse(self.state.deleted)
         self.assertFalse(engine_busy(self.core.path))
 
+    def test_changed_during_residency_probe_never_sends_prompt(self):
+        good = dict(name=self.model, digest=self.digest)
+        self.state.snapshots = [{"models": [good]}, {"models": [dict(good, digest="0"*64)]}]
+        task, prompt = self._ready_infer("between_probes")
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.infer_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                   prompt_bytes=prompt)
+        self.assertEqual(self.state.requests, ["/api/tags", "/api/ps", "/api/tags"])
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+        self.assertTrue(engine_busy(self.core.path))
+
     def test_catalog_changed_before_release_keeps_leases(self):
         good = dict(name=self.model, digest=self.digest)
-        self.state.snapshots = [{"models": [good]}, {"models": [good]},
-                                {"models": [dict(good, digest="0"*64)]}]
+        self.state.snapshots = [{"models": [good]}]*3 + [{"models": [dict(good, digest="0"*64)]}]
         task, prompt = self._ready_infer("exit_changed")
         with self.assertRaises(UnconfirmedVersion):
             self.bridge.infer_task(self.core, task, model=self.model, expected_digest=self.digest,

@@ -64,6 +64,8 @@ def lab():
 
             def do_GET(self):
                 if self.path == "/api/ps":
+                    if env.fault == "during_ps":
+                        env.fault = "before"
                     if env.fault == "runner" and env.calls:
                         return self.send_json({"models": [{"name": "alias", "size_vram": 0,
                                                            "digest": env.tags[env.calls[-1]["model"]]}]})
@@ -238,12 +240,15 @@ class DialogueHTTP(unittest.TestCase):
         execute = self.ready()
         self.post("execute", 400, **execute)
         self.post("execute", 400, **execute)
-        self.assertEqual(len(self.env.calls), int(fault != "before"))
+        self.assertEqual(len(self.env.calls), int(fault not in ("before", "during_ps")))
         self.assertEqual(self.post("inspect", task=execute["task"])["state"], "unknown")
         self.assertEqual(len(self.env.core.resources("owner")), 2)
 
     def test_wrong_pin_before_prompt(self):
         self.check_fault("before")
+
+    def test_replaced_before_residency_check_returns(self):
+        self.check_fault("during_ps")
 
     def test_replaced_while_running(self):
         self.check_fault("after")
