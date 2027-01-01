@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import time
 import unittest
+from unittest.mock import patch
 
 from cognitive_os import ship
 from cognitive_os.task_core import Core, dialogue, digest, installation
@@ -130,7 +131,14 @@ class DialogueHTTP(unittest.TestCase):
         self.post("execute", 400, **execute)
         self.post("review", task=rev["task"], attempt=rev["attempt"], artifact_digest=rev["artifact_digest"],
                   confirmed=True, accept=True)
-        second = self.post("execute", **self.ready(2, rev["task"]))
+        step = self.ready(2, rev["task"])
+        preview = self.post("preview", **{k:v for k,v in step.items() if k != "confirmed"})
+        self.assertFalse(preview["omitted"])
+        self.post("execute", 400, context_digest="0"*64, **step)
+        self.assertEqual(len(self.env.calls), 1)
+        second = self.post("execute", context_digest=preview["context_digest"], **step)
+        self.assertEqual(second["context_digest"], preview["context_digest"])
+        self.assertEqual(self.env.calls[-1]["messages"], preview["messages"])
         self.assertEqual(len(self.env.calls), 2)
         payload = self.env.calls[-1]
         self.assertEqual([m["content"] for m in payload["messages"]], ["问题1", "回执 问题1", "问题2"])
@@ -138,6 +146,33 @@ class DialogueHTTP(unittest.TestCase):
         self.assertFalse(self.env.core.resources("owner"))
         again = Core(self.env.config, "owner")
         self.assertEqual(dialogue.history(again.path, "alpha")[-1], second)
+
+    def test_preview_counts_only_included_utf8_and_reports_cutoff(self):
+        base = dict(task="t", state="accepted", model=MODEL, generation=1, thread_id="a",
+                    prompt="问", reply="答", parent_task="1")
+        prior = [dict(base, task=str(i), parent_task=str(i+1)) for i in range(1, 10)]
+        for size, count, expected in [(1, 17, 51), (12000, 3, 36006)]:
+            summary = {}
+            with patch.object(dialogue, "inspect_turn", side_effect=[dict(t, reply="答"*size) for t in prior]):
+                messages = dialogue.context_messages(None, base, summary=summary)
+            self.assertEqual(len(messages), count)
+            self.assertEqual(summary, dict(omitted=True, content_bytes=expected))
+
+    def test_revision_replaced_before_claim(self):
+        self.env.app.dialogue_engine = self.env.engine
+        step = self.ready()
+        data = self.post("inspect", task=step["task"])
+        claim = Core.claim
+
+        def renew(core, task, *args, **kwargs):
+            core.authorize(dialogue.OWNER, task, dialogue.NODE, data["pin"], self.env.until)
+            return claim(core, task, *args, **kwargs)
+
+        with patch.object(Core, "claim", renew):
+            self.post("execute", 400, **step)
+        self.assertEqual(self.post("inspect", task=step["task"])["revision"], 2)
+        self.assertFalse(self.env.calls)
+        self.assertFalse(self.env.core.resources(dialogue.OWNER))
 
     def test_history_reads_every_turn_in_one_authority_snapshot(self):
         from unittest.mock import patch

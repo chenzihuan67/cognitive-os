@@ -26,6 +26,14 @@ def main():
                 prompt.fill(text)
                 click("登记对话轮次")
                 click("确认授权轮次")
+                if text == "第二轮":
+                    click("核对本轮上下文")
+                    box = panel.locator("[data-dialogue-preview]:visible")
+                    box.get_by_text("预览未发送给模型", exact=False).wait_for()
+                    assert box.locator("pre").all_text_contents() == ["第一轮", "回执 第一轮", "第二轮"]
+                    assert len(env.calls) == 1
+                    click("收起上下文")
+                    assert not box.count()
                 click("执行本轮")
                 panel.locator("[data-dialogue-state=review]").wait_for()
 

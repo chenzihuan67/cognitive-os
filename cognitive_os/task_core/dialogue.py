@@ -265,7 +265,7 @@ def authorize_turn(core, task, *, fingerprint, pin, until, confirmed):
     return inspect_turn(core.path, task)
 
 
-def execute_turn(core, task, *, runner, messages=None):
+def execute_turn(core, task, *, runner, messages=None, expected_revision=None):
     """Execute an authorized dialogue turn under gpu.text.v1 leases using an explicit runner."""
     if not callable(runner):
         raise ValueError("runner callable required")
@@ -277,7 +277,8 @@ def execute_turn(core, task, *, runner, messages=None):
     with readonly(core.path) as db:
         _, spec = fetch(db, task)
     prompt_bytes = _read(_obj_path(core.path, "prompts", spec["input_ref"]), spec["input_hash"])
-    ticket = core.claim(task, NODE, info["pin"], capability=CAPABILITY)
+    ticket = core.claim(task, NODE, info["pin"], capability=CAPABILITY,
+                        expected_revision=info["revision"] if expected_revision is None else expected_revision)
     if ticket is None:
         return None
     session = uuid4().hex
@@ -345,7 +346,7 @@ def history(path, thread_id=None):
     return turns
 
 
-def context_messages(path, info, *, db=None):
+def context_messages(path, info, *, db=None, summary=None):
     """Only accepted ancestors in the same thread, with a bounded byte budget."""
     messages = [{"role": "user", "content": info["prompt"]}]
     remaining = 65536 - len(info["prompt"].encode())
@@ -358,15 +359,18 @@ def context_messages(path, info, *, db=None):
         if (parent in seen or prior["thread_id"] != info["thread_id"] or prior["state"] != "accepted"
                 or prior["model"] != info["model"] or prior["generation"] != info["generation"]):
             raise PermissionError("history requires same accepted thread and permission")
-        remaining -= len(prior["prompt"].encode()) + len(prior["reply"].encode())
-        if remaining < 0:
+        size = len(prior["prompt"].encode()) + len(prior["reply"].encode())
+        if size > remaining:
             if len(messages) == 1:
                 raise ValueError("chosen reference exceeds context limit")
             break
+        remaining -= size
         messages[:0] = [{"role": "user", "content": prior["prompt"]},
                         {"role": "assistant", "content": prior["reply"]}]
         seen.add(parent)
         parent = prior["parent_task"]
+    if summary is not None:
+        summary.update(omitted=parent is not None, content_bytes=65536 - remaining)
     return messages
 
 
@@ -430,15 +434,29 @@ def command(path, args, *, engine=None):
     if op == "inspect":
         _fields(args, "task")
         return inspect_turn(path, args["task"])
-    if op == "execute":
-        _fields(args, "task", "fingerprint", "revision", "confirmed")
-        integer(args["revision"])
-        info = inspect_turn(path, args["task"])
-        if (type(engine) is not OllamaBridge or args["confirmed"] is not True
-                or args["fingerprint"] != info["fingerprint"] or args["revision"] != info["revision"]):
-            raise PermissionError("execution not enabled or stale")
+    if op in ("preview", "execute"):
+        if op == "execute":
+            _fields(args, "task", "fingerprint", "revision", "confirmed", optional=("context_digest",))
+            if type(engine) is not OllamaBridge or args["confirmed"] is not True:
+                raise PermissionError("execution not enabled")
+        else:
+            _fields(args, "task", "fingerprint", "revision")
+        integer(args["revision"], lower=0)
+        identifier(args["task"])
+        summary = {}
+        with readonly(path) as db:
+            info = read_turn(db, path, args["task"])
+            if (args["fingerprint"] != info["fingerprint"] or args["revision"] != info["revision"]
+                    or info["state"] not in ("waiting_authorization", "queued", "waiting_resource")
+                    or min(info["deadline"], info.get("until", info["deadline"])) <= time.time()):
+                raise PermissionError("inactive or stale turn")
+            messages = context_messages(path, info, db=db, summary=summary)
         permission = require_permission(path, info)
-        messages = context_messages(path, info)
+        signature = digest(json.dumps(messages, sort_keys=True).encode())
+        if op == "preview":
+            return dict(summary, messages=messages, context_digest=signature, model=info["model"])
+        if args.get("context_digest", signature) != signature:
+            raise PermissionError("context changed")
 
         def run(current):
             def before_send():
@@ -448,7 +466,8 @@ def command(path, args, *, engine=None):
                     raise PermissionError("inactive turn")
             return engine.chat(current["model"], permission["manifest_hash"], messages, before_send=before_send)
 
-        result = execute_turn(core, args["task"], runner=run, messages=messages)
+        result = execute_turn(core, args["task"], runner=run, messages=messages,
+                              expected_revision=args["revision"])
         return result or inspect_turn(path, args["task"])
     if op == "authorize":
         _fields(args, "task", "fingerprint", "pin", "until", "confirmed")
