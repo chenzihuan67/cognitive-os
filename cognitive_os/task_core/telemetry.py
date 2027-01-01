@@ -92,8 +92,59 @@ def recent_runs(db, limit, *, task=None):
     return runs
 
 
+def device_series(path, *, resource, metric, limit=50, before=None):
+    """Page through recorded probes. A missing metric is not a zero or a failed probe."""
+    integer(limit, 1, 200)
+    if (type(resource) is not str or not resource.isprintable() or not 7 <= len(resource) <= 167
+            or type(metric) is not str or metric not in performance.GPU_UNITS):
+        raise ValueError("invalid device metric")
+    prefix, sep, name = resource[4:].partition(":")
+    if (not resource.startswith("gpu:") or not sep or not 1 <= len(name) <= 160
+            or prefix not in {str(i) for i in range(performance.MAX_GPUS)}):
+        raise ValueError("invalid device name")
+    now = int(time.time())
+    if before is not None:
+        integer(before, 1, 2**53 - 1)
+    end = min(before - 1, now) if before is not None else now
+    target = plain(path.with_name("performance-v1.sqlite3"))
+    if not target.is_file() or target.stat().st_nlink != 1:
+        raise ValueError("device store unavailable")
+    with closing(sqlite3.connect(target.as_uri() + "?mode=ro", uri=True, timeout=.15)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN")
+        if db.execute("PRAGMA user_version").fetchone()[0] != performance.VERSION:
+            raise ValueError("unknown device store")
+        rows = db.execute("""SELECT p.stamp,p.status,o.resource,o.label,o.metric,o.unit,o.source,o.value
+                             FROM probes p LEFT JOIN observations o
+                             ON p.stamp=o.stamp AND o.resource=? AND o.metric=? AND o.source='nvidia-smi'
+                             WHERE p.stamp BETWEEN ? AND ? ORDER BY p.stamp DESC LIMIT ?""",
+                          (resource, metric, now-performance.RETENTION, end, limit+1)).fetchall()
+    samples = []
+    for row in rows[:limit]:
+        if type(row["stamp"]) is not int or row["status"] not in ("ok", "probe_failed", "not_found"):
+            raise ValueError("invalid probe")
+        value = None
+        if row["resource"] is not None:
+            if row["label"] != name or row["status"] != "ok":
+                raise ValueError("inconsistent device sample")
+            value = _observation(row)["value"]
+        samples.append(dict(stamp=row["stamp"], status=row["status"], value=value))
+    return dict(schema=SCHEMA, scope="whole_device", resource=resource, metric=metric,
+                unit=performance.GPU_UNITS[metric], samples=samples,
+                next_before=samples[-1]["stamp"] if len(rows) > limit else None)
+
+
 def request(path, args):
     """The optional task scope returns its attempts only, without device observations."""
+    if type(args) is dict and "resource" in args:
+        if ("metric" not in args or set(args) - {"resource", "metric", "limit", "before"}
+                or "before" in args and args["before"] is None):
+            raise ValueError("invalid device series query")
+        try:
+            return device_series(path, **args)
+        except (OSError, sqlite3.Error) as exc:
+            raise ValueError("device history unavailable") from exc
     if type(args) is not dict or not set(args) <= {"limit", "task"}:
         raise ValueError("unexpected performance query")
     limit = args.get("limit", 50)

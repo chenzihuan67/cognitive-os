@@ -47,6 +47,51 @@ class Telemetry(unittest.TestCase):
         self.assertEqual(len(gpu["observations"]), 1)
         self.assertFalse(gpu["current"])
 
+    def test_device_series_probe_pages_keep_gaps_and_zero(self):
+        self.meter.collect_once()
+        self.stamp += 1
+        self.device.update(power_w=None)
+        self.meter.collect_once()
+        self.stamp += 1
+        self.probe.update(status="probe_failed")
+        self.meter.collect_once()
+        self.stamp += 1
+        self.probe.update(status="ok")
+        self.device.update(name="replacement", power_w=39)
+        self.meter.collect_once()
+        args = dict(resource="gpu:0:synthetic", metric="gpu.power", limit=2)
+        def read(**changes):
+            return self.app.local_request("performanceQuery", dict(args, **changes))
+        with TemporaryDirectory() as directory:
+            absent = Path(directory) / "tasks.sqlite3"
+            with self.assertRaises(ValueError):
+                telemetry.request(absent, args)
+            self.assertFalse(list(absent.parent.iterdir()))
+        first = read()
+        proc = subprocess.run([sys.executable, "-B", "-m", "cognitive_os.task_core.mcp_server",
+                               "--instance", str(self.config)], input=json.dumps({
+                                   "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                   "params": {"name": "task_core_performance", "arguments": args}
+                               })+"\n", text=True, capture_output=True, check=True, timeout=10)
+        self.assertEqual(first, json.loads(proc.stdout)["result"]["structuredContent"])
+        self.assertEqual(first["scope"], "whole_device")
+        self.assertEqual(first["unit"], "W")
+        self.assertEqual(first["next_before"], self.stamp-1)
+        self.assertEqual([(r["status"], r["value"]) for r in first["samples"]],
+                         [("ok", None), ("probe_failed", None)])
+        second = read(before=first["next_before"])
+        self.assertEqual([r["value"] for r in second["samples"]], [None, 0])
+        self.assertIsNone(second["next_before"])
+        self.assertEqual(read(resource="gpu:0:replacement")["samples"][0]["value"], 39)
+        for bad in (dict(before=True), dict(before=None), dict(resource="gpu:16:x"), dict(task="job"),
+                    dict(metric="task.elapsed"), dict(limit=201)):
+            with self.assertRaises(ValueError):
+                read(**bad)
+        with self.meter.db() as db:
+            db.execute("UPDATE observations SET unit='bad' WHERE metric='gpu.power'")
+        with self.assertRaises(ValueError):
+            read(limit=10)
+
     def test_stale_future_or_damaged_observation_never_live(self):
         self.stamp = self.now - 120
         self.meter.collect_once()

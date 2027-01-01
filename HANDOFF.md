@@ -2125,6 +2125,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 07,15,20,22,24,26,33,34,36,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-26j / 44i · 分设备指标按采样时间翻页
+
+沿用只读性能查询，以设备序号和名称、指标、排他时间上限核对七天内已记录采样。缺项、失败和零值分开，不归因到任务，不探测硬件。test_v4_telemetry、test_task_mcp、test_b5_b7_telemetry_collab 15 项及独立 SDK test_v4_mcp_client 3 项通过，覆盖 stdio、FastMCP、本机共用数据、换卡、分页、无库不创建与错单位拒绝。设备为合成读数。
+
+关联原需求 07,24,26,29,32,36,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 0eb439f1c9952fa599ccff8b9eae474a9ed40a27。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 44 分设备历史读数的可用范围与复核。
+上一笔已回读提交 c3e9a89e9fe4185c7436ebeaaf54b747959e4c4d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 44/48 工作台按设备查询历史采样。

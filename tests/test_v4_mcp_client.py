@@ -32,7 +32,16 @@ class OfficialClient(unittest.TestCase):
         for key in ("1", "2"):
             self.app.local_request("cpuTask", dict(self.args, operation="submit", request=key*32))
 
+        from cognitive_os import performance
+        perf = performance.Performance(self.core.path.with_name("performance-v1.sqlite3"),
+            probe=lambda: dict(status="ok", devices=[dict(index=0, name="fixture", power_w=0)]))
+        perf.collect_once()
+
         async def check():
+            query = dict(resource="gpu:0:fixture", metric="gpu.power", limit=1, before=int(time.time())+1)
+            result = await app.call_tool("task_core_performance", query)
+            self.assertEqual(json.loads(result[0].text), self.app.local_request("performanceQuery", query))
+            self.assertEqual(json.loads(result[0].text)["samples"][0]["value"], 0)
             ref = dict(revision_ref="1"*40)
             package = server.call_tool("task_core_handoff", ref)
             built = await app.call_tool("task_core_handoff", ref)
