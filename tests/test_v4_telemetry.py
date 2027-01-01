@@ -207,6 +207,20 @@ class Telemetry(unittest.TestCase):
         self.assertFalse(data["tasks"]["unresolved"])
         self.assertGreaterEqual(run["elapsed_ms"], 0)
         self.assertEqual(inspection.workbench_summary(self.core.path)["metrics"]["recent_runs"], [run])
+        self.assertAlmostEqual(run["to_running_ms"] + run["running_to_stop_ms"], run["elapsed_ms"], delta=.0011)
+        def read():
+            return telemetry.request(self.core.path, dict(task=item["task"]))["recent_runs"][0]
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET at=? WHERE kind='running'", (run["ended_ns"]+1,))
+        self.assertIsNone(read()["to_running_ms"])
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET at=? WHERE kind='running'", (run["ended_ns"],))
+        self.assertEqual(read()["running_to_stop_ms"], 0)
+        with self.core._transaction() as db:
+            db.execute("""INSERT INTO events(task,attempt,at,kind)
+                          SELECT task,attempt,at,kind FROM events WHERE kind='running'""")
+        self.assertIsNone(read()["running_to_stop_ms"])
+        self.assertEqual(read()["elapsed_ms"], run["elapsed_ms"])
         with patch("time.time_ns", return_value=run["ended_ns"]-1):
             self.assertIsNone(telemetry.query(self.core.path)["tasks"]["recent_runs"][0]["elapsed_ms"])
         with self.core._transaction() as db:

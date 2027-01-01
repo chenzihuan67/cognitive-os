@@ -185,6 +185,8 @@ def main():
                     prior = page.locator("[data-state=accepted]")
                     prior.get_by_role("button", name="查看本任务耗时").press("Enter")
                     prior.get_by_text("本任务共 1 次尝试", exact=False).wait_for()
+                    prior.get_by_text("领取至进入运行", exact=False).wait_for()
+                    assert "实际计算时间未知" in prior.inner_text()
                     assert "毫秒" in prior.inner_text() and t["task"] not in prior.inner_text()
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     prior.get_by_role("button", name="收起本任务耗时").click()

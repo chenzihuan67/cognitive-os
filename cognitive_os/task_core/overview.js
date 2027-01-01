@@ -626,6 +626,9 @@ function appendRunTimes(history, runs) {
     history.append(el("p", run.node + " · 本次尝试 " + phase + " · " + elapsed),
       el("small", "任务 " + run.task + " · 当前" + (labels[run.task_state] || run.task_state)),
       el("small", "尝试 " + run.attempt));
+    if (Number.isFinite(run.to_running_ms) && Number.isFinite(run.running_to_stop_ms))
+      history.append(el("small", "领取至进入运行 " + run.to_running_ms + " 毫秒 · 进入运行至确认停止 " +
+        run.running_to_stop_ms + " 毫秒。含调度或等待，实际计算时间未知。"));
   }
 }
 

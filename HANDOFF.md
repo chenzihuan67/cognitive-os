@@ -2449,6 +2449,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 01,02,03,07,08,11,12,13,14,15,16,17,20,21,22,23,24,25,26,27,29,30,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-42a / 44m · 按同一尝试的事件拆分领取到停止时间
+
+同一次权威只读快照检查唯一领取和进入运行事件、序号、时钟、停止回执。独立展示领取至运行和运行至停止，重复事件或时间越界时不拆分。含调度和等待，不推算 CPU、GPU 或费用。tests.test_v4_telemetry、tests.test_b5_b7_telemetry_collab 共 9 项，官方 MCP 客户端 3 项，320 像素 tests_browser.task_core_workbench 通过。
+
+关联原需求 16,23,24,26,29,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 5ea607d814c12d810bbacc9e6dab2fd12a574b19。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续区分任务领取与进入运行的时间边界，核对单任务历史和异常时钟。
+上一笔已回读提交 a0e0770b326c80ac3ca3d863ce9d499498b546b9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核实长期目标与学习证据的关联、退出及分支复用。

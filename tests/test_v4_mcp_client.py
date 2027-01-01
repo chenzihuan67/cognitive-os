@@ -123,6 +123,8 @@ class OfficialClient(unittest.TestCase):
             timing = await client.call_tool("task_core_performance", dict(task=task))
             self.assertEqual(timing.structuredContent, self.app.local_request("performanceQuery", dict(task=task)))
             self.assertEqual(timing.structuredContent["recent_runs"][0]["attempt"], result["attempt"])
+            run = timing.structuredContent["recent_runs"][0]
+            self.assertAlmostEqual(run["to_running_ms"] + run["running_to_stop_ms"], run["elapsed_ms"], delta=.0011)
             self.assertNotIn(other["task"], str(timing.structuredContent))
             receipt = await client.call_tool("task_core_receipt", {"task": task})
             self.assertEqual(receipt.structuredContent["digest"], result["artifact_digest"])

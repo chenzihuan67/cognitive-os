@@ -88,7 +88,29 @@ def recent_runs(db, limit, *, task=None):
                  and end == row["stopped"])
         runs.append(dict(attempt=row["id"], task=row["task"], node=row["node"], phase=row["phase"],
                          task_state=row["task_state"], started_ns=start, ended_ns=end,
-                         elapsed_ms=round((end-start)/1e6, 3) if valid else None))
+                         elapsed_ms=round((end-start)/1e6, 3) if valid else None,
+                         to_running_ms=None, running_to_stop_ms=None))
+    # Read just the two authority events for the selected attempts in this same snapshot.
+    # "running" permits driver I/O. It cannot establish actual compute or billing time.
+    selected = {(r["task"], r["attempt"]): r for r in runs if r["elapsed_ms"] is not None}
+    if selected:
+        tasks, attempts = zip(*selected)
+        marks = ",".join("?" for _ in selected)
+        boundaries = {}
+        for event in db.execute(f"""SELECT task,attempt,kind,min(seq) AS seq,min(at) AS at,count(*) AS n
+                FROM events WHERE task IN ({marks}) AND attempt IN ({marks})
+                AND kind IN ('admitted','running') GROUP BY task,attempt,kind""", tasks + attempts):
+            key = event["task"], event["attempt"]
+            if key in selected and event["n"] == 1 and type(event["at"]) is int:
+                boundaries.setdefault(key, {})[event["kind"]] = event
+        for key, edges in boundaries.items():
+            admitted, running = edges.get("admitted"), edges.get("running")
+            run = selected[key]
+            start, end = run["started_ns"], run["ended_ns"]
+            if (admitted and running and admitted["seq"] < running["seq"]
+                    and start <= admitted["at"] <= running["at"] <= end):
+                run["to_running_ms"] = round((running["at"] - start) / 1e6, 3)
+                run["running_to_stop_ms"] = round((end - running["at"]) / 1e6, 3)
     return runs
 
 
