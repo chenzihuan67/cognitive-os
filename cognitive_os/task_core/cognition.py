@@ -487,7 +487,7 @@ def _reuse_predictions(item, hits, labels, result):
         peer = remaining.pop((row["task"], row["index"]), None)
         if peer is not None:
             row["predictions"]["words"] = peer["predicted"]
-    result.update(selected=_select_method(result, words),
+    result.update(selected=_select_method(result, words), selection_costs=_selection_costs(result, words),
                   selection_correct=dict(bigrams=result["correct"], words=words["correct"]),
                   words_only=[dict(r, predictions={"words": r["predicted"]}) for r in remaining.values()])
     return result
@@ -541,6 +541,20 @@ def _reuse_page(path, item, args):
     return dict(result, total=total, page=page, pages=pages, snapshot=stamp, repeated=repeated)
 
 
+def _selection_costs(bigrams, words):
+    """Sensitivity check only. Charge one for abstention, double one kind of error."""
+    policies = {}
+    for penalty in ("missed", "false_positive"):
+        costs = {method: _loss(trial, penalty)
+                 for method, trial in (("bigrams", bigrams), ("words", words))}
+        policies[penalty] = dict(costs=costs, method="words" if costs["words"] < costs["bigrams"] else "bigrams")
+    return policies
+
+
+def _loss(counts, penalty):
+    return counts["uncertain"] + counts["missed"] + counts["false_positive"] + counts[penalty]
+
+
 def _nested_selection(path, item):
     """Estimate the selection procedure, without reusing the test fold for selection."""
     _rule_source(path, item)
@@ -555,12 +569,15 @@ def _nested_selection(path, item):
         raise ValueError("need three documents per class for nested selection")
     counts = {name: dict(correct=0, missed=0, false_positive=0, uncertain=0)
               for name in ("bigrams", "words", "selected")}
+    weighted = {penalty: dict(counts=dict.fromkeys(counts["selected"], 0), changed=0)
+                for penalty in ("missed", "false_positive")}
     cases = []
     for index, outer in enumerate(labels):
         inner = labels[:index] + labels[index+1:]
         trials = {key: _classify(item, hits, inner, whole_words=key == "words")
                   for key in ("bigrams", "words")}
         chosen = _select_method(trials["bigrams"], trials["words"])
+        policies = _selection_costs(trials["bigrams"], trials["words"])
         # The remaining unlabelled row is scored only after the method is fixed.
         predictions = {}
         for key, trial in trials.items():
@@ -570,11 +587,18 @@ def _nested_selection(path, item):
         outcomes = {key: _metric(value, outer["relevant"]) for key, value in predictions.items()}
         for name, metric in outcomes.items():
             counts[name][metric] += 1
-        cases.append(dict(position=index, method=chosen, predicted=predictions[chosen],
+        for penalty, policy in policies.items():
+            totals = weighted[penalty]
+            totals["counts"][outcomes[policy["method"]]] += 1
+            totals["changed"] += policy["method"] != chosen
+        cases.append(dict(position=index, method=chosen, predicted=predictions[chosen], selection_costs=policies,
                           inner_correct={k: t["correct"] for k, t in trials.items()}, outcomes=outcomes))
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
-    return dict(scope="nested_saved_labels", training=len(labels), counts=counts, cases=cases,
+    for penalty, totals in weighted.items():
+        totals["loss"] = _loss(totals["counts"], penalty)
+        totals["default_loss"] = _loss(counts["selected"], penalty)
+    return dict(scope="nested_saved_labels", training=len(labels), counts=counts, cases=cases, weighted=weighted,
                 automatic_application=False)
 
 
@@ -666,6 +690,7 @@ def _evaluate(path, item, hits, labels, evaluation, baseline):
             case[key] = _metric(check[key], label["relevant"])
             counts[case[key]] += 1
     return dict(selected=selected, results=results, cases=cases, training=len(labels), evaluated=len(evaluation),
+                selection_costs=_selection_costs(baseline, words),
                 editor=editor, editor_skipped=skipped, automatic_application=False)
 
 

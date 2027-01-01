@@ -255,12 +255,45 @@ class Retrieval(unittest.TestCase):
             self.post(**op)
         changed = self.post(operation="nested_selection", **ref)
         old, new = score["cases"][pos], changed["cases"][pos]
-        for field in ("method", "inner_correct", "predicted"):
+        for field in ("method", "inner_correct", "predicted", "selection_costs"):
             self.assertEqual(old[field], new[field])
         self.assertNotEqual(old["outcomes"]["words"], new["outcomes"]["words"])
         flip(next(i for i, label in enumerate(labels) if label["relevant"] and i != pos))
         with self.assertRaises(ValueError):
             self.post(operation="nested_selection", **ref)
+
+    def test_selection_costs_compare_abstention_and_error_on_unseen_rows(self):
+        note = self.post(**self.args)
+        ref = dict(id=note["id"], expected=note["entry_digest"])
+        texts = ["map car parts", "map longbeta car", "cart longbeta bat", "cards cart lamp",
+                 "longalpha cards lark", "parts cat car", "longalpha longbeta bat", "car longbeta parts"]
+        truth = {self.accept(f"example{i}", "IR "+text): i < 4 for i, text in enumerate(texts)}
+        sample = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=r["task"], index=r["index"], artifact_digest=r["artifact_digest"],
+                       relevant=truth[r["task"]]) for r in sample["additional"]]
+        note = self.post(operation="start_sample", labels=labels, reason="代价对照", confirmed=True, **ref)
+        ref["expected"] = note["entry_digest"]
+        nested = self.post(operation="nested_selection", **ref)
+        self.accept("unseen", "IR map car paper")
+        batch = self.post(operation="reuse_alias", page=1, **ref)
+        self.assertEqual(batch["selected"], "bigrams")
+        fresh = self.post(operation="compare_alias", **ref)
+        row, = (r for r in fresh["additional"] if r["task"] not in truth)
+        label = dict(task=row["task"], index=row["index"], artifact_digest=row["artifact_digest"])
+        for truth_value in (False, True):
+            score = self.post(operation="evaluate_sample", evaluation=[dict(label, relevant=truth_value)], **ref)
+            self.assertEqual(score["selection_costs"], batch["selection_costs"])
+        self.assertEqual(set(batch["selection_costs"]), {"missed", "false_positive"})
+        for penalty, policy in batch["selection_costs"].items():
+            self.assertEqual(policy, dict(costs=dict(bigrams=10, words=9), method="words"))
+            outcomes = [case["outcomes"][case["selection_costs"][penalty]["method"]] for case in nested["cases"]]
+            totals = nested["weighted"][penalty]
+            self.assertEqual(totals["loss"], 8 - outcomes.count("correct") + outcomes.count(penalty))
+            self.assertEqual(totals["changed"], sum(c["method"] != c["selection_costs"][penalty]["method"]
+                                                     for c in nested["cases"]))
+            for metric, count in totals["counts"].items():
+                self.assertEqual(count, outcomes.count(metric))
+        self.assertEqual(self.post(operation="list")["notes"][0]["entry_digest"], ref["expected"])
 
     def test_nested_ties_abstain_cold_and_refuse_retired_feedback(self):
         from tests.probe_v4_continuity import restore
