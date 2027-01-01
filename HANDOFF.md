@@ -1435,6 +1435,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 03,12,15,17,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-29c / 30e / 31d · 表格原文按单元格查找
+
+修复带引号、换行的 CSV 在 JSON 转义后漏检、序列化标点误中。CSV、可见 XLSX、DOCX 表格均按各单元格字面匹配，返回从 1 开始的列号，保留原逻辑行号、原件摘要及行回查。未改旧持久记录。布局环境 tests.test_v4_xlsx、test_v4_docx、test_v4_csv、test_v4_notes 共 30 项，JS 411 和 Chromium tests_browser.v4_csv 通过。别名实验独立核对。
+
+关联原需求 06,07,10,15,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a36ceac1aa7ac4716e6b5bcfd6c49ecc2a3c5491。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 29/30/31 的表格检索与原件定位复核。
+上一笔已回读提交 9e04b85b0a595afe7f0929a817af13227fbe275e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对表格在别名对照和标注复用中的语义，保护已保存的旧标注。

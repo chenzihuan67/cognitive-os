@@ -57,6 +57,8 @@ class Body(unittest.TestCase):
             ref = {key:pending[key] for key in ("task", "input_hash", "artifact_digest")}
             self.assertIn("Maple", self.post("cite", index=0, **ref)["original"])
             hit, = self.post("search", query="WILLOW")["matches"]
+            self.assertEqual(hit["matched_columns"], [2])
+            self.assertFalse(self.post("search", query='", "')["matches"])
             self.assertEqual(hit["location"], dict(block=2, row=1, kind="table_row"))
             self.assertEqual(self.post("cite", index=hit["index"], **ref)["original"], ["Contract code", "WILLOW"])
             self.assertEqual(self.post("original", confirmed=True, **ref)["content_digest"], digest(self.raw))

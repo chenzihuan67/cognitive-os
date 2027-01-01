@@ -35,6 +35,20 @@ class Totals(unittest.TestCase):
                     expected_units=ready["unit_count"], accept=True, confirmed=True)
         return ref
 
+    def test_search_decodes_each_cell_without_matching_json_or_crossing_columns(self):
+        data = '\ufeffid,note,code\r\nA,"say ""Hello"" now",hello\r\nB,"foo\r\nbar",42'
+        ref = self.prepare(data)
+        for phrase in ('[', '", "', 'A,say', r'foo\r\nbar'):
+            self.assertFalse(docs.search(self.core.path, phrase))
+        for phrase, record, columns in [('HELLO', 2, [2, 3]), ('say "hello"', 2, [2]),
+                                        ('foo\r\nbar', 3, [2])]:
+            hit, = docs.search_page(self.core.path, phrase)["matches"]
+            self.assertEqual((hit["location"], hit["matched_columns"]), ({"record":record}, columns))
+            cited = docs.command(self.core.path, dict(ref, operation="cite", index=hit["index"]))
+            self.assertEqual(cited["content_digest"], digest(data.encode()))
+            for col in columns:
+                self.assertIn(phrase.casefold(), cited["original"][col-1].casefold())
+
     def test_exact_lookup_unique_row_only_and_no_formula_execution(self):
         text = 'code,description,amount\r\nA,"line one\nline two",=1+2\r\nB,blank,\r\nC,x,1\r\nC,y,2'
         args = dict(self.prepare(text), operation="csv_lookup", key_column="code", key_value="A",

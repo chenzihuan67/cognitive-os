@@ -1459,6 +1459,12 @@ async function documentsPanel(list) {
       const result = el("div", "", "row");
       result.append(el("strong", m.source_label + " · " + m.version + " · " + locationName(m.location)),
         el("p", m.text));
+      if (m.matched_columns) {
+        const cells = JSON.parse(m.text);
+        for (const column of m.matched_columns) {
+          result.append(el("p", "匹配第 " + column + " 列 · " + cells[column-1]));
+        }
+      }
       const evidence = el("div", "");
       button(result, "核对原件", async () => {
         evidence.textContent = "";

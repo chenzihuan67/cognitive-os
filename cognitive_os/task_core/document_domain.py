@@ -632,10 +632,18 @@ def _matches(path, query):
         if doc["state"] != "accepted" or doc["retention"] == "pure_delegation":
             continue
         for index, unit in enumerate(doc.get("units", ())):
-            if needle in unit["text"].casefold():
+            table = doc["kind"] in ("csv", "xlsx") or (
+                doc["kind"] == "docx" and unit["location"].get("kind") == "table_row")
+            if table:
+                cells = json.loads(unit["text"])
+                if not isinstance(cells, list) or any(type(cell) is not str for cell in cells):
+                    raise ValueError("invalid stored row")
+                columns = [n for n, cell in enumerate(cells, 1) if needle in cell.casefold()]
+            if (bool(columns) if table else needle in unit["text"].casefold()):
                 yield {
                     "task": doc["task"],
                     "index": index,
+                    **({"matched_columns": columns} if table else {}),
                     "input_hash": doc["input_hash"],
                     "source_label": doc["source_label"],
                     "version": doc["version"],

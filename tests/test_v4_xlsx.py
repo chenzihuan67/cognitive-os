@@ -58,6 +58,8 @@ class Body(unittest.TestCase):
             self.assertEqual(self.post("cite", index=2, **ref)["original"], ["formula", "=1+2"])
             self.assertFalse(self.post("search", query="HIDDEN")["matches"])
             hit, = self.post("search", query="ALMOND")["matches"]
+            self.assertEqual(hit["matched_columns"], [1])
+            self.assertFalse(self.post("search", query='", "')["matches"])
             self.assertEqual(hit["location"], dict(sheet="Inventory", row=2))
             self.assertEqual(self.post("cite", index=hit["index"], **ref)["original"], ["ALMOND", "29"])
             self.assertEqual(self.post("original", confirmed=True, **ref)["content_digest"], digest(self.raw))
