@@ -1,0 +1,45 @@
+"""Supply src/claude_agent_sdk from the pinned official Python SDK checkout."""
+from hashlib import sha256
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from cognitive_os.task_core.offline_receipts import CLAUDE_REVISION
+from tests.test_v4_offline_receipts import claude_fixture, encode
+
+FILES = {
+    "_errors.py": "3ea0d39326f9cd3b4789e4fcebb2573a55ee2c403d0dac9bfe1a4d06c9bd7a4b",
+    "types.py": "5dcaca342ec4b858ad73e13b5eff2d8444a6569c0adcaada1f2836b091f1ebc9",
+    "_internal/message_parser.py": "7c4da047e0f864c8625c0ae1c8ab0ea3f6b00dc31e73200700b59bbb29bb0a54",
+}
+
+CHECK = """
+import json, sys
+sys.path.insert(0, ".")
+from sdk._internal.message_parser import parse_message
+from sdk.types import AssistantMessage, ResultMessage, TextBlock
+a, b = [parse_message(json.loads(line)) for line in sys.stdin.buffer]
+assert isinstance(a, AssistantMessage) and isinstance(b, ResultMessage)
+assert isinstance(a.content[0], TextBlock) and a.content[0].text == b.result
+assert a.session_id == b.session_id and a.user_message_uuids == b.user_message_uuids
+assert b.terminal_reason == 'completed' and b.is_error is False
+"""
+
+
+def main(source):
+    with TemporaryDirectory() as folder:
+        for name, expected in FILES.items():
+            data = (source / name).read_bytes()
+            if sha256(data).hexdigest() != expected:
+                raise ValueError("unexpected SDK source revision")
+            target = Path(folder, "sdk", name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        subprocess.run([sys.executable, "-I", "-B", "-S", "-c", CHECK], cwd=folder,
+                       input=encode(claude_fixture()), timeout=10, check=True)
+    print("CLAUDE_SDK_FIXTURE_OK", CLAUDE_REVISION)
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

@@ -86,3 +86,37 @@ def codex(raw, *, thread_id, turn_id):
     items = turn(-1, "turn/completed", "completed")
     require(not items or items == [final])
     return receipt("codex-app-server-v2", CODEX_REVISION, raw, final.get("text"))
+
+
+CLAUDE_REVISION = "6194733ee06e0a032d1c34afaafe0363d23aeb1e"
+
+
+def claude(raw, *, session_id, prompt_id, model):
+    """Claude Code SDK assistant/result pair for one identified, non-merged prompt."""
+    identifier(session_id)
+    identifier(prompt_id)
+    identifier(model)
+    records = frames(raw)
+    require(len(records) == 2)
+    answer, result = records
+    for obj in records:
+        require(obj.get("session_id") == session_id and obj.get("user_message_uuid") == prompt_id
+                and obj.get("user_message_uuids") == [prompt_id])
+    require(answer.get("type") == "assistant" and answer.get("error") is None
+            and answer.get("parent_tool_use_id") is None)
+    message = answer.get("message")
+    require(type(message) is dict and message.get("model") == model and message.get("stop_reason") == "end_turn")
+    content = message.get("content")
+    require(type(content) is list and len(content) == 1)
+    block = content[0]
+    require(type(block) is dict and block.get("type") == "text" and type(block.get("text")) is str)
+    require(result.get("type") == "result" and result.get("subtype") == "success"
+            and result.get("is_error") is False and result.get("api_error_status") is None
+            and result.get("stop_reason") == "end_turn" and result.get("terminal_reason") == "completed"
+            and result.get("result") == block["text"] and result.get("deferred_tool_use") is None
+            and result.get("permission_denials") in (None, []) and result.get("errors") in (None, [])
+            and result.get("structured_output") is None)
+    for field in ("num_turns", "duration_ms", "duration_api_ms"):
+        require(type(result.get(field)) is int and result[field] >= 0)
+    require(result["num_turns"] == 1)
+    return receipt("claude-code-agent-sdk", CLAUDE_REVISION, raw, block["text"])

@@ -60,3 +60,49 @@ class Codex(unittest.TestCase):
                     b"{}\n"*257, b" "*262145):
             with self.assertRaises(ValueError):
                 self.read(raw)
+
+
+PROMPT = "12345678-aaaa-4000-8000-123456789012"
+
+
+def claude_fixture():
+    ids = dict(session_id="session", user_message_uuid=PROMPT, user_message_uuids=[PROMPT])
+    return [
+        dict(type="assistant", **ids, parent_tool_use_id=None,
+             message=dict(model="fixture", stop_reason="end_turn", content=[dict(type="text", text="合成回复")])),
+        dict(type="result", **ids, subtype="success", duration_ms=250, duration_api_ms=50, num_turns=1,
+             is_error=False, terminal_reason="completed", stop_reason="end_turn", result="合成回复"),
+    ]
+
+
+class Claude(unittest.TestCase):
+    def read(self, records):
+        return replay.claude(encode(records), session_id="session", prompt_id=PROMPT, model="fixture")
+
+    def test_same_text_distinct_protocol_receipts(self):
+        records = claude_fixture()
+        records[1]["total_cost_usd"] = 42.5  # unverified synthetic number
+        result = self.read(records)
+        other = replay.codex(encode(codex_fixture()), thread_id="thread", turn_id="turn")
+        self.assertEqual(result["text_digest"], other["text_digest"])
+        self.assertNotEqual(result["transcript_digest"], other["transcript_digest"])
+        self.assertIsNone(result["actual_cost"])
+        with self.assertRaises(ValueError):
+            self.read(codex_fixture())
+
+    def test_success_subtype_cannot_mask_error_cancellation_or_other_prompt(self):
+        for extra in (dict(is_error=True), dict(is_error=0), dict(api_error_status=429),
+                      dict(terminal_reason="aborted_streaming"), dict(terminal_reason="max_turns"),
+                      dict(terminal_reason=None), dict(num_turns=True), dict(result="different"),
+                      dict(user_message_uuid="wrong"), dict(user_message_uuids=["other", PROMPT]),
+                      dict(session_id="other"), dict(permission_denials=["tool"]),
+                      dict(deferred_tool_use={}), dict(errors=["failed"]), dict(duration_ms=-1)):
+            data = claude_fixture()
+            data[-1].update(extra)
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.read(data)
+        data = claude_fixture()
+        data[0]["message"]["content"].append(dict(type="tool_use"))
+        for events in (data, data[:1], data[::-1], data*2):
+            with self.assertRaises(ValueError):
+                self.read(events)

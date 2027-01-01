@@ -779,6 +779,12 @@ R5 远端独立检出 8d4355d320f157b9b70338d2e140747f61c55de9，树 bdab0c15d01
 
 关联原需求 18,25,31,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-20a · Claude Code 官方 SDK 离线回执
+
+[Anthropic Python SDK 6194733ee06e0a032d1c34afaafe0363d23aeb1e](https://github.com/anthropics/claude-agent-sdk-python/tree/6194733ee06e0a032d1c34afaafe0363d23aeb1e/src/claude_agent_sdk) 三个源文件固定摘要。python3 -B -m tests.probe_v4_claude_sdk <src/claude_agent_sdk目录> 在临时目录仅载入官方类型、错误及消息解析器，合成 assistant/result 经 parse_message 实测通过。额外核对会话、单一提示 UUID、模型、终止原因和文本，success 但有错误、合并提示、取消、工具调用、错配拒绝。与 Codex 同文异回执，费用未知。离线、ACP、节点与续领 21/21。不启动 CLI，不接真实账户，仅单轮纯文本。
+
+关联原需求 18,25,31,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 be3e223fe02b3e3c1586a0a1ff551740b13d2e67。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。接续 20，按 Anthropic 官方 SDK 单独验证 Claude Code 离线消息。
+上一笔已回读提交 5b9a5d0bd866432c637b9c5e6364f87337d84786。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。按矩阵依赖顺序回到 01–16，先核对日常入口、成果跨项目定位与旧入口等价。
