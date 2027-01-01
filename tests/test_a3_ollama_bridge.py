@@ -404,6 +404,26 @@ class A3OllamaBridgeTests(unittest.TestCase):
             self.bridge.pull_selected(self.core, items, confirmed=True, stop=lambda: False)
         self.assertFalse(self.state.pulled)
 
+    def test_timeline_redacts_unbound_wrong_capability_and_damaged_counts(self):
+        from cognitive_os.task_core import control, event
+        task, spec = self._ready_pull("history")
+        other, _ = self._ready_infer("foreign")
+        ticket = self.core.claim(task, PULL_NODE, pull_pin(self.model, self.digest))
+        self.core.dispatch(ticket, PULL_NODE, pull_pin(self.model, self.digest), spec, "session")
+        raw = json.dumps(dict(phase="downloading", completed=12, total=20))
+        with self.core._transaction() as db:
+            event(db, task, "install_progress", None, raw)
+            event(db, other, "install_progress", ticket.attempt, raw)
+            for damaged in ("private", raw.replace("12", "true"), raw.replace("12", "21"),
+                            raw.replace("12", '11, "completed": 12'), raw[:-1]+', "private":1}'):
+                event(db, task, "install_progress", ticket.attempt, damaged)
+        for handle in (task, other):
+            page = control.command(self.core.path, dict(operation="timeline", task=handle))
+            if handle == other:
+                self.assertNotIn(ticket.attempt, str(page))
+            self.assertNotIn("private", str(page))
+            self.assertTrue(all("progress" not in e for e in page["events"]))
+
     def test_layer_totals_are_pinned_not_per_layer_and_persist_after_disconnect(self):
         small = {"digest": "sha256:" + "1"*64, "size": 20}
         large = {"digest": "sha256:" + "2"*64, "size": 180,
@@ -432,6 +452,12 @@ class A3OllamaBridgeTests(unittest.TestCase):
         reopened = Core(self.config, "owner")
         records = [json.loads(e[4]) for e in reopened.events("owner", task) if e[2] == "install_progress"]
         self.assertEqual([r["completed"] for r in records if r["phase"] == "downloading"], [None, 180, 200])
+        from cognitive_os.task_core import control
+        history = control.command(reopened.path, dict(operation="timeline", task=task))
+        self.assertEqual(history["state"], "unknown")
+        self.assertEqual([e["progress"] for e in history["events"] if e["kind"] == "install_progress"],
+                         records[::-1])
+        self.assertNotIn(self.digest, str(history))
         snapshot = inspection.jobs(reopened.path, installs_only=True)[0]
         self.assertEqual(snapshot["phase"], "unknown")
         self.assertEqual(snapshot["progress"], dict(phase="downloading", completed=200, total=200))

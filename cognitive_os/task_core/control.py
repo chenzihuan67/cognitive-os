@@ -4,6 +4,7 @@ Shared by local CLI and authenticated loopback Studio CoreWorkspace so both
 operate on the exact same tasks.sqlite3 authority, task IDs, and resource leases.
 Never accepts host paths, actor identities, shell commands, or remote URLs.
 """
+import json
 import re
 import sqlite3
 import time
@@ -63,7 +64,7 @@ def _recovery_target(db, task, attempt):
 
 _EVENT_NAMES = frozenset("""
 submitted authorized waiting_resource admitted running cancel_requested unknown review accepted failed
-cancelled revoked not_sent driver_completed owner_verified_stop install_progress project_closed
+cancelled revoked not_sent parser_rejected driver_completed owner_verified_stop install_progress project_closed
 writing_saved writing_withdrawn csv_result_saved csv_result_withdrawn study_discard study_clearance
 delegation_clearance refusal_clearance study_retired ollama_cleanup_requested ollama_cleanup_absent ollama_cleanup_retained
 """.split())
@@ -78,13 +79,25 @@ def _public_event(kind):
     return "other"
 
 
+def _public_progress(raw):
+    if type(raw) is not str:
+        return None
+    try:
+        value = installation.observation(**json.loads(raw))
+    except (ValueError, TypeError):
+        return None
+    # Accept only the exact bounded encoding produced by installation.reporter.
+    # In particular, repeated keys must not hide conflicting counts.
+    return value if json.dumps(value) == raw else None
+
+
 def _timeline(path, args):
     """Read newest first, without receipts, budget identities or unrecognized event text."""
     _fields(args, "task", optional=("before", "anchor"))
     task = _task_id(args["task"])
     _check_live_root(path)
     with readonly(path) as db:
-        row, _ = fetch(db, task)
+        row, spec = fetch(db, task)
         count, latest = db.execute("SELECT count(*),max(seq) FROM events WHERE task=?", (task,)).fetchone()
         if not count:
             raise ValueError("missing task history")
@@ -100,10 +113,21 @@ def _timeline(path, args):
                 raise ValueError("timeline changed or invalid cursor")
             clause = " AND seq<?"
             params.append(int(before))
-        rows = db.execute("SELECT seq,at,kind,attempt FROM events WHERE task=?" + clause +
-                          " ORDER BY seq DESC LIMIT 13", params).fetchall()
-    events = [dict(seq=str(r["seq"]), at_ns=str(r["at"]), kind=_public_event(r["kind"]),
-                   attempt=r["attempt"]) for r in rows[:12]]
+        rows = db.execute("""SELECT e.seq,e.at,e.kind,a.id AS attempt,
+            CASE WHEN ? AND kind='install_progress' AND length(CAST(receipt_ref AS BLOB))<=160
+                AND a.id IS NOT NULL
+                THEN receipt_ref END AS progress
+            FROM events e LEFT JOIN attempts a ON a.id=e.attempt AND a.task=e.task
+            WHERE e.task=?""" + clause + " ORDER BY seq DESC LIMIT 13",
+            [spec["capability"] == installation.CAPABILITY, *params]).fetchall()
+    events = []
+    for r in rows[:12]:
+        entry = dict(seq=str(r["seq"]), at_ns=str(r["at"]), kind=_public_event(r["kind"]),
+                     attempt=r["attempt"])
+        progress = _public_progress(r["progress"])
+        if progress:
+            entry["progress"] = progress
+        events.append(entry)
     return dict(task=task, state=row["state"], revision=row["revision"], total=count, events=events,
                 anchor=str(latest), next_before=events[-1]["seq"] if len(rows) > 12 else None)
 
