@@ -97,6 +97,18 @@ def _tool_specs(allow_cpu_submit):
             },
         },
         {
+            "name": "task_core_timeline",
+            "description": "Latest 12 events without receipts or principal identifiers. For older pages pass anchor and next_before as before. Restart from latest if this task changes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"task": {"type": "string"},
+                               "before": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+                               "anchor": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+                "required": ["task"],
+                "additionalProperties": False,
+            },
+        },
+        {
             "name": "task_core_receipt",
             "description": "Read-only verified artifact receipt for a review/accepted task; refuses revoked/unknown.",
             "inputSchema": {
@@ -207,6 +219,10 @@ class TaskCoreMCPServer:
             if not {"task"} <= set(arguments) <= {"task", "limit", "cursor"}:
                 raise ValueError("unexpected arguments")
             return control.command(self.path, {"operation": "events", **arguments})
+        if name == "task_core_timeline":
+            if not {"task"} <= set(arguments) <= {"task", "before", "anchor"}:
+                raise ValueError("unexpected arguments")
+            return control.command(self.path, {"operation": "timeline", **arguments})
         if name == "task_core_receipt":
             if set(arguments) != {"task"}:
                 raise ValueError("unexpected arguments")
@@ -257,6 +273,16 @@ class TaskCoreMCPServer:
             if cursor is not None:
                 args["cursor"] = cursor
             return self.call_tool("task_core_events", args)
+
+        @fastmcp_app.tool()
+        def task_core_timeline(task: str, before: str | None = None, anchor: str | None = None) -> dict:
+            """Read 12 events newest first without receipts. Pass anchor and next_before as before."""
+            args = {"task": task}
+            if before is not None:
+                args["before"] = before
+            if anchor is not None:
+                args["anchor"] = anchor
+            return self.call_tool("task_core_timeline", args)
 
         @fastmcp_app.tool()
         def task_core_receipt(task: str) -> dict:

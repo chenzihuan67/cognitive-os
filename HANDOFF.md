@@ -2515,6 +2515,12 @@ inspect_pull_selection 在一个只读快照中绑定原顺序、授权版、指
 
 关联原需求 02,16,23,30,32,33,34,36,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-26l · 官方客户端逐页核对精简事件
+
+新增 task_core_timeline，完整 task_core_events 保留。官方客户端从最新页逐页读到首条，和工作台按页一致、与完整事件逆序逐序号核对。验证缺锚、错误游标、额外字段和命令覆盖拒绝，FastMCP 同源读取。隔离 SDK 环境 tests.test_task_mcp 和 tests.test_v4_mcp_client 共 11 项通过。精简仅限新入口，不改变已有完整读取权限。
+
+关联原需求 02,18,23,26,30,31,36,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 33e648e07bb6b0fee458c8530efde97df18c63e9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核实 MCP 客户端是否可按同一口径查询精简事件，同时保留原完整接口。
+上一笔已回读提交 dd74d1cc8270e7d955db623709baebfcc9206cff。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核查常驻管家显式唤醒、重开和队列变更边界。

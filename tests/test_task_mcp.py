@@ -198,7 +198,7 @@ class TaskCoreMCPTests(unittest.TestCase):
         self.assertEqual(by_id[2]["result"], {})
         tool_names = [t["name"] for t in by_id[3]["result"]["tools"]]
         self.assertEqual(tool_names, [
-            "task_core_list_jobs", "task_core_status", "task_core_events",
+            "task_core_list_jobs", "task_core_status", "task_core_events", "task_core_timeline",
             "task_core_receipt", "task_core_handoff", "task_core_performance",
             "task_core_cpu_inspect",
         ])

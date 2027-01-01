@@ -58,6 +58,9 @@ class OfficialClient(unittest.TestCase):
                 self.assertEqual(json.loads(reply[0].text), expected)
                 self.assertIs(expected["truncated"], more)
                 task = expected["tasks"][0]["id"]
+                summary = await app.call_tool("task_core_timeline", dict(task=task))
+                self.assertEqual(json.loads(summary[0].text), self.app.local_request(
+                    "taskControl", dict(operation="timeline", task=task)))
                 timing = await app.call_tool("task_core_performance", dict(task=task))
                 self.assertEqual(json.loads(timing[0].text), self.app.local_request("performanceQuery", dict(task=task)))
                 args = dict(cursor=expected["next_cursor"])
@@ -139,6 +142,21 @@ class OfficialClient(unittest.TestCase):
                     break
                 self.assertGreater(actual["next_cursor"], cursor)
                 cursor = actual["next_cursor"]
+            self.assertIn("anchor", available["task_core_timeline"].inputSchema["properties"])
+            args = dict(task=task)
+            compact = []
+            while True:
+                page = (await client.call_tool("task_core_timeline", args)).structuredContent
+                self.assertEqual(page, self.app.local_request("taskControl", dict(operation="timeline", **args)))
+                self.assertNotIn("receipt_ref", str(page))
+                compact.extend(int(r["seq"]) for r in page["events"])
+                if page["next_before"] is None:
+                    break
+                args.update(before=page["next_before"], anchor=page["anchor"])
+            self.assertEqual(compact, [r["seq"] for r in reversed(events)])
+            for bad in (dict(operation="cancel", confirmed=True), dict(actor="owner"), dict(before="1"),
+                        dict(anchor="0"), dict(before=True), dict(cursor=0)):
+                self.assertTrue((await client.call_tool("task_core_timeline", dict(task=task, **bad))).isError)
             expected = self.core.events("owner", task, limit=100)
             self.assertEqual([(e["seq"], int(e["at_ns"]), e["kind"], e["attempt"], e["receipt_ref"])
                               for e in events], expected)
