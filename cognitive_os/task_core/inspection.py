@@ -284,6 +284,11 @@ def cleanup_pending(db, *, outcomes=None):
     return active
 
 
+def valid_heartbeat(started, heartbeat, ended):
+    return (type(started) is int and type(heartbeat) is int and 0 < started <= heartbeat
+            and (ended is None or type(ended) is int and heartbeat <= ended))
+
+
 def unresolved_snapshot(path, db, *, metadata_only=False):
     """Share the caller's read transaction with package projections."""
     pending = cleanup_marker(db) if metadata_only else cleanup_pending(db)
@@ -343,8 +348,9 @@ def unresolved_snapshot(path, db, *, metadata_only=False):
     groups.update(frozenset([f"cpu:{n}"]) for n in range(slots))
     current = None
     keys = set()
-    for attempt, resource, generation, released, ended in db.execute("""
-            SELECT a.id,l.resource,l.generation,l.released,a.ended FROM attempts a
+    invalid_clock = False
+    for attempt, resource, generation, released, ended, started, heartbeat in db.execute("""
+            SELECT a.id,l.resource,l.generation,l.released,a.ended,a.started,l.heartbeat FROM attempts a
             LEFT JOIN leases l ON l.attempt=a.id ORDER BY a.rowid"""):
         if current != attempt:
             if current is not None and keys not in groups:
@@ -353,10 +359,15 @@ def unresolved_snapshot(path, db, *, metadata_only=False):
         if (not resource or resource in keys or type(generation) is not int or generation < 1
                 or type(ended) is not int or released != ended):
             raise ValueError("inconsistent lease release")
+        if not valid_heartbeat(started, heartbeat, ended):
+            if metadata_only:
+                raise ValueError("inconsistent lease heartbeat")
+            # Retain read-only diagnostics while blocking continuation.
+            invalid_clock = True
         keys.add(resource)
     if current is not None and keys not in groups:
         raise ValueError("incomplete lease group")
-    return False
+    return invalid_clock
 
 
 def workbench_summary(path):

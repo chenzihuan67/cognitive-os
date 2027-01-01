@@ -3,7 +3,7 @@ import json
 import sqlite3
 
 from . import Core, RESOURCES, Request, check_hash, digest, identifier, integer
-from .inspection import ACTIVE, STATES, verify
+from .inspection import ACTIVE, STATES, valid_heartbeat, verify
 
 
 def require(condition):
@@ -235,9 +235,10 @@ def validate_task(db, row, owner, slots):
         else:
             require(attempt["error"] == (stop["source"] if attempt["phase"] == "failed" else None))
         _attempt_history(db, row, attempt, stop, review)
-        leases = db.execute("SELECT resource,released FROM leases WHERE attempt=?", (attempt["id"],)).fetchall()
+        leases = db.execute("SELECT resource,released,heartbeat FROM leases WHERE attempt=?", (attempt["id"],)).fetchall()
         keys = {r[0] for r in leases}
-        require(len(keys) == len(leases) and all(r[1] == attempt["ended"] for r in leases))
+        require(len(keys) == len(leases) and all(
+            r[1] == attempt["ended"] and valid_heartbeat(attempt["started"], r[2], r[1]) for r in leases))
         required = RESOURCES[request.capability]
         if required:
             require(keys == set(required))

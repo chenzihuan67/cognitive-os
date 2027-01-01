@@ -657,6 +657,29 @@ class UpdateHold(Instance):
             db.execute("UPDATE leases SET released=1 WHERE attempt=?", (ticket.attempt,))
         self.assertEqual(self.hold(), "state_unavailable")
 
+    def test_impossible_lease_clock_blocks_upgrade_archive_and_handoff(self):
+        from cognitive_os.task_core import archive, handoff, inspection
+        ticket = self.core.claim(self.task, "fixture", digest(b"fixture"))
+        self.core.cancel("owner", self.task)
+        with self.core._transaction() as db:
+            started, ended = db.execute("SELECT started,ended FROM attempts").fetchone()
+        for value in (started, ended, started-1, ended+1, "unknown"):
+            with self.subTest(heartbeat=value):
+                with self.core._transaction() as db:
+                    db.execute("UPDATE leases SET heartbeat=? WHERE attempt=?", (value, ticket.attempt))
+                valid = value in (started, ended)
+                self.assert_metadata_only(None if valid else "state_unavailable")
+                self.assertEqual(inspection.unresolved(self.core.path), not valid)
+                with inspection.readonly(self.core.path) as db:
+                    if valid:
+                        archive.validate(db, self.core.path)
+                        handoff.build_package(self.core.path, revision_ref="b"*40)
+                    else:
+                        with self.assertRaises(ValueError):
+                            archive.validate(db, self.core.path)
+                        with self.assertRaises(ValueError):
+                            handoff.build_package(self.core.path, revision_ref="b"*40)
+
     def test_failure_reason_matches_stop_metadata_without_reading_session_or_receipts(self):
         pin = digest(b"fixture")
         ticket = self.core.claim(self.task, "fixture", pin)
