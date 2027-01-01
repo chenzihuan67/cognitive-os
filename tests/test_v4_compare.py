@@ -44,7 +44,10 @@ class Compare(unittest.TestCase):
     def test_same_input_only_verified_replies_no_dispatch(self):
         with lab() as env:
             enable_pair(env)
-            a, b = answer(env, MODEL), answer(env, OTHER)
+            env.metrics = dict(eval_count=9, eval_duration=500000000, prompt_eval_count=0)
+            a = answer(env, MODEL)
+            env.metrics = {}
+            b = answer(env, OTHER)
             c = answer(env, OTHER, parent=b["task"])
             pending = answer(env, OTHER, accept=False)
             env.app.dialogue_engine = None
@@ -54,6 +57,11 @@ class Compare(unittest.TestCase):
             self.assertFalse(result["identical"])
             self.assertEqual([x["model"] for x in result["replies"]], [MODEL, OTHER])
             self.assertEqual(result["messages"], 1)
+            first, second = result["replies"]
+            self.assertEqual(first["engine_metrics"]["task.decode.throughput"], 18)
+            self.assertEqual(first["engine_metrics"]["task.tokens.input"], 0)
+            self.assertNotIn("engine_metrics", second)
+            self.assertEqual(env.post("compare", refs=[b, a])["replies"], [second, first])
             dialogue._obj_path(env.core.path, "replies", result["replies"][1]["attempt"]).write_bytes(b"bad")
             env.post("compare", 400, refs=[a, b])
             self.assertEqual(len(env.calls), 4)

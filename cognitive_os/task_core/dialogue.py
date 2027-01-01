@@ -431,7 +431,8 @@ def _compare(path, refs):
         raise ValueError("different models and identical context required")
     keys = ("task", "attempt", "model", "model_receipt", "artifact_digest", "reply")
     return dict(prompt=a["prompt"], context_digest=a["context_digest"], messages=len(messages),
-                identical=a["reply"] == b["reply"], replies=[{k: t[k] for k in keys} for t in pair])
+                identical=a["reply"] == b["reply"],
+                replies=[{k: t[k] for k in (*keys, "engine_metrics") if k in t} for t in pair])
 
 
 def command(path, args, *, engine=None):

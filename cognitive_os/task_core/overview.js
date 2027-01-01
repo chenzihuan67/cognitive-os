@@ -930,6 +930,23 @@ async function dialoguePanel(list) {
     if (!byContext.has(turn.context_digest)) byContext.set(turn.context_digest, new Set());
     byContext.get(turn.context_digest).add(turn.model);
   }
+  function engineReadout(row, metrics, open=false) {
+    const timing = el("details", "");
+    const display = (key, unit, scale=1) => {
+      const n = metrics["task." + key];
+      if (!Number.isFinite(n)) return "未知";
+      return (unit === "token/s" ? Number(n.toPrecision(6)) : n / scale) + " " + unit;
+    };
+    timing.append(el("summary", "本轮引擎读数 · 输出 " + display("tokens.output", "token")),
+      el("small", "输入 " + display("tokens.input", "token") + " · 解码速度 " +
+        display("decode.throughput", "token/s")),
+      el("small", "引擎总耗时 " + display("engine.duration", "毫秒", 1e6) + " · 加载 " +
+        display("load.duration", "毫秒", 1e6) + " · 预填充 " + display("prefill.duration", "毫秒", 1e6) +
+        " · 解码 " + display("decode.duration", "毫秒", 1e6)),
+      el("small", "根据引擎回执计算。费用与单任务功耗未知。"));
+    timing.open = open;
+    row.append(timing);
+  }
   const comparable = accepted.filter(t => byContext.get(t.context_digest).size > 1);
   if (comparable.length) {
     const box = el("details", "");
@@ -972,8 +989,13 @@ async function dialoguePanel(list) {
         block.append(el("strong", item.model), el("p", item.reply),
           el("small", "任务 " + item.task + " · 回复摘要 " + item.artifact_digest),
           el("small", "模型回执 " + item.model_receipt));
+        if (item.engine_metrics) engineReadout(block, item.engine_metrics, true);
+        else block.append(el("small", "本轮引擎读数未知。"));
+        button(block, "定位这一轮", () =>
+          focusSection(card.querySelector('[data-dialogue-task="' + item.task + '"]')));
         output.append(block);
       }
+      output.append(el("small", "各模型分词和加载状态可能不同。单轮读数不能判定模型优劣。"));
     });
     box.append(output);
     card.append(box);
@@ -992,23 +1014,7 @@ async function dialoguePanel(list) {
     if (turn.reply) {
       row.append(el("p", turn.reply), el("small", "回复摘要 " + turn.artifact_digest.slice(0, 16)));
     }
-    if (turn.engine_metrics) {
-      const metrics = turn.engine_metrics;
-      const timing = el("details", "");
-      const display = (key, unit, scale=1) => {
-        const n = metrics["task." + key];
-        if (!Number.isFinite(n)) return "未知";
-        return (unit === "token/s" ? Number(n.toPrecision(6)) : n / scale) + " " + unit;
-      };
-      timing.append(el("summary", "本轮引擎读数 · 输出 " + display("tokens.output", "token")),
-        el("small", "输入 " + display("tokens.input", "token") + " · 解码速度 " +
-          display("decode.throughput", "token/s")),
-        el("small", "引擎总耗时 " + display("engine.duration", "毫秒", 1e6) + " · 加载 " +
-          display("load.duration", "毫秒", 1e6) + " · 预填充 " + display("prefill.duration", "毫秒", 1e6) +
-          " · 解码 " + display("decode.duration", "毫秒", 1e6)),
-        el("small", "根据引擎回执计算。费用与单任务功耗未知。"));
-      row.append(timing);
-    }
+    if (turn.engine_metrics) engineReadout(row, turn.engine_metrics);
     if (!current(turn) && ["accepted", "queued", "waiting_resource", "waiting_authorization", "review"].includes(turn.state)) {
       row.append(el("small", "原模型许可已失效。历史保留，请用当前许可新建对话。"));
     }

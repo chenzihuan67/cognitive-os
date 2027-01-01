@@ -9,7 +9,9 @@ from tests.test_v4_compare import MODEL, OTHER, answer, enable_pair, lab
 def main():
     with lab() as env, sync_playwright() as pw:
         enable_pair(env)
-        answer(env, MODEL)
+        env.metrics = dict(eval_count=9, eval_duration=500000000, prompt_eval_count=0)
+        first = answer(env, MODEL)
+        env.metrics = {}
         answer(env, OTHER, prompt="其他问题")
         answer(env, OTHER)
         env.app.dialogue_engine = None
@@ -26,6 +28,10 @@ def main():
             expect(box).to_contain_text("回复文字不同")
             expect(box).to_contain_text("另一份回执 同一问题")
             expect(box.get_by_text("模型回执", exact=False)).to_have_count(2)
+            expect(box).to_contain_text("输入 0 token · 解码速度 18 token/s")
+            expect(box).to_contain_text("本轮引擎读数未知")
+            box.get_by_role("button", name="定位这一轮").first.click()
+            expect(panel.locator('[data-dialogue-task="' + first["task"] + '"]')).to_be_focused()
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 800})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width

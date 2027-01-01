@@ -1453,6 +1453,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 03,04,11,14,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-08c / 44g · 同题回执计量与原轮次定位
+
+离线对照读取各自已验收回执内的输出、输入、解码速度与耗时，区分零与缺测，支持定位原轮次。不自动排名，不推算费用。tests.test_v4_compare、test_v4_dialogue 共 14 项，JS 411 及 Chromium tests_browser.v4_compare 通过，使用合成回环响应。R16 独立副本固定 a5ac033，新增宿主检查发现 CLI 延迟导入不兼容，尚待修复。
+
+关联原需求 15,20,22,26,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 92dc74f66ce0787f2e1790ea279244dee122f1c0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续旧任务、管家和宿主回归，以及模型权限换版后目标和经验冷备。
+上一笔已回读提交 a5ac033c4488db51c39bc3ed06b240301ed47da2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。优先修复 R16 宿主检查失配，随后继续冷恢复验证。
