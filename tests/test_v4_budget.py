@@ -128,3 +128,34 @@ class Budget(unittest.TestCase):
         with patch("time.time_ns", return_value=1):
             self.assertEqual(inspection.workbench_summary(self.core.path)["metrics"]["host_budget"]["status"],
                              "unavailable")
+
+    def test_estimate_waits_for_enough_expirations_after_limit_change(self):
+        start = time.time_ns()
+        reg = registry(self.core)
+        for offset, node in enumerate("ab"):
+            with patch("time.time_ns", return_value=start + offset*10**10):
+                Echo(reg, node).execute_task(self.core, self.ready(node), input_bytes=b"x")
+        lower = NodeRegistry(budget_core=Core(self.config, "owner", slots=2))
+        lower.register_principal(Principal("shared", "local", max_budget_units=1, window_seconds=60))
+        for offset, first, both in ((10, 50, 60), (59, 1, 11), (60, 0, 10), (69, 0, 1), (70, 0, 0)):
+            with patch("time.time_ns", return_value=start + offset*10**9 + 1):
+                self.assertEqual(reg.quota_status("shared")["next_unit_seconds"], first)
+                status = lower.quota_status("shared")
+                self.assertEqual(status["next_unit_seconds"], both)
+                self.assertEqual(status["remaining"], int(not both))
+
+    def test_backdated_charge_cannot_free_an_extra_unit(self):
+        reg = registry(self.core)
+        Echo(reg, "a").execute_task(self.core, self.ready("a"), input_bytes=b"x", cost_units=2)
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET at=at-? WHERE kind GLOB 'host_budget_*'", (120*10**9,))
+        with self.assertRaises(ValueError):
+            reg.quota_status("shared")
+        task = self.ready("b")
+        with self.assertRaises(ValueError):
+            Echo(reg, "b").execute_task(self.core, task, input_bytes=b"x")
+        self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+        self.assertEqual(inspection.workbench_summary(self.core.path)["metrics"]["host_budget"]["status"],
+                         "unavailable")
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "backdated")

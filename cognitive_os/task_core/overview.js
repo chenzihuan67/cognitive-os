@@ -1652,7 +1652,8 @@ function ownerSessionPanel(list, state, project) {
         " · 最多列出 64 项。过去 " + data.window_seconds + " 秒的宿主预算还可派发 " +
         data.remaining + " 次，每项一次。此处不表示外部额度。"));
       if (!data.items.length || !data.remaining) {
-        message.textContent = data.remaining ? "暂无可续领计算。" : "宿主预算已用完。";
+        message.textContent = data.remaining ? "暂无可续领计算。" :
+          "宿主预算已用完。若无新增消耗，预计 " + data.next_unit_seconds + " 秒后可再核对一个单位。不会自动重试。";
         return;
       }
       const choices = data.items.map(entry => {

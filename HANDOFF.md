@@ -991,6 +991,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 02,23,24,27,28,29,30,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-22b · 管家预算窗口与时序
+
+持久预算核对领取、派发、计量和尝试结束的顺序，单独回填旧计量时间会拦截领取和冷备。重新开启会话且上限调低时，按现存记录计算至少一个单位可用所需的多笔到期时间。只作提示，不代领。test_v4_budget、test_v4_nodes、test_a4_nodes_acp、test_v4_continuation、test_v4_handoff、test_v4_telemetry 共32通过，JS 411、Chromium v4_session 新会话仍受限通过。未核供应商额度、费用或真实系统时钟漂移。
+
+关联原需求 23,24,26,27,28,30，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 5c94723bb30daef3cea19545fb6873e3733df444。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 22 预算窗口及跨会话限额核对。
+上一笔已回读提交 96619459bffb72885bb107c459a3b6ff5ceecc31。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 12/58 合并隔离工作台启动及跨进程复开验收。

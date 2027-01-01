@@ -25,7 +25,7 @@ def _preview(session, path, project):
     payload = [session.identity, project, package["package_digest"], quota["remaining"], items]
     token = digest(json.dumps(payload, sort_keys=True).encode())
     return package, dict(items=items, preview=token, unresolved=package["unresolved"],
-                         remaining=quota["remaining"], window_seconds=quota["window_seconds"])
+                         next_unit_seconds=quota["next_unit_seconds"], remaining=quota["remaining"], window_seconds=quota["window_seconds"])
 
 
 def command(session, path, args):

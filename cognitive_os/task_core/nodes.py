@@ -82,14 +82,21 @@ def budget_entries(db):
     """Require exactly one charge adjacent to every budgeted dispatch."""
     expected = {r[0] for r in db.execute("""SELECT id FROM attempts WHERE length(session_ref)=68
         AND session_ref GLOB 'hb1_*' AND substr(session_ref,5) NOT GLOB '*[^0-9a-f]*'""")}
-    rows = db.execute("""SELECT e.kind,e.at,e.receipt_ref,r.attempt,a.session_ref,e.task
+    rows = db.execute("""SELECT e.kind,e.at,e.receipt_ref,r.attempt,a.session_ref,e.task,r.at,a.started,a.ended,e.attempt
         FROM events e LEFT JOIN events r ON r.seq=e.seq-1 AND r.task=e.task AND r.kind='running'
         LEFT JOIN attempts a ON a.id=r.attempt AND a.task=e.task
         WHERE e.kind GLOB 'host_budget_*' ORDER BY e.seq""")
     result = []
-    for key, at, receipt, attempt, session, task in rows:
+    for key, at, receipt, attempt, session, task, dispatched, started, ended, event_attempt in rows:
         check_hash(key.removeprefix("host_budget_"))
         integer(at)
+        integer(dispatched)
+        integer(started)
+        if ended is not None:
+            integer(ended)
+        if (event_attempt is not None or not started <= dispatched <= at
+                or (ended is not None and at > ended)):
+            raise ValueError("inconsistent budget chronology")
         data = json.loads(receipt) if type(receipt) is str else None
         if type(data) is not dict or set(data) != {"attempt", "units"}:
             raise ValueError("invalid budget receipt")
@@ -184,16 +191,26 @@ class NodeRegistry:
         now = time.time_ns()
         cutoff = now - principal.window_seconds * 10**9
         used = 0
+        charges = []
         target = self._budget_key(principal)
         for key, at, units, _, _ in budget_entries(db):
             if at > now:
                 raise PermissionError("budget clock moved backwards")
             if key == target and at > cutoff:
                 used += units
+                charges.append((at, units))
+        # A newly reduced host limit can require several expirations before
+        # even one unit becomes available. This estimate grants no work.
+        pending, retry = used, 0
+        for at, units in sorted(charges):
+            if pending < principal.max_budget_units:
+                break
+            pending -= units
+            retry = (at - cutoff + 10**9 - 1) // 10**9
         return dict(principal_id=principal.principal_id, billing_scope=principal.billing_scope,
                     used=used, unit="host_budget_units", actual_cost=None, scope="task_authority",
                     limit=principal.max_budget_units, remaining=max(0, principal.max_budget_units - used),
-                    window_seconds=principal.window_seconds)
+                    window_seconds=principal.window_seconds, next_unit_seconds=retry)
 
     def _start_persistent(self, core, task, node, capability, data, units, approved, revision, checkpoint=None,
                           stop_event=None):

@@ -70,6 +70,15 @@ def main():
             expect(page.locator("[data-state=review]")).to_have_count(1)
             expect(page.locator("[data-state=queued]")).to_have_count(3)
             assert not env.core.resources("owner")
+            # A new host session for the same principal inherits the prior charge.
+            env.http.remote_access.app.owner_session = stack.enter_context(OwnerSession(
+                env.core.path, revision="f"*40, principal=Principal("test", "local", max_budget_units=1)))
+            page.reload()
+            click("查看可续领计算")
+            expect(panel).to_contain_text("宿主预算已用完。若无新增消耗，预计")
+            expect(panel).to_contain_text("不会自动重试")
+            expect(panel.get_by_role("checkbox")).to_have_count(0)
+            expect(page.locator("[data-state=queued]")).to_have_count(3)
         finally:
             browser.close()
     print("V4_OWNER_SESSION_BROWSER_OK")
