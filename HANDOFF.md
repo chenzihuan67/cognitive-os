@@ -1951,6 +1951,12 @@ tests.v4_local_model 仅复开同提交 Linux 实验目录，按请求号登记�
 
 关联原需求 02,07,15,16,20,21,23,24,29,30,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06r / 07n / 50p · 本次会话独立手选与撤权
+
+上条检查点误列 22，分单位预算未在这里变更。tests.v4_local_model chat 复核已验收回执、上次决定摘要和回环库存，排除合成目录授权，revoke 离线撤权。默认实验宿主仍不接引擎。[A10](docs/research/E3-WINDOWS-3090-HANDOFF-A10.md) 补演练。test_v4_local_model、test_v4_lab、test_a3_ollama_bridge、test_b3_dialogue、test_v4_dialogue、test_v4_preflight 共 72 项通过。Chromium v4_local_model、v4_pull_permission、v4_dialogue 通过，退出时替换许可映射后复验 5 项和 v4_local_model 通过。仅模拟回环，两轮采纳与撤权后复开，未验证真实推理。
+
+关联原需求 02,03,07,15,16,20,21,22,23,24,29,30,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 df05268d6e09b5e4903117b1dddbc1c3deb5d744。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 07/22 单独授权会话和手工选模。
+上一笔已回读提交 1f9612ac0db21e8907c6029971e17e157472428c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60 核查 R22 旧 TLS 模拟服务断线。

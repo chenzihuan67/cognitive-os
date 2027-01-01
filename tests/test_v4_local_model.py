@@ -75,3 +75,48 @@ class LocalInventory(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call(*self.observe)
         self.assertFalse(self.fake.state.requests)
+
+    def approved(self):
+        data = self.call(*self.observe)
+        review = [*self.task, *self.port, "--attempt", data["attempt"], "--receipt", data["receipt"]]
+        self.call("accept", *review)
+        return [*review, "--previous"]
+
+    def test_session_requires_fresh_decision_and_matching_inventory(self):
+        from tests.v4_local_model import chat
+        from cognitive_os.ollama_adapter import UnconfirmedVersion
+        review = self.approved()
+        args = parse([*self.common, "chat", *review, "none"])
+        self.fake.state.inventory = {}
+        with self.assertRaises(UnconfirmedVersion), chat(args):
+            self.fail()
+        self.assertIsNone(self.call("status", *self.task)["decision"])
+        self.fake.state.inventory[self.fake.model] = self.fake.digest
+        with chat(args) as (_, token):
+            self.assertEqual(self.call("status", *self.task)["decision"], token)
+        before = list(self.fake.state.requests)
+        with self.assertRaises(PermissionError), chat(args):
+            self.fail()
+        new = self.call("revoke", *review, token)["decision"]
+        self.assertNotEqual(new, token)
+        with self.assertRaises(PermissionError):
+            self.call("revoke", *review, token)
+        self.assertEqual(self.fake.state.requests, before)
+        with chat(parse([*self.common, "chat", *review, new])) as (_, latest):
+            self.assertNotEqual(new, latest)
+        self.assertFalse(self.fake.state.chat_models)
+
+    def test_synthetic_permission_never_routes_to_inventory_engine(self):
+        from cognitive_os.task_core import dialogue
+        from cognitive_os.task_core.ollama_bridge import OllamaBridge
+        from tests.test_b3_dialogue import B3UnifiedDialogueTests
+        sample = B3UnifiedDialogueTests()
+        self.addCleanup(sample.doCleanups)
+        sample.setUp()
+        sample._install_and_permit("01"*16, "synthetic_qwen_tiny")
+        self.assertTrue(dialogue.permitted_models(sample.core.path, engine=self.fake.bridge))
+        strict = OllamaBridge(port=self.fake.bridge.port, inventory_only_chat=True)
+        self.assertFalse(dialogue.permitted_models(sample.core.path, engine=strict))
+        with self.assertRaises(PermissionError):
+            dialogue.select_model(sample.core.path, mode="auto", engine=strict)
+        self.assertFalse(self.fake.state.requests)

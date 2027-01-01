@@ -98,3 +98,16 @@ inventory=(python3 -B -m tests.v4_local_model --lab "$LAB" --model "$TAG" --mani
 ```
 
 回执只说明该标签和摘要在检查时匹配，不证明服务身份或权重真实性。端口由操作者每次指定。此流程不下载、不删除、不授予推理许可。自动演练命令为 `python3 -B -m unittest tests.test_v4_local_model`。
+
+### 06r / 07n / 50p · 单独授权本次手选对话
+
+同一 Linux 合成实验中，先查 status 确认为 accepted。PREVIOUS 取该标签当前 decision 摘要，只有值为 null 才用字面量 none。关闭其他工作台后，由操作者再次核对回环服务、端口、标签、摘要及回执。
+
+```bash
+selection=(--task "$TASK" --port "$PORT" --attempt "$ATTEMPT" --receipt "$RECEIPT")
+"${inventory[@]}" chat "${selection[@]}" --previous "$PREVIOUS"
+```
+
+本进程只接入这个标签，启动时重新只读核版。打开终端给出的私有链接，手选模型，使用公开合成文字，每轮分别登记、授权、执行、验收，再点引用追问。不要记录会话链接。按回车关闭后许可不能复用，账本保留决定摘要及对话历史。新决定会改变授权代次，不能沿用旧代次直接追问。
+
+另一终端如需撤权，用同一实例和标签重新定义上面的命令数组，核对当前 decision 与启动时显示的决定摘要一致，将它填入 CURRENT。执行 `"${inventory[@]}" revoke "${selection[@]}" --previous "$CURRENT"`。撤权无需引擎响应，不能中止已发请求。刷新确认无可选标签。此命令只作实验演练，不启用远程访问、真实模型或付费服务。自动复验用 `STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_local_model`。

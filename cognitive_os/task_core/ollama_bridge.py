@@ -106,7 +106,7 @@ def _record_cleanup(db, task, attempt, pin, outcome):
 
 
 class OllamaBridge:
-    def __init__(self, host="127.0.0.1", port=11434, *, timeout=10):
+    def __init__(self, host="127.0.0.1", port=11434, *, timeout=10, inventory_only_chat=False):
         if host not in ("127.0.0.1", "localhost"):
             raise ValueError("OllamaBridge only allows loopback host")
         if type(port) is not int or not 1 <= port <= 65535:
@@ -114,6 +114,9 @@ class OllamaBridge:
         self.host = host
         self.port = port
         self.timeout = timeout
+        if type(inventory_only_chat) is not bool:
+            raise ValueError("invalid chat scope")
+        self.inventory_only_chat = inventory_only_chat
         self._chat_grants = {}
 
     def _request_json(self, method, path, payload=None):

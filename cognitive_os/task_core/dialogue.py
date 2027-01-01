@@ -115,7 +115,10 @@ def _read(target, expected):
 
 def permitted_models(path, *, engine=None):
     from .pull_permission import live
+    from .ollama_bridge import OllamaBridge
     allowed = live(path, engine)
+    if type(engine) is OllamaBridge and engine.inventory_only_chat:
+        return allowed
     if installation.enabled(path):
         allowed.update({model: rec for model, rec in installation.permissions(path).items()
                         if rec.get("allowed") is True and rec.get("generation")})
