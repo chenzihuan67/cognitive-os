@@ -8,6 +8,19 @@ from pathlib import Path
 from . import vault_cli
 
 
+def _task_request():
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("Duplicate task request field")
+        return obj
+
+    raw = sys.stdin.buffer.read(4097)
+    if len(raw) > 4096:
+        raise ValueError("Task core request too large")
+    return json.loads(raw, object_pairs_hook=unique)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="cognitive-os")
     commands = parser.add_subparsers(dest="action", required=True)
@@ -44,6 +57,12 @@ def main(argv=None):
     for action in ("enqueue", "jobs", "work-once", "cancel", "mark-interrupted"):
         command = commands.add_parser(action)
         command.add_argument("instance", type=Path)
+        if action in ("enqueue", "work-once"):
+            command.add_argument("--unified", action="store_true",
+                                 help=("fixed local difference only, use before INSTANCE. Read JSON on stdin with " +
+                                       ("request, values, deadline. PROJECT is cpu_lab or a project ID. No argv."
+                                        if action == "enqueue" else
+                                        "task, revision, fingerprint and optional project. Requires prior authorization.")))
         if action == "enqueue":
             command.add_argument("project")
             command.add_argument("argv", nargs=argparse.REMAINDER)
@@ -67,16 +86,32 @@ def main(argv=None):
     try:
         if args.action in ("cpu-task", "task-control", "install-task"):
             from .task_core.inspection import existing
-            raw = sys.stdin.buffer.read(4097)
-            if len(raw) > 4096:
-                raise ValueError("Task core request too large")
             if args.action == "cpu-task":
                 from .task_core.cpu import command as run_op
             elif args.action == "task-control":
                 from .task_core.control import command as run_op
             else:
                 from .task_core.control import install_command as run_op
-            print(json.dumps(run_op(existing(args.instance), json.loads(raw))))
+            print(json.dumps(run_op(existing(args.instance), _task_request())))
+            return 0
+        if args.action in ("enqueue", "work-once") and args.unified:
+            from .task_core import cpu as difference
+            from .task_core.inspection import existing
+            path = existing(args.instance)
+            if path is None or getattr(args, "argv", None):
+                raise ValueError("统一内核差值任务只接受已启用的实例和标准输入 JSON，不接受命令行载荷")
+            request = _task_request()
+            if type(request) is not dict or "operation" in request:
+                raise ValueError("需要指定差值任务参数，操作由入口决定")
+            if args.action == "enqueue":
+                if "project" in request:
+                    raise ValueError("项目只从命令行选择")
+                if args.project != difference.PROJECT:
+                    request["project"] = args.project
+                request["operation"] = "submit"
+            else:
+                request["operation"] = "execute"
+            print(json.dumps(difference.command(path, request)))
             return 0
         if args.action in ("cancel", "mark-interrupted") and args.unified:
             from .task_core.inspection import existing
@@ -86,10 +121,7 @@ def main(argv=None):
                 raise ValueError("未找到统一内核账本，未执行旧任务操作")
             request = dict(operation="cancel", task=args.job_id, confirmed=True)
             if args.action == "mark-interrupted":
-                raw = sys.stdin.buffer.read(4097)
-                if len(raw) > 4096:
-                    raise ValueError("Stop evidence too large")
-                proof = json.loads(raw)
+                proof = _task_request()
                 if type(proof) is not dict or set(proof) != {"attempt", "session", "evidence_hash", "verified_stopped"}:
                     raise ValueError("需要本次尝试、会话、证据摘要及明确停机核实")
                 request = dict(operation="confirm_stopped", task=args.job_id,

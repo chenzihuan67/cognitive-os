@@ -52,3 +52,11 @@ STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab
 ### 队首标签已经存在时的核对
 
 仅限有本机受信桥接器的隔离宿主。批次返回 `already_present` 时保留原任务，核对精确标签、清单摘要、任务指纹和原授权版本。本人同意后调用 `inventory_recovery.authorize_existing` 把未使用的拉取授权替换为只读库存授权。使用返回的新版本显式调用 `inventory_recovery.execute`，仅查询库存，缺失或换版不自动改回下载。派发后状态不明仍先核实停止。重开后通过 `inventory_recovery.review` 独立核对并验收，再根据需要另授推理许可。尾项须重新选取。可用 `python3 -B -m unittest tests.test_a3_ollama_bridge.A3OllamaBridgeTests.test_present_head_explicitly_switches_to_read_only_on_same_task` 在本地回环复查。未接入真实模型中心。
+
+### 旧命令核对统一任务
+
+只在启用本机差值计算的隔离副本执行。选项放在实例路径之前。统一模式标准输入只传一份不超过 4096 字节的 JSON 对象，重复字段会被拒绝。
+
+- `python3 -B -m cognitive_os.cli enqueue --unified INSTANCE PROJECT` 从标准输入读取 request、values、deadline。项目用 cpu_lab 或已登记的项目编号，request 用稳定的 32 位小写十六进制编号。提交只进入待授权。不要追加可执行文件或命令参数。
+- 在工作台核对原单并授权。执行 `python3 -B -m cognitive_os.cli work-once --unified INSTANCE` 时传入该任务的 task、revision 和 fingerprint。具名项目同时传 project 编号。只执行这一个获准任务，独立验收仍由本人完成。
+- 用 `jobs` 查看当前状态。原有旧实例调用方式保留。统一模式不创建旧账本，不支持通用命令执行。

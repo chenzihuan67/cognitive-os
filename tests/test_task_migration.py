@@ -54,6 +54,50 @@ class Cli(Instance):
         self.assertEqual(self.core.status("owner", self.task)["state"], "queued")
         self.assert_single()
 
+    def test_unified_enqueue_and_work_once_only_dispatch_the_named_authorized_calculation(self):
+        import time
+        from cognitive_os.task_core import cpu
+
+        def invoke(action, body, *args, ok=True, instance=self.config):
+            result = subprocess.run([sys.executable, "-BS", "-m", "cognitive_os.cli", action, "--unified",
+                                     str(instance), *args], input=body if type(body) is str else json.dumps(body),
+                                    capture_output=True,
+                                    text=True, timeout=10)
+            self.assertEqual(result.returncode, 0 if ok else 1, result.stderr)
+            if ok:
+                return json.loads(result.stdout)
+
+        until = int(time.time()) + 600
+        request = dict(values=[47, 5], request="e"*32, deadline=until)
+        invoke("enqueue", request, cpu.PROJECT, ok=False)
+        other = initialize(self.root / "other")
+        invoke("enqueue", request, cpu.PROJECT, ok=False, instance=other)
+        self.assertFalse((other.parent / ".cognitive-os" / "jobs.sqlite3").exists())
+        self.core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        project = "a"*32
+        cpu.command(self.core.path, dict(operation="create_project", project=project, confirmed=True))
+        invoke("enqueue", request, project, "--", "unavailable_command", ok=False)
+        for change in (dict(project=project), dict(operation="authorize"), dict(argv=["no"]),
+                       dict(request="z"*5000)):
+            invoke("enqueue", dict(request, **change), project, ok=False)
+        self.assertEqual(len(json.loads(cli(self.config, "jobs"))), 1)
+        invoke("enqueue", '{"values":[1,2],' + json.dumps(request)[1:], project, ok=False)
+        task = invoke("enqueue", request, project)
+        self.assertEqual(task, invoke("enqueue", request, project))
+        self.assertEqual(task["state"], "waiting_authorization")
+        body = dict(project=project, task=task["task"], revision=1, fingerprint=task["fingerprint"])
+        invoke("work-once", body, ok=False)
+        cpu.command(self.core.path, dict(operation="authorize", project=project, task=task["task"],
+                                         fingerprint=task["fingerprint"], pin=task["pin"], until=until, confirmed=True))
+        for change in (dict(operation="review"), dict(revision=2), dict(project="c"*32), dict(fingerprint="f"*64)):
+            invoke("work-once", dict(body, **change), ok=False)
+        self.assertIsNone(self.core.status("owner", task["task"])["current_attempt"])
+        result = invoke("work-once", body)
+        self.assertEqual((result["state"], result["result"], result["executed"]), ("review", 42, True))
+        self.assertFalse(invoke("work-once", body)["executed"])
+        self.assertEqual(self.core.status("owner", self.task)["state"], "queued")
+        self.assert_single()
+
     def test_unified_cancel_and_interruption_require_same_attempt_and_evidence(self):
         from cognitive_os.ship_update import update_hold
         pin = digest(b"fixture")

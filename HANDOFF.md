@@ -1299,6 +1299,12 @@ Codex v2 单答复离线子集同时核对 full 与 notLoaded、线程轮次、�
 
 关联原需求 16,18,23,25,30,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-01d / 11f · 从旧队列命令登记并执行指定差值任务
+
+[命令及输入](docs/research/V4-PREFLIGHT.md) 中 enqueue 和 work-once 显式 --unified 复用 cpu.command，按项目登记，授权后凭任务、修订和指纹执行一次，结果留待验收。拒绝命令参数、改操作、错项目和重复 JSON 字段，不回退旧队列。test_task_migration、test_task_writes、test_task_install_writes、test_v4_cli_imports、test_v4_projects、test_queue 共 74 项、迁移 7 项通过。限隔离差值，未开放任意命令。
+
+关联原需求 15,16,23,28,30,31,32,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 7f928754ee112a9fc4707c389d878cfb1cb836b2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 11/01 旧入口与统一权威核实和 26 只读查询。
+上一笔已回读提交 cbf9a3b0fd077a08e1cae6b081e11b1f7830672b。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 26/11 MCP 分页的读取成本和边界。
