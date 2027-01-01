@@ -130,20 +130,18 @@ def pull(name):
         sizes = _sizes.get() or {}
         counts = {}
         success = False
-        while response.status == 200 and time.monotonic() < deadline:
-            line = response.readline(65537)
-            if not line:
-                ollama_adapter.require_complete(response)
-                if success:
-                    return
-                break
-            if len(line) > 65536 or not line.endswith(b"\n"):
-                break
+
+        def check_deadline(_):
+            require(time.monotonic() < deadline, "下载超过时限，未重发。")
+
+        require(response.status == 200, "下载情况未确认，未重发。")
+        for line in ollama_adapter.pull_frames(response, check_deadline):
+            check_deadline(False)
             if not line.strip():
                 continue
             row = ollama_adapter.decode_object(line)
             if success or "error" in row:
-                break
+                raise ValueError("下载情况未确认，未重发。")
             if row.get("status") == "success":
                 success = True
                 continue
@@ -156,7 +154,8 @@ def pull(name):
                 report("downloading",sum(counts.values()),sum(sizes.values()))
             elif row.get("status") in ("verifying sha256 digest","writing manifest","removing any unused layers","removing unused layers"):
                 report("engine_verifying")
-        raise ValueError("下载情况未确认，未重发。")
+        check_deadline(False)
+        require(success, "下载情况未确认，未重发。")
 
 
 def _stamp(path, expected):

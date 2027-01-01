@@ -14,12 +14,11 @@ from uuid import uuid4
 from types import SimpleNamespace
 
 from . import Core, check_hash, digest, event, fetch, identifier, inspection, installation, integer
-from ..ollama_adapter import decode_object, delete_receipt, pulling_layer, require_complete
+from ..ollama_adapter import MAX_LINE_BYTES, decode_object, delete_receipt, pull_frames, pulling_layer, require_complete
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_digest, catalog_key
 
 PULL_NODE = "local-ollama-installer"
 INFER_NODE = "local-ollama-inference"
-MAX_LINE_BYTES = 65536
 MAX_BODY_BYTES = 4 * 1024 * 1024
 
 
@@ -361,14 +360,7 @@ class OllamaBridge:
                 resp = conn.getresponse()
                 if resp.status != 200:
                     raise ValueError(f"pull HTTP {resp.status}")
-                while True:
-                    line = resp.readline(MAX_LINE_BYTES + 1)
-                    if not line:
-                        break
-                    if len(line) > MAX_LINE_BYTES:
-                        raise ValueError("pull stream line too large")
-                    if not line.endswith(b"\n"):
-                        raise ValueError("incomplete pull frame")
+                for line in pull_frames(resp, check_stream):
                     if not line.strip():
                         check_stream(False)
                         continue
@@ -400,7 +392,6 @@ class OllamaBridge:
                         flush_download()
                     if hook is not None:
                         hook(ticket, session, st)
-                require_complete(resp)
             finally:
                 conn.close()
                 flush_download()

@@ -209,6 +209,35 @@ def _completion(result, expected):
     return reported, answer
 
 
+MAX_LINE_BYTES = 65536
+
+
+def pull_frames(response, check_stream):
+    """Bound each NDJSON frame and check grants between partial body reads."""
+    pending = bytearray()
+    while True:
+        block = response.read1(MAX_LINE_BYTES)
+        if not block:
+            if pending:
+                raise ValueError("incomplete pull frame")
+            require_complete(response)
+            return
+        offset = 0
+        while offset < len(block):
+            stop = block.find(b"\n", offset)
+            end = len(block) if stop == -1 else stop + 1
+            # Reserve the newline even if this read ends midway through a frame.
+            if len(pending) + end - offset + int(stop == -1) > MAX_LINE_BYTES:
+                raise ValueError("pull stream line too large")
+            pending.extend(block[offset:end])
+            offset = end
+            if stop == -1:
+                check_stream(False)
+            else:
+                yield bytes(pending)
+                pending.clear()
+
+
 def pulling_layer(status, layer):
     if status in ("pulling", "pulling layer"):
         return True

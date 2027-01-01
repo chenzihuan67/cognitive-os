@@ -95,8 +95,20 @@ def _make_handler(state):
                 elif req.get("model") != state.model or state.pull_mode == "http500":
                     return self._send_json(500, {"error": "engine failure"})
                 self.send_response(200)
+                if state.pull_mode == "chunked":
+                    self.send_header("Transfer-Encoding", "chunked")
+                    self.end_headers()
+                    for chunk in state.chunks:
+                        self.wfile.write(b"%x\r\n" % len(chunk) + chunk + b"\r\n")
+                    return
                 self.send_header("Content-Type", "application/x-ndjson")
                 self.end_headers()
+                if state.pull_mode == "fragment":
+                    state.revoke()
+                    self.wfile.write(b'{"status":"pulling')
+                    self.wfile.flush()
+                    state.release.wait(8)
+                    return
                 lines = [
                     {"status": "pulling manifest"},
                     {"status": "pulling layer", "completed": 40, "total": 100},
@@ -362,6 +374,93 @@ class A3OllamaBridgeTests(unittest.TestCase):
                 self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
                                       input_bytes=raw, hook=observe)
         self.assertEqual(len(seen), 3)
+        self.assertEqual(self.core.status("owner", task)["state"], "cancel_requested")
+        self.assertEqual(self.state.requests, ["/api/tags", "/api/pull"])
+        self.assertTrue(engine_busy(self.core.path))
+
+    def test_chunked_pull_requires_complete_transfer_even_after_success(self):
+        from http.client import IncompleteRead
+        self.state.pull_mode = "chunked"
+        self.state.chunks = [b'{"status":"pull', b'ing layer"}\n{"status":"succ', b'ess"}\n', b'']
+        task, raw = self._ready_pull("complete")
+        result = self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                       input_bytes=raw)
+        self.assertEqual(result["state"], "review")
+        self.state.chunks.pop()
+        task, raw = self._ready_pull("incomplete")
+        with self.assertRaises(IncompleteRead):
+            self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                  input_bytes=raw)
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+        self.assertEqual(self.state.requests.count("/api/pull"), 2)
+        self.assertTrue(engine_busy(self.core.path))
+
+    def test_pull_frame_bound_applies_across_and_within_body_reads(self):
+        from cognitive_os.ollama_adapter import MAX_LINE_BYTES, pull_frames
+        class Body:
+            length = 0
+            def __init__(self, *chunks):
+                self.chunks = iter(chunks)
+
+            def read1(self, limit):
+                chunk = next(self.chunks, b"")
+                assert len(chunk) <= limit
+                return chunk
+
+        frames = []
+        prefix = b" " * (MAX_LINE_BYTES-1)
+        body = Body(prefix, b"\n{", b"}\n\n")
+        self.assertEqual(list(pull_frames(body, frames.append)), [prefix+b"\n", b"{}\n", b"\n"])
+        self.assertEqual(frames, [False, False])
+        for parts in ((prefix, b"x\n"), (b"a\npartial",), (prefix, b"x", b"\n")):
+            with self.assertRaises(ValueError):
+                list(pull_frames(Body(*parts), frames.append))
+
+    def test_legacy_deadline_during_partial_line_or_before_eof_never_replays(self):
+        from unittest.mock import MagicMock, patch
+        from cognitive_os import studio_install
+        model = next(iter(studio_install.LOCAL_TEXT))
+        for partial in (True, False):
+            conn = MagicMock()
+            response = conn.getresponse.return_value
+            response.status = 200
+            response.length = 0
+            clock = [0]
+            def read(_):
+                if partial:
+                    clock[0] = 7200
+                    return b'{"status":"pull'
+                if response.read1.call_count == 1:
+                    return b'{"status":"success"}\n'
+                clock[0] = 7200
+                return b''
+            response.read1.side_effect = read
+            with patch.object(studio_install, "HTTPConnection", return_value=conn), \
+                    patch.object(studio_install.time, "monotonic", side_effect=lambda: clock[0]):
+                with self.assertRaisesRegex(ValueError, "超过时限"):
+                    studio_install.pull(model)
+            self.assertEqual(response.read1.call_count, 1 if partial else 2)
+            conn.request.assert_called_once()
+            conn.close.assert_called_once()
+
+    def test_fragment_observes_revocation_without_waiting_for_newline(self):
+        from unittest.mock import patch
+        task, raw = self._ready_pull("fragment")
+        release = Event()
+        self.state.pull_mode = "fragment"
+        self.state.revoke = lambda: self.core.cancel("owner", task)
+        self.state.release = release
+        with patch("cognitive_os.task_core.ollama_bridge.monotonic", side_effect=[0, 1.2]), \
+                patch.object(self.core, "heartbeat", wraps=self.core.heartbeat) as renew, \
+                ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(self.bridge.pull_task, self.core, task, model=self.model,
+                                 expected_digest=self.digest, input_bytes=raw)
+            try:
+                with self.assertRaisesRegex(PermissionError, "no longer authorized"):
+                    future.result(timeout=3)
+            finally:
+                release.set()
+            renew.assert_not_called()
         self.assertEqual(self.core.status("owner", task)["state"], "cancel_requested")
         self.assertEqual(self.state.requests, ["/api/tags", "/api/pull"])
         self.assertTrue(engine_busy(self.core.path))
