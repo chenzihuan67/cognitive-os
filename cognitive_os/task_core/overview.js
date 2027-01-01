@@ -353,6 +353,45 @@ function deviceHistory(panel, gpu) {
   panel.append(details);
 }
 
+function focusSection(section) {
+  if (section.tagName === "DETAILS") section.open = true;
+  if (section.tagName !== "BUTTON") section.tabIndex = -1;
+  section.focus();
+  section.scrollIntoView({block:"start"});
+}
+
+// Use only sections actually rendered in this snapshot. Navigation must not
+// change the session hash, refresh the page, or send a command.
+function finishNavigation(list) {
+  const menu = list.querySelector?.("#workbenchMenu");
+  if (!menu) return;
+  for (const [id, label] of [
+    ["projectPicker", "计算项目管理"], ["projectResults", "已验收计算"],
+    ["ownerSession", "本机计算管家"], ["ownerGoals", "长期目标管理"],
+    ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
+    ["deviceHistory", "设备采样记录"],
+  ]) {
+    const destination = list.querySelector("#" + id);
+    if (!destination || destination.dataset.stopped === "true") continue;
+    const jump = el("button", label);
+    jump.dataset.destination = id;
+    jump.addEventListener("click", () => focusSection(destination));
+    menu.append(jump);
+  }
+  const attached = new Set();
+  for (const jump of menu.querySelectorAll("button[data-destination]")) {
+    const destination = list.querySelector("#" + jump.dataset.destination) ||
+      list.querySelector("#" + jump.dataset.destination + "Error");
+    if (!destination || attached.has(destination)) continue;
+    attached.add(destination);
+    const back = el("button", "返回工作台目录");
+    back.addEventListener("click", () => focusSection(jump));
+    if (destination.tagName === "DETAILS") destination.querySelector("summary").after(back);
+    else if (destination.id === "taskList") destination.after(back);
+    else destination.prepend(back);
+  }
+}
+
 function workbenchPanel(list, wb, tasks) {
   const panel = el("article", "", "card");
   const nodes = Array.isArray(wb.nodes) && wb.nodes.length
@@ -415,6 +454,7 @@ function workbenchPanel(list, wb, tasks) {
   }
   if (Array.isArray(wb.rooms) && wb.rooms.length) {
     const roomRow = el("div", "", "row");
+    roomRow.id = "workbenchMenu";
     const targets = new Map([["tasks", "taskList"], ["cpu_difference", "cpuPanel"],
       ["model_install", "modelCenterPanel"], ["dialogue", "dialoguePanel"], ["documents", "documentPanel"]]);
     const reasons = [];
@@ -424,13 +464,12 @@ function workbenchPanel(list, wb, tasks) {
       const btn = el("button", room.label + (available ? "" : "（未开放）"));
       btn.disabled = !available;
       if (!available) reasons.push(room.label + " · " + (room.reason || "尚无可用的本机操作"));
+      if (available) btn.dataset.destination = target;
       if (target && !btn.disabled) btn.addEventListener("click", () => {
         const section = rows.querySelector("#" + target) || rows.querySelector("#" + target + "Error") ||
           (room.id === "cpu_difference" && rows.querySelector("#projectPicker"));
         if (!section) return;
-        section.tabIndex = -1;
-        section.focus();
-        section.scrollIntoView({block:"start"});
+        focusSection(section);
       });
       roomRow.append(btn);
     }
@@ -2000,6 +2039,7 @@ async function documentsPanel(list) {
 function ownerSessionPanel(list, state, project) {
   const card = el("article", "", "card");
   card.id = "ownerSession";
+  card.dataset.stopped = String(state.stopped);
   const message = el("p", "");
   message.setAttribute("aria-live", "polite");
   const selection = el("div", "");
@@ -2256,6 +2296,7 @@ async function reload() {
       }
       list.append(item);
     }
+    finishNavigation(list);
     rows.replaceChildren(list);
     total.textContent = visible.length + " 项任务";
     status.textContent = unavailable.length ? "本机已连接 · 暂不可用：" + unavailable.join("、") : "本机已连接";

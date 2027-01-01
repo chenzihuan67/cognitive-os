@@ -46,7 +46,23 @@ def main():
                 expect(page.locator("#dialoguePanel")).to_contain_text("当前无已许可模型")
                 expect(page.locator("#modelCenterPanel")).to_be_visible()
                 goals = page.locator("#ownerGoals")
-                goals.locator("summary").first.click()
+                menu = page.locator("#workbenchMenu")
+                page.get_by_label("被减数").fill("73")
+                before = page.url
+                commands = []
+                page.on("request", lambda r: commands.append(r.method))
+                for label, target in (("计算项目管理", "#projectPicker"), ("本机计算管家", "#ownerSession"),
+                                      ("长期目标管理", "#ownerGoals")):
+                    jump = menu.get_by_role("button", name=label, exact=True)
+                    jump.press("Enter")
+                    section = page.locator(target)
+                    expect(section).to_be_focused()
+                    section.get_by_role("button", name="返回工作台目录", exact=True).first.press("Enter")
+                    expect(jump).to_be_focused()
+                assert page.url == before and not commands
+                expect(page.get_by_label("被减数")).to_have_value("73")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                menu.get_by_role("button", name="长期目标管理").press("Enter")
                 goals.get_by_label("新目标").fill("复核样本")
                 goals.get_by_label("退出条件", exact=True).fill("完成计算")
                 goals.get_by_label("登记理由").fill("独立复核")
@@ -65,6 +81,7 @@ def main():
                 assert task
             with opened(browser, lab, "--reopen") as page:
                 expect(page.locator("#ownerSession")).to_have_count(0)
+                expect(page.locator("#workbenchMenu").get_by_role("button", name="本机计算管家")).to_have_count(0)
                 goals = page.locator("#ownerGoals")
                 goals.locator("summary").first.click()
                 expect(goals).to_contain_text("当前目标 · 复核样本")

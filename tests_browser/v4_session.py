@@ -82,6 +82,7 @@ def main():
             page.reload()
             expect(panel).to_contain_text("会话已停止")
             expect(panel.get_by_role("button")).to_have_count(0)
+            expect(page.locator("#workbenchMenu").get_by_role("button", name="本机计算管家")).to_have_count(0)
             expect(page.locator("[data-state=review]")).to_have_count(1)
             expect(page.locator("[data-state=queued]")).to_have_count(3)
             assert not env.core.resources("owner")
