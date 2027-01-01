@@ -41,6 +41,10 @@ class ProgramChanged(PermissionError):
     """The host program changed before admission and the charge were committed."""
 
 
+class SelectionChanged(PermissionError):
+    """An original task or grant no longer matches the selected terms."""
+
+
 class QuotaExhaustedError(PermissionError):
     """Raised when a principal's quota window or budget is exhausted. Never auto-switches."""
 
@@ -229,7 +233,7 @@ class NodeRegistry:
                     window_seconds=principal.window_seconds, next_unit_seconds=retry)
 
     def _start_persistent(self, core, task, node, capability, data, units, approved, revision, checkpoint=None,
-                          stop_event=None):
+                          stop_event=None, selected_terms=None):
         # One SQLite commit covers the attempt, resource leases, possible send and charge.
         # No driver I/O runs in this transaction. Unknown results remain charged.
         if core.path != self._budget_core.path:
@@ -250,6 +254,14 @@ class NodeRegistry:
                                  expected_revision=revision)
             if ticket is None:
                 return None
+            if selected_terms is not None:
+                # _claim already verified node, pin, revision and current validity.
+                # A changed fingerprint or expiry under that revision must roll back
+                # the tentative admission before dispatch or any budget event.
+                grant = db.execute("SELECT fingerprint,valid_until FROM grants WHERE task=? AND revision=?",
+                                   (task, revision)).fetchone()
+                if not grant or tuple(grant) != selected_terms:
+                    raise SelectionChanged("selected terms changed before dispatch")
             if self._persistent_status(db, principal)["remaining"] < units:
                 raise QuotaExhaustedError("host budget exhausted")
             session = _budget_session(ticket.attempt, self._budget_key(principal), units)
@@ -346,7 +358,7 @@ class NodeDriver:
 
     def execute_task(self, core, task, *, input_bytes, capability=None,
                      cost_units=1, explicit_cost_approved=False, expected_revision=None, checkpoint=None,
-                     stop_event=None):
+                     stop_event=None, selected_terms=None):
         if not isinstance(core, Core) or type(input_bytes) is not bytes:
             raise ValueError("invalid execution arguments")
         if capability is not None and capability not in self.registration.capabilities:
@@ -363,12 +375,12 @@ class NodeDriver:
             if self.registry._budget_core is not None:
                 started = self.registry._start_persistent(core, task, self.registration, capability,
                                                           input_bytes, cost_units, explicit_cost_approved,
-                                                          expected_revision, checkpoint, stop_event)
+                                                          expected_revision, checkpoint, stop_event, selected_terms)
                 if started is None:
                     return None
                 ticket, session = started
             else:
-                if checkpoint is not None or stop_event is not None:
+                if checkpoint is not None or stop_event is not None or selected_terms is not None:
                     raise PermissionError("continuation requires durable budget")
                 ticket = self.registry._consume(self.node_id, cost_units, explicit_cost_approved, start)
         if ticket is None:

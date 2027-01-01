@@ -468,6 +468,26 @@ with OwnerSession(path, revision="1"*40, principal=Principal("host","local",max_
         for task in ids[2:]:
             self.assertIsNone(self.core.status("owner", task)["current_attempt"])
 
+    def test_second_grant_terms_changed_between_inspection_and_claim(self):
+        ids = [e["task"] for e in self.ready_batch()]
+        package = self.checkpoint()
+        original = cpu_batch.NodeDriver.execute_task
+
+        def alter(driver, core, task, **kwargs):
+            if task == ids[1]:
+                with self.core._transaction() as db:
+                    db.execute("UPDATE grants SET valid_until=valid_until-1 WHERE task=?", (task,))
+            return original(driver, core, task, **kwargs)
+
+        with patch.object(cpu_batch.NodeDriver, "execute_task", alter), \
+                patch.object(local, "calculate", wraps=local.calculate) as execute:
+            result = self.resume(package, ids)
+        self.assertEqual((result["reason"], result["review"], result["budget"]["used"]),
+                         ("changed", ids[:1], 1))
+        self.assertEqual(execute.call_count, 1)
+        self.assertFalse(self.core.resources("owner"))
+        self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
+
     def test_driver_change_during_second_budget_event_rolls_back_only_unsent_work(self):
         from cognitive_os.task_core import nodes
         items = self.ready_batch()

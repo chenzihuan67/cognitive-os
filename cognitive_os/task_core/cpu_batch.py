@@ -7,7 +7,7 @@ import json
 import re
 
 from . import cpu, handoff, integer, local, projects, workflow_dag
-from .nodes import NodeDriver, NodeRegistration, NodeRegistry, Principal, ProgramChanged, QuotaExhaustedError
+from .nodes import NodeDriver, NodeRegistration, NodeRegistry, Principal, ProgramChanged, QuotaExhaustedError, SelectionChanged
 
 
 class _Difference(NodeDriver):
@@ -64,6 +64,7 @@ def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, mul
                                             "local", local.pin()))
     driver = _Difference(registry, local.NODE)
     pending = {}
+    terms = {}
     fields = {"task", "revision", "fingerprint"}
     if multiple:
         fields.add("project")
@@ -81,6 +82,7 @@ def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, mul
                 or info.get("approved_pin") != driver.registration.pin):
             raise PermissionError("stale or duplicate calculation")
         pending[task] = entry["revision"]
+        terms[task] = (info["fingerprint"], info["until"])
         scopes[task] = project
         workflows.add(cpu.FLOW if project is None else projects.flow(project))
     order = [n["task"] for n in workflow_dag.selected_queue(path, tuple(sorted(workflows))) if n["task"] in pending]
@@ -94,14 +96,15 @@ def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, mul
             break
         info = cpu.inspect(path, task, project=scopes[task])
         if (info["state"] not in ("queued", "waiting_resource") or info["revision"] != pending[task]
+                or (info["fingerprint"], info.get("until")) != terms[task]
                 or info["pin"] != driver.registration.pin):
             reason = "changed"
             break
         try:
             result = driver.execute_task(core, task, input_bytes=local.encode(info["values"]),
                                          capability=local.CAPABILITY, expected_revision=pending[task],
-                                         checkpoint=checkpoint, stop_event=stop_event)
-        except ProgramChanged:
+                                         checkpoint=checkpoint, stop_event=stop_event, selected_terms=terms[task])
+        except (ProgramChanged, SelectionChanged):
             reason = "changed"
             break
         except QuotaExhaustedError:
