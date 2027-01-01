@@ -422,6 +422,8 @@ class ACPStdioDriver(NodeDriver):
                 await asyncio.wait_for(proc.wait(), 2)
 
     async def _turn(self, proc, cwd, session, prompt, current):
+        from .offline_receipts import decode_frame
+
         async def send(method, params, rid=None):
             message = {"jsonrpc": "2.0", "method": method, "params": params}
             if rid is not None:
@@ -453,8 +455,10 @@ class ACPStdioDriver(NodeDriver):
                 received += len(line)
                 if received > 1024 * 1024:
                     raise ValueError("ACP turn too large")
-                obj = json.loads(line.decode("utf-8"))
-                if type(obj) is not dict or obj.get("jsonrpc") != "2.0" or "error" in obj:
+                if not line.endswith(b"\n"):
+                    raise ValueError("incomplete ACP frame")
+                obj = decode_frame(line)
+                if obj.get("jsonrpc") != "2.0" or "error" in obj:
                     raise ValueError("invalid ACP response")
                 if "id" in obj:
                     if (type(obj["id"]) is not int or obj["id"] != rid or "method" in obj

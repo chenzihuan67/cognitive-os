@@ -30,6 +30,20 @@ for line in sys.stdin:
         assert params["sessionId"] == "peer-id"
         if mode == "wait":
             continue
+        if mode == "ambiguous":
+            print('{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled","stopReason":"end_turn"}}', flush=True)
+            break
+        if mode == "partial":
+            print('{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}', end="", flush=True)
+            break
+        if mode == "mid_stream":
+            emit(method="session/update", params={"sessionId":"peer-id", "update":{
+                "sessionUpdate":"agent_message_chunk", "content":{"type":"text","text":"未完"}}})
+            break
+        if mode == "metadata":
+            emit(method="session/update", params={"sessionId":"peer-id", "update":{
+                "sessionUpdate":"agent_message_chunk", "content":{"type":"text","text":"片段"}},
+                "_meta":{"usage":float("inf")}})
         for word in ["甲", "乙"]:
             emit(method="session/update", params={
                 "sessionId": "wrong" if mode == "cross" else "peer-id",
@@ -87,6 +101,18 @@ class Transport(unittest.TestCase):
 
     def test_duplicate(self):
         self.rejected("duplicate")
+
+    def test_ambiguous_final_state_is_not_a_receipt(self):
+        self.rejected("ambiguous")
+
+    def test_missing_final_delimiter_is_not_a_receipt(self):
+        self.rejected("partial")
+
+    def test_drop_after_chunk_retains_lease(self):
+        self.rejected("mid_stream")
+
+    def test_nonfinite_notification_metadata(self):
+        self.rejected("metadata")
 
     def test_abnormal_exit_after_response(self):
         self.rejected("exit")

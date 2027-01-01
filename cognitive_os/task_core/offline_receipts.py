@@ -29,17 +29,22 @@ def _finite(value):
     return number
 
 
+def decode_frame(line):
+    """One strict JSON object. Transport callers enforce their own sizes and delimiters."""
+    try:
+        record = json.loads(line.decode("utf-8"), object_pairs_hook=_fields,
+                            parse_float=_finite, parse_constant=_invalid)
+    except RecursionError as exc:
+        raise ValueError("nested transcript") from exc
+    require(type(record) is dict)
+    return record
+
+
 def frames(raw):
     require(type(raw) is bytes and 0 < len(raw) <= 256 * 1024)
     lines = raw.splitlines()
     require(1 <= len(lines) <= 256)
-    try:
-        records = [json.loads(line.decode("utf-8"), object_pairs_hook=_fields,
-                              parse_float=_finite, parse_constant=_invalid) for line in lines]
-    except RecursionError as exc:
-        raise ValueError("nested transcript") from exc
-    require(all(type(record) is dict for record in records))
-    return records
+    return [decode_frame(line) for line in lines]
 
 
 def receipt(protocol, revision, raw, text):

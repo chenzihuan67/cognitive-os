@@ -1371,6 +1371,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 18,23,25,26,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-19b / 52d · ACP 文本流异常帧拒绝交回
+
+先复现末行缺换行、同一结果中两种停止理由、更新附带非有限数仍进复核。与离线回执共用逐帧严格 JSON 解码，并检查 ACP 换行边界。四个独立合成子进程用例还含片段后直接断流，均须未知且保留资源，原撤销通知仍不作已停止证明。ACP、节点、离线回执及 A5 共 31 项通过，固定 Codex 12 条与 Claude SDK 探针通过。未连接外部账号，未证明原生客户端兼容。
+
+关联原需求 18,23,25,37,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ea0822112a97243b6711020bf459e32f608b67b0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 19/52 ACP 断流及撤销边界。
+上一笔已回读提交 64a471b00e12a2e3d6fbe8f274c6c019ed40e145。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 26/50 核查 MCP stdio 请求的单义解析与中断恢复。
