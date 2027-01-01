@@ -14,6 +14,30 @@ class Catalog(SyntheticInstallFixture):
     def submit(self, number, model):
         return install.submit_catalog(self.core, f"{number:032x}", model, self.until)
 
+    def test_locate_catalog_binds_original_even_after_cancellation_and_replacement(self):
+        model = install.SYNTHETIC_CATALOG[0][0]
+        def locate(**changes):
+            args = dict(operation="locate_catalog", model=model, request="0"*32, deadline=self.until)
+            with patch.object(control, "_open_core", side_effect=AssertionError("opened a writer")):
+                return control.install_command(self.core.path, dict(args, **changes))
+        self.assertEqual(locate(), {"task": None})
+        first = self.submit(0, model)
+        self.assertEqual(locate()["task"], first["task"])
+        for bad in (dict(deadline=self.until+1), dict(deadline=True), dict(request="bad"),
+                    dict(model=install.SYNTHETIC_CATALOG[1][0]), dict(confirmed=True)):
+            with self.assertRaises((PermissionError, ValueError)):
+                locate(**bad)
+        install.cancel_catalog(self.core, first["task"], model=model, revision=first["revision"],
+                               fingerprint=first["fingerprint"], confirmed=True)
+        second = self.submit(1, model)
+        self.assertNotEqual(first["task"], second["task"])
+        with patch("time.time", return_value=self.until+1):
+            self.assertEqual(locate()["state"], "cancelled")
+            self.assertEqual(locate()["task"], first["task"])
+        install.manifest_path(self.core.path, first["manifest_hash"]).write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            locate()
+
     def test_simultaneous_distinct_or_matching_request(self):
         for index, same in enumerate((False, True)):
             model = install.SYNTHETIC_CATALOG[index][0]

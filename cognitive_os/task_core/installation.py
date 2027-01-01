@@ -705,6 +705,28 @@ def catalog_status(path):
     return items
 
 
+def locate_catalog(path, request_id, model_id, deadline):
+    """Identify the registration only. A newer task for this model cannot stand in for it."""
+    if type(request_id) is not str or not re.fullmatch(r"[a-f0-9]{32}", request_id):
+        raise ValueError("expected stable request identifier")
+    data = encode_manifest(catalog_manifest(model_id))
+    ref = digest(data)
+    expected = Request(FLOW, CAPABILITY, ref, ref, deadline).encode()
+    with readonly(path) as db:
+        if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
+            raise PermissionError("isolated install workflow required")
+        found = db.execute("SELECT id FROM tasks WHERE request=?", ("install_" + request_id,)).fetchone()
+        if not found:
+            return {"task": None}
+        task = found[0]
+        row, _ = fetch(db, task)
+        if row["workflow"] != FLOW or row["spec"] != expected:
+            raise PermissionError("different install registration")
+        if _read_plain(manifest_path(path, ref), ref) != data:
+            raise ValueError("catalog manifest mismatch")
+        return dict(task=task, state=row["state"], model=model_id, deadline=deadline, request=request_id)
+
+
 def submit_catalog(core, request_id, model_id, deadline):
     """Register one allowlisted synthetic catalog model; refuse duplicate active/accepted registration."""
     _check_enabled(core)

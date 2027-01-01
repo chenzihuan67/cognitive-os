@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from cognitive_os import ship
 from cognitive_os.task_core import Core, inspection, installation
@@ -41,6 +41,21 @@ def main():
                     page.goto(url, wait_until="domcontentloaded")
                     page.wait_for_selector("#modelCenterPanel", timeout=10000)
 
+                    attempts = []
+                    def interrupt(route):
+                        args = route.request.post_data_json.get("args", {})
+                        if args.get("operation") != "submit_catalog":
+                            route.continue_()
+                            return
+                        attempts.append(args)
+                        if len(attempts) == 2:
+                            assert route.fetch().ok
+                        route.abort()
+                    page.route("**/api", interrupt)
+                    first = page.locator("#modelCenterPanel [data-model]").first
+                    first.get_by_role("button", name="登记排队").click()
+                    expect(page.locator("#connection")).to_contain_text("暂未查到原登记")
+                    assert len(attempts) == 1
                     # Sequentially register all 5 synthetic models in order.
                     for idx, (model_id, _) in enumerate(installation.SYNTHETIC_CATALOG, start=1):
                         row = page.locator(f"#modelCenterPanel [data-model='{model_id}']")
@@ -49,6 +64,10 @@ def main():
                             f"#modelCenterPanel [data-model='{model_id}'][data-model-state='waiting_authorization']",
                             timeout=10000,
                         )
+                        if idx == 1:
+                            expect(page.locator("#connection")).to_contain_text("已找回原登记")
+                            assert len(attempts) == 2 and attempts[0] == attempts[1]
+                            page.unroute("**/api", interrupt)
                         # Once registered, duplicate registration button is gone.
                         assert row.get_by_role("button", name="登记排队").count() == 0
                         assert page.locator("#workspaceTotals").inner_text() == f"{idx} 项任务"

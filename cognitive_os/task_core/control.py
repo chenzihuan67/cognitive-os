@@ -143,8 +143,12 @@ def install_command(path, args):
         raise ValueError("invalid command")
     if not installation.enabled(path):
         raise PermissionError("isolated install workflow not enabled")
-    core, owner = _open_core(path)
     op = args.get("operation")
+    if op == "locate_catalog":
+        _fields(args, "request", "model", "deadline")
+        _check_live_root(path)
+        return installation.locate_catalog(path, args["request"], args["model"], args["deadline"])
+    core, owner = _open_core(path)
     if op == "permissions":
         _fields(args)
         return {"permissions": installation.permissions(path)}

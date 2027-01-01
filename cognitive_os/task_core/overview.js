@@ -1459,6 +1459,7 @@ async function dialoguePanel(list) {
   list.append(card);
 }
 
+const pendingRegistrations = new Map();
 async function modelCenterPanel(list) {
   const card = el("article", "", "card");
   card.id = "modelCenterPanel";
@@ -1514,12 +1515,38 @@ async function modelCenterPanel(list) {
     }
     if (["not_registered", "failed", "cancelled"].includes(item.state)) {
       button(row, "登记排队", async () => {
-        await request("installTask", {
-          operation: "submit_catalog",
-          model: item.model,
-          request: crypto.randomUUID().replaceAll("-", ""),
-          deadline: Math.floor(Date.now() / 1000) + 1800,
-        });
+        const now = Math.floor(Date.now() / 1000);
+        const pending = pendingRegistrations.get(item.model);
+        const ref = pending || {model:item.model, request:crypto.randomUUID().replaceAll("-", ""), deadline:now+1800};
+        async function locate() {
+          const found = await request("installTask", {operation:"locate_catalog", ...ref});
+          if (found.task === null) return false;
+          if (found.request !== ref.request || found.model !== ref.model || found.deadline !== ref.deadline ||
+              !/^[0-9a-f]{32}$/.test(found.task) || !Object.hasOwn(labels, found.state)) throw Error();
+          pendingRegistrations.delete(item.model);
+          await reload();
+          status.textContent = "已找回原登记 " + found.task + " · 核对时" + labels[found.state] + "。未重发，请核对当前队列。";
+          return true;
+        }
+        if (pending) {
+          if (await locate()) return;
+          if (now >= ref.deadline) {
+            pendingRegistrations.delete(item.model);
+            status.textContent = "未查到原单且原登记已过期。请刷新核对，再决定是否重新登记。";
+            return;
+          }
+        }
+        pendingRegistrations.set(item.model, ref);
+        try {
+          const answer = await request("installTask", {operation:"submit_catalog", ...ref});
+          if (!/^[0-9a-f]{32}$/.test(answer.task) || answer.manifest?.model !== ref.model ||
+              answer.deadline !== ref.deadline) throw Error();
+        } catch {
+          if (!await locate())
+            status.textContent = "暂未查到原登记。未自动重发，本页再次点击将先核对并沿用原编号。";
+          return;
+        }
+        pendingRegistrations.delete(item.model);
         await reload();
       }, "primary");
     }
