@@ -21,11 +21,7 @@ def validate(db, path):
     try:
         owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
         from . import projects
-        project_flows = set()
-        for project, in db.execute("SELECT project FROM workflows WHERE goal_ref=?", (projects.GOAL,)):
-            project_flows.add(projects.flow(project))
-            current = projects.summary(db, project)
-            projects.verify_seals(db, current)
+        project_flows = projects.verified_flows(db)
         for row in db.execute("SELECT * FROM tasks"):
             validate_task(db, row, owner, slots)
             validate_domain(db, row, path, project_flows)

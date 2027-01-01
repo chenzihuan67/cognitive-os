@@ -6,7 +6,7 @@ import time
 import unittest
 
 from cognitive_os import instance_archive, studio_server
-from cognitive_os.task_core import Core, cpu, projects
+from cognitive_os.task_core import Core, cpu, handoff, local, projects
 from cognitive_os.task_core.workspace import CoreWorkspace
 from init_instance import initialize
 
@@ -143,6 +143,31 @@ class Projects(unittest.TestCase):
         with patch.object(projects, "RESULTS_PER_PAGE", 1), self.assertRaises(ValueError):
             self.post("export_project", **args)
 
+    def test_incomplete_closure_cannot_be_packaged_or_claimed(self):
+        item = self.ready()
+        task = item["task"]
+        with self.core._transaction() as db:
+            db.execute("UPDATE workflows SET state='closed' WHERE id=?", (projects.flow(self.project),))
+        before = self.core.path.read_bytes()
+        with self.subTest("package"), self.assertRaises(ValueError):
+            handoff.build_package(self.core.path, revision_ref="a"*40)
+        with self.subTest("claim"), self.assertRaises(PermissionError):
+            self.core.claim(task, local.NODE, local.pin())
+        self.assertEqual(self.core.path.read_bytes(), before)
+
+    def test_open_project_with_closure_event_cannot_be_handed_off(self):
+        from cognitive_os.task_core import event
+        item = self.ready()
+        with self.core._transaction() as db:
+            event(db, item["task"], "project_closed", receipt=self.empty["seal"])
+        with self.assertRaisesRegex(ValueError, "project closure"):
+            handoff.build_package(self.core.path, revision_ref="a"*40)
+        with self.assertRaisesRegex(ValueError, "project closure"):
+            instance_archive.build(self.config.parent, self.root / "open-seal")
+        with self.assertRaises(PermissionError):
+            self.core.claim(item["task"], local.NODE, local.pin())
+        self.assertFalse(self.core.resources(cpu.OWNER))
+
     def test_first_project_seal_must_follow_every_terminal_decision(self):
         first = self.ready()
         other = self.post("submit", request="b"*32, values=[52, 41], deadline=self.deadline)
@@ -163,6 +188,8 @@ class Projects(unittest.TestCase):
                 self.post("check_project", seal=seal)
             with self.subTest(kind=kind, op="export"), self.assertRaises(ValueError):
                 self.post("export_project", seal=seal, page=1, confirmed=True)
+            with self.subTest(kind=kind, op="handoff"), self.assertRaises(ValueError):
+                handoff.build_package(self.core.path, revision_ref="a"*40)
             with self.subTest(kind=kind, op="archive"), self.assertRaises(ValueError):
                 instance_archive.build(self.config.parent, self.root / kind)
             with self.core._transaction() as db:

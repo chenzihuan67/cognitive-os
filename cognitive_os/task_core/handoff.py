@@ -88,7 +88,8 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
         from .nodes import budget_entries
         budget_entries(db)
         authority = authority_digest(db)
-        from . import archive, local
+        from . import archive, local, projects
+        projects.verified_flows(db)
         current_pin = cache(local.pin)  # read at most once for this snapshot
         now = time.time()
         for row in db.execute("SELECT * FROM tasks ORDER BY rowid"):

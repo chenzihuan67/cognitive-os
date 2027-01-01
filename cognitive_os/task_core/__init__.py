@@ -282,6 +282,10 @@ class Core:
         row, spec = fetch(db, task)
         if row["state"] not in ("queued", "waiting_resource"):
             return None
+        if (not db.execute("SELECT 1 FROM workflows WHERE id=? AND state='open'",
+                           (row["workflow"],)).fetchone()
+                or db.execute("SELECT 1 FROM events WHERE task=? AND kind='project_closed'", (task,)).fetchone()):
+            raise PermissionError("workflow is not open for admission")
         if expected_revision is not None:
             integer(expected_revision)
             if expected_revision != row["revision"]:

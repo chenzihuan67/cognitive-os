@@ -2779,6 +2779,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 02,07,08,15,16,23,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-11t / 23x · 统一领取与接力复验结项
+
+模拟项目关闭但仍排队，旧实现允许重封包和直接领取；跨任务结项顺序异常也能重封。现接力与冷备在同一读事务核对项目和结项凭证，拒绝开放项目上出现结项事件。统一领取写事务复核工作流开放且选中任务无结项凭证，异常不占租约。projects、handoff、continuation、task_core、task_migration、budget、a5_handoff 合计 123 项通过，迁移 7 项和 R2 连续性两组通过。
+
+关联原需求 01,02,03,08,16,18,23,24,25,28,30,37,40,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 0b30b3053492a34beec911f0630ef85a554e183e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续对照接力包、统一领取事务与项目关闭状态。
+上一笔已回读提交 0cebfc7a4d04e6d40eb964f54ac644a558a7c94b。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对连续对话的直接引用与 64 KiB 输入上限，避免登记不可执行轮次。

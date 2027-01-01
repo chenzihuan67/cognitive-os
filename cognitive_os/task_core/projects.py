@@ -90,6 +90,23 @@ def verify_seals(db, current):
         raise ValueError("project closure precedes final decision")
 
 
+def verified_flows(db):
+    """Validate project journals within the caller's archive or handoff snapshot."""
+    if db.execute("""SELECT 1 FROM events e LEFT JOIN tasks t ON t.id=e.task
+                   LEFT JOIN workflows w ON w.id=t.workflow WHERE e.kind='project_closed'
+                   AND (w.goal_ref IS NOT ? OR w.state IS NOT 'closed') LIMIT 1""", (GOAL,)).fetchone():
+        raise ValueError("unexpected project closure")
+    flows = set()
+    for workflow, project in db.execute("SELECT id,project FROM workflows WHERE goal_ref=?", (GOAL,)):
+        if workflow != flow(project):
+            raise ValueError("invalid project workflow")
+        flows.add(workflow)
+        current = summary(db, project)
+        if current["state"] == "closed":
+            verify_seals(db, current)
+    return flows
+
+
 def checked_summary(db, path, project, seal):
     from .archive import validate_difference, validate_task
     current = summary(db, project)
