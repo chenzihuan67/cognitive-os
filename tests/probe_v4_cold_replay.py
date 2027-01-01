@@ -16,12 +16,20 @@ def counts(path):
             raise ValueError("unexpected task state")
         writings, _ = writing.history(db, path)
         tables = results.history(db, path, verify=True)
-        documents = []
-        retired = 0
+        modes = {mode: dict(total=0, cleared=0, owner_refused=0, parser_rejected=0, refused_cleared=0)
+                 for mode in docs.RETENTION_MODES}
+        retired = abstracts = 0
         for row in db.execute("SELECT * FROM tasks WHERE workflow=?", (docs.FLOW,)):
             record = docs.read_record(db, path, row, json.loads(row["spec"]))
             retired += int(record.get("study_retired", False))
-            documents.append((record["originals_cleared"], "abstract_note" in record))
+            cleared = record["originals_cleared"]
+            abstracts += int(cleared and "abstract_note" in record)
+            group = modes[record["retention"]]
+            group["total"] += 1
+            group["cleared"] += int(cleared)
+            if "refused_digest" in record:
+                group["parser_rejected" if record["parser_rejected"] else "owner_refused"] += 1
+                group["refused_cleared"] += int(cleared)
     entries = cognition.list_entries(path)
     goals = [e for e in entries if e["kind"] == "owner_goal"]
 
@@ -29,8 +37,9 @@ def counts(path):
         return dict(total=len(items), withdrawn=sum(v["withdrawn"] for v in items.values()))
 
     return dict(tasks=by_state, writing=versions(writings), csv=versions(tables),
-                documents=len(documents), cleared=sum(clear for clear, _ in documents),
-                retired_studies=retired, study_abstracts=sum(clear and note for clear, note in documents),
+                documents=sum(g["total"] for g in modes.values()), document_modes=modes,
+                cleared=sum(g["cleared"] for g in modes.values()),
+                retired_studies=retired, study_abstracts=abstracts,
                 goals=len(goals), retired_goals=sum(g["status"] == "retired" for g in goals),
                 other_entries=len(entries)-len(goals))
 

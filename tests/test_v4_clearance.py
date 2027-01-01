@@ -158,6 +158,13 @@ class Clearance(unittest.TestCase):
         cold = self.root / "cold-refused"
         anchor = instance_archive.build(self.config.parent, cold)
         instance_archive.build(cold, self.root / "restored-refused", anchor)
+        from tests.probe_v4_cold_replay import rehearse
+        report = rehearse(cold, anchor)["counts"]
+        self.assertEqual((report["documents"], report["cleared"], report["study_abstracts"]), (3, 2, 0))
+        for mode in docs.RETENTION_MODES:
+            cleared = int(mode != "long_term")
+            self.assertEqual(report["document_modes"][mode], dict(total=1, cleared=cleared, owner_refused=1,
+                             parser_rejected=0, refused_cleared=cleared))
 
     def test_old_delegated_request_replays_but_shared_input_cannot_be_removed(self):
         from cognitive_os.task_core import Request, digest
@@ -209,6 +216,8 @@ class Clearance(unittest.TestCase):
         from tests.probe_v4_cold_replay import rehearse
         observed = rehearse(package, anchor)["counts"]
         self.assertEqual((observed["documents"], observed["cleared"], observed["study_abstracts"]), (2, 2, 0))
+        self.assertEqual(observed["document_modes"]["pure_delegation"],
+                         dict(total=2, cleared=2, owner_refused=0, parser_rejected=0, refused_cleared=0))
         for f in package.rglob("*"):
             if f.is_file():
                 self.assertNotIn(self.args["content_bytes"], f.read_bytes())

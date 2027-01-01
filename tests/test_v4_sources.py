@@ -195,6 +195,10 @@ class Sources(unittest.TestCase):
         root = self.path.parent.parent
         anchor = instance_archive.build(root, root.parent / "cold")
         instance_archive.build(root.parent / "cold", root.parent / "copy", anchor)
+        from tests.probe_v4_cold_replay import rehearse
+        report = rehearse(root.parent / "cold", anchor)["counts"]
+        self.assertEqual(report["document_modes"]["long_term"],
+                         dict(total=1, cleared=0, parser_rejected=1, owner_refused=0, refused_cleared=0))
         with self.core._transaction() as db:
             proof, = db.execute("SELECT evidence_hash FROM stops").fetchone()
             db.execute("UPDATE stops SET evidence_hash=?", ("0"*64,))

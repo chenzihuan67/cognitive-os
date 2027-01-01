@@ -1639,6 +1639,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 03,04,14,15,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-51e / 53e · 冷恢复按保留方式核对拒绝与清场
+
+恢复工具按三种保留方式列总量、已清场、本人拒收、解析拒绝及两种拒绝中已清场的交集。只输出计数。clearance、sources、portability 共 28 项通过，含三份本人拒收仅两份可清场、长期解析失败保留、已验收代办清场与拒绝分开统计。未触及生产数据。
+
+关联原需求 03,06,08,12,17,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 4c4c22b6783833b7b49138861b763f1123295844。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 51/53 冷备清场状态复核。
+上一笔已回读提交 3b9e7a1e2e7b7ead7b2315fbc4726d8dfe2abc2d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。接续 60 独立回归，复查近期资产与交接。
