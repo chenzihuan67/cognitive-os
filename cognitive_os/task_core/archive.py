@@ -229,6 +229,7 @@ def validate_task(db, row, owner, slots):
                             and state in ("review", "cancelled"))
             else:
                 require(attempt["phase"] in ("failed", "cancelled") and not artifact)
+        require(attempt["error"] == (stop["source"] if attempt["phase"] == "failed" else None))
         _attempt_history(db, row, attempt, stop, review)
         leases = db.execute("SELECT resource,released FROM leases WHERE attempt=?", (attempt["id"],)).fetchall()
         keys = {r[0] for r in leases}

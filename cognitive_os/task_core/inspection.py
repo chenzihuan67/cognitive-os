@@ -306,13 +306,12 @@ def unresolved_snapshot(path, db, *, metadata_only=False):
         WHERE s.attempt IS NULL OR s.at!=a.ended OR a.phase NOT IN ('review','failed','cancelled')
         OR s.source NOT IN ('driver_completed','not_sent','owner_verified_stop','parser_rejected')
         OR (s.source='driver_completed') != (a.phase='review')
+        OR a.error IS NOT (CASE WHEN a.phase='failed' THEN s.source END)
         OR length(s.evidence_hash)!=64 OR s.evidence_hash GLOB '*[^0-9a-f]*' LIMIT 1""").fetchone():
         raise ValueError("missing stop evidence")
     if db.execute("""SELECT 1 FROM stops s JOIN attempts a ON a.id=s.attempt
             LEFT JOIN tasks t ON t.id=a.task WHERE s.source='parser_rejected'
-            AND (t.workflow IS NOT ? OR s.evidence_hash=?
-                 OR (a.phase='failed' AND a.error IS NOT s.source)
-                 OR (a.phase='cancelled' AND a.error IS NOT NULL)) LIMIT 1""", (docs.FLOW, "0"*64)).fetchone():
+            AND (t.workflow IS NOT ? OR s.evidence_hash=?) LIMIT 1""", (docs.FLOW, "0"*64)).fetchone():
         raise ValueError("invalid parser exit metadata")
     if not metadata_only:
         for task, attempt, pin, session, ref, node, flow, proof in db.execute("""

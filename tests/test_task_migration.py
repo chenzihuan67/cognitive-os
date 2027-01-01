@@ -630,6 +630,25 @@ class UpdateHold(Instance):
             db.execute("UPDATE leases SET released=1 WHERE attempt=?", (ticket.attempt,))
         self.assertEqual(self.hold(), "state_unavailable")
 
+    def test_failure_reason_matches_stop_metadata_without_reading_session_or_receipts(self):
+        pin = digest(b"fixture")
+        ticket = self.core.claim(self.task, "fixture", pin)
+        self.assertFalse(self.core.dispatch(ticket, "fixture", pin, b"wrong", "session"))
+        self.assert_metadata_only()
+        for reason in (None, "owner_verified_stop"):
+            with self.subTest(reason=reason):
+                with self.core._transaction() as db:
+                    db.execute("UPDATE attempts SET error=?", (reason,))
+                self.assert_metadata_only("state_unavailable")
+
+    def test_cancelled_attempt_cannot_carry_a_failure_reason(self):
+        self.core.claim(self.task, "fixture", digest(b"fixture"))
+        self.core.cancel("owner", self.task)
+        self.assert_metadata_only()
+        with self.core._transaction() as db:
+            db.execute("UPDATE attempts SET error='not_sent'")
+        self.assert_metadata_only("state_unavailable")
+
     def test_input_only_clearance_interruptions_hold_updates_without_payload_reads(self):
         from cognitive_os.task_core import document_domain as docs
         from unittest.mock import patch
