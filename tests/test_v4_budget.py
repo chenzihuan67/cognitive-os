@@ -47,6 +47,34 @@ class Budget(unittest.TestCase):
         self.core.authorize("owner", task, node, PIN, until)
         return task
 
+    def test_last_stop_check_cannot_outlive_grant_or_charge_clock(self):
+        from cognitive_os.task_core.nodes import AdmissionStop
+        task = self.ready("a")
+        driver = Echo(registry(self.core), "a")
+        for offset in (600, -60):
+            stop = AdmissionStop()
+            now = time.time_ns()
+            checks = []
+
+            def inspect_stop():
+                checks.append(True)
+                return False
+
+            def clock():
+                return now + (offset * 10**9 if len(checks) >= 2 else 0)
+
+            with self.subTest(offset=offset), patch.object(stop, "is_set", side_effect=inspect_stop), \
+                    patch.object(driver, "_invoke", wraps=driver._invoke) as sent, \
+                    patch("time.time", side_effect=lambda: clock()/10**9), patch("time.time_ns", side_effect=clock):
+                with self.assertRaises(PermissionError):
+                    driver.execute_task(self.core, task, input_bytes=b"x", stop_event=stop)
+                sent.assert_not_called()
+                self.assertEqual(len(checks), 2)
+            self.assertEqual(self.core.status("owner", task)["state"], "queued")
+            self.assertFalse(self.core.resources("owner"))
+            self.assertEqual(registry(self.core).quota_status("shared")["used"], 0)
+        self.assertEqual(driver.execute_task(self.core, task, input_bytes=b"x")[0]["state"], "review")
+
     def test_transient_clock_steps_roll_back_new_admission(self):
         from cognitive_os import task_core
         from cognitive_os.task_core import nodes

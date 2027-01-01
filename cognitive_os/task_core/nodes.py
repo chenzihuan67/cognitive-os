@@ -303,6 +303,13 @@ class NodeRegistry:
             if stop_event is not None and stop_event.is_set():
                 db.rollback()
                 return None
+            # Pin measurement and acquiring the stop lock can outlast the
+            # grant. Nothing has left this transaction, so roll back the
+            # entire admission, including the tentative host charge.
+            row, _, _ = core._worker(db, ticket)
+            core._grant(db, row, node.node_id, node.pin)
+            if time.time_ns() < pair[3]:
+                raise PermissionError("unstable host budget clock before commit")
             return ticket, session
 
     def _stamp(self):
