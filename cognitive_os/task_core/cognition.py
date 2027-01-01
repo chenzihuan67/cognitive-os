@@ -450,10 +450,15 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
-    if op in ("compare_notes", "recall"):
+    if op in ("compare_notes", "recall", "note_bundle"):
         if op == "compare_notes":
             _fields(args, "left", "right")
             refs = [args["left"], args["right"]]
+        elif op == "note_bundle":
+            _fields(args, "refs", "confirmed")
+            if args["confirmed"] is not True:
+                raise PermissionError("explicit export required")
+            refs = args["refs"]
         else:
             from ..file_retrieval import matches, query_text
             _fields(args, "refs", "query")
@@ -473,6 +478,17 @@ def command(path, args):
                 return {"sources": sources, "same_content": sources[0]["content_digest"] == sources[1]["content_digest"]}
             if any(note["status"] != "active" for note in notes):
                 raise PermissionError("only active notes can be recalled")
+            if op == "note_bundle":
+                rows = [dict(ref=ref, kind=note["kind"], content=note["content"], source=source)
+                        for ref, note, source in zip(refs, notes, sources)]
+                # Exclude previous revisions, other source units, feedback labels and goals.
+                rows.sort(key=lambda row: row["ref"]["id"])
+                view = dict(schema="owner-note-excerpts:1", records=rows, claim_truth_verified=False,
+                            automatic_application=False, scope="snapshot_only")
+                payload = json.dumps(view, ensure_ascii=False, indent=2, sort_keys=True)
+                if len(payload.encode()) > 512*1024:
+                    raise ValueError("export fewer notes")
+                return dict(payload=payload, digest=digest(payload.encode()))
         units = []
         for i, (note, source) in enumerate(zip(notes, sources)):
             units.append(dict(text=note["content"], index=i, field="note"))

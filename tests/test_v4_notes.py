@@ -188,3 +188,45 @@ class OwnerNotes(unittest.TestCase):
         refs[0]["expected"] = cognition.read_entry(self.core.path, b["id"])["entry_digest"]
         with self.assertRaises(PermissionError):
             self.post(cmd)
+
+    def test_selected_excerpts_are_reproducible_and_exclude_history(self):
+        import json
+        from hashlib import sha256
+        first = self.post(self.prepare())
+        current = self.post(dict(operation="revise", id=first["id"], expected=first["entry_digest"],
+                                 content="修订后的解释", reason="read source again", confirmed=True))
+        other = self.post(dict(self.prepare(request="e"*32, body=b"source two"), kind="opinion", content="maybe"))
+        self.post(self.prepare(request="f"*32, body=b"excluded"))
+        refs = [dict(id=n["id"], expected=n["entry_digest"]) for n in (current, other)]
+        cmd = dict(operation="note_bundle", refs=refs, confirmed=True)
+        bundle = self.post(cmd)
+        self.assertEqual(self.post(dict(cmd, refs=refs[::-1])), bundle)
+        self.assertEqual(sha256(bundle["payload"].encode()).hexdigest(), bundle["digest"])
+        self.assertNotIn("excluded", bundle["payload"])
+        self.assertNotIn("owner reading", bundle["payload"])
+        view = json.loads(bundle["payload"])
+        self.assertFalse(view["claim_truth_verified"] or view["automatic_application"])
+        self.assertEqual({(r["kind"], r["content"], r["source"]["original"]) for r in view["records"]},
+                         {("interpretation", "修订后的解释", "observation 2026"), ("opinion", "maybe", "source two")})
+        for bad in (dict(confirmed=1), dict(refs=[]), dict(refs=refs*2), dict(query="override"),
+                    dict(refs=[dict(refs[0], expected=first["entry_digest"])])):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(dict(cmd, **bad))
+        backup = self.root / "bundle"
+        anchor = instance_archive.build(self.config.parent, backup)
+        restored = self.root / "restored"
+        instance_archive.build(backup, restored, anchor)
+        target = restored / "data" / self.core.path.relative_to(self.config.parent)
+        with self.assertRaises(PermissionError):
+            cognition.command(target, cmd)
+        import shutil
+        live = self.root / "reopened"
+        shutil.copytree(restored / "data", live)
+        self.assertEqual(cognition.command(live / self.core.path.relative_to(self.config.parent), cmd), bundle)
+        stopped = self.post(dict(operation="status", **refs[0], new_status="retracted",
+                                 reason="withdraw", confirmed=True))
+        with self.assertRaises(PermissionError):
+            self.post(cmd)
+        refs[0]["expected"] = stopped["entry_digest"]
+        with self.assertRaises(PermissionError):
+            self.post(cmd)

@@ -152,6 +152,19 @@ def main():
             expect(recall).not_to_contain_text(digest(original))
             click("仅查所选")
             expect(recall).to_contain_text("解释 · 记录匹配")
+            page.once("dialog", lambda dialog: dialog.accept())
+            with page.expect_download() as saved:
+                click("下载所选摘录")
+            data = saved.value.path().read_bytes()
+            record, = json.loads(data)["records"]
+            assert record["content"] == "一种暂定解释" and record["kind"] == "interpretation"
+            assert record["source"]["content_digest"] == digest(original)
+            expect(recall).to_contain_text(digest(data))
+            picker = recall.get_by_label("选择本机摘录副本核对")
+            for raw, message in ((data, "副本与当前所选记录及原文片段一致"), (data+b" ", "副本不一致")):
+                picker.set_input_files(dict(name="copy.json", mimeType="application/json", buffer=raw))
+                click("核对本机副本")
+                expect(recall).to_contain_text(message)
             recall.get_by_role("checkbox").uncheck()
             expect(recall).not_to_contain_text(digest(original))
             click("回查记录来源")

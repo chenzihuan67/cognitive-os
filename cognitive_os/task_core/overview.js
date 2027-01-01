@@ -1083,6 +1083,49 @@ async function documentsPanel(list) {
           el("p", JSON.stringify(src.original)), el("p", "原件 SHA-256 " + src.content_digest));
       }
     });
+    box.append(el("small", "导出包含所选有效记录的当前正文和对应原文片段，忽略查找词。仅供本人离线使用，未加密，撤回不会删除副本。"));
+    const copy = input(box, "选择本机摘录副本核对", "file");
+    copy.accept = ".json";
+    async function bundle(checkOnly) {
+      const refs = picks.filter(p => p.check.checked).map(({note}) => ({id:note.id, expected:note.entry_digest}));
+      const stamp = ++version;
+      output.replaceChildren();
+      if (refs.length < 1 || refs.length > 8) {
+        output.textContent = "请选择 1–8 条有效记录。";
+        return;
+      }
+      const file = copy.files[0];
+      if (checkOnly && (!file || file.size > 524288)) {
+        output.textContent = "请先选择不超过 512 KiB 的摘录副本，文件内容不会上传。";
+        return;
+      }
+      if (!checkOnly && !confirm("下载所选 " + refs.length + " 条记录及其原文片段？副本未加密，撤回不影响副本。")) return;
+      try {
+        const result = await request("sourceNote", {operation:"note_bundle", refs, confirmed:true});
+        const bytes = new TextEncoder().encode(result.payload);
+        async function sha(data) {
+          const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+          return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
+        }
+        if (await sha(bytes) !== result.digest) throw Error();
+        const same = checkOnly && await sha(await file.arrayBuffer()) === result.digest;
+        if (stamp !== version) return;
+        if (checkOnly) {
+          output.textContent = same ? "副本与当前所选记录及原文片段一致。" : "副本不一致，请核查选择、修订与文件内容。";
+          return;
+        }
+        const link = el("a", "");
+        link.href = URL.createObjectURL(new Blob([bytes], {type:"application/json"}));
+        link.download = "note-excerpts-" + result.digest.slice(0, 12) + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        output.textContent = "摘录副本 SHA-256 " + result.digest;
+      } catch {
+        if (stamp === version) output.textContent = "无法核对摘录。请刷新检查记录与原件，或减少所选条数。";
+      }
+    }
+    button(box, "下载所选摘录", () => bundle(false));
+    button(box, "核对本机副本", () => bundle(true));
     box.append(output);
     card.append(box);
   }
