@@ -1009,6 +1009,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 02,15,16,32,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-15b / 50c · 单项计算授权换版竞争
+
+先在环回接口复现预检后重授，新授权第 2 版下旧请求仍执行成功。现将本人所见版本传至领取事务，旧请求在 HTTP 及 CLI 均被拒，保留排队且无尝试或租约；以新版本明确执行后得 47。test_task_writes、test_task_core、test_v4_projects、test_v4_continuation、test_task_migration、test_v4_lab 共85通过，迁移7通过。未覆盖全部外部效果。
+
+关联原需求 02,16,23,28,30，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 93dfeb708993b8b5b982cca56fef0c53451e86f4。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 15 单项差值计算领取前的授权竞争。
+上一笔已回读提交 46f1058bac9a0cad26ae2eb7abdfb9e2e6b222cf。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30 旧 DOCX 解析迁入与独立来源核对。

@@ -195,6 +195,25 @@ class Execution(OwnerFixture):
         self.assertNotIn("result", rejected)
         self.cli(self.approval(info), ok=False)
 
+    def test_renewal_between_inspection_and_claim_requires_new_execution_request(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import local
+        execute = self.ready()
+        original = Core.claim
+
+        def renew(core, task, node, pin, **kwargs):
+            self.core.authorize(cpu.OWNER, task, node, pin, self.until)
+            return original(core, task, node, pin, **kwargs)
+
+        with patch.object(Core, "claim", renew), patch.object(local, "calculate", wraps=local.calculate) as run:
+            self.web(execute, 400)
+            run.assert_not_called()
+        status = self.core.status(cpu.OWNER, execute["task"])
+        self.assertEqual((status["revision"], status["state"], status["current_attempt"]), (2, "queued", None))
+        self.assertFalse(self.core.resources(cpu.OWNER))
+        self.cli(execute, ok=False)
+        self.assertEqual(self.cli(dict(execute, revision=2))["result"], 47)
+
     def test_no_implicit_run_expiry_or_changed_command(self):
         from unittest.mock import patch
         execute = self.ready()

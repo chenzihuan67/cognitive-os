@@ -25,10 +25,10 @@ def calculate(data):
     return str(answer).encode("ascii")
 
 
-def execute(core, task, values, store):
+def execute(core, task, values, store, *, expected_revision=None):
     """The trusted domain store persists bytes at an immutable opaque reference."""
     data = encode(values)
-    ticket = core.claim(task, NODE, pin(), capability=CAPABILITY)
+    ticket = core.claim(task, NODE, pin(), capability=CAPABILITY, expected_revision=expected_revision)
     if ticket is None:
         return None
     session = uuid4().hex

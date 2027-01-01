@@ -169,7 +169,8 @@ def command(path, args):
                 or info["state"] in ("cancelled", "cancel_requested", "unknown", "failed")):
             raise PermissionError("execution refused")
         result = local.execute(core, task, info["values"],
-                               lambda ref, data: store_object(path, ref, data))
+                               lambda ref, data: store_object(path, ref, data),
+                               expected_revision=args["revision"])
         return {**inspect(path, task, project=project), "executed": result is not None}
     elif operation == "review":
         fields(args, "task", "attempt", "artifact_digest", "expected", "accept", "confirmed")
