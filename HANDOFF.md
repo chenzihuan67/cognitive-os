@@ -2545,6 +2545,12 @@ R28 在 0308139 首跑 JS 409 通过、3 失败。独立 git archive 再现三�
 
 关联原需求 02,03,07,08,11,13,14,15,16,17,20,21,22,23,24,25,26,27,30,32,33,34,35,36,37,38,40,43,44,45,46,47，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-51m / 53f · 冷备逐笔核对任务登记与领取版本
+
+修复前独立导出 c8190af，缺登记、登记指纹不符、授权版本错位、漏领取、授权晚于领取、授权时限为零共六个损坏样本均被接受。现按账本序号检查每个任务及每版授权和尝试，允许未领取即续授权。test_task_migration、test_instance_archive、test_v4_portability、test_v4_continuation、test_a3_ollama_bridge 共 123 项通过。R2 冷恢复、四次成长回放、旧表格回放及 7 项迁移通过。仅隔离副本。
+
+关联原需求 01,02,03,08,16,23,30,37,39,40,43,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c8190afbaf1630584f4138abb4db19ae13b9e04e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续检查冷备中登记、授权版本与领取事件是否逐一对应。
+上一笔已回读提交 b9ed55475b985e1446974219f23b3703abde19b3。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对历史尝试的运行、拒收、未决和撤销事件及冷备兼容性。

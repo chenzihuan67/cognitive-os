@@ -98,10 +98,24 @@ def validate_task(db, row, owner, slots):
     require(len(grants) == row["revision"])
     for revision, grant in enumerate(grants, start=1):
         require(grant["revision"] == revision and grant["fingerprint"] == row["fingerprint"])
-        require(identifier(grant["node"]) != owner and grant["valid_until"] <= request.deadline)
+        integer(grant["valid_until"], 1, request.deadline)
+        require(identifier(grant["node"]) != owner)
         check_hash(grant["pin"])
     attempts = db.execute("SELECT * FROM attempts WHERE task=? ORDER BY rowid", (task,)).fetchall()
     require(len(attempts) <= request.max_attempts)
+    # An approval may be replaced before admission, but each attempt consumes
+    # its own revision. Compare authority sequence numbers, not wall clocks.
+    revisions = [r["revision"] for r in attempts]
+    require(revisions == sorted(set(revisions)))
+    by_revision = {r["revision"]: r["id"] for r in attempts}
+    expected = [("submitted", None, row["fingerprint"])]
+    for revision in range(1, len(grants)+1):
+        expected.append(("authorized", None, str(revision)))
+        if revision in by_revision:
+            expected.append(("admitted", by_revision[revision], None))
+    history = db.execute("""SELECT kind,attempt,receipt_ref FROM events WHERE task=?
+                         AND kind IN ('submitted','authorized','admitted') ORDER BY seq""", (task,))
+    require([tuple(r) for r in history] == expected)
     require(row["current_attempt"] == (attempts[-1]["id"] if attempts else None))
     require(state not in ACTIVE + ("review", "accepted", "failed") or attempts)
     if state in ("queued", "waiting_resource"):

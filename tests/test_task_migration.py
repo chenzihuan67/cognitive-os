@@ -447,6 +447,29 @@ class Archive(Instance):
         self.core.dispatch(ticket, "fixture", pin, b"in", "session")
         return ticket
 
+    def test_admission_history_must_match_task_and_every_grant_revision(self):
+        from cognitive_os import instance_archive
+        for index, sql in enumerate((
+                "DELETE FROM events WHERE kind='submitted'",
+                "UPDATE events SET receipt_ref='other' WHERE kind='submitted'",
+                "UPDATE events SET receipt_ref='2' WHERE kind='authorized'",
+                "UPDATE events SET kind='other' WHERE kind='admitted'",
+                "UPDATE events SET seq=100 WHERE kind='authorized' AND receipt_ref='2'",
+                "UPDATE grants SET valid_until=0 WHERE revision=1")):
+            with self.subTest(sql=sql):
+                config, core, task = fixture(self.root / f"case{index}", "gpu.text.v1")
+                with core._transaction() as db:
+                    until = db.execute("SELECT valid_until FROM grants").fetchone()[0]
+                core.authorize("owner", task, "fixture", digest(b"fixture"), until)
+                self.assertIsNotNone(core.claim(task, "fixture", digest(b"fixture")))
+                instance_archive.validate(config.parent, instance_archive.inventory(config.parent))
+                with core._transaction() as db:
+                    db.execute(sql)
+                destination = self.root / f"copy{index}"
+                with self.assertRaises(ValueError):
+                    instance_archive.build(config.parent, destination)
+                self.assertFalse(destination.exists())
+
     def test_unknown_survives_cold_restore(self):
         from cognitive_os import instance_archive
         ticket = self.running()
