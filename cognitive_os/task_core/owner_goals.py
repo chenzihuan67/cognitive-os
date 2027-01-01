@@ -136,7 +136,7 @@ def _check_change(path, args):
 def verify_exit_impact(path, key, expected):
     """Recheck exactly the active direct branches and last-linked notes under the write lock."""
     current = {"branches": [], "records": []}
-    for item in cognition.list_entries(path, status="active"):
+    for item in cognition.iter_entries(path, status="active"):
         if item["kind"] == "owner_goal":
             if item["goal_history"][0].get("parent", {}).get("id") == key:
                 current["branches"].append(item["entry_digest"])

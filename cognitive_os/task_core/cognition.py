@@ -329,12 +329,12 @@ def transition_status(path, entry_id, *, new_status, reason, confirmed, expected
     return _write_record(path, entry_id, _seal(body), expected=cur["entry_digest"], peer=peer)
 
 
-def list_entries(path, *, kind=None, status=None):
+def iter_entries(path, *, kind=None, status=None):
+    """Validate one record at a time in stable file order."""
     folder = _store_dir(path)
     if not folder.exists():
-        return []
+        return
     checked = plain(folder)
-    items = []
     for p in sorted(checked.iterdir()):
         if p.suffix == ".json":
             rec = read_entry(path, p.stem)
@@ -342,7 +342,11 @@ def list_entries(path, *, kind=None, status=None):
                 continue
             if status is not None and rec["status"] != status:
                 continue
-            items.append(rec)
+            yield rec
+
+
+def list_entries(path, *, kind=None, status=None):
+    items = list(iter_entries(path, kind=kind, status=status))
     items.sort(key=lambda r: r["created_ns"])
     return items
 
@@ -1133,21 +1137,25 @@ def _find_notes(path, args):
     if kind not in ("all", "fact", "interpretation", "opinion"):
         raise ValueError("unknown note type")
 
-    def catalog():
+    def catalog(*, bodies=False):
         with inspection.selecting(path):
-            return [n for n in reversed(list_entries(path, status="active"))
+            rows = [(n["created_ns"], n["id"], n["entry_digest"], n["content"] if bodies else None)
+                    for n in iter_entries(path, status="active")
                     if n.get("citation") and kind in ("all", n["kind"])]
+        rows.sort(reverse=True)
+        return ([dict(id=key, expected=stamp) for _, key, stamp, _ in rows],
+                [dict(text=text) for _, _, _, text in rows] if bodies else None)
 
-    notes = catalog()
-    refs = [dict(id=n["id"], expected=n["entry_digest"]) for n in notes]
+    refs, units = catalog(bodies=True)
     stamp = digest(json.dumps([query, kind, refs], sort_keys=True).encode())
     if (page != 1 or "snapshot" in args) and args.get("snapshot") != stamp:
         raise PermissionError("note selection changed")
-    indices, _ = matches([dict(text=n["content"]) for n in notes], query)
+    indices, _ = matches(units, query)
+    del units
     pages = max(1, (len(indices)+19)//20)
     if page > pages:
         raise ValueError("invalid note page")
-    if notes != catalog():
+    if refs != catalog()[0]:
         raise PermissionError("notes changed during search")
     return dict(items=[refs[i] for i in indices[(page-1)*20:page*20]],
                 total=len(indices), pages=pages, snapshot=stamp)

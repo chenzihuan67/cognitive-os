@@ -151,6 +151,27 @@ class OwnerNotes(unittest.TestCase):
         self.assertEqual(self.post(query)["total"], 20)
         self.assertEqual(self.post(dict(query, query="月", kind="all"))["total"], 21)
 
+    def test_search_preserves_equal_timestamp_order_and_checks_unmatched_history(self):
+        import json
+        from unittest.mock import patch
+        source = self.prepare()
+        with patch("time.time_ns", return_value=time.time_ns()):
+            notes = [self.post(dict(source, content=f"共用 {i}")) for i in range(4)]
+        listing = cognition.list_entries(self.core.path)
+        self.assertEqual([n["id"] for n in listing], sorted(n["id"] for n in notes))
+        query = dict(operation="find_notes", query="共用")
+        with patch.object(cognition, "list_entries", side_effect=AssertionError):
+            items = self.post(query)["items"]
+        self.assertEqual(items, [dict(id=n["id"], expected=n["entry_digest"]) for n in reversed(listing)])
+        other = self.post(dict(source, content="未命中", kind="opinion"))
+        current = self.post(dict(operation="revise", id=other["id"], expected=other["entry_digest"],
+                                 content="更改意见", reason="修订", confirmed=True))
+        current["edits"][0]["content"] = "替换历史"
+        current.pop("entry_digest")
+        cognition._record_path(self.core.path, other["id"]).write_text(json.dumps(cognition._seal(current)))
+        with self.assertRaises(ValueError):
+            self.post(dict(query, kind="interpretation"))
+
     def test_no_persistent_note_from_temporary(self):
         with self.assertRaises(PermissionError):
             self.post(self.prepare("temporary_study"))
