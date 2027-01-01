@@ -1292,6 +1292,42 @@ async function documentsPanel(list) {
       row.append(output);
     }
     if (doc.state === "accepted" && doc.kind === "csv" && doc.retention === "long_term") {
+      const lookup = el("details", "");
+      lookup.append(el("summary", "按列精确查值"), el("small",
+        "首条记录须为表头。区分大小写和空格，重复匹配不选值，公式只显示原文。"));
+      const keyColumn = input(lookup, "查找列名");
+      const keyValue = input(lookup, "查找值");
+      const valueColumn = input(lookup, "返回列名");
+      const found = el("div", "");
+      found.setAttribute("aria-live", "polite");
+      let serial = 0;
+      lookup.addEventListener("input", () => {
+        serial++;
+        found.replaceChildren();
+      });
+      button(lookup, "查询单元格", async () => {
+        const stamp = ++serial;
+        found.replaceChildren();
+        let answer;
+        try {
+          answer = await post({operation:"csv_lookup", task, input_hash:doc.input_hash,
+            artifact_digest:doc.artifact_digest, key_column:keyColumn.value,
+            key_value:keyValue.value, value_column:valueColumn.value});
+        } catch {
+          if (serial === stamp) found.textContent = "无法核对。请检查原件、唯一列名及查询内容，每项限 1–80 个可打印字符。";
+          return;
+        }
+        if (serial !== stamp) return;
+        if (answer.status === "not_found") found.textContent = "没有完全匹配的记录。";
+        else if (answer.status === "ambiguous") found.textContent = "匹配 " + answer.matches + " 条，无法确定唯一值。";
+        else {
+          found.append(el("p", answer.status === "empty_cell" ? "单元格为空" : "原值 " + answer.value),
+            el("small", "原件逻辑记录 " + answer.location.record + " · 第 " + answer.column + " 列"),
+            el("p", "原件 SHA-256 " + answer.content_digest));
+        }
+      });
+      lookup.append(found);
+      row.append(lookup);
       const totals = el("div", "");
       totals.setAttribute("aria-live", "polite");
       const query = {operation:"csv_totals", task, input_hash:doc.input_hash, artifact_digest:doc.artifact_digest};

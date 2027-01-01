@@ -225,27 +225,36 @@ class FileRetrieval:
             rows=[u for u in units if u["file"]==alias and
                   (selected.kind=="csv" or u["location"].get("sheet")==sheet)]
             number="record" if selected.kind=="csv" else "row"
-            require(rows and rows[0]["location"][number]==1,"missing explicit header row")
-            header=json.loads(rows[0]["text"])
-            require(type(header) is list and header.count(key_column)==1 and header.count(value_column)==1,
-                    "missing or ambiguous table heading")
-            k,v=header.index(key_column),header.index(value_column)
-            found=[]
-            for row in rows[1:]:
-                values=json.loads(row["text"])
-                require(type(values) is list and len(values)<=len(header),"malformed table row")
-                if len(values)>k and values[k]==key_value:
-                    found.append((row,values))
-            result={"file":alias,"key_column":key_column,"key":key_value,"value_column":value_column,
-                    "matches":len(found),"history_head":list(anchor),"generated_answer":False,
-                    "formula_evaluated":False,"source_sha256":selected.sha256,
-                    "manifest_sha256":selected.manifest,"batch":selected.batch,"occurrence":selected.occurrence}
-            if len(found)!=1:
-                return result|{"status":"not_found" if not found else "ambiguous"}
-            row,values=found[0]
-            if len(values)<=v or values[v]=="":
-                return result|{"status":"empty_cell","location":row["location"],"column":v+1}
-            return result|{"status":"found","value":values[v],"location":row["location"],"column":v+1}
+            value = lookup_rows(rows, number, key_column, key_value, value_column)
+            return dict(value, file=alias, history_head=list(anchor), source_sha256=selected.sha256,
+                        manifest_sha256=selected.manifest, batch=selected.batch, occurrence=selected.occurrence)
         except Exception:
             self.close()
             raise
+
+
+def lookup_rows(rows, number, key_column, key_value, value_column):
+    """Shared literal lookup. Callers must independently bind the selected source."""
+    for text in (key_column, key_value, value_column):
+        query_text(text)
+    require(number in ("record", "row") and rows and rows[0]["location"][number] == 1,
+            "missing explicit header row")
+    header = json.loads(rows[0]["text"])
+    require(type(header) is list and header.count(key_column) == 1 and header.count(value_column) == 1,
+            "missing or ambiguous table heading")
+    k, v = header.index(key_column), header.index(value_column)
+    found = []
+    for row in rows[1:]:
+        values = json.loads(row["text"])
+        require(type(values) is list and len(values) <= len(header), "malformed table row")
+        if len(values) > k and values[k] == key_value:
+            found.append((row, values))
+    result = dict(key_column=key_column, key=key_value, value_column=value_column,
+                  matches=len(found), generated_answer=False, formula_evaluated=False)
+    if len(found) != 1:
+        return dict(result, status="not_found" if not found else "ambiguous")
+    row, values = found[0]
+    result.update(location=row["location"], column=v+1)
+    if len(values) <= v or values[v] == "":
+        return dict(result, status="empty_cell")
+    return dict(result, status="found", value=values[v])

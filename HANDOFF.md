@@ -859,6 +859,14 @@ generate 与 chat 都请求 keep_alive=0。发送前检查 /api/ps，拒绝挤�
 
 关联原需求 20,21,24,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-27a / 28a · 旧资料候选复验与按列查值
+
+旧检索候选初跑缺 Agents SDK，24 通过 1 跳过。独立 Linux Python 3.12 venv，按 docs/evidence/files/linux-wheel-hashes.json 全 47 个版本与 SHA256 安装 wheel（--require-hashes --only-binary=:all: --no-deps），pip check 无冲突，test_file_retrieval 25/25 含脚本 SDK、PDF、DOCX、XLSX。默认环境未改，Office 仍未接入工作台。
+
+抽取旧 lookup_table 核心，旧路径保留文件授权与溯源。资料页只对已收录长期 CSV 按列查值，重验原件全部逻辑记录与回执，区分空白、大小写、重名列和重复键，不执行公式。改动后旧检索、V4 CSV、来源、B4、CLI 导入共 37 项，JS 411、Chromium v4_csv 通过。未调用外部模型。
+
+关联原需求 06,07,10,15,34,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ab4303ee7e534a31d42bd7edd65b89eff40dd3c8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 27/28 旧资料解析和检索成果复验与迁入。
+上一笔已回读提交 0abef91c1e62b640bba5a7a36f213bf977cf4652。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 27/28 核查旧记忆及工作流候选和定向回忆。

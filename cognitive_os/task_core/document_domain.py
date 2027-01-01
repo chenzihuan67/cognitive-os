@@ -428,8 +428,7 @@ def cite(path, task, *, index, input_hash, artifact_digest):
                     input_hash=input_hash, artifact_digest=artifact_digest)
 
 
-def csv_totals(path, task, *, input_hash, artifact_digest):
-    """Read-only grouped view of verified long-term CSV records, not a new approval."""
+def _long_term_csv(path, task, input_hash, artifact_digest):
     with selecting(path):
         doc = inspect(path, task)
         if (doc["state"] != "accepted" or doc["kind"] != "csv" or doc["retention"] != "long_term"
@@ -437,7 +436,12 @@ def csv_totals(path, task, *, input_hash, artifact_digest):
                 or not doc.get("units")):
             raise PermissionError("accepted long-term CSV required")
         raw = _read(_obj_path(path, "inputs", input_hash), input_hash)
-    return _totals(doc, raw)
+    return doc, raw
+
+
+def csv_totals(path, task, *, input_hash, artifact_digest):
+    """Read-only grouped view of verified long-term CSV records, not a new approval."""
+    return _totals(*_long_term_csv(path, task, input_hash, artifact_digest))
 
 
 def _totals(doc, raw):
@@ -506,6 +510,14 @@ def command(path, args):
             raw = _read(_obj_path(path, "inputs", doc["input_hash"]), doc["input_hash"])
             content = json.loads(raw)["text"].encode("utf-8")
             return dict(envelope=raw.decode("utf-8"), content_digest=digest(content), size=len(content))
+    if op == "csv_lookup":
+        from ..file_retrieval import lookup_rows
+        _fields(args, "task", "input_hash", "artifact_digest", "key_column", "key_value", "value_column")
+        doc, raw = _long_term_csv(path, args["task"], args["input_hash"], args["artifact_digest"])
+        _verify_original_units(path, doc)
+        result = lookup_rows(doc["units"], "record", args["key_column"], args["key_value"], args["value_column"])
+        return dict(result, task=doc["task"], artifact_digest=doc["artifact_digest"],
+                    input_hash=doc["input_hash"], content_digest=digest(json.loads(raw)["text"].encode()))
     if op == "csv_totals":
         _fields(args, "task", "input_hash", "artifact_digest")
         return csv_totals(path, args["task"], input_hash=args["input_hash"], artifact_digest=args["artifact_digest"])

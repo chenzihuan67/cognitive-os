@@ -35,6 +35,30 @@ class Totals(unittest.TestCase):
                     expected_units=ready["unit_count"], accept=True, confirmed=True)
         return ref
 
+    def test_exact_lookup_unique_row_only_and_no_formula_execution(self):
+        text = 'code,description,amount\r\nA,"line one\nline two",=1+2\r\nB,blank,\r\nC,x,1\r\nC,y,2'
+        args = dict(self.prepare(text), operation="csv_lookup", key_column="code", key_value="A",
+                    value_column="amount")
+        before = self.core.events("owner", args["task"])
+        def lookup(**options):
+            return docs.command(self.core.path, dict(args, **options))
+        value = lookup()
+        self.assertEqual((value["value"], value["location"], value["column"]), ("=1+2", {"record":2}, 3))
+        self.assertEqual(value["content_digest"], digest(text.encode()))
+        self.assertFalse(value["formula_evaluated"] or value["generated_answer"])
+        for code, status in (("a", "not_found"), ("B", "empty_cell"), ("C", "ambiguous")):
+            result = lookup(key_value=code)
+            self.assertEqual(result["status"], status)
+            self.assertNotIn("value", result)
+        self.assertEqual(self.core.events("owner", args["task"]), before)
+        for ref in [self.prepare(text, "temporary_study"), self.prepare(text, "pure_delegation"),
+                    {"input_hash":"0"*64}, {"artifact_digest":"1"*64}]:
+            with self.assertRaises(PermissionError):
+                lookup(**dict(ref, operation="csv_lookup"))
+        duplicate = self.prepare("code,amount,amount\nA,2,3")
+        with self.assertRaises(ValueError):
+            lookup(**dict(duplicate, operation="csv_lookup"))
+
     def test_exact_totals_and_receipt_recheck(self):
         ref = self.prepare()
         before = self.core.events("owner", ref["task"])
