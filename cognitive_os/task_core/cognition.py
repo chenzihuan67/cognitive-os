@@ -404,7 +404,7 @@ def _compare(path, item, *, focus=None, excluded=()):
     baseline, extra = [], []
     seen = {source["content_digest"], *excluded}
     duplicates = 0
-    for doc in docs.list_documents(path):
+    for doc in docs._records(path):
         if (doc["state"] != "accepted" or doc["retention"] != "long_term"
                 or doc["task"] == item["task_id"]):
             continue

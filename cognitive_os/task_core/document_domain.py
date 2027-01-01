@@ -730,15 +730,20 @@ def _clear(core, info, encoded, decision, *, revision=None, abstract_note=None):
 
 
 def list_documents(path):
+    return list(_records(path))
+
+
+def _records(path):
+    """Stream fully validated records within one read transaction. Exhaust before returning a projection."""
     if path is None:
         raise PermissionError("isolated document workflow not enabled")
     with readonly(path) as db:
         if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
             raise PermissionError("isolated document workflow not enabled")
-        ids = [r[0] for r in db.execute("SELECT id FROM tasks WHERE workflow=? ORDER BY rowid", (FLOW,)).fetchall()]
-        if any(not isinstance(tid, str) or not re.fullmatch(r"[a-f0-9]{32}", tid) for tid in ids):
-            raise ValueError("invalid task")
-        return [read_record(db, path, *fetch(db, tid)) for tid in ids]
+        for tid, in db.execute("SELECT id FROM tasks WHERE workflow=? ORDER BY rowid", (FLOW,)):
+            if not isinstance(tid, str) or not re.fullmatch(r"[a-f0-9]{32}", tid):
+                raise ValueError("invalid task")
+            yield read_record(db, path, *fetch(db, tid))
 
 
 def table_cells(kind, unit):
@@ -752,12 +757,10 @@ def table_cells(kind, unit):
 
 
 def _matches(path, query):
-    if not enabled(path):
-        raise PermissionError("isolated document workflow not enabled")
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 200:
         raise ValueError("invalid search query")
     needle = query.strip().casefold()
-    for doc in list_documents(path):
+    for doc in _records(path):
         if doc["state"] != "accepted" or doc["retention"] == "pure_delegation":
             continue
         for index, unit in enumerate(doc.get("units", ())):
@@ -783,9 +786,14 @@ def _matches(path, query):
 
 
 def search(path, query, *, limit=20):
-    from itertools import islice
     integer(limit, 1, 100)
-    return list(islice(_matches(path, query), limit))
+    # Keep validating records beyond the limit. A damaged later source
+    # must invalidate the projection even when the first page is full.
+    hits = []
+    for hit in _matches(path, query):
+        if len(hits) < limit:
+            hits.append(hit)
+    return hits
 
 
 def search_page(path, query, *, page=1, snapshot=None):
@@ -1009,13 +1017,16 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             if trusted_pdfs:
                 from . import pdf_text
                 extras["pdf_offered"] = pdf_text.available()
-            documents = list_documents(path)
-            references = Counter(doc["input_hash"] for doc in documents)
-            for doc in documents:
+            documents = []
+            references = Counter()
+            for doc in _records(path):
                 if doc["kind"] in BINARY and doc["state"] in ("waiting_authorization", "queued", "waiting_resource"):
                     doc["host_offered"] = _offered(path, doc, offers)
                 for key in ("units", "abstract_note", "pdf_evidence", "docx_evidence", "xlsx_evidence"):
                     doc.pop(key, None)
+                references[doc["input_hash"]] += 1
+                documents.append(doc)
+            for doc in documents:
                 count = references[doc["input_hash"]]
                 if count > 1 and doc["retention"] in ("temporary_study", "pure_delegation"):
                     doc["shared_input_count"] = count

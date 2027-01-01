@@ -191,6 +191,23 @@ class Sources(unittest.TestCase):
             output.write_bytes(original)
         self.assertTrue(instance_archive.build(root, root.parent / "again"))
 
+    def test_streamed_pages_and_limited_search_reject_damaged_later_record(self):
+        from unittest.mock import patch
+        import sqlite3
+        self.accepted("txt", "\n".join("hit" + str(i) for i in range(22)), "1", 22)
+        last = self.accepted("txt", "unrelated", "2", 1)
+        with patch.object(sqlite3, "connect", wraps=sqlite3.connect) as opened:
+            page = docs.search_page(self.path, "hit")
+        self.assertEqual(opened.call_count, 1)  # permission and records share one snapshot
+        self.assertEqual(page["total"], 22)
+        self.assertEqual(docs.search(self.path, "hit", limit=1), page["matches"][:1])
+        info = docs.inspect(self.path, last)
+        docs._obj_path(self.path, "outputs", info["attempt"]).write_bytes(b"wrong")
+        for call in (lambda: docs.search(self.path, "hit", limit=1), lambda: docs.search_page(self.path, "hit"),
+                     lambda: self.post("list", summary=True)):
+            with self.assertRaises(ValueError):
+                call()
+
     def test_list_validates_multiple_records_in_one_snapshot(self):
         from unittest.mock import patch
         tasks = [self.accepted("txt", "sample " + str(i), str(i), 1) for i in range(4)]

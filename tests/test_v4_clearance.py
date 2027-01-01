@@ -89,7 +89,7 @@ class Clearance(unittest.TestCase):
         self.clear(first)
         for i in range(10):
             self.clear(self.create(str(i)))
-        with patch.object(docs, "list_documents", side_effect=AssertionError):
+        with patch.object(docs, "_records", side_effect=AssertionError):
             data = find()
         self.assertEqual((data["total"], data["pages"], len(data["matches"])), (11, 2, 10))
         self.assertNotIn("verify source first", json.dumps(data))

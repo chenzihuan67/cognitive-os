@@ -362,7 +362,7 @@ class Retrieval(unittest.TestCase):
         self.accept("large", "\n".join("IR other " + str(i) for i in range(21)), units=21)
         self.assertTrue(self.post(operation="compare_alias", **ref)["truncated"])
         self.assertEqual(self.post(**query), expected)
-        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated library scan")):
+        with patch.object(docs, "_records", side_effect=AssertionError("unrelated library scan")):
             self.assertEqual(self.post(**query), expected)
         def hit(task, index=0):
             doc = docs.inspect(self.core.path, task)
@@ -370,7 +370,7 @@ class Retrieval(unittest.TestCase):
                         artifact_digest=doc["artifact_digest"], **ref)
 
         chosen = self.accept("selected", "IR ranking news\nIR 红外相机\nIR ranking index\nIR 信息检索", units=4)
-        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated library scan")):
+        with patch.object(docs, "_records", side_effect=AssertionError("unrelated library scan")):
             for i, prediction in enumerate((True, False, None)):
                 outcome = self.post(**hit(chosen, i))
                 self.assertIs(outcome["predicted"], prediction)
@@ -479,7 +479,7 @@ class Retrieval(unittest.TestCase):
         self.assertTrue(self.post(operation="compare_alias", **ref)["truncated"])
         command = dict(operation="start_sample", reason="只选核过的四份", confirmed=True,
                        labels=labels[:4], **ref)
-        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated scan")):
+        with patch.object(docs, "_records", side_effect=AssertionError("unrelated scan")):
             for bad in (dict(confirmed=1), dict(reason=" "), dict(labels=labels[:3]), dict(labels=labels[:5]),
                         dict(labels=labels[:4]+labels[5:]), dict(labels=labels[:4]*6),
                         dict(labels=[dict(labels[0], artifact_digest="0"*64), *labels[1:4]]),
@@ -519,7 +519,7 @@ class Retrieval(unittest.TestCase):
                    **locate(large), **ref)
         tmp = self.accept("temp", "IR private example", "temporary_study")
         duplicate = self.accept("copy", "IR ranking index")
-        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated scan")):
+        with patch.object(docs, "_records", side_effect=AssertionError("unrelated scan")):
             for bad in (dict(confirmed=1), dict(relevant=0), dict(reason=" "), dict(index=True),
                         dict(content_digest="0"*64), dict(input_hash="0"*64), dict(artifact_digest="0"*64),
                         locate(duplicate), dict(task=tmp)):
@@ -558,7 +558,7 @@ class Retrieval(unittest.TestCase):
         sources = [h["source_label"] for h in sample["additional"]]
         pos = sources.index("train4")
         inspect = dict(operation="review_label", position=pos, **ref)
-        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated scan")):
+        with patch.object(docs, "_records", side_effect=AssertionError("unrelated scan")):
             review = self.post(**inspect)
             self.assertTrue(review["can_flip"])
             self.assertEqual(review["citation"]["original"], "IR ranking text")
