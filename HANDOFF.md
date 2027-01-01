@@ -1347,6 +1347,12 @@ Linux Chromium 粗指针模拟初始 320px 发现 37 处尺寸/位置不合测�
 
 关联原需求 06,07,11,13,14,15,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-60l / 61e · R14 远端独立副本复测
+
+[九组命令与结果](docs/research/V4-R14.md) 固定 6411848，核心 322、旧 287、扩展 299、旧管家及两框架 95、知识 12、可选 18/25/23、迁移 7、JS 411、Chromium 21 套及另三条文档路径通过。核对 R2 冷恢复、512 项分页探针、两份官方离线协议，前置检查仍 E3 未验。运行后工作树干净，保留 Pydantic Settings 的 lifespan 警告。ecb759d 起仅按专项记录。
+
+关联原需求 15,23,32,33,34,40,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ecb759d3323b11e9e277be5c28c06f558db31719。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/61 完成 R14 复核，随后 24/25 子进程接力。
+上一笔已回读提交 d90cdf6d297df63b8ae199f4f3769f2114fd3e6f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 24/25 同一交接包多进程竞争与中途退出。
