@@ -1221,6 +1221,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 23,30,37,39,42,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-31b / 32c · 保存本人判断时的对照记录版本
+
+在对照两份来源后填写理由并确认，只把第一条标为存在矛盾。写入时同锁复核双方版本，对方已撤回或退出则拒绝。保留当时对方的版本引用和状态变更历史，页面区分旧文字与现状，冷备校验对照版本仍存在。不自动裁决真伪或变更第二条。test_v4_notes、test_v4_goals、test_v4_retrieval、test_c2_c7_c9_workflow_cognition、test_v4_portability 共 31 项、JS 411 和 Chromium v4_documents 通过，含提交前退出、事后修订和错误引用。
+
+关联原需求 07,09,14,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 43e3fb1ee46b440c7b48e40676c7e9431e9a8b6f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 31/32 矛盾版本回查。
+上一笔已回读提交 20620f178c7d8464ffd7a50b31e43921b12a2138。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 62 本机摘录恢复选区，复核修订或退出后的行为。

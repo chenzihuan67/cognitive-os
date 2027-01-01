@@ -1546,6 +1546,19 @@ async function documentsPanel(list) {
           el("p", n.content), el("small", n.source_ref + " · " + src.version + " · " + locationName(src.location)),
           el("p", JSON.stringify(src.original)), el("small", "原件 SHA-256 " + src.content_digest));
       });
+      if (pair.some(n => ["retracted","retired"].includes(n.status))) return;
+      const reason = input(result, "两条记录的矛盾点");
+      const ok = input(result, "只把第一条标为存在矛盾，第二条保持原状", "checkbox");
+      reason.oninput = () => { ok.checked = false; };
+      button(result, "记录矛盾关联", async () => {
+        if (!ok.checked || !reason.value.trim()) {
+          status.textContent = "请填写矛盾点并确认单向标记。";
+          return;
+        }
+        await request("sourceNote", {operation:"mark_conflict", left:ref(pair[0]), right:ref(pair[1]),
+          reason:reason.value.trim(), confirmed:true});
+        await reload();
+      });
     });
     box.append(result);
     card.append(box);
@@ -1561,10 +1574,27 @@ async function documentsPanel(list) {
     if (note.status_history?.length) {
       const history = el("details", "");
       history.append(el("summary", "状态变更 · " + note.status_history.length + " 次"));
+      function showPeer(parent, peer) {
+        if (!peer) return;
+        const other = notes.find(n => n.id === peer.id);
+        const same = other?.entry_digest === peer.expected;
+        const prior = other?.edits?.find(edit => edit.previous === peer.expected);
+        const known = same || prior || other?.status_history?.some(step => step.digest === peer.expected);
+        parent.append(el("small", "对照时的版本 " + peer.expected));
+        if (!known) {
+          parent.append(el("small", "无法核对当时的版本。"));
+          return;
+        }
+        parent.append(el("p", prior?.content ?? other.content),
+          el("small", (same ? "版本未变" : "对方记录已变更") + " · 现为" + noteStates[other.status]));
+        button(parent, "定位对照记录现状", () => focusSection(noteRows.get(peer.id)));
+      }
+      showPeer(row, note.conflict_peer);
       for (const decision of note.status_history) {
         const at = new Date(decision.at / 1e6).toLocaleString();
         history.append(el("small", at + " · " + noteStates[decision.status] +
           " · " + (decision.reason || "初始记录") + " · 版本摘要 " + decision.digest));
+        showPeer(history, decision.peer);
       }
       history.append(el("small", new Date(note.updated_ns / 1e6).toLocaleString() +
         " · 当前" + noteStates[note.status] + " · " + note.status_reason));

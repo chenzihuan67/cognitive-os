@@ -32,12 +32,17 @@ def _record_path(path, entry_id):
     return _store_dir(path) / (entry_id + ".json")
 
 
-def _write_record(path, entry_id, record, *, expected=None, parent=None):
+def _write_record(path, entry_id, record, *, expected=None, parent=None, peer=None):
     raw = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     target = _record_path(path, entry_id)
     with inspection.selecting(path):
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         plain(target.parent)
+        if peer is not None:
+            other = read_entry(path, peer["id"])
+            if (other["entry_digest"] != peer["expected"] or not other.get("citation")
+                    or other["status"] in ("retired", "retracted") or peer["id"] == entry_id):
+                raise PermissionError("conflict evidence changed")
         if parent is not None and read_entry(path, parent["id"])["entry_digest"] != parent["digest"]:
             action = "branching" if record["kind"] == "owner_goal" else "labeling"
             raise PermissionError("goal changed before " + action)
@@ -78,7 +83,7 @@ def _read_single(path, entry_id):
     if record["kind"] == "owner_goal" or "goal_history" in record:
         from .owner_goals import verify
         verify(record)
-    if any(k in body for k in ("status_history", "updated_ns", "status_reason")):
+    if any(k in body for k in ("status_history", "updated_ns", "status_reason", "conflict_peer")):
         _verify_status_history(body)
     if "edits" in record:
         _verify_edits(body)
@@ -96,11 +101,24 @@ def _verify_status_history(body):
     history = prefix.pop("status_history", None)
     current = dict(status=prefix.pop("status"), at=prefix.pop("updated_ns", None),
                    reason=prefix.pop("status_reason", None))
+    if "conflict_peer" in prefix:
+        current["peer"] = prefix.pop("conflict_peer")
     if type(history) is not list or not history:
         raise ValueError("missing status decisions")
     for i, step in enumerate([*history, current]):
         last = i == len(history)
         keys = {"status", "at", "reason"} if last else {"status", "at", "reason", "digest"}
+        prefix.pop("conflict_peer", None)
+        if type(step) is dict and "peer" in step:
+            peer = step["peer"]
+            if (not i or step.get("status") != "conflicting" or not body.get("citation")
+                    or type(peer) is not dict or set(peer) != {"id", "expected"}
+                    or type(peer["id"]) is not str or not re.fullmatch(r"[a-f0-9]{32}", peer["id"])
+                    or peer["id"] == body["id"]):
+                raise ValueError("invalid conflict evidence")
+            check_hash(peer["expected"])
+            prefix["conflict_peer"] = peer
+            keys.add("peer")
         if (type(step) is not dict or set(step) != keys or type(step["at"]) is not int
                 or step["status"] not in STATUSES or (not last and step["status"] in ("retracted", "retired"))):
             raise ValueError("invalid status decision")
@@ -130,6 +148,7 @@ def _verify_edits(body):
         original["status"] = "active"
         original.pop("updated_ns", None)
         original.pop("status_reason", None)
+        original.pop("conflict_peer", None)
         if _seal({**original, "edits": edits})["entry_digest"] != history[0]["digest"]:
             raise ValueError("status does not bind revised note")
     for index, edit in enumerate(edits):
@@ -225,7 +244,7 @@ def record_entry(path, *, kind, content, source_ref, status="active",
     return _write_record(path, entry_id, _seal(body))
 
 
-def transition_status(path, entry_id, *, new_status, reason, confirmed, expected=None):
+def transition_status(path, entry_id, *, new_status, reason, confirmed, expected=None, peer=None):
     """Explicitly retract, retire, or mark unknown/conflicting without deleting history."""
     if confirmed is not True:
         raise PermissionError("explicit confirmation required")
@@ -244,10 +263,15 @@ def transition_status(path, entry_id, *, new_status, reason, confirmed, expected
     body["status_history"] = [*cur.get("status_history", []), {
         "status": cur["status"], "reason": cur.get("status_reason"), "digest": cur["entry_digest"],
         "at": cur.get("updated_ns", cur["created_ns"])}]
+    if "conflict_peer" in body:
+        body["status_history"][-1]["peer"] = body.pop("conflict_peer")
+    if peer is not None:
+        body["conflict_peer"] = peer
     body["status"] = new_status
     body["status_reason"] = reason.strip()
     body["updated_ns"] = time.time_ns()
-    return _write_record(path, entry_id, _seal(body), expected=cur["entry_digest"])
+    _verify_status_history(body)
+    return _write_record(path, entry_id, _seal(body), expected=cur["entry_digest"], peer=peer)
 
 
 def list_entries(path, *, kind=None, status=None):
@@ -566,6 +590,14 @@ def command(path, args):
                 note = read_entry(path, ref["id"])
                 _terms(note["retrieval"], source["original"])
         return dict(matches=refs, candidate=refs[0] if len(refs) == 1 else None, automatic_application=False)
+    if op == "mark_conflict":
+        _fields(args, "left", "right", "reason", "confirmed")
+        if args["confirmed"] is not True:
+            raise PermissionError("confirm a one-sided status change")
+        left, right = args["left"], args["right"]
+        command(path, dict(operation="compare_notes", left=left, right=right))
+        return transition_status(path, left["id"], expected=left["expected"], new_status="conflicting",
+                                 reason=args["reason"], confirmed=True, peer=right)
     if op in ("compare_notes", "recall", "note_bundle"):
         if op == "compare_notes":
             _fields(args, "left", "right")
@@ -710,6 +742,15 @@ def verify_archive(db, path):
             raise ValueError("missing previous version")
         if any(link not in records or link == item["id"] for link in item["contradicts"]):
             raise ValueError("missing conflict evidence")
+        links = [step["peer"] for step in item.get("status_history", []) if "peer" in step]
+        if "conflict_peer" in item:
+            links.append(item["conflict_peer"])
+        for link in links:
+            other = records.get(link["id"])
+            if not other or not other.get("citation") or link["expected"] not in {
+                    other["entry_digest"], *(step["digest"] for step in other.get("status_history", [])),
+                    *(edit["previous"] for edit in other.get("edits", []))}:
+                raise ValueError("lost conflict version")
         task = item["task_id"]
         for version in [item, *item.get("edits", [])]:
             if "feedback" not in version:

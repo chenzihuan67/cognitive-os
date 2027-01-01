@@ -174,6 +174,54 @@ class OwnerNotes(unittest.TestCase):
             self.post(query)
         self.assertEqual(len(calls), 2)
 
+    def test_conflict_binds_both_versions_and_survives_later_changes(self):
+        import json
+        first = self.post(self.prepare())
+        second = self.post(self.prepare(request="e"*32, body=b"second report"))
+        def ref(note):
+            return dict(id=note["id"], expected=note["entry_digest"])
+        first = self.post(dict(operation="revise", **ref(first), confirmed=True, content="new", reason="edit"))
+        query = dict(operation="mark_conflict", left=ref(first), right=ref(second), confirmed=True, reason="dates")
+        for bad in (dict(confirmed=1), dict(right=ref(first)), dict(reason=" "), dict(left=ref(second))):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(dict(query, **bad))
+        marked = self.post(query)
+        self.assertEqual(marked["conflict_peer"], ref(second))
+        self.assertEqual(marked["status"], "conflicting")
+        self.assertEqual(cognition.read_entry(self.core.path, second["id"]), second)
+        with self.assertRaises(PermissionError):
+            self.post(query)
+        revised = self.post(dict(operation="revise", **ref(second), confirmed=True, content="new", reason="fix"))
+        self.post(dict(operation="status", **ref(revised), new_status="retired", reason="outdated", confirmed=True))
+        with self.assertRaises(PermissionError):
+            self.post(dict(query, left=ref(marked), right=ref(revised)))
+        final = self.post(dict(operation="status", **ref(marked), new_status="unknown", reason="change", confirmed=True))
+        self.assertNotIn("conflict_peer", final)
+        self.assertEqual(final["status_history"][-1]["peer"], ref(second))
+        package = self.root / "conflicts"
+        anchor = instance_archive.build(self.config.parent, package)
+        instance_archive.build(package, self.root / "again", anchor)
+        marked.pop("entry_digest")
+        marked["conflict_peer"]["expected"] = "0"*64
+        cognition._record_path(self.core.path, first["id"]).write_text(json.dumps(cognition._seal(marked)))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "bad")
+
+    def test_peer_retirement_at_conflict_commit_preserves_first(self):
+        from unittest.mock import patch
+        args = self.prepare()
+        first, second = self.post(args), self.post(dict(args, content="opposite"))
+        left = dict(id=first["id"], expected=first["entry_digest"])
+        right = dict(id=second["id"], expected=second["entry_digest"])
+        write = cognition._write_record
+        def change(*a, **kw):
+            if kw.get("peer"):
+                self.post(dict(operation="status", **right, new_status="retired", reason="changed", confirmed=True))
+            return write(*a, **kw)
+        with patch.object(cognition, "_write_record", change), self.assertRaises(PermissionError):
+            self.post(dict(operation="mark_conflict", left=left, right=right, confirmed=True, reason="dates"))
+        self.assertEqual(cognition.read_entry(self.core.path, first["id"]), first)
+
     def test_compare_different_originals_preserves_selection_order(self):
         a = self.post(self.prepare())
         b = self.post(self.prepare(request="e"*32, body=b"second report"))
