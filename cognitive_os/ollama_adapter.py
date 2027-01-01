@@ -43,6 +43,36 @@ def result_notice(job):
     }.get(job.get("exit_code"), "")
 
 
+def decode_object(raw):
+    """Strict wire JSON, also used when this adapter runs as a standalone script."""
+    def fields(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate Ollama field")
+        return result
+
+    def finite(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("invalid Ollama number")
+        return number
+
+    try:
+        result = json.loads(raw.decode("utf-8"), object_pairs_hook=fields,
+                            parse_float=finite, parse_constant=finite)
+    except RecursionError as exc:
+        raise ValueError("nested Ollama response") from exc
+    if type(result) is not dict:
+        raise ValueError("unexpected Ollama response")
+    return result
+
+
+def require_complete(response):
+    # HTTPResponse.read(n) can return fewer bytes without raising IncompleteRead.
+    if getattr(response, "length", None) not in (None, 0):
+        raise ValueError("incomplete Ollama response")
+
+
 def request_json(path, payload=None, timeout=2):
     connect_timeout = CONNECT_TIMEOUT if timeout is None else min(timeout, CONNECT_TIMEOUT)
     conn = HTTPConnection(HOST, PORT, timeout=connect_timeout)
@@ -59,10 +89,8 @@ def request_json(path, payload=None, timeout=2):
         raw = response.read(LIMIT + 1)
         if len(raw) > LIMIT:
             raise ValueError("Ollama response exceeds limit")
-        data = json.loads(raw)
-        if not isinstance(data, dict):
-            raise ValueError("unexpected Ollama response")
-        return data
+        require_complete(response)
+        return decode_object(raw)
     finally:
         conn.close()
 

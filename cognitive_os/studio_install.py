@@ -56,8 +56,8 @@ def _manifest_files(base, name):
     blob = plain(base / "blobs" / ("sha256-" + sha256(raw).hexdigest()))
     require(blob.is_file() and blob.stat().st_nlink == 1 and blob.stat().st_size == len(raw)
             and blob.read_bytes() == raw, "兼容清单未指向已固定的官方摘要。")
-    original = json.loads(raw)
-    legacy = json.loads(anchor.read_bytes())
+    original = ollama_adapter.decode_object(raw)
+    legacy = ollama_adapter.decode_object(anchor.read_bytes())
     # Ollama WriteLegacyAnchor copies the original single manifest and appends
     # precisely one descriptor. JSON serialization order may differ.
     reference = dict(mediaType="application/vnd.docker.distribution.manifest.v2+json",
@@ -78,12 +78,14 @@ def registry(name):
                      headers={"Accept": "application/vnd.docker.distribution.manifest.v2+json"})
         result = conn.getresponse()
         require(result.status == 200, "无法核对官方清单。")
-        return result.read(65537)
+        raw = result.read(65537)
+        ollama_adapter.require_complete(result)
+        return raw
 
 
 def descriptors(raw, preset):
     require(len(raw) <= 65536 and sha256(raw).hexdigest() == preset.digest, "版本已变化，未请求下载。")
-    data = json.loads(raw)
+    data = ollama_adapter.decode_object(raw)
     items = [data["config"], *data["layers"]]
     require(1 < len(items) <= 64 and all(re.fullmatch("sha256:[0-9a-f]{64}", d["digest"]) and
             type(d["size"]) is int and d["size"] > 0 for d in items) and
@@ -127,15 +129,24 @@ def pull(name):
         deadline = time.monotonic() + 7200
         sizes = _sizes.get() or {}
         counts = {}
+        success = False
         while response.status == 200 and time.monotonic() < deadline:
             line = response.readline(65537)
-            if not 0 < len(line) <= 65536:
+            if not line:
+                ollama_adapter.require_complete(response)
+                if success:
+                    return
                 break
-            row = json.loads(line)
-            if row.get("error"):
+            if len(line) > 65536 or not line.endswith(b"\n"):
+                break
+            if not line.strip():
+                continue
+            row = ollama_adapter.decode_object(line)
+            if success or "error" in row:
                 break
             if row.get("status") == "success":
-                return
+                success = True
+                continue
             digest, total, completed = row.get("digest"), row.get("total"), row.get("completed")
             if (isinstance(digest,str) and digest in sizes and type(total) is int
                     and total == sizes[digest] and type(completed) is int

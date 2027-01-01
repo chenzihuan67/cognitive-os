@@ -14,7 +14,7 @@ from uuid import uuid4
 from types import SimpleNamespace
 
 from . import Core, check_hash, digest, fetch, identifier, inspection, installation, integer
-from .offline_receipts import decode_frame
+from ..ollama_adapter import decode_object, require_complete
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_digest, catalog_key
 
 PULL_NODE = "local-ollama-installer"
@@ -45,7 +45,7 @@ def _layer_sizes(raw, expected_digest, expected_size):
     integer(expected_size)
     if type(raw) is not bytes or digest(raw) != expected_digest:
         raise ValueError("unverified pull manifest")
-    data = decode_frame(raw)
+    data = decode_object(raw)
     if type(data.get("layers")) is not list or "config" not in data:
         raise ValueError("invalid manifest")
     sizes = {}
@@ -98,10 +98,8 @@ class OllamaBridge:
                 raise ValueError(f"Ollama HTTP {resp.status}")
             if len(raw) > MAX_BODY_BYTES:
                 raise ValueError("Ollama response exceeds limit")
-            # Bounded read(n) may return valid JSON before the declared body ends.
-            if resp.length not in (None, 0):
-                raise ValueError("incomplete Ollama response")
-            return decode_frame(raw) if raw else {}
+            require_complete(resp)
+            return decode_object(raw) if raw else {}
         finally:
             conn.close()
 
@@ -260,7 +258,7 @@ class OllamaBridge:
                         raise ValueError("incomplete pull frame")
                     if not line.strip():
                         continue
-                    chunk = decode_frame(line)
+                    chunk = decode_object(line)
                     if "error" in chunk:
                         raise ValueError("pull stream reported error")
                     st = chunk.get("status", "")
@@ -285,8 +283,7 @@ class OllamaBridge:
                         flush_download()
                     if hook is not None:
                         hook(ticket, session, st)
-                if resp.length not in (None, 0):
-                    raise ValueError("incomplete pull body")
+                require_complete(resp)
             finally:
                 conn.close()
                 flush_download()

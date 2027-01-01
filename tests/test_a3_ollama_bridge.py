@@ -344,6 +344,29 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertIn("engine_verifying", [r["phase"] for r in records])
         self.assertTrue(all(r["total"] is None for r in records))
 
+    def test_legacy_adapter_and_pull_require_whole_unambiguous_responses(self):
+        from unittest.mock import patch
+        from cognitive_os import ollama_adapter, studio_install, studio_tools
+        model = next(iter(studio_install.LOCAL_TEXT))
+        with patch.object(ollama_adapter, "PORT", self.server.server_address[1]):
+            for raw, missing in ((b'{"models":[]}', 3), (b'{"models":null,"models":[]}', 0),
+                                 (b'{"models":[{"size":1e400}]}', 0)):
+                self.state.raw["/api/tags"] = (raw, missing)
+                with self.subTest(raw=raw), self.assertRaises(ValueError):
+                    ollama_adapter.request_json("/api/tags")
+                with self.subTest(raw=raw, studio=True), self.assertRaises(ValueError):
+                    studio_tools.api("/api/tags")
+            success = b'{"status":"success"}\n'
+            for raw, missing in ((success, 4), (success[:-1], 0), (success + success, 0),
+                                 (success + b'{"error":"late"}\n', 0),
+                                 (b'{"status":"failed","status":"success"}\n', 0)):
+                self.state.raw["/api/pull"] = (raw, missing)
+                with self.subTest(raw=raw), self.assertRaises(ValueError):
+                    studio_install.pull(model)
+            self.state.raw["/api/pull"] = (success, 0)
+            studio_install.pull(model)
+            self.assertEqual(self.state.requests.count("/api/pull"), 6)
+
     def test_duplicate_inventory_before_pull_never_posts(self):
         task, raw = self._ready_pull("ambiguous_tags")
         self.state.raw["/api/tags"] = (b'{"models":null,"models":[]}', 0)

@@ -48,7 +48,7 @@ def api(path, data=None):
                 (length.isdecimal() and int(length) <= LIMIT)), "服务拒绝请求或响应过大")
         raw = response.read(LIMIT + 1)
         require(len(raw) <= LIMIT and (length is None or len(raw) == int(length)), "响应截断或超限")
-        value = json.loads(raw)
+        value = ollama_adapter.decode_object(raw) if engine is ollama_adapter else json.loads(raw)
         require(not isinstance(value, dict) or not value.get("error"), "服务报告错误")
         return value
     finally:
