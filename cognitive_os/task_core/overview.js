@@ -366,7 +366,7 @@ function finishNavigation(list) {
   const menu = list.querySelector?.("#workbenchMenu");
   if (!menu) return;
   for (const [id, label] of [
-    ["projectPicker", "计算项目管理"], ["projectResults", "已验收计算"],
+    ["writingLibrary", "文字成果查找"], ["projectPicker", "计算项目管理"], ["projectResults", "已验收计算"],
     ["ownerSession", "本机计算管家"], ["ownerGoals", "长期目标管理"],
     ["selectedRecall", "记录与原文查找"], ["attemptTiming", "尝试耗时"],
     ["deviceHistory", "设备采样记录"],
@@ -519,12 +519,14 @@ function writingEditor(row, turn) {
         data.source.task !== turn.task || data.source.artifact_digest !== turn.artifact_digest) throw Error();
     return data;
   }
-  async function open() {
+  async function open(stillCurrent = () => true) {
     const {versions, head} = await call("list");
     const withdrawn = !!versions.at(-1)?.withdrawn;
     const saved = writingDrafts.get(turn.task);
     let base = saved ? saved.base : (withdrawn ? null : head);
     const original = saved?.text ?? (head && !withdrawn ? (await read(head)).text : turn.reply);
+    if (!stillCurrent()) return;
+    if (saved !== writingDrafts.get(turn.task)) throw Error();
     const editor = el("textarea", "");
     editor.rows = 6;
     editor.cols = 20;
@@ -564,6 +566,7 @@ function writingEditor(row, turn) {
     for (const v of [...versions].reverse()) {
       const label = "第 " + v.number + " 版";
       const block = el("div", "", "row");
+      if (!v.withdrawn) block.dataset.writingVersion = v.id;
       block.append(el("small", label + (v.edited ? " · 本人编辑" : " · 原回复") +
         (v.based_on_number ? " · 续修自第 " + v.based_on_number + " 版" : "") +
         (v.withdrawn ? " · 已撤回" : "") + " · " + v.id.slice(0, 12)));
@@ -596,6 +599,66 @@ function writingEditor(row, turn) {
   }
   button(row, "打开文字成果", open);
   row.append(panel);
+  return async (id, stillCurrent) => {
+    await open(stillCurrent);
+    if (!stillCurrent()) return;
+    const version = Array.from(panel.children).find(n => n.dataset.writingVersion === id);
+    if (!version) throw Error();
+    focusSection(version);
+  };
+}
+
+function writingLibrary(card, editors) {
+  const library = el("details", "");
+  library.id = "writingLibrary";
+  library.append(el("summary", "跨轮次查找文字成果"),
+    el("small", "只查未撤回的版本正文。留空列出所有可用版本，按保存时间从新到旧。定位不会替换编辑中的文字。"));
+  const field = el("input", "");
+  field.type = "search";
+  field.autocomplete = "off";
+  field.setAttribute("aria-label", "文字成果关键词");
+  const output = el("div", "", "row");
+  output.setAttribute("aria-live", "polite");
+  let serial = 0;
+  field.oninput = () => { serial++; output.replaceChildren(); };
+  async function find(page=1, snapshot) {
+    const stamp = ++serial;
+    output.replaceChildren();
+    let data;
+    try {
+      data = await request("dialogueTask", {operation:"writing_find", query:field.value, page, snapshot});
+    } catch {
+      if (stamp === serial) output.textContent = "查找未确认，请核对关键词或版本后重新查找。";
+      return;
+    }
+    if (serial !== stamp) return;
+    output.append(el("small", data.total ? "可用 " + data.total + " 版 · 第 " + page + "/" + data.pages + " 页" :
+      "没有匹配的可用版本。"));
+    if (page > 1) button(output, "上一页文字成果", () => find(page-1, data.snapshot));
+    if (page < data.pages) button(output, "下一页文字成果", () => find(page+1, data.snapshot));
+    for (const item of data.items) {
+      const {turn, locate} = editors.get(item.task) || {};
+      if (!turn) {
+        output.append(el("small", "发现新轮次，请先刷新工作台。"));
+        continue;
+      }
+      const hit = el("div", "", "row");
+      hit.append(el("small", turn.model + " · " + item.task.slice(0,8) + " · " + turn.prompt.slice(0,36) +
+        (item.latest ? " · 最新版" : " · 历史版")));
+      button(hit, "定位第 " + item.number + " 版", async () => {
+        try {
+          await locate(item.id, () => stamp === serial);
+        } catch {
+          if (stamp === serial) hit.replaceChildren(el("small", "该版已不可用或未能核对，请重新查找。"));
+        }
+      });
+      output.append(hit);
+    }
+  }
+  library.append(field);
+  button(library, "查找文字版本", () => find());
+  library.append(output);
+  card.append(library);
 }
 
 async function dialoguePanel(list) {
@@ -797,6 +860,8 @@ async function dialoguePanel(list) {
     box.append(output);
     card.append(box);
   }
+  const editors = new Map();
+  if ((hres.turns || []).some(t => t.state === "accepted")) writingLibrary(card, editors);
   for (const turn of hres.turns || []) {
     const row = el("div", "", "row");
     row.dataset.dialogueTask = turn.task;
@@ -826,7 +891,7 @@ async function dialoguePanel(list) {
     if (!current(turn) && ["accepted", "queued", "waiting_resource", "waiting_authorization", "review"].includes(turn.state)) {
       row.append(el("small", "原模型许可已失效。历史保留，请用当前许可新建对话。"));
     }
-    if (turn.state === "accepted") writingEditor(row, turn);
+    if (turn.state === "accepted") editors.set(turn.task, {turn, locate:writingEditor(row, turn)});
     if (turn.state === "accepted" && !turn.parent_task && !turn.prompt.includes("\r") &&
         models.some(m => m !== turn.model)) {
       const replay = el("details", "");

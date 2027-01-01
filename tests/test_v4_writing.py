@@ -18,6 +18,31 @@ class Writing(unittest.TestCase):
     def post(self, **args):
         return self.env.app.local_request("dialogueTask", args)
 
+    def test_literal_search_pages_across_turns_exclude_withdrawals(self):
+        other = answer(self.env, OTHER, prompt="unrelated prompt")
+        first = self.post(**dict(self.body, text="Straße.*"))["id"]
+        previous = None
+        for number in range(20):
+            previous = self.post(**dict(self.body, **other, previous=previous,
+                                        text=f"Straße.* {number}"))["id"]
+        search = dict(operation="writing_find", query=" STRASSE.* ")
+        result = self.post(**search)
+        self.assertEqual((result["total"], len(result["items"]), result["pages"]), (21, 20, 2))
+        self.assertEqual(result["items"][0], dict(task=other["task"], id=previous, number=20, latest=True))
+        self.assertFalse(result["items"][1]["latest"])
+        self.assertNotIn("Straße", json.dumps(result, ensure_ascii=False))
+        self.assertEqual(self.post(operation="writing_find", query="unrelated")["total"], 0)
+        last = dict(search, page=2, snapshot=result["snapshot"])
+        self.assertEqual(self.post(**last)["items"][0]["id"], first)
+        for bad in (dict(search, page=2), dict(last, query=""), dict(search, page=False),
+                    dict(search, query="a"*201), dict(last, page=3)):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(**bad)
+        self.post(operation="writing_withdraw", **self.ref, id=first, confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.post(**last)
+        self.assertEqual(self.post(**search)["total"], 20)
+
     def test_no_pending_wrong_origin_or_cross_task(self):
         waiting = answer(self.env, OTHER, accept=False)
         for bad in (waiting, dict(confirmed=1), dict(artifact_digest="f"*64),

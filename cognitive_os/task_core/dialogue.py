@@ -434,6 +434,9 @@ def command(path, args, *, engine=None):
         raise ValueError("invalid command")
     core = _owner_core(path)
     op = args.get("operation")
+    if op == "writing_find":
+        from . import writing
+        return writing.find_versions(path, args)
     if op in ("writing_list", "writing_read", "writing_save", "writing_withdraw"):
         from . import writing
         return writing.command(core, args)

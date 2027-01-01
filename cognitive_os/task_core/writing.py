@@ -72,6 +72,37 @@ def history(db, path, task=None):
     return versions, heads
 
 
+def find_versions(path, args):
+    """Owner-only local text search. Return references, never prompt or body excerpts."""
+    from . import integer
+    _fields(args, "query", optional=("page", "snapshot"))
+    query = args["query"]
+    if type(query) is not str or len(query) > 200:
+        raise ValueError("short literal query required")
+    needle = query.strip().casefold()
+    page = args.get("page", 1)
+    integer(page)
+    with readonly(path) as db:
+        versions, heads = history(db, path)
+        found = []
+        for key, item in reversed(versions.items()):
+            if item["withdrawn"]:
+                continue
+            if needle:
+                payload = json.loads(dialogue._read(_object(path, key), key))
+                if needle not in payload["text"].casefold():
+                    continue
+            found.append(dict(task=item["task"], id=key, number=item["number"],
+                              latest=heads[item["task"]] == key))
+    stamp = digest(json.dumps([query, found], sort_keys=True).encode())
+    if (page != 1 or "snapshot" in args) and args.get("snapshot") != stamp:
+        raise PermissionError("writing results changed")
+    pages = max(1, (len(found)+19)//20)
+    if page > pages:
+        raise ValueError("invalid writing page")
+    return dict(items=found[(page-1)*20:page*20], total=len(found), pages=pages, snapshot=stamp)
+
+
 def command(core, args):
     op, path = args["operation"], core.path
     write = op in ("writing_save", "writing_withdraw")

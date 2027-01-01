@@ -63,6 +63,27 @@ def main():
             click("放弃本页编辑", True)
             expect(editor).to_have_value(text)
             assert not row.locator("em").count() and len(env.calls) == 1
+            editor.fill("尚未保存")
+            page.locator("#workbenchMenu").get_by_role("button", name="文字成果查找").press("Enter")
+            library = page.locator("#writingLibrary")
+            field = library.get_by_label("文字成果关键词")
+            field.fill("清单")
+            find = library.get_by_role("button", name="查找文字版本")
+            find.click()
+            hit = library.get_by_role("button", name="定位第 3 版")
+            hit.click()
+            expect(row.locator("[data-writing-version]")).to_be_focused()
+            expect(editor).to_have_value("尚未保存")
+            third = env.post("writing_list", **ref)["versions"][2]["id"]
+            env.post("writing_withdraw", **ref, id=third, confirmed=True)
+            hit.click()
+            expect(library).to_contain_text("该版已不可用")
+            expect(editor).to_have_value("尚未保存")
+            field.fill("")
+            expect(library).not_to_contain_text("该版已不可用")
+            find.click()
+            expect(library).to_contain_text("没有匹配")
+            assert len(env.calls) == 1
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 800})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
