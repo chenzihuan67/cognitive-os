@@ -286,6 +286,11 @@ class Core:
             integer(expected_revision)
             if expected_revision != row["revision"]:
                 raise PermissionError("stale grant revision")
+        # A batch changes its own checkpoint on the first dispatch. Verify
+        # each selected task again under the admission lock before reserving
+        # resources or charging any subsequent attempt.
+        from .archive import validate_task
+        validate_task(db, row, self.owner, self.slots)
         self._grant(db, row, node, pin)
         if capability is not None and capability != spec["capability"]:
             raise PermissionError("capability mismatch")

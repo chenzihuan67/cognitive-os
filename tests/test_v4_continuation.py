@@ -468,6 +468,28 @@ with OwnerSession(path, revision="1"*40, principal=Principal("host","local",max_
         for task in ids[2:]:
             self.assertIsNone(self.core.status("owner", task)["current_attempt"])
 
+    def test_missing_second_authorization_event_blocks_work_before_budget(self):
+        ids = [e["task"] for e in self.ready_batch()]
+        package = self.checkpoint()
+        original = cpu_batch.NodeDriver.execute_task
+
+        def alter(driver, core, task, **kwargs):
+            if task == ids[1]:
+                with self.core._transaction() as db:
+                    db.execute("DELETE FROM events WHERE task=? AND kind='authorized'", (task,))
+            return original(driver, core, task, **kwargs)
+
+        with patch.object(cpu_batch.NodeDriver, "execute_task", alter), \
+                patch.object(local, "calculate", wraps=local.calculate) as execute:
+            with self.assertRaises(ValueError):
+                self.resume(package, ids)
+        self.assertEqual(execute.call_count, 1)
+        self.assertEqual(self.core.status("owner", ids[0])["state"], "review")
+        self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
+        self.assertFalse(self.core.resources("owner"))
+        with self.core._transaction(False) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM events WHERE kind GLOB 'host_budget_*'").fetchone()[0], 1)
+
     def test_second_grant_terms_changed_between_inspection_and_claim(self):
         ids = [e["task"] for e in self.ready_batch()]
         package = self.checkpoint()
