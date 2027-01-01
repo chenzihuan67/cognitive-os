@@ -1,4 +1,5 @@
 """Opt-in PNG transcription candidates, compared against independently supplied text."""
+from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 import struct
@@ -72,3 +73,32 @@ def verify(raw, units, evidence, expected):
             raise ValueError("invalid OCR line")
     if digest("\n".join(unit["text"] for unit in units).encode()) != expected["transcript"]:
         raise ValueError("independent transcription differs")
+
+
+@dataclass(frozen=True)
+class Offer:
+    source: str
+    language: str
+    transcript: str
+    directory: Path
+
+    def expected(self):
+        return reference(self.language, self.transcript)
+
+    def __post_init__(self):
+        check_hash(self.source)
+        self.expected()
+        if not available() or not self.directory.is_absolute():
+            raise PermissionError("qualified Linux OCR lab required")
+        ocr_worker.checked_data(self.directory)
+
+
+def matches(offer, raw, expected):
+    if (type(offer) is not Offer or not available() or digest(raw) != offer.source
+            or expected != offer.expected()):
+        return False
+    try:
+        ocr_worker.checked_data(offer.directory)
+    except (ValueError, OSError):
+        return False
+    return True

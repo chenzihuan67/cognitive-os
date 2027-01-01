@@ -6,6 +6,7 @@ class CoreWorkspace:
     def __init__(self, path):
         self.path = path
         self.owner_session = None
+        self.trusted_png = None
         self.trusted_pdf_digests = frozenset()
         self.trusted_xlsx_digests = frozenset()
         self.trusted_docx_digests = frozenset()
@@ -41,7 +42,7 @@ class CoreWorkspace:
             return command(self.path, args)
         if action == "documentTask":
             from .document_domain import command
-            return command(self.path, args, trusted_pdfs=self.trusted_pdf_digests,
+            return command(self.path, args, trusted_pdfs=self.trusted_pdf_digests, trusted_png=self.trusted_png,
                            trusted_docx=self.trusted_docx_digests, trusted_xlsx=self.trusted_xlsx_digests)
         if action == "performanceQuery":
             from .telemetry import request

@@ -49,3 +49,86 @@ class Receipt(unittest.TestCase):
                          (raw, units, dict(evidence, reference=wrong), wrong)):
                 with self.assertRaises(ValueError):
                     png.verify(*args)
+
+
+@unittest.skipUnless(DATA and png.available(), "optional OCR lab and public language data required")
+class UnifiedPNG(unittest.TestCase):
+    def setUp(self):
+        from base64 import b64encode
+        from tempfile import TemporaryDirectory
+        import time
+        from cognitive_os.task_core import Core, document_domain as docs
+        from cognitive_os.task_core.workspace import CoreWorkspace
+        from init_instance import initialize
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.config = initialize(self.root / "lab")
+        self.core = Core(self.config, "owner")
+        self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        self.app = CoreWorkspace(self.core.path)
+        self.raw = sample()
+        self.offer = png.Offer(digest(self.raw), "eng", digest(TEXT.encode()), Path(DATA))
+        self.args = dict(operation="submit_png", request="1"*32, source_label="sample", version="one",
+                         png_base64=b64encode(self.raw).decode(), deadline=int(time.time())+600)
+
+    def post(self, **args):
+        return self.app.local_request("documentTask", args)
+
+    def prepare(self, offer):
+        self.app.trusted_png = offer
+        item = self.post(**self.args)
+        task = item["task"]
+        self.post(operation="authorize", task=task, fingerprint=item["fingerprint"], pin=item["pin"],
+                  until=self.args["deadline"], confirmed=True)
+        return task
+
+    def review(self, item, accept):
+        return self.post(operation="review", task=item["task"], attempt=item["attempt"],
+                         artifact_digest=item["artifact_digest"], expected_units=item["unit_count"],
+                         confirmed=True, accept=accept)
+
+    def test_opt_in_review_citation_and_cold_copy(self):
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import document_domain as docs
+        with self.assertRaises(PermissionError):
+            self.post(**self.args)
+        self.app.trusted_png = self.offer
+        for extra in (dict(transcript="0"*64), dict(retention="temporary_study"), dict(language="eng")):
+            with self.assertRaises((ValueError, PermissionError)):
+                self.post(**self.args, **extra)
+        task = self.prepare(self.offer)
+        self.app.trusted_png = None
+        with self.assertRaises(PermissionError):
+            self.post(operation="execute", task=task, revision=1)
+        self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+        self.app.trusted_png = self.offer
+        info = self.post(operation="execute", task=task, revision=1)
+        self.assertEqual(info["state"], "review")
+        self.assertFalse(docs.search(self.core.path, "73"))
+        self.app.trusted_png = None
+        with patch.object(png.file_ocr, "worker_extract", side_effect=AssertionError), patch.object(
+                png, "available", return_value=False):
+            self.review(info, True)
+            hit, = docs.search(self.core.path, "73")
+            ref = {k:hit[k] for k in ("task","input_hash","artifact_digest")}
+            cited = docs.cite(self.core.path, index=hit["index"], **ref)
+            self.assertEqual(cited["location"]["kind"], "ocr_candidate")
+            self.assertEqual(cited["original"], TEXT)
+            self.assertEqual(cited["content_digest"], self.offer.source)
+            self.assertNotIn("png_evidence", self.post(operation="list", summary=True)["documents"][0])
+            self.assertNotIn(str(DATA), str(self.post(operation="original", confirmed=True, **ref)))
+            anchor = instance_archive.build(self.config.parent, self.root / "cold")
+            instance_archive.build(self.root / "cold", self.root / "restore", anchor)
+
+    def test_changed_offer_then_wrong_reference_cannot_enter_search(self):
+        from cognitive_os.task_core import document_domain as docs
+        wrong = png.Offer(self.offer.source, "eng", "0"*64, Path(DATA))
+        task = self.prepare(wrong)
+        self.app.trusted_png = self.offer
+        with self.assertRaises(PermissionError):
+            self.post(operation="execute", task=task, revision=1)
+        self.app.trusted_png = wrong
+        item = self.post(operation="execute", task=task, revision=1)
+        with self.assertRaisesRegex(ValueError, "transcription differs"):
+            self.review(item, True)
+        self.assertFalse(docs.search(self.core.path, "73"))
+        self.assertEqual(self.review(item, False)["state"], "failed")

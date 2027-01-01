@@ -36,10 +36,13 @@ MAX_DOC_BYTES = 262_144
 
 
 OFFICE = ("xlsx", "docx")
-BINARY = ("pdf", *OFFICE)
+BINARY = ("pdf", "png", *OFFICE)
 
 
 def _reader(kind):
+    if kind == "png":
+        from . import png_text
+        return png_text
     from . import docx_text, pdf_text, xlsx_text
     return {"pdf": pdf_text, "docx": docx_text, "xlsx": xlsx_text}[kind]
 
@@ -112,6 +115,16 @@ def _read(target, expected):
 
 
 def original_bytes(envelope):
+    if envelope["kind"] == "png":
+        if "text" in envelope or envelope["retention"] != "long_term":
+            raise ValueError("invalid PNG retention")
+        data = base64.b64decode(envelope["png_base64"], validate=True)
+        reader = _reader("png")
+        reader.dimensions(data)
+        ref = envelope["ocr_reference"]
+        if reader.reference(ref["language"], ref["transcript"]) != ref:
+            raise ValueError("invalid PNG reference")
+        return data
     if envelope["kind"] in OFFICE:
         if "text" in envelope or envelope["retention"] != "long_term":
             raise ValueError("invalid Office envelope")
@@ -146,7 +159,8 @@ def submit(core, request_id, *, kind, content_bytes, deadline,
                    retention=retention, source_label=source_label, version=version)
 
 
-def _submit(core, request_id, *, kind, content_bytes, deadline, retention, source_label, version):
+def _submit(core, request_id, *, kind, content_bytes, deadline, retention, source_label, version,
+            ocr_reference=None):
     _check_enabled(core)
     if not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
         raise ValueError("invalid request_id")
@@ -166,6 +180,7 @@ def _submit(core, request_id, *, kind, content_bytes, deadline, retention, sourc
         "retention": retention,
         "source_label": source_label,
         "version": version,
+        **({"ocr_reference": ocr_reference} if kind == "png" else {}),
         **({kind+"_base64": base64.b64encode(content_bytes).decode("ascii")} if kind in BINARY
            else {"text": content_bytes.decode("utf-8")}),
         **({"temporary_request": request_id} if retention == "temporary_study" else {}),
@@ -320,7 +335,7 @@ def read_record(db, path, row, spec):
                 key = info["kind"] + "_evidence"
                 info[key] = extracted[key]
                 if row["state"] == "accepted":
-                    _reader(info["kind"]).verify(original_bytes(body), info["units"], info[key])
+                    _verify_binary(body, info["units"], info[key])
         if row["state"] == "accepted":
             _check_acceptance(db, task, info["attempt"], artifact["digest"], output, info.get("unit_count"))
     return info
@@ -354,13 +369,18 @@ def _record_rejection(core, ticket, pin, session):
                   "parser_rejected", receipt)
 
 
-def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), trusted_xlsx=frozenset(), expected_revision=None):
+def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), trusted_xlsx=frozenset(),
+            trusted_png=None, expected_revision=None):
     _check_enabled(core)
     info = inspect(core.path, task)
     if info["revision"] < 1 or info["state"] not in ("queued", "waiting_resource"):
         raise PermissionError("execution refused")
     raw_env = _read(_obj_path(core.path, "inputs", info["input_hash"]), info["input_hash"])
     pin = parser_pin(info["kind"])
+    if info["kind"] == "png":
+        source = json.loads(raw_env)
+        if not _reader("png").matches(trusted_png, original_bytes(source), source["ocr_reference"]):
+            raise PermissionError("PNG or reference no longer offered")
     if info["kind"] in OFFICE:
         reader = _reader(info["kind"])
         offered = trusted_xlsx if info["kind"] == "xlsx" else trusted_docx
@@ -383,8 +403,14 @@ def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), trusted_
         envelope = json.loads(raw_env)
         data = original_bytes(envelope)
         try:
-            units = file_parsers.worker_extract(envelope["kind"], data)
             extra = {}
+            if envelope["kind"] == "png":
+                if not core.dispatch_current(ticket, NODE, pin):
+                    raise PermissionError("OCR attempt no longer authorized")
+                units, extra["png_evidence"] = _reader("png").observe(
+                    data, envelope["ocr_reference"], trusted_png.directory)
+            else:
+                units = file_parsers.worker_extract(envelope["kind"], data)
             if envelope["kind"] in OFFICE:
                 if not core.dispatch_current(ticket, NODE, pin):
                     raise PermissionError("Office attempt no longer authorized")
@@ -410,12 +436,18 @@ def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), trusted_
         raise
 
 
+def _verify_binary(body, units, evidence):
+    kind = body["kind"]
+    expected = (body["ocr_reference"],) if kind == "png" else ()
+    _reader(kind).verify(original_bytes(body), units, evidence, *expected)
+
+
 def _verify_original_units(path, info):
     """Check logical units against the original text or independent extraction receipt."""
     raw = _read(_obj_path(path, "inputs", info["input_hash"]), info["input_hash"])
     if info["kind"] in BINARY:
         kind = info["kind"]
-        return _reader(kind).verify(original_bytes(json.loads(raw)), info["units"], info[kind+"_evidence"])
+        return _verify_binary(json.loads(raw), info["units"], info[kind+"_evidence"])
     text = json.loads(raw)["text"].removeprefix("\ufeff")
     if info["kind"] in ("txt", "md"):
         key = "line"
@@ -835,7 +867,7 @@ def cite(path, task, *, index, input_hash, artifact_digest):
             original = json.loads(unit["text"])
         elif doc["kind"] == "docx":
             original = json.loads(unit["text"]) if unit["location"]["kind"] == "table_row" else unit["text"]
-        elif doc["kind"] == "pdf":
+        elif doc["kind"] in ("pdf", "png"):
             original = unit["text"]
         elif doc["kind"] == "csv":
             reader = csv.reader(io.StringIO(text, newline=""), strict=True)
@@ -930,10 +962,13 @@ def _offered(path, doc, offers):
         return False
     ref = doc["input_hash"]
     envelope = json.loads(_read(_obj_path(path, "inputs", ref), ref))
+    if kind == "png":
+        return _reader(kind).matches(offers[kind], original_bytes(envelope), envelope["ocr_reference"])
     return digest(original_bytes(envelope)) in offers[kind]
 
 
-def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), trusted_xlsx=frozenset()):
+def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), trusted_xlsx=frozenset(),
+            trusted_png=None):
     if type(args) is not dict:
         raise ValueError("invalid command")
     op = args.get("operation")
@@ -973,7 +1008,21 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             raise PermissionError("Office file not offered by host")
         return _submit(core, args["request"], kind=kind, content_bytes=data, deadline=args["deadline"],
                        source_label=args["source_label"], version=args["version"], retention="long_term")
-    offers = {"pdf": trusted_pdfs, "docx": trusted_docx, "xlsx": trusted_xlsx}
+    offers = {"pdf": trusted_pdfs, "docx": trusted_docx, "xlsx": trusted_xlsx, "png": trusted_png}
+    if op == "submit_png":
+        _fields(args, "request", "source_label", "version", "deadline", "png_base64")
+        encoded = args["png_base64"]
+        if not trusted_png or type(encoded) is not str or len(encoded) > 4*((MAX_DOC_BYTES+2)//3):
+            raise PermissionError("PNG not offered")
+        data = base64.b64decode(encoded, validate=True)
+        reader = _reader("png")
+        reader.dimensions(data)
+        ref = trusted_png.expected()
+        if not reader.matches(trusted_png, data, ref):
+            raise PermissionError("different PNG")
+        return _submit(core, args["request"], kind="png", content_bytes=data, deadline=args["deadline"],
+                       source_label=args["source_label"], version=args["version"], retention="long_term",
+                       ocr_reference=ref)
     if op == "submit_pdf":
         _fields(args, "request", "source_label", "version", "deadline", "pdf_base64")
         encoded = args["pdf_base64"]
@@ -1026,6 +1075,8 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             if args["summary"] is not True:
                 raise ValueError("expected summary")
             extras = {}
+            if trusted_png:
+                extras["png_offered"] = _reader("png").available()
             if trusted_xlsx:
                 from . import xlsx_text
                 extras["xlsx_offered"] = xlsx_text.available()
@@ -1040,7 +1091,7 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
             for doc in _records(path):
                 if doc["kind"] in BINARY and doc["state"] in ("waiting_authorization", "queued", "waiting_resource"):
                     doc["host_offered"] = _offered(path, doc, offers)
-                for key in ("units", "abstract_note", "pdf_evidence", "docx_evidence", "xlsx_evidence"):
+                for key in ("units", "abstract_note", "pdf_evidence", "docx_evidence", "xlsx_evidence", "png_evidence"):
                     doc.pop(key, None)
                 references[doc["input_hash"]] += 1
                 documents.append(doc)
@@ -1101,7 +1152,7 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
         expected = args.get("revision", 1)
         integer(expected)
         return execute(core, args["task"], trusted_pdfs=trusted_pdfs, trusted_docx=trusted_docx, trusted_xlsx=trusted_xlsx,
-                       expected_revision=expected)
+                       trusted_png=trusted_png, expected_revision=expected)
     if op == "review":
         _fields(args, "task", "attempt", "artifact_digest", "expected_units", "accept", "confirmed")
         return review(
