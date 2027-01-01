@@ -1,4 +1,5 @@
 """Show archived CJK transcription gaps at review and after a detached reopen."""
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -48,6 +49,26 @@ def main():
                     expect(panel.get_by_text(before, exact=True)).to_be_visible()
                     expect(panel).to_contain_text("已按参考核对空格")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                panel.get_by_label("我的记录", exact=True).fill("核对时间")
+                panel.get_by_label("已核实来源、类型与内容并同意长期保存").check()
+                panel.get_by_role("button", name="保存我的记录").click()
+                recall = panel.locator("#selectedRecall")
+                recall.locator("summary").click()
+                recall.get_by_role("checkbox").check()
+                recall.get_by_label("查找字词").fill(original)
+                recall.get_by_role("button", name="仅查所选").click()
+                expect(recall).to_contain_text("OCR 候选匹配")
+                notices = []
+                def approve(dialog):
+                    notices.append(dialog.message)
+                    dialog.accept()
+                page.once("dialog", approve)
+                with page.expect_download() as copy:
+                    recall.get_by_role("button", name="下载所选摘录").click()
+                assert "含 OCR 候选和原始识别行" in notices[0]
+                entry, = json.loads(copy.value.path().read_bytes())["records"]
+                assert entry["source"]["ocr_raw"] == before and entry["source"]["original"] == original
+                assert entry["source"]["location"]["spacing"] == "cjk_v1"
         finally:
             browser.close()
     print("V4_CJK_SPACING_OK processes=3")

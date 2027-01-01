@@ -806,7 +806,7 @@ function writingEditor(row, turn) {
     });
     const sources = writingSources.get(row.closest("#dialoguePanel"));
     if (sources && versions.some(v => !v.withdrawn)) {
-      panel.append(el("small", "可前往资料区勾选 1–8 条记录，再返回下载已保存版本与原文片段。不会改变正文或发给模型。"));
+      panel.append(el("small", "可前往资料区勾选 1–8 条记录，再返回下载已保存版本与来源摘录。不会改变正文或发给模型。"));
     }
     comparison(versions);
     for (const v of [...versions].reverse()) {
@@ -857,8 +857,9 @@ function writingEditor(row, turn) {
           return;
         }
         const refs = notes.map(n => ({id:n.id, expected:n.entry_digest}));
-        const names = notes.map(n => n.source_ref + " · " + n.citation.version + " · " + n.id.slice(0,8));
-        if (!confirm("下载已保存的" + label + "和以下记录及原文片段？不含未保存编辑。副本未加密，撤回不影响副本。\n" +
+        const names = notes.map(n => n.source_ref + " · " + n.citation.version + " · " + n.id.slice(0,8) +
+          (n.citation.location.kind === "ocr_candidate" ? " · OCR 候选文字，含原始识别行" : ""));
+        if (!confirm("下载已保存的" + label + "和以下记录及来源摘录？不含未保存编辑。副本未加密，撤回不影响副本。\n" +
             names.join("\n"))) return;
         try {
           const packet = await call("export", {id:v.id, refs, confirmed:true});
@@ -2622,13 +2623,14 @@ async function documentsPanel(list) {
       output.append(el("small", "命中 " + data.hits.length + " / " + refs.length + " 条所选记录"));
       for (const hit of data.hits) {
         const src = hit.source;
-        const labels = hit.fields.map(f => f === "note" ? "记录" : "原文").join("和");
+        const sourceKind = src.location.kind === "ocr_candidate" ? "OCR 候选" : "原文";
+        const labels = hit.fields.map(f => f === "note" ? "记录" : sourceKind).join("和");
         output.append(el("strong", noteKinds[hit.kind] + " · " + labels + "匹配"),
           el("p", hit.content), el("small", src.source_label + " · " + src.version + " · " + locationName(src.location)),
           el("p", JSON.stringify(src.original)), el("p", "原件 SHA-256 " + src.content_digest));
       }
     });
-    box.append(el("small", "导出包含所选有效记录的当前正文和对应原文片段，忽略查找词。仅供本人离线使用，未加密，撤回不会删除副本。"));
+    box.append(el("small", "导出包含所选有效记录的当前正文和来源摘录，忽略查找词。图片摘录是 OCR 候选，含原始识别行，不含图片。仅供本人离线使用，未加密，撤回不会删除副本。"));
     const copy = input(box, "选择本机摘录副本核对", "file");
     copy.accept = ".json";
     async function bundle(checkOnly, restore=false) {
@@ -2644,7 +2646,9 @@ async function documentsPanel(list) {
         output.textContent = "请先选择不超过 512 KiB 的摘录副本，文件内容不会上传。";
         return;
       }
-      if (!checkOnly && !confirm("下载所选 " + refs.length + " 条记录及其原文片段？副本未加密，撤回不影响副本。")) return;
+      const includesOCR = picks.some(p => p.check.checked && p.note.citation.location.kind === "ocr_candidate");
+      if (!checkOnly && !confirm("下载所选 " + refs.length + " 条记录及其来源摘录？" +
+          (includesOCR ? "含 OCR 候选和原始识别行，不含图片。" : "") + "副本未加密，撤回不影响副本。")) return;
       try {
         if (restore) {
           const packet = JSON.parse(await file.text());
@@ -2671,7 +2675,8 @@ async function documentsPanel(list) {
           return;
         }
         if (checkOnly) {
-          output.textContent = same ? "副本与当前所选记录及原文片段一致。" : "副本不一致，请核查选择、修订与文件内容。";
+          output.textContent = same ? (includesOCR ? "副本与当前所选记录及来源摘录一致，含 OCR 候选。" :
+            "副本与当前所选记录及原文片段一致。") : "副本不一致，请核查选择、修订与文件内容。";
           return;
         }
         const link = el("a", "");

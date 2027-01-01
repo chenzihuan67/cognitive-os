@@ -2011,6 +2011,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 01,06,07,08,09,10,15,19,33,34,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10n / 09i · 文字成果和摘录副本标明图片来源
+
+文字成果导出标明 OCR 候选，核对空格的行同时附原始识别行。记录检索和副本确认提示区分来源。test_v4_png_text 与 test_v4_writing 首次 14 通过、1 例夹具未关闭工作台即冷备被拒，按原有规则关闭后原失败用例通过。Chromium v4_cjk、v4_writing 和 v4_documents 通过，含摘录原始行与来源核对，未向模型发送资料。
+
+关联原需求 06,07,08,09,10,15,16,19,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 64c284c2ca671021a01ab747906222ce91302a20。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60 R23 独立副本验证 R22 后改动，排查遗漏的原件和冷恢复路径。
+上一笔已回读提交 c0b3dd366edb9bcf7da1a4713b9e76f76a494018。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34/39 排查重建标注后旧训练上下文改写混入另测，R23 在 c0b3dd3 独立运行。

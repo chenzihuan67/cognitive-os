@@ -142,9 +142,14 @@ def _with_sources(path, ref, excerpts):
             raise PermissionError("note changed during export")
         source = record["source"]
         location = json.dumps(source["location"], ensure_ascii=False, sort_keys=True)
+        quote = "原文片段"
+        if source["location"].get("kind") == "ocr_candidate":
+            quote = "OCR 候选文字，请对照原图"
+            if "ocr_raw" in source:
+                quote = "原始识别行  " + json.dumps(source["ocr_raw"], ensure_ascii=False) + "\n核对空格后的 OCR 候选文字，请对照原图"
         lines.extend(["", f"[{index}] {source['source_label']} · {source['version']} · {location}",
                       "本人" + kinds[record["kind"]] + "  " + json.dumps(record["content"], ensure_ascii=False),
-                      "原文片段  " + json.dumps(source["original"], ensure_ascii=False),
+                      quote + "  " + json.dumps(source["original"], ensure_ascii=False),
                       "记录版本 SHA-256 " + note["entry_digest"],
                       "原件 SHA-256 " + source["content_digest"]])
     payload = "\n".join(lines) + "\n"

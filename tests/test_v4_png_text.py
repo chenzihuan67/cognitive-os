@@ -163,6 +163,39 @@ class UnifiedPNG(unittest.TestCase):
         anchor = instance_archive.build(self.config.parent, self.root / "cold")
         instance_archive.build(self.root / "cold", self.root / "restore", anchor)
 
+    def test_attached_source_is_not_presented_as_verbatim_original_text(self):
+        from base64 import b64encode
+        from cognitive_os.task_core import cognition, document_domain as docs
+        from cognitive_os import instance_archive
+        from tests.test_v4_compare import answer, enable_pair, lab, MODEL
+        with lab() as env:
+            enable_pair(env)
+            response = answer(env, MODEL)
+            env.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+            self.app = env.app
+            raw, original = archived_sample("chi_sim")
+            self.args.update(png_base64=b64encode(raw).decode())
+            task = self.prepare(png.Offer(digest(raw), "chi_sim", digest(original.encode()), Path(DATA), True))
+            done = self.post(operation="execute", task=task, revision=1)
+            self.review(done, True)
+            hit, = docs.search(env.core.path, original)
+            note = cognition.command(env.core.path, dict(operation="record", kind="opinion",
+                content="check currency", confirmed=True,
+                **{k: hit[k] for k in ("task", "index", "input_hash", "artifact_digest")}))
+            version = env.post("writing_save", **response, previous=None, previous_withdrawn=False,
+                               text="公开记录", confirmed=True)
+            refs = [dict(id=note["id"], expected=note["entry_digest"])]
+            env.app.dialogue_engine = None
+            data = env.post("writing_export", **response, id=version["id"], refs=refs, confirmed=True)
+            self.assertEqual(digest(data["payload"].encode()), data["digest"])
+            self.assertNotIn("原文片段", data["payload"])
+            for part in ("OCR 候选文字", "原始识别行", done["png_evidence"]["result"]["lines"][0]["text"],
+                         original, digest(raw), "check currency"):
+                self.assertIn(part, data["payload"])
+            self.assertEqual(len(env.calls), 1)
+            env.close_http()
+            instance_archive.build(env.config.parent, env.root / "cold")
+
     def test_changed_offer_then_wrong_reference_cannot_enter_search(self):
         from cognitive_os.task_core import document_domain as docs
         wrong = png.Offer(self.offer.source, "eng", "0"*64, Path(DATA))
