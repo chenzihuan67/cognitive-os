@@ -496,6 +496,37 @@ class Retrieval(unittest.TestCase):
             self.assertTrue(check["nearest"])
             self.assertFalse(check["automatic_application"])
 
+    def test_past_originals_cannot_be_recycled_as_holdouts_after_restart(self):
+        rule = self.post(**self.args)
+        rows = []
+        for i, text in enumerate(("ranking index", "ranking query", "红外信号", "红外光谱",
+                                  "zebra", "zebra", "ranking today")):
+            task = self.accept(f"doc{i}", "IR " + text)
+            doc = docs.inspect(self.core.path, task)
+            rows.append(dict(task=task, index=0, artifact_digest=doc["artifact_digest"], relevant=i < 2))
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for size in (5, 4):
+            saved = self.post(operation="start_sample", reason="建立", confirmed=True, labels=rows[:size], **ref)
+            ref["expected"] = saved["entry_digest"]
+            if size == 5:
+                stopped = self.post(operation="stop_feedback", reason="重建", confirmed=True, **ref)
+                ref["expected"] = stopped["entry_digest"]
+        snapshot = self.post(operation="compare_alias", **ref)
+        with self.assertRaisesRegex(PermissionError, "previous training"):
+            self.post(operation="evaluate_alias", sample_digest=snapshot["sample_digest"], evaluation=[rows[4]], **ref)
+        for row in rows[4:6]:
+            with self.assertRaisesRegex(PermissionError, "previous training"):
+                self.post(operation="evaluate_sample", evaluation=[row], **ref)
+            doc = docs.inspect(self.core.path, row["task"])
+            with self.assertRaisesRegex(PermissionError, "previous training"):
+                self.post(operation="evaluate_hit", input_hash=doc["input_hash"], **row, **ref)
+        self.assertEqual(self.post(operation="evaluate_sample", evaluation=[rows[6]], **ref)["evaluated"], 1)
+        goal = self.post(operation="goal_create", content="检查 zebra", exit_rule="核对后停止",
+                         confirmed=True, reason="另测")
+        result = self.post(operation="next_example", goal=goal["id"], goal_digest=goal["entry_digest"],
+                           focus="zebra", **ref)
+        self.assertIsNone(result["candidate"])
+
     def test_evaluate_selection_disjoint_from_current_sample_in_large_library(self):
         from unittest.mock import patch
         rule = self.post(**self.args)

@@ -1685,7 +1685,7 @@ async function documentsPanel(list) {
     for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term +
       " · " + n.content.slice(0, 32) + " · " + n.id.slice(0, 8);
     const select = options(box, "本处使用的标注", choices);
-    box.append(el("small", "可先独立判断这一处，再核对各方法结果。即使整库对照超限也可核对。核对本身不保存。只有另行确认补标，才会写入新版。"));
+    box.append(el("small", "可先独立判断这一处，再核对各方法结果。即使整库对照超限也可核对。评估排除此解释历版训练原件。核对本身不保存。只有另行确认补标，才会写入新版。"));
     const truth = options(box, "本处独立判断", {skip:"仅查看建议", yes:"相关", no:"误中"});
     const message = el("small", "");
     message.setAttribute("aria-live", "polite");
@@ -2159,7 +2159,7 @@ async function documentsPanel(list) {
   if (sampleRules.length) {
     sampleBox.hidden = false;
     sampleBox.append(el("summary", "手选原件建立标注组或另测"), el("small",
-      "先选解释，再检索原文、核对原件并暂选判断。只选包含别名且不含原词的长期资料，排除定义原件，最多 20 份，原件和上下文须不同。新建时相关和误中各至少两份。另测只排除当前训练组，过往用过的样本仍可能混入，请自行核实来源。刷新会清空暂选。"));
+      "先选解释，再检索原文、核对原件并暂选判断。只选包含别名且不含原词的长期资料，排除定义原件，最多 20 份，原件和上下文须不同。新建时相关和误中各至少两份。另测排除此解释各版训练原件。请另核实同源改写和其他解释的用例。刷新会清空暂选。"));
     const choices = {"":"请选择解释"};
     for (const n of sampleRules) choices[n.id] = (n.feedback ? "另测 · " : "新建 · ") + n.retrieval.alias + " · " + n.retrieval.term +
       " · " + n.content.slice(0,32) + " · " + n.id.slice(0,8);
@@ -2214,7 +2214,7 @@ async function documentsPanel(list) {
           expected:note.entry_digest, evaluation});
         showEvaluation(message, score, reviewed, evaluation);
       } catch {
-        message.textContent = "另测未完成，请排除定义、训练或重复原件，检查上下文和标注版本。";
+        message.textContent = "另测未完成，请排除定义、历版训练或重复原件，检查上下文和标注版本。";
       }
     });
     button(training, "保存手选标注组", async () => {
@@ -2788,7 +2788,7 @@ async function documentsPanel(list) {
           row.append(reused);
           const next = el("details", "");
           next.append(el("summary", "按目标找待复核样本"), el("small",
-            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。排除定义和训练原件后，最多核对 20 处含该词的别名新命中。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录，核对原件后可单独补标。"));
+            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。排除定义和历版训练原件后，最多核对 20 处含该词的别名新命中。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录，核对原件后可单独补标。"));
           const choices = {"":"请选择有效目标"};
           for (const g of goals) if (g.status === "active") choices[g.id] = g.content;
           const target = options(next, "复核目标", choices);
@@ -2934,7 +2934,7 @@ async function documentsPanel(list) {
               outcome.replaceChildren();
             };
             if (note.feedback) {
-              view.append(el("small", "独立评估只标未用于训练的原件，每份一条。只用已存标注逐份留出选方法，正确数相同沿用双字。请在查看预测前标注。"));
+              view.append(el("small", "独立评估只标此解释历版未用于训练的原件，每份一条。只用已存标注逐份留出选方法，正确数相同沿用双字。请在查看预测前标注。"));
               button(view, "评估已存标注的两种方法", async () => {
                 outcome.replaceChildren();
                 const snapshot = revision;

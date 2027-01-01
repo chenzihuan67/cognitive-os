@@ -456,7 +456,7 @@ def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None, d
     hits = {(h["task"], h["index"]): h for h in comparison["additional"]}
     result = _classify(item, hits, labels)
     if evaluation is not None:
-        result = _evaluate(item, hits, labels, evaluation, result)
+        result = _evaluate(path, item, hits, labels, evaluation, result)
 
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
@@ -468,7 +468,23 @@ def _select_method(baseline, words):
     return "words" if words["correct"] > baseline["correct"] else "bigrams"
 
 
-def _evaluate(item, hits, labels, evaluation, baseline):
+def _past_originals(db, path, item):
+    """Resolve originals trained on by this note but absent from its current sample."""
+    seen = {label["task"] for label in item["feedback"]["labels"]}
+    originals = set()
+    for version in reversed(item.get("edits", [])):
+        feedback = version.get("feedback")
+        if not feedback or all(label["task"] in seen for label in feedback["labels"]):
+            continue
+        prior = _frozen_hits(db, path, item, feedback["labels"], method=feedback["method"])
+        for (task, _), hit in prior.items():
+            if task not in seen:
+                originals.add(hit["content_digest"])
+                seen.add(task)
+    return originals
+
+
+def _evaluate(path, item, hits, labels, evaluation, baseline):
     """Select using saved labels only. Never feed evaluation labels back into fitting."""
     words = _classify(item, hits, labels, whole_words=True)
     selected = _select_method(baseline, words)
@@ -477,6 +493,13 @@ def _evaluate(item, hits, labels, evaluation, baseline):
     # Validate both representations, including cross-set duplicate features and documents.
     for mode in (False, True):
         _classify(item, hits, labels + evaluation, whole_words=mode, validate_only=True)
+    if any("feedback" in version for version in item.get("edits", [])):
+        with inspection.readonly(path) as db:
+            prior = _past_originals(db, path, item)
+            if prior:
+                verified = _frozen_hits(db, path, item, labels, method=CELL_METHOD, evaluation=evaluation)
+                if any(verified[r["task"], r["index"]]["content_digest"] in prior for r in evaluation):
+                    raise PermissionError("previous training original")
     # Rows follow the submitted order. The caller already has the source
     # references and text for this sample and need not receive them again.
     cases = [{} for _ in evaluation]
@@ -670,7 +693,7 @@ def _check_hit(path, item, args):
     result = _classify(item, hits, labels)
     if args["operation"] == "evaluate_hit":
         label = {k: args[k] for k in ("task", "index", "artifact_digest", "relevant")}
-        score = _evaluate(item, hits, labels, [label], result)
+        score = _evaluate(path, item, hits, labels, [label], result)
         if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
             raise PermissionError("suggestion changed")
         return dict(task=task, index=index, content_digest=identity, automatic_application=False,
@@ -703,9 +726,10 @@ def _next_example(path, item, args):
     labels = item["feedback"]["labels"]
     with inspection.readonly(path) as db:
         hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
+        prior = _past_originals(db, path, item)
     # Keep all verified training examples even if they do not contain the
     # goal phrase. Bound only the new alias-only matches in the chosen scope.
-    sample = _compare(path, item, focus=focus, excluded={h["content_digest"] for h in hits.values()})
+    sample = _compare(path, item, focus=focus, excluded=prior | {h["content_digest"] for h in hits.values()})
     if sample["truncated"]:
         raise ValueError("narrow the goal phrase")
     hits.update({(h["task"], h["index"]): h for h in sample["additional"]})
@@ -1019,7 +1043,7 @@ def command(path, args):
                     raise ValueError("missing evaluation")
                 with inspection.readonly(path) as db:
                     hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD, evaluation=evaluation)
-                score = _evaluate(item, hits, labels, evaluation, _classify(item, hits, labels))
+                score = _evaluate(path, item, hits, labels, evaluation, _classify(item, hits, labels))
                 if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
                     raise PermissionError("suggestion changed")
                 return score
