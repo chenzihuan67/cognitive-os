@@ -575,6 +575,63 @@ function showWritingDiff(result, bodies) {
 }
 
 const writingDrafts = new Map();
+const writingTerms = new WeakMap();
+
+function options(parent, name, values) {
+  const field = el("select", "");
+  field.setAttribute("aria-label", name);
+  for (const [id, label] of Object.entries(values)) {
+    const option = el("option", label);
+    option.value = id;
+    field.append(option);
+  }
+  parent.append(field);
+  return field;
+}
+
+function termCheck(review, prompt, saved, model) {
+  const writing = model === undefined;
+  const choices = {"":"请选择一组标注"};
+  for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term + " · " + n.id.slice(0,8);
+  const rule = options(review, writing ? "成果用词标注" : "对话用词标注", choices);
+  const result = el("small", "");
+  result.setAttribute("aria-live", "polite");
+  let serial = 0;
+  function invalidate() {
+    serial++;
+    result.textContent = "";
+  }
+  rule.onchange = invalidate;
+  prompt.addEventListener("input", invalidate);
+  if (writing) {
+    prompt.addEventListener("selectionchange", invalidate);
+  } else {
+    model.addEventListener("change", invalidate);
+  }
+  review.addEventListener("toggle", () => { if (!review.open) invalidate(); });
+  const fragment = () => writing ? prompt.value.slice(prompt.selectionStart, prompt.selectionEnd) : prompt.value;
+  button(review, writing ? "核对选段用词" : "核对输入框用词", async () => {
+    invalidate();
+    const stamp = serial;
+    const draft = fragment();
+    const note = saved.find(n => n.id === rule.value);
+    if (!note || !draft.trim() || [...draft].length > 1000 || (!writing && chatDraft.pending)) {
+      result.textContent = writing ? "请选择标注，并在正文中选中 1 至 1000 字。" : "请选择标注，并填写不超过 1000 字的未登记问题。";
+      return;
+    }
+    try {
+      const trial = await request("sourceNote", {operation:"check_draft", id:note.id,
+        expected:note.entry_digest, draft});
+      if (serial !== stamp || fragment() !== draft) return;
+      result.textContent = "本机试算 · " + draftAdvice(note, trial);
+    } catch {
+      if (serial === stamp && fragment() === draft)
+        result.textContent = "请核对标注是否仍有效，文字需包含别名且不含全称。未发送。";
+    }
+  });
+  review.append(result);
+}
+
 function writingEditor(row, turn) {
   const panel = el("div", "", "row");
   const call = (operation, args={}) => request("dialogueTask",
@@ -651,6 +708,14 @@ function writingEditor(row, turn) {
     notice.setAttribute("aria-live", "polite");
     panel.replaceChildren(el("strong", "文字成果 · " + versions.length + " 版"), notice, editor,
       el("small", "最多 32 KiB。未保存文字仅留本页，重载即清除。撤回停用本版读取、下载和续修。保留历史，已保存的衍生版本及下载文件不受影响。"));
+    const rules = writingTerms.get(row.closest("#dialoguePanel"));
+    if (rules?.length) {
+      const review = el("details", "");
+      review.append(el("summary", "用本机标注核对成果选段"),
+        el("small", "先选标注，再在正文中选中最多 1000 字。仅将选段交给本机核对，不调用模型、不改写或保存正文。"));
+      termCheck(review, editor, rules);
+      panel.append(review);
+    }
     button(panel, "保存文字新版本", async () => {
       if (base && !versions.some(v => v.id === base && !v.withdrawn)) {
         notice.textContent = "草稿所用版本已撤回。请读取有效版本或放弃本页编辑。";
@@ -712,7 +777,7 @@ function writingEditor(row, turn) {
         if (before !== editor.value || !editor.isConnected) return;
         editor.value = data.text;
         base = v.id;
-        editor.oninput();
+        editor.dispatchEvent(new Event("input"));
         notice.textContent = "从" + label + "继续编辑，保存将新增版本。";
       });
       button(block, "下载" + label + "正文", async () => {
@@ -1610,17 +1675,6 @@ async function documentsPanel(list) {
   }, "primary");
   const noteKinds = {interpretation:"解释", opinion:"意见", fact:"本人核实的事实"};
   const noteStates = {active:"有效", conflicting:"存在矛盾", unknown:"尚不确定", retracted:"已撤回", retired:"已退出"};
-  function options(parent, name, values) {
-    const field = el("select", "");
-    field.setAttribute("aria-label", name);
-    for (const [id, label] of Object.entries(values)) {
-      const option = el("option", label);
-      option.value = id;
-      field.append(option);
-    }
-    parent.append(field);
-    return field;
-  }
   function checkCitation(container, hit, citation) {
     const saved = available.filter(n => n.feedback && n.retrieval);
     if (!saved.length) return;
@@ -3379,44 +3433,13 @@ async function documentsPanel(list) {
   }
   const prompt = list.querySelector("#dialoguePromptInput");
   const saved = available.filter(n => n.retrieval && n.feedback);
+  const dialogue = list.querySelector("#dialoguePanel");
+  if (dialogue && saved.length) writingTerms.set(dialogue, saved);
   if (prompt && !prompt.readOnly && saved.length) {
     const review = el("details", "");
     review.append(el("summary", "发送前用本机标注核对用词"),
       el("small", "只在本机试算输入框的文字，最多 1000 字。不会登记轮次、发送资料、改写文字或切换模型。"));
-    const choices = {"":"请选择一组标注"};
-    for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term + " · " + n.id.slice(0,8);
-    const rule = options(review, "对话用词标注", choices);
-    const result = el("small", "");
-    result.setAttribute("aria-live", "polite");
-    let serial = 0;
-    function invalidate() {
-      serial++;
-      result.textContent = "";
-    }
-    rule.onchange = invalidate;
-    prompt.addEventListener("input", invalidate);
-    list.querySelector("#dialogueModelSelect").addEventListener("change", invalidate);
-    review.addEventListener("toggle", () => { if (!review.open) invalidate(); });
-    button(review, "核对输入框用词", async () => {
-      invalidate();
-      const stamp = serial;
-      const draft = prompt.value;
-      const note = saved.find(n => n.id === rule.value);
-      if (!note || !draft.trim() || [...draft].length > 1000 || chatDraft.pending) {
-        result.textContent = "请选择标注，并填写不超过 1000 字的未登记问题。";
-        return;
-      }
-      try {
-        const trial = await request("sourceNote", {operation:"check_draft", id:note.id,
-          expected:note.entry_digest, draft});
-        if (serial !== stamp || prompt.value !== draft) return;
-        result.textContent = "本机试算 · " + draftAdvice(note, trial);
-      } catch {
-        if (serial === stamp && prompt.value === draft)
-          result.textContent = "请核对标注是否仍有效，问题需包含别名且不含全称。未发送。";
-      }
-    });
-    review.append(result);
+    termCheck(review, prompt, saved, list.querySelector("#dialogueModelSelect"));
     prompt.parentElement.after(review);
   }
   list.append(card);

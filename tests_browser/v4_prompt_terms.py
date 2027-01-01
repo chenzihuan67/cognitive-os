@@ -4,7 +4,7 @@ import os
 from playwright.sync_api import expect, sync_playwright
 
 from cognitive_os.task_core import document_domain as docs
-from tests.test_v4_compare import MODEL, OTHER, enable_pair, lab
+from tests.test_v4_compare import MODEL, OTHER, answer, enable_pair, lab
 from tests.test_v4_retrieval import Retrieval
 
 
@@ -26,6 +26,7 @@ def main():
             labels.append(dict(task=task, index=0, artifact_digest=record["artifact_digest"], relevant=i < 2))
         saved = note(operation="start_sample", id=rule["id"], expected=rule["entry_digest"],
                      labels=labels, reason="词义核对", confirmed=True)
+        accepted = answer(env, MODEL)
         browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
         try:
             page = browser.new_page(viewport={"width": 320, "height": 800})
@@ -54,19 +55,41 @@ def main():
             expect(panel).not_to_contain_text("本机试算 ·")
             click("核对输入框用词")
             expect(panel).to_contain_text("建议注明实际含义")
-            assert not env.calls and env.core.path.read_bytes() == before
+            assert len(env.calls) == 1 and env.core.path.read_bytes() == before
+            row = panel.locator('[data-dialogue-task="' + accepted["task"] + '"]')
+            click("打开文字成果")
+            editor = row.get_by_label("成果正文")
+            row.get_by_text("用本机标注核对成果选段").click()
+            row.get_by_label("成果用词标注").select_option(rule["id"])
+            text = question + " 信息检索 " + "长" * 1100
+            editor.fill(text)
+            click("核对选段用词")
+            expect(row).to_contain_text("在正文中选中")
+            editor.select_text()
+            click("核对选段用词")
+            expect(row).to_contain_text("在正文中选中")
+            editor.evaluate("(el,n) => el.setSelectionRange(0,n)", len(question))
+            click("核对选段用词")
+            expect(row).to_contain_text("可考虑写出全称")
+            expect(editor).to_have_value(text)
+            editor.fill(question)
+            expect(row).not_to_contain_text("本机试算 ·")
+            assert len(env.calls) == 1 and env.core.path.read_bytes() == before
             note(operation="stop_feedback", id=rule["id"], expected=saved["entry_digest"],
                  reason="撤回测试", confirmed=True)
             click("核对输入框用词")
             expect(panel).to_contain_text("请核对标注是否仍有效")
-            assert not env.calls
+            assert len(env.calls) == 1
+            editor.select_text()
+            click("核对选段用词")
+            expect(row).to_contain_text("请核对标注是否仍有效")
             prompt.fill(question)
             for name in ("登记对话轮次", "确认授权轮次", "执行本轮"):
                 click(name)
             expect(panel.locator("[data-dialogue-state=review]")).to_have_count(1)
             expect(choose).to_have_count(0)
-            assert len(env.calls) == 1 and env.calls[0]["model"] == OTHER + ":latest"
-            assert env.calls[0]["messages"] == [{"role": "user", "content": question}]
+            assert len(env.calls) == 2 and env.calls[-1]["model"] == OTHER + ":latest"
+            assert env.calls[-1]["messages"] == [{"role": "user", "content": question}]
         finally:
             browser.close()
     print("V4_PROMPT_TERMS_OK")
