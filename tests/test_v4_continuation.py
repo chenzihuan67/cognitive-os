@@ -596,6 +596,20 @@ class SessionPanel(OwnerFixture):
         for task in (private, unsigned):
             self.assertNotIn(task["task"], str(info))
         self.assertEqual(preview(project)["excluded"]["needs_authorization"], 1)
+        def inspect_excluded(expected=200, **changes):
+            args = dict(operation="exclusions", preview=info["preview"], page=1, project=None, detail_page=1)
+            return self.web(dict(args, **changes), expected=expected, action="ownerSession")
+        self.assertEqual(inspect_excluded(), dict(page=1, pages=1, items=[
+            dict(task=unsigned["task"], state="waiting_authorization", reason="needs_authorization")]))
+        for invalid in (dict(project=project), dict(detail_page=True), dict(detail_page=2),
+                        dict(page=2), dict(tasks=[]), dict(preview="0"*64)):
+            inspect_excluded(400, **invalid)
+        with patch("time.time", return_value=self.until+1), patch("cognitive_os.task_core.session_panel.PAGE_SIZE", 1):
+            inspect_excluded(400)
+            expired_token = preview()["preview"]
+            pages = [inspect_excluded(preview=expired_token, detail_page=n) for n in (1, 2)]
+            self.assertEqual([p["items"][0]["task"] for p in pages], [unsigned["task"], approved["task"]])
+            self.assertTrue(all(p["pages"] == 2 and p["items"][0]["reason"] == "expired_tasks" for p in pages))
         with patch.object(local, "pin", return_value="0"*64):
             blocked = preview()
             self.assertEqual((blocked["total"], blocked["excluded"]["needs_authorization"]), (0, 2))

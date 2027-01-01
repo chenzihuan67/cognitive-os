@@ -3969,6 +3969,37 @@ function ownerSessionPanel(list, state, project) {
         .map(([key, label]) => label + " " + data.excluded[key]);
       if (excluded.length) selection.append(el("small", (project ? "当前项目" : "未归入项目的计算") +
         "未列入候选的任务 · " + excluded.join("，") + "。请在任务记录中逐项核对。"));
+      if (excluded.length) {
+        const report = el("div", "", "row");
+        report.setAttribute("aria-live", "polite");
+        const read = detail_page => call({operation:"exclusions", project, page, preview:data.preview, detail_page});
+        const stale = () => report.replaceChildren(el("small", "预览或原单未能核对，请重新查看可续领计算。"));
+        async function explain(n) {
+          report.replaceChildren();
+          try {
+            const part = await read(n);
+            if (part.page !== n) throw Error();
+            report.append(el("small", "未入选原因 · 第 " + n + "/" + part.pages + " 页，只读核对。"));
+            for (const item of part.items) {
+              if (!/^[a-f0-9]{32}$/.test(item.task) || !Object.hasOwn(reasons, item.reason)) throw Error();
+              report.append(el("small", reasons[item.reason] + " · " + item.task));
+              button(report, "定位未入选原单 " + item.task.slice(0, 8), async () => {
+                try {
+                  const fresh = await read(n);
+                  const target = rows.querySelector('[data-calculation="' + item.task + '"]');
+                  if (target?.dataset.state !== item.state || !fresh.items.some(t => t.task === item.task &&
+                      t.state === item.state && t.reason === item.reason)) throw Error();
+                  focusSection(target);
+                } catch { stale(); }
+              });
+            }
+            if (n > 1) button(report, "上一页原因", () => explain(n-1));
+            if (n < part.pages) button(report, "下一页原因", () => explain(n+1));
+          } catch { stale(); }
+        }
+        button(selection, "核对未入选原因", () => explain(1));
+        selection.append(report);
+      }
       if (data.unresolved) {
         message.textContent = "存在未结束或效果待核实的任务，请先核对。";
         return;

@@ -50,9 +50,15 @@ def _preview(session, path, project, page, previous):
                 entry["risk"] = ("deadline" if info["deadline"] <= retry_at else
                                  "grant" if info["until"] <= retry_at else "none")
             items.append(entry)
-    payload = [session.identity, previous, project, package["package_digest"], quota["remaining"], page, pages, items]
+    held = {task: reason for reason, tasks in actions.items() if reason != "resumable_tasks"
+            for task in tasks if task in scope}
+    held.update(dict.fromkeys(candidates.difference(eligible), "unavailable"))
+    details = [dict(task=item["task"], state=item["state"], reason=held[item["task"]])
+               for item in package["pending_pool"] if item["task"] in held]
+    payload = [session.identity, previous, project, package["package_digest"], quota["remaining"],
+               page, pages, items, details]
     token = digest(json.dumps(payload, sort_keys=True).encode())
-    return package, dict(items=items, excluded=excluded, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
+    return package, details, dict(items=items, excluded=excluded, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
                          next_unit_seconds=quota["next_unit_seconds"], remaining=quota["remaining"], window_seconds=quota["window_seconds"])
 
 
@@ -108,6 +114,8 @@ def command(session, path, args):
         return dict(batch=batch, items=items)
     if op == "preview":
         _fields(args, "project", optional=("page",))
+    elif op == "exclusions":
+        _fields(args, "project", "preview", "page", "detail_page")
     elif op == "wake":
         _fields(args, "project", "preview", "tasks", "confirmed", optional=("page",))
     else:
@@ -116,9 +124,16 @@ def command(session, path, args):
     if status["stopped"] or status["busy"]:
         raise PermissionError("session unavailable")
     previous = status.get("batch")
-    package, preview = _preview(session, path, args["project"], args.get("page", 1), previous)
+    package, details, preview = _preview(session, path, args["project"], args.get("page", 1), previous)
     if op == "preview":
         return preview
+    if op == "exclusions":
+        page = args["detail_page"]
+        integer(page)
+        pages = (len(details) + PAGE_SIZE - 1) // PAGE_SIZE
+        if page > pages or args["preview"] != preview["preview"]:
+            raise PermissionError("stale or out-of-scope exclusion query")
+        return dict(page=page, pages=pages, items=details[(page-1)*PAGE_SIZE:page*PAGE_SIZE])
     tasks = args["tasks"]
     if (args["confirmed"] is not True or preview["preview"] != args["preview"]
             or type(tasks) is not list or not 1 <= len(tasks) <= preview["remaining"]
