@@ -5,10 +5,11 @@ from pathlib import Path
 import sys
 
 from cognitive_os.task_core.offline_receipts import CODEX_REVISION
-from tests.test_v4_offline_receipts import codex_fixture, codex_full
+from tests.test_v4_offline_receipts import codex_fixture, codex_full, codex_metered
 
 
 PINNED = {
+    "ThreadTokenUsageUpdatedNotification.json": "aba4f6c7e4a19b2b842c08ee793b57000c07dafd57b922ad0d8e7c76609108c2",
     "AgentMessageDeltaNotification.json": "996e6c0ea65e57bed5a00f410b94381fe5ebf804333e5d00c2b6e6d47e5c55f6",
     "ItemCompletedNotification.json": "b99b263a2206f95bf5c855cff14801766d8c9582bea490a305e8d206210ac54a",
     "ItemStartedNotification.json": "df84d35dcdc3b47b880f36a0a64f11f9bbd8bfb35ff51702d4c83c1440384f75",
@@ -19,11 +20,12 @@ PINNED = {
 
 def main(folder):
     from jsonschema import Draft7Validator
-    names = {"turn/started": "TurnStarted", "item/started": "ItemStarted",
+    names = {"thread/tokenUsage/updated": "ThreadTokenUsageUpdated",
+             "turn/started": "TurnStarted", "item/started": "ItemStarted",
              "item/agentMessage/delta": "AgentMessageDelta", "item/completed": "ItemCompleted",
              "turn/completed": "TurnCompleted"}
     count = 0
-    for message in codex_fixture() + codex_full():
+    for message in codex_fixture() + codex_full() + codex_metered():
         path = folder / (names[message["method"]] + "Notification.json")
         raw = path.read_bytes().rstrip()
         if sha256(raw).hexdigest() != PINNED[path.name]:

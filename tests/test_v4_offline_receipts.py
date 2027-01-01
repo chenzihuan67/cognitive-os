@@ -34,9 +34,47 @@ def codex_full():
     return records
 
 
+def codex_metered():
+    records = codex_full()
+    last = dict(inputTokens=80, cachedInputTokens=50, outputTokens=30,
+                reasoningOutputTokens=20, totalTokens=110)
+    usage = dict(last=last, total=dict(last, inputTokens=120, cacheWriteInputTokens=4, totalTokens=150),
+                 modelContextWindow=8192)
+    records.insert(-1, dict(method="thread/tokenUsage/updated",
+                            params=dict(threadId="thread", turnId="turn", tokenUsage=usage)))
+    return records
+
+
 class Codex(unittest.TestCase):
     def read(self, raw):
         return replay.codex(raw, thread_id="thread", turn_id="turn")
+
+    def test_thread_usage_is_scoped_and_never_billed_or_summed(self):
+        events = codex_metered()
+        result = self.read(encode(events))
+        self.assertEqual(result["reported_usage"]["last"]["totalTokens"], 110)
+        self.assertEqual(result["reported_usage"]["total"]["totalTokens"], 150)
+        self.assertIsNone(result["actual_cost"])
+        self.assertNotIn("reported_usage", self.read(encode(codex_full())))
+        self.assertEqual(result["text_digest"], self.read(encode(codex_full()))["text_digest"])
+        for pos in (2, 3, 4):
+            sample = codex_metered()
+            sample.insert(pos, sample.pop(-2))
+            self.assertEqual(self.read(encode(sample))["reported_usage"], result["reported_usage"])
+        for bad in (events[:-1]+events[-2:], events+[events[-2]], events[:1]+[events[-2]]+events[1:-2]+events[-1:]):
+            with self.assertRaises(ValueError):
+                self.read(encode(bad))
+        for change in (dict(turnId="other"), dict(threadId="other"), dict(tokenUsage={}), dict(extra={})):
+            sample = codex_metered()
+            sample[-2]["params"].update(change)
+            with self.assertRaises(ValueError):
+                self.read(encode(sample))
+        for field, value in (("inputTokens", True), ("totalTokens", -1), ("other", 3),
+                             ("cacheWriteInputTokens", 1<<63), ("cachedInputTokens", "0")):
+            sample = codex_metered()
+            sample[-2]["params"]["tokenUsage"]["last"][field] = value
+            with self.assertRaises(ValueError):
+                self.read(encode(sample))
 
     def test_text_notification_receipt_only(self):
         records = codex_fixture()

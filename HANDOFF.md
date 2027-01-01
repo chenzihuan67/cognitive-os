@@ -1729,6 +1729,12 @@ generate 与 chat 在驻留检查返回后、实际发送正文前再次核对�
 
 关联原需求 08,15,23,25,27,28,30,33,34,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-18d / 21d · Codex 用量通知
+
+核对固定 cfbdbdcc 的 ServerNotification.ts 方法与新增 ThreadTokenUsageUpdatedNotification.json 摘要。限一次同线程同回合通知，分列 last 与 total，无记录不补零，拒绝错位、重复及非法计数。离线 15 项通过，固定上游六种通知三组 19 条经 Draft7 校验，前置检查通过。仅报告归档内计数，不核实实际服务或费用。
+
+关联原需求 18,24,25,26,31,42,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 cbb21aab8f22d78c06ee09a360a1d69cbc2cd09b。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18/20 官方固定离线样本与回执可核查性。
+上一笔已回读提交 fddc59b3432be88dfd65797ed81183b094ba8f61。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。接续 20 Claude SDK 消息与结果用量分开核对。

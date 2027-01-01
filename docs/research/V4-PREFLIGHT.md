@@ -103,6 +103,8 @@ python3 -B -S -m cognitive_os.task_core.offline_receipts \
 
 每侧可另带完整 event_refs，Codex 使用 client_turn_id、root_turn_id、item_id，Claude 使用 assistant_uuid、result_uuid。缺少该组时对应回执 event_refs_checked 为 false。格式及样本以 tests/test_v4_offline_receipts.py 为准。
 
+Codex 可在 item/started 后、turn/completed 前带一次 thread/tokenUsage/updated。按同一线程和回合核对，reported_usage 原样分列 last 与 total，不累加、不推算费用。缺失不补零。固定 [v2 schema](https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/codex-rs/app-server-protocol/schema/json/v2) 的六个通知文件可用 `python3 -B -m tests.probe_v4_codex_schema "$SCHEMA_V2"` 复核三组合成记录。
+
 退出码 0 仅表示记录可核对。检查 same_text 判断文本是否一致。一致也不代表真实投递或内容正确。delivery_verified 固定为 false，费用未知，无领取或验收权限。核对失败时无标准输出，先用新的账本状态检查任务变更，不自动执行。
 
 ### 统一任务冷备恢复演练

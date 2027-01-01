@@ -62,12 +62,36 @@ def _nonnegative_int64(value):
     return value
 
 
+def _codex_usage(event, thread, turn):
+    require(set(event) == {"method", "params"})
+    data = event["params"]
+    require(type(data) is dict and set(data) == {"threadId", "turnId", "tokenUsage"}
+            and data["threadId"] == thread and data["turnId"] == turn)
+    usage = data["tokenUsage"]
+    require(type(usage) is dict and set(usage) - {"modelContextWindow"} == {"total", "last"})
+    if usage.get("modelContextWindow") is not None:
+        _nonnegative_int64(usage["modelContextWindow"])
+    required = {"cachedInputTokens", "inputTokens", "outputTokens", "reasoningOutputTokens", "totalTokens"}
+    for key in ("last", "total"):
+        counts = usage[key]
+        require(type(counts) is dict and set(counts) - {"cacheWriteInputTokens"} == required)
+        for value in counts.values():
+            _nonnegative_int64(value)
+    return usage
+
+
 def codex(raw, *, thread_id, turn_id):
     """One app-server v2 notification slice, not a complete app-server session."""
     identifier(thread_id)
     identifier(turn_id)
     messages = frames(raw)
     require(len(messages) >= 4)
+    # One optional observation, never sum repeated cumulative counters.
+    usage = None
+    for index in range(2, len(messages)-1):
+        if messages[index].get("method") == "thread/tokenUsage/updated":
+            usage = _codex_usage(messages.pop(index), thread_id, turn_id)
+            break
 
     def params(index, method):
         obj = messages[index]
@@ -134,7 +158,10 @@ def codex(raw, *, thread_id, turn_id):
         require(opened["startedAt"] <= messages[1]["params"]["startedAtMs"] // 1000)
     if closed.get("completedAt") is not None:
         require(closed["completedAt"] >= messages[-2]["params"]["completedAtMs"] // 1000)
-    return receipt("codex-app-server-v2", CODEX_REVISION, raw, final.get("text"))
+    result = receipt("codex-app-server-v2", CODEX_REVISION, raw, final.get("text"))
+    if usage is not None:
+        result["reported_usage"] = usage
+    return result
 
 
 CLAUDE_REVISION = "6194733ee06e0a032d1c34afaafe0363d23aeb1e"
