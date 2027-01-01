@@ -12,6 +12,58 @@ class A10(TestCase):
         self.device = dict(name="NVIDIA GeForce RTX 3090", index=0, driver_version="550.12",
                            temperature_c=45, memory_total_mib=24576, memory_free_mib=0)
 
+    def test_seven_native_ids_resolve_without_execution_and_release_remains_separate(self):
+        import unittest
+        from pathlib import Path
+        with patch.object(probe.inventory, "probe_nvidia", side_effect=AssertionError), \
+                patch.object(unittest.TestLoader, "loadTestsFromName", side_effect=AssertionError), \
+                redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(probe.main(["--windows-plan"]), 0)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["e3"], "unverified")
+        self.assertFalse(report["release_test_run"])
+        self.assertEqual(len(report["checks"]), 6)
+        ids = {row["test"] for row in report["checks"]}
+        self.assertTrue(all(row["status"] == "not_run" for row in report["checks"]))
+        self.assertNotIn(report["release_only"], ids)
+        ids.add(report["release_only"])
+        self.assertEqual(len(ids), 7)
+        loader = unittest.TestLoader()
+        for name in ids:
+            suite = loader.loadTestsFromName(name)
+            self.assertEqual(loader.errors, [])
+            self.assertEqual([case.id() for case in suite], [name])
+        manual = (Path(__file__).resolve().parents[1] / "docs/research/E3-WINDOWS-3090-HANDOFF-A10.md").read_text()
+        for group in probe.WINDOWS:
+            self.assertIn("--windows-check " + group, manual)
+        self.assertIn(report["release_only"], manual)
+
+    def test_native_summary_distinguishes_skipped_failed_missing_and_passed(self):
+        import unittest
+        from types import SimpleNamespace
+        def skip():
+            raise unittest.SkipTest("private skip")
+        def fail():
+            raise AssertionError("private failure")
+        for func, status in ((skip, "skipped"), (fail, "failed"), (None, "unavailable"),
+                             (lambda: None, "passed")):
+            suite = unittest.TestSuite([unittest.FunctionTestCase(func)] if func else [])
+            with patch.object(probe, "sys", SimpleNamespace(platform="win32")), \
+                    patch.object(probe, "os", SimpleNamespace(name="nt")), \
+                    patch.object(unittest.TestLoader, "loadTestsFromName", return_value=suite) as load, \
+                    redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(probe.main(["--windows-check", "protection"]), int(status != "passed"))
+                load.assert_called_once_with(probe.WINDOWS["protection"][0])
+            report = json.loads(out.getvalue())
+            self.assertNotIn("private", out.getvalue())
+            self.assertEqual(report["checks"][0]["status"], status)
+            self.assertEqual(report["e3"], "unverified")
+        with patch.object(probe, "sys", SimpleNamespace(platform="linux")), \
+                patch.object(unittest.TestLoader, "loadTestsFromName", side_effect=AssertionError), \
+                redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(probe.main(["--windows-check", "jobs"]), 1)
+            self.assertTrue(all(r["status"] == "not_run" for r in json.loads(out.getvalue())["checks"]))
+
     def test_default_does_not_probe(self):
         with patch.object(probe.inventory, "probe_nvidia") as observe, redirect_stdout(io.StringIO()) as out:
             self.assertEqual(probe.main([]), 0)

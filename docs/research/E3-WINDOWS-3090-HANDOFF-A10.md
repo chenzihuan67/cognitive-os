@@ -39,6 +39,20 @@ python -B -m tests.probe_v4_a10 --probe-nvidia
 
 Windows 控制台用例须实际运行。在含中文及空格目录中通过 msvcrt.locking 只允许一个任务权威建库。锁持有进程退出后同一内核能重开，旧队列不能共存，冷备恢复后能读到原工作流。Linux spawn 仅为排练。硬件查询需实际核对 RTX 3090 型号、显存与温度，缺测值写未知。模拟 CSV 仅验证解析。
 
+#### 57c / 58n · R32 七项 Windows 跳过逐项复核
+
+先在开发副本运行 `python -B -m tests.probe_v4_a10 --windows-plan`。只列出六个测试标识和单独的发布环境专属项，不执行测试、不查询硬件。当前接力禁止操作真实 Windows。以下命令仅供未来获得对应授权的隔离 Windows 验收使用。按组核对条件，独立保存每次的提交号、输出和退出码。
+
+|范围|独立命令|执行条件|
+|---|---|---|
+|路径、托管只读入口、临时控制台| `python -B -m tests.probe_v4_a10 --windows-check entry` |允许临时目录、命令解释器与控制台。大小写敏感目录可能跳过路径测试。|
+|DPAPI| `python -B -m tests.probe_v4_a10 --windows-check protection` |仅系统保护接口与测试常量，不读真实凭据。|
+|Windows Job Object| `python -B -m tests.probe_v4_a10 --windows-check jobs` |单独允许在隔离进程验证内存、创建子进程与 CPU 上限，勿在生产机运行。|
+
+只有单组全部实际通过才返回 0。非 Windows、缺失、跳过和失败分别看 not_run、unavailable、skipped 和 failed。没有结果或进程异常中断一律记未核实。只归档脱敏状态，逐组通过也不代表 E3。
+
+第七项 `tests.test_ship.ShipTests.test_native_offline_preparation_stops_before_connector` 仅限原有专用发布验收环境，还涉及下载锁定依赖。此工具不执行它。保留阻塞，禁止通过改环境变量、触发发布或新增 CI 补数。
+
 ### 第二档（本机 Ollama 与 RTX 3090，当前阻塞）
 
 1. 新实例目录不能证明模型存储独占。先核实专用引擎、模型目录、环回端口、远端来源、标签、预期清单摘要、容量和网络授权。共享存储或存在同名未核对版本时停止。以下是待验结果，尚无一键执行链。
