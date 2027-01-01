@@ -4551,22 +4551,41 @@ function ownerSessionPanel(list, state, project) {
         if (page > 1) button(selection, "上一页计算", () => preview(page-1));
         if (page < data.pages) button(selection, "下一页计算", () => preview(page+1));
       }
+      const firstExpiry = Math.min(...data.items.map(entry => entry.until));
+      const expiry = entry => {
+        const localDate = sec => new Date(sec * 1000).toLocaleString();
+        const first = entry.until === firstExpiry ? "本页最早到期 · " : "";
+        return first + (entry.until === entry.deadline ? "任务与授权均至 " + localDate(entry.until) :
+          "授权至 " + localDate(entry.until) + " · 任务至 " + localDate(entry.deadline));
+      };
+      selection.append(el("small", "按本机时间显示。先到期的任务不会自动提前派发。"));
       if (!data.remaining) {
         message.textContent = "宿主预算已用完。若无新增消耗，预计 " + data.next_unit_seconds +
           " 秒后可再核对一个单位。不会自动重试。以下只读，到时请重新核对。";
         const risk = {deadline:"任务可能先到期", grant:"授权可能先到期", none:"预计届时仍在有效期内"};
         for (const entry of data.items) selection.append(el("small",
-          entry.values.join(" − ") + " · " + risk[entry.risk] + " · " + entry.task));
+          entry.values.join(" − ") + " · " + risk[entry.risk] + " · " + expiry(entry) + " · " + entry.task));
         return;
       }
       const choices = data.items.map(entry => {
         const label = el("label", "");
         const box = el("input", "");
         box.type = "checkbox";
-        label.append(box, " " + entry.values.join(" − ") + " · 授权第 " + entry.revision + " 版 · " + entry.task);
+        label.append(box, " " + entry.values.join(" − ") + " · 授权第 " + entry.revision + " 版 · " + expiry(entry) + " · " + entry.task);
         selection.append(label);
         return {task:entry.task, box};
       });
+      const tally = el("small", "");
+      tally.setAttribute("aria-live", "polite");
+      function updateTally() {
+        const count = choices.filter(c => c.box.checked).length;
+        const left = data.remaining - count;
+        tally.textContent = "已选 " + count + " 项，" + (left < 0 ? "超出预算 " + -left + " 项" :
+          "本页还可选 " + Math.min(left, choices.length-count) + " 项");
+      }
+      selection.append(tally);
+      for (const {box} of choices) box.onchange = () => { message.textContent = ""; updateTally(); };
+      updateTally();
       button(selection, "续领所选计算", async () => {
         const tasks = choices.filter(c => c.box.checked).map(c => c.task);
         if (!tasks.length || tasks.length > data.remaining) {

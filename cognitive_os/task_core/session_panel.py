@@ -45,10 +45,10 @@ def _preview(session, path, project, page, previous):
             info = cpu.inspect(path, task, project=project, db=db)
             if info.get("approved_pin") != pin:
                 raise PermissionError("program changed during preview")
-            entry = {key: info[key] for key in ("task", "values", "revision")}
+            entry = {key: info[key] for key in ("task", "values", "revision", "until", "deadline")}
             if not quota["remaining"]:
-                entry["risk"] = ("deadline" if info["deadline"] <= retry_at else
-                                 "grant" if info["until"] <= retry_at else "none")
+                entry["risk"] = ("none" if info["until"] > retry_at else
+                                 "grant" if info["until"] < info["deadline"] else "deadline")
             items.append(entry)
     held = {task: reason for reason, tasks in actions.items() if reason != "resumable_tasks"
             for task in tasks if task in scope}

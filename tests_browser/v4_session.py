@@ -81,11 +81,16 @@ def main():
                     checks = panel.get_by_role("checkbox")
                     expect(checks).to_have_count(4)
                     assert not checks.first.is_checked()
+                    expect(panel).to_contain_text("本页最早到期")
+                    expect(panel).to_contain_text("已选 0 项，本页还可选 2 项")
                     for i in range(3):
                         checks.nth(i).check()
+                    expect(panel).to_contain_text("已选 3 项，超出预算 1 项")
                     click("续领所选计算")
                     expect(panel).to_contain_text("不要超过剩余预算")
                     checks.nth(2).uncheck()
+                    expect(panel).to_contain_text("已选 2 项，本页还可选 0 项")
+                    expect(panel).not_to_contain_text("不要超过剩余预算")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     wakes = []
                     def lose(route):
@@ -193,6 +198,7 @@ def main():
             expect(panel.get_by_role("button", name="核对最近一批状态")).to_have_count(0)
             expect(panel).to_contain_text("宿主预算已用完。若无新增消耗，预计")
             expect(panel).to_contain_text("不会自动重试")
+            expect(panel).to_contain_text("本页最早到期")
             expect(panel).to_contain_text("未列入候选的任务 · 待验收 1")
             page.get_by_label("被减数").fill("83")
             click("核对未入选原因")

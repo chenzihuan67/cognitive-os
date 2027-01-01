@@ -522,7 +522,7 @@ class SessionPanel(OwnerFixture):
         owner = self.enterContext(OwnerSession(self.core.path, revision="a"*40, principal=principal))
         self.http.remote_access.app.owner_session = owner
         tasks = []
-        for i, (deadline, grant) in enumerate(((600, 600), (180, 180), (600, 180), (600, 600))):
+        for i, (deadline, grant) in enumerate(((600, 600), (180, 180), (600, 180), (600, 600), (240, 180))):
             info = self.web(dict(self.submit, request=str(i)*32, deadline=self.until-600+deadline))
             self.web(dict(operation="authorize", task=info["task"], fingerprint=info["fingerprint"],
                           pin=info["pin"], until=self.until-600+grant, confirmed=True))
@@ -531,6 +531,8 @@ class SessionPanel(OwnerFixture):
             return self.web(dict(operation="preview", project=None), action="ownerSession")
         initial = inspect()
         self.assertFalse(any("risk" in i for i in initial["items"]))
+        last = next(i for i in initial["items"] if i["task"] == tasks[-1])
+        self.assertEqual((last["until"], last["deadline"]), (self.until - 420, self.until - 360))
         wake = dict(operation="wake", project=None, preview=initial["preview"], tasks=tasks[:1], confirmed=True)
         self.web(wake, action="ownerSession")
         owner._current.result(timeout=10)
@@ -538,7 +540,7 @@ class SessionPanel(OwnerFixture):
         data = inspect()
         self.assertEqual(data["remaining"], 0)
         self.assertEqual({i["task"]: i["risk"] for i in data["items"]},
-                         dict(zip(tasks[1:], ["deadline", "grant", "none"])))
+                         dict(zip(tasks[1:], ["deadline", "grant", "none", "grant"], strict=True)))
         self.web(dict(wake, tasks=tasks[1:2], preview=data["preview"]), expected=400, action="ownerSession")
         self.assertEqual(self.core.path.read_bytes(), before)
 
