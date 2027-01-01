@@ -200,10 +200,27 @@ def compare(request, *, codex_raw, claude_raw, manifest, expected_digest):
 
     def read(name, raw, parser, fields):
         entry = spec[name]
-        require(type(entry) is dict and set(entry) == fields | {"node", "transcript_digest"})
+        required = fields | {"node", "transcript_digest"}
+        require(type(entry) is dict and set(entry) in (required, required | {"event_refs"}))
         identifier(entry["node"])
         result = parser(raw, **{key: entry[key] for key in fields})
         require(result["transcript_digest"] == entry["transcript_digest"])
+        # Older manifests identify the transcript only. When independent event
+        # references exist, require the whole group and do not echo the IDs.
+        if "event_refs" in entry:
+            refs = entry["event_refs"]
+            require(type(refs) is dict)
+            records = frames(raw)
+            if name == "codex":
+                turn = records[0]["params"]["turn"]
+                observed = dict(client_turn_id=turn.get("clientTurnId"), root_turn_id=turn.get("rootTurnId"),
+                                item_id=records[1]["params"]["item"]["id"])
+            else:
+                observed = dict(assistant_uuid=records[0].get("uuid"), result_uuid=records[1].get("uuid"))
+            require(refs == observed)
+            for value in refs.values():
+                identifier(value)
+        result["event_refs_checked"] = "event_refs" in entry
         return result
 
     left = read("codex", codex_raw, codex, {"thread_id", "turn_id"})

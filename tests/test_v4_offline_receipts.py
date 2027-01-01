@@ -179,6 +179,35 @@ class Comparison(unittest.TestCase):
         self.spec["claude"]["transcript_digest"] = digest(self.right)
         self.assertFalse(self.compare()["same_text"])
 
+    def test_independent_event_refs_cannot_be_replaced_by_a_new_transcript_hash(self):
+        self.assertFalse(any(r["event_refs_checked"] for r in self.compare()["receipts"]))
+        self.left = encode(codex_full())
+        self.right = encode(claude_identified())
+        self.spec["codex"].update(transcript_digest=digest(self.left),
+                                  event_refs=dict(client_turn_id="client", root_turn_id="root", item_id="answer"))
+        self.spec["claude"].update(transcript_digest=digest(self.right),
+                                   event_refs=dict(assistant_uuid="assistant-event", result_uuid="result-event"))
+        result = self.compare()
+        self.assertTrue(all(r["event_refs_checked"] for r in result["receipts"]))
+        self.assertFalse(result["delivery_verified"])
+        self.assertNotIn("assistant-event", str(result))
+        for side, attr in (("codex", "left"), ("claude", "right")):
+            entry = self.spec[side]
+            refs, raw = entry["event_refs"], getattr(self, attr)
+            for value in refs.values():
+                changed = raw.replace(json.dumps(value).encode(), b'"other"')
+                setattr(self, attr, changed)
+                entry["transcript_digest"] = digest(changed)
+                with self.assertRaises(ValueError):
+                    self.compare()
+            setattr(self, attr, raw)
+            entry["transcript_digest"] = digest(raw)
+            for bad in (None, {}, dict(refs, extra="other")):
+                entry["event_refs"] = bad
+                with self.assertRaises(ValueError):
+                    self.compare()
+            entry["event_refs"] = refs
+
     def test_changed_manifest_request_identity_or_duplicate_node(self):
         with self.assertRaises(ValueError):
             self.compare(b"wrong")

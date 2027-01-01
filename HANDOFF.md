@@ -1573,6 +1573,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 07,15,16,30,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-18c / 20c / 21c · 离线清单核对独立事件编号
+
+既有清单兼容并标明未核事件。新增每侧可选 event_refs，Codex 只接受完整 client_turn_id、root_turn_id、item_id，Claude 只接受完整 assistant_uuid、result_uuid。按项目受限标识格式校验，不回显编号。分别替换五个编号并重算原始记录摘要，仍拒绝与原事件不符的样本。tests.test_v4_offline_receipts、test_v4_acp、test_v4_handoff 共 28 项通过，固定上游 Codex 五份 schema 12 条与 Claude SDK 两组解析通过。只核对本地输入，未证明投递、费用、身份所属或真实账户。
+
+关联原需求 18,23,25,31,42,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 115782e41afb810751337b86b65fbd35b7164a03。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18、20、21 对照离线双方回执的独立身份记录。
+上一笔已回读提交 a4c33b50f878c1c7964333869b7753c5abae22e0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23、24 将双回执核对接入可复现的本机交接验证。
