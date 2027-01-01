@@ -1663,6 +1663,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,21,23,30,34,35,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-60q / 61j · R19 独立检出
+
+[命令与范围](docs/research/V4-R19.md)。456d037 相对 6ad308c 共 145 笔，独立检出运行后干净。核心 361、资产 238、交付 24、宿主与可选文件 91 共 714 项 Python 通过，JS 411、迁移 7、Chromium 主组 23 套及可选文档、R2 冷恢复、离线双协议和 MCP 512 通过。保留 lifespan 警告。报告命令语法与前置单测通过。3097e15 起为分项验证，全部路径仍缺 E3。
+
+关联原需求 15,23,30,37,40,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a1e021ba4e2a020135712f9b8ee248a4a8dd6ef6。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/61 记录独立 R19，随后 03 合成清单和验收回执核对。
+上一笔已回读提交 e392cb7a8bdd200d52aae3396d99752598b3c31c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 03 合成模型授权与验收证据、许可失联复核。
