@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 from . import Core, check_hash, digest, event, fetch, identifier, inspection, installation, integer
 from ..ollama_adapter import MAX_LINE_BYTES, decode_object, delete_receipt, pull_frames, pulling_layer, require_complete
-from ..ollama_adapter import engine_counter, local_metadata
+from ..ollama_adapter import engine_counter, local_metadata, plain_reply
 from ..ollama_adapter import IncompleteText, UnconfirmedModel, UnconfirmedVersion, catalog_digest, catalog_key
 
 PULL_NODE = "local-ollama-installer"
@@ -498,8 +498,8 @@ class OllamaBridge:
             if resp.get("model") != model:
                 raise UnconfirmedModel("engine returned mismatched model")
             text = resp.get("response")
-            if (not local_metadata(resp) or resp.get("done") is not True or resp.get("done_reason", "stop") != "stop"
-                    or not isinstance(text, str) or not text.strip()):
+            if (resp.get("done") is not True or resp.get("done_reason", "stop") != "stop"
+                    or not plain_reply(resp, text)):
                 raise IncompleteText("incomplete generation response")
             self._verify_model_digest(model, expected_digest)
             self._released(model, expected_digest)
@@ -638,8 +638,8 @@ class OllamaBridge:
         message = response.get("message")
         if (response.get("model") != tag or response.get("done") is not True or not local_metadata(response)
                 or response.get("done_reason", "stop") != "stop" or type(message) is not dict
-                or message.get("role") != "assistant" or message.get("tool_calls")
-                or type(message.get("content")) is not str or not message["content"].strip()):
+                or response.get("tool_calls", []) != [] or message.get("role") != "assistant"
+                or not plain_reply(message, message.get("content"))):
             raise IncompleteText("incomplete chat receipt")
         self._verify_model_digest(tag, expected_digest)
         self._released(tag, expected_digest)

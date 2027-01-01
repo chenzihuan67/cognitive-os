@@ -360,7 +360,7 @@ def text_result(result):
         raise FinishedTextError("生成已结束，达到长度限制，未收取截断文本"+stats)
     if reason != "stop":
         raise FinishedTextError("生成已结束，结束原因缺失或不支持，未收取文本"+stats)
-    if not isinstance(value, str) or not value.strip():
+    if not ollama_adapter.plain_reply(result, value):
         raise FinishedTextError("生成已结束，未返回有效正文"+stats)
     return value.encode()
 

@@ -207,11 +207,19 @@ def _reported_model(result, expected, *, optional=False):
     return actual
 
 
+def plain_reply(row, value):
+    # JSON escapes can decode to a lone surrogate. It cannot survive a UTF-8
+    # round trip into conversation history or the next model request.
+    return (local_metadata(row) and row.get("tool_calls", []) == []
+            and type(value) is str and bool(value.strip())
+            and not re.search(r"[\ud800-\udfff]", value))
+
+
 def _completion(result, expected):
     reported = _reported_model(result, expected)
     answer = result.get("response")
     if (result.get("done") is not True or result.get("done_reason", "stop") != "stop"
-            or not isinstance(answer, str) or not answer.strip()):
+            or not plain_reply(result, answer)):
         raise IncompleteText("empty or incomplete language model response")
     return reported, answer
 

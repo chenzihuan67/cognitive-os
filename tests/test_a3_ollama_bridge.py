@@ -764,6 +764,45 @@ class A3OllamaBridgeTests(unittest.TestCase):
             self.assertEqual(json.loads(output)["eval_count"], value if n >= 5 else None)
             self.assertNotIn(b"private", output)
 
+    def test_plain_text_only_receipts_are_reusable_utf8(self):
+        from cognitive_os import ollama_adapter as adapter, studio_tools
+        good = dict(model=self.model, done=True, done_reason="stop")
+        answer = "原文 🧭"
+        def chat(**overrides):
+            payload = dict(good, message=dict(role="assistant", content=answer, tool_calls=[]))
+            payload["message"].update(overrides)
+            self.state.raw["/api/chat"] = json.dumps(payload).encode(), 0
+            return self.bridge.chat(self.model, self.digest, [dict(role="user", content="test")],
+                                    before_send=lambda: None)
+        self.assertEqual(chat(), answer)
+        outer = dict(good, message=dict(role="assistant", content=answer), tool_calls=[{}])
+        self.state.raw["/api/chat"] = json.dumps(outer).encode(), 0
+        with self.assertRaises(IncompleteText):
+            self.bridge.chat(self.model, self.digest, [dict(role="user", content="test")],
+                             before_send=lambda: None)
+        for bad in (dict(error=""), dict(remote_host="remote"), dict(remote_model=False)):
+            with self.assertRaises(IncompleteText):
+                chat(**bad)
+        for calls in (None, False, {}, "", [{"function": {}}]):
+            with self.assertRaises(IncompleteText):
+                chat(tool_calls=calls)
+        with self.assertRaises(IncompleteText):
+            chat(content="bad\udfff")
+        for bad in (dict(response="prefix\ud800"), dict(response="partial", tool_calls=[{}])):
+            response = dict(good, **bad)
+            with self.assertRaises(IncompleteText):
+                adapter._completion(response, self.model)
+            with self.assertRaises(studio_tools.FinishedTextError):
+                studio_tools.text_result(response)
+        self.state.raw["/api/generate"] = json.dumps(dict(good, response="bad\ud800")).encode(), 0
+        task, prompt = self._ready_infer("unencodable")
+        with self.assertRaises(IncompleteText):
+            self.bridge.infer_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                   prompt_bytes=prompt)
+        self.assertEqual(self.state.requests.count("/api/generate"), 1)
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+        self.assertTrue(engine_busy(self.core.path))
+
     def test_remote_marker_on_reply_never_confirms_local_inference(self):
         from cognitive_os import ollama_adapter as adapter
         for n, wrong in enumerate((dict(remote_host="remote"), dict(remote_model=False), dict(error=""))):
