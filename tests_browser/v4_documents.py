@@ -46,6 +46,29 @@ def main():
             panel.get_by_label("来源代号").fill("fixture")
             panel.get_by_label("保留方式").select_option("temporary_study")
             panel.get_by_label("选择文件").set_input_files(path)
+            sent = []
+            page.on("request", lambda r: sent.append(r) if r.method == "POST" and
+                    '"submit"' in (r.post_data or "") else None)
+            for label, new_value in [("来源代号", "other"), ("资料版本", "v2"), ("保留方式", "long_term")]:
+                page.evaluate("""() => {
+                    const original = File.prototype.arrayBuffer;
+                    File.prototype.arrayBuffer = function () {
+                        File.prototype.arrayBuffer = original;
+                        return new Promise(resolve => {
+                            window.finishRead = () => resolve(original.call(this));
+                        });
+                    };
+                }""")
+                click("登记资料")
+                field = panel.get_by_label(label, exact=True)
+                update = field.select_option if label == "保留方式" else field.fill
+                before = field.input_value()
+                update(new_value)
+                update(before)
+                page.evaluate("finishRead()")
+                expect(panel.get_by_role("button", name="登记资料")).to_be_enabled()
+                assert not sent
+                expect(page.locator("#connection")).to_contain_text("资料选择已变更")
             with page.expect_request(lambda r: r.method == "POST" and '"submit"' in r.post_data) as req:
                 click("登记资料")
             assert path.name not in req.value.post_data

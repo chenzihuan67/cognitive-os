@@ -1395,7 +1395,10 @@ async function documentsPanel(list) {
   fields.append(retention);
   card.append(fields, el("small", "长期保留原件。临时学习需另行确认清场。纯代办不进入资产检索，原件和解析结果保留到本人确认清场。"));
   let pending;
-  fields.addEventListener("change", () => { pending = null; });
+  let selection = 0;
+  const invalidate = () => { selection++; pending = null; };
+  fields.addEventListener("input", invalidate);
+  fields.addEventListener("change", invalidate);
   button(card, "登记资料", async () => {
     const selected = file.files[0];
     const kind = selected?.name.split(".").pop().toLowerCase();
@@ -1410,19 +1413,26 @@ async function documentsPanel(list) {
       status.textContent = "请选择合规文件，填写 1–80 位来源代号和版本。";
       return;
     }
+    const start = selection;
+    const label = source.value, revision = version.value, mode = retention.value;
     const bytes = new Uint8Array(await selected.arrayBuffer());
-    if (file.files[0] !== selected || (approvedBinary && retention.value !== "long_term")) return;
+    if (!card.isConnected) return;
+    if (selection !== start || file.files[0] !== selected || source.value !== label ||
+        version.value !== revision || retention.value !== mode) {
+      status.textContent = "资料选择已变更，本次未登记。请核对来源、版本和保留方式后重新登记。";
+      return;
+    }
     let payload;
     if (approvedBinary) {
       let binary = "";
       for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i+8192));
       payload = {operation:"submit_" + kind, [kind + "_base64"]:btoa(binary)};
     } else {
-      payload = {operation:"submit", kind, retention:retention.value,
+      payload = {operation:"submit", kind, retention:mode,
         text:new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(bytes)};
     }
     if (!pending) pending = {...payload,
-      source_label:source.value, version:version.value, request:crypto.randomUUID().replaceAll("-", ""),
+      source_label:label, version:revision, request:crypto.randomUUID().replaceAll("-", ""),
       deadline:Math.floor(Date.now()/1000)+1800};
     await changeDoc(pending);
   }, "primary");

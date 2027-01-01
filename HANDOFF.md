@@ -1519,6 +1519,12 @@ tests.v4_lab 启动可重复指定 --trusted-document 格式=摘要，限明确�
 
 关联原需求 07,15,16,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-09e · 读取期间变更资料选择即取消登记
+
+Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了提交。现将本次选择和读取时的来源、版本、保留方式绑定，任一改动即取消，要求重新确认。node --check 与 tests_browser.v4_documents 全程通过，三类字段各自改回均无提交，随后正常登记与原件核对通过。仅合成文件和本机 E2。
+
+关联原需求 02,06,07,17,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 6c5c4813fa17de754aad1344fac697499bc1d09a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续同版综合回归和旧功能查漏，处理真实操作中发现的新缺口。
+上一笔已回读提交 bf4df250d5a5b74a72432e80d566f4e3afe06e62。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23、26 本机核对接力包与 R17 综合回归。
