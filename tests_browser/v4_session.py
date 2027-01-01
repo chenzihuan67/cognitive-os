@@ -164,6 +164,12 @@ def main():
             refs = copy.value.path().read_bytes()
             assert json.loads(refs)["tasks"] == [item["task"] for item in items[:2]]
             assert set(json.loads(refs)) == {"schema", "tasks", "digest"}
+            page.once("dialog", lambda d: d.accept())
+            with page.expect_download() as versioned:
+                click("下载含授权版本的清单")
+            detail = versioned.value.path().read_bytes()
+            assert json.loads(detail)["revisions"] == [1, 1]
+            assert set(json.loads(detail)) == {"schema", "tasks", "digest", "revisions"}
             # A new host session for the same principal inherits the prior charge.
             env.http.remote_access.app.owner_session = stack.enter_context(OwnerSession(
                 env.core.path, revision="f"*40, principal=Principal("test", "local", max_budget_units=1)))
@@ -177,6 +183,15 @@ def main():
             panel.get_by_text("跨会话查勾选清单", exact=True).click()
             picker = panel.get_by_label("选择勾选清单")
             before = env.core.path.read_bytes()
+            picker.set_input_files(dict(name="detail.json", mimeType="application/json", buffer=detail))
+            click("只读核对清单原单")
+            expect(panel).to_contain_text("清单所列授权第 1 版 · 当前第 2 版 · 授权已更新")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            edited = detail.replace(b'"revisions":[1,1]', b'"revisions":[1,2]')
+            assert edited != detail
+            picker.set_input_files(dict(name="changed.json", mimeType="application/json", buffer=edited))
+            click("只读核对清单原单")
+            expect(panel).to_contain_text("清单无法核对")
             picker.set_input_files(dict(name="refs.json", mimeType="application/json", buffer=refs))
             click("只读核对清单原单")
             expect(panel).to_contain_text("清单原单 2 项")

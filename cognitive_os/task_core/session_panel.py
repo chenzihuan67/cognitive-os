@@ -106,7 +106,10 @@ def command(session, path, args):
     if op in ("selection_refs", "inspect_refs"):
         # User-held references carry no admission rights or proof of dispatch.
         exporting = op == "selection_refs"
-        _fields(args, "session", "project", "confirmed", *(("batch",) if exporting else ("tasks", "digest")))
+        _fields(args, "session", "project", "confirmed", *(("batch",) if exporting else ("tasks", "digest")),
+                optional=("include_revisions",) if exporting else ("revisions",))
+        if exporting and type(args.get("include_revisions", False)) is not bool:
+            raise ValueError("invalid selection format")
         if args["session"] != session.identity or args["confirmed"] is not True:
             raise PermissionError("explicit local reference check required")
         project = args["project"]
@@ -117,14 +120,41 @@ def command(session, path, args):
         if (type(selected) is not list or not 1 <= len(selected) <= 64
                 or any(type(t) is not str for t in selected) or len(set(selected)) != len(selected)):
             raise ValueError("invalid calculation references")
+        detailed = args.get("include_revisions", False) if exporting else "revisions" in args
+        revisions = None
+        if detailed:
+            if exporting:
+                source = session.selected_revisions(args["batch"], project)
+                revisions = [source[task][0] for task in selected]
+            else:
+                revisions = args["revisions"]
+            if type(revisions) is not list or len(revisions) != len(selected):
+                raise ValueError("incomplete grant references")
         with inspection.readonly(path) as db:
             items = [cpu.inspect(path, task, project=project, db=db, identity_only=True) for task in selected]
-            specs = [fetch(db, task)[0]["fingerprint"] for task in selected]
-        binding = ["owner-selection:1", project, selected, specs]
+            specs = []
+            for index, task in enumerate(selected):
+                row = fetch(db, task)[0]
+                specs.append(row["fingerprint"])
+                if detailed:
+                    revision = revisions[index]
+                    integer(revision, 1, row["revision"])
+                    if exporting and source[task][1] != row["fingerprint"]:
+                        raise PermissionError("different selection")
+                    grant = db.execute("SELECT node,pin,valid_until,fingerprint FROM grants WHERE task=? AND revision=?",
+                                       (task, revision)).fetchone()
+                    if not grant or grant["node"] != local.NODE or grant["fingerprint"] != row["fingerprint"]:
+                        raise PermissionError("missing selected grant")
+                    specs[-1] = [row["fingerprint"], revision, grant["pin"], grant["valid_until"]]
+                    items[index].update(selected_revision=revision, revision=row["revision"])
+        binding = ["owner-selection:2" if detailed else "owner-selection:1", project, selected, specs]
         checksum = digest(json.dumps(binding, separators=(",", ":")).encode())
         if exporting:
             session.selection(args["batch"], project)
-            return dict(schema=binding[0], tasks=selected, digest=checksum)
+            result = dict(schema=binding[0], tasks=selected, digest=checksum)
+            if detailed:
+                result["revisions"] = revisions
+            return result
         if args["digest"] != checksum:
             raise PermissionError("reference mismatch")
         return dict(items=items, digest=checksum, read_only=True)

@@ -2413,6 +2413,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 02,16,23,25,27,30,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-23t / 25v · 跨会话复核清单授权版本
+
+保留 owner-selection:1。可另选第二版携带授权修订，摘要绑定项目、任务顺序、原单指纹、所列授权的程序摘要与期限。只读核对现状，摘要不证明派发或文件来源。tests.test_v4_continuation 24 项和 tests_browser.v4_session 通过，覆盖换宿主、勾选第 1 版后续到第 2 版、替换修订拒绝、旧清单兼容和账本不变。
+
+关联原需求 02,16,23,25,27,30,33,34,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 0e0c6b781c46f2718927afc50e34d0f8235bdf47。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续支持跨会话对照授权修订，保留既有只含编号和摘要的清单。
+上一笔已回读提交 8a4ef843f220595015d3eec62a0d07474fc5e07d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续修复分设备性能查询只能选择最近 50 条观察中设备的缺口。

@@ -678,12 +678,24 @@ class SessionPanel(OwnerFixture):
         self.assertEqual(set(refs), {"schema", "tasks", "digest"})
         self.assertEqual(refs["tasks"], ids[:1])
         run("selection_refs", 400, confirmed=1, **progress)
+        detail = run("selection_refs", confirmed=True, include_revisions=True, **progress)
+        self.assertEqual(detail["schema"], "owner-selection:2")
+        self.assertEqual(detail["revisions"], [1])
+        self.assertNotEqual(detail["digest"], refs["digest"])
+        run("selection_refs", 400, confirmed=True, include_revisions=1, **progress)
         reopened = attach()
         run("selection_refs", 400, confirmed=True, **progress)
         lookup = dict(session=reopened.identity, project=None, confirmed=True,
                       tasks=refs["tasks"], digest=refs["digest"])
         self.assertEqual(run("inspect_refs", **lookup),
                          dict(items=receipt["items"], digest=refs["digest"], read_only=True))
+        versioned = dict(lookup, digest=detail["digest"], revisions=detail["revisions"])
+        result = run("inspect_refs", **versioned)
+        self.assertEqual(result["items"], [dict(task=ids[0], state="review", revision=1, selected_revision=1)])
+        for bad in (dict(revisions=[True]), dict(revisions=None), dict(revisions=[2]), dict(revisions=[]),
+                    dict(revisions=[1,1]), dict(digest=refs["digest"])):
+            run("inspect_refs", 400, **dict(versioned, **bad))
+        run("inspect_refs", 400, **dict(lookup, digest=detail["digest"]))
         for bad in (dict(session=current.identity), dict(tasks=ids), dict(tasks=ids[:1]*2),
                     dict(confirmed=1), dict(tasks=[]), dict(digest="0"*64), dict(batch=batch)):
             run("inspect_refs", 400, **{**lookup, **bad})

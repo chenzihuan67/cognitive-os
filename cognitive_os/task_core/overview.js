@@ -4696,7 +4696,7 @@ function ownerSessionPanel(list, state, project) {
     const entry = el("div", "", "row");
     entry.append(el("small", item.task + " · " + (labels[item.state] || "状态待核对")));
     if (item.selected_revision !== undefined) {
-      entry.append(el("small", "勾选时授权第 " + item.selected_revision + " 版 · 当前第 " + item.revision +
+      entry.append(el("small", (origin === "清单" ? "清单所列授权第 " : "勾选时授权第 ") + item.selected_revision + " 版 · 当前第 " + item.revision +
         " 版" + (item.revision === item.selected_revision ? "" : " · 授权已更新，请重新核对原单。")));
     }
     const warning = el("small", "");
@@ -4751,16 +4751,17 @@ function ownerSessionPanel(list, state, project) {
   }
   const references = el("details", "");
   references.append(el("summary", "跨会话查勾选清单"),
-    el("small", "在新批次覆盖或关闭宿主前下载。清单未加密，只含格式、任务编号和摘要。重开后请在原项目核对，仅显示当前账本状态。摘要不证明来源或派发，不会续领或验收。"));
+    el("small", "在新批次覆盖或关闭宿主前下载。清单未加密，含格式、任务编号和摘要，可另选带授权版本的清单。重开后请在原项目核对。摘要不证明来源或派发，不会续领或验收。"));
   const feedback = el("div", "", "row");
   feedback.setAttribute("aria-live", "polite");
   const scope = {session:state.session, project, confirmed:true};
   if (state.batch && state.batch_project === project) {
-    button(references, "下载最近勾选清单", async () => {
-      if (!confirm("下载最近勾选的任务编号与摘要？副本未加密，请仅在本人设备保管。")) return;
+    async function downloadSelection(detailed) {
+      if (!confirm("下载最近勾选的任务编号与摘要" + (detailed ? "及勾选时授权版本" : "") +
+          "？副本未加密，请仅在本人设备保管。")) return;
       feedback.replaceChildren();
       try {
-        const data = await call({...scope, operation:"selection_refs", batch:state.batch});
+        const data = await call({...scope, operation:"selection_refs", batch:state.batch, include_revisions:detailed});
         if (!references.isConnected) return;
         const link = el("a", "");
         link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:"application/json"}));
@@ -4770,7 +4771,9 @@ function ownerSessionPanel(list, state, project) {
       } catch {
         feedback.textContent = "无法确认最近勾选，请刷新核对。";
       }
-    });
+    }
+    button(references, "下载最近勾选清单", () => downloadSelection(false));
+    button(references, "下载含授权版本的清单", () => downloadSelection(true));
   }
   const picker = el("input", "");
   picker.type = "file";
@@ -4788,17 +4791,20 @@ function ownerSessionPanel(list, state, project) {
       if (!file || !file.size || file.size > 4096) throw Error();
       const raw = await file.text();
       const data = JSON.parse(raw);
-      if (data.schema !== "owner-selection:1" || JSON.stringify(data) !== raw ||
-          Object.keys(data).sort().join() !== "digest,schema,tasks" ||
+      const detailed = data.schema === "owner-selection:2";
+      if ((!detailed && data.schema !== "owner-selection:1") || JSON.stringify(data) !== raw ||
+          Object.keys(data).sort().join() !== (detailed ? "digest,revisions,schema,tasks" : "digest,schema,tasks") ||
+          (detailed && (!Array.isArray(data.revisions) || data.revisions.length !== data.tasks.length ||
+            data.revisions.some(r => !Number.isSafeInteger(r) || r < 1))) ||
           !Array.isArray(data.tasks) || !data.tasks.length || data.tasks.length > 64 ||
           data.tasks.some(t => typeof t !== "string" || !/^[a-f0-9]{32}$/.test(t)) ||
           typeof data.digest !== "string" || !/^[a-f0-9]{64}$/.test(data.digest)) throw Error();
       if (picker.files[0] !== file || !references.isConnected) return;
       async function lookup() {
-        const report = await call({...scope, operation:"inspect_refs", tasks:data.tasks, digest:data.digest});
+        const report = await call({...scope, operation:"inspect_refs", tasks:data.tasks, digest:data.digest, revisions:data.revisions});
         if (picker.files[0] !== file || !references.isConnected || !report.read_only ||
             report.digest !== data.digest || report.items.length !== data.tasks.length ||
-            report.items.some((t,i) => t.task !== data.tasks[i])) throw Error();
+            report.items.some((t,i) => t.task !== data.tasks[i] || (detailed && t.selected_revision !== data.revisions[i]))) throw Error();
         return report.items;
       }
       const items = await lookup();
