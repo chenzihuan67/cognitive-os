@@ -14,13 +14,19 @@ PAGE_SIZE = 64
 def _preview(session, path, project, page):
     integer(page)
     workflow = cpu.FLOW if project is None else projects.flow(project)
-    package = handoff.build_package(path, revision_ref=session.revision)
+    package, actions = handoff._snapshot(path, revision_ref=session.revision, blockers=(), next_step="")
+    scope = {item["task"] for item in package["pending_pool"] if item["workflow"] == workflow}
+    candidates = scope.intersection(actions["resumable_tasks"])
+    excluded = {kind: len(scope.intersection(tasks)) for kind, tasks in actions.items()
+                if kind != "resumable_tasks"}
     if not cpu.enabled(path):
         raise PermissionError("inactive CPU workflow")
     ordered = [] if package["unresolved"] else workflow_dag.selected_queue(path, (workflow,))
     with inspection.readonly(path) as db:
         if handoff.authority_digest(db) != package["authority_digest"]:
             raise PermissionError("queue changed during preview")
+        if project is not None and projects.check(db, project) != "open":
+            raise PermissionError("project closed")
         quota = NodeRegistry()._persistent_status(db, session.principal)
         # Rounded up to seconds. Only a warning, never an execution grant.
         retry_at = time.time() + quota["next_unit_seconds"]
@@ -29,7 +35,8 @@ def _preview(session, path, project, page):
             """SELECT t.id FROM tasks t JOIN grants g ON g.task=t.id AND g.revision=t.revision
                WHERE t.workflow=? AND t.revoked=0 AND g.fingerprint=t.fingerprint AND g.node=? AND g.pin=?""",
             (workflow, local.NODE, pin))}
-        eligible = [row["task"] for row in ordered if row["task"] in valid]
+        eligible = [row["task"] for row in ordered if row["task"] in valid and row["task"] in candidates]
+        excluded["unavailable"] = len(candidates.difference(eligible))
         pages = max(1, (len(eligible)+PAGE_SIZE-1)//PAGE_SIZE)
         if page > pages:
             raise ValueError("preview page unavailable")
@@ -45,7 +52,7 @@ def _preview(session, path, project, page):
             items.append(entry)
     payload = [session.identity, project, package["package_digest"], quota["remaining"], page, pages, items]
     token = digest(json.dumps(payload, sort_keys=True).encode())
-    return package, dict(items=items, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
+    return package, dict(items=items, excluded=excluded, page=page, pages=pages, total=len(eligible), preview=token, unresolved=package["unresolved"],
                          next_unit_seconds=quota["next_unit_seconds"], remaining=quota["remaining"], window_seconds=quota["window_seconds"])
 
 

@@ -503,6 +503,38 @@ class SessionPanel(OwnerFixture):
         self.assertEqual(self.core.status("owner", ids[0])["state"], "review")
         self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
 
+    def test_preview_exclusions_stay_scoped_and_do_not_dispatch(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        owner = self.enterContext(OwnerSession(self.core.path, revision="a"*40,
+                                  principal=Principal("host", "local")))
+        self.http.remote_access.app.owner_session = owner
+        project = "a"*32
+        self.web(dict(operation="create_project", project=project, confirmed=True))
+        private = self.web(dict(self.submit, request="c"*32, project=project))
+        unsigned = self.web(dict(self.submit, request="b"*32))
+        approved = self.web(self.submit)
+        self.web(self.approval(approved))
+        before = self.core.path.read_bytes()
+
+        def preview(scope=None, expected=200):
+            return self.web(dict(operation="preview", project=scope), expected=expected, action="ownerSession")
+
+        preview("9"*32, 400)
+        info = preview()
+        self.assertEqual((info["total"], info["excluded"]["needs_authorization"]), (1, 1))
+        for task in (private, unsigned):
+            self.assertNotIn(task["task"], str(info))
+        self.assertEqual(preview(project)["excluded"]["needs_authorization"], 1)
+        with patch.object(local, "pin", return_value="0"*64):
+            blocked = preview()
+            self.assertEqual((blocked["total"], blocked["excluded"]["needs_authorization"]), (0, 2))
+        with patch("time.time", return_value=self.until+1):
+            expired = preview()
+            self.assertEqual((expired["total"], expired["excluded"]["expired_tasks"]), (0, 2))
+            self.assertEqual(sum(expired["excluded"].values()), 2)
+        self.assertEqual(self.core.path.read_bytes(), before)
+        self.assertIsNone(owner._current)
+
     def test_preview_cannot_wake_another_project(self):
         from cognitive_os.task_core.owner_session import OwnerSession
         owner = self.enterContext(OwnerSession(self.core.path, revision="c"*40,

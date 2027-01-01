@@ -3207,6 +3207,13 @@ function ownerSessionPanel(list, state, project) {
     message.textContent = "";
     try {
       const data = await call({operation:"preview", project, page});
+      const reasons = {needs_stop_verification:"需确认停止", needs_review:"待验收",
+        expired_tasks:"任务已到期", needs_authorization:"需核对授权或程序版本",
+        blocked_dependencies:"前置任务未通过", unavailable:"本次不可派发"};
+      const excluded = Object.entries(reasons).filter(([key]) => data.excluded[key])
+        .map(([key, label]) => label + " " + data.excluded[key]);
+      if (excluded.length) selection.append(el("small", (project ? "当前项目" : "未归入项目的计算") +
+        "未列入候选的任务 · " + excluded.join("，") + "。请在任务记录中逐项核对。"));
       if (data.unresolved) {
         message.textContent = "存在未结束或效果待核实的任务，请先核对。";
         return;
