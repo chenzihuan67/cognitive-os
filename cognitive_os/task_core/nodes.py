@@ -7,6 +7,7 @@ Strict boundaries:
 - Uncertain driver outcomes (timeout, crash, protocol error) call core.lost() and hold leases
   until explicit owner confirm_stopped.
 """
+from contextlib import ExitStack
 from dataclasses import dataclass
 import asyncio
 import json
@@ -14,7 +15,7 @@ import math
 import os
 from tempfile import TemporaryDirectory
 import time
-from threading import RLock
+from threading import Event, RLock
 from uuid import uuid4
 
 from . import Core, RESOURCES, check_hash, digest, event, identifier, integer
@@ -22,6 +23,18 @@ from . import Core, RESOURCES, check_hash, digest, event, identifier, integer
 PROTOCOLS = ("local", "acp_stdio", "codex_stdio")
 BILLING_SCOPES = ("local_free", "subscription", "api_metered")
 ACP_PROTOCOL_VERSION = 1
+
+
+class AdmissionStop(Event):
+    """Serialize a host stop with the last check and commit, never with driver I/O."""
+
+    def __init__(self):
+        super().__init__()
+        self.commit_lock = RLock()
+
+    def set(self):
+        with self.commit_lock:
+            super().set()
 
 
 class QuotaExhaustedError(PermissionError):
@@ -219,7 +232,7 @@ class NodeRegistry:
             raise PermissionError("wrong budget authority")
         principal = self.principal_of(node.node_id)
         self._check_cost(principal, units, approved)
-        with core._transaction() as db:
+        with ExitStack() as guard, core._transaction() as db:
             if checkpoint is not None:
                 from . import handoff, inspection
                 if inspection.unresolved_snapshot(core.path, db):
@@ -241,6 +254,12 @@ class NodeRegistry:
             # Task-level event leaves the ordered attempt receipt chain unchanged.
             event(db, task, self._budget_key(principal), receipt=json.dumps(
                 dict(attempt=ticket.attempt, units=units), sort_keys=True, separators=(",", ":")))
+            # Keep the host stop lock until the database context has committed.
+            if isinstance(stop_event, AdmissionStop):
+                guard.enter_context(stop_event.commit_lock)
+            if stop_event is not None and stop_event.is_set():
+                db.rollback()
+                return None
             return ticket, session
 
     def _stamp(self):

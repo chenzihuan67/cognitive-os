@@ -2,11 +2,11 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import re
-from threading import Event, Lock
+from threading import Lock
 from uuid import uuid4
 
 from . import cpu_batch, handoff
-from .nodes import Principal
+from .nodes import AdmissionStop, Principal
 
 
 class OwnerSession:
@@ -21,7 +21,7 @@ class OwnerSession:
         self._path = path
         self._revision = revision
         self._principal = principal
-        self._stopped = Event()
+        self._stopped = AdmissionStop()
         self._lock = Lock()
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="owner-local")
         self._current = None

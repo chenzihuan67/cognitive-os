@@ -198,6 +198,44 @@ print(json.dumps(cpu_batch.resume(inspection.existing(Path(sys.argv[1])), json.l
         for task in ids[2:]:
             self.assertIsNone(self.core.status("owner", task)["current_attempt"])
 
+    def test_stop_during_budget_event_rolls_back_before_driver(self):
+        from cognitive_os.task_core import nodes
+        from cognitive_os.task_core.owner_session import OwnerSession
+        ids = [e["task"] for e in self.ready_batch()]
+        package = self.checkpoint()
+        opts = dict(principal=Principal("host", "local", max_budget_units=1), revision="1"*40)
+        record = nodes.event
+
+        def interrupt(*args, **kwargs):
+            record(*args, **kwargs)
+            session.stop()
+
+        with OwnerSession(self.core.path, **opts) as session, patch.object(nodes, "event", interrupt), \
+                patch.object(local, "calculate", wraps=local.calculate) as calculate:
+            result = session.wake(package, ids, confirmed=True).result(timeout=10)
+            calculate.assert_not_called()
+            self.assertEqual((result["reason"], result["review"], result["budget"]["used"]), ("stopped", [], 0))
+            self.assertFalse(self.core.resources("owner"))
+            self.assertEqual(result["checkpoint"]["authority_digest"], package["authority_digest"])
+        with OwnerSession(self.core.path, **opts) as fresh:
+            again = fresh.wake(package, ids[:1], confirmed=True).result(timeout=10)
+            self.assertEqual(again["review"], ids[:1])
+
+    def test_stop_after_dispatch_waits_for_no_driver_and_keeps_charge(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        ids = [e["task"] for e in self.ready_batch()]
+        original = local.calculate
+
+        def interrupt(data):
+            session.stop()
+            return original(data)
+
+        opts = dict(principal=Principal("host", "local"), revision="1"*40)
+        with OwnerSession(self.core.path, **opts) as session, patch.object(local, "calculate", interrupt):
+            result = session.wake(self.checkpoint(), ids, confirmed=True).result(timeout=10)
+            self.assertEqual((result["reason"], result["review"], result["budget"]["used"]), ("stopped", ids[:1], 1))
+            self.assertIsNone(self.core.status("owner", ids[1])["current_attempt"])
+
     def test_session_stopped_after_preflight_before_claim_then_restart(self):
         from cognitive_os.task_core.owner_session import OwnerSession
         from cognitive_os.task_core.nodes import NodeRegistry
