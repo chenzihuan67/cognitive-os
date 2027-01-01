@@ -353,7 +353,17 @@ class Retrieval(unittest.TestCase):
                 self.assertIs(outcome["duplicate_features"], i == 2)
                 self.assertFalse(outcome["automatic_application"])
                 self.assertNotIn("text", outcome)
-        candidate = hit(chosen)
+            candidate = hit(chosen)
+            evaluate = dict(candidate, operation="evaluate_hit", relevant=True)
+            score = self.post(**evaluate)
+            self.assertEqual(score["metrics"]["bigrams"], "correct")
+            self.assertEqual(self.post(**dict(evaluate, relevant=False))["metrics"]["bigrams"], "false_positive")
+            self.assertNotIn("news", str(score))
+            self.assertFalse(score["automatic_application"])
+            for change in (dict(index=2), dict(relevant=1), dict(input_hash="0"*64)):
+                with self.assertRaises((PermissionError, ValueError)):
+                    self.post(**dict(evaluate, **change))
+        self.assertEqual(self.post(operation="list")["notes"], [saved])
         for bad in [dict(candidate, input_hash="0"*64), dict(candidate, index=True),
                     dict(candidate, artifact_digest="0"*64), hit(chosen, 3), hit(chosen, 4),
                     hit(labels[0]["task"]), hit(self.accept("same", "IR ranking index")),

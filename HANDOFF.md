@@ -1549,6 +1549,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 07,11,13,14,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-35g / 36f · 整库对照超限仍可单处另测
+
+核对原件后可先独立给出相关或误中，再对所选位置核对两种检索与草稿分类结果。仅复用已核对标注及一处原件，重复特征、非布尔判断和原件不符拒绝，改选清除旧结果。tests.test_v4_retrieval 与 test_v4_notes 共 27 项通过，整库超限且禁止列库时仍通过，另测标注不落盘。node --check 及 tests_browser.v4_documents 通过。不能证明用户未曾看过建议或通用迁移。
+
+关联原需求 02,07,11,13,14,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a5b6993b6435d259b011098962d3a7b293ffc737。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35、36 整库超限时独立核对选中的新原件。
+上一笔已回读提交 ffd1b406d809224f15b959fd3a6302ec1c4c3533。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06、08 已采纳回复核对实际上下文，保持跨模型不转发。

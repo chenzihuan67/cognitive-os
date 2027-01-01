@@ -1459,10 +1459,12 @@ async function documentsPanel(list) {
     for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term +
       " · " + n.content.slice(0, 32) + " · " + n.id.slice(0, 8);
     const select = options(box, "本处使用的标注", choices);
+    box.append(el("small", "可先独立判断这一处，再核对各方法结果。即使整库对照超限也可核对。判断仅本次使用，不保存。"));
+    const truth = options(box, "本处独立判断", {skip:"仅查看建议", yes:"相关", no:"误中"});
     const message = el("small", "");
     message.setAttribute("aria-live", "polite");
     let change = 0;
-    select.onchange = () => { change++; message.textContent = ""; };
+    select.onchange = truth.onchange = () => { change++; message.textContent = ""; };
     button(box, "核对本处别名", async () => {
       const note = saved.find(n => n.id === select.value);
       if (!note) {
@@ -1472,11 +1474,23 @@ async function documentsPanel(list) {
       const stamp = ++change;
       message.textContent = "";
       try {
-        const result = await request("sourceNote", {operation:"check_hit", id:note.id, expected:note.entry_digest,
+        const assess = truth.value !== "skip";
+        const mode = assess ? {operation:"evaluate_hit", relevant:truth.value === "yes"} : {operation:"check_hit"};
+        const result = await request("sourceNote", {...mode, id:note.id, expected:note.entry_digest,
           task:hit.task, index:hit.index, input_hash:hit.input_hash, artifact_digest:hit.artifact_digest});
         if (stamp !== change) return;
         if (result.task !== hit.task || result.index !== hit.index || result.content_digest !== citation.content_digest)
           throw Error();
+        if (assess) {
+          const names = {words:"完整词串", bigrams:"双字", nearest:"近邻", bayes:"朴素贝叶斯", advice:"草稿建议"};
+          const scores = result.metrics;
+          const labels = {correct:"正确", missed:"漏掉", false_positive:"误中", uncertain:"不确定"};
+          message.textContent = "本处评估 · 已存标注选出" + names[result.selected] + "。"+
+            Object.entries(names).filter(([key]) => key in scores).map(([key, name]) =>
+              name + "判定" + labels[scores[key]]).join(" · ") +
+            (scores.advice ? "" : "。超过 1000 字，未试算草稿。");
+          return;
+        }
         const verdict = result.duplicate_features ? "与训练样本特征重复，不判断" :
           result.predicted === true ? "可能相关" : result.predicted === false ? "可能误中" : "不确定";
         message.textContent = "本处建议 · " + verdict + "。请独立核实。";
