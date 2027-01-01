@@ -3720,14 +3720,24 @@ async function documentsPanel(list) {
           const suggestion = el("div", "");
           suggestion.setAttribute("aria-live", "polite");
           let serial = 0;
-          for (const field of [target, focus]) field.addEventListener("input", () => {
-            serial++;
-            suggestion.replaceChildren();
-          });
+          function canLeaveSample() {
+            return !(suggestion.querySelector("select")?.value || suggestion.querySelector("input")?.value.trim()) ||
+              window.confirm("离开这条推荐会清空尚未保存的判断和理由，确认继续？");
+          }
+          for (const field of [target, focus]) {
+            let prior = field.value;
+            field.addEventListener("input", () => {
+              if (!canLeaveSample()) {
+                field.value = prior;
+                return;
+              }
+              prior = field.value;
+              serial++;
+              suggestion.replaceChildren();
+            });
+          }
           async function suggest(position={}) {
-            if (suggestion.querySelector("select")?.value || suggestion.querySelector("input")?.value.trim()) {
-              if (!confirm("离开这条推荐会清空尚未保存的判断和理由，确认继续？")) return;
-            }
+            if (!canLeaveSample()) return;
             const stamp = ++serial;
             const g = goals.find(x => x.id === target.value);
             if (!g || !focus.value.trim()) {
@@ -3755,6 +3765,10 @@ async function documentsPanel(list) {
               if (position.rank) focusSection(suggestion);
               const review = el("div", "", "row");
               button(suggestion, "核对推荐样本原件", async () => {
+                if (review.childElementCount) {
+                  focusSection(review);
+                  return;
+                }
                 const cited = await post({operation:"cite", task:hit.task, index:hit.index,
                   input_hash:hit.input_hash, artifact_digest:hit.artifact_digest});
                 if (stamp !== serial) return;
@@ -3780,6 +3794,7 @@ async function documentsPanel(list) {
                     message.textContent = "请选择判断、填写理由并确认。";
                     return;
                   }
+                  target.disabled = focus.disabled = relevance.disabled = reason.disabled = consent.disabled = true;
                   try {
                     await request("sourceNote", {operation:"label_example", ...ref, ...position,
                       goal:g.id, goal_digest:g.entry_digest, focus:focus.value.trim(),
@@ -3790,6 +3805,8 @@ async function documentsPanel(list) {
                     consent.checked = false;
                     message.textContent = "补标未确认。请刷新核对目标、样本和最新标注，不会自动重试。";
                     return;
+                  } finally {
+                    target.disabled = focus.disabled = relevance.disabled = reason.disabled = consent.disabled = false;
                   }
                   await reload();
                 });
