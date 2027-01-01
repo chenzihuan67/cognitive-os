@@ -36,7 +36,7 @@ def _encode(turn, previous, number, text, based_on=None):
     return json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2).encode()
 
 
-def history(db, path, task=None):
+def history(db, path, task=None, *, needle=None):
     query = "SELECT task,kind,receipt_ref,attempt FROM events WHERE kind IN (?,?)"
     params = (SAVE, WITHDRAW)
     if task is not None:
@@ -67,6 +67,10 @@ def history(db, path, task=None):
             raise ValueError("writing chain mismatch")
         heads[key] = ref
         versions[ref] = dict(task=key, id=ref, number=number, edited=body["edited"], withdrawn=False)
+        if needle:
+            # Reuse these verified bytes. A later withdrawal still excludes
+            # the version when projecting the page after the full scan.
+            versions[ref]["matched"] = needle in body["text"].casefold()
         if base:
             versions[ref]["based_on_number"] = versions[base]["number"]
     return versions, heads
@@ -83,15 +87,11 @@ def find_versions(path, args):
     page = args.get("page", 1)
     integer(page)
     with readonly(path) as db:
-        versions, heads = history(db, path)
+        versions, heads = history(db, path, needle=needle)
         found = []
         for key, item in reversed(versions.items()):
-            if item["withdrawn"]:
+            if item["withdrawn"] or (needle and not item["matched"]):
                 continue
-            if needle:
-                payload = json.loads(dialogue._read(_object(path, key), key))
-                if needle not in payload["text"].casefold():
-                    continue
             found.append(dict(task=item["task"], id=key, number=item["number"],
                               latest=heads[item["task"]] == key))
     stamp = digest(json.dumps([query, found], sort_keys=True).encode())

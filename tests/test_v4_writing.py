@@ -154,7 +154,12 @@ class Writing(unittest.TestCase):
             previous = self.post(**dict(self.body, **other, previous=previous,
                                         text=f"Straße.* {number}"))["id"]
         search = dict(operation="writing_find", query=" STRASSE.* ")
-        result = self.post(**search)
+        from unittest.mock import patch
+        with patch.object(dialogue, "_read", wraps=dialogue._read) as read:
+            result = self.post(**search)
+        bodies = [args[0].name for args, _ in read.call_args_list if args[0].parent.name == "writing"]
+        self.assertEqual(len(set(bodies)), 21)
+        self.assertEqual(len(bodies), 21)
         self.assertEqual((result["total"], len(result["items"]), result["pages"]), (21, 20, 2))
         self.assertEqual(result["items"][0], dict(task=other["task"], id=previous, number=20, latest=True))
         self.assertFalse(result["items"][1]["latest"])
@@ -170,6 +175,11 @@ class Writing(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.post(**last)
         self.assertEqual(self.post(**search)["total"], 20)
+
+        # A withdrawn match outside the page is still part of the verified chain.
+        writing._object(self.env.core.path, first).write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            self.post(**search)
 
     def test_no_pending_wrong_origin_or_cross_task(self):
         waiting = answer(self.env, OTHER, accept=False)
