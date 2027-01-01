@@ -243,3 +243,46 @@ class Retrieval(unittest.TestCase):
         self.post(operation="status", **ref, new_status="retired", reason="停用", confirmed=True)
         with self.assertRaises(PermissionError):
             check("IR ranking today")
+
+    def test_goal_scoped_uncertainty_and_exit_during_selection(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import cognition
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("cat longalpha", "cat longbeta", "dog longalphas", "dog longbetas")):
+            self.accept(f"train{i}", "IR " + text)
+        sample = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="cat" in h["text"]) for h in sample["additional"]]
+        saved = self.post(operation="save_alias", labels=labels, sample_digest=sample["sample_digest"],
+                          reason="冻结", confirmed=True, **ref)
+        goal = self.post(operation="goal_create", content="检查 IR 的 cat 和 zebra 样本", exit_rule="复核后停止",
+                         reason="练习", confirmed=True)
+        cmd = dict(operation="next_example", id=rule["id"], expected=saved["entry_digest"],
+                   goal=goal["id"], goal_digest=goal["entry_digest"], focus="IR")
+        self.assertIsNone(self.post(**cmd)["candidate"])
+        self.accept("ignored", "IR cat doglongalphas", mode="pure_delegation")
+        self.accept("empty", "IR a")
+        self.accept("agreed", "IR cat fresh")
+        self.assertIsNone(self.post(**cmd)["candidate"])
+        self.accept("uncertain", "IR zebra")
+        self.accept("conflict", "IR cat doglongalphas")
+        result = self.post(**cmd)
+        self.assertEqual(result["candidate"]["source_label"], "conflict")
+        self.assertEqual(result["reason"], "disagree")
+        self.assertFalse(result["automatic_application"])
+        self.assertEqual(self.post(**dict(cmd, focus="zebra"))["candidate"]["source_label"], "uncertain")
+        with self.assertRaises(ValueError):
+            self.post(**dict(cmd, focus="not in goal"))
+        self.assertEqual(cognition.read_entry(self.core.path, rule["id"]), saved)
+        original = cognition._compare
+
+        def exit_during_scan(path, item):
+            result = original(path, item)
+            self.post(operation="goal_exit", id=goal["id"], expected=goal["entry_digest"],
+                      reason="结束", confirmed=True)
+            return result
+        with patch.object(cognition, "_compare", exit_during_scan), self.assertRaises(PermissionError):
+            self.post(**cmd)
+        with self.assertRaises(PermissionError):
+            self.post(**cmd)

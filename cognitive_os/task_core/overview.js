@@ -1244,6 +1244,45 @@ async function documentsPanel(list) {
             }
           });
           row.append(reused);
+          const next = el("details", "");
+          next.append(el("summary", "按目标找待复核样本"), el("small",
+            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。不会保存判断。"));
+          const choices = {"":"请选择有效目标"};
+          for (const g of goals) if (g.status === "active") choices[g.id] = g.content;
+          const target = options(next, "复核目标", choices);
+          const focus = input(next, "目标中的原词");
+          focus.maxLength = 80;
+          const suggestion = el("div", "");
+          suggestion.setAttribute("aria-live", "polite");
+          let serial = 0;
+          next.addEventListener("input", () => { serial++; suggestion.replaceChildren(); });
+          button(next, "建议下一条", async () => {
+            const stamp = ++serial;
+            const g = goals.find(x => x.id === target.value);
+            if (!g || !focus.value.trim()) {
+              suggestion.textContent = "请先登记并选择有效目标，填写目标中的原词。";
+              return;
+            }
+            suggestion.replaceChildren();
+            try {
+              const result = await request("sourceNote", {operation:"next_example", ...ref,
+                goal:g.id, goal_digest:g.entry_digest, focus:focus.value.trim()});
+              if (stamp !== serial) return;
+              const hit = result.candidate;
+              if (!hit) {
+                suggestion.textContent = "所选范围内没有可推荐的分歧或不确定样本。";
+                return;
+              }
+              const why = {disagree:"判断相反", one_uncertain:"一种方法不确定", both_uncertain:"两种方法都不确定"};
+              suggestion.append(el("strong", why[result.reason] + " · " + hit.source_label + " · " +
+                hit.version + " · " + locationName(hit.location)), el("p", hit.text),
+                el("small", "共 " + result.eligible + " 条候选。请在对照其他长期资料中核对来源并独立标注。"));
+            } catch {
+              if (stamp === serial) suggestion.textContent = "未能核对，请检查目标原词、目标版本、已存标注和样本范围。";
+            }
+          });
+          next.append(suggestion);
+          row.append(next);
           const editor = el("div", "", "row");
           editor.append(el("small", "把已存检索标注用于草稿消歧。仅本机试算，不保存草稿、不改正文。请勿输入敏感资料。"));
           const sample = input(editor, "含别名的草稿片段");

@@ -437,6 +437,51 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
                 rows=rows, automatic_application=False)
 
 
+def _next_example(path, item, args):
+    """One owner-triggered query by committee. Never save an inferred label."""
+    goal = read_entry(path, args["goal"])
+    focus = args["focus"]
+    if (goal["kind"] != "owner_goal" or goal["status"] != "active"
+            or goal["entry_digest"] != args["goal_digest"]):
+        raise PermissionError("active goal version required")
+    if (type(focus) is not str or not 1 <= len(focus.strip()) <= 80 or focus != focus.strip()
+            or focus.casefold() not in goal["content"].casefold()):
+        raise ValueError("choose a literal phrase from this goal")
+    sample = _compare(path, item)
+    if sample["truncated"]:
+        raise ValueError("incomplete sample")
+    hits = {(h["task"], h["index"]): h for h in sample["additional"]}
+    labels = item["feedback"]["labels"]
+
+    def votes(words):
+        trial = _classify(item, hits, labels, whole_words=words)
+        return {(r["task"], r["index"]): r["predicted"] for r in trial["rows"] if not r["held_out"]}
+
+    pairs, words = votes(False), votes(True)
+    choices = []
+    for key in pairs.keys() & words.keys():
+        hit = hits[key]
+        # Contexts without any bigram cannot be added to the training set.
+        context = hit["text"].casefold().replace(item["retrieval"]["alias"].casefold(), " ")
+        if not re.search(r"\w{2}", context) or focus.casefold() not in hit["text"].casefold():
+            continue
+        a, b = pairs[key], words[key]
+        if a is not None and a == b:
+            continue
+        priority = 0 if None not in (a, b) else 1 if a != b else 2
+        choices.append((priority, hit["input_hash"], hit["index"], key))
+    result = dict(candidate=None, eligible=len(choices), sample_digest=sample["sample_digest"],
+                  automatic_application=False)
+    if choices:
+        priority, _, _, key = min(choices)
+        result.update(candidate=hits[key], reason=("disagree", "one_uncertain", "both_uncertain")[priority])
+    with inspection.selecting(path):
+        for record in (item, goal):
+            if read_entry(path, record["id"])["entry_digest"] != record["entry_digest"]:
+                raise PermissionError("goal or interpretation changed")
+        return result
+
+
 def command(path, args):
     """Local owner notes only. No free-form provenance, arbitrary task or auto-promotion."""
     from . import document_domain as docs
@@ -524,8 +569,9 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias", "check_draft"):
+    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias", "check_draft", "next_example"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
+        extra["next_example"] = ("goal", "goal_digest", "focus")
         extra["check_draft"] = ("draft",)
         extra["evaluate_alias"] = ("evaluation", "sample_digest")
         extra["trial_alias"] = ("labels", "sample_digest")
@@ -543,10 +589,12 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "check_draft"):
+        if op in ("reuse_alias", "evaluate_alias", "check_draft", "next_example"):
             saved = item.get("feedback", {})
             if saved.get("method") != "bigrams_v1":
                 raise PermissionError("no active saved feedback")
+            if op == "next_example":
+                return _next_example(path, item, args)
             if op == "check_draft":
                 if type(args["draft"]) is not str:
                     raise ValueError("text required")
