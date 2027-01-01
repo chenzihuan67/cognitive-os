@@ -1,21 +1,21 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "RELEASED",
-  "claimId": "company-codex-v4-efd39bd8-4142-44e5-a085-6a7a420852b3",
+  "state": "CLAIMED",
+  "claimId": "company-codex-v4-bb09a645-5373-46d9-9d9a-e623e0e3d725",
   "collaborator": "Company Codex (public project only)",
-  "claimedAt": "2026-12-31T21:04:58Z",
+  "claimedAt": "2027-01-01T10:27:00Z",
   "scope": "V4 isolated development on dev/unified-task-core-20270101-t0b only. Disposable local fixtures. No production, Windows, external accounts, paid services, release, workflow or candidate changes.",
   "candidateBranch": "work/oss-adoption-20261220",
   "candidateHead": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Stopped at isolated V4 checkpoint 06f. R6 23ecac5 independent 203 targeted, 246 legacy, 7 migration, 411 JS and 16 Chromium passed. Subsequent 06e, 34b and 06f separately checked. WIP. No E3 or release.",
-  "next": "Read HANDOFF.md and V4-64.md. Verify head and stopped writer before authorized CAS claim. Resume 10.",
+  "status": "Resumed V4 goal from 06f, isolated work only",
+  "next": "10 result versions, 23/25 handoff, 18/20 offline contracts, remaining V4 gaps",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
   "experimentHead": "6ad308c6fb00cbe55530cc2f39f32ffa62e74184",
   "experimentTree": "183c4e34490cf7075dcde290b1b9b6e90ab9c683",
-  "verifiedAt": "2026-12-31T22:04:36Z",
+  "verifiedAt": "2027-01-01T10:27:00Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -24,5 +24,5 @@
     "archiveSize": 6483656
   },
   "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
-  "releasedAt": "2026-12-31T22:04:36Z"
+  "priorBlob": "145ff69185d4198b4ca5906c586bf68b10b71cfb"
 }
