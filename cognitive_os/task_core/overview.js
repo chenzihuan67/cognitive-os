@@ -4544,31 +4544,49 @@ function ownerSessionPanel(list, state, project) {
           " · 续领候选 " + data.resumable_tasks + "（仍需核对权限、资源和预算）"));
       if (data.unresolved) result.append(el("small", "存在未决状态，请先核对任务和清场记录。"));
       result.append(el("small", "仅保存 64 位摘要。重开后粘贴核对，不包含任务内容、执行授权或备份。"));
-      if (data.completed_count || data.needs_review) {
+      {
         const evidence = el("div", "", "row");
         evidence.setAttribute("aria-live", "polite");
-        result.append(el("small", "摘要只核对账本。可另行逐页复核已完成和待验收任务，读取本机差值、资料、对话、合成安装的原件或清场凭据。其他任务仅查账本，不核对现场引擎。"));
-        async function audit(page) {
-          if (!window.confirm("允许本机只读核对第 " + page + " 页证据？仅显示计数，不会派发、验收或导出内容。")) return;
+        result.append(el("small", "摘要只核对账本。可另行分组逐页复核已完成、待验收、失败和撤销任务，读取本机差值、资料、对话、合成安装的原件或清场凭据。其他任务仅查账本，不核对现场引擎。"));
+        async function audit(page, closed=false) {
+          const scope = closed ? "失败与撤销" : "已完成与待验收";
+          if (!window.confirm("允许本机只读核对“" + scope + "”第 " + page + " 页证据？仅显示计数，不会派发、验收或导出内容。")) return;
           token.disabled = true;
           evidence.replaceChildren();
           try {
-            const info = await call({operation:"handoff_evidence", session:state.session,
+            const info = await call({operation:closed ? "handoff_closed" : "handoff_evidence", session:state.session,
               package_digest:data.package_digest, confirmed:true, page});
             if (token.value !== info.package_digest || info.package_digest !== data.package_digest ||
-                !info.read_only || info.page !== page || info.total !== data.completed_count + data.needs_review ||
+                !info.read_only || info.page !== page || (!closed && info.total !== data.completed_count + data.needs_review) ||
                 info.domain + info.ledger_only !== info.checked) throw Error();
+            if (closed) {
+              const last = info.latest_stop;
+              if (info.outcomes.failed + info.outcomes.cancelled !== info.checked ||
+                  last.no_attempt + last.not_sent + last.driver_completed + last.parser_rejected +
+                  last.owner_verified_stop !== info.checked) throw Error();
+              if (!info.total) {
+                evidence.textContent = "本次摘要没有失败或撤销任务。";
+                return;
+              }
+              evidence.append(el("strong", "失败与撤销共 " + info.total + " 项"),
+                el("small", "本页失败 " + info.outcomes.failed + " 项，撤销 " + info.outcomes.cancelled + " 项。"),
+                el("small", "按最后一次尝试统计 · 未领取 " + last.no_attempt + " · 未发送 " + last.not_sent +
+                  " · 本人核停 " + last.owner_verified_stop + " · 解析拒绝 " + last.parser_rejected +
+                  " · 执行已结束 " + last.driver_completed + "。执行结束不代表成果已验收。"));
+            }
             evidence.append(el("small", "本次仅核对第 " + page + "/" + info.pages + " 页 · 账本及本机凭据 " +
               info.domain + " 项 · 仅账本 " + info.ledger_only + " 项。"));
-            if (page > 1) button(evidence, "复核上一页证据", () => audit(page-1));
-            if (page < info.pages) button(evidence, "复核下一页证据", () => audit(page+1));
+            if (page > 1) button(evidence, "复核上一页证据", () => audit(page-1, closed));
+            if (page < info.pages) button(evidence, "复核下一页证据", () => audit(page+1, closed));
           } catch {
             evidence.textContent = "本页证据未能核对。请检查原单、回执和当前摘要。";
           } finally {
             token.disabled = false;
           }
         }
-        button(result, "复核首页证据", () => audit(1));
+        if (data.completed_count || data.needs_review)
+          button(result, "复核首页证据", () => audit(1));
+        button(result, "核对失败和撤销证据", () => audit(1, true));
         result.append(evidence);
       }
       button(result, "下载接力摘要", async () => {
