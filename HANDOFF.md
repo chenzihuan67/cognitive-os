@@ -2473,6 +2473,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 03,07,11,13,14,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-04p / 14i · 拉取空白帧期间核对撤销
+
+回环重现仅有空白帧时错过撤销、未知等待消息推迟随后有效进度续期。拆分授权检查与续期计时，空白和未知帧不续租，已撤销保留待确认状态，断流保留未知及租约。修复前两项失败，修复后 tests.test_a3_ollama_bridge、tests.test_ollama_adapter 共 60 项通过。只覆盖已收到完整行，静默阻塞仍受传输超时约束，未对真实引擎发请求。
+
+关联原需求 21,23,24,30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ab9b9d56638e9354dfdfb7560d1d22cea09556e8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续检查模型拉取长连接、断流、撤回及重开状态。
+上一笔已回读提交 0a4f47cb98d1b82591ae6891c7310d86889fffcc。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续补齐拉取原选择重开后分项只读核对，区分已尝试与未动队尾。

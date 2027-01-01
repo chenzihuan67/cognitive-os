@@ -302,6 +302,35 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertEqual(self.state.requests, ["/api/tags", "/api/pull"])
         self.assertTrue(engine_busy(self.core.path))
 
+    def test_blank_pull_frames_notice_cancel_without_renewal(self):
+        from unittest.mock import patch
+        task, raw = self._ready_pull("whitespace")
+        self.state.raw["/api/pull"] = (b'{"status":"pulling layer"}\n  \r\n\n', 0)
+        def cancel(*_):
+            self.core.cancel("owner", task)
+        with patch("cognitive_os.task_core.ollama_bridge.monotonic", side_effect=[0, 0, 1.2, 2.4]), \
+                patch.object(self.core, "heartbeat", wraps=self.core.heartbeat) as renew:
+            with self.assertRaisesRegex(PermissionError, "no longer authorized"):
+                self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                      input_bytes=raw, hook=cancel)
+            renew.assert_not_called()
+        self.assertEqual(self.core.status("owner", task)["state"], "cancel_requested")
+        self.assertTrue(engine_busy(self.core.path))
+
+    def test_nonprogress_does_not_postpone_lease_refresh_on_valid_pull(self):
+        from unittest.mock import patch
+        task, raw = self._ready_pull("mixed")
+        self.state.raw["/api/pull"] = (b'{"status":"waiting"}\n \n{"status":"pulling layer"}\n', 0)
+        observed = []
+        with patch("cognitive_os.task_core.ollama_bridge.monotonic", side_effect=[0, 1.1, 1.2, 1.3]), \
+                patch.object(self.core, "heartbeat", wraps=self.core.heartbeat) as renew:
+            with self.assertRaisesRegex(ValueError, "without success"):
+                self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                      input_bytes=raw, hook=lambda *_: observed.append(renew.call_count))
+        self.assertEqual(observed, [0, 1])
+        self.assertEqual(self.core.status("owner", task)["state"], "unknown")
+        self.assertTrue(engine_busy(self.core.path))
+
     def test_batch_grant_changed_during_inventory(self):
         items = self._batch()
         first = items[0]

@@ -271,9 +271,24 @@ class OllamaBridge:
                 raise PermissionError("pull no longer authorized")
             conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
             saw_success = False
-            last_check = monotonic()
+            last_check = last_renewal = monotonic()
             counts = {}
             pending = None
+
+            def check_stream(progress):
+                # Whitespace and unrecognized messages can keep the HTTP connection
+                # alive. Check cancellation, but reserve lease renewal for progress.
+                nonlocal last_check, last_renewal
+                now = monotonic()
+                renew = progress and now - last_renewal >= 1
+                if renew or now - last_check >= 1:
+                    if not core.dispatch_current(ticket, PULL_NODE, pin):
+                        raise PermissionError("pull no longer authorized")
+                    last_check = now
+                    if renew:
+                        if not core.heartbeat(ticket):
+                            raise PermissionError("pull no longer active")
+                        last_renewal = now
 
             def flush_download():
                 nonlocal pending
@@ -296,6 +311,7 @@ class OllamaBridge:
                     if not line.endswith(b"\n"):
                         raise ValueError("incomplete pull frame")
                     if not line.strip():
+                        check_stream(False)
                         continue
                     chunk = decode_object(line)
                     if "error" in chunk:
@@ -306,17 +322,8 @@ class OllamaBridge:
                     layer = chunk.get("digest")
                     if saw_success:
                         raise ValueError("unexpected data after terminal status")
-                    # Progress events may be deduplicated for an entire layer.
-                    # A live stream must still observe revocation and renew the lease.
-                    now = monotonic()
-                    if now - last_check >= 1:
-                        if not core.dispatch_current(ticket, PULL_NODE, pin):
-                            raise PermissionError("pull no longer authorized")
-                        if isinstance(st, str) and (st.startswith("pulling") or st in (
-                                "verifying sha256 digest", "writing manifest", "success")):
-                            if not core.heartbeat(ticket):
-                                raise PermissionError("pull no longer active")
-                        last_check = now
+                    check_stream(isinstance(st, str) and (st.startswith("pulling") or st in (
+                        "verifying sha256 digest", "writing manifest", "success")))
                     if isinstance(st, str) and st.startswith("pulling") and st != "pulling manifest":
                         if (isinstance(layer, str) and layer in sizes and type(total) is int
                                 and total == sizes[layer] and type(completed) is int and 0 <= completed <= total):
