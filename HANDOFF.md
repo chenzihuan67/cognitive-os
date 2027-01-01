@@ -3019,6 +3019,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 03,04,07,14,15,33,34,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-01m / 56d · 统一入口延迟旧控制台和远程服务依赖
+
+统一实例核对及只开本机工作台无需加载旧控制台、旧工作进程和远程服务。保留旧实例分支，仍在构造旧 Studio 前导入。相同 -B -S 临时 CPU 工作流启动至打开本机端口时，项目子模块 48 降至 36。仍加载共享 Studio 及队列模块，不据此推断耗时。-S 下 test_v4_cli_imports、test_task_migration、test_ship 共 65 项，63 通过，Windows 托管入口和专用发布工作流两项跳过。另跑迁移探针 7/7。
+
+关联原需求 01,02,23,29,32,38,40,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 961bf9c5cbceb849ed35842a33cf5dc040f34658。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对旧入口与依赖及 R33 综合回归。
+上一笔已回读提交 21c6601b2d37c588c7fe43b7b2bee769b9fe8d0a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核查 R33 与统一入口共享依赖。

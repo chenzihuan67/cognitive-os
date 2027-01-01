@@ -20,8 +20,7 @@ import webbrowser
 from urllib.parse import urlsplit
 
 from init_instance import initialize
-from . import dashboard, studio_server
-from .remote_access import RemoteAccess
+from . import studio_server
 from .private_state import require_live_access, state_database
 from .vault_candidate import plain
 
@@ -126,6 +125,9 @@ def workspaces(directory, software_root=None, disks=(), remote_port=51191, *, ob
             return
         if require_core:
             raise ValueError("未找到统一内核账本，未启动旧工作台。")
+        # The unified owner view never starts the legacy control or remote servers.
+        from . import dashboard
+        from .remote_access import RemoteAccess
         app = studio_server.Studio(config)
         app.recover()
         with dashboard.make_server(config, software_root, disks, port=0,

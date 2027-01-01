@@ -23,6 +23,27 @@ sys.exit(result)
 
 
 class CliImports(unittest.TestCase):
+    def test_unified_server_does_not_import_legacy_control_or_remote_services(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        config = initialize(root / "isolated")
+        core = Core(config, "owner")
+        core.workflow("owner", cpu.FLOW, cpu.PROJECT, cpu.GOAL)
+        program = """
+import json, sys
+from cognitive_os import ship
+with ship.workspaces(sys.argv[1], require_core=True) as (host, _, control, _):
+    assert control is None and host.server_address[0] == "127.0.0.1"
+    print(json.dumps(sorted(k for k in sys.modules if k.startswith("cognitive_os."))))
+"""
+        result = subprocess.run([sys.executable, "-B", "-S", "-c", program, str(config.parent)],
+                                text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        loaded = set(json.loads(result.stdout))
+        self.assertIn("cognitive_os.task_core.workspace", loaded)
+        for name in ("dashboard", "dashboard_actions", "remote_access", "remote_identity",
+                     "worker", "demand_runtime", "model_lab"):
+            self.assertNotIn("cognitive_os." + name, loaded)
+
     def test_review_dispatch_uses_host_checked_resolver_only_after_authority_check(self):
         from contextlib import redirect_stdout, redirect_stderr
         from io import StringIO
