@@ -47,6 +47,11 @@ def codex(event, binding):
                     "projectSpendLimitExceeded", "organizationSpendLimitExceeded", "gatewaySpendLimitExceeded"):
             require(result["status"] == "failed")
             category = "budget_or_usage_limit"
+        elif code in ("inferenceHookDenied", "tooManyDenials", "cyberPolicy", "bioPolicy",
+                       "misalignmentPolicyViolation", "policyCapacityUnavailable", "sandboxError",
+                       "threadRollbackFailed", "flexUnavailable"):
+            require(result["status"] == "failed")
+            category = code
         elif code in ("rateLimitExceeded", "contextWindowExceeded", "unauthorized", "modelNotFound"):
             category = code
         else:
@@ -62,7 +67,7 @@ def claude(event, binding):
             and event.get("user_message_uuid") == prompt and event.get("user_message_uuids") == [prompt])
     require(set(event) <= {"type", "subtype", "is_error", "uuid", "session_id", "user_message_uuid",
                            "user_message_uuids", "terminal_reason", "stop_reason", "duration_ms",
-                           "duration_api_ms", "num_turns", "api_error_status", "result", "errors"})
+                           "duration_api_ms", "num_turns", "api_error_status", "result", "errors", "deferred_tool_use"})
     require(event.get("type") == "result" and type(event.get("is_error")) is bool
             and event.get("stop_reason") is None)
     for key in ("duration_ms", "duration_api_ms", "num_turns"):
@@ -73,6 +78,17 @@ def claude(event, binding):
     reason = event.get("terminal_reason")
     api = event.get("api_error_status")
     subtype = event.get("subtype")
+    if "deferred_tool_use" in event:
+        # A hook deferred a call. Do not return the call, its arguments or
+        # any execution capability, even when the outer subtype is success.
+        tool = event["deferred_tool_use"]
+        require(type(tool) is dict and set(tool) == {"id", "name", "input"}
+                and type(tool["input"]) is dict and subtype == "success"
+                and not event["is_error"] and reason is None and api is None
+                and event.get("result") is None and event.get("errors") in (None, []))
+        require(identifier(tool["id"]) not in (prompt, result))
+        identifier(tool["name"])
+        return CLAUDE_REVISION, "deferred", "deferred_tool_use"
     if subtype == "error_max_budget_usd":
         require(event["is_error"] and api is None and reason is None)
         return CLAUDE_REVISION, "failed", "budget_or_usage_limit"

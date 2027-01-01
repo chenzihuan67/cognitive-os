@@ -52,7 +52,47 @@ LIMIT_CODES = ("sessionBudgetExceeded", "usageLimitExceeded", "apiKeySpendLimitE
                "projectSpendLimitExceeded", "organizationSpendLimitExceeded", "gatewaySpendLimitExceeded")
 
 
+BLOCK_CODES = ("inferenceHookDenied", "tooManyDenials", "cyberPolicy", "bioPolicy",
+               "misalignmentPolicyViolation", "policyCapacityUnavailable", "sandboxError",
+               "threadRollbackFailed", "flexUnavailable")
+
+
+def claude_deferred():
+    return dict(claude_terminal("aborted_tools"), terminal_reason=None, result=None,
+                deferred_tool_use=dict(id="tool-event", name="fixture_only", input={"value": "private"}))
+
+
 class Terminal(unittest.TestCase):
+    def test_denials_and_deferred_calls_never_authorize_continuation(self):
+        for code in BLOCK_CODES:
+            event = codex_terminal(code=code)
+            report = check(envelope(event))
+            self.assertEqual((report["status"], report["category"]), ("failed", code))
+            self.assertFalse(report["automatic_retry"] or report["text_accepted"] or report["stop_verified"])
+            self.assertNotIn("private", str(report))
+            with self.assertRaises(ValueError):
+                check(envelope(codex_terminal("interrupted", code)))
+            with self.assertRaises(ValueError):
+                replay.codex(encode(codex_fixture()[:-1]+[event]), thread_id="thread", turn_id="turn")
+        event = claude_deferred()
+        report = check(claude_envelope(event))
+        self.assertEqual((report["status"], report["category"]), ("deferred", "deferred_tool_use"))
+        self.assertEqual(report["authority"], "none")
+        self.assertFalse(report["automatic_retry"] or report["text_accepted"] or report["stop_verified"])
+        for text in ("private", "fixture_only", "tool-event"):
+            self.assertNotIn(text, str(report))
+        with self.assertRaises(ValueError):
+            replay.claude(encode([claude_identified()[0], event]), session_id="session",
+                          prompt_id=PROMPT, model="fixture")
+        tool = event["deferred_tool_use"]
+        for invalid in (None, [], {}, dict(tool, id=PROMPT), dict(tool, input=[]), dict(tool, extra=1)):
+            with self.assertRaises(ValueError):
+                check(claude_envelope(dict(event, deferred_tool_use=invalid)))
+        for bad in (dict(is_error=True), dict(terminal_reason="completed"), dict(api_error_status=429),
+                    dict(result="partial"), dict(errors=["failed"]), dict(subtype="error_max_turns")):
+            with self.assertRaises(ValueError):
+                check(claude_envelope(dict(event, **bad)))
+
     def test_budget_failures_only_report_the_fixed_provider_code(self):
         for code in LIMIT_CODES:
             report = check(envelope(codex_terminal(code=code)))

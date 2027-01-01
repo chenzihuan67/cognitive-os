@@ -2389,6 +2389,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 02,16,22,23,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-18h / 20h / 21j · 离线区分拒绝、回滚失败和工具延后
+
+固定 Codex v2 40 条通过，新增九类失败。Claude SDK 公开解析器核对七条异常及一条延后工具的合成样本。诊断只回分类，不返回入参或工具名，不确认停止、发起续领或接纳为成果。tests.test_v4_terminal、test_v4_offline_receipts 26 项通过，含混合终态和异常字段拒绝。未运行真实客户端或计费。
+
+关联原需求 02,18,20,25,30,37,42,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 65916b527da0f13b6060e63375888abe2cb49f2d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。启动 R27 独立综合回归，并继续复核接力、远程协议及失败恢复。
+上一笔已回读提交 1ca2c40c5b15e8f9b503dfd325e71c1d927441e0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核跨节点回执与本机项目原单之间的绑定和故障处理。

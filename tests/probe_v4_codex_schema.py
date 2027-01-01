@@ -6,7 +6,7 @@ import sys
 
 from cognitive_os.task_core.offline_receipts import CODEX_REVISION
 from tests.test_v4_offline_receipts import codex_fixture, codex_full, codex_metered
-from tests.test_v4_terminal import codex_terminal, LIMIT_CODES
+from tests.test_v4_terminal import codex_terminal, LIMIT_CODES, BLOCK_CODES
 
 
 PINNED = {
@@ -27,6 +27,7 @@ def main(folder):
              "turn/completed": "TurnCompleted"}
     count = 0
     for message in codex_fixture() + codex_full() + codex_metered() + [
+            *(codex_terminal(code=k) for k in BLOCK_CODES),
             *(codex_terminal(code=k) for k in LIMIT_CODES if k != "usageLimitExceeded"),
             codex_terminal(), codex_terminal(code="rateLimitExceeded"), codex_terminal("interrupted", None),
             codex_terminal(code={"httpConnectionFailed": {}}),
