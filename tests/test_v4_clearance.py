@@ -220,6 +220,12 @@ class Clearance(unittest.TestCase):
             data = find()
         self.assertEqual((data["total"], data["pages"], len(data["matches"])), (11, 2, 10))
         index = browse()
+        with inspection.readonly(self.core.path) as db:
+            rows = [tuple(r) for r in db.execute(
+                "SELECT task,receipt_ref,at FROM events WHERE kind='study_clearance' ORDER BY seq DESC")]
+        self.assertEqual(index["snapshot"], docs.digest(json.dumps([None, 10, *rows]).encode()))
+        old = ["verify source", 10, *(row[:2] for row in rows)]
+        self.assertEqual(data["snapshot"], docs.digest(json.dumps(old).encode()))
         self.assertEqual((index["total"], index["pages"]), (11, 2))
         self.assertTrue(all(m["recorded_ms"] > 0 for m in index["matches"]))
         self.assertNotIn("verify source first", json.dumps(index))

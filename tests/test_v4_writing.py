@@ -189,7 +189,10 @@ class Writing(unittest.TestCase):
         self.assertNotIn("Straße", json.dumps(result, ensure_ascii=False))
         self.assertEqual(self.post(operation="writing_find", query="unrelated")["total"], 0)
         last = dict(search, page=2, snapshot=result["snapshot"])
-        self.assertEqual(self.post(**last)["items"][0]["id"], first)
+        final = self.post(**last)["items"]
+        self.assertEqual(final[0]["id"], first)
+        old = [search["query"], result["items"] + final]
+        self.assertEqual(result["snapshot"], digest(json.dumps(old, sort_keys=True).encode()))
         for bad in (dict(search, page=2), dict(last, query=""), dict(search, page=False),
                     dict(search, query="a"*201), dict(last, page=3)):
             with self.assertRaises((PermissionError, ValueError)):

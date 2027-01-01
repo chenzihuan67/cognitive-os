@@ -5,7 +5,7 @@ import sqlite3
 from . import check_hash, dialogue, digest, event
 from .control import _fields, _task_id
 from .document_domain import _write
-from .inspection import readonly, require_prior_acceptance, selecting
+from .inspection import PageStamp, readonly, require_prior_acceptance, selecting
 
 SAVE = "writing_saved"
 WITHDRAW = "writing_withdrawn"
@@ -90,18 +90,23 @@ def find_versions(path, args):
     with readonly(path) as db:
         versions, heads = history(db, path, needle=needle)
         found = []
+        total = 0
+        binding = PageStamp(query)
         for key, item in reversed(versions.items()):
             if item["withdrawn"] or (needle and not item["matched"]):
                 continue
-            found.append(dict(task=item["task"], id=key, number=item["number"],
-                              latest=heads[item["task"]] == key))
-    stamp = digest(json.dumps([query, found], sort_keys=True).encode())
+            row = dict(task=item["task"], id=key, number=item["number"], latest=heads[item["task"]] == key)
+            binding.add(row)
+            if total // 20 == page-1:
+                found.append(row)
+            total += 1
+    stamp = binding.finish()
     if (page != 1 or "snapshot" in args) and args.get("snapshot") != stamp:
         raise PermissionError("writing results changed")
-    pages = max(1, (len(found)+19)//20)
+    pages = max(1, (total+19)//20)
     if page > pages:
         raise ValueError("invalid writing page")
-    return dict(items=found[(page-1)*20:page*20], total=len(found), pages=pages, snapshot=stamp)
+    return dict(items=found, total=total, pages=pages, snapshot=stamp)
 
 
 def compare_turns(path, args):

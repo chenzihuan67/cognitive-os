@@ -1,6 +1,7 @@
 """Mode selection and read-only projections for trusted local owner entry points."""
 from contextlib import closing, contextmanager
 from functools import lru_cache
+from hashlib import sha256
 import json
 import os
 import sqlite3
@@ -13,6 +14,45 @@ CORE = "tasks.sqlite3"
 ACTIVE = ("admitted", "running", "unknown", "cancel_requested")
 STATES = ACTIVE + ("waiting_authorization", "waiting_resource", "queued", "failed",
                    "cancelled", "review", "accepted")
+
+
+class PageStamp:
+    """Stream the existing JSON page binding, preserving old snapshot bytes.
+
+    The row sequence is either the next array member or a flat continuation
+    of the prefix. Prefixes and suffixes contain scalar fields only.
+    """
+
+    def __init__(self, *prefix, flat=False):
+        self._nested = not flat
+        self._rows = []
+        self._hash = sha256(json.dumps(prefix).encode()[:-1])
+        self._separator = b", " if prefix else b""
+        if self._nested:
+            self._hash.update(self._separator + b"[")
+            self._separator = b""
+
+    def add(self, row):
+        self._rows.append(row)
+        if len(self._rows) >= 64:
+            self._flush()
+
+    def _flush(self):
+        if self._rows:
+            self._hash.update(self._separator)
+            self._hash.update(json.dumps(self._rows, sort_keys=True).encode()[1:-1])
+            self._rows.clear()
+            self._separator = b", "
+
+    def finish(self, *suffix):
+        self._flush()
+        if self._nested:
+            self._hash.update(b"]")
+            self._separator = b", "
+        self._rows.extend(suffix)
+        self._flush()
+        self._hash.update(b"]")
+        return self._hash.hexdigest()
 
 
 class MixedAuthority(ValueError):

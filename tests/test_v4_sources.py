@@ -104,6 +104,10 @@ class Sources(unittest.TestCase):
             page = self.post("search_document", **args)
             self.assertEqual(page["matches"], global_page["matches"])
             self.assertNotEqual(page["snapshot"], global_page["snapshot"])
+            binding = [first, args["input_hash"], args["artifact_digest"]]
+            old = ["hit", 20, [binding], 21]
+            self.assertEqual(global_page["snapshot"], digest(json.dumps(old).encode()))
+            self.assertEqual(page["snapshot"], digest(json.dumps(old + ["single", *binding]).encode()))
             last, = self.post("search_document", page=2, snapshot=page["snapshot"], **args)["matches"]
             self.assertEqual(self.post("cite", **self.ref(last))["original"], "hit 20")
             self.assertEqual(self.post("search_document", query="hit", **ref(second))["total"], 0)

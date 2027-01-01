@@ -20,7 +20,7 @@ import time
 from uuid import uuid4
 
 from . import Core, Request, digest, event, fetch, identifier, integer
-from .inspection import existing, readonly, selecting, workflow_enabled
+from .inspection import PageStamp, existing, readonly, selecting, workflow_enabled
 from .. import file_parsers
 from ..vault_candidate import plain, syncdir
 
@@ -543,7 +543,7 @@ def _study_page(path, needle, page, snapshot):
     integer(page)
     size, total = 10, 0
     matches = []
-    stamp = [needle, size]
+    stamp = PageStamp(needle, size, flat=True)
     with selecting(path), readonly(path) as db:
         if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
             raise PermissionError("isolated document workflow not enabled")
@@ -557,14 +557,14 @@ def _study_page(path, needle, page, snapshot):
                 raise ValueError("study note receipt mismatch")
             if needle is not None and needle not in note.casefold():
                 continue
-            stamp.append((task, receipt) if needle is not None else (task, receipt, stamp_ns))
+            stamp.add((task, receipt) if needle is not None else (task, receipt, stamp_ns))
             if total // size == page - 1:
                 matches.append({k: info[k] for k in ("task", "source_label", "version",
                                                       "input_hash", "artifact_digest")})
                 if needle is None:
                     matches[-1]["recorded_ms"] = stamp_ns // 1_000_000
             total += 1
-    token = digest(json.dumps(stamp).encode())
+    token = stamp.finish()
     if (page != 1 or snapshot is not None) and snapshot != token:
         raise PermissionError("study results changed")
     pages = max(1, (total + size - 1) // size)
@@ -856,18 +856,19 @@ def _match_page(path, query, page, snapshot, document):
     integer(page)
     size = 20
     start = (page-1)*size
-    matches, sources = [], []
+    matches = []
+    binding = PageStamp(query, size)
+    previous = None
     count = 0
     for hit in _matches(path, query, document=document):
-        if not sources or hit["task"] != sources[-1][0]:
-            sources.append((hit["task"], hit["input_hash"], hit["artifact_digest"]))
+        if hit["task"] != previous:
+            previous = hit["task"]
+            binding.add((previous, hit["input_hash"], hit["artifact_digest"]))
         if start <= count < start+size:
             matches.append(hit)
         count += 1
-    binding = [query, size, sources, count]
-    if document is not None:
-        binding.extend(["single", document["task"], document["input_hash"], document["artifact_digest"]])
-    stamp = digest(json.dumps(binding).encode())
+    scope = () if document is None else ("single", document["task"], document["input_hash"], document["artifact_digest"])
+    stamp = binding.finish(count, *scope)
     if (snapshot is not None or page != 1) and snapshot != stamp:
         raise PermissionError("search results changed")
     pages = max(1, (count+size-1)//size)
