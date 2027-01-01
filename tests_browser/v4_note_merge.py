@@ -28,6 +28,18 @@ def main():
                 content.fill("甲 · 🪴 · 乙方")
                 reason.fill("补充称谓")
                 confirm.check()
+                panel.get_by_text("修订我的记录", exact=True).click()
+                refresh = page.locator("#overviewRefresh")
+                messages = []
+                def keep(dialog):
+                    messages.append(dialog.message)
+                    dialog.dismiss()
+                page.once("dialog", keep)
+                refresh.press("Enter")
+                assert len(messages) == 1 and "1 处记录修订输入" in messages[0]
+                expect(content).to_be_focused()
+                expect(content).to_have_value("甲 · 🪴 · 乙方")
+                expect(reason).to_have_value("补充称谓")
                 latest = env.post(operation="revise", id=note["id"], expected=note["entry_digest"],
                                   confirmed=True, content="甲方 · 🪴 · 乙", reason="另一窗口")
                 press("保存修订")
@@ -58,6 +70,19 @@ def main():
                 expect(panel).to_contain_text("修订历史 · 当前第 3 版")
                 result, = env.post(operation="list")["notes"]
                 assert result["content"] == merged and result["edits"][-1]["previous"] == latest["entry_digest"]
+                panel.get_by_text("修订我的记录", exact=True).click()
+                expect(reason).to_have_value("")
+                reason.fill("只改理由")
+                page.once("dialog", keep)
+                refresh.press("Enter")
+                assert len(messages) == 2
+                expect(reason).to_have_value("只改理由")
+                page.once("dialog", lambda d: d.accept())
+                refresh.press("Enter")
+                expect(reason).to_have_value("")
+                expect(content).to_have_value(merged)
+                expect(confirm).not_to_be_checked()
+                assert env.post(operation="list")["notes"][0]["entry_digest"] == result["entry_digest"]
             finally:
                 browser.close()
     finally:

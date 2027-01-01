@@ -2431,6 +2431,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 24,26,29,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-33f / 46g · 手动刷新前核对记录修订
+
+工作台刷新按钮检测已折叠的正文修订和仅填写理由的输入，取消后展开并定位第一处，确认刷新不提交、不回填勾选。320 像素 Chromium tests_browser.v4_note_merge 通过，覆盖随后发生的并发修订、预览、保存和仅放弃理由时的摘要不变。仅限手动工作台刷新，未覆盖其它操作触发的重绘、浏览器重载或关页。
+
+关联原需求 03,07,14,15,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 79d4c0a90aac512f0577ffa8d70df1747fee808e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续检查资料修订过程中刷新导致的输入丢失及升级回归。
+上一笔已回读提交 2022f53178ca80f5f15c3363bf3fe622f6e5cbd9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对其他操作触发的重绘与输入保护，汇总独立回归。

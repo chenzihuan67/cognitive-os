@@ -32,6 +32,8 @@ let selectedProject = null;
 // In-memory, per project. Pending requests remain separately bound to their original ID.
 const calculationInputs = new Map();
 let chatDraft = {text:"", model:"__auto__", parent:null, pending:null};
+// Bound to the live form only. Never serialize private edits or restore old consent.
+const revisionChecks = new WeakMap();
 let busy = false;
 function el(tag, text, cls="") {
   const item = document.createElement(tag);
@@ -3595,6 +3597,7 @@ async function documentsPanel(list) {
       content.style.maxWidth = "100%";
       form.append(content);
       const reason = input(form, "修订理由");
+      revisionChecks.set(content, () => content.value !== note.content || reason.value !== "");
       const confirm = input(form, "已核对来源，保留旧版并修订正文", "checkbox");
       const conflict = el("div", "", "row");
       conflict.setAttribute("aria-live", "polite");
@@ -5370,5 +5373,17 @@ async function reload() {
     refresh.disabled = false;
   }
 }
-refresh.addEventListener("click", () => { if (!busy) return reload(); });
+refresh.addEventListener("click", () => {
+  if (busy || refresh.disabled) return;
+  const edits = [...rows.querySelectorAll("textarea")].filter(field => revisionChecks.get(field)?.());
+  if (edits.length && !window.confirm("刷新会清空 " + edits.length +
+      " 处记录修订输入。取消可返回第一处核对正文和理由。仍要刷新吗？")) {
+    const field = edits[0];
+    for (let node = field.parentElement; node && node !== rows; node = node.parentElement)
+      if (node.tagName === "DETAILS") node.open = true;
+    field.focus();
+    return;
+  }
+  return reload();
+});
 reload();
