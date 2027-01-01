@@ -39,7 +39,8 @@ def _write_record(path, entry_id, record, *, expected=None, parent=None):
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         plain(target.parent)
         if parent is not None and read_entry(path, parent["id"])["entry_digest"] != parent["digest"]:
-            raise PermissionError("goal changed before branching")
+            action = "branching" if record["kind"] == "owner_goal" else "labeling"
+            raise PermissionError("goal changed before " + action)
         if expected is not None:
             if read_entry(path, entry_id)["entry_digest"] != expected:
                 raise PermissionError("stale entry update")
@@ -117,7 +118,7 @@ def _verify_edits(body):
             raise ValueError("broken revision history")
 
 
-def _revise(path, item, args, *, feedback=None):
+def _revise(path, item, args, *, feedback=None, goal=None):
     content, reason = args["content"], args["reason"]
     if item["status"] != "active" or args["confirmed"] is not True:
         raise PermissionError("active note and explicit confirmation required")
@@ -135,7 +136,7 @@ def _revise(path, item, args, *, feedback=None):
         body["feedback"] = feedback
     body["content"] = content.strip()
     _verify_edits(body)
-    return _write_record(path, item["id"], _seal(body), expected=expected)
+    return _write_record(path, item["id"], _seal(body), expected=expected, parent=goal)
 
 
 def record_entry(path, *, kind, content, source_ref, status="active",
@@ -482,6 +483,24 @@ def _next_example(path, item, args):
         return result
 
 
+def _label_example(path, item, args):
+    """Append one human judgment, bound to the exact suggestion and active goal."""
+    if args["confirmed"] is not True or type(args["relevant"]) is not bool:
+        raise PermissionError("explicit owner label required")
+    result = _next_example(path, item, args)
+    hit = result["candidate"]
+    if (not hit or args["sample_digest"] != result["sample_digest"]
+            or type(args["index"]) is not int
+            or any(args[key] != hit[key] for key in ("task", "index", "artifact_digest"))):
+        raise PermissionError("suggestion changed")
+    label = {k: args[k] for k in ("task", "index", "artifact_digest", "relevant")}
+    labels = [*item["feedback"]["labels"], label]
+    _trial(path, item, labels, result["sample_digest"])
+    goal = dict(id=args["goal"], digest=args["goal_digest"])
+    return _revise(path, item, dict(args, content=item["content"]), goal=goal,
+                   feedback=dict(method="bigrams_v1", labels=labels, goal=goal))
+
+
 def command(path, args):
     """Local owner notes only. No free-form provenance, arbitrary task or auto-promotion."""
     from . import document_domain as docs
@@ -592,9 +611,11 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias", "check_draft", "next_example"):
+    if op in ("source", "status", "compare_alias", "revise", "trial_alias", "save_alias", "reuse_alias", "evaluate_alias", "check_draft", "next_example", "label_example"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["next_example"] = ("goal", "goal_digest", "focus")
+        extra["label_example"] = extra["next_example"] + (
+            "task", "index", "artifact_digest", "sample_digest", "confirmed", "relevant", "reason")
         extra["check_draft"] = ("draft",)
         extra["evaluate_alias"] = ("evaluation", "sample_digest")
         extra["trial_alias"] = ("labels", "sample_digest")
@@ -612,10 +633,12 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "check_draft", "next_example"):
+        if op in ("reuse_alias", "evaluate_alias", "check_draft", "next_example", "label_example"):
             saved = item.get("feedback", {})
             if saved.get("method") != "bigrams_v1":
                 raise PermissionError("no active saved feedback")
+            if op == "label_example":
+                return _label_example(path, item, args)
             if op == "next_example":
                 return _next_example(path, item, args)
             if op == "check_draft":
@@ -664,9 +687,19 @@ def verify_archive(db, path):
                 continue
             saved = version["feedback"]
             if (not item.get("retrieval") or not item.get("edits") or type(saved) is not dict
-                    or set(saved) != {"method", "labels"} or saved["method"] != "bigrams_v1"
+                    or set(saved) - {"goal"} != {"method", "labels"} or saved["method"] != "bigrams_v1"
                     or type(saved["labels"]) is not list or not 4 <= len(saved["labels"]) <= 20):
                 raise ValueError("invalid saved retrieval trial")
+            if "goal" in saved:
+                from . import owner_goals
+                ref = saved["goal"]
+                if type(ref) is not dict or set(ref) != {"id", "digest"} or type(ref["id"]) is not str:
+                    raise ValueError("invalid learning goal")
+                steps = records.get(ref["id"], {}).get("goal_history", [])
+                if not any(steps[n-1]["action"] != "exit" and
+                           owner_goals._entry(ref["id"], steps[:n])["entry_digest"] == ref["digest"]
+                           for n in range(1, len(steps)+1)):
+                    raise ValueError("unverified learning goal")
             seen = {item["citation"]["content_digest"]}
             hits = {}
             for label in saved["labels"]:

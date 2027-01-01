@@ -1563,7 +1563,7 @@ async function documentsPanel(list) {
           row.append(reused);
           const next = el("details", "");
           next.append(el("summary", "按目标找待复核样本"), el("small",
-            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。不会保存判断。"));
+            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录，核对原件后可单独补标。"));
           const choices = {"":"请选择有效目标"};
           for (const g of goals) if (g.status === "active") choices[g.id] = g.content;
           const target = options(next, "复核目标", choices);
@@ -1572,7 +1572,10 @@ async function documentsPanel(list) {
           const suggestion = el("div", "");
           suggestion.setAttribute("aria-live", "polite");
           let serial = 0;
-          next.addEventListener("input", () => { serial++; suggestion.replaceChildren(); });
+          for (const field of [target, focus]) field.addEventListener("input", () => {
+            serial++;
+            suggestion.replaceChildren();
+          });
           button(next, "建议下一条", async () => {
             const stamp = ++serial;
             const g = goals.find(x => x.id === target.value);
@@ -1593,7 +1596,44 @@ async function documentsPanel(list) {
               const why = {disagree:"判断相反", one_uncertain:"一种方法不确定", both_uncertain:"两种方法都不确定"};
               suggestion.append(el("strong", why[result.reason] + " · " + hit.source_label + " · " +
                 hit.version + " · " + locationName(hit.location)), el("p", hit.text),
-                el("small", "共 " + result.eligible + " 条候选。请在对照其他长期资料中核对来源并独立标注。"));
+                el("small", "共 " + result.eligible + " 条候选。请核对原件并独立判断。"));
+              const review = el("div", "", "row");
+              button(suggestion, "核对推荐样本原件", async () => {
+                const cited = await post({operation:"cite", task:hit.task, index:hit.index,
+                  input_hash:hit.input_hash, artifact_digest:hit.artifact_digest});
+                if (stamp !== serial) return;
+                review.replaceChildren(el("small", "原件 SHA-256 " + cited.content_digest),
+                  el("p", JSON.stringify(cited.original)),
+                  el("small", "将保留已有标注并新增一条。此原件此后属于训练样本，不能再作独立测试。"));
+                const relevance = options(review, "我的相关性判断", {"":"请选择", yes:"相关", no:"误中"});
+                const reason = input(review, "补标理由");
+                const consent = input(review, "已核对原件，同意长期追加这一条标注", "checkbox");
+                const message = el("small", "");
+                for (const field of [relevance, reason]) field.addEventListener("input", () => {
+                  consent.checked = false;
+                  message.textContent = "";
+                });
+                button(review, "追加到已存标注", async () => {
+                  if (stamp !== serial || !consent.checked || !reason.value.trim() || !relevance.value) {
+                    message.textContent = "请选择判断、填写理由并确认。";
+                    return;
+                  }
+                  try {
+                    await request("sourceNote", {operation:"label_example", ...ref,
+                      goal:g.id, goal_digest:g.entry_digest, focus:focus.value.trim(),
+                      sample_digest:result.sample_digest, task:hit.task, index:hit.index,
+                      artifact_digest:hit.artifact_digest, relevant:relevance.value === "yes",
+                      confirmed:true, reason:reason.value.trim()});
+                  } catch {
+                    consent.checked = false;
+                    message.textContent = "补标未确认。请刷新核对目标、样本和最新标注，不会自动重试。";
+                    return;
+                  }
+                  await reload();
+                });
+                review.append(message);
+              });
+              suggestion.append(review);
             } catch {
               if (stamp === serial) suggestion.textContent = "未能核对，请检查目标原词、目标版本、已存标注和样本范围。";
             }

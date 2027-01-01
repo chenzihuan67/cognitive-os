@@ -287,6 +287,60 @@ class Retrieval(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.post(**cmd)
 
+    def test_explicit_goal_label_replay_exit_and_cold_archive(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import cognition
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("cat longalpha", "cat longbeta", "dog longalphas", "dog longbetas")):
+            self.accept(f"train{i}", "IR " + text)
+        sample = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="cat" in h["text"]) for h in sample["additional"]]
+        saved = self.post(operation="save_alias", labels=labels, sample_digest=sample["sample_digest"],
+                          reason="冻结", confirmed=True, **ref)
+        goal = self.post(operation="goal_create", content="核对 IR", exit_rule="本人停止", reason="练习", confirmed=True)
+        cmd = dict(operation="next_example", id=rule["id"], expected=saved["entry_digest"],
+                   goal=goal["id"], goal_digest=goal["entry_digest"], focus="IR")
+        self.accept("held", "IR zebra")
+        def decision():
+            result = self.post(**cmd)
+            return dict(cmd, operation="label_example", sample_digest=result["sample_digest"],
+                        **{k:result["candidate"][k] for k in ("task", "index", "artifact_digest")},
+                        relevant=False, confirmed=True, reason="另一种含义")
+        first = decision()
+        for bad in (dict(confirmed=False), dict(relevant=1), dict(index=False), dict(task=labels[0]["task"])):
+            with self.assertRaises(PermissionError):
+                self.post(**dict(first, **bad))
+        self.accept("changed", "IR cat doglongalphas")
+        with self.assertRaises(PermissionError):
+            self.post(**first)
+        selected = decision()
+        updated = self.post(**selected)
+        self.assertEqual(updated["feedback"]["labels"][:-1], labels)
+        self.assertIs(updated["feedback"]["labels"][-1]["relevant"], False)
+        self.assertEqual(updated["edits"][-1]["feedback"], saved["feedback"])
+        with self.assertRaises(PermissionError):
+            self.post(**selected)
+        cmd.update(expected=updated["entry_digest"])
+        self.assertEqual(self.post(**cmd)["candidate"]["source_label"], "held")
+        next_label = decision()
+        write = cognition._write_record
+
+        def stop(*a, **kw):
+            if kw.get("parent"):
+                self.post(operation="goal_exit", id=goal["id"], expected=goal["entry_digest"],
+                          reason="结束", confirmed=True)
+            return write(*a, **kw)
+        with patch.object(cognition, "_write_record", stop), self.assertRaises(PermissionError):
+            self.post(**next_label)
+        self.assertEqual(cognition.read_entry(self.core.path, rule["id"]), updated)
+        self.assertTrue(instance_archive.build(self.config.parent, self.root/"reviewed"))
+        goal_file = cognition._record_path(self.core.path, goal["id"])
+        goal_file.rename(self.root / "detached")
+        with self.assertRaisesRegex(ValueError, "learning goal"):
+            instance_archive.build(self.config.parent, self.root/"missing-goal")
+
     def test_alias_directory_never_guesses_or_returns_a_withdrawn_match(self):
         from unittest.mock import patch
         a = self.post(**self.args)
