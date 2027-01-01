@@ -208,6 +208,37 @@ class Retrieval(unittest.TestCase):
         with self.assertRaises(PermissionError):
             evaluate(test)
 
+    def test_independent_editor_metrics_include_abstention_common_error_and_oversize(self):
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("ranking index", "ranking query", "红外信号", "红外光谱")):
+            self.accept(f"train{i}", "IR " + text)
+        sample = self.post(operation="compare_alias", **ref)
+        def labeled(hit, relevant):
+            return dict(task=hit["task"], index=hit["index"], artifact_digest=hit["artifact_digest"],
+                        relevant=relevant)
+        train = [labeled(h, "ranking" in h["text"]) for h in sample["additional"]]
+        saved = self.post(operation="save_alias", labels=train, sample_digest=sample["sample_digest"],
+                          reason="长期复用", confirmed=True, **ref)
+        ref["expected"] = saved["entry_digest"]
+        cases = (("ranking today", True), ("猫咪 draftonly98765", False),
+                 ("红外相机", True), ("ranking " + "long"*250, False))
+        truth = {self.accept(f"test{i}", "IR " + text): value for i, (text, value) in enumerate(cases)}
+        snapshot = self.post(operation="compare_alias", **ref)
+        labels = [labeled(h, truth[h["task"]]) for h in snapshot["additional"] if h["task"] in truth]
+        args = dict(operation="evaluate_alias", **ref, sample_digest=snapshot["sample_digest"])
+        result = self.post(**args, evaluation=labels)
+        self.assertEqual((result["evaluated"], result["editor_skipped"]), (4, 1))
+        scores = result["editor"]
+        self.assertEqual(scores["nearest"], dict(correct=1, false_positive=1, missed=1, uncertain=0))
+        self.assertEqual(scores["bayes"], scores["nearest"])
+        self.assertEqual(scores["advice"], dict(correct=1, false_positive=0, missed=1, uncertain=1))
+        self.assertNotIn("draftonly", str(result))
+        inverted = self.post(**args, evaluation=[dict(row, relevant=not row["relevant"]) for row in labels])
+        self.assertEqual(inverted["editor"]["advice"], dict(correct=1, false_positive=1, missed=0, uncertain=1))
+        self.assertEqual(inverted["selected"], result["selected"])
+        self.assertEqual(self.post(operation="list")["notes"], [saved])
+
     def test_transfer_to_draft_without_copying_or_rewriting(self):
         rule = self.post(**self.args)
         ref = dict(id=rule["id"], expected=rule["entry_digest"])

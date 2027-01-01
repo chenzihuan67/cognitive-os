@@ -422,8 +422,22 @@ def _evaluate(item, hits, labels, evaluation, baseline):
             value = predictions[label["task"], label["index"]]
             counts[_metric(value, label["relevant"])] += 1
         results[method] = dict(counts, selection_correct=trial["correct"])
+    # Exercise the editor itself with unseen contexts, without adding evaluation
+    # labels to training. Never truncate long passages into a different example.
+    editor = {name: dict(correct=0, missed=0, false_positive=0, uncertain=0)
+              for name in ("nearest", "bayes", "advice")}
+    skipped = 0
+    for label in evaluation:
+        text = hits[label["task"], label["index"]]["text"]
+        if len(text) > 1000:
+            skipped += 1
+            continue
+        check = _classify(item, hits, labels, draft=text)
+        check["advice"] = {"expand": True, "other_meaning": False, "clarify": None}[check["advice"]]
+        for key, counts in editor.items():
+            counts[_metric(check[key], label["relevant"])] += 1
     return dict(selected=selected, results=results, training=len(labels), evaluated=len(evaluation),
-                automatic_application=False)
+                editor=editor, editor_skipped=skipped, automatic_application=False)
 
 
 def _metric(outcome, truth):

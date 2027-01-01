@@ -1239,6 +1239,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 03,11,13,14,15，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-34g / 36d · 另测样本逐种核对草稿建议
+
+独立评估同时把未训练的原文当作草稿，分别统计近邻、朴素贝叶斯和界面建议的正确、误中、漏掉与不确定，超长单列不截取。合成 4 份中 1 份超长，另 3 份两个分类器各对 1、误中 1、漏掉 1，最终建议对 1、漏掉 1、弃答 1。反转评估标签不改变选法，未保存标签。test_v4_retrieval、test_v4_notes、test_v4_goals 共 29 项，JS 411 和 Chromium v4_documents 通过。不能推断真实写作准确率或通用元学习。
+
+关联原需求 07,11,13,14,15，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 ef9e58e69308b766d50fa27356a47cba5cf925cd。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34/36 按另取样本量化草稿消歧误判和弃答。
+上一笔已回读提交 6024a29389dbdd7e7cafb9932f9a578355889746。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25/47 当前会话最近批次按项目核对及停止后追踪。

@@ -1896,6 +1896,13 @@ async function documentsPanel(list) {
                       "/" + score.training + " · 另测正确 " + r.correct + "，误中 " + r.false_positive +
                       "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
                   }
+                  outcome.append(el("p", "将另测原文当作草稿片段试算 " + (score.evaluated - score.editor_skipped) +
+                    " 份，超过 1000 字跳过 " + score.editor_skipped + " 份。仅核对本次样本，不能代表实际写作准确率。"));
+                  const editorNames = {nearest:"近邻", bayes:"朴素贝叶斯", advice:"草稿建议"};
+                  for (const [method, r] of Object.entries(score.editor)) {
+                    outcome.append(el("small", editorNames[method] + " · 正确 " + r.correct +
+                      "，误中 " + r.false_positive + "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
+                  }
                 } catch {
                   if (snapshot === revision) outcome.textContent = "请重新对照，排除重复原件、相同上下文或已撤回的标注。";
                 }
