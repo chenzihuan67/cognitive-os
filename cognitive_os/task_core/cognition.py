@@ -609,6 +609,19 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
                 rows=rows, automatic_application=False)
 
 
+def _start_sample(path, item, args):
+    """Train on a deliberate, bounded selection when the full comparison cannot fit."""
+    if item.get("feedback") or args["confirmed"] is not True:
+        raise PermissionError("new owner sample required")
+    _rule_source(path, item)
+    labels = args["labels"]
+    with inspection.readonly(path) as db:
+        hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
+    _classify(item, hits, labels, validate_only=True)
+    return _revise(path, item, dict(args, content=item["content"]),
+                   feedback=dict(method=CELL_METHOD, labels=labels))
+
+
 def _check_hit(path, item, args):
     """Use one selected non-training source without scanning the rest of the library."""
     from . import document_domain as docs, fetch, integer
@@ -918,7 +931,7 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["review_label"] = ("position",)
         extra["correct_label"] = ("position", "relevant", "content_digest", "confirmed", "reason")
@@ -932,6 +945,7 @@ def command(path, args):
         extra["append_hit"] = (*extra["evaluate_hit"], "content_digest", "confirmed", "reason")
         extra["check_draft"] = ("draft",)
         extra["evaluate_alias"] = ("evaluation", "sample_digest")
+        extra["start_sample"] = ("labels", "confirmed", "reason")
         extra["trial_alias"] = ("labels", "sample_digest")
         extra["save_alias"] = ("labels", "sample_digest", "confirmed", "reason")
         _fields(args, "id", "expected", *extra.get(op, ()))
@@ -941,6 +955,8 @@ def command(path, args):
             raise PermissionError("stale or unrelated entry")
         if op == "stop_feedback":
             return _revise(path, item, dict(args, content=item["content"]))
+        if op == "start_sample":
+            return _start_sample(path, item, args)
         if op == "save_alias":
             if args["confirmed"] is not True:
                 raise PermissionError("explicit long-term storage required")

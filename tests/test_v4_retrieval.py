@@ -447,6 +447,37 @@ class Retrieval(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.post(**cmd)
 
+    def test_start_explicit_selection_in_large_library_without_replacing_saved_examples(self):
+        from unittest.mock import patch
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        self.accept("many", "\n".join(f"IR example{i}" for i in range(21)), units=21)
+        labels = []
+        for i, text in enumerate(("ranking index", "ranking query", "红外信号", "红外光谱",
+                                  "ranking query", "ranking model")):
+            task = self.accept(f"doc{i}", "IR " + text, "temporary_study" if i == 5 else "long_term")
+            record = docs.inspect(self.core.path, task)
+            labels.append(dict(task=task, index=0, artifact_digest=record["artifact_digest"], relevant=i < 2))
+        self.assertTrue(self.post(operation="compare_alias", **ref)["truncated"])
+        command = dict(operation="start_sample", reason="只选核过的四份", confirmed=True,
+                       labels=labels[:4], **ref)
+        with patch.object(docs, "list_documents", side_effect=AssertionError("unrelated scan")):
+            for bad in (dict(confirmed=1), dict(reason=" "), dict(labels=labels[:3]), dict(labels=labels[:5]),
+                        dict(labels=labels[:4]+labels[5:]), dict(labels=labels[:4]*6),
+                        dict(labels=[dict(labels[0], artifact_digest="0"*64), *labels[1:4]]),
+                        dict(labels=[dict(labels[0], relevant=False), *labels[1:4]])):
+                with self.assertRaises((PermissionError, ValueError)):
+                    self.post(**dict(command, **bad))
+            saved = self.post(**command)
+            self.assertEqual(saved["feedback"]["labels"], labels[:4])
+            for expected in (rule["entry_digest"], saved["entry_digest"]):
+                with self.assertRaises(PermissionError):
+                    self.post(**dict(command, expected=expected))
+            check = self.post(operation="check_draft", draft="IR ranking search", id=saved["id"],
+                              expected=saved["entry_digest"])
+            self.assertTrue(check["nearest"])
+            self.assertFalse(check["automatic_application"])
+
     def test_add_from_independent_original_after_library_outgrows_comparison(self):
         from unittest.mock import patch
         from tests.probe_v4_continuity import restore

@@ -1668,6 +1668,39 @@ async function documentsPanel(list) {
       await reload();
     });
   }
+  const sampleBox = el("details", "");
+  const sample = new Map();
+  let sampleRule;
+  function offerSample(parent, hit, citation) {
+    if (!sampleRule) return;
+    const box = el("div", "", "row");
+    const message = el("small", "");
+    message.setAttribute("aria-live", "polite");
+    message.dataset.sampleNotice = "";
+    for (const relevant of [true, false]) {
+      button(box, relevant ? "暂选为相关" : "暂选为误中", () => {
+        if (!sampleRule.value) {
+          sampleBox.open = true;
+          sampleRule.focus();
+          message.textContent = "请先在上方选择要训练的别名。";
+          return;
+        }
+        if (sample.has(citation.content_digest) || sample.size >= 20) {
+          message.textContent = "原件已选或已满 20 份，请先移除。";
+          return;
+        }
+        sample.set(citation.content_digest, {hit, relevant});
+        sampleBox.open = true;
+        renderSample();
+        message.textContent = "已加入上方的本页暂选列表。";
+      });
+    }
+    box.append(message);
+    parent.append(box);
+  }
+  let renderSample;
+  card.append(sampleBox);
+  sampleBox.hidden = true;
   const query = input(card, "检索已验收资料", "search");
   const results = el("div", "");
   results.id = "citationResults";
@@ -1712,6 +1745,7 @@ async function documentsPanel(list) {
         evidence.textContent = "原件 SHA-256 " + citation.content_digest + " · " +
           (Array.isArray(citation.original) ? JSON.stringify(citation.original) : citation.original);
         if (m.retention === "long_term") {
+          offerSample(evidence, m, citation);
           checkCitation(evidence, m, citation);
           ownerNote(evidence, m);
         }
@@ -1942,6 +1976,67 @@ async function documentsPanel(list) {
   const {notes} = await request("sourceNote", {operation:"list"});
   if (notes.length) card.append(el("strong", "我的记录与来源"));
   const available = notes.filter(n => n.status === "active");
+  const trainable = available.filter(n => n.retrieval && !n.feedback && (n.edits || []).length < 32);
+  if (trainable.length) {
+    sampleBox.hidden = false;
+    sampleBox.append(el("summary", "手选原件建立标注组"), el("small",
+      "先选解释，再检索原文、核对原件并暂选判断。只选包含别名且不含原词的长期资料，排除定义原件。相关和误中各至少两份，最多 20 份，原件和上下文须不同。刷新会清空暂选。"));
+    const choices = {"":"请选择解释"};
+    for (const n of trainable) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term +
+      " · " + n.content.slice(0,32) + " · " + n.id.slice(0,8);
+    sampleRule = options(sampleBox, "手选样本对应的解释", choices);
+    const entries = el("div", "", "row");
+    sampleBox.append(entries);
+    const reason = input(sampleBox, "手选样本理由");
+    const consent = input(sampleBox, "确认长期保存手选判断及来源引用", "checkbox");
+    const message = el("small", "");
+    message.setAttribute("aria-live", "polite");
+    reason.oninput = () => { consent.checked = false; };
+    sampleRule.onchange = () => { consent.checked = false; reason.value = ""; message.textContent = ""; };
+    renderSample = () => {
+      sampleRule.disabled = sample.size > 0;
+      for (const notice of results.querySelectorAll("[data-sample-notice]")) notice.textContent = "";
+      entries.replaceChildren();
+      consent.checked = false;
+      message.textContent = "";
+      let positives = 0;
+      for (const [digest, {hit, relevant}] of sample) {
+        if (relevant) positives++;
+        const row = el("div", "", "row");
+        row.append(el("small", (relevant ? "相关" : "误中") + " · " + hit.source_label + " · " +
+          hit.version + " · " + locationName(hit.location)), el("p", hit.text));
+        button(row, "移除暂选 " + hit.source_label, () => { sample.delete(digest); renderSample(); });
+        entries.append(row);
+      }
+      entries.prepend(el("small", "暂选相关 " + positives + " 份 · 误中 " + (sample.size-positives) + " 份"));
+    };
+    button(sampleBox, "清空暂选样本", () => { sample.clear(); reason.value = ""; renderSample(); });
+    button(sampleBox, "保存手选标注组", async () => {
+      const note = trainable.find(n => n.id === sampleRule.value);
+      const labels = [...sample.values()].map(({hit, relevant}) =>
+        ({task:hit.task, index:hit.index, artifact_digest:hit.artifact_digest, relevant}));
+      const yes = labels.filter(l => l.relevant).length;
+      if (!note || Math.min(yes, labels.length-yes) < 2 || !consent.checked ||
+          !reason.value.trim() || [...reason.value.trim()].length > 512) {
+        message.textContent = "请核对两类各至少两份，填写 1 到 512 字的理由并确认。";
+        return;
+      }
+      reason.disabled = consent.disabled = true;
+      try {
+        await request("sourceNote", {operation:"start_sample", id:note.id, expected:note.entry_digest,
+          labels, reason:reason.value.trim(), confirmed:true});
+      } catch {
+        consent.checked = false;
+        message.textContent = "保存未确认，请核对解释版本、别名命中和样本是否重复。不会自动重发。";
+        return;
+      } finally {
+        reason.disabled = consent.disabled = false;
+      }
+      await reload();
+    });
+    sampleBox.append(message);
+    renderSample();
+  }
   const noteRows = new Map();
   if (available.length) {
     const finder = el("details", "");
