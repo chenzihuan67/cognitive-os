@@ -472,6 +472,9 @@ def command(path, args, *, engine=None):
         raise ValueError("invalid command")
     core = _owner_core(path)
     op = args.get("operation")
+    if op == "writing_compare_turns":
+        from . import writing
+        return writing.compare_turns(path, args)
     if op == "writing_find":
         from . import writing
         return writing.find_versions(path, args)

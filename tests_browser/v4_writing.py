@@ -1,9 +1,9 @@
-"""Offline, versioned writing from a single synthetic accepted turn."""
+"""Offline, versioned writing from synthetic accepted turns."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
 
-from tests.test_v4_compare import lab, answer, enable_pair, MODEL
+from tests.test_v4_compare import lab, answer, enable_pair, MODEL, OTHER
 
 
 def main():
@@ -17,7 +17,7 @@ def main():
             page = browser.new_page(viewport={"width": 320, "height": 850})
             page.set_default_timeout(8000)
             page.goto(env.url)
-            row = page.locator("[data-dialogue-state=accepted]")
+            row = page.locator('[data-dialogue-task="' + ref["task"] + '"]')
 
             def click(label, confirm=False):
                 if confirm:
@@ -128,6 +128,33 @@ def main():
             expect(editor).to_have_value("断线时的文字")
             assert len(writes) == len(attempts) == 2 and len(env.post("writing_list", **ref)["versions"]) == 4
             assert len(env.calls) == 1
+            env.app.dialogue_engine = env.engine
+            other = answer(env, OTHER)
+            saved = env.post("writing_save", **other, text="断线时的清单", previous=None,
+                             previous_withdrawn=False, confirmed=True)
+            env.app.dialogue_engine = None
+            page.reload()
+            row.get_by_role("button", name="打开文字成果").click()
+            editor.fill("本页编辑待保存")
+            library.locator("summary").first.click()
+            field.fill("断线时的文字")
+            find.click()
+            library.get_by_role("button", name="选作对照第 4 版").click()
+            field.fill("断线时的清单")
+            find.click()
+            library.get_by_role("button", name="选作对照第 1 版").click()
+            compare = library.get_by_role("button", name="对照两轮文字成果")
+            compare.press("Enter")
+            expect(library).to_contain_text("两轮输入上下文一致")
+            expect(library).to_contain_text("第一份 · " + MODEL + " · 第 4 版 · 本人编辑")
+            expect(library.locator("mark")).to_have_text(["文字", "清单"])
+            expect(editor).to_have_value("本页编辑待保存")
+            env.post("writing_withdraw", **other, id=saved["id"], confirmed=True)
+            compare.click()
+            expect(library).to_contain_text("无法核对两轮成果")
+            expect(library.locator("mark")).to_have_count(0)
+            expect(editor).to_have_value("本页编辑待保存")
+            assert len(env.calls) == 2
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 800})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width

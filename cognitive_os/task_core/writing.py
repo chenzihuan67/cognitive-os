@@ -103,6 +103,30 @@ def find_versions(path, args):
     return dict(items=found[(page-1)*20:page*20], total=len(found), pages=pages, snapshot=stamp)
 
 
+def compare_turns(path, args):
+    """Two explicit writing references. Recheck both original contexts in one snapshot."""
+    _fields(args, "refs")
+    refs = args["refs"]
+    if type(refs) is not list or len(refs) != 2:
+        raise ValueError("two versions required")
+    packets, contexts = [], []
+    with readonly(path) as db:
+        for ref in refs:
+            if type(ref) is not dict or set(ref) != {"task", "artifact_digest", "id"}:
+                raise ValueError("exact writing reference required")
+            key, task = ref["id"], ref["task"]
+            check_hash(key)
+            turn, _, _ = dialogue._accepted_context(db, path, dict(task=task, artifact_digest=ref["artifact_digest"]))
+            versions, _ = history(db, path, task)
+            if key not in versions or versions[key]["withdrawn"]:
+                raise PermissionError("writing unavailable")
+            contexts.append(turn["context_digest"])
+            packets.append(dict(payload=dialogue._read(_object(path, key), key).decode(), digest=key))
+    if refs[0]["task"] == refs[1]["task"]:
+        raise ValueError("distinct turns required")
+    return dict(versions=packets, same_input=contexts[0] == contexts[1])
+
+
 def command(core, args):
     op, path = args["operation"], core.path
     write = op in ("writing_save", "writing_withdraw")

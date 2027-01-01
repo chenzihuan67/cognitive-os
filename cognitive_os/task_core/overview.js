@@ -543,21 +543,44 @@ function workbenchPanel(list, wb, tasks) {
   list.append(panel);
 }
 
+async function verifyWriting(turn, id, packet) {
+  const bytes = new TextEncoder().encode(packet.payload);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const data = JSON.parse(packet.payload);
+  if (packet.digest !== id || Array.from(hash, x => x.toString(16).padStart(2, "0")).join("") !== id ||
+      data.source.task !== turn.task || data.source.artifact_digest !== turn.artifact_digest) throw Error();
+  return data;
+}
+
+function showWritingDiff(result, bodies) {
+  const [a,b] = bodies.map(v => Array.from(v.text));
+  let start = 0, end = 0;
+  while (start < Math.min(a.length,b.length) && a[start] === b[start]) start++;
+  while (end < Math.min(a.length,b.length)-start && a.at(-1-end) === b.at(-1-end)) end++;
+  if (a.length === start && b.length === start) {
+    result.append(el("small", "两个版本正文完全一致。"));
+    return;
+  }
+  for (const [i, chars] of [a,b].entries()) {
+    const view = el("div", "", "row");
+    const changed = chars.slice(start, chars.length-end).join("");
+    const text = el("p", "");
+    text.style.whiteSpace = "pre-wrap";
+    text.style.overflowWrap = "anywhere";
+    text.append(chars.slice(0,start).join(""), el("mark", changed), chars.slice(chars.length-end).join(""));
+    view.append(el("strong", "第 " + bodies[i].number + " 版 · 差异范围 " +
+      new TextEncoder().encode(changed).length + " 字节"), text);
+    result.append(view);
+  }
+}
+
 const writingDrafts = new Map();
 function writingEditor(row, turn) {
   const panel = el("div", "", "row");
   const call = (operation, args={}) => request("dialogueTask",
     {operation:"writing_" + operation, task:turn.task, artifact_digest:turn.artifact_digest, ...args});
   async function read(id) {
-    return verified(id, await call("read", {id}));
-  }
-  async function verified(id, packet) {
-    const bytes = new TextEncoder().encode(packet.payload);
-    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-    const data = JSON.parse(packet.payload);
-    if (packet.digest !== id || Array.from(hash, x => x.toString(16).padStart(2, "0")).join("") !== id ||
-        data.source.task !== turn.task || data.source.artifact_digest !== turn.artifact_digest) throw Error();
-    return data;
+    return verifyWriting(turn, id, await call("read", {id}));
   }
   function comparison(versions) {
     const visible = versions.filter(v => !v.withdrawn);
@@ -597,27 +620,9 @@ function writingEditor(row, turn) {
       }
       try {
         const pair = await call("compare", {left:ids[0], right:ids[1]});
-        const bodies = await Promise.all(ids.map((id, i) => verified(id, pair.versions[i])));
+        const bodies = await Promise.all(ids.map((id, i) => verifyWriting(turn, id, pair.versions[i])));
         if (serial !== stamp) return;
-        const [a,b] = bodies.map(v => Array.from(v.text));
-        let start = 0, end = 0;
-        while (start < Math.min(a.length,b.length) && a[start] === b[start]) start++;
-        while (end < Math.min(a.length,b.length)-start && a.at(-1-end) === b.at(-1-end)) end++;
-        if (a.length === start && b.length === start) {
-          result.textContent = "两个版本正文完全一致。";
-          return;
-        }
-        for (const [i, chars] of [a,b].entries()) {
-          const view = el("div", "", "row");
-          const changed = chars.slice(start, chars.length-end).join("");
-          const text = el("p", "");
-          text.style.whiteSpace = "pre-wrap";
-          text.style.overflowWrap = "anywhere";
-          text.append(chars.slice(0,start).join(""), el("mark", changed), chars.slice(chars.length-end).join(""));
-          view.append(el("strong", "第 " + bodies[i].number + " 版 · 差异范围 " +
-            new TextEncoder().encode(changed).length + " 字节"), text);
-          result.append(view);
-        }
+        showWritingDiff(result, bodies);
       } catch {
         if (serial === stamp) result.textContent = "无法核对这两个版本，请重新打开文字成果检查撤回状态。";
       }
@@ -721,6 +726,7 @@ function writingEditor(row, turn) {
       button(block, "撤回" + label, async () => {
         if (!confirm("停用" + label + "的读取与下载？已下载的文件仍会保留。")) return;
         await call("withdraw", {id:v.id, confirmed:true});
+        row.dispatchEvent(new Event("writing-withdrawn", {bubbles:true}));
         await open();
       });
     }
@@ -748,7 +754,44 @@ function writingLibrary(card, editors) {
   const output = el("div", "", "row");
   output.setAttribute("aria-live", "polite");
   let serial = 0;
-  field.oninput = () => { serial++; output.replaceChildren(); };
+  const chosen = new Map();
+  const selection = el("div", "", "row");
+  const preview = el("div", "", "fields");
+  preview.setAttribute("aria-live", "polite");
+  function clearPair() {
+    preview.replaceChildren();
+    selection.replaceChildren();
+    if (!chosen.size) return;
+    selection.append(el("small", "可跨页选择两个不同轮次，每轮一版。仅比较已保存正文，差异高亮从首处到末处。"));
+    for (const {turn, item} of chosen.values()) {
+      const entry = el("div", "", "row");
+      entry.append(el("small", turn.model + " · " + item.task + " · 第 " + item.number + " 版"));
+      button(entry, "移除对照 " + item.id.slice(0,8), () => { chosen.delete(item.task); clearPair(); });
+      selection.append(entry);
+    }
+    if (chosen.size < 2) return;
+    button(selection, "对照两轮文字成果", async () => {
+      preview.replaceChildren();
+      const pair = [...chosen.values()];
+      const refs = pair.map(({turn, item}) => ({task:item.task, id:item.id, artifact_digest:turn.artifact_digest}));
+      const stamp = serial;
+      try {
+        const reply = await request("dialogueTask", {operation:"writing_compare_turns", refs});
+        const bodies = await Promise.all(pair.map(({turn,item}, i) => verifyWriting(turn, item.id, reply.versions[i])));
+        if (stamp !== serial || !library.open) return;
+        preview.append(el("strong", reply.same_input ? "两轮输入上下文一致" : "两轮输入上下文不同"),
+          el("small", "仅反映查询时的成果版本，不评价模型优劣。"));
+        for (const [i, body] of bodies.entries()) preview.append(el("small", (i ? "第二份" : "第一份") +
+          " · " + body.source.model + " · 第 " + body.number + " 版 · " + (body.edited ? "本人编辑" : "原回复")));
+        showWritingDiff(preview, bodies);
+      } catch {
+        if (stamp === serial && library.open) preview.textContent = "无法核对两轮成果，请检查原始回执或撤回状态。";
+      }
+    });
+  }
+  library.addEventListener("toggle", () => { if (!library.open) preview.replaceChildren(); });
+  card.addEventListener("writing-withdrawn", () => { preview.replaceChildren(); });
+  field.oninput = () => { serial++; output.replaceChildren(); preview.replaceChildren(); };
   async function find(page=1, snapshot) {
     const stamp = ++serial;
     output.replaceChildren();
@@ -780,12 +823,20 @@ function writingLibrary(card, editors) {
           if (stamp === serial) hit.replaceChildren(el("small", "该版已不可用或未能核对，请重新查找。"));
         }
       });
+      button(hit, "选作对照第 " + item.number + " 版", () => {
+        if (!chosen.has(item.task) && chosen.size === 2) {
+          preview.textContent = "请先移除一份已选成果。";
+          return;
+        }
+        chosen.set(item.task, {turn, item});
+        clearPair();
+      });
       output.append(hit);
     }
   }
   library.append(field);
   button(library, "查找文字版本", () => find());
-  library.append(output);
+  library.append(selection, preview, output);
   card.append(library);
 }
 

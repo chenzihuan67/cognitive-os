@@ -35,6 +35,29 @@ class Writing(unittest.TestCase):
             self.post(**query)
         self.assertEqual(len(self.env.calls), 2)
 
+    def test_two_turns_compare_only_unwithdrawn_bound_versions_and_label_different_contexts(self):
+        refs = []
+        for source in (self.ref, answer(self.env, OTHER), answer(self.env, MODEL, parent=self.ref["task"])):
+            item = self.post(**dict(self.body, **source))
+            refs.append(dict(source, id=item["id"]))
+        self.env.app.dialogue_engine = None
+        before = self.env.core.path.read_bytes()
+        def compare(other):
+            return self.post(operation="writing_compare_turns", refs=[refs[0], other])
+        report = compare(refs[1])
+        self.assertTrue(report["same_input"])
+        self.assertFalse(compare(refs[2])["same_input"])
+        self.assertEqual([r["digest"] for r in report["versions"]], [r["id"] for r in refs[:2]])
+        for bad in (refs[0], dict(refs[1], id=refs[0]["id"]), dict(refs[1], artifact_digest="0"*64),
+                    dict(refs[1], extra=True)):
+            with self.assertRaises((PermissionError, ValueError)):
+                compare(bad)
+        self.assertEqual(before, self.env.core.path.read_bytes())
+        self.post(operation="writing_withdraw", **refs[1], confirmed=True)
+        with self.assertRaises(PermissionError):
+            compare(refs[1])
+        self.assertEqual(len(self.env.calls), 3)
+
     def test_literal_search_pages_across_turns_exclude_withdrawals(self):
         other = answer(self.env, OTHER, prompt="unrelated prompt")
         first = self.post(**dict(self.body, text="Straße.*"))["id"]
