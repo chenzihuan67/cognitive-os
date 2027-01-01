@@ -133,6 +133,21 @@ def _check_change(path, args):
     raise PermissionError("goal change not confirmed")
 
 
+def verify_exit_impact(path, key, expected):
+    """Recheck exactly the active direct branches and last-linked notes under the write lock."""
+    current = {"branches": [], "records": []}
+    for item in cognition.list_entries(path, status="active"):
+        if item["kind"] == "owner_goal":
+            if item["goal_history"][0].get("parent", {}).get("id") == key:
+                current["branches"].append(item["entry_digest"])
+        elif (item.get("feedback") or {}).get("goal", {}).get("id") == key:
+            current["records"].append(item["entry_digest"])
+    for values in current.values():
+        values.sort()
+    if expected != current:
+        raise PermissionError("goal exit impact changed")
+
+
 def command(path, args):
     op = args["operation"]
     if op == "goal_check_change":
@@ -148,8 +163,11 @@ def command(path, args):
     fields["branch"] = fields["create"]
     if action not in fields:
         raise ValueError("unknown goal action")
+    optional = {"create": ("request",), "branch": ("request",), "exit": ("impact",)}
     _fields(args, "reason", "confirmed", *fields[action], *(() if action == "create" else ("id", "expected")),
-            optional=("request",) if action in ("create", "branch") else ())
+            optional=optional.get(action, ()))
+    if "impact" in args and type(args["impact"]) is not dict:
+        raise ValueError("invalid goal exit impact")
     if args["confirmed"] is not True:
         raise PermissionError("owner decision required")
     history = []
@@ -183,7 +201,8 @@ def command(path, args):
     record = _entry(key, [*history, step])
     verify(record)
     try:
-        return cognition._write_record(path, key, record, expected=previous, parent=parent)
+        return cognition._write_record(path, key, record, expected=previous, parent=parent,
+                                       exit_impact=args.get("impact"))
     except ValueError:
         if "request" not in args or not cognition._record_path(path, key).exists():
             raise

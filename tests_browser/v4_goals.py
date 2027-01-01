@@ -43,9 +43,12 @@ def main():
             box.get_by_label("确认本人登记目标").check()
             sent = []
             changes = []
+            impacts = []
             def capture(request):
                 if request.method == "POST" and request.url.endswith("/api"):
                     payload = request.post_data_json["args"]
+                    if payload.get("operation") == "goal_exit":
+                        impacts.append(payload.get("impact"))
                     if payload.get("operation") in ("goal_edit", "goal_restore", "goal_exit", "goal_check_change"):
                         changes.append(payload["operation"])
                     if payload.get("operation") in ("goal_create", "goal_branch"):
@@ -125,6 +128,7 @@ def main():
             page.route("**/api", lose, times=1)
             adjust("核对完毕", "退出目标")
             expect(page.locator("#connection")).to_contain_text("已核对目标第 4 版，后续变更 0 次。未重发")
+            assert len(impacts) == 1 and len(impacts[0]["branches"]) == 1 and not impacts[0]["records"]
             assert changes == ["goal_edit", "goal_check_change", "goal_restore", "goal_check_change",
                                "goal_exit", "goal_check_change"]
             expect(box.locator("[data-goal-state=retired]")).to_have_count(1)

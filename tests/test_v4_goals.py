@@ -195,6 +195,30 @@ class Goals(unittest.TestCase):
         with self.assertRaises(ValueError):
             instance_archive.build(self.config.parent, self.root / "wrong-parent")
 
+    def test_exit_rechecks_active_branch_versions_inside_write(self):
+        from unittest.mock import patch
+        first = self.post(self.create)
+        child = self.change(first, "branch", content="新方向", exit_rule="复核")
+        impact = dict(branches=[child["entry_digest"]], records=[])
+        write = cognition._write_record
+
+        def intercept(*args, **kwargs):
+            if kwargs.get("exit_impact"):
+                self.change(child, "edit", content="修订分支", exit_rule="重查")
+            return write(*args, **kwargs)
+
+        with patch.object(cognition, "_write_record", side_effect=intercept):
+            with self.assertRaisesRegex(PermissionError, "impact changed"):
+                self.change(first, "exit", impact=impact)
+        self.assertEqual(cognition.read_entry(self.core.path, first["id"]), first)
+        with self.assertRaises(ValueError):
+            self.change(first, "exit", impact=None)
+        updated = cognition.read_entry(self.core.path, child["id"])
+        self.change(updated, "exit")
+        with self.assertRaises(PermissionError):
+            self.change(first, "exit", impact=impact)
+        self.assertEqual(self.change(first, "exit", impact=dict(branches=[], records=[]))["status"], "retired")
+
     def test_parent_changes_between_preview_and_branch_write(self):
         from unittest.mock import patch
         first = self.post(self.create)

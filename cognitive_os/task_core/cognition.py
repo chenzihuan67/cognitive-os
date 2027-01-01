@@ -36,7 +36,7 @@ class _EntryExists(ValueError):
     pass
 
 
-def _write_record(path, entry_id, record, *, expected=None, parent=None, peer=None):
+def _write_record(path, entry_id, record, *, expected=None, parent=None, peer=None, exit_impact=None):
     raw = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     target = _record_path(path, entry_id)
     with inspection.selecting(path):
@@ -55,6 +55,9 @@ def _write_record(path, entry_id, record, *, expected=None, parent=None, peer=No
                 raise PermissionError("stale entry update")
         elif target.exists() or target.is_symlink():
             raise _EntryExists("entry already exists")
+        if exit_impact is not None:
+            from .owner_goals import verify_exit_impact
+            verify_exit_impact(path, entry_id, exit_impact)
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
             stream.write(raw)
             stream.flush()

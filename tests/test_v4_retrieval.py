@@ -1010,12 +1010,16 @@ class Retrieval(unittest.TestCase):
         cmd.update(expected=updated["entry_digest"])
         self.assertEqual(self.post(**cmd)["candidate"]["source_label"], "held")
         next_label = decision()
+        with self.assertRaisesRegex(PermissionError, "impact changed"):
+            self.post(operation="goal_exit", id=goal["id"], expected=goal["entry_digest"],
+                      reason="过期预览", confirmed=True, impact=dict(branches=[], records=[]))
         write = cognition._write_record
 
         def stop(*a, **kw):
             if kw.get("parent"):
                 self.post(operation="goal_exit", id=goal["id"], expected=goal["entry_digest"],
-                          reason="结束", confirmed=True)
+                          reason="结束", confirmed=True,
+                          impact=dict(branches=[], records=[updated["entry_digest"]]))
             return write(*a, **kw)
         with patch.object(cognition, "_write_record", stop), self.assertRaises(PermissionError):
             self.post(**next_label)
