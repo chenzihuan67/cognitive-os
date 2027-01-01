@@ -388,6 +388,8 @@ a{color:#8cdbca;text-underline-offset:3px}
 /* Scoped to the isolated owner workspace. */
 #documentPanel, #dialoguePanel, #modelCenterPanel { min-width:0; overflow-wrap:anywhere }
 #documentPanel .fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)) }
+#ownerGoals .fields textarea { min-height:3.6em; border:1px solid var(--line); border-radius:8px; padding:6px }
+#ownerGoals :is(strong,small) { white-space:pre-wrap }
 #documentPanel input:not([type=checkbox]), #documentPanel select, #dialoguePanel select {
   min-width:0; max-width:100%; width:100%
 }

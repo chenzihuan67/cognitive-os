@@ -2592,8 +2592,8 @@ async function documentsPanel(list, revisions) {
   }
   function input(container, name, type="text") {
     const wrapper = el("label", name);
-    const field = el("input", "");
-    field.type = type;
+    const field = el(type === "textarea" ? "textarea" : "input", "");
+    if (type !== "textarea") field.type = type;
     field.setAttribute("aria-label", name);
     wrapper.append(field);
     container.append(wrapper);
@@ -3156,14 +3156,14 @@ async function documentsPanel(list, revisions) {
     const fields = el("div", "", "fields");
     row.append(fields);
     const editable = history.length < 64;
-    const content = editable && input(fields, item ? "修订目标" : "新目标");
-    const rule = editable && input(fields, item ? "修订退出条件" : "退出条件");
+    const content = editable && input(fields, item ? "修订目标" : "新目标", "textarea");
+    const rule = editable && input(fields, item ? "修订退出条件" : "退出条件", "textarea");
     if (item && editable) {
       content.value = item.content;
       rule.value = current.exit_rule;
     }
     if (!editable) row.append(el("small", "已达 64 版，仅可退出并另行登记。"));
-    const reason = input(fields, item ? "调整理由" : "登记理由");
+    const reason = input(fields, item ? "调整理由" : "登记理由", "textarea");
     const consent = input(row, item ? "确认本人调整此目标" : "确认本人登记目标", "checkbox");
     fields.addEventListener("input", () => { consent.checked = false; });
     const lookup = el("div", "");
@@ -3173,6 +3173,14 @@ async function documentsPanel(list, revisions) {
     const draft = revisions.get(draftId);
     const initialContent = content?.value;
     const initialRule = rule?.value;
+    // Browsers normalize CR and CRLF to LF in a textarea. Keep the original
+    // for untouched fields, including after a draft was restored on redraw.
+    function goalValues() {
+      return {
+        content:item && content.value === initialContent ? item.content : content.value.trim(),
+        exit_rule:item && rule.value === initialRule ? current.exit_rule : rule.value.trim()
+      };
+    }
     let pendingGoal;
     function showLookup(check, target=lookup) {
       target.replaceChildren(el("small", "上次未确认的" + (item ? "分支" : "登记") + " · " + check.content +
@@ -3252,7 +3260,7 @@ async function documentsPanel(list, revisions) {
         status.textContent = "请填写目标相关内容和理由，每项最多 512 字，并勾选本人确认。";
         return;
       }
-      const dirty = item && editable && (content.value !== item.content || rule.value !== current.exit_rule);
+      const dirty = item && editable && (content.value !== initialContent || rule.value !== initialRule);
       if (action === "restore" && dirty &&
           !window.confirm("恢复第 " + values.restore + " 版将舍弃修订栏中未保存的目标和退出条件。确认继续？")) {
         consent.checked = false;
@@ -3281,7 +3289,7 @@ async function documentsPanel(list, revisions) {
           pendingGoal = {decision, request:crypto.randomUUID().replaceAll("-", "")};
         payload.request = pendingGoal.request;
       }
-      for (const field of row.querySelectorAll("input,select")) field.disabled = true;
+      for (const field of row.querySelectorAll("input,select,textarea:not([readonly])")) field.disabled = true;
       let recovered;
       try {
         await request("sourceNote", payload);
@@ -3308,7 +3316,7 @@ async function documentsPanel(list, revisions) {
           return;
         }
       } finally {
-        for (const field of row.querySelectorAll("input,select")) field.disabled = false;
+        for (const field of row.querySelectorAll("input,select,textarea:not([readonly])")) field.disabled = false;
       }
       revisionChecks.delete(anchor);
       await reload();
@@ -3317,15 +3325,15 @@ async function documentsPanel(list, revisions) {
       if (fresh && recovered) status.textContent = recovered;
     }
     if (editable) button(row, item ? "保存目标修订" : "登记目标", () =>
-      decide(item ? "edit" : "create", {content:content.value.trim(), exit_rule:rule.value.trim()}));
+      decide(item ? "edit" : "create", goalValues()));
     if (item && editable) {
       button(row, "另立独立目标", async () => {
-        if (content.value.trim() === item.content) {
+        if (goalValues().content === item.content) {
           status.textContent = "请在修订目标栏输入不同方向，再另立目标。";
           return;
         }
         if (window.confirm("以当前第 " + history.length + " 版为来源另立目标，原目标保持不变。两者需分别退出。确认另立？"))
-          await decide("branch", {content:content.value.trim(), exit_rule:rule.value.trim()});
+          await decide("branch", goalValues());
       });
     }
     if (item && editable && history.length > 1) {

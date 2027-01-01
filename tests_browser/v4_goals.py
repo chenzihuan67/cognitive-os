@@ -182,7 +182,7 @@ def main():
             app = CoreWorkspace(core.path)
             for index in range(11):
                 app.local_request("sourceNote", dict(operation="goal_create", confirmed=True,
-                    content=f"阅读 Book {index}", exit_rule="已读", reason="复读"))
+                    content=f"阅读 Book {index}", exit_rule="已读\r\n做笔记" if index == 6 else "已读", reason="复读"))
             page.reload()
             box.locator("summary").first.click()
             finder.locator("summary").click()
@@ -227,11 +227,17 @@ def main():
             expect(page.locator("#connection")).to_contain_text("本页保留请求编号")
             request_id = sent[-1]
             other = both.filter(has_text="当前目标 · 阅读 Book 6")
-            other.get_by_label("修订目标").fill("已核对 Book 6")
-            other.get_by_label("调整理由").fill("保存另一条")
+            expect(other.get_by_label("修订退出条件")).to_have_value("已读\n做笔记")
+            other.get_by_label("修订目标").fill("已核对 Book 6\n核对摘录")
+            other.get_by_label("调整理由").fill("保存另一条\n保留换行")
             other.get_by_label("确认本人调整此目标").check()
             other.get_by_role("button", name="保存目标修订").click()
             expect(box).to_contain_text("当前目标 · 已核对 Book 6")
+            saved, = (n for n in app.local_request("sourceNote", {"operation":"goal_list"})["goals"]
+                      if n["content"].startswith("已核对 Book 6"))
+            assert saved["content"] == "已核对 Book 6\n核对摘录"
+            step = saved["goal_history"][-1]
+            assert step["exit_rule"] == "已读\r\n做笔记" and step["reason"] == "保存另一条\n保留换行"
             expect(active.get_by_label("修订退出条件")).to_have_value("未提交的条件")
             expect(active.get_by_label("调整理由")).to_have_value("核对退出")
             expect(active.get_by_label("目标旧版")).to_have_value("2")
