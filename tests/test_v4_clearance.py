@@ -511,6 +511,20 @@ class Clearance(unittest.TestCase):
         self.assertEqual(len(docs.search(self.core.path, "3245")), 1)
         self.assertTrue(self.clear(info)["originals_cleared"])
 
+    def test_csv_decoded_and_displayed_excerpts_blocked_before_clearance(self):
+        cell = 'abcdefghijklmn"opqrstuvwxyz"0123456789'
+        self.args.update(kind="csv", content_bytes=('名,"' + cell.replace('"', '""') + '"\r\n').encode())
+        info = self.create()
+        rendered = info["units"][0]["text"]
+        for excerpt in (cell, " \u200b".join(cell[:32].upper()), rendered):
+            with self.subTest(excerpt=excerpt), self.assertRaisesRegex(ValueError, "excerpt"):
+                docs.clear_originals(self.core, info["task"], abstract_note="摘要 " + excerpt, confirmed=True)
+        self.assertFalse(docs._obj_path(self.core.path, "abstracts", info["task"]).exists())
+        self.assertEqual(docs.inspect(self.core.path, info["task"]), info)
+        result = docs.clear_originals(self.core, info["task"], abstract_note="按名核对字段", confirmed=True)
+        self.assertTrue(result["originals_cleared"])
+        self.assertEqual(result["abstract_note"], "按名核对字段")
+
     def test_partial_copy_rejected_before_marker_without_disclosing_text(self):
         import unicodedata
         excerpt = "Ａbcdefghijklmnopqrstuvwxyz012345"

@@ -3115,6 +3115,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 01,03,07,08,15,20,22,32,33,34,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-35ag / 37s · 临时学习清场核对 CSV 解码长摘录
+
+用双引号字段复现本人摘要可留存解码后的长原文。原始字面检查之外，从绑定输入逐行核对解析展示形式和解码字段，同用规范化 32 字符门槛。拒绝时未落清场标记且原件和提取记录不变，短标签可用于重新概括。tests.test_v4_clearance、tests.test_v4_csv 共 35 项及 tests_browser.v4_csv 通过。只检查字面摘录，不追改已清场记录，不能识别全部改写或拼接，仍需本人判断。
+
+关联原需求 02,03,06,07,10,12,14,17,37,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 7eeebab25f53db0639f0bcbae5fa34d0dcd6c02f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 35/37 临时学习的 CSV 解码后长摘录复核与 R34 独立回归。
+上一笔已回读提交 26aa83ef3ab4ca39434c59264190665ff450be51。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 20 Claude Code SDK 后台任务通知与状态补丁离线区分，跟踪 R34。

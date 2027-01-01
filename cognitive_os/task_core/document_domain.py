@@ -504,7 +504,7 @@ def review(core, task, *, attempt, artifact_digest, expected_units, accept, conf
     return inspect(core.path, task)
 
 
-def _check_abstract(original, note):
+def _check_abstract(original, note, *, kind):
     """Bound literal reuse, not semantic similarity. Index only the short owner note."""
     import unicodedata
 
@@ -516,10 +516,21 @@ def _check_abstract(original, note):
     if source and source in abstract:
         raise ValueError("abstract contains the full original")
     width = 32
-    if min(len(source), len(abstract)) >= width:
+    if len(abstract) >= width:
         chunks = {abstract[i:i+width] for i in range(len(abstract)-width+1)}
-        if any(source[i:i+width] in chunks for i in range(len(source)-width+1)):
-            raise ValueError("abstract contains a long original excerpt")
+
+        def reject_excerpt(text):
+            if any(text[i:i+width] in chunks for i in range(len(text)-width+1)):
+                raise ValueError("abstract contains a long original excerpt")
+
+        reject_excerpt(source)
+        if kind == "csv":
+            # Quoted fields differ from both the decoded cells and the parser's JSON rows.
+            # Rebuild from the bound input even during interrupted clearance recovery.
+            for row in csv.reader(io.StringIO(original, newline=""), strict=True):
+                reject_excerpt(compact(json.dumps(row, ensure_ascii=False)))
+                for cell in row:
+                    reject_excerpt(compact(cell))
 
 
 def _study_record(info, note):
@@ -787,7 +798,7 @@ def _clear(core, info, encoded, decision, *, revision=None, abstract_note=None):
                     raw = _read(item, expected)
                     if not proof and abstract_note is not None and item == originals[0][0]:
                         original = json.loads(raw)["text"].removeprefix("\ufeff")
-                        _check_abstract(original, abstract_note)
+                        _check_abstract(original, abstract_note, kind=info["kind"])
             if hold is not None and not info["originals_cleared"]:
                 _write(hold, b"pending")
             _write(marker, encoded)
