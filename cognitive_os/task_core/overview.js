@@ -2326,7 +2326,8 @@ async function documentsPanel(list) {
               button(view, "评估已存标注的两种方法", async () => {
                 outcome.replaceChildren();
                 const snapshot = revision;
-                const evaluation = feedback.filter(f => f.control.value !== "skip").map(({hit, control}) => ({
+                const reviewed = feedback.filter(f => f.control.value !== "skip");
+                const evaluation = reviewed.map(({hit, control}) => ({
                   task:hit.task, index:hit.index, artifact_digest:hit.artifact_digest, relevant:control.value === "yes"
                 }));
                 if (!evaluation.length || evaluation.some(l => note.feedback.labels.some(t => t.task === l.task))) {
@@ -2337,6 +2338,7 @@ async function documentsPanel(list) {
                   const score = await request("sourceNote", {operation:"evaluate_alias", ...ref,
                     evaluation, sample_digest:data.sample_digest});
                   if (snapshot !== revision) return;
+                  if (score.cases.length !== reviewed.length) throw Error();
                   const names = {words:"完整词串", bigrams:"双字"};
                   outcome.replaceChildren(el("p", "已存标注选出" + names[score.selected] +
                     "，另测 " + score.evaluated + " 份。未保存评估标注，未切换日常检索。"));
@@ -2351,6 +2353,23 @@ async function documentsPanel(list) {
                   for (const [method, r] of Object.entries(score.editor)) {
                     outcome.append(el("small", editorNames[method] + " · 正确 " + r.correct +
                       "，误中 " + r.false_positive + "，漏掉 " + r.missed + "，不确定 " + r.uncertain));
+                  }
+                  const metrics = {correct:"正确", missed:"漏掉", false_positive:"误中", uncertain:"不确定"};
+                  for (const [i, {hit, control}] of reviewed.entries()) {
+                    const item = el("div", "", "row");
+                    const title = hit.source_label + " · " + hit.version + " · " + locationName(hit.location);
+                    const scores = score.cases[i];
+                    item.append(el("strong", title + " · 本次标注" + (evaluation[i].relevant ? "相关" : "误中")));
+                    for (const group of [names, editorNames]) {
+                      if (group === editorNames && !scores.advice) {
+                        item.append(el("small", "超过 1000 字，未试算草稿。"));
+                        continue;
+                      }
+                      item.append(el("small", Object.entries(group).map(([key, name]) =>
+                        name + "判定" + metrics[scores[key]]).join(" · ")));
+                    }
+                    button(item, "返回标注 " + title, () => control.focus());
+                    outcome.append(item);
                   }
                 } catch {
                   if (snapshot === revision) outcome.textContent = "请重新对照，排除重复原件、相同上下文或已撤回的标注。";

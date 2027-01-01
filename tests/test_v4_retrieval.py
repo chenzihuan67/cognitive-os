@@ -269,6 +269,16 @@ class Retrieval(unittest.TestCase):
         self.assertEqual(scores["bayes"], scores["nearest"])
         self.assertEqual(scores["advice"], dict(correct=1, false_positive=0, missed=1, uncertain=1))
         self.assertNotIn("draftonly", str(result))
+        self.assertNotIn(labels[0]["task"], str(result))
+        cases = result["cases"]
+        self.assertEqual(len(cases), 4)
+        self.assertEqual([row.get("advice") for row in cases], ["correct", "uncertain", "missed", None])
+        self.assertEqual(cases[2]["nearest"], cases[2]["bayes"])
+        self.assertEqual(set(cases[3]), {"words", "bigrams"})
+        for method, counts in {**scores, **result["results"]}.items():
+            for metric in ("correct", "missed", "false_positive", "uncertain"):
+                self.assertEqual(sum(row.get(method) == metric for row in cases), counts[metric])
+        self.assertEqual(self.post(**args, evaluation=labels[::-1])["cases"], cases[::-1])
         inverted = self.post(**args, evaluation=[dict(row, relevant=not row["relevant"]) for row in labels])
         self.assertEqual(inverted["editor"]["advice"], dict(correct=1, false_positive=1, missed=0, uncertain=1))
         self.assertEqual(inverted["selected"], result["selected"])

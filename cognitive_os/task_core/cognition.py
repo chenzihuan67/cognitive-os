@@ -444,20 +444,24 @@ def _evaluate(item, hits, labels, evaluation, baseline):
     # Validate both representations, including cross-set duplicate features and documents.
     for mode in (False, True):
         _classify(item, hits, labels + evaluation, whole_words=mode, validate_only=True)
+    # Rows follow the submitted order. The caller already has the source
+    # references and text for this sample and need not receive them again.
+    cases = [{} for _ in evaluation]
     results = {}
     for method, trial in (("bigrams", baseline), ("words", words)):
         predictions = {(r["task"], r["index"]): r["predicted"] for r in trial["rows"] if not r["held_out"]}
         counts = dict(correct=0, missed=0, false_positive=0, uncertain=0)
-        for label in evaluation:
+        for case, label in zip(cases, evaluation):
             value = predictions[label["task"], label["index"]]
-            counts[_metric(value, label["relevant"])] += 1
+            case[method] = _metric(value, label["relevant"])
+            counts[case[method]] += 1
         results[method] = dict(counts, selection_correct=trial["correct"])
     # Exercise the editor itself with unseen contexts, without adding evaluation
     # labels to training. Never truncate long passages into a different example.
     editor = {name: dict(correct=0, missed=0, false_positive=0, uncertain=0)
               for name in ("nearest", "bayes", "advice")}
     skipped = 0
-    for label in evaluation:
+    for case, label in zip(cases, evaluation):
         text = hits[label["task"], label["index"]]["text"]
         if len(text) > 1000:
             skipped += 1
@@ -465,8 +469,9 @@ def _evaluate(item, hits, labels, evaluation, baseline):
         check = _classify(item, hits, labels, draft=text)
         check["advice"] = {"expand": True, "other_meaning": False, "clarify": None}[check["advice"]]
         for key, counts in editor.items():
-            counts[_metric(check[key], label["relevant"])] += 1
-    return dict(selected=selected, results=results, training=len(labels), evaluated=len(evaluation),
+            case[key] = _metric(check[key], label["relevant"])
+            counts[case[key]] += 1
+    return dict(selected=selected, results=results, cases=cases, training=len(labels), evaluated=len(evaluation),
                 editor=editor, editor_skipped=skipped, automatic_application=False)
 
 
