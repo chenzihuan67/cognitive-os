@@ -139,7 +139,8 @@ class OfficialSetupFiles(unittest.TestCase):
                  (dict(eval_duration=-1),2048,True)]
         for fields,vram,pass_ in cases:
             with self.subTest(fields=fields,vram=vram), patch.object(setup.studio_tools,'describe',return_value=dict(digest=pin,version='fixture')), \
-                 patch.object(setup.studio_tools,'resident',side_effect=[{}, {setup.MODEL_NAME:dict(digest=pin,bytes=vram)}]), \
+                 patch.object(setup.studio_tools,'catalog',return_value=[dict(name=setup.MODEL_NAME,digest=pin)]), \
+                 patch.object(setup.studio_tools,'resident',side_effect=[{}, {setup.MODEL_NAME:dict(digest=pin,bytes=vram)}, {}]), \
                  patch.object(setup.inventory,'probe_nvidia',return_value=dict(status='ok',devices=[dict(memory_free_mib=8192)])), \
                  patch.object(setup.ollama_adapter,'request_json',side_effect=[dict(output,**fields),{}]) as api:
                 if pass_:
@@ -151,3 +152,53 @@ class OfficialSetupFiles(unittest.TestCase):
                     with self.assertRaises(setup.SetupError):setup.inference(pin,lambda:None)
                 self.assertEqual(api.call_count,2)
                 self.assertEqual(api.call_args.args[1],dict(model=setup.MODEL_NAME,keep_alive=0))
+
+    def test_inference_rechecks_authority_before_send_and_version_before_release(self):
+        pin = 'a'*64
+        name = setup.MODEL_NAME
+        model = dict(name=name, digest=pin)
+        same = {name: dict(digest=pin, bytes=2048)}
+        moved = {name: dict(digest='b'*64, bytes=2048)}
+        reply = dict(model=name, done=True, response='12', eval_count=2)
+        for change, expected in (('revoked', 0), ('catalog_before', 0), ('catalog_after', 1),
+                                 ('replacement', 1), ('shared', 1), ('not_released', 2)):
+            first = dict(model, digest='b'*64) if change == 'catalog_before' else model
+            second = dict(model, digest='b'*64) if change == 'catalog_after' else model
+            live = moved if change == 'replacement' else same
+            if change == 'shared':
+                live = dict(same, other=dict(digest=pin, bytes=2048))
+            def authorize():
+                if change == 'revoked' and gpu.called:
+                    raise setup.SetupError('withdrawn')
+            with self.subTest(change=change), \
+                 patch.object(setup.studio_tools, 'describe', return_value=dict(model, version='fixture')), \
+                 patch.object(setup.studio_tools, 'catalog', side_effect=[[first], [second], [model]]), \
+                 patch.object(setup.studio_tools, 'resident', side_effect=[{}, live] + [same]*10), \
+                 patch.object(setup.inventory, 'probe_nvidia', return_value=dict(status='ok', devices=[dict(memory_free_mib=8192)])) as gpu, \
+                 patch.object(setup.time, 'sleep'), \
+                 patch.object(setup.ollama_adapter, 'request_json', side_effect=[reply, {}]) as api:
+                with self.assertRaises(setup.SetupError):
+                    setup.inference(pin, authorize)
+                self.assertEqual(api.call_count, expected)
+
+    def test_inference_lost_response_or_delayed_release(self):
+        name, pin = setup.MODEL_NAME, 'a'*64
+        live = {name: dict(digest=pin, bytes=2048)}
+        ok = dict(model=name, done=True, response='12', eval_count=2)
+        for result, error in ((TimeoutError(), TimeoutError), (dict(ok, done=False), setup.SetupError),
+                              (dict(ok, model='different'), setup.SetupError), (ok, None)):
+            with self.subTest(result=result), \
+                 patch.object(setup.studio_tools, 'describe', return_value=dict(digest=pin, version='fixture')), \
+                 patch.object(setup.studio_tools, 'catalog', return_value=[dict(name=name, digest=pin)]), \
+                 patch.object(setup.studio_tools, 'resident', side_effect=[{}, live, live, {}]), \
+                 patch.object(setup.inventory, 'probe_nvidia', return_value=dict(status='ok', devices=[dict(memory_free_mib=8192)])), \
+                 patch.object(setup.time, 'sleep') as sleep, \
+                 patch.object(setup.ollama_adapter, 'request_json', side_effect=[result, {}]) as api:
+                if error:
+                    with self.assertRaises(error):
+                        setup.inference(pin, lambda: None)
+                    self.assertEqual(api.call_count, 1)
+                else:
+                    self.assertEqual(setup.inference(pin, lambda: None)['answer'], '12')
+                    sleep.assert_called_once_with(0.1)
+                    self.assertEqual(api.call_count, 2)

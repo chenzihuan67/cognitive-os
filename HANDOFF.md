@@ -2839,6 +2839,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 07,15,20,21,24,26,36,37,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-07s / 05k · 旧入口推理前重新核对授权，释放后复查驻留
+
+合成故障复现探测后撤权、发送前后目录变化、驻留换版、共享和迟迟不释放均可能被旧入口误判。现发送前重核授权，失联、未完成或错名不追加卸载，目录变化或非单独原版驻留不释放。按名释放仅一次，延迟时只读复查，最后复核目录。remote_official_setup 与 remote_access 两项相关用例合计 10 项通过。[A10](docs/research/E3-WINDOWS-3090-HANDOFF-A10.md) 记录非原子查询限制，仍需独占实机证据。E2，仅开发分支离线夹具。
+
+关联原需求 02,07,15,20,21,24,28,30,37,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 2db4bcfa6733ae80cbf983f404d24a9f11c03363。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续修复旧入口探测期间授权变化、驻留换版与卸载确认，跟踪 R31。
+上一笔已回读提交 c358de1f8bf94dc91219a68c95da46fd0adb4829。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续汇总 9b8f9a9 的 R31 独立验证，随后复核升级与恢复边界。

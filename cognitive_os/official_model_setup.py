@@ -264,35 +264,58 @@ def inference(pin, authorized):
     authorized()
     info=studio_tools.describe('text',MODEL_NAME)
     require(info['digest']==pin,'model_identity')
-    require(not studio_tools.resident(),'another_model_resident')
     gpu=inventory.probe_nvidia()
     require(gpu['status']=='ok' and len(gpu['devices'])==1 and
             (gpu['devices'][0].get('memory_free_mib') or 0)>=4096,'gpu_unavailable')
-    try:
-        result=ollama_adapter.request_json('/api/generate',
-            {'model':MODEL_NAME,'prompt':MODEL_PROMPT,'think':False,'stream':False,'keep_alive':'45s',
-             'options':{'num_ctx':2048,'num_predict':32,'temperature':0}},timeout=120)
-        require(isinstance(result,dict),'inference_answer')
-        try:
-            _,answer=ollama_adapter._completion(result,MODEL_NAME)
-        except (ollama_adapter.IncompleteText,ollama_adapter.UnconfirmedModel) as exc:
-            raise SetupError('inference_answer') from exc
-        answer=answer.strip()
-        count=ollama_adapter.engine_counter(result.get('eval_count'))
-        require(count and re.fullmatch(r'12[。.!！]?',answer),'inference_answer')
-        resident=studio_tools.resident()
-        vram=resident.get(MODEL_NAME,{})
-        require(vram.get('digest')==pin and ollama_adapter.engine_counter(vram.get('bytes')),
+
+    def verify_tag():
+        matches = [item['digest'] for item in studio_tools.catalog(import_target=MODEL_NAME)
+                   if item['name'] == MODEL_NAME]
+        require(matches == [pin], 'model_identity')
+
+    verify_tag()
+    require(not studio_tools.resident(),'another_model_resident')
+    authorized()
+    result=ollama_adapter.request_json('/api/generate',
+        {'model':MODEL_NAME,'prompt':MODEL_PROMPT,'think':False,'stream':False,'keep_alive':'45s',
+         'options':{'num_ctx':2048,'num_predict':32,'temperature':0}},timeout=120)
+    # With no matching completed call, leave its bounded keep-alive alone.
+    require(isinstance(result,dict) and result.get('done') is True and result.get('model')==MODEL_NAME,
+            'inference_unverified')
+    # An earlier empty inventory does not prove current ownership. Never
+    # send a name-based unload to a replacement or ambiguous resident.
+    verify_tag()
+    live = studio_tools.resident()
+    if live:
+        require(set(live) == {MODEL_NAME} and live[MODEL_NAME].get('digest') == pin,
                 'gpu_execution_unverified')
-        return dict(model=MODEL_NAME,source_sha256=MODEL_SHA,digest=pin,answer=answer,
-                    eval_count=count,done_reason=result.get('done_reason'),
-                    gpu_bytes=vram['bytes'],engine_version=info['version'],
-                    source=MODEL_SOURCE,license=MODEL_LICENSE,
-                    eval_duration_ns=ollama_adapter.engine_counter(result.get('eval_duration')))
-    finally:
-        # The model is ours, the initial resident list was empty, and the GPU
-        # lane remains held. An independent external process is never stopped.
         ollama_adapter.request_json('/api/generate',{'model':MODEL_NAME,'keep_alive':0},timeout=20)
+        for delay in (0, 0.1, 0.2, 0.4, 0.8, 1.5):
+            if delay:
+                time.sleep(delay)
+            remaining = studio_tools.resident()
+            if not remaining:
+                break
+            require(set(remaining) == {MODEL_NAME} and remaining[MODEL_NAME].get('digest') == pin,
+                    'gpu_execution_unverified')
+        else:
+            raise SetupError('model_release_unverified')
+    verify_tag()
+    try:
+        _,answer=ollama_adapter._completion(result,MODEL_NAME)
+    except (ollama_adapter.IncompleteText,ollama_adapter.UnconfirmedModel) as exc:
+        raise SetupError('inference_answer') from exc
+    answer=answer.strip()
+    count=ollama_adapter.engine_counter(result.get('eval_count'))
+    require(count and re.fullmatch(r'12[。.!！]?',answer),'inference_answer')
+    vram=live.get(MODEL_NAME,{})
+    require(vram.get('digest')==pin and ollama_adapter.engine_counter(vram.get('bytes')),
+            'gpu_execution_unverified')
+    return dict(model=MODEL_NAME,source_sha256=MODEL_SHA,digest=pin,answer=answer,
+                eval_count=count,done_reason=result.get('done_reason'),
+                gpu_bytes=vram['bytes'],engine_version=info['version'],
+                source=MODEL_SOURCE,license=MODEL_LICENSE,
+                eval_duration_ns=ollama_adapter.engine_counter(result.get('eval_duration')))
 
 
 class OfficialSetup:

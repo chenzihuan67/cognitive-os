@@ -55,6 +55,12 @@ Windows 控制台用例须实际运行。在含中文及空格目录中通过 ms
 
 后续获准的实机核验需另存引擎版本、模型清单摘要、结束原因是否返回、加载前后驻留变化及释放后读数。显存驻留本身不能证明全部算子在 3090 执行。旧入口回执不替代统一桥的拉取验收和独立推理许可。
 
+#### 07s / 05k 旧版固定来源推理与释放
+
+离线复验用 `python3 -B -m unittest tests.test_remote_official_setup -k inference`。显卡探测与目录核对完成后，在实际发送前再验授权。回执中断、未完成、模型不符或同名换版时，不追加按名称卸载请求。若存在多个驻留对象也停止。只有收到对应完成回执、目录仍为原版且单独驻留的模型摘要相符时，才发送一次释放请求。延迟释放只轮询驻留状态，超时不授予可用状态。
+
+实机仍要求独占受控引擎。目录和驻留查询有时间差，无法排除外部进程在查询之间替换同名模型。遇到中断需单独核实引擎、驻留与任务状态，不能用限时保留参数推断已经停止。
+
 #### 03k / 04q 中断后复核原选择
 
 在隔离实验中运行 `python3 -B -m unittest tests.test_a3_ollama_bridge -k batch_disconnect -k reopen_selection`。受信宿主可用 [inspect_pull_selection(core, selected)](../../cognitive_os/task_core/ollama_bridge.py) 只读复核原选择。需要原顺序的 1 到 5 项 task、model、digest、revision 和 fingerprint。不能从现状猜测丢失的勾选或授权版本。
