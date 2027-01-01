@@ -530,6 +530,51 @@ class ReviewPermissionsArchiveAndCleanup(SyntheticInstallFixture):
         retry = installation.execute(self.core, self.ready_install("15" * 16)["task"], self.source)
         self.assertEqual(retry["state"], "review")
 
+    def test_refused_and_cancelled_receipts_survive_cleanup_and_require_validation(self):
+        from cognitive_os import instance_archive
+        for i, cancel in enumerate((False, True)):
+            item = installation.execute(self.core, self.ready_install(str(30+i)*16)["task"], self.source)
+            task, attempt = item["task"], item["attempt"]
+            if cancel:
+                self.core.cancel("owner", task)
+            else:
+                installation.review(self.core, task, attempt=attempt, receipt_digest=item["receipt_digest"],
+                                    accept=False, confirmed=True)
+            receipt = installation.receipt_path(self.core.path, attempt)
+            data = receipt.read_bytes()
+            receipt.write_bytes(b"broken")
+            with self.assertRaises(ValueError):
+                installation.cleanup_attempt(self.core, task, attempt, confirmed=True)
+            self.assertTrue((installation.staged_dir(self.core.path, attempt) / "weights.bin").exists())
+            with self.assertRaises(ValueError):
+                instance_archive.build(self.config.parent, self.root / f"broken{i}")
+            receipt.write_bytes(data)
+            installation.cleanup_attempt(self.core, task, attempt, confirmed=True)
+            self.assertEqual(receipt.read_bytes(), data)
+            pack = self.root / f"clean{i}"
+            anchor = instance_archive.build(self.config.parent, pack)
+            self.assertEqual(instance_archive.build(pack, self.root / f"restored{i}", anchor), anchor)
+
+    def test_review_evidence_required_for_grant_active_permission_and_archive(self):
+        from cognitive_os import instance_archive
+        item = installation.execute(self.core, self.ready_install("33"*16)["task"], self.source)
+        task, attempt = item["task"], item["attempt"]
+        installation.review(self.core, task, attempt=attempt, receipt_digest=item["receipt_digest"],
+                            accept=True, confirmed=True)
+        def grant():
+            installation.set_permission(self.core, task, model=self.manifest["model"],
+                                        receipt_digest=item["receipt_digest"], allowed=True, confirmed=True)
+        grant()
+        with self.core._transaction() as db:
+            db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", ("1"*64, attempt))
+        for action in (grant, lambda: installation.permissions(self.core.path),
+                       lambda: instance_archive.build(self.config.parent, self.root / "altered")):
+            with self.assertRaises(ValueError):
+                action()
+        installation.set_permission(self.core, task, model=self.manifest["model"],
+                                    receipt_digest=item["receipt_digest"], allowed=False, confirmed=True)
+        self.assertFalse(installation.permissions(self.core.path)[self.manifest["model"]]["allowed"])
+
     def test_archive_rejects_missing_permission_after_decision_until_explicit_reconciliation(self):
         from cognitive_os import instance_archive
         staged = installation.execute(self.core, self.ready_install("18"*16)["task"], self.source)

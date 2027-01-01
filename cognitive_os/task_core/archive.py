@@ -207,8 +207,12 @@ def validate_install(db, row, path):
     manifest = json.loads(data)
     require(installation.encode_manifest(manifest) == data)
     if row["state"] in ("review", "accepted"):
-        artifact = Core._artifact(db, row["id"], row)
-        require(artifact["artifact_ref"] == row["current_attempt"])
+        Core._artifact(db, row["id"], row)
+    # This workflow permits only one attempt. Cancellation or rejection can
+    # remove staged files but must leave the completed receipt verifiable.
+    for artifact in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
+        require(artifact["artifact_ref"] == artifact["attempt"] == row["current_attempt"])
+        require(artifact["origin"] == installation.NODE)
         receipt_bytes = installation._read_plain(
             installation.receipt_path(path, artifact["artifact_ref"]), artifact["digest"])
         receipt = json.loads(receipt_bytes)
@@ -218,6 +222,10 @@ def validate_install(db, row, path):
             "manifest_hash": spec["input_hash"],
             "files": manifest["files"],
         })
+        decision = db.execute("SELECT verdict FROM reviews WHERE attempt=?", (artifact["attempt"],)).fetchone()
+        if decision:
+            installation._verify_decision(db, row["id"], artifact["attempt"], artifact["digest"],
+                                          decision[0] == "accepted")
         if row["state"] == "accepted":
             installation.verify_staged(path, row["current_attempt"], manifest)
 

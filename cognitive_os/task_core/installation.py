@@ -340,6 +340,18 @@ def execute(core, task, source_dir, *, hook=None, expected_revision=None):
         raise
 
 
+def _review_evidence(task, attempt, receipt_digest, accept):
+    return digest(json.dumps({
+        "task": task, "attempt": attempt, "receipt_digest": receipt_digest, "accept": accept,
+    }, sort_keys=True, separators=(",", ":")).encode())
+
+
+def _verify_decision(db, task, attempt, receipt_digest, accept):
+    decision = db.execute("SELECT criteria_ref,evidence_hash FROM reviews WHERE attempt=?", (attempt,)).fetchone()
+    if not decision or tuple(decision) != ("synthetic_install_v1", _review_evidence(task, attempt, receipt_digest, accept)):
+        raise ValueError("inconsistent install decision")
+
+
 def review(core, task, *, attempt, receipt_digest, accept, confirmed):
     """Independent owner review of staged synthetic install. Never grants model permission."""
     _check_enabled(core)
@@ -359,9 +371,7 @@ def review(core, task, *, attempt, receipt_digest, accept, confirmed):
         raise ValueError("receipt content mismatch")
     if accept:
         verify_staged(core.path, attempt, info["manifest"])
-    evidence = digest(json.dumps({
-        "task": task, "attempt": attempt, "receipt_digest": receipt_digest, "accept": accept,
-    }, sort_keys=True, separators=(",", ":")).encode())
+    evidence = _review_evidence(task, attempt, receipt_digest, accept)
     core.review(OWNER, task, attempt, receipt_bytes,
                 criteria_ref="synthetic_install_v1", evidence_hash=evidence, accept=accept)
     return inspect(core.path, task)
@@ -412,6 +422,8 @@ def set_permission(core, task, *, model, receipt_digest, allowed, confirmed, exp
         with core._transaction() as db:
             if _decision(db, model) != observed:
                 raise PermissionError("model decision changed during verification")
+            if allowed:
+                _verify_decision(db, task, info["attempt"], receipt_digest, True)
             if allowed and observed is not None:
                 db.row_factory = sqlite3.Row
                 # A recorded decision with no matching file is unresolved. Restore
@@ -470,6 +482,7 @@ def verify_permission_file(db, path, file_path):
     if manifest["model"] != model:
         raise ValueError("install permission model mismatch")
     if record["allowed"]:
+        _verify_decision(db, record["task"], record["attempt"], record["receipt_digest"], True)
         verify_staged(path, record["attempt"], manifest)
     return record
 
@@ -504,12 +517,14 @@ def permission_snapshot(path, db, *, catalog_recovery=False):
 
 def _cleanup_evidence(core, db, task, attempt, node, pin, *, absent=False):
     """Bind deletion to the current stopped install, its grant and its audit trail."""
-    from .archive import validate_task
+    from .archive import validate_task, validate_install
     row, spec = fetch(db, task)
     if (spec["capability"] != CAPABILITY or row["state"] not in ("failed", "cancelled")
             or not attempt or row["current_attempt"] != attempt):
         raise PermissionError("cleanup requires a failed or cancelled install")
     validate_task(db, row, core.owner, core.slots)
+    if row["workflow"] == FLOW:
+        validate_install(db, row, core.path)
     att = db.execute("SELECT * FROM attempts WHERE id=? AND task=?", (attempt, task)).fetchone()
     stop = db.execute("SELECT * FROM stops WHERE attempt=?", (attempt,)).fetchone()
     if (not att or not stop or att["ended"] is None or att["node"] != node or att["pin"] != pin
