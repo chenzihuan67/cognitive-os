@@ -1561,6 +1561,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,03,15,20,22,33,34,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10i / 47m · 文字保存丢回执后精确回读
+
+模拟写前断网与已保存后中断响应。原版第 4 版已保存仍显示未确认。现只读核对预期版序、前版、续修来源、原轮次、摘要及完整正文，未匹配保留编辑，已匹配说明内容一致，不推断其他操作者身份。刷新失败单列。tests.test_v4_writing 5 项、node --check 和 Chromium v4_writing 通过，两次主动保存对应两个请求，仅新增一版，撤回竞争仍拒绝。
+
+关联原需求 15,16,30,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 5968d3980c77338cc65832648f1b0695ebffc7a2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 10、47 核对文字保存断线后的对应版本。
+上一笔已回读提交 1df8382ae8fafb8e86b392edd9578eb3c9d24ef5。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 10、47 对照 CSV 成果的保存、撤回与历史恢复丢回执。

@@ -102,6 +102,31 @@ def main():
             expect(library).not_to_contain_text("该版已不可用")
             find.click()
             expect(library).to_contain_text("没有匹配")
+            click("放弃本页编辑", True)
+            expect(editor).to_have_value("回执 同一问题")
+            editor.fill("断线时的文字")
+            writes = []
+            attempts = []
+            page.on("request", lambda r: attempts.append(True) if r.method == "POST" and
+                    '"writing_save"' in (r.post_data or "") else None)
+
+            def lose(route):
+                assert route.request.post_data_json["args"]["operation"] == "writing_save"
+                writes.append(True)
+                if len(writes) == 2:
+                    assert route.fetch().ok
+                route.abort()
+
+            page.route("**/api", lose, times=1)
+            click("保存文字新版本", True)
+            expect(row).to_contain_text("保存未确认")
+            expect(editor).to_have_value("断线时的文字")
+            assert len(env.post("writing_list", **ref)["versions"]) == 3
+            page.route("**/api", lose, times=1)
+            click("保存文字新版本", True)
+            expect(row).to_contain_text("已核对第 4 版与本次提交一致")
+            expect(editor).to_have_value("断线时的文字")
+            assert len(writes) == len(attempts) == 2 and len(env.post("writing_list", **ref)["versions"]) == 4
             assert len(env.calls) == 1
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 800})

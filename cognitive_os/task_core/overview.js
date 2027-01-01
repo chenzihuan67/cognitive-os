@@ -593,7 +593,7 @@ function writingEditor(row, turn) {
     box.append(result);
     panel.append(box);
   }
-  async function open(stillCurrent = () => true) {
+  async function open(stillCurrent = () => true, receipt = "") {
     const {versions, head} = await call("list");
     const withdrawn = !!versions.at(-1)?.withdrawn;
     const saved = writingDrafts.get(turn.task);
@@ -609,6 +609,7 @@ function writingEditor(row, turn) {
     editor.oninput = () => writingDrafts.set(turn.task, {base, text:editor.value});
     const notice = el("small", saved !== undefined ? "已恢复本页未保存文字，请核对最新版本。" :
       withdrawn ? "最新版已撤回，当前从原回复重新起草。" : "保留原回复。修改仅用于文字成果。");
+    if (receipt) notice.textContent = receipt + notice.textContent;
     notice.setAttribute("aria-live", "polite");
     panel.replaceChildren(el("strong", "文字成果 · " + versions.length + " 版"), notice, editor,
       el("small", "最多 32 KiB。未保存文字仅留本页，重载即清除。撤回停用本版读取、下载和续修。保留历史，已保存的衍生版本及下载文件不受影响。"));
@@ -625,11 +626,30 @@ function writingEditor(row, turn) {
       if (!confirm("另存第 " + (versions.length+1) + " 版文字成果？不会发送给模型。")) return;
       editor.disabled = true;
       try {
-        await call("save", {previous:head, previous_withdrawn:withdrawn, based_on:base, text, confirmed:true});
+        const number = versions.length + 1;
+        let receipt = "";
+        try {
+          const reply = await call("save", {previous:head, previous_withdrawn:withdrawn, based_on:base, text, confirmed:true});
+          if (reply.number !== number || !/^[a-f0-9]{64}$/.test(reply.id)) throw Error();
+        } catch {
+          // The write may have committed before the response disappeared.
+          // Only read back this exact slot. Never infer success from the latest text.
+          const ledger = await call("list");
+          const version = ledger.versions.find(v => v.number === number && !v.withdrawn);
+          if (!version) throw Error();
+          const data = await read(version.id);
+          if (data.number !== number || data.previous !== head ||
+              (data.based_on ?? null) !== base || data.text !== text) throw Error();
+          receipt = "已核对第 " + number + " 版与本次提交一致，未重发。当前显示最新状态。";
+        }
         writingDrafts.delete(turn.task);
-        await open();
+        try {
+          await open(() => true, receipt);
+        } catch {
+          notice.textContent = "已确认第 " + number + " 版，刷新未完成，请重新打开文字成果核对。";
+        }
       } catch {
-        notice.textContent = "保存未确认。请重新打开文字成果核对最新版本，检查正文是否有变化。";
+        notice.textContent = "保存未确认。未自动重发，请重新打开文字成果核对最新版本，检查正文是否有变化。";
       } finally { editor.disabled = false; }
     });
     button(panel, "放弃本页编辑", async () => {
