@@ -154,3 +154,31 @@ class Totals(unittest.TestCase):
                 docs.command(self.core.path, args)
         self.assertFalse(docs.command(self.core.path, dict(operation="result_list"))["versions"])
         self.assertEqual(docs.command(self.core.path, args)["number"], 1)
+
+    def test_continue_with_live_ancestor_only_after_head_withdrawal(self):
+        from cognitive_os import instance_archive
+
+        def post(**args):
+            return docs.command(self.core.path, args)
+
+        first = post(**self.save(DATA))["id"]
+        second = post(**self.save(DATA.replace("9007199254740993", "2"), first))["id"]
+        other = post(**self.save(DATA.replace("9007199254740993", "3")))["id"]
+        restore = dict(operation="result_restore", id=first, previous=second, confirmed=True)
+        with self.assertRaises(PermissionError):
+            post(**restore)
+        post(operation="result_withdraw", id=second, confirmed=True)
+        for change in (dict(id=other), dict(id=second), dict(confirmed=False), dict(previous=other)):
+            with self.assertRaises(PermissionError):
+                post(**{**restore, **change})
+        new = post(**restore)
+        with self.assertRaises(PermissionError):
+            post(**restore)
+        post(operation="result_withdraw", id=first, confirmed=True)
+        for ref in (first, second):
+            with self.assertRaises(PermissionError):
+                post(operation="result_download", id=ref)
+        data = json.loads(post(operation="result_download", id=new["id"])["payload"])
+        self.assertEqual((data["number"], data["previous"], data["restored_from"]), (3, second, first))
+        self.assertEqual(post(**self.save(DATA.replace("9007199254740993", "4"), new["id"]))["number"], 4)
+        instance_archive.build(self.core.path.parent.parent, self.root / "verified")

@@ -1320,12 +1320,23 @@ async function documentsPanel(list) {
   if (versions.length) {
     card.append(el("strong", "已保存的汇总成果"),
       el("small", "撤回仅停止本机提供该版下载，保留原件和历史。已下载的副本不受影响。"));
+    const heads = new Map(versions.filter(v => v.latest).map(v => [v.series, v]));
+    const byId = new Map(versions.map(v => [v.id, v]));
     for (const item of versions.slice().reverse()) {
       const row = el("div", "", "row");
       row.dataset.resultId = item.id;
       row.append(el("strong", versionName(item)), el("small", item.withdrawn ? "已撤回" :
         item.latest ? "最新版" : "历史版"), el("small", "版本摘要 " + item.id));
+      if (item.restored_from) row.append(el("small", "取自第 " + byId.get(item.restored_from).number + " 版"));
       if (!item.withdrawn) {
+        const head = heads.get(item.series);
+        if (head.withdrawn) {
+          button(row, "沿用此版另存新版", async () => {
+            if (window.confirm(versionName(item) + "。将其内容另存为第 " + (head.number + 1) +
+                " 版，已撤回版本仍不可下载。确认另存？"))
+              await changeDoc({operation:"result_restore", id:item.id, previous:head.id, confirmed:true});
+          });
+        }
         button(row, "下载此版", async () => {
           const checked = await post({operation:"result_download", id:item.id});
           if (checked.digest !== item.id) throw Error();

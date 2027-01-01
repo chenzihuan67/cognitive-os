@@ -929,6 +929,12 @@ offline_receipts.compare 对照独立留存的清单摘要，核对任务、请�
 
 关联原需求 09,11,14，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10c · 撤回最新版后续修
+
+滚动缺口：撤回头版后无法继续同一系列。现在仅可明确选择同系列未撤回历史版，复核来源与当前撤回头版，另存含两条引用的新版本。已撤回版仍不可下载。test_v4_csv 与 test_b4_documents_assets 共7通过，覆盖错系列、过期请求、冷备校验和后续修订。JS 411、Chromium v4_csv 320px 撤回第二版、沿用第一版、重开下载第三版通过。R8 独立基线 ae09225 发现更新门禁读取解析退出敏感字段，已单独复现，待修。
+
+关联原需求 07,08,15,16,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 96eda61626ff55ca0ce2fd9680150e116ad21bd0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R8 独立复核，覆盖近期授权、解析、驾驶舱与认知变更。
+上一笔已回读提交 ae092253bfcc172c86054501e2ef3a9ad2eae72e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 54 修复更新门禁，跟进 R8。

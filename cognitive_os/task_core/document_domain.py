@@ -647,7 +647,7 @@ def command(path, args, *, trusted_pdfs=frozenset()):
     core = _owner_core(path)
     op = args.get("operation")
     from .control import _fields
-    if op in ("result_list", "result_save", "result_withdraw", "result_download"):
+    if op in ("result_list", "result_save", "result_withdraw", "result_restore", "result_download"):
         from . import results
         return results.command(core, args)
     if op == "submit_pdf":

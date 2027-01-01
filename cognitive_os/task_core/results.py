@@ -26,18 +26,21 @@ def _object(path, ref):
     return docs._obj_path(path, "results", ref)
 
 
-def _version(db, path, task, previous, number, expected):
+def _version(db, path, task, previous, number, expected, restored_from=None):
     report = _source(db, path, task)
     if report["digest"] != expected:
         raise ValueError("source result changed")
     data = dict(schema="csv-result:1", number=number, previous=previous,
                 report_digest=expected, report=json.loads(report["payload"]))
+    if restored_from is not None:
+        data.update(schema="csv-result:2", restored_from=restored_from)
     return json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2).encode()
 
 
 def _checked(db, path, item):
     data = docs._read(_object(path, item["id"]), item["id"])
-    if data != _version(db, path, item["task"], item["previous"], item["number"], item["report_digest"]):
+    if data != _version(db, path, item["task"], item["previous"],
+                        item["number"], item["report_digest"], item.get("restored_from")):
         raise ValueError("result does not match source or previous version")
     return data
 
@@ -58,15 +61,26 @@ def history(db, path, *, verify=False):
         body = json.loads(docs._read(_object(path, ref), ref))
         previous = body["previous"]
         prior = versions.get(previous)
-        if ref in versions or (previous is not None and
-                              (not prior or prior["withdrawn"] or not prior["latest"])):
+        restored = body.get("restored_from")
+        if ref in versions or (previous is not None and (not prior or not prior["latest"])):
             raise ValueError("broken result chain")
+        if restored is not None:
+            source = versions.get(restored)
+            if (not prior or not prior["withdrawn"] or not source or source["withdrawn"]
+                    or source["series"] != prior["series"] or source["task"] != task
+                    or source["report_digest"] != body["report_digest"]):
+                raise ValueError("invalid restored version")
+        elif prior and prior["withdrawn"]:
+            raise ValueError("withdrawn result head")
         if prior:
             prior["latest"] = False
         item = dict(id=ref, task=task, number=prior["number"] + 1 if prior else 1,
                     previous=previous, series=prior["series"] if prior else ref,
                     report_digest=body["report_digest"], latest=True, withdrawn=False)
-        if body["schema"] != "csv-result:1" or body["report"]["task"] != task or body["number"] != item["number"]:
+        if restored is not None:
+            item["restored_from"] = restored
+        schema = "csv-result:2" if restored is not None else "csv-result:1"
+        if body["schema"] != schema or body["report"]["task"] != task or body["number"] != item["number"]:
             raise ValueError("wrong result identity")
         if verify:
             _checked(db, path, item)
@@ -100,6 +114,21 @@ def command(core, args):
                 raise PermissionError("version unavailable")
             event(db, target["task"], WITHDRAW, receipt=target["id"])
             return {"withdrawn": target["id"]}
+        if op == "result_restore":
+            _fields(args, "id", "previous", "confirmed")
+            source = versions.get(args["id"])
+            head = versions.get(args["previous"])
+            if (not head or not head["latest"] or not head["withdrawn"] or not source or source["withdrawn"]
+                    or source["series"] != head["series"]):
+                raise PermissionError("verified historical version and withdrawn head required")
+            _checked(db, path, source)
+            _checked(db, path, head)
+            number = head["number"] + 1
+            data = _version(db, path, source["task"], head["id"], number, source["report_digest"], source["id"])
+            ref = digest(data)
+            docs._write(_object(path, ref), data)
+            event(db, source["task"], SAVE, receipt=ref)
+            return dict(id=ref, number=number)
         _fields(args, "task", "report_digest", "previous", "confirmed")
         previous = args["previous"]
         number = 1

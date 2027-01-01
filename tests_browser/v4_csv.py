@@ -82,16 +82,41 @@ def main():
             data = saved.value.path().read_bytes()
             assert json.loads(data)["report"] == result
             assert digest(data) == version.get_attribute("data-result-id")
+            first_id = digest(data)
+            until = int(time.time()) + 600
+            item = docs.submit(core, "a"*32, kind="csv", content_bytes=DATA.replace("9007199254740993", "7").encode(),
+                               deadline=until, source_label="updated", retention="long_term")
+            docs.authorize(core, item["task"], fingerprint=item["fingerprint"], pin=item["pin"],
+                           until=until, confirmed=True)
+            ready = docs.execute(core, item["task"])
+            docs.review(core, item["task"], attempt=ready["attempt"], artifact_digest=ready["artifact_digest"],
+                        expected_units=ready["unit_count"], accept=True, confirmed=True)
+            totals = docs.command(core.path, dict(operation="csv_totals", task=item["task"],
+                                  input_hash=item["input_hash"], artifact_digest=ready["artifact_digest"]))
+            second = docs.command(core.path, dict(operation="result_save", task=item["task"], previous=first_id,
+                                  report_digest=totals["digest"], confirmed=True))
+            page.reload()
+            version = panel.locator('[data-result-id="' + second["id"] + '"]')
             page.once("dialog", lambda d: d.dismiss())
-            click("撤回此版")
+            version.get_by_text("撤回此版").click()
             expect(version).to_contain_text("最新版")
             page.once("dialog", lambda d: d.accept())
-            click("撤回此版")
+            version.get_by_text("撤回此版").click()
             expect(version).to_contain_text("已撤回")
             page.reload()
             expect(version).to_contain_text("已撤回")
             expect(version.get_by_role("button")).to_have_count(0)
-            expect(panel.get_by_role("button", name="下载已收录原件")).to_be_visible()
+            page.once("dialog", lambda d: d.accept())
+            click("沿用此版另存新版")
+            expect(panel).to_contain_text("第 3 版")
+            page.reload()
+            latest = panel.locator("[data-result-id]").filter(has_text="第 3 版")
+            expect(latest).to_contain_text("取自第 1 版")
+            with page.expect_download() as restored:
+                latest.get_by_text("下载此版").click()
+            assert json.loads(restored.value.path().read_bytes())["report"] == result
+            expect(version.get_by_role("button")).to_have_count(0)
+            expect(panel.get_by_role("button", name="下载已收录原件")).to_have_count(2)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             source.write_text('id,amount\n"broken', encoding="utf-8")
             panel.get_by_label("选择文件").set_input_files(source)
