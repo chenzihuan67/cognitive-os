@@ -78,6 +78,10 @@ STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_lab_
 - 在工作台核对原单并授权。执行 `python3 -B -m cognitive_os.cli work-once --unified INSTANCE` 时传入该任务的 task、revision 和 fingerprint。具名项目同时传 project 编号。只执行这一个获准任务，独立验收仍由本人完成。
 - 用 `jobs` 查看当前状态。验收后可用 `task-review INSTANCE TASK --unified` 复核决定。Linux 通过 `STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_dashboard` 在一次性实例交替核对两个工作台进程与独立命令行。原有旧实例调用方式保留。统一模式不创建旧账本，不支持通用命令执行。
 
+### 隔离实例按心跳时间恢复
+
+只在本人核实需要恢复后使用 `python3 -B -m cognitive_os.cli task-control INSTANCE` 或工作台 taskControl。输入字段为 operation 取 recover、confirmed 取 true，以及 stale_before_ns。后者使用已核对的 Unix 纳秒时间十进制字符串，禁止未来值，避免浏览器数值舍入。该操作覆盖整个实例。只处理最后一次心跳严格早于截止线的在途任务。未派发的按未发送失败，已派发的转为未知并保留租约，需另行核对停止证据。省略截止线沿用旧行为，按调用时刻核对全部在途任务，可能影响活跃任务。
+
 ### 接力进程核对两份离线记录
 
 仅在隔离实例使用获准的合成材料。复测命令会自行生成临时实例、构造双协议记录、启动独立 Python 进程并在任务取消后复查旧包。无需外部客户端、凭据或费用。

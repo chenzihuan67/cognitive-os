@@ -67,6 +67,31 @@ class A2UnifiedLifecycleTests(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         return None
 
+    def test_recovery_uses_fixed_nanosecond_cutoff_across_cli_and_studio(self):
+        owner = installation.OWNER
+        item = installation.submit(self.core, "af"*16, self.manifest, self.until)
+        task = item["task"]
+        installation.authorize(self.core, task, fingerprint=item["fingerprint"], pin=item["pin"],
+                               until=self.until, confirmed=True)
+        ticket = self.core.claim(task, installation.NODE, item["pin"], capability=installation.CAPABILITY)
+        self.assertTrue(self.core.dispatch(ticket, installation.NODE, item["pin"],
+                                           installation.encode_manifest(self.manifest), "ab"*16))
+        first = max(row[3] for row in self.core.resources(owner))
+        args = dict(operation="recover", confirmed=True, stale_before_ns=str(first))
+        for invalid in (True, None, first, "0", "01", "1 ", str(2**63-1)):
+            self.web("taskControl", dict(args, stale_before_ns=invalid), expect=400)
+        self.web("taskControl", dict(args, confirmed=False), expect=400)
+        self.assertEqual(self.web("taskControl", args), {"recovered": 0})
+        self.assertTrue(self.core.heartbeat(ticket))
+        args["stale_before_ns"] = str(first + 1)
+        self.assertEqual(self.cli("task-control", args), {"recovered": 0})
+        self.assertEqual(self.core.status(owner, task)["state"], "running")
+        args["stale_before_ns"] = str(time.time_ns())
+        self.assertEqual(self.web("taskControl", args), {"recovered": 1})
+        self.assertEqual(self.cli("task-control", args), {"recovered": 0})
+        self.assertEqual(self.core.status(owner, task)["state"], "unknown")
+        self.assertTrue(self.core.resources(owner))
+
     def test_shared_task_control_events_recover_and_confirm_stopped_across_cli_and_studio(self):
         # Create an install task that fails mid-staging -> unknown with leases held.
         inst = installation.submit(self.core, "a2" * 16, self.manifest, self.until)

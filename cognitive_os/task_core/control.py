@@ -104,10 +104,15 @@ def command(path, args):
         task = _task_id(args["task"])
         return core.result(owner, task)
     if op == "recover":
-        _fields(args, "confirmed")
+        _fields(args, "confirmed", optional=("stale_before_ns",))
         if args["confirmed"] is not True:
             raise PermissionError("recovery confirmation required")
-        changed = core.recover(owner, time.time_ns())
+        now = time.time_ns()
+        cutoff = args.get("stale_before_ns", str(now))
+        if type(cutoff) is not str or not re.fullmatch(r"[1-9][0-9]{0,18}", cutoff):
+            raise ValueError("expected decimal nanosecond cutoff")
+        integer(int(cutoff), 1, now)
+        changed = core.recover(owner, int(cutoff))
         return {"recovered": changed}
     if op == "confirm_stopped":
         _fields(args, "task", "attempt", "session", "evidence_hash", "verified_stopped", "confirmed")
