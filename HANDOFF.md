@@ -1215,6 +1215,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 07,08,15,16,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-60j · 独立副本 R12 回归
+
+[命令、边界和结果](docs/research/V4-R12.md) 固定在 a1ba504，工作树干净。核心 303、旧功能 287、扩展 299、JS 411、迁移 7、Chromium 20 套另 3 路径、可选依赖 18/25/23、R2 冷恢复、双离线契约与追溯通过。存在 lifespan 注解警告。43e3fb1 起单验，本轮未实机，未证明全入口等价。
+
+关联原需求 23,30,37,39,42,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a1ba504f5d3ff74db675c1e04f9987b98a11a977。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60 独立回归核对及 31 来源矛盾关联。
+上一笔已回读提交 43e3fb1ee46b440c7b48e40676c7e9431e9a8b6f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 31/32 矛盾版本回查。
