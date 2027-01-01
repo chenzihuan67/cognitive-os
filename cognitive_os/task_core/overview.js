@@ -1462,6 +1462,60 @@ function dialogueIndex(card, turns, byTask) {
   };
 }
 
+function acceptedCopy(preview, turn, context) {
+  const box = el("details", "");
+  box.append(el("summary", "保存或核对这轮问答"),
+    el("small", "含上方实际输入、已采纳回复和来源编号，不含未送入的历史。文件未加密。核对时只在浏览器逐字节比较，不上传副本。"));
+  const file = el("input", "");
+  file.type = "file";
+  file.setAttribute("aria-label", "选择已采纳问答副本");
+  const notice = el("small", "");
+  notice.setAttribute("aria-live", "polite");
+  file.onchange = () => { notice.textContent = ""; };
+  async function run(download) {
+    const copy = file.files[0];
+    notice.textContent = "";
+    if (!download && !copy) {
+      notice.textContent = "请先选择问答副本。";
+      return;
+    }
+    if (download && !confirm("将本轮实际输入和已采纳回复保存为未加密的 JSON 文件？请保管好副本。")) return;
+    try {
+      const packet = await request("dialogueTask", {operation:"accepted_export",
+        ref:{task:turn.task, artifact_digest:turn.artifact_digest}, confirmed:true});
+      const bytes = new TextEncoder().encode(packet.payload);
+      const body = JSON.parse(packet.payload);
+      if (await sha(bytes) !== packet.digest || body.schema !== "accepted-dialogue:1" ||
+          ["task", "model", "model_receipt", "artifact_digest", "context_digest", "reply"].some(k => body[k] !== turn[k]) ||
+          ["cutoff", "omitted", "content_bytes"].some(k => body[k] !== context[k]) ||
+          JSON.stringify(body.ancestors) !== JSON.stringify(context.ancestors) ||
+          body.messages.length !== context.messages.length || body.messages.some((m, i) =>
+            m.role !== context.messages[i].role || m.content !== context.messages[i].content)) throw Error();
+      if (!box.isConnected) return;
+      if (download) {
+        const link = el("a", "");
+        link.download = "accepted-" + turn.task + ".json";
+        link.href = URL.createObjectURL(new Blob([bytes], {type:"application/json"}));
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        notice.textContent = "副本 SHA-256 " + packet.digest;
+      } else {
+        const local = copy.size === bytes.length && new Uint8Array(await copy.arrayBuffer());
+        if (copy !== file.files[0] || !box.isConnected) return;
+        notice.textContent = local && bytes.every((b,i) => local[i] === b) ?
+          "问答副本与本次重建逐字节一致。" : "问答副本不一致，请核对轮次和文件内容。";
+      }
+    } catch {
+      if (download || copy === file.files[0]) notice.textContent = "无法核对本轮原件或文件，未确认副本。";
+    }
+  }
+  button(box, "下载已采纳问答", () => run(true));
+  box.append(file);
+  button(box, "核对问答副本", () => run(false));
+  box.append(notice);
+  preview.append(box);
+}
+
 async function dialoguePanel(list) {
   const card = el("article", "", "card");
   card.id = "dialoguePanel";
@@ -1940,6 +1994,7 @@ async function dialoguePanel(list) {
           }
           preview.append(el("small", message.role === "user" ? "提问" : "回复"), el("pre", message.content));
         }
+        if (historical) acceptedCopy(preview, turn, data);
         button(preview, "收起上下文", async () => {
           contextBack?.remove();
           preview.replaceChildren();

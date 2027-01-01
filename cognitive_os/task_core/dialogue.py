@@ -499,6 +499,17 @@ def command(path, args, *, engine=None):
     from .ollama_bridge import OllamaBridge
     if type(args) is not dict:
         raise ValueError("invalid command")
+    if args.get("operation") == "accepted_export":
+        _fields(args, "ref", "confirmed")
+        if (args["confirmed"] is not True or not enabled(path)
+                or existing(path.parent.parent / "instance.toml") != path):
+            raise PermissionError("confirmed isolated export required")
+        with readonly(path) as db:
+            item, messages, summary = _accepted_context(db, path, args["ref"])
+        body = {k: item[k] for k in ("task", "model", "model_receipt", "artifact_digest", "context_digest", "reply")}
+        body.update(schema="accepted-dialogue:1", messages=messages, **summary)
+        payload = json.dumps(body, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        return dict(payload=payload, digest=digest(payload.encode()))
     core = _owner_core(path)
     op = args.get("operation")
     if op == "writing_compare_turns":

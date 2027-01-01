@@ -1,4 +1,5 @@
 """Two explicitly permitted synthetic models over the existing loopback workflow."""
+import json
 import unittest
 from uuid import uuid4
 
@@ -89,8 +90,21 @@ class Compare(unittest.TestCase):
             self.assertEqual(context["messages"], env.calls[2]["messages"])
             self.assertEqual(len(context["messages"]), 3)
             self.assertFalse(context["omitted"])
+            before = env.core.path.read_bytes()
+            exported = env.post("accepted_export", ref=c, confirmed=True)
+            self.assertEqual(exported["digest"], dialogue.digest(exported["payload"].encode()))
+            parsed = json.loads(exported["payload"])
+            self.assertEqual(parsed["messages"], env.calls[2]["messages"])
+            self.assertEqual(parsed["ancestors"], [b["task"]])
+            self.assertEqual(parsed["reply"], env.post("inspect", task=c["task"])["reply"])
+            self.assertNotIn("generation", parsed)
+            self.assertNotIn("thread_id", parsed)
+            self.assertEqual(c["artifact_digest"], parsed["artifact_digest"])
+            self.assertEqual(before, env.core.path.read_bytes())
+            env.post("accepted_export", 400, ref=c, confirmed=1)
             for bad in (pending, dict(c, context_digest="0"*64), dict(c, artifact_digest="0"*64)):
                 env.post("accepted_context", 400, ref=bad)
+                env.post("accepted_export", 400, ref=bad, confirmed=True)
             result = env.post("compare", refs=[a, b])
             self.assertFalse(result["identical"])
             self.assertEqual([x["model"] for x in result["replies"]], [MODEL, OTHER])
@@ -103,4 +117,5 @@ class Compare(unittest.TestCase):
             dialogue._obj_path(env.core.path, "replies", result["replies"][1]["attempt"]).write_bytes(b"bad")
             env.post("compare", 400, refs=[a, b])
             env.post("accepted_context", 400, ref=c)
+            env.post("accepted_export", 400, ref=c, confirmed=True)
             self.assertEqual(len(env.calls), 4)

@@ -1,4 +1,5 @@
 """Compare historical replies with the engine disconnected."""
+import json
 import os
 
 from playwright.sync_api import expect, sync_playwright
@@ -62,6 +63,26 @@ def main():
             expect(context).to_contain_text("3 条消息")
             expect(context).to_contain_text("与本轮回执一致，未重新发送")
             assert context.locator("pre").all_text_contents() == [m["content"] for m in env.calls[-1]["messages"]]
+            page.set_viewport_size({"width": 320, "height": 800})
+            context.get_by_text("保存或核对这轮问答").click()
+            page.once("dialog", lambda d: d.accept())
+            with page.expect_download() as received:
+                context.get_by_role("button", name="下载已采纳问答").click()
+            raw = received.value.path().read_bytes()
+            data = json.loads(raw)
+            assert data["messages"] == env.calls[-1]["messages"] and data["messages"][0]["content"] == prompt
+            assert data["ancestors"] == [source["task"]] and data["artifact_digest"] == child["artifact_digest"]
+            file = context.get_by_label("选择已采纳问答副本")
+            check = context.get_by_role("button", name="核对问答副本")
+            file.set_input_files(received.value.path())
+            check.press("Enter")
+            expect(context).to_contain_text("逐字节一致")
+            file.set_input_files(dict(name="different.json", mimeType="application/json", buffer=raw[:-1] + b" "))
+            expect(context).not_to_contain_text("逐字节一致")
+            check.click()
+            expect(context).to_contain_text("问答副本不一致")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert len(env.calls) == 5
             locate = context.get_by_role("button", name="定位上下文来源 1")
             locate.press("Enter")
             back = row.get_by_role("button", name="返回上下文来源")
