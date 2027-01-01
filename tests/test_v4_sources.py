@@ -131,6 +131,35 @@ class Sources(unittest.TestCase):
                 self.assertEqual(docs.inspect(self.path, task)["state"], "review")
                 self.assertEqual(self.post("review", **review, accept=False)["state"], "failed")
 
+    def test_refused_output_is_hidden_but_must_match_its_receipt_in_a_backup(self):
+        from cognitive_os import instance_archive
+        root = self.path.parent.parent
+        outputs = []
+        for n, mode in enumerate(docs.RETENTION_MODES):
+            item = self.post("submit", request=str(n)*32, kind="txt", text="rejected text",
+                             retention=mode, deadline=self.until)
+            task = item["task"]
+            self.post("authorize", task=task, fingerprint=item["fingerprint"], pin=item["pin"],
+                      until=self.until, confirmed=True)
+            result = self.post("execute", task=task)
+            self.post("review", task=task, attempt=result["attempt"], artifact_digest=result["artifact_digest"],
+                      accept=False, expected_units=0, confirmed=True)
+            outputs.append(docs._obj_path(self.path, "outputs", result["attempt"]))
+        self.assertFalse(docs.search(self.path, "rejected"))
+        archive = root.parent / "verified"
+        anchor = instance_archive.build(root, archive)
+        instance_archive.build(archive, root.parent / "restored", anchor)
+        for n, output in enumerate(outputs):
+            original = output.read_bytes()
+            output.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                instance_archive.build(root, root.parent / f"changed-{n}")
+            output.unlink()
+            with self.assertRaises(ValueError):
+                instance_archive.build(root, root.parent / f"missing-{n}")
+            output.write_bytes(original)
+        self.assertTrue(instance_archive.build(root, root.parent / "again"))
+
     def test_list_validates_multiple_records_in_one_snapshot(self):
         from unittest.mock import patch
         tasks = [self.accepted("txt", "sample " + str(i), str(i), 1) for i in range(4)]

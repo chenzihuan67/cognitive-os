@@ -49,6 +49,15 @@ def validate(db, path):
             elif row["workflow"] == document_domain.FLOW:
                 record = document_domain.read_record(db, path, row, json.loads(row["spec"]))
                 require(not record["clearance_pending"])
+                # read_record verifies the visible result or its committed clearance.
+                # A refused result is hidden but still belongs to the cold copy.
+                for art in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
+                    require(art["artifact_ref"] == art["attempt"])
+                    if (art["attempt"] == row["current_attempt"]
+                            and row["state"] in ("review", "accepted")):
+                        continue
+                    document_domain._read(document_domain._obj_path(path, "outputs", art["attempt"]),
+                                          art["digest"])
         from . import inventory_recovery
         for recovered in db.execute("""SELECT t.* FROM tasks t JOIN attempts a ON a.id=t.current_attempt
                                        WHERE t.state='accepted' AND a.node IN (?,?)""",

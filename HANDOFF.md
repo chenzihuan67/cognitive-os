@@ -1495,6 +1495,12 @@ tests.v4_lab 启动可重复指定 --trusted-document 格式=摘要，限明确�
 
 关联原需求 02,06,07,10,15,17,32,34,41,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-51c / 53c · 冷备复核被拒收的解析结果
+
+已在一次性实例复现拒收结果被改写却可建立备份。现核对每笔历史结果的尝试编号和摘要，三种保留方式均拒绝损坏或缺失结果，已提交清场的验收结果仍按清场回执处理。tests.test_v4_sources、test_v4_clearance、test_instance_archive 共 33 项及 R2 四次冷恢复通过。拒收正文不加入检索。
+
+关联原需求 06,07,08,17,37,40,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 85ac98f0dfe7ead70c2a3a6ebcbd4d333b0631fa。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对拒绝后的恢复与独立复核路径、旧资料处理能力。
+上一笔已回读提交 01869a46e44a1db30de89d0b8618e410a664f1ca。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 37/47 拒收后的临时、纯代办清场与失败恢复。
