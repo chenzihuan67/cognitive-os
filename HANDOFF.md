@@ -1669,6 +1669,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 15,23,30,37,40,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-03i / 50m · 模型中心按所见清单授权与验收
+
+在同一目录快照核对合成清单并读回当前回执，展开可见文件摘要、大小、原单和尝试。初次授权、验收、拒收及使用许可均提交页面所见证据，服务端继续复核。队列、安装与对话 28 项、JS 语法及 Chromium v4_catalog、b8_eight_journeys、b2_model_center_queue 通过，含拒收后重新登记换回执。未下载模型。
+
+关联原需求 02,07,21,34,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 e392cb7a8bdd200d52aae3396d99752598b3c31c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 03 合成模型授权与验收证据、许可失联复核。
+上一笔已回读提交 e7b0a0f403c64dddf500b484b0c33e9643cff4e9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 51/52 许可决定落账后副本缺失故障。

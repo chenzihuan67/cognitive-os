@@ -1271,6 +1271,22 @@ async function modelCenterPanel(list) {
     const permText = item.permitted ? "已许可" : "未许可";
     const stText = item.state === "not_registered" ? "未登记" : (labels[item.state] || item.state);
     row.append(el("small", item.label + " (" + item.model + ") · " + stText + " · " + permText));
+    if (item.task) {
+      const proof = el("details", "");
+      proof.append(el("summary", item.receipt_digest ? "核对清单与安装回执" : "核对合成安装清单"),
+        el("small", "任务 " + item.task + " · 授权修订 " + item.revision),
+        el("small", "清单 SHA-256 " + item.manifest_hash),
+        el("small", "合成安装器版本与清单摘要 " + item.pin));
+      for (const file of item.files)
+        proof.append(el("small", file.name + " · " + file.size + " 字节 · SHA-256 " + file.digest));
+      if (item.attempt) proof.append(el("small", "尝试 " + item.attempt));
+      if (item.receipt_digest) proof.append(el("small", "回执 SHA-256 " + item.receipt_digest));
+      row.append(proof);
+      if (!item.blocked && item.state === "waiting_authorization")
+        row.append(el("small", "仅授权本次合成安装至 " + new Date(item.deadline*1000).toLocaleString() + "，不会立即执行。"));
+      if (item.state === "review")
+        row.append(el("small", "确认验收会按清单复查暂存文件。使用许可需另行授予。"));
+    }
     const progress = item.progress || {};
     if (progress.phase) {
       const phase = {manifest_check:"清单核对", downloading:"合成文件复制", download_complete:"复制完成",
@@ -1312,39 +1328,35 @@ async function modelCenterPanel(list) {
     }
     if (item.task && !item.blocked && item.state === "waiting_authorization") {
       button(row, "确认授权", async () => {
-        const info = await request("installTask", {operation: "inspect", task: item.task});
         await request("installTask", {
           operation: "authorize", task: item.task,
-          fingerprint: info.fingerprint, pin: info.pin, until: info.deadline, confirmed: true,
+          fingerprint: item.fingerprint, pin: item.pin, until: item.deadline, confirmed: true,
         });
         await reload();
       });
     }
     if (item.task && item.state === "review") {
       button(row, "确认验收", async () => {
-        const info = await request("installTask", {operation: "inspect", task: item.task});
         await request("installTask", {
-          operation: "review", task: item.task, attempt: info.attempt,
-          receipt_digest: info.receipt_digest, accept: true, confirmed: true,
+          operation: "review", task: item.task, attempt: item.attempt,
+          receipt_digest: item.receipt_digest, accept: true, confirmed: true,
         });
         await reload();
       }, "primary");
     }
     if (item.task && item.state === "review") {
       button(row, "拒绝验收", async () => {
-        const info = await request("installTask", {operation:"inspect", task:item.task});
-        await request("installTask", {operation:"review", task:item.task, attempt:info.attempt,
-          receipt_digest:info.receipt_digest, accept:false, confirmed:true});
+        await request("installTask", {operation:"review", task:item.task, attempt:item.attempt,
+          receipt_digest:item.receipt_digest, accept:false, confirmed:true});
         await reload();
       });
     }
     if (item.task && item.state === "accepted") {
       const nextAllow = !item.permitted;
       button(row, nextAllow ? "授予许可" : "撤销许可", async () => {
-        const info = await request("installTask", {operation: "inspect", task: item.task});
         await request("installTask", {
           operation: "set_permission", task: item.task, model: item.model,
-          receipt_digest: info.receipt_digest, allowed: nextAllow, confirmed: true,
+          receipt_digest: item.receipt_digest, allowed: nextAllow, confirmed: true,
           expected_permission:item.permission_revision,
         });
         await reload();

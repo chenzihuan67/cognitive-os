@@ -52,6 +52,15 @@ def main():
             assert core.status("owner", old["task"])["current_attempt"] is None
             for model in models:
                 click(model, "登记排队", "waiting_authorization")
+            initial = install.catalog_status(core.path)[0]
+            info = install.inspect(core.path, initial["task"])
+            card = row(initial["model"])
+            card.get_by_text("核对合成安装清单").click()
+            expect(card).to_contain_text(info["manifest_hash"])
+            expect(card).to_contain_text(info["pin"])
+            expect(card).to_contain_text(info["manifest"]["files"][0]["digest"])
+            expect(card).to_contain_text("不会立即执行")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             for model in models[::-1]:
                 click(model, "确认授权", "queued")
             middle = next(r for r in install.catalog_status(core.path) if r["model"] == models[2])
@@ -76,11 +85,16 @@ def main():
             retry = models[0]
             previous = next(i for i in install.catalog_status(core.path) if i["model"] == retry)
             folder = install.staged_dir(core.path, previous["attempt"])
+            row(retry).get_by_text("核对清单与安装回执").click()
+            expect(row(retry)).to_contain_text(previous["attempt"])
+            expect(row(retry)).to_contain_text(previous["receipt_digest"])
+            expect(row(retry)).to_contain_text("使用许可需另行授予")
             click(retry, "拒绝验收", "failed")
             click(retry, "登记排队", "waiting_authorization")
             click(retry, "确认授权", "queued")
             panel.get_by_role("button", name="执行已授权队列（1）").click()
             expect(row(retry)).to_have_attribute("data-model-state", "review")
+            expect(row(retry)).not_to_contain_text(previous["receipt_digest"])
             for model in models:
                 size = len(f"synthetic-catalog-v1:{model}".encode())
                 expect(row(model)).to_contain_text(f"文件校验 · {size} / {size} 字节")

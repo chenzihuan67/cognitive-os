@@ -627,7 +627,16 @@ def catalog_status(path):
                     residues.setdefault(model_id, []).append({
                         "task": row["id"], "attempt": row["current_attempt"], "state": row["state"],
                     })
+            if model_id not in revisions:
+                continue
+            manifest = encode_manifest(catalog_manifest(model_id))
+            if digest(manifest) != spec["input_hash"]:
+                raise ValueError("unexpected catalog manifest")
             by_model[model_id] = {
+                "manifest_hash": spec["input_hash"],
+                "files": mdata["files"],
+                "pin": manifest_pin(manifest),
+                "deadline": spec["deadline"],
                 "blocked": blocked, "renewal": renewal,
                 "position": row["position"],
                 "fingerprint": row["fingerprint"],
@@ -637,6 +646,15 @@ def catalog_status(path):
                 "attempt": row["current_attempt"],
                 "revision": row["revision"],
             }
+        for entry in by_model.values():
+            if entry["state"] not in ("review", "accepted"):
+                continue
+            row, _ = fetch(db, entry["task"])
+            artifact = Core._artifact(db, entry["task"], row)
+            if artifact["artifact_ref"] != entry["attempt"]:
+                raise ValueError("wrong catalog receipt")
+            _read_plain(receipt_path(path, entry["attempt"]), artifact["digest"])
+            entry["receipt_digest"] = artifact["digest"]
     items = []
     for model_id, label in SYNTHETIC_CATALOG:
         entry = {"model": model_id, "label": label, "task": None, "state": "not_registered",

@@ -95,6 +95,10 @@ class Catalog(SyntheticInstallFixture):
         self.assertEqual([it["task"] for it in items], [e["task"] for e in entries])
         for it in items:
             self.assertEqual(it["state"], "review")
+            info = install.inspect(reopened.path, it["task"])
+            for field in ("attempt", "manifest_hash", "pin", "deadline", "receipt_digest"):
+                self.assertEqual(it[field], info[field])
+            self.assertEqual(it["files"], info["manifest"]["files"])
             self.assertEqual(it["progress"]["phase"], "verifying")
             self.assertEqual(it["progress"]["completed"], len(("synthetic-catalog-v1:" + it["model"]).encode()))
             self.assertFalse(it["permitted"])
