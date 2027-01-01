@@ -3113,7 +3113,25 @@ function ownerSessionPanel(list, state, project) {
         const data = await call({operation:"progress", session:state.session, batch:state.batch, project});
         if (state.batch !== data.batch) throw Error();
         report.append(el("strong", "最近勾选 " + data.items.length + " 项 · 本次查询时"));
-        for (const item of data.items) report.append(el("small", item.task + " · " + (labels[item.state] || "状态待核对")));
+        for (const item of data.items) {
+          const entry = el("div", "", "row");
+          entry.append(el("small", item.task + " · " + (labels[item.state] || "状态待核对")));
+          const warning = el("small", "");
+          button(entry, "定位批次原单 " + item.task.slice(0, 8), async () => {
+            try {
+              const fresh = await call({operation:"progress", session:state.session, batch:state.batch, project});
+              const target = rows.querySelector('[data-calculation="' + item.task + '"]');
+              if (fresh.batch !== data.batch || target?.dataset.state !== item.state ||
+                  !fresh.items.some(t => t.task === item.task && t.state === item.state)) throw Error();
+              warning.textContent = "";
+              focusSection(target);
+            } catch {
+              warning.textContent = "批次或原单状态无法确认，请保存草稿后刷新核对。";
+            }
+          });
+          entry.append(warning);
+          report.append(entry);
+        }
       } catch {
         report.textContent = "无法确认这批任务，可能已更换批次或会话。请刷新后核对。";
       }

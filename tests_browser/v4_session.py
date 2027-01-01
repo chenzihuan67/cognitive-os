@@ -109,6 +109,11 @@ def main():
             expect(panel).to_contain_text(items[0]["task"] + " · 待验收")
             expect(panel).to_contain_text(items[1]["task"] + " · 已排队")
             expect(panel).not_to_contain_text(items[2]["task"])
+            page.get_by_label("被减数").fill("73")
+            for item in items[:2]:
+                panel.get_by_role("button", name="定位批次原单 " + item["task"][:8]).press("Enter")
+                expect(page.locator('[data-calculation="' + item["task"] + '"]')).to_be_focused()
+            expect(page.get_by_label("被减数")).to_have_value("73")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             expect(page.locator("#workbenchMenu").get_by_role("button", name="本机计算管家")).to_have_count(0)
             page.locator("#workbenchMenu").get_by_role("button", name="核对已停管家会话").press("Enter")
@@ -129,6 +134,9 @@ def main():
             # A new host session for the same principal inherits the prior charge.
             env.http.remote_access.app.owner_session = stack.enter_context(OwnerSession(
                 env.core.path, revision="f"*40, principal=Principal("test", "local", max_budget_units=1)))
+            click("定位批次原单 " + items[1]["task"][:8])
+            expect(panel).to_contain_text("批次或原单状态无法确认")
+            expect(page.get_by_label("被减数")).to_have_value("73")
             click("下载接力摘要")
             expect(panel).to_contain_text("未能复核最新接力包，未下载")
             page.reload()

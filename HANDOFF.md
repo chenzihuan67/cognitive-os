@@ -1747,6 +1747,12 @@ generate 与 chat 在驻留检查返回后、实际发送正文前再次核对�
 
 关联原需求 02,07,08,15,16,23,32,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-25k / 45i · 从最近批次定位原单
+
+按当前项目和会话批次重新查账，原单与两次查询状态一致才移动焦点。旧页换会话拒绝跳转。320px Chromium v4_session 键盘定位待验收和排队两单，保留未提交输入，未增加派发。续领与项目 29 项及 JS 语法检查通过。
+
+关联原需求 15,16,23,27,28,32,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 0ace95481a7206dc2c99b04e4db3598c0fe0f64f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25/45 管家最近批次定位与过期页面核对，R20 独立复验另记。
+上一笔已回读提交 1a6f4c82c8619d7ca473e84c3da4bbf144bea8e5。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25 管家预览按项目说明未列入候选的原因。
