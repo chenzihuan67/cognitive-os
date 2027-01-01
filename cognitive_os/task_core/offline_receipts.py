@@ -29,13 +29,17 @@ def _finite(value):
     return number
 
 
-def decode_frame(line):
-    """One strict JSON object. Transport callers enforce their own sizes and delimiters."""
+def decode_json(line):
+    """Transport callers enforce their own sizes, shapes and delimiters."""
     try:
-        record = json.loads(line.decode("utf-8"), object_pairs_hook=_fields,
-                            parse_float=_finite, parse_constant=_invalid)
+        return json.loads(line.decode("utf-8"), object_pairs_hook=_fields,
+                          parse_float=_finite, parse_constant=_invalid)
     except RecursionError as exc:
         raise ValueError("nested transcript") from exc
+
+
+def decode_frame(line):
+    record = decode_json(line)
     require(type(record) is dict)
     return record
 

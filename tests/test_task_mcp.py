@@ -36,6 +36,36 @@ class TaskCoreMCPTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
 
+    def test_only_complete_unambiguous_requests_may_submit(self):
+        command = [sys.executable, "-B", "-m", "cognitive_os.task_core.mcp_server",
+                   "--instance", str(self.config), "--allow-cpu-submit"]
+        params = dict(name="task_core_cpu_submit",
+                      arguments=dict(request="5"*32, values=[84, 37], deadline=self.until))
+        message = dict(jsonrpc="2.0", method="tools/call", params=params)
+
+        def line(**extra):
+            return json.dumps(dict(message, **extra), separators=(",", ":")).encode()
+
+        partial = line(id=9)
+        frames = [line(), line(id=None), line(id=True), line(id=[]),
+                  line(id=7, result={}), line(id=8, error={}),
+                  partial.replace(b'"values":', b'"values":[1,2],"values":'),
+                  partial.replace(b'"id":9', b'"id":NaN'), b'\xff',
+                  b" " * (1024*1024+1) + partial,
+                  b'{"jsonrpc":"2.0","method":"ping","id":"after"}', partial]
+        proc = subprocess.run(command, input=b"\n".join(frames), capture_output=True, timeout=15)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        replies = [json.loads(raw) for raw in proc.stdout.splitlines()]
+        # Missing id is a notification and has no reply or side effect.
+        self.assertEqual([r.get("error", {}).get("code") for r in replies],
+                         [-32600]*5 + [-32700]*4 + [None, -32700])
+        self.assertEqual(replies[-2]["id"], "after")
+        self.assertEqual(replies[-2]["result"], {})
+        with self.core._transaction(False) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0], 0)
+        ok, = self.run_mcp([dict(message, id=0)], allow_cpu_submit=True)
+        self.assertEqual(ok["result"]["structuredContent"]["state"], "waiting_authorization")
+
     def test_late_claim_does_not_split_unresolved_from_active_leases(self):
         from unittest.mock import patch
         from cognitive_os.task_core import mcp_server, local

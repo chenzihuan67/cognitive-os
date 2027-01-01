@@ -1377,6 +1377,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 18,23,25,37,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-26g / 50j · MCP 本机请求与通知分离
+
+复现开启隔离计算登记时无编号通知等被当成请求处理。仅接收完整 UTF-8 换行帧，单行含分隔符最多 1 MiB，超长整行跳过，重复字段、非有限数、非法编号、混合请求与结果均不调用工具。真实子进程验证异常后 ping 正常、无任务落账、独立合法编号 0 仅登记待授权。MCP、官方客户、ACP 与离线回执共 35 项通过，固定 Codex/Claude 探针通过。A10 已说明 stdio 范围，未接远端或真实账号。
+
+关联原需求 02,18,23,25,28,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 64a471b00e12a2e3d6fbe8f274c6c019ed40e145。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 26/50 核查 MCP stdio 请求的单义解析与中断恢复。
+上一笔已回读提交 64bb96dbd4a6759930e8f0ce95036d1c33caa2c9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 03/04 模型中心排队中授权失效的恢复核查。

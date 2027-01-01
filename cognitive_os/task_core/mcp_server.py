@@ -20,6 +20,7 @@ import sys
 from . import control, cpu, handoff, inspection, installation, integer, telemetry
 from .. import ship_update
 
+MAX_REQUEST_BYTES = 1024 * 1024
 SUPPORTED_VERSIONS = ("2024-11-05", "2025-03-26")
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "cognitive-os-task-core", "version": "2"}
@@ -284,12 +285,16 @@ class TaskCoreMCPServer:
         if type(message) is not dict or message.get("jsonrpc") != "2.0":
             return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
         req_id = message.get("id")
+        if "id" not in message:
+            # A notification cannot authorize a tool call or require a reply.
+            return None
+        if type(req_id) not in (int, str):
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
         method = message.get("method")
         params = message.get("params", {})
-        if not isinstance(method, str):
+        if (not isinstance(method, str) or method.startswith("notifications/")
+                or "result" in message or "error" in message):
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32600, "message": "Invalid Request"}}
-        if method.startswith("notifications/"):
-            return None
         if method == "initialize":
             requested = params.get("protocolVersion") if isinstance(params, dict) else None
             version = requested if requested in SUPPORTED_VERSIONS else PROTOCOL_VERSION
@@ -344,20 +349,29 @@ class TaskCoreMCPServer:
         return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": "Method not found"}}
 
     def serve_stdio(self, inp=None, out=None):
-        inp = sys.stdin if inp is None else inp
+        from .offline_receipts import decode_json
+        inp = getattr(sys.stdin, "buffer", sys.stdin) if inp is None else inp
         out = sys.stdout if out is None else out
-        for line in inp:
-            text = line.strip()
-            if not text:
-                continue
+        while line := inp.readline(MAX_REQUEST_BYTES + 1):
+            delimiter = b"\n" if isinstance(line, bytes) else "\n"
             try:
-                message = json.loads(text)
-            except json.JSONDecodeError:
+                if len(line) > MAX_REQUEST_BYTES:
+                    # Consume this entire frame so its tail cannot become a new request.
+                    while line and not line.endswith(delimiter):
+                        line = inp.readline(MAX_REQUEST_BYTES + 1)
+                    raise ValueError("oversize MCP request")
+                if not line.strip():
+                    continue
+                raw = line if isinstance(line, bytes) else line.encode("utf-8")
+                if not raw.endswith(b"\n") or len(raw) > MAX_REQUEST_BYTES:
+                    raise ValueError("invalid MCP frame")
+                message = decode_json(raw)
+            except ValueError:
                 resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
             else:
                 resp = self.handle_message(message)
             if resp is not None:
-                out.write(json.dumps(resp, ensure_ascii=False) + "\n")
+                out.write(json.dumps(resp, ensure_ascii=True) + "\n")
                 out.flush()
 
 
