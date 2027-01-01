@@ -2345,6 +2345,9 @@ async function documentsPanel(list) {
     if (!editable) row.append(el("small", "已达 64 版，仅可退出并另行登记。"));
     const reason = input(fields, item ? "调整理由" : "登记理由");
     const consent = input(row, item ? "确认本人调整此目标" : "确认本人登记目标", "checkbox");
+    const lookup = el("div", "");
+    lookup.setAttribute("aria-live", "polite");
+    row.append(lookup);
     let pendingGoal;
     async function decide(action, values={}) {
       if (!consent.checked || [reason.value, ...Object.values(values)].some(v =>
@@ -2366,6 +2369,26 @@ async function documentsPanel(list) {
       try {
         await request("sourceNote", payload);
       } catch {
+        if (payload.request) {
+          const check = {operation:"goal_lookup", action, ...ref, ...values,
+            reason:payload.reason, request:payload.request};
+          lookup.replaceChildren(el("small", "上次未确认的" + (item ? "分支" : "登记") + " · " + check.content +
+            " · 退出条件 " + check.exit_rule + " · 理由 " + check.reason));
+          const result = el("small", "");
+          button(lookup, "只读核对上次登记", async () => {
+            result.textContent = "";
+            try {
+              const found = await request("sourceNote", check);
+              if (!found.read_only) throw Error();
+              result.textContent = "已核对上次登记，未重发。目标 " + found.id.slice(0,8) + " · " +
+                (found.status === "retired" ? "已退出" : "有效") + " · 共 " + found.versions +
+                " 版。核对的是上次提交，未保存后续输入。";
+            } catch {
+              result.textContent = "未能确认上次登记。请先核对目标清单，不要据此重复登记。";
+            }
+          });
+          lookup.append(result);
+        }
         status.textContent = payload.request ?
           "目标登记未确认，未自动重发。本页保留请求编号，原样重试不会重复登记。刷新后请先核对目标清单。" :
           "目标变更未确认。请核对目标状态和历史，未自动重发。";

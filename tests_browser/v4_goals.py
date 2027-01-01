@@ -56,6 +56,12 @@ def main():
             page.route("**/api", lose, times=1)
             box.get_by_role("button", name="登记目标").click()
             expect(page.locator("#connection")).to_contain_text("本页保留请求编号")
+            box.get_by_label("新目标").fill("另一个草稿")
+            box.get_by_role("button", name="只读核对上次登记").press("Enter")
+            expect(box).to_contain_text("已核对上次登记，未重发")
+            expect(box.get_by_label("新目标")).to_have_value("另一个草稿")
+            assert len(sent) == 1
+            box.get_by_label("新目标").fill("读两份资料")
             box.get_by_role("button", name="登记目标").click()
             active = box.locator("[data-goal-state=active]")
             expect(active).to_contain_text("当前目标 · 读两份资料")
@@ -78,6 +84,10 @@ def main():
             page.route("**/api", lose, times=1)
             adjust("第二方向", "另立独立目标")
             expect(page.locator("#connection")).to_contain_text("本页保留请求编号")
+            active.get_by_role("button", name="只读核对上次登记").click()
+            expect(active).to_contain_text("已核对上次登记，未重发")
+            expect(active).to_contain_text("有效 · 共 1 版")
+            assert len(sent) == 3
             page.once("dialog", lambda d: d.accept())
             adjust("第二方向", "另立独立目标")
             expect(active).to_have_count(2)
