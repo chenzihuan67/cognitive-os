@@ -3980,6 +3980,37 @@ function ownerSessionPanel(list, state, project) {
   if (state.busy) card.append(el("small", "已派发的任务仍可能完成，请刷新核对。"));
   if (state.reason) card.append(el("small", reasons[state.reason] || "请核对上批状态。"));
   list.append(card);
+  function taskLink(parent, item, origin, recheck) {
+    const entry = el("div", "", "row");
+    entry.append(el("small", item.task + " · " + (labels[item.state] || "状态待核对")));
+    const warning = el("small", "");
+    button(entry, "定位" + origin + "原单 " + item.task.slice(0, 8), async () => {
+      try {
+        const items = await recheck();
+        const target = rows.querySelector('[data-calculation="' + item.task + '"]');
+        if (!entry.isConnected || !entry.getClientRects().length || target?.dataset.state !== item.state ||
+            !items.some(t => t.task === item.task && t.state === item.state)) throw Error();
+        warning.textContent = "";
+        rows.querySelector("[data-selection-return]")?.remove();
+        const back = el("button", "返回" + origin + "核对结果");
+        back.dataset.selectionReturn = origin;
+        back.onclick = () => {
+          back.remove();
+          if (entry.isConnected) {
+            const group = entry.closest("details");
+            if (group) group.open = true;
+            focusSection(entry.querySelector("button"));
+          } else focusSection(card);
+        };
+        target.append(back);
+        focusSection(target);
+      } catch {
+        warning.textContent = origin + "或原单状态无法确认，请保存草稿后刷新核对。";
+      }
+    });
+    entry.append(warning);
+    parent.append(entry);
+  }
   if (state.batch && state.batch_project === project) {
     card.dataset.batch = state.batch;
     const report = el("div", "", "row");
@@ -3991,25 +4022,11 @@ function ownerSessionPanel(list, state, project) {
         const data = await call({operation:"progress", session:state.session, batch:state.batch, project});
         if (state.batch !== data.batch) throw Error();
         report.append(el("strong", "最近勾选 " + data.items.length + " 项 · 本次查询时"));
-        for (const item of data.items) {
-          const entry = el("div", "", "row");
-          entry.append(el("small", item.task + " · " + (labels[item.state] || "状态待核对")));
-          const warning = el("small", "");
-          button(entry, "定位批次原单 " + item.task.slice(0, 8), async () => {
-            try {
-              const fresh = await call({operation:"progress", session:state.session, batch:state.batch, project});
-              const target = rows.querySelector('[data-calculation="' + item.task + '"]');
-              if (fresh.batch !== data.batch || target?.dataset.state !== item.state ||
-                  !fresh.items.some(t => t.task === item.task && t.state === item.state)) throw Error();
-              warning.textContent = "";
-              focusSection(target);
-            } catch {
-              warning.textContent = "批次或原单状态无法确认，请保存草稿后刷新核对。";
-            }
-          });
-          entry.append(warning);
-          report.append(entry);
-        }
+        for (const item of data.items) taskLink(report, item, "批次", async () => {
+          const fresh = await call({operation:"progress", session:state.session, batch:state.batch, project});
+          if (fresh.batch !== data.batch) throw Error();
+          return fresh.items;
+        });
       } catch {
         report.textContent = "无法确认这批任务，可能已更换批次或会话。请刷新后核对。";
       }
@@ -4044,7 +4061,10 @@ function ownerSessionPanel(list, state, project) {
   picker.setAttribute("aria-label", "选择勾选清单");
   references.append(picker);
   picker.accept = ".json";
-  picker.onchange = () => feedback.replaceChildren();
+  picker.onchange = () => {
+    rows.querySelector('[data-selection-return="清单"]')?.remove();
+    feedback.replaceChildren();
+  };
   button(references, "只读核对清单原单", async () => {
     feedback.replaceChildren();
     const file = picker.files[0];
@@ -4058,14 +4078,16 @@ function ownerSessionPanel(list, state, project) {
           data.tasks.some(t => typeof t !== "string" || !/^[a-f0-9]{32}$/.test(t)) ||
           typeof data.digest !== "string" || !/^[a-f0-9]{64}$/.test(data.digest)) throw Error();
       if (picker.files[0] !== file || !references.isConnected) return;
-      const report = await call({...scope, operation:"inspect_refs", tasks:data.tasks, digest:data.digest});
-      if (picker.files[0] !== file || !references.isConnected) return;
-      if (!report.read_only || report.digest !== data.digest || report.items.length !== data.tasks.length ||
-          report.items.some((t,i) => t.task !== data.tasks[i])) throw Error();
-      feedback.append(el("strong", "清单原单 " + report.items.length + " 项 · 本次查询时"));
-      for (const t of report.items) {
-        feedback.append(el("small", t.task + " · " + (labels[t.state] || "状态待核对")));
+      async function lookup() {
+        const report = await call({...scope, operation:"inspect_refs", tasks:data.tasks, digest:data.digest});
+        if (picker.files[0] !== file || !references.isConnected || !report.read_only ||
+            report.digest !== data.digest || report.items.length !== data.tasks.length ||
+            report.items.some((t,i) => t.task !== data.tasks[i])) throw Error();
+        return report.items;
       }
+      const items = await lookup();
+      feedback.append(el("strong", "清单原单 " + items.length + " 项 · 本次查询时"));
+      for (const item of items) taskLink(feedback, item, "清单", lookup);
     } catch {
       if (picker.files[0] === file) feedback.textContent = "清单无法核对，请检查文件、项目和当前会话。";
     }

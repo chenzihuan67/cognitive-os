@@ -2071,6 +2071,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 23,24,27,28,30,37,43,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-25r / 48f · 选单到原单键盘往返
+
+内存批次和本人清单共用原单定位。每次定位前重查该批与目标状态，原单可返回对应行，未刷新任务或覆盖输入。node --check 与 v4_session Chromium 通过，含批次过期拒绝、换会话清单 Enter 定位并返回、保留差值输入及账本不变。
+
+关联原需求 15,23,27,30,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 8d24fbbf19b53e6ad6afc6d7911088397c25744c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25/48 从跨会话清单复核原单并键盘定位。
+上一笔已回读提交 3fcd93671f5e9a04b73c8a704349310cb483beb6。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06/08 核查多轮同题对照的实际可达性。
