@@ -431,6 +431,30 @@ class A3OllamaBridgeTests(unittest.TestCase):
         self.assertTrue(engine_busy(self.core.path))
         self.assertEqual(self.state.requests.count("/api/generate"), 1)
 
+    def test_process_fault_before_dispatch_commit_leaves_no_partial_model_lease(self):
+        from unittest.mock import patch
+        task, spec = self._ready_pull("interrupted_pull")
+        inference, prompt = self._ready_infer("interrupted_infer")
+        dispatch = self.core._dispatch
+
+        def interrupt(*args):
+            self.assertTrue(dispatch(*args))
+            raise OSError("interrupted before commit")
+
+        for name, operation, data in ((task, self.bridge.pull_task, dict(input_bytes=spec)),
+                                      (inference, self.bridge.infer_task, dict(prompt_bytes=prompt))):
+            history = self.core.events("owner", name)
+            with patch.object(self.core, "_dispatch", interrupt), self.assertRaises(OSError):
+                operation(self.core, name, model=self.model, expected_digest=self.digest, **data)
+            self.assertFalse(self.state.requests)
+            self.assertEqual(self.core.status("owner", name)["state"], "queued")
+            self.assertEqual(self.core.events("owner", name), history)
+            self.assertFalse(self.core.resources("owner"))
+        state, _ = self.bridge.infer_task(self.core, inference, model=self.model,
+                                          expected_digest=self.digest, prompt_bytes=prompt)
+        self.assertEqual(state["state"], "review")
+        self.assertEqual(self.state.requests.count("/api/generate"), 1)
+
     def test_bad_local_inputs_cannot_consume_attempts_or_hold_engine(self):
         task, payload = self._ready_pull("precheck_pull")
         inference, prompt = self._ready_infer("precheck_infer")

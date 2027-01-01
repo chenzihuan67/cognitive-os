@@ -264,6 +264,16 @@ class Core:
             return self._claim(db, task, node, pin, capability=capability, expected_revision=expected_revision,
                                node_capabilities=node_capabilities, node_limit=node_limit)
 
+    def claim_dispatch(self, task, node, pin, *, data, session, capability, expected_revision=None,
+                       node_capabilities=None, node_limit=None):
+        """Only for prepared input. No driver I/O until this transaction commits."""
+        with self._transaction() as db:
+            ticket = self._claim(db, task, node, pin, capability=capability, expected_revision=expected_revision,
+                                 node_capabilities=node_capabilities, node_limit=node_limit)
+            if ticket and self._dispatch(db, ticket, node, pin, data, session):
+                return ticket
+            return None
+
     def _claim(self, db, task, node, pin, *, capability=None, expected_revision=None,
                node_capabilities=None, node_limit=None):
         db.row_factory = sqlite3.Row

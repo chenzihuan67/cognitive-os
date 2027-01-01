@@ -2377,6 +2377,12 @@ tests.test_v4_compare、tests.test_v4_dialogue 与 A3 精确标签独立许可�
 
 关联原需求 16,23,24,25,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-04o / 11n / 52k · 模型与资料领取分派同笔落账
+
+Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Core.claim_dispatch，下载、推理、库存、安装、解析与本机节点共用事务，外部调用在提交后。下载与推理分派已登记但未提交时抛错均保留原队列、无占用和网络请求，原推理任务仅执行一次。test_a3_ollama_bridge、test_v4_nodes、test_v4_queue、test_task_core、test_task_install_writes、test_v4_sources、test_v4_csv、test_b4_documents_assets、test_v4_lab 共 128 项通过。仅回环。
+
+关联原需求 10,16,21,23,30,35,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 8028354dd72fec25f4cca95102c96069306d0ad7。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续排查模型、资料、差值和对话执行入口的同类领取断点。
+上一笔已回读提交 d59f5e9ab06ab59df347c0f6aeb17aee7720c27b。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核差值和对话的双重执行校验与事务边界。

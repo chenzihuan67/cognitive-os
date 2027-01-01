@@ -392,12 +392,11 @@ def execute(core, task, *, trusted_pdfs=None, trusted_docx=frozenset(), trusted_
             raise PermissionError("host no longer offers this PDF")
         if not pdf_text.available():
             raise PermissionError("missing PDF worker dependencies")
-    ticket = core.claim(task, NODE, pin, capability=CAPABILITY,
-                        expected_revision=info["revision"] if expected_revision is None else expected_revision)
-    if ticket is None:
-        return None
     session = uuid4().hex
-    if not core.dispatch(ticket, NODE, pin, raw_env, session):
+    ticket = core.claim_dispatch(task, NODE, pin, data=raw_env, session=session,
+                                 capability=CAPABILITY,
+                                 expected_revision=info["revision"] if expected_revision is None else expected_revision)
+    if ticket is None:
         return None
     try:
         envelope = json.loads(raw_env)

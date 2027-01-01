@@ -298,11 +298,11 @@ def execute(core, task, source_dir, *, hook=None, expected_revision=None):
         raise PermissionError("execution refused")
     manifest_bytes = encode_manifest(info["manifest"])
     measured = manifest_pin(manifest_bytes)
-    ticket = core.claim(task, NODE, measured, capability=CAPABILITY, expected_revision=expected_revision)
-    if ticket is None:
-        return None
     session = uuid4().hex
-    if not core.dispatch(ticket, NODE, measured, manifest_bytes, session):
+    ticket = core.claim_dispatch(task, NODE, measured, data=manifest_bytes, session=session,
+                                 capability=CAPABILITY,
+                                 expected_revision=expected_revision)
+    if ticket is None:
         return None
     try:
         report = reporter(core, ticket)

@@ -177,8 +177,11 @@ def execute(core, bridge, *, task, model, expected_digest, revision, confirmed):
         return None
     # Missing or changed tags leave the grant unused. Never fall back to a POST.
     bridge._verify_model_digest(model, expected_digest)
-    ticket = core.claim(task, node, pin, capability=CAPABILITY, expected_revision=revision)
-    if not ticket or not core.dispatch(ticket, node, pin, raw, session := uuid4().hex):
+    session = uuid4().hex
+    ticket = core.claim_dispatch(task, node, pin, data=raw, session=session,
+                                 capability=CAPABILITY,
+                                 expected_revision=revision)
+    if ticket is None:
         return None
     try:
         bridge._verify_model_digest(model, expected_digest)

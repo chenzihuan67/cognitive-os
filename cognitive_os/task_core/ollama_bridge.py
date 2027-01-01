@@ -251,12 +251,11 @@ class OllamaBridge:
             raise ValueError("invalid stop callback")
         sizes = _layer_sizes(manifest_bytes, expected_digest, expected_size)
         _check_input(core, task, input_bytes)
-        ticket = core.claim(task, PULL_NODE, pin, capability="model.install.v1",
-                            expected_revision=expected_revision)
-        if ticket is None:
-            return None
         session = uuid4().hex
-        if not core.dispatch(ticket, PULL_NODE, pin, input_bytes, session):
+        ticket = core.claim_dispatch(task, PULL_NODE, pin, data=input_bytes, session=session,
+                                     capability="model.install.v1",
+                                     expected_revision=expected_revision)
+        if ticket is None:
             return None
         try:
             report = installation.reporter(core, ticket)
@@ -421,11 +420,11 @@ class OllamaBridge:
         _local_key(model)
         prompt = prompt_bytes.decode("utf-8")
         _check_input(core, task, prompt_bytes)
-        ticket = core.claim(task, INFER_NODE, pin, capability="gpu.text.v1")
-        if ticket is None:
-            return None
         session = uuid4().hex
-        if not core.dispatch(ticket, INFER_NODE, pin, prompt_bytes, session):
+        ticket = core.claim_dispatch(task, INFER_NODE, pin, data=prompt_bytes, session=session,
+                                     capability="gpu.text.v1",
+                                     expected_revision=None)
+        if ticket is None:
             return None
         try:
             self._verify_model_digest(model, expected_digest)
